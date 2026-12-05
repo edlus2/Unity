@@ -322,8 +322,18 @@ public class LiderController : MonoBehaviour
         Vector3 dirPlana = new Vector3(dir.x, 0f, dir.z).normalized;
         if (dirPlana.sqrMagnitude < 0.01f) dirPlana = direcaoMiraAtual;
 
-        float alturaTiro = estaVoando ? alturaVoo : 0.8f;
-        Vector3 origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
+        Vector3 origem;
+        if (pontoDeTiro != null)
+        {
+            // Quando o ponto de tiro estiver preenchido no Inspector, o tiro
+            // sai dele (ele já é a boca do canhão, então sem deslocamento extra).
+            origem = pontoDeTiro.position;
+        }
+        else
+        {
+            float alturaTiro = estaVoando ? alturaVoo : 0.8f;
+            origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
+        }
 
         if (prefabProjetil != null)
         {

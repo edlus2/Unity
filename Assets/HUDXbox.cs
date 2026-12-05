@@ -1519,12 +1519,22 @@ public class HUDXbox : MonoBehaviour
 
             GUI.Label(new Rect(caixaPausa.x + 35f, caixaPausa.y + 62f, 570f, 280f), guiaControles);
 
-            if (GUI.Button(new Rect(caixaPausa.x + 85f, caixaPausa.y + 360f, 200f, 45f), "CONTINUAR JOGO"))
+            if (GUI.Button(new Rect(caixaPausa.x + 35f, caixaPausa.y + 360f, 180f, 45f), "CONTINUAR JOGO"))
                 AlternarPausa();
-            if (GUI.Button(new Rect(caixaPausa.x + 355f, caixaPausa.y + 360f, 200f, 45f), "SAIR PARA O LOBBY"))
+            if (GUI.Button(new Rect(caixaPausa.x + 230f, caixaPausa.y + 360f, 180f, 45f), "SAIR PARA O LOBBY"))
             {
                 Time.timeScale = 1f;
                 GameManager.Instance.VoltarAoLobby();
+            }
+            if (GUI.Button(new Rect(caixaPausa.x + 425f, caixaPausa.y + 360f, 180f, 45f), "SAIR DO JOGO"))
+            {
+                // Fecha o jogo. No Editor o Application.Quit() não faz nada,
+                // então lá ele só para o Play, para dar para testar o botão.
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
             }
         }
     }

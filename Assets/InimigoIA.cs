@@ -13,6 +13,13 @@ public class InimigoIA : MonoBehaviour
     public float cadenciaTiro = 0.45f;
     public bool estaVoando = true;
 
+    [Header("Visual do Inimigo (kit Vale Espelhado)")]
+    public GameObject modeloInimigo; // AirMech — arraste aqui no Inspector se quiser ligar à mão
+    public float escalaModelo = 1.0f;
+    public string pastaKitInimigo = "ValeEspelhado";
+    private MeshRenderer meshRaiz;
+    private Material matInimigoAtual;
+
     private float cronometroTiro = 0f;
     private float cronometroCompra = 0f;
     private BaseController baseObjetivoAtual = null;
@@ -21,15 +28,77 @@ public class InimigoIA : MonoBehaviour
     void Start()
     {
         vidaAtual = vidaMaxima;
+        meshRaiz = GetComponent<MeshRenderer>();
+        CarregarVisualDoKit();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
+    }
+
+    // Liga o kit Vale Espelhado sem precisar arrastar nada no Inspector:
+    // se o campo modeloInimigo estiver vazio, instancia o AirMech de
+    // Assets/Resources/ValeEspelhado/ como filho do líder inimigo e esconde
+    // a esfera da raiz. Se o kit não estiver importado, nada muda: o inimigo
+    // continua sendo a esfera. Não mexe na IA, só no visual.
+    private void CarregarVisualDoKit()
+    {
+        if (modeloInimigo == null)
+        {
+            GameObject modelo = Resources.Load<GameObject>(pastaKitInimigo + "/AirMech");
+            if (modelo == null)
+            {
+                Debug.LogWarning("[Vale Espelhado] Modelo AirMech não encontrado em Resources/" + pastaKitInimigo + ". O inimigo continua sendo a esfera.");
+                return;
+            }
+
+            GameObject filho = Instantiate(modelo, transform);
+            filho.name = "Corpo_Mech_Inimigo";
+            filho.transform.localPosition = Vector3.zero;
+            filho.transform.localRotation = Quaternion.identity;
+            // O Lider_Inimigo tem escala (1,5; 0,7; 1,5) na cena, que achataria o
+            // modelo filho. Compensa por eixo para o modelo ficar no tamanho certo.
+            Vector3 escalaPai = transform.localScale;
+            filho.transform.localScale = new Vector3(
+                escalaModelo / (Mathf.Approximately(escalaPai.x, 0f) ? 1f : escalaPai.x),
+                escalaModelo / (Mathf.Approximately(escalaPai.y, 0f) ? 1f : escalaPai.y),
+                escalaModelo / (Mathf.Approximately(escalaPai.z, 0f) ? 1f : escalaPai.z));
+            modeloInimigo = filho;
+        }
+
+        if (meshRaiz == null)
+            meshRaiz = GetComponent<MeshRenderer>();
+        if (meshRaiz != null)
+            meshRaiz.enabled = false;
+
+        if (matInimigoAtual != null)
+            AplicarMaterialNoModelo(matInimigoAtual);
     }
 
     public void AplicarFaccao(GameManager.Faccao faccao, Material mat)
     {
-        MeshRenderer mr = GetComponentInChildren<MeshRenderer>();
-        if (mr != null && mat != null)
-            mr.material = mat;
+        matInimigoAtual = mat;
+        if (modeloInimigo != null)
+        {
+            // O mech do inimigo fica com o material vermelho da facção,
+            // para se distinguir do mech do jogador.
+            AplicarMaterialNoModelo(mat);
+        }
+        else
+        {
+            if (meshRaiz == null)
+                meshRaiz = GetComponent<MeshRenderer>();
+            if (meshRaiz != null && mat != null)
+                meshRaiz.material = mat;
+        }
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
+    }
+
+    private void AplicarMaterialNoModelo(Material mat)
+    {
+        if (mat == null || modeloInimigo == null) return;
+        foreach (MeshRenderer mr in modeloInimigo.GetComponentsInChildren<MeshRenderer>())
+        {
+            if (mr != null)
+                mr.material = mat;
+        }
     }
 
     void Update()
