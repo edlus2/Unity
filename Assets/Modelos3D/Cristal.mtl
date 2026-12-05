@@ -1,0 +1,10 @@
+newmtl Cristal
+Kd 0.2 0.75 0.85
+Ka 0.2 0.2 0.2
+Ks 0.2 0.2 0.2
+Ns 8
+newmtl CristalEscuro
+Kd 0.1 0.45 0.6
+Ka 0.2 0.2 0.2
+Ks 0.2 0.2 0.2
+Ns 8
