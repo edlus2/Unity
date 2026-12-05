@@ -28,6 +28,11 @@ public class GameManager : MonoBehaviour
     [Header("Objetos 3D do Cenário (Arraste seus FBX/OBJ aqui - opcional)")]
     public GameObject[] prefabsObjetosCenario;
 
+    [Header("Kit Vale Espelhado (carrega sozinho da pasta Resources/ValeEspelhado se o campo acima estiver vazio)")]
+    public bool carregarObstaculosDoKit = true;
+    public string pastaKitObstaculos = "ValeEspelhado";
+    private static readonly string[] nomesObstaculosKit = { "Pedra_Grande", "Pinheiro", "Ruina_Pilar", "Cristal", "Barricada" };
+
     [Header("Facções da Partida")]
     public Faccao faccaoJogador = Faccao.ETs;
     public Faccao faccaoInimigo = Faccao.Zumbis;
@@ -70,6 +75,34 @@ public class GameManager : MonoBehaviour
         Instance = this;
         if (todasAsBases != null)
             basesOriginaisDaCena = new List<BaseController>(todasAsBases);
+        CarregarObstaculosDoKit();
+    }
+
+    // Liga o kit Vale Espelhado sem precisar arrastar nada no Inspector:
+    // se prefabsObjetosCenario estiver vazio, busca os 5 obstáculos em
+    // Assets/Resources/ValeEspelhado/. Se não achar nenhum, o mapa continua
+    // funcionando com as formas geométricas de antes (fallback).
+    private void CarregarObstaculosDoKit()
+    {
+        if (!carregarObstaculosDoKit) return;
+        if (prefabsObjetosCenario != null && prefabsObjetosCenario.Length > 0) return;
+
+        var lista = new List<GameObject>();
+        foreach (string nome in nomesObstaculosKit)
+        {
+            GameObject modelo = Resources.Load<GameObject>(pastaKitObstaculos + "/" + nome);
+            if (modelo != null)
+                lista.Add(modelo);
+        }
+
+        if (lista.Count > 0)
+        {
+            prefabsObjetosCenario = lista.ToArray();
+        }
+        else
+        {
+            Debug.LogWarning("[Vale Espelhado] Kit de obstáculos não encontrado em Resources/" + pastaKitObstaculos + ". O mapa vai usar formas geométricas até os modelos serem importados.");
+        }
     }
 
     void Start()

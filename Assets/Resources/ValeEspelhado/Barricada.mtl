@@ -1,0 +1,10 @@
+newmtl Madeira
+Kd 0.55 0.38 0.2
+Ka 0.2 0.2 0.2
+Ks 0.2 0.2 0.2
+Ns 8
+newmtl Metal
+Kd 0.35 0.38 0.42
+Ka 0.2 0.2 0.2
+Ks 0.2 0.2 0.2
+Ns 8

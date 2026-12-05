@@ -2,6 +2,15 @@
 
 Kit pronto para o jogo Unity do Edlu (edlus2/Unity), para trocar as formas geométricas do Vale Espelhado por modelos 3D, sem quebrar os scripts que já existem.
 
+## Ligação automática (novo — não precisa arrastar nada no Inspector)
+
+Os scripts já foram alterados para ligar o kit sozinhos:
+
+- `GameManager.cs` — em `Awake()`, se `prefabsObjetosCenario` estiver vazio, ele carrega os 5 obstáculos de `Assets/Resources/ValeEspelhado/` (`CarregarObstaculosDoKit()`). Se o kit não estiver lá, o mapa continua com as formas geométricas de antes.
+- `LiderController.cs` — em `Start()`, se os campos de nave/mech estiverem vazios, ele instancia a nave alienígena e o AirMech de `Assets/Resources/ValeEspelhado/` como filhos do `Lider_Jogador` (`CarregarVisuaisDoKit()`). A nave agora aparece para qualquer líder quando estiver voando, não só para o zumbi. A esfera antiga continua como fallback se o kit não estiver importado, e o `SphereCollider` e o `Rigidbody` ficam no objeto raiz, não no modelo.
+- A cópia em `Assets/Resources/ValeEspelhado/` é a que o jogo carrega em tempo de execução. A cópia em `Assets/Modelos3D/` é a fonte para editar. Se trocar um modelo, troque nas duas pastas.
+- A textura `AlienAbductionShip_Color.jpg` ainda não está no repositório (o envio pelo GitHub só aceita texto). Copie ela para as duas pastas pelo GitHub Desktop ou pelo site, para a nave ficar com as cores certas.
+
 ## O que vem neste kit
 
 ### Obstáculos novos (5 modelos low-poly, Y up, origem no chão)
@@ -24,24 +33,20 @@ Cada um vem com seu `.mtl` com as cores. Todos validados: contam os vértices e 
 
 ## Como importar no Unity
 
-1. Copie todos os arquivos deste kit para `Assets/Modelos3D/` no projeto do Edlu (o Unity gera os `.meta` ao importar).
-2. Para cada obstáculo, crie um Prefab arrastando o `.obj` para a cena e depois para a pasta de Prefabs. O `GameManager` já prevê isso: se `prefabsObjetosCenario` tiver itens, ele instancia o modelo e só usa a primitiva como fallback. Hoje esse campo está vazio, por isso só aparecem cubos, esferas e cilindros.
-3. No `GameManager`, na cena `SampleScene`, arraste os 5 prefabs de obstáculo para o campo `prefabsObjetosCenario`. O código já adiciona `BoxCollider` se faltar e limpa os obstáculos ao reiniciar.
+1. Puxe as mudanças do GitHub no projeto do Edlu (o Unity gera os `.meta` ao importar).
+2. Não precisa mais arrastar os obstáculos no Inspector: o `GameManager` carrega os 5 modelos de `Assets/Resources/ValeEspelhado/` sozinho. Se quiser ligar à mão, o campo `prefabsObjetosCenario` continua valendo e tem prioridade.
+3. Não precisa mais arrastar a nave e o mech no Inspector: o `LiderController` instancia os dois sozinho. Se quiser ligar à mão, os campos `modeloNave` / `modeloMech` (ou os antigos `modeloNaveZumbi` / `modeloCorpoTerrestre`) continuam valendo e têm prioridade.
 4. Não mude o nome do chão (`Plane`) nem o tamanho da arena (50×50 na cena). O `GameManager` procura o `Plane` por nome.
 
 ## Como trocar a nave e o personagem
 
-1. Em `SampleScene`, coloque a nave alienígena como filha de `Lider_Jogador` e arraste-a no campo `modeloNaveZumbi` do `LiderController` (linha 16). Comece com escala ~0,6, porque a nave tem ~5 unidades de largura.
-2. Coloque o AirMech como filho de `Lider_Jogador` e arraste-o no campo `modeloCorpoTerrestre` (linha 17). Comece com escala ~1,0.
-3. Mantenha a esfera antiga desativada como fallback até o teste passar.
-4. O script já liga e desliga esses filhos conforme `estaVoando`. Atenção: hoje ele só mostra a nave se o líder for zumbi (`ehZumbi`). Para o jogador ET, é preciso generalizar `AtualizarVisibilidadeVisualNave()` para mostrar a nave quando estiver voando, sem depender só de `ehZumbi`.
-5. O `SphereCollider` e o `Rigidbody` ficam no objeto raiz `Lider_Jogador`, não no modelo importado. Trocar a malha não quebra a lógica, desde que isso seja mantido.
-6. Teste: inicie a Batalha Livre, aperte Espaço e confirme que vira disco no ar e mech no chão, e que o tiro continua saindo.
+A troca agora é automática: voando aparece a nave alienígena (escala ~0,6, porque ela tem ~5 unidades de largura), no chão aparece o AirMech (escala ~1,0). O `SphereCollider` e o `Rigidbody` ficam no objeto raiz `Lider_Jogador`, não no modelo importado.
+Teste: inicie a Batalha Livre, aperte Espaço e confirme que vira disco no ar e mech no chão, e que o tiro continua saindo.
 
 ## O que este kit NÃO muda
 
 - Não muda a tecla de transformação (hoje é Espaço no Unity; F é pegar/soltar tropa) nem a regra de captura (hoje é destruir a base até a vida zerar; no protótipo é parado 5 segundos). Essas duas decisões ainda são do Edlu.
-- Não muda `GameManager`, `BaseController` nem `LiderController`. Só adiciona modelos e o passo de ligar os campos na cena.
+- Muda `GameManager.cs` e `LiderController.cs` só para ligar o kit automaticamente, com fallback para o comportamento antigo. Não muda `BaseController`, nem as regras do jogo.
 - Não inclui `ProjectSettings/` nem `Packages/`. O repositório ainda só tem `Assets/`, então o clone sozinho não abre como projeto no Unity — isso continua no checklist P0 do diagnóstico.
 
 ## Teste rápido

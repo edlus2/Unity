@@ -1,0 +1,10 @@
+newmtl Pedra
+Kd 0.62 0.6 0.55
+Ka 0.2 0.2 0.2
+Ks 0.2 0.2 0.2
+Ns 8
+newmtl PedraEscura
+Kd 0.42 0.4 0.36
+Ka 0.2 0.2 0.2
+Ks 0.2 0.2 0.2
+Ns 8

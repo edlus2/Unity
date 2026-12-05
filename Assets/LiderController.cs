@@ -17,6 +17,18 @@ public class LiderController : MonoBehaviour
     public GameObject modeloCorpoTerrestre; // Opcional: arraste o visual de chão aqui se separar em filho
     private int liderAtualId = 0;
 
+    [Header("Kit Vale Espelhado (nave e mech carregados sozinhos da pasta Resources/ValeEspelhado)")]
+    public GameObject modeloNave;           // Nave alienígena — usada voando, para qualquer líder, se modeloNaveZumbi estiver vazio
+    public GameObject modeloMech;           // AirMech — usado no chão, se modeloCorpoTerrestre estiver vazio
+    public float escalaNave = 0.6f;         // A nave tem ~5 unidades de largura; 0,6 deixa ela no tamanho do líder
+    public float escalaMech = 1.0f;
+    public string pastaKitNave = "ValeEspelhado";
+    private MeshRenderer meshRaiz;
+
+    // O campo antigo continua valendo: se ele estiver preenchido, ele ganha.
+    private GameObject NaveAtiva => modeloNaveZumbi != null ? modeloNaveZumbi : modeloNave;
+    private GameObject CorpoAtivo => modeloCorpoTerrestre != null ? modeloCorpoTerrestre : modeloMech;
+
     [Header("Combate e Vida")]
     public float vidaMaxima = 280f;
     public float vidaAtual = 280f;
@@ -51,8 +63,46 @@ public class LiderController : MonoBehaviour
         vidaAtual = vidaMaxima;
         transform.position = new Vector3(transform.position.x, estaVoando ? alturaVoo : alturaChao, transform.position.z);
         direcaoMiraAtual = Vector3.right;
+        meshRaiz = GetComponent<MeshRenderer>();
+        CarregarVisuaisDoKit();
         AtualizarVisibilidadeVisualNave();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
+    }
+
+    // Liga o kit Vale Espelhado sem precisar arrastar nada no Inspector:
+    // se os campos de nave/mech estiverem vazios, instancia a nave alienígena
+    // e o AirMech de Assets/Resources/ValeEspelhado/ como filhos do líder.
+    // Se o kit não estiver importado, nada muda: o líder continua sendo a esfera.
+    private void CarregarVisuaisDoKit()
+    {
+        if (modeloNave == null && modeloNaveZumbi == null)
+            modeloNave = CriarFilhoDoKit("AlienAbductionShip", "Nave_Alienigena", escalaNave);
+        if (modeloMech == null && modeloCorpoTerrestre == null)
+            modeloMech = CriarFilhoDoKit("AirMech", "Corpo_Mech", escalaMech);
+    }
+
+    private GameObject CriarFilhoDoKit(string nomeModelo, string nomeFilho, float escalaDesejada)
+    {
+        GameObject modelo = Resources.Load<GameObject>(pastaKitNave + "/" + nomeModelo);
+        if (modelo == null)
+        {
+            Debug.LogWarning("[Vale Espelhado] Modelo " + nomeModelo + " não encontrado em Resources/" + pastaKitNave + ".");
+            return null;
+        }
+
+        GameObject filho = Instantiate(modelo, transform);
+        filho.name = nomeFilho;
+        filho.transform.localPosition = Vector3.zero;
+        filho.transform.localRotation = Quaternion.identity;
+        // O Lider_Jogador tem escala (1,5; 0,7; 1,5) na cena, que achataria o
+        // modelo filho. Compensa por eixo para o modelo ficar no tamanho certo.
+        Vector3 escalaPai = transform.localScale;
+        filho.transform.localScale = new Vector3(
+            escalaDesejada / (Mathf.Approximately(escalaPai.x, 0f) ? 1f : escalaPai.x),
+            escalaDesejada / (Mathf.Approximately(escalaPai.y, 0f) ? 1f : escalaPai.y),
+            escalaDesejada / (Mathf.Approximately(escalaPai.z, 0f) ? 1f : escalaPai.z));
+        filho.SetActive(false);
+        return filho;
     }
 
     public void AplicarDadosDoPerfil(DadosLider dadosLider, DadosSkin dadosSkin, Material matJogador)
@@ -82,23 +132,23 @@ public class LiderController : MonoBehaviour
 
     private void AtualizarVisibilidadeVisualNave()
     {
-        bool ehZumbi = (liderAtualId == 1); // ID 1 = Zumbi Roxo no PerfilManager
-        bool mostrarNaveZumbi = ehZumbi && estaVoando;
+        // Antes a nave só aparecia para o líder zumbi (id 1). Agora ela aparece
+        // para qualquer líder quando estiver voando, e o mech aparece no chão.
+        // Sem modelo carregado, a esfera da raiz continua sendo o visual.
+        GameObject nave = NaveAtiva;
+        GameObject corpo = CorpoAtivo;
+        bool mostrarNave = estaVoando && nave != null;
+        bool mostrarCorpo = !mostrarNave && corpo != null;
 
-        if (modeloNaveZumbi != null && modeloNaveZumbi.activeSelf != mostrarNaveZumbi)
-            modeloNaveZumbi.SetActive(mostrarNaveZumbi);
+        if (nave != null && nave.activeSelf != mostrarNave)
+            nave.SetActive(mostrarNave);
+        if (corpo != null && corpo.activeSelf != mostrarCorpo)
+            corpo.SetActive(mostrarCorpo);
 
-        if (modeloCorpoTerrestre != null)
-        {
-            if (modeloCorpoTerrestre.activeSelf == mostrarNaveZumbi)
-                modeloCorpoTerrestre.SetActive(!mostrarNaveZumbi);
-        }
-        else
-        {
-            MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
-            if (mrRaiz != null)
-                mrRaiz.enabled = !mostrarNaveZumbi;
-        }
+        if (meshRaiz == null)
+            meshRaiz = GetComponent<MeshRenderer>();
+        if (meshRaiz != null)
+            meshRaiz.enabled = !(mostrarNave || mostrarCorpo);
     }
 
     void Update()
