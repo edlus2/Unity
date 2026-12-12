@@ -3926,9 +3926,20 @@ public class HUDXbox : MonoBehaviour
 
         DadosLider liderEq = perfil.ObterLiderEquipado();
 
-        GUI.Box(new Rect(20f, 15f, Mathf.Min(760f, w - 290f), 40f),
+        Rect caixaTitulo = new Rect(20f, 15f, Mathf.Min(760f, w - 290f), 40f);
+        GUI.Box(caixaTitulo,
             GameManager.Instance.ObterTituloModoAtual() + "  |  " + liderEq.nome + "  |  ENERGIA: " + GameManager.Instance.recursosJogador,
             estiloTitulo);
+        // Acabamento: borda dourada + faixa luminosa (mesma caixa de sempre).
+        DesenharBordaRetangulo(caixaTitulo,
+            OpcoesOrbit.altoContraste
+                ? new Color(1f, 0.95f, 0.40f, 0.95f)
+                : new Color(1f, 0.85f, 0.25f, 0.55f), 2f);
+        Color corAntTitulo = GUI.color;
+        GUI.color = new Color(0.30f, 0.85f, 1f, 0.80f);
+        GUI.DrawTexture(new Rect(caixaTitulo.x, caixaTitulo.y + caixaTitulo.height - 3f,
+            caixaTitulo.width, 3f), texBranca);
+        GUI.color = corAntTitulo;
 
         float statusY = 65f;
 
@@ -4010,10 +4021,28 @@ public class HUDXbox : MonoBehaviour
                                "\nEnerg: " + tSlot.custoEnergiaPartida + " | " + tSlot.tempoConstrucao.ToString("F0") + "s" +
                                "\n[Tecla " + (i + 4) + "]";
 
-            if (GUI.Button(new Rect(inicioX + i * (largCard + 8f), posY, largCard, altCard), textoCard, selecionada ? estiloCardSelecionado : estiloCardNormal))
+            Rect areaCard = new Rect(inicioX + i * (largCard + 8f), posY, largCard, altCard);
+            if (GUI.Button(areaCard, textoCard, selecionada ? estiloCardSelecionado : estiloCardNormal))
             {
                 if (baseJog != null)
                     baseJog.EncomendarConstrucaoTropa(tSlot);
+            }
+
+            // Acabamento do card: faixa na cor do tipo da tropa no topo e
+            // borda de destaque no card selecionado (sem mudar o layout).
+            Color corTipo = TropaController.CorDoTipo(tSlot.id);
+            Color corAntCard = GUI.color;
+            GUI.color = new Color(corTipo.r, corTipo.g, corTipo.b, 0.95f);
+            GUI.DrawTexture(new Rect(areaCard.x + 3f, areaCard.y + 3f,
+                areaCard.width - 6f, 5f), texBranca);
+            GUI.color = corAntCard;
+            if (selecionada)
+            {
+                float pulsoCard = OpcoesOrbit.reduzirClaroes
+                    ? 0.95f
+                    : 0.70f + 0.30f * Mathf.Sin(Time.unscaledTime * 6f);
+                DesenharBordaRetangulo(areaCard,
+                    new Color(0.30f, 0.95f, 1f, pulsoCard), 2.5f);
             }
         }
 
@@ -4024,8 +4053,18 @@ public class HUDXbox : MonoBehaviour
 
         DesenharAlertasBatalha(w, h, lider);
 
-        GUI.Box(new Rect(w - 340f, posY, 150f, altCard), "PODER 1 [R / B]\nTIRO TRIPLO\n(" + cd1 + ")", (cd1 == "PRONTO") ? estiloPoderPronto : estiloPoderRecarga);
-        GUI.Box(new Rect(w - 175f, posY, 155f, altCard), "PODER 2 [T / Y]\nESPECIAL\n(" + cd2 + ")", (cd2 == "PRONTO") ? estiloPoderPronto : estiloPoderRecarga);
+        Rect caixaPoder1 = new Rect(w - 340f, posY, 150f, altCard);
+        Rect caixaPoder2 = new Rect(w - 175f, posY, 155f, altCard);
+        GUI.Box(caixaPoder1, "PODER 1 [R / B]\nTIRO TRIPLO\n(" + cd1 + ")", (cd1 == "PRONTO") ? estiloPoderPronto : estiloPoderRecarga);
+        GUI.Box(caixaPoder2, "PODER 2 [T / Y]\nESPECIAL\n(" + cd2 + ")", (cd2 == "PRONTO") ? estiloPoderPronto : estiloPoderRecarga);
+
+        // Acabamento dos poderes: borda (dourada quando pronto) e barrinha
+        // de recarga no rodapé da própria caixa.
+        DesenharAcabamentoPoder(caixaPoder1, lider.FracaoCooldownPoder1, cd1 == "PRONTO");
+        DesenharAcabamentoPoder(caixaPoder2, lider.FracaoCooldownPoder2, cd2 == "PRONTO");
+
+        // Flash de dano + vinheta de vida baixa (respeita "reduzir clarões").
+        DesenharFlashDanoBatalha(w, h, lider);
 
         if (jogoPausado)
         {
@@ -4060,6 +4099,66 @@ public class HUDXbox : MonoBehaviour
             }
             DesenharBordaFoco(btnSair, focoPausa == 1);
         }
+    }
+
+    // Borda + barrinha de recarga dentro da caixa do poder (mesmo layout).
+    private void DesenharAcabamentoPoder(Rect caixa, float fracaoCooldown, bool pronto)
+    {
+        Color corBorda = pronto
+            ? new Color(1f, 0.85f, 0.25f, 0.90f)
+            : new Color(0.45f, 0.55f, 0.65f, 0.55f);
+        DesenharBordaRetangulo(caixa, corBorda, 2f);
+
+        float progresso = 1f - Mathf.Clamp01(fracaoCooldown);
+        Rect trilho = new Rect(caixa.x + 10f, caixa.y + caixa.height - 13f,
+            caixa.width - 20f, 6f);
+        Color corAnt = GUI.color;
+        GUI.color = new Color(0.08f, 0.10f, 0.14f, 0.85f);
+        GUI.DrawTexture(trilho, texBranca);
+        GUI.color = pronto
+            ? new Color(0.35f, 1f, 0.45f, 0.95f)
+            : new Color(0.30f, 0.75f, 1f, 0.90f);
+        GUI.DrawTexture(new Rect(trilho.x, trilho.y,
+            trilho.width * progresso, trilho.height), texBranca);
+        GUI.color = corAnt;
+    }
+
+    // Vinheta vermelha nas bordas: flash ao tomar dano e pulso suave
+    // quando a vida do líder está abaixo de 30%.
+    private void DesenharFlashDanoBatalha(float w, float h, LiderController lider)
+    {
+        if (lider == null || lider.estaMorto || texBranca == null) return;
+
+        float alfaFlash = EfeitosOrbit.FlashTelaAlpha * 0.55f;
+        float pctVida = lider.vidaMaxima > 0f
+            ? Mathf.Clamp01(lider.vidaAtual / lider.vidaMaxima) : 1f;
+        float alfaVidaBaixa = 0f;
+        if (pctVida < 0.30f)
+        {
+            float pulso = OpcoesOrbit.reduzirClaroes
+                ? 0.55f
+                : 0.45f + 0.35f * Mathf.Sin(Time.unscaledTime * 4.5f);
+            alfaVidaBaixa = (1f - pctVida / 0.30f) * 0.38f * pulso *
+                            (0.40f + 0.60f * OpcoesOrbit.FatorClaroes);
+        }
+
+        float alfa = Mathf.Max(alfaFlash, alfaVidaBaixa);
+        if (alfa <= 0.01f) return;
+
+        Color corAnt = GUI.color;
+        float espessura = 46f;
+        // Quatro faixas com degradê simples (duas camadas por borda).
+        for (int camada = 0; camada < 2; camada++)
+        {
+            float esp = espessura * (camada == 0 ? 1f : 0.55f);
+            float a = alfa * (camada == 0 ? 0.55f : 0.85f);
+            GUI.color = new Color(0.85f, 0.10f, 0.08f, a);
+            GUI.DrawTexture(new Rect(0f, 0f, w, esp), texBranca);
+            GUI.DrawTexture(new Rect(0f, h - esp, w, esp), texBranca);
+            GUI.DrawTexture(new Rect(0f, 0f, esp, h), texBranca);
+            GUI.DrawTexture(new Rect(w - esp, 0f, esp, h), texBranca);
+        }
+        GUI.color = corAnt;
     }
 
     private void DesenharAlertasBatalha(float w, float h, LiderController lider)
@@ -4158,14 +4257,31 @@ public class HUDXbox : MonoBehaviour
 
     private void DesenharMinimapa(float mapX, float mapY, float mapW, float mapH, LiderController lider)
     {
-        GUI.color = new Color(0.06f, 0.09f, 0.12f, 0.88f);
-        GUI.DrawTexture(new Rect(mapX, mapY, mapW, mapH), texBranca);
+        Rect areaMapa = new Rect(mapX, mapY, mapW, mapH);
+        bool contraste = OpcoesOrbit.altoContraste;
 
-        GUI.color = new Color(1f, 1f, 1f, 0.45f);
-        GUI.DrawTexture(new Rect(mapX, mapY, mapW, 2f), texBranca);
-        GUI.DrawTexture(new Rect(mapX, mapY + mapH - 2f, mapW, 2f), texBranca);
-        GUI.DrawTexture(new Rect(mapX, mapY, 2f, mapH), texBranca);
-        GUI.DrawTexture(new Rect(mapX + mapW - 2f, mapY, 2f, mapH), texBranca);
+        // Fundo em degradê escuro + grade sutil de radar.
+        GUI.color = contraste
+            ? new Color(0.02f, 0.03f, 0.05f, 0.96f)
+            : new Color(0.05f, 0.10f, 0.14f, 0.90f);
+        GUI.DrawTexture(areaMapa, texBranca);
+        GUI.color = new Color(0.10f, 0.20f, 0.26f, contraste ? 0.35f : 0.55f);
+        GUI.DrawTexture(new Rect(mapX, mapY, mapW, mapH * 0.45f), texBranca);
+
+        GUI.color = new Color(0.35f, 0.75f, 0.85f, contraste ? 0.28f : 0.16f);
+        for (int i = 1; i < 4; i++)
+        {
+            GUI.DrawTexture(new Rect(mapX + mapW * i / 4f, mapY + 4f, 1f, mapH - 24f), texBranca);
+            GUI.DrawTexture(new Rect(mapX + 4f, mapY + (mapH - 20f) * i / 4f, mapW - 8f, 1f), texBranca);
+        }
+
+        // Borda dupla: dourada por fora, ciano por dentro.
+        DesenharBordaRetangulo(areaMapa,
+            contraste ? new Color(1f, 0.95f, 0.40f, 0.95f)
+                      : new Color(1f, 0.85f, 0.25f, 0.65f), 2f);
+        DesenharBordaRetangulo(
+            new Rect(mapX + 3f, mapY + 3f, mapW - 6f, mapH - 6f),
+            new Color(0.30f, 0.85f, 1f, contraste ? 0.75f : 0.40f), 1f);
 
         Vector2 mundo = GameManager.Instance.tamanhoMundoMapa;
 
@@ -4177,29 +4293,36 @@ public class HUDXbox : MonoBehaviour
                 Vector2 p = MundoParaMinimapa(b.transform.position, mapX, mapY, mapW, mapH, mundo);
 
                 float tamBase = b.ehBaseCentral ? 11f : 8f;
+                Color corBase;
                 if (b.dono == BaseController.Dono.Jogador)
-                    GUI.color = new Color(0.2f, 0.65f, 1f, 1f);
+                    corBase = new Color(0.2f, 0.65f, 1f, 1f);
                 else if (b.dono == BaseController.Dono.Inimigo)
                 {
                     float pulso = (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia)
                         ? (0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 7f))
                         : 1f;
-                    GUI.color = new Color(1f, 0.15f, 0.15f, pulso);
+                    corBase = new Color(1f, 0.15f, 0.15f, pulso);
                     tamBase = (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia) ? 12f : tamBase;
                 }
                 else
-                    GUI.color = Color.yellow;
+                    corBase = Color.yellow;
 
-                GUI.DrawTexture(new Rect(p.x - tamBase / 2f, p.y - tamBase / 2f, tamBase, tamBase), texBranca);
+                // Anel ao redor da base + ponto com borda escura.
+                DesenharBordaRetangulo(
+                    new Rect(p.x - tamBase * 0.85f, p.y - tamBase * 0.85f,
+                             tamBase * 1.7f, tamBase * 1.7f),
+                    new Color(corBase.r, corBase.g, corBase.b, 0.55f), 1.5f);
+                DesenharPontoMinimapa(p, tamBase, corBase);
 
                 if (GameManager.Instance.BaseSobAtaqueAtual == b)
                 {
-                    float pulsoAnel = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 9f);
-                    GUI.color = new Color(1f, 0.25f, 0.20f, pulsoAnel);
-                    float tamAnel = tamBase + 9f;
+                    float pulsoAnel = OpcoesOrbit.reduzirClaroes
+                        ? 0.95f
+                        : 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 9f);
+                    float tamAnel = tamBase + 13f;
                     DesenharBordaRetangulo(
                         new Rect(p.x - tamAnel / 2f, p.y - tamAnel / 2f, tamAnel, tamAnel),
-                        GUI.color, 2.5f);
+                        new Color(1f, 0.25f, 0.20f, pulsoAnel), 2.5f);
                 }
             }
         }
@@ -4208,24 +4331,61 @@ public class HUDXbox : MonoBehaviour
         {
             if (t == null) continue;
             Vector2 p = MundoParaMinimapa(t.transform.position, mapX, mapY, mapW, mapH, mundo);
-            GUI.color = (t.dono == BaseController.Dono.Jogador) ? Color.green : new Color(1f, 0.35f, 0.35f, 1f);
-            GUI.DrawTexture(new Rect(p.x - 2.5f, p.y - 2.5f, 5f, 5f), texBranca);
+            Color corTropa = (t.dono == BaseController.Dono.Jogador)
+                ? Color.green : new Color(1f, 0.35f, 0.35f, 1f);
+            DesenharPontoMinimapa(p, 5f, corTropa);
         }
 
         InimigoIA inimigo = FindFirstObjectByType<InimigoIA>();
-        if (inimigo != null && inimigo.gameObject.activeInHierarchy)
+        if (inimigo != null && inimigo.gameObject.activeInHierarchy && !inimigo.estaMorto)
         {
             Vector2 pIni = MundoParaMinimapa(inimigo.transform.position, mapX, mapY, mapW, mapH, mundo);
-            GUI.color = new Color(1f, 0.5f, 0f, 1f);
-            GUI.DrawTexture(new Rect(pIni.x - 4.5f, pIni.y - 4.5f, 9f, 9f), texBranca);
+            DesenharPontoMinimapa(pIni, 9f, new Color(1f, 0.5f, 0f, 1f));
+            GUIStyle estiloX = new GUIStyle(estiloHeaderTexto);
+            estiloX.fontSize = 11;
+            estiloX.normal.textColor = Color.white;
+            GUI.Label(new Rect(pIni.x - 8f, pIni.y - 9f, 16f, 16f), "X", estiloX);
         }
 
+        // Jogador: ponto ciano com anel pulsante e setinha da direção da nave.
         Vector2 pJog = MundoParaMinimapa(lider.transform.position, mapX, mapY, mapW, mapH, mundo);
-        GUI.color = Color.cyan;
-        GUI.DrawTexture(new Rect(pJog.x - 4.5f, pJog.y - 4.5f, 9f, 9f), texBranca);
+        float pulsoJog = OpcoesOrbit.reduzirClaroes
+            ? 15f
+            : 13f + 3f * Mathf.Sin(Time.unscaledTime * 5f);
+        DesenharBordaRetangulo(
+            new Rect(pJog.x - pulsoJog / 2f, pJog.y - pulsoJog / 2f, pulsoJog, pulsoJog),
+            new Color(0.30f, 0.95f, 1f, 0.75f), 1.5f);
+        DesenharPontoMinimapa(pJog, 9f, Color.cyan);
 
-        GUI.color = Color.white;
+        // Setinha deslocada na direção para onde a nave aponta.
+        Vector3 frente = lider.transform.forward;
+        Vector2 dirSeta = new Vector2(frente.x, -frente.z);
+        if (dirSeta.sqrMagnitude < 0.01f) dirSeta = Vector2.up;
+        dirSeta.Normalize();
+        Vector2 posSeta = pJog + dirSeta * 13f;
+        string glifoSeta = Mathf.Abs(dirSeta.x) > Mathf.Abs(dirSeta.y)
+            ? (dirSeta.x > 0f ? "►" : "◄")
+            : (dirSeta.y > 0f ? "▼" : "▲");
+        GUIStyle estiloSetaJog = new GUIStyle(estiloHeaderTexto);
+        estiloSetaJog.fontSize = 13;
+        estiloSetaJog.normal.textColor = Color.white;
+        GUI.Label(new Rect(posSeta.x - 8f, posSeta.y - 9f, 16f, 16f), glifoSeta, estiloSetaJog);
+
+        GUI.color = contraste ? new Color(1f, 0.97f, 0.70f) : Color.white;
         GUI.Label(new Rect(mapX + 6f, mapY + mapH - 20f, mapW - 12f, 18f), "RADAR: Você(Ciano) | Bases | Tropas");
+        GUI.color = Color.white;
+    }
+
+    // Ponto do minimapa com borda escura para destacar do fundo.
+    private void DesenharPontoMinimapa(Vector2 centro, float tamanho, Color cor)
+    {
+        GUI.color = new Color(0.03f, 0.05f, 0.08f, 0.95f);
+        float tamBorda = tamanho + 2.5f;
+        GUI.DrawTexture(new Rect(centro.x - tamBorda / 2f, centro.y - tamBorda / 2f,
+            tamBorda, tamBorda), texBranca);
+        GUI.color = cor;
+        GUI.DrawTexture(new Rect(centro.x - tamanho / 2f, centro.y - tamanho / 2f,
+            tamanho, tamanho), texBranca);
     }
 
     private Vector2 MundoParaMinimapa(Vector3 posMundo, float mapX, float mapY, float mapW, float mapH, Vector2 tamanhoMundo)

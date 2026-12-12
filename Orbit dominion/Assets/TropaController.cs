@@ -22,9 +22,25 @@ public class TropaController : MonoBehaviour
     private bool defesaDefinida = false;
     private bool estavaSendoCarregada = false;
 
+    [Header("Visual (preenchido ao nascer na base)")]
+    [Tooltip("Tipo no catálogo (0..9). -1 = ainda não definido (usa Soldado).")]
+    public int tipoTropa = -1;
+    public Color corFaccao = new Color(0.20f, 0.55f, 1f);
+    [Tooltip("Ligado quando a tropa nasceu de um prefab do Inspector " +
+             "(prefabsSoldados3D): o visual dele é respeitado como está.")]
+    public bool visualExterno = false;
+
+    private Transform visualTropa;
+    private Vector3 visualPosicaoBase;
+    private float faseBalanco = 0f;
+    private float recuoTiro = 0f;
+    private Vector3 posicaoAnteriorAnimacao;
+    private bool animacaoInicializada = false;
+
     void Start()
     {
         vidaAtual = vidaMaxima;
+        AplicarVisual();
         AjustarAlturaNoRelevo();
         posicaoDefesa = transform.position;
         defesaDefinida = true;
@@ -38,6 +54,8 @@ public class TropaController : MonoBehaviour
     void Update()
     {
         if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo()) return;
+
+        AtualizarAnimacaoVisual();
 
         // Se acabou de ser solto pela nave, fixa o novo ponto de guarda onde foi colocado!
         if (estavaSendoCarregada && !sendoCarregada)
@@ -236,6 +254,9 @@ public class TropaController : MonoBehaviour
     {
         Vector3 origem = transform.position + Vector3.up * 0.4f;
         Vector3 dir = (new Vector3(alvoPos.x, origem.y, alvoPos.z) - origem).normalized;
+        recuoTiro = 1f;
+        EfeitosOrbit.Faiscas(origem + dir * 0.75f,
+            dono == BaseController.Dono.Jogador ? Color.cyan : new Color(1f, 0.45f, 0.20f), 5);
 
         GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         Destroy(esfera.GetComponent<Collider>());
@@ -254,9 +275,497 @@ public class TropaController : MonoBehaviour
         vidaAtual -= quantia;
         if (vidaAtual <= 0f)
         {
+            float escalaExplosao = tipoTropa >= 4 ? 1.5f : 1f;
+            EfeitosOrbit.Explosao(transform.position + Vector3.up * 0.4f, escalaExplosao);
             OndaVisual.CriarOnda(transform.position, Color.yellow, 2.5f, 0.25f);
             SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.28f);
             Destroy(gameObject);
         }
+    }
+
+    // ========================================================================
+    // VISUAL PRÓPRIO POR TIPO (primitivas compostas ou FBX plugado)
+    //
+    // Cada um dos 10 tipos do catálogo tem forma e cor próprias, com peças na
+    // cor da facção. Se o Edlu subir o FBX do tipo em
+    // Assets/Resources/Modelos3D/ (Tropa_Soldado.fbx, Tropa_Tanque.fbx...),
+    // o modelo dele entra no lugar, alinhado e na altura certa sozinho.
+    // ========================================================================
+
+    private static readonly string[] ArquivosModeloPorTipo =
+    {
+        "Modelos3D/Tropa_Soldado",    // 0 Soldado Recruta
+        "Modelos3D/Tropa_Atirador",   // 1 Atirador Preciso
+        "Modelos3D/Tropa_Tanque",     // 2 Tanque Blindado
+        "Modelos3D/Tropa_Artilharia", // 3 Artilharia Pesada
+        "Modelos3D/Tropa_Colosso",    // 4 Colosso de Cerco
+        "Modelos3D/Tropa_Corredor",   // 5 Corredor Mutante
+        "Modelos3D/Tropa_Sniper",     // 6 Sniper Alienígena
+        "Modelos3D/Tropa_Walker",     // 7 Walker de Plasma
+        "Modelos3D/Tropa_Orbital",    // 8 Canhão Orbital
+        "Modelos3D/Tropa_Tita"        // 9 Titã Destruidor
+    };
+
+    private static readonly float[] AlturaAlvoPorTipo =
+    {
+        1.30f, 1.45f, 1.05f, 1.35f, 1.95f, 1.25f, 1.60f, 1.75f, 1.85f, 2.45f
+    };
+
+    private static readonly Color[] CoresPorTipo =
+    {
+        new Color(0.35f, 0.45f, 0.30f), // 0 Soldado: verde militar
+        new Color(0.30f, 0.38f, 0.48f), // 1 Atirador: azul acinzentado
+        new Color(0.32f, 0.36f, 0.28f), // 2 Tanque: verde blindado
+        new Color(0.45f, 0.36f, 0.24f), // 3 Artilharia: marrom areia
+        new Color(0.28f, 0.28f, 0.34f), // 4 Colosso: grafite
+        new Color(0.35f, 0.72f, 0.25f), // 5 Corredor: verde mutante
+        new Color(0.45f, 0.62f, 0.55f), // 6 Sniper ET: verde alien
+        new Color(0.40f, 0.30f, 0.55f), // 7 Walker: roxo plasma
+        new Color(0.55f, 0.45f, 0.25f), // 8 Orbital: dourado escuro
+        new Color(0.38f, 0.22f, 0.22f)  // 9 Titã: vermelho escuro
+    };
+
+    public static Color CorDoTipo(int tipo)
+    {
+        return CoresPorTipo[Mathf.Clamp(tipo, 0, CoresPorTipo.Length - 1)];
+    }
+
+    public static float AlturaAlvoDoTipo(int tipo)
+    {
+        return AlturaAlvoPorTipo[Mathf.Clamp(tipo, 0, AlturaAlvoPorTipo.Length - 1)];
+    }
+
+    // Monta (ou remonta) o visual desta tropa. Chamado no Start; a base
+    // preenche tipoTropa/corFaccao/visualExterno antes disso.
+    public void AplicarVisual()
+    {
+        if (visualExterno) return;
+
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+
+        // Remove visual anterior (ex.: tropa clonada de outra em campo).
+        Transform antigo = transform.Find("Visual_Tropa");
+        if (antigo != null) Destroy(antigo.gameObject);
+
+        // O visual é montado em metros; compensa a escala da raiz (que vem
+        // do catálogo) para não deformar a forma.
+        Vector3 escalaRaiz = transform.localScale;
+        Vector3 compensacao = new Vector3(
+            Mathf.Abs(escalaRaiz.x) > 0.01f ? 1f / escalaRaiz.x : 1f,
+            Mathf.Abs(escalaRaiz.y) > 0.01f ? 1f / escalaRaiz.y : 1f,
+            Mathf.Abs(escalaRaiz.z) > 0.01f ? 1f / escalaRaiz.z : 1f);
+
+        GameObject visual = CriarVisualTropa(transform, tipo, corFaccao, compensacao);
+        visualTropa = visual.transform;
+        // Raiz fica 0,5 m acima do solo: pés do visual no chão.
+        visualPosicaoBase = new Vector3(0f, -0.5f * compensacao.y, 0f);
+        visualTropa.localPosition = visualPosicaoBase;
+
+        // Esconde a cápsula/modelo genérico de origem (prefabTropa, clone):
+        // quem aparece é o visual do tipo. Modelo próprio por tipo entra
+        // pelo prefabsSoldados3D (visualExterno) ou pelo FBX de Resources.
+        foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null) continue;
+            if (r.transform.IsChildOf(visualTropa)) continue;
+            if (r.gameObject.name.Contains("BarraVida")) continue;
+            if (r.gameObject.name.StartsWith("Efeito")) continue;
+            r.enabled = false;
+        }
+
+        posicaoAnteriorAnimacao = transform.position;
+        animacaoInicializada = true;
+    }
+
+    // Cria o visual de um tipo sob o pai dado (tropa ou guarda neutro).
+    // Tenta o FBX do tipo; sem FBX, monta a forma composta por código.
+    public static GameObject CriarVisualTropa(
+        Transform pai, int tipo, Color corFaccao, Vector3 compensacaoEscala)
+    {
+        int tipoSeguro = Mathf.Clamp(tipo, 0, 9);
+        GameObject visual = new GameObject("Visual_Tropa");
+        visual.transform.SetParent(pai, false);
+        visual.transform.localScale = compensacaoEscala;
+
+        GameObject modelo = ModeloOrbit.Plugar(
+            visual.transform, ArquivosModeloPorTipo[tipoSeguro],
+            new ModeloOrbit.Opcoes
+            {
+                nomeSuporte = "Modelo_Tropa",
+                tamanhoAlvo = AlturaAlvoPorTipo[tipoSeguro],
+                usarAltura = true,
+                ancoragem = ModeloOrbit.Ancoragem.Base,
+                giroYGraus = ModeloOrbit.AjusteGiro.TropaPorTipo[tipoSeguro],
+                aplicarTint = true,
+                corTint = corFaccao,
+                forcaTint = 0.35f
+            });
+        if (modelo != null) return visual;
+
+        MontarVisualPrimitivo(visual.transform, tipoSeguro, corFaccao);
+        return visual;
+    }
+
+    // Balanço ao andar + recuo ao atirar (só visual, não mexe no combate).
+    private void AtualizarAnimacaoVisual()
+    {
+        if (visualTropa == null) return;
+        if (!animacaoInicializada)
+        {
+            posicaoAnteriorAnimacao = transform.position;
+            animacaoInicializada = true;
+        }
+
+        Vector3 deslocamento = transform.position - posicaoAnteriorAnimacao;
+        deslocamento.y = 0f;
+        posicaoAnteriorAnimacao = transform.position;
+
+        float velocidadeReal = Time.deltaTime > 0f
+            ? deslocamento.magnitude / Time.deltaTime : 0f;
+        bool andando = !sendoCarregada && velocidadeReal > 0.4f;
+
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+        bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
+        float ritmo = tipo == 5 ? 13f : (pesado ? 5.5f : 9f);
+        float amplitude = pesado ? 0.035f : 0.07f;
+
+        if (andando)
+            faseBalanco += Time.deltaTime * ritmo;
+        else
+            faseBalanco = Mathf.Lerp(faseBalanco,
+                Mathf.Round(faseBalanco / Mathf.PI) * Mathf.PI, Time.deltaTime * 8f);
+
+        recuoTiro = Mathf.Max(0f, recuoTiro - Time.deltaTime * 7f);
+
+        float bob = andando ? Mathf.Abs(Mathf.Sin(faseBalanco)) * amplitude : 0f;
+        float balancoLateral = andando ? Mathf.Sin(faseBalanco) * (pesado ? 2.2f : 4.5f) : 0f;
+        float inclinacaoFrente = (tipo == 5 ? 10f : 0f) - recuoTiro * 7f;
+
+        Vector3 escalaRaiz = transform.localScale;
+        float compY = Mathf.Abs(escalaRaiz.y) > 0.01f ? 1f / escalaRaiz.y : 1f;
+        float compZ = Mathf.Abs(escalaRaiz.z) > 0.01f ? 1f / escalaRaiz.z : 1f;
+
+        visualTropa.localPosition = visualPosicaoBase + new Vector3(
+            0f, bob * compY, -recuoTiro * 0.13f * compZ);
+        visualTropa.localRotation = Quaternion.Euler(
+            inclinacaoFrente, 0f, balancoLateral);
+    }
+
+    // ------------------------------------------------ formas compostas por tipo
+    // Convenção: frente = +Z, pés em y=0, altura em metros (AlturaAlvoPorTipo).
+    private static void MontarVisualPrimitivo(Transform raiz, int tipo, Color faccao)
+    {
+        Color corpo = CoresPorTipo[tipo];
+        Color escuro = new Color(0.16f, 0.17f, 0.20f);
+        Color metal = new Color(0.45f, 0.48f, 0.52f);
+        Color pele = new Color(0.85f, 0.65f, 0.48f);
+
+        switch (tipo)
+        {
+            case 1: // Atirador Preciso: alto e magro, rifle longo, capa
+                Pernas(raiz, 0.62f, 0.13f, escuro);
+                Parte(raiz, "Torso", PrimitiveType.Capsule, new Vector3(0f, 0.92f, 0f),
+                    new Vector3(0.34f, 0.34f, 0.28f), corpo);
+                Parte(raiz, "Colete_Faccao", PrimitiveType.Cube, new Vector3(0f, 0.95f, 0.10f),
+                    new Vector3(0.36f, 0.42f, 0.14f), faccao);
+                Parte(raiz, "Capa", PrimitiveType.Cube, new Vector3(0f, 0.78f, -0.20f),
+                    new Vector3(0.40f, 0.85f, 0.05f), new Vector3(8f, 0f, 0f), corpo * 0.7f);
+                Cabeca(raiz, 1.32f, pele, faccao);
+                Parte(raiz, "Viseira", PrimitiveType.Cube, new Vector3(0f, 1.34f, 0.14f),
+                    new Vector3(0.24f, 0.07f, 0.05f), Color.cyan, true);
+                Rifle(raiz, new Vector3(0.16f, 1.02f, 0.34f), 0.95f, escuro);
+                Parte(raiz, "Antena", PrimitiveType.Cylinder, new Vector3(-0.14f, 1.52f, -0.05f),
+                    new Vector3(0.025f, 0.20f, 0.025f), metal, false, false);
+                break;
+
+            case 2: // Tanque Blindado: esteiras, casco, torre e canhão
+                Parte(raiz, "Esteira_Esq", PrimitiveType.Cube, new Vector3(-0.42f, 0.22f, 0f),
+                    new Vector3(0.30f, 0.44f, 1.25f), escuro);
+                Parte(raiz, "Esteira_Dir", PrimitiveType.Cube, new Vector3(0.42f, 0.22f, 0f),
+                    new Vector3(0.30f, 0.44f, 1.25f), escuro);
+                for (int i = 0; i < 3; i++)
+                {
+                    float z = -0.42f + i * 0.42f;
+                    Parte(raiz, "Roda_Esq", PrimitiveType.Cylinder, new Vector3(-0.58f, 0.22f, z),
+                        new Vector3(0.30f, 0.06f, 0.30f), new Vector3(0f, 0f, 90f), metal, false, false);
+                    Parte(raiz, "Roda_Dir", PrimitiveType.Cylinder, new Vector3(0.58f, 0.22f, z),
+                        new Vector3(0.30f, 0.06f, 0.30f), new Vector3(0f, 0f, 90f), metal, false, false);
+                }
+                Parte(raiz, "Casco", PrimitiveType.Cube, new Vector3(0f, 0.52f, 0f),
+                    new Vector3(0.85f, 0.34f, 1.15f), corpo);
+                Parte(raiz, "Faixa_Faccao", PrimitiveType.Cube, new Vector3(0f, 0.62f, 0.30f),
+                    new Vector3(0.87f, 0.12f, 0.50f), faccao);
+                Parte(raiz, "Torre", PrimitiveType.Cylinder, new Vector3(0f, 0.82f, -0.08f),
+                    new Vector3(0.62f, 0.20f, 0.62f), corpo * 1.1f);
+                Parte(raiz, "Canhao", PrimitiveType.Cylinder, new Vector3(0f, 0.86f, 0.48f),
+                    new Vector3(0.11f, 0.55f, 0.11f), new Vector3(90f, 0f, 0f), escuro);
+                Parte(raiz, "Luz_Frontal", PrimitiveType.Sphere, new Vector3(0f, 0.55f, 0.60f),
+                    new Vector3(0.13f, 0.13f, 0.08f), new Color(1f, 0.9f, 0.5f), true, false);
+                Parte(raiz, "Antena", PrimitiveType.Cylinder, new Vector3(0.24f, 1.18f, -0.30f),
+                    new Vector3(0.02f, 0.30f, 0.02f), metal, false, false);
+                break;
+
+            case 3: // Artilharia Pesada: canhão grosso inclinado, escudo, rodas
+                Parte(raiz, "Plataforma", PrimitiveType.Cube, new Vector3(0f, 0.30f, 0f),
+                    new Vector3(0.80f, 0.22f, 1.05f), corpo);
+                Parte(raiz, "Roda_Esq", PrimitiveType.Cylinder, new Vector3(-0.48f, 0.34f, 0.18f),
+                    new Vector3(0.62f, 0.10f, 0.62f), new Vector3(0f, 0f, 90f), escuro);
+                Parte(raiz, "Roda_Dir", PrimitiveType.Cylinder, new Vector3(0.48f, 0.34f, 0.18f),
+                    new Vector3(0.62f, 0.10f, 0.62f), new Vector3(0f, 0f, 90f), escuro);
+                Parte(raiz, "Apoio_Traseiro", PrimitiveType.Cube, new Vector3(0f, 0.16f, -0.62f),
+                    new Vector3(0.55f, 0.12f, 0.45f), new Vector3(18f, 0f, 0f), escuro);
+                Parte(raiz, "Escudo_Faccao", PrimitiveType.Cube, new Vector3(0f, 0.72f, 0.42f),
+                    new Vector3(0.85f, 0.70f, 0.08f), new Vector3(-14f, 0f, 0f), faccao);
+                Parte(raiz, "Canhao", PrimitiveType.Cylinder, new Vector3(0f, 0.92f, 0.28f),
+                    new Vector3(0.20f, 0.62f, 0.20f), new Vector3(58f, 0f, 0f), metal);
+                Parte(raiz, "Boca_Canhao", PrimitiveType.Cylinder, new Vector3(0f, 1.22f, 0.58f),
+                    new Vector3(0.26f, 0.14f, 0.26f), new Vector3(58f, 0f, 0f), escuro);
+                Parte(raiz, "Caixa_Municao", PrimitiveType.Cube, new Vector3(-0.30f, 0.52f, -0.38f),
+                    new Vector3(0.34f, 0.26f, 0.34f), corpo * 0.75f);
+                Parte(raiz, "Caixa_Municao2", PrimitiveType.Cube, new Vector3(0.30f, 0.52f, -0.38f),
+                    new Vector3(0.34f, 0.26f, 0.34f), corpo * 0.85f);
+                break;
+
+            case 4: // Colosso de Cerco: gigante de ombreiras e canhões duplos
+                Pernas(raiz, 0.70f, 0.24f, escuro);
+                Parte(raiz, "Torso", PrimitiveType.Cube, new Vector3(0f, 1.18f, 0f),
+                    new Vector3(0.95f, 0.85f, 0.62f), corpo);
+                Parte(raiz, "Peito_Faccao", PrimitiveType.Cube, new Vector3(0f, 1.28f, 0.33f),
+                    new Vector3(0.70f, 0.55f, 0.08f), faccao);
+                Parte(raiz, "Nucleo", PrimitiveType.Sphere, new Vector3(0f, 1.28f, 0.40f),
+                    new Vector3(0.24f, 0.24f, 0.12f), faccao, true, false);
+                Parte(raiz, "Ombreira_Esq", PrimitiveType.Sphere, new Vector3(-0.62f, 1.52f, 0f),
+                    new Vector3(0.48f, 0.42f, 0.48f), corpo * 1.15f);
+                Parte(raiz, "Ombreira_Dir", PrimitiveType.Sphere, new Vector3(0.62f, 1.52f, 0f),
+                    new Vector3(0.48f, 0.42f, 0.48f), corpo * 1.15f);
+                Parte(raiz, "Canhao_Esq", PrimitiveType.Cylinder, new Vector3(-0.62f, 1.62f, 0.38f),
+                    new Vector3(0.14f, 0.42f, 0.14f), new Vector3(90f, 0f, 0f), escuro);
+                Parte(raiz, "Canhao_Dir", PrimitiveType.Cylinder, new Vector3(0.62f, 1.62f, 0.38f),
+                    new Vector3(0.14f, 0.42f, 0.14f), new Vector3(90f, 0f, 0f), escuro);
+                Parte(raiz, "Braco_Esq", PrimitiveType.Cylinder, new Vector3(-0.66f, 1.02f, 0.05f),
+                    new Vector3(0.22f, 0.42f, 0.22f), corpo * 0.9f);
+                Parte(raiz, "Braco_Dir", PrimitiveType.Cylinder, new Vector3(0.66f, 1.02f, 0.05f),
+                    new Vector3(0.22f, 0.42f, 0.22f), corpo * 0.9f);
+                Parte(raiz, "Cabeca", PrimitiveType.Cube, new Vector3(0f, 1.78f, 0.05f),
+                    new Vector3(0.34f, 0.30f, 0.34f), escuro);
+                Parte(raiz, "Visor", PrimitiveType.Cube, new Vector3(0f, 1.80f, 0.24f),
+                    new Vector3(0.26f, 0.07f, 0.04f), Color.red, true, false);
+                break;
+
+            case 5: // Corredor Mutante: inclinado, garras e espinhos
+                Parte(raiz, "Perna_Esq", PrimitiveType.Cylinder, new Vector3(-0.16f, 0.32f, -0.08f),
+                    new Vector3(0.15f, 0.36f, 0.15f), new Vector3(24f, 0f, 6f), corpo * 0.8f);
+                Parte(raiz, "Perna_Dir", PrimitiveType.Cylinder, new Vector3(0.16f, 0.32f, 0.14f),
+                    new Vector3(0.15f, 0.36f, 0.15f), new Vector3(-28f, 0f, -6f), corpo * 0.8f);
+                Parte(raiz, "Torso", PrimitiveType.Capsule, new Vector3(0f, 0.82f, 0.08f),
+                    new Vector3(0.40f, 0.40f, 0.34f), new Vector3(18f, 0f, 0f), corpo);
+                Parte(raiz, "Faixa_Faccao", PrimitiveType.Cube, new Vector3(0f, 0.88f, 0.28f),
+                    new Vector3(0.42f, 0.16f, 0.10f), new Vector3(18f, 0f, 0f), faccao);
+                Parte(raiz, "Cabeca", PrimitiveType.Sphere, new Vector3(0f, 1.22f, 0.26f),
+                    new Vector3(0.34f, 0.32f, 0.46f), corpo * 1.1f);
+                Parte(raiz, "Olho_Esq", PrimitiveType.Sphere, new Vector3(-0.09f, 1.27f, 0.47f),
+                    new Vector3(0.07f, 0.07f, 0.05f), new Color(1f, 0.85f, 0.2f), true, false);
+                Parte(raiz, "Olho_Dir", PrimitiveType.Sphere, new Vector3(0.09f, 1.27f, 0.47f),
+                    new Vector3(0.07f, 0.07f, 0.05f), new Color(1f, 0.85f, 0.2f), true, false);
+                Parte(raiz, "Braco_Esq", PrimitiveType.Cylinder, new Vector3(-0.34f, 0.78f, 0.22f),
+                    new Vector3(0.12f, 0.40f, 0.12f), new Vector3(38f, 0f, 14f), corpo);
+                Parte(raiz, "Braco_Dir", PrimitiveType.Cylinder, new Vector3(0.34f, 0.78f, 0.22f),
+                    new Vector3(0.12f, 0.40f, 0.12f), new Vector3(38f, 0f, -14f), corpo);
+                ModeloOrbit.ParteCone(raiz, "Garra_Esq", new Vector3(-0.44f, 0.48f, 0.48f),
+                    new Vector3(0.16f, 0.42f, 0.16f), new Vector3(115f, 0f, 0f), new Color(0.92f, 0.90f, 0.80f));
+                ModeloOrbit.ParteCone(raiz, "Garra_Dir", new Vector3(0.44f, 0.48f, 0.48f),
+                    new Vector3(0.16f, 0.42f, 0.16f), new Vector3(115f, 0f, 0f), new Color(0.92f, 0.90f, 0.80f));
+                for (int i = 0; i < 3; i++)
+                {
+                    ModeloOrbit.ParteCone(raiz, "Espinho_Costas", new Vector3(0f, 1.02f - i * 0.20f, -0.16f - i * 0.04f),
+                        new Vector3(0.14f, 0.34f - i * 0.05f, 0.14f), new Vector3(-32f, 0f, 0f), corpo * 0.65f);
+                }
+                break;
+
+            case 6: // Sniper Alienígena: cabeça grande, olhos enormes, rifle fino
+                Pernas(raiz, 0.68f, 0.11f, corpo * 0.8f);
+                Parte(raiz, "Torso", PrimitiveType.Capsule, new Vector3(0f, 0.98f, 0f),
+                    new Vector3(0.32f, 0.34f, 0.26f), corpo);
+                Parte(raiz, "Colete_Faccao", PrimitiveType.Cube, new Vector3(0f, 1.00f, 0.09f),
+                    new Vector3(0.34f, 0.40f, 0.12f), faccao);
+                Parte(raiz, "Tanque_Costas", PrimitiveType.Cylinder, new Vector3(0f, 1.02f, -0.24f),
+                    new Vector3(0.26f, 0.34f, 0.26f), metal);
+                Parte(raiz, "Cabeca", PrimitiveType.Sphere, new Vector3(0f, 1.42f, 0.02f),
+                    new Vector3(0.46f, 0.42f, 0.42f), new Color(0.62f, 0.78f, 0.62f));
+                Parte(raiz, "Olho_Esq", PrimitiveType.Sphere, new Vector3(-0.12f, 1.46f, 0.20f),
+                    new Vector3(0.13f, 0.17f, 0.07f), new Color(0.10f, 0.12f, 0.18f), true, false);
+                Parte(raiz, "Olho_Dir", PrimitiveType.Sphere, new Vector3(0.12f, 1.46f, 0.20f),
+                    new Vector3(0.13f, 0.17f, 0.07f), new Color(0.10f, 0.12f, 0.18f), true, false);
+                Parte(raiz, "Antena_Esq", PrimitiveType.Cylinder, new Vector3(-0.14f, 1.70f, 0f),
+                    new Vector3(0.02f, 0.16f, 0.02f), new Vector3(0f, 0f, 18f), metal, false, false);
+                Parte(raiz, "Antena_Dir", PrimitiveType.Cylinder, new Vector3(0.14f, 1.70f, 0f),
+                    new Vector3(0.02f, 0.16f, 0.02f), new Vector3(0f, 0f, -18f), metal, false, false);
+                Rifle(raiz, new Vector3(0.15f, 1.06f, 0.40f), 1.15f, escuro);
+                Parte(raiz, "Ponta_Plasma", PrimitiveType.Sphere, new Vector3(0.15f, 1.06f, 1.02f),
+                    new Vector3(0.09f, 0.09f, 0.09f), new Color(0.45f, 1f, 0.65f), true, false);
+                break;
+
+            case 7: // Walker de Plasma: cabine alta sobre 4 pernas
+                Vector3[] pes = new Vector3[]
+                {
+                    new Vector3(-0.52f, 0f, 0.42f), new Vector3(0.52f, 0f, 0.42f),
+                    new Vector3(-0.52f, 0f, -0.42f), new Vector3(0.52f, 0f, -0.42f)
+                };
+                foreach (Vector3 pe in pes)
+                {
+                    float sinalX = Mathf.Sign(pe.x);
+                    float sinalZ = Mathf.Sign(pe.z);
+                    Parte(raiz, "Perna_Walker", PrimitiveType.Cylinder,
+                        new Vector3(pe.x * 0.72f, 0.48f, pe.z * 0.72f),
+                        new Vector3(0.13f, 0.58f, 0.13f),
+                        new Vector3(sinalZ * 22f, 0f, -sinalX * 22f), escuro);
+                    Parte(raiz, "Pe_Walker", PrimitiveType.Cube,
+                        new Vector3(pe.x, 0.05f, pe.z),
+                        new Vector3(0.26f, 0.10f, 0.34f), metal);
+                }
+                Parte(raiz, "Cabine", PrimitiveType.Sphere, new Vector3(0f, 1.22f, 0f),
+                    new Vector3(0.82f, 0.72f, 0.92f), corpo);
+                Parte(raiz, "Faixa_Faccao", PrimitiveType.Cube, new Vector3(0f, 1.34f, 0.36f),
+                    new Vector3(0.60f, 0.18f, 0.22f), faccao);
+                Parte(raiz, "Olho_Plasma", PrimitiveType.Sphere, new Vector3(0f, 1.24f, 0.46f),
+                    new Vector3(0.22f, 0.22f, 0.12f), new Color(0.75f, 0.45f, 1f), true, false);
+                Parte(raiz, "Canhao_Esq", PrimitiveType.Cylinder, new Vector3(-0.48f, 1.10f, 0.34f),
+                    new Vector3(0.10f, 0.40f, 0.10f), new Vector3(90f, 0f, 0f), escuro);
+                Parte(raiz, "Canhao_Dir", PrimitiveType.Cylinder, new Vector3(0.48f, 1.10f, 0.34f),
+                    new Vector3(0.10f, 0.40f, 0.10f), new Vector3(90f, 0f, 0f), escuro);
+                Parte(raiz, "Antena", PrimitiveType.Cylinder, new Vector3(0.20f, 1.72f, -0.20f),
+                    new Vector3(0.02f, 0.26f, 0.02f), metal, false, false);
+                Parte(raiz, "Ponta_Antena", PrimitiveType.Sphere, new Vector3(0.20f, 1.99f, -0.20f),
+                    new Vector3(0.07f, 0.07f, 0.07f), new Color(0.75f, 0.45f, 1f), true, false);
+                break;
+
+            case 8: // Canhão Orbital: plataforma flutuante e canhão para o céu
+                Parte(raiz, "Sombra_Base", PrimitiveType.Cylinder, new Vector3(0f, 0.04f, 0f),
+                    new Vector3(1.05f, 0.06f, 1.05f), escuro);
+                Parte(raiz, "Plataforma", PrimitiveType.Cylinder, new Vector3(0f, 0.42f, 0f),
+                    new Vector3(1.10f, 0.14f, 1.10f), corpo);
+                Parte(raiz, "Anel_Faccao", PrimitiveType.Cylinder, new Vector3(0f, 0.52f, 0f),
+                    new Vector3(0.92f, 0.07f, 0.92f), faccao);
+                Parte(raiz, "Torre", PrimitiveType.Cylinder, new Vector3(0f, 0.82f, -0.10f),
+                    new Vector3(0.55f, 0.34f, 0.55f), corpo * 1.1f);
+                Parte(raiz, "Canhao_Orbital", PrimitiveType.Cylinder, new Vector3(0f, 1.28f, 0.22f),
+                    new Vector3(0.22f, 0.68f, 0.22f), new Vector3(48f, 0f, 0f), metal);
+                Parte(raiz, "Boca_Orbital", PrimitiveType.Cylinder, new Vector3(0f, 1.62f, 0.55f),
+                    new Vector3(0.32f, 0.16f, 0.32f), new Vector3(48f, 0f, 0f), escuro);
+                Parte(raiz, "Nucleo", PrimitiveType.Sphere, new Vector3(0f, 0.86f, 0.24f),
+                    new Vector3(0.26f, 0.26f, 0.16f), new Color(1f, 0.75f, 0.25f), true, false);
+                Parte(raiz, "Painel_Esq", PrimitiveType.Cube, new Vector3(-0.58f, 0.78f, -0.18f),
+                    new Vector3(0.06f, 0.55f, 0.70f), new Vector3(0f, 0f, 14f), new Color(0.16f, 0.28f, 0.55f));
+                Parte(raiz, "Painel_Dir", PrimitiveType.Cube, new Vector3(0.58f, 0.78f, -0.18f),
+                    new Vector3(0.06f, 0.55f, 0.70f), new Vector3(0f, 0f, -14f), new Color(0.16f, 0.28f, 0.55f));
+                break;
+
+            case 9: // Titã Destruidor: o maior de todos, braço-canhão gigante
+                Pernas(raiz, 0.85f, 0.30f, escuro);
+                Parte(raiz, "Torso", PrimitiveType.Cube, new Vector3(0f, 1.48f, 0f),
+                    new Vector3(1.20f, 1.05f, 0.78f), corpo);
+                Parte(raiz, "Peito_Faccao", PrimitiveType.Cube, new Vector3(0f, 1.60f, 0.41f),
+                    new Vector3(0.88f, 0.68f, 0.08f), faccao);
+                Parte(raiz, "Nucleo", PrimitiveType.Sphere, new Vector3(0f, 1.60f, 0.48f),
+                    new Vector3(0.32f, 0.32f, 0.14f), new Color(1f, 0.45f, 0.15f), true, false);
+                Parte(raiz, "Ombreira_Esq", PrimitiveType.Cube, new Vector3(-0.78f, 1.92f, 0f),
+                    new Vector3(0.52f, 0.42f, 0.62f), corpo * 1.15f);
+                Parte(raiz, "Ombreira_Dir", PrimitiveType.Cube, new Vector3(0.78f, 1.92f, 0f),
+                    new Vector3(0.52f, 0.42f, 0.62f), corpo * 1.15f);
+                Parte(raiz, "Braco_Canhao", PrimitiveType.Cylinder, new Vector3(0.84f, 1.42f, 0.42f),
+                    new Vector3(0.30f, 0.62f, 0.30f), new Vector3(90f, 0f, 0f), escuro);
+                Parte(raiz, "Boca_Canhao", PrimitiveType.Cylinder, new Vector3(0.84f, 1.42f, 1.08f),
+                    new Vector3(0.38f, 0.18f, 0.38f), new Vector3(90f, 0f, 0f), metal);
+                Parte(raiz, "Braco_Garra", PrimitiveType.Cylinder, new Vector3(-0.82f, 1.28f, 0.08f),
+                    new Vector3(0.26f, 0.55f, 0.26f), new Vector3(12f, 0f, 8f), corpo * 0.9f);
+                ModeloOrbit.ParteCone(raiz, "Garra_Tita", new Vector3(-0.92f, 0.78f, 0.28f),
+                    new Vector3(0.34f, 0.62f, 0.34f), new Vector3(160f, 0f, 0f), metal);
+                Parte(raiz, "Cabeca", PrimitiveType.Cube, new Vector3(0f, 2.22f, 0.06f),
+                    new Vector3(0.42f, 0.36f, 0.42f), escuro);
+                Parte(raiz, "Visor", PrimitiveType.Cube, new Vector3(0f, 2.26f, 0.29f),
+                    new Vector3(0.34f, 0.08f, 0.04f), Color.red, true, false);
+                ModeloOrbit.ParteCone(raiz, "Chifre_Esq", new Vector3(-0.28f, 2.48f, 0f),
+                    new Vector3(0.14f, 0.42f, 0.14f), new Vector3(0f, 0f, 24f), metal);
+                ModeloOrbit.ParteCone(raiz, "Chifre_Dir", new Vector3(0.28f, 2.48f, 0f),
+                    new Vector3(0.14f, 0.42f, 0.14f), new Vector3(0f, 0f, -24f), metal);
+                Parte(raiz, "Chamine_Esq", PrimitiveType.Cylinder, new Vector3(-0.34f, 2.05f, -0.42f),
+                    new Vector3(0.16f, 0.42f, 0.16f), escuro);
+                Parte(raiz, "Chamine_Dir", PrimitiveType.Cylinder, new Vector3(0.34f, 2.05f, -0.42f),
+                    new Vector3(0.16f, 0.42f, 0.16f), escuro);
+                break;
+
+            default: // 0 Soldado Recruta: o clássico de capacete e rifle
+                Pernas(raiz, 0.55f, 0.15f, escuro);
+                Parte(raiz, "Torso", PrimitiveType.Capsule, new Vector3(0f, 0.84f, 0f),
+                    new Vector3(0.42f, 0.36f, 0.34f), corpo);
+                Parte(raiz, "Colete_Faccao", PrimitiveType.Cube, new Vector3(0f, 0.86f, 0.13f),
+                    new Vector3(0.44f, 0.46f, 0.14f), faccao);
+                Parte(raiz, "Mochila", PrimitiveType.Cube, new Vector3(0f, 0.88f, -0.24f),
+                    new Vector3(0.36f, 0.44f, 0.16f), corpo * 0.75f);
+                Cabeca(raiz, 1.22f, pele, faccao);
+                Parte(raiz, "Braco_Esq", PrimitiveType.Cylinder, new Vector3(-0.30f, 0.86f, 0.16f),
+                    new Vector3(0.12f, 0.30f, 0.12f), new Vector3(42f, 0f, 16f), corpo);
+                Parte(raiz, "Braco_Dir", PrimitiveType.Cylinder, new Vector3(0.30f, 0.86f, 0.16f),
+                    new Vector3(0.12f, 0.30f, 0.12f), new Vector3(42f, 0f, -16f), corpo);
+                Rifle(raiz, new Vector3(0.10f, 0.94f, 0.32f), 0.72f, escuro);
+                break;
+        }
+    }
+
+    private static GameObject Parte(
+        Transform pai, string nome, PrimitiveType tipo, Vector3 posicao,
+        Vector3 escala, Color cor, bool emissivo = false, bool sombra = true)
+    {
+        return ModeloOrbit.Parte(pai, nome, tipo, posicao, escala, Vector3.zero, cor, emissivo, sombra);
+    }
+
+    private static GameObject Parte(
+        Transform pai, string nome, PrimitiveType tipo, Vector3 posicao,
+        Vector3 escala, Vector3 rotacao, Color cor,
+        bool emissivo = false, bool sombra = true)
+    {
+        return ModeloOrbit.Parte(pai, nome, tipo, posicao, escala, rotacao, cor, emissivo, sombra);
+    }
+
+    private static void Pernas(Transform raiz, float altura, float grossura, Color cor)
+    {
+        float afastamento = grossura * 0.85f;
+        Parte(raiz, "Perna_Esq", PrimitiveType.Cylinder,
+            new Vector3(-afastamento, altura * 0.5f, 0f),
+            new Vector3(grossura, altura * 0.5f, grossura), cor);
+        Parte(raiz, "Perna_Dir", PrimitiveType.Cylinder,
+            new Vector3(afastamento, altura * 0.5f, 0f),
+            new Vector3(grossura, altura * 0.5f, grossura), cor);
+        Parte(raiz, "Bota_Esq", PrimitiveType.Cube,
+            new Vector3(-afastamento, 0.045f, 0.06f),
+            new Vector3(grossura * 1.15f, 0.09f, grossura * 2.1f), cor * 0.7f);
+        Parte(raiz, "Bota_Dir", PrimitiveType.Cube,
+            new Vector3(afastamento, 0.045f, 0.06f),
+            new Vector3(grossura * 1.15f, 0.09f, grossura * 2.1f), cor * 0.7f);
+    }
+
+    private static void Cabeca(Transform raiz, float alturaCentro, Color pele, Color faccao)
+    {
+        Parte(raiz, "Cabeca", PrimitiveType.Sphere, new Vector3(0f, alturaCentro, 0f),
+            new Vector3(0.30f, 0.32f, 0.30f), pele);
+        Parte(raiz, "Capacete_Faccao", PrimitiveType.Sphere,
+            new Vector3(0f, alturaCentro + 0.07f, -0.02f),
+            new Vector3(0.36f, 0.26f, 0.36f), faccao);
+        Parte(raiz, "Aba_Capacete", PrimitiveType.Cylinder,
+            new Vector3(0f, alturaCentro + 0.03f, 0.10f),
+            new Vector3(0.34f, 0.03f, 0.34f), faccao * 0.85f, false, false);
+    }
+
+    private static void Rifle(Transform raiz, Vector3 posicao, float comprimento, Color cor)
+    {
+        Parte(raiz, "Rifle_Corpo", PrimitiveType.Cube, posicao,
+            new Vector3(0.07f, 0.11f, comprimento * 0.55f), cor);
+        Parte(raiz, "Rifle_Cano", PrimitiveType.Cylinder,
+            posicao + new Vector3(0f, 0.02f, comprimento * 0.42f),
+            new Vector3(0.045f, comprimento * 0.30f, 0.045f),
+            new Vector3(90f, 0f, 0f), cor * 1.3f, false, false);
+        Parte(raiz, "Rifle_Mira", PrimitiveType.Cube,
+            posicao + new Vector3(0f, 0.10f, 0.02f),
+            new Vector3(0.05f, 0.07f, 0.16f), cor * 0.8f, false, false);
     }
 }

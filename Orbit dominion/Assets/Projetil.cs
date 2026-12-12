@@ -9,9 +9,64 @@ public class Projetil : MonoBehaviour
     public float tempoVida = 3f;
     public bool tiroAereo = false; // true = voando (só acerta naves no ar) | false = solo (acerta chão e bases)
 
+    private Color corProjetil = Color.cyan;
+    private bool corDefinida = false;
+    private Transform brilhoProjetil;
+    private float escalaBrilhoBase = 2.1f;
+    private float fasePulso = 0f;
+
     void Start()
     {
         Destroy(gameObject, tempoVida);
+        if (!corDefinida)
+        {
+            corProjetil = dono == BaseController.Dono.Jogador ? Color.cyan
+                        : dono == BaseController.Dono.Inimigo ? new Color(1f, 0.35f, 0.2f)
+                        : new Color(1f, 0.8f, 0.15f);
+        }
+        AplicarVisualBrilho();
+    }
+
+    // Núcleo emissivo + halo transparente pulsante ao redor do tiro.
+    private void AplicarVisualBrilho()
+    {
+        MeshRenderer mr = GetComponentInChildren<MeshRenderer>();
+        if (mr != null && mr.transform == transform)
+        {
+            mr.material = ModeloOrbit.MaterialEmissivo(corProjetil, 1.7f);
+        }
+        else if (mr != null)
+        {
+            // Prefab com modelo próprio: mantém a malha, só tinge suave.
+            ModeloOrbit.Tingir(gameObject, corProjetil, 0.45f);
+        }
+
+        if (transform.Find("Brilho_Projetil") == null)
+        {
+            GameObject brilho = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            brilho.name = "Brilho_Projetil";
+            Destroy(brilho.GetComponent<Collider>());
+            brilho.transform.SetParent(transform, false);
+            brilho.transform.localPosition = Vector3.zero;
+            // Halo com ~0,78 m no mundo, qualquer que seja a escala do tiro.
+            float escalaRaiz = Mathf.Max(0.01f, Mathf.Abs(transform.lossyScale.x));
+            escalaBrilhoBase = 0.78f / escalaRaiz;
+            brilho.transform.localScale = Vector3.one * escalaBrilhoBase;
+            MeshRenderer mrBrilho = brilho.GetComponent<MeshRenderer>();
+            mrBrilho.sharedMaterial = ModeloOrbit.MaterialTransparente(
+                new Color(corProjetil.r, corProjetil.g, corProjetil.b, 0.28f));
+            mrBrilho.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mrBrilho.receiveShadows = false;
+            brilhoProjetil = brilho.transform;
+        }
+    }
+
+    // Acerto: faíscas + flashzinho no ponto do impacto, depois some.
+    private void Impacto()
+    {
+        EfeitosOrbit.Faiscas(transform.position, corProjetil, 10);
+        EfeitosOrbit.FlashImpacto(transform.position, corProjetil, 0.85f);
+        Destroy(gameObject);
     }
 
     public void Lancar(Vector3 dir, float danoProj, BaseController.Dono donoProj)
@@ -59,12 +114,24 @@ public class Projetil : MonoBehaviour
 
     private void AplicarCor(Color cor)
     {
+        corProjetil = cor;
+        corDefinida = true;
         MeshRenderer mr = GetComponentInChildren<MeshRenderer>();
-        if (mr != null) mr.material.color = cor;
+        if (mr != null && mr.transform == transform)
+            mr.material = ModeloOrbit.MaterialEmissivo(cor, 1.7f);
+        else if (mr != null)
+            mr.material.color = cor;
     }
 
     void Update()
     {
+        if (brilhoProjetil != null)
+        {
+            fasePulso += Time.deltaTime * 22f;
+            float pulso = escalaBrilhoBase * (1f + 0.20f * Mathf.Sin(fasePulso));
+            brilhoProjetil.localScale = Vector3.one * pulso;
+        }
+
         transform.position += direcao.normalized * velocidade * Time.deltaTime;
 
         // Tiro de chão acompanha o relevo (não enterra no morro nem flutua).
@@ -100,7 +167,7 @@ public class Projetil : MonoBehaviour
                         if (dist <= 1.6f)
                         {
                             liderIni.SendMessage("ReceberDano", dano, SendMessageOptions.DontRequireReceiver);
-                            Destroy(gameObject);
+                            Impacto();
                             return;
                         }
                     }
@@ -115,7 +182,7 @@ public class Projetil : MonoBehaviour
                     if (dist <= 1.6f)
                     {
                         liderJog.ReceberDano(dano);
-                        Destroy(gameObject);
+                        Impacto();
                         return;
                     }
                 }
@@ -136,7 +203,7 @@ public class Projetil : MonoBehaviour
             if (dist <= 1.1f)
             {
                 tropa.ReceberDano(dano);
-                Destroy(gameObject);
+                Impacto();
                 return;
             }
         }
@@ -151,7 +218,7 @@ public class Projetil : MonoBehaviour
                 if (dist <= 1.25f)
                 {
                     guarda.SendMessage("ReceberDano", dano, SendMessageOptions.DontRequireReceiver);
-                    Destroy(gameObject);
+                    Impacto();
                     return;
                 }
             }
@@ -170,7 +237,7 @@ public class Projetil : MonoBehaviour
                     if (dist <= 1.6f)
                     {
                         liderIni.SendMessage("ReceberDano", dano, SendMessageOptions.DontRequireReceiver);
-                        Destroy(gameObject);
+                        Impacto();
                         return;
                     }
                 }
@@ -185,7 +252,7 @@ public class Projetil : MonoBehaviour
                 if (dist <= 1.6f)
                 {
                     liderJog.ReceberDano(dano);
-                    Destroy(gameObject);
+                    Impacto();
                     return;
                 }
             }
@@ -203,7 +270,7 @@ public class Projetil : MonoBehaviour
                 if (dist <= 2.3f)
                 {
                     b.ReceberDano(dano, dono);
-                    Destroy(gameObject);
+                    Impacto();
                     return;
                 }
             }

@@ -29,6 +29,9 @@ public class InimigoIA : MonoBehaviour
     private float cronometroCompra = 0f;
     private BaseController baseObjetivoAtual = null;
     private bool recuandoParaCurar = false;
+    private bool estavaVoando = true;
+    private float velocidadeVerticalSuave = 0f;
+    private float inclinacaoCurvaSuave = 0f;
 
     void Start()
     {
@@ -41,6 +44,37 @@ public class InimigoIA : MonoBehaviour
             if (mrRaiz != null) mrRaiz.enabled = false;
         }
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
+        EfeitosOrbit.GarantirRastroMotor(gameObject,
+            () => estaVoando, () => estaMorto, new Color(1f, 0.42f, 0.20f));
+        EfeitosOrbit.GarantirFumacaDano(gameObject,
+            () => vidaMaxima > 0f && !estaMorto ? vidaAtual / vidaMaxima : 1f,
+            new Vector3(0f, 0.55f, -0.4f), 0.9f);
+    }
+
+    // Gira para a direção inclinando nas curvas quando voando (só visual;
+    // a decisão de para onde ir continua sendo da IA, igual a antes).
+    private void GirarPara(Vector3 direcao, float velocidadeGiro)
+    {
+        if (direcao.sqrMagnitude < 0.01f) return;
+        Quaternion rotacaoAlvo = Quaternion.LookRotation(direcao, Vector3.up);
+        float curvaAlvo = 0f;
+        if (estaVoando)
+        {
+            Vector3 frenteAtual = transform.forward;
+            frenteAtual.y = 0f;
+            if (frenteAtual.sqrMagnitude > 0.01f)
+            {
+                float angulo = Vector3.SignedAngle(
+                    frenteAtual.normalized, direcao, Vector3.up);
+                curvaAlvo = -Mathf.Clamp(angulo * 0.55f, -24f, 24f);
+            }
+        }
+        float suavizar = 1f - Mathf.Exp(-6.5f * Time.deltaTime);
+        inclinacaoCurvaSuave = Mathf.Lerp(inclinacaoCurvaSuave, curvaAlvo, suavizar);
+        float empinaTransicao = Mathf.Clamp(-velocidadeVerticalSuave * 2.4f, -13f, 13f);
+        rotacaoAlvo *= Quaternion.Euler(empinaTransicao, 0f, inclinacaoCurvaSuave);
+        transform.rotation = Quaternion.Slerp(
+            transform.rotation, rotacaoAlvo, Time.deltaTime * velocidadeGiro);
     }
 
     private void DefinirVisivel(bool visivel)
@@ -129,7 +163,7 @@ public class InimigoIA : MonoBehaviour
             dir.y = 0f;
             if (dir.sqrMagnitude > 0.01f)
             {
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir.normalized), Time.deltaTime * 12f);
+                GirarPara(dir.normalized, 12f);
                 transform.position += dir.normalized * (velocidadeVoo * 1.15f) * Time.deltaTime;
             }
         }
@@ -211,7 +245,7 @@ public class InimigoIA : MonoBehaviour
             dirJog.y = 0f;
             if (dirJog.sqrMagnitude > 0.01f)
             {
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dirJog.normalized), Time.deltaTime * 10f);
+                GirarPara(dirJog.normalized, 10f);
                 if (distLiderJog > 8f)
                     transform.position += dirJog.normalized * velocidadeVoo * Time.deltaTime;
             }
@@ -237,7 +271,7 @@ public class InimigoIA : MonoBehaviour
             dir.y = 0f;
             if (dir.sqrMagnitude > 0.01f)
             {
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir.normalized), Time.deltaTime * 10f);
+                GirarPara(dir.normalized, 10f);
                 transform.position += dir.normalized * velocidadeVoo * Time.deltaTime;
             }
         }
@@ -254,7 +288,7 @@ public class InimigoIA : MonoBehaviour
             dirTiro.y = 0f;
             if (dirTiro.sqrMagnitude > 0.01f)
             {
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dirTiro.normalized), Time.deltaTime * 12f);
+                GirarPara(dirTiro.normalized, 12f);
                 if (cronometroTiro >= cadenciaTiro)
                 {
                     cronometroTiro = 0f;
@@ -268,10 +302,21 @@ public class InimigoIA : MonoBehaviour
 
     private void AjustarAltitude()
     {
+        // Poeira quando a IA decide pousar/decolar (transição suave igual
+        // à do jogador, com SmoothDamp).
+        if (estaVoando != estavaVoando)
+        {
+            estavaVoando = estaVoando;
+            Vector3 solo = new Vector3(transform.position.x,
+                MapaTerrenoOrbit.AlturaSolo(transform.position), transform.position.z);
+            EfeitosOrbit.Poeira(solo, 1.1f);
+        }
+
         float alturaSolo = MapaTerrenoOrbit.AlturaSolo(transform.position);
         float alvoY = alturaSolo + (estaVoando ? alturaVoo : alturaChao);
         Vector3 pos = transform.position;
-        pos.y = Mathf.Lerp(pos.y, alvoY, Time.deltaTime * 10f);
+        pos.y = Mathf.SmoothDamp(pos.y, alvoY,
+            ref velocidadeVerticalSuave, 0.42f, Mathf.Infinity, Time.deltaTime);
 
         Vector2 tamanho = GameManager.Instance != null
             ? GameManager.Instance.TamanhoMapaAtual()
@@ -319,6 +364,7 @@ public class InimigoIA : MonoBehaviour
         float alturaTiro = transform.position.y;
         SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.16f);
         Vector3 origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
+        EfeitosOrbit.Faiscas(origem, new Color(1f, 0.40f, 0.20f), 4);
 
         GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         Destroy(esfera.GetComponent<Collider>());
@@ -335,12 +381,14 @@ public class InimigoIA : MonoBehaviour
         if (estaMorto || timerInvulneravel > 0f) return;
 
         vidaAtual -= quantia;
+        EfeitosOrbit.FlashImpacto(transform.position, new Color(1f, 0.45f, 0.25f), 1.5f);
         if (vidaAtual <= 0f)
         {
             vidaAtual = 0f;
             estaMorto = true;
             tempoRestanteRenascimento = tempoRenascimento;
             recuandoParaCurar = false;
+            EfeitosOrbit.ExplosaoGrande(transform.position, new Color(1f, 0.40f, 0.18f));
             SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 0.8f);
             OndaVisual.CriarOnda(transform.position, Color.red, 8f, 0.5f);
             DefinirVisivel(false);
@@ -363,7 +411,10 @@ public class InimigoIA : MonoBehaviour
             MapaTerrenoOrbit.AlturaSolo(posicaoBase) + alturaVoo,
             posicaoBase.z);
         transform.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+        velocidadeVerticalSuave = 0f;
+        estavaVoando = true;
         DefinirVisivel(true);
+        EfeitosOrbit.AnelCaptura(transform.position, new Color(1f, 0.3f, 0.25f), 6f);
         OndaVisual.CriarOnda(transform.position, new Color(1f, 0.3f, 0.25f), 7f, 0.5f);
     }
 }

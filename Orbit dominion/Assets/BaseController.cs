@@ -44,6 +44,9 @@ public class BaseController : MonoBehaviour
 
     private FactionColorChanger colorChangerBunker;
     private bool visualBunkerInstanciado = false;
+    private GameObject visualCasinha;       // FBX plugado ou casinha por código
+    private bool visualCasinhaEhModelo = false;
+    private Vector3 escalaVisualCasinhaBase = Vector3.one;
 
     [Header("Prefabs de Unidades e Defensores")]
     public GameObject prefabTropa;
@@ -69,6 +72,11 @@ public class BaseController : MonoBehaviour
         GarantirVisualBunker3D();
         AtualizarStatusPorNivel();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
+        // Fumaça contínua quando a base está quase caindo (< 30% de vida).
+        EfeitosOrbit.GarantirFumacaDano(gameObject,
+            () => vidaMaxima > 0f ? vidaAtual / vidaMaxima : 1f,
+            new Vector3(0f, ehBaseCentral ? 3.4f : 2.6f, 0f),
+            ehBaseCentral ? 1.7f : 1.25f);
     }
 
     void Update()
@@ -280,6 +288,9 @@ public class BaseController : MonoBehaviour
             gn.dano = 14f;
             gn.alcance = 8.5f;
             gn.baseOrigem = this;
+            // Visual de tropa (Soldado/Atirador alternados) na cor neutra.
+            gn.tipoVisual = (i % 2 == 0) ? 0 : 1;
+            gn.corFaccao = new Color(1f, 0.85f, 0.1f);
 
             BarraVida3D.GarantirBarraNoObjeto(objGuarda);
             defensoresVivos.Add(gn);
@@ -336,17 +347,26 @@ public class BaseController : MonoBehaviour
             tc.alcanceAtaque = dados.alcance;
             tc.cadenciaAtaque = dados.cadencia;
             obj.transform.localScale = dados.escala;
+            tc.tipoTropa = dados.id;
         }
 
-        Material matAlvo = (dono == Dono.Jogador) ? matJogador : matInimigo;
-        Color corAlvo = (dono == Dono.Jogador && matJogador != null) ? matJogador.color : new Color(0.92f, 0.15f, 0.15f);
+        Color corAlvo = (dono == Dono.Jogador && matJogador != null)
+            ? matJogador.color : new Color(0.92f, 0.15f, 0.15f);
+        tc.corFaccao = corAlvo;
 
-        foreach (Renderer r in obj.GetComponentsInChildren<Renderer>())
+        bool nasceuDePrefabDoInspector = dados != null && prefabsSoldados3D != null &&
+            dados.id >= 0 && dados.id < prefabsSoldados3D.Length &&
+            prefabsSoldados3D[dados.id] != null;
+        tc.visualExterno = nasceuDePrefabDoInspector;
+
+        if (nasceuDePrefabDoInspector)
         {
-            if (r == null || r.gameObject.name.Contains("BarraVida")) continue;
-            if (matAlvo != null) r.sharedMaterial = matAlvo;
-            r.material.color = corAlvo;
+            // Prefab do Inspector: respeita o modelo/textura dele, só com um
+            // tingimento suave da facção (antes trocava o material inteiro).
+            ModeloOrbit.Tingir(obj, corAlvo, 0.35f);
         }
+        // Sem prefab do Inspector, o Start da tropa monta o visual próprio
+        // do tipo (FBX de Resources ou forma composta) já na cor da facção.
 
         BarraVida3D.GarantirBarraNoObjeto(obj);
         return obj;
@@ -430,6 +450,7 @@ public class BaseController : MonoBehaviour
         Color corRaio = (dono == Dono.Jogador && matJogador != null) ? matJogador.color : new Color(1f, 0.25f, 0.1f);
 
         OndaVisual.CriarOnda(origem, corRaio, ehBaseCentral ? 4.5f : 2.8f, 0.25f);
+        EfeitosOrbit.Faiscas(origem + dir * 0.8f, corRaio, ehBaseCentral ? 10 : 7);
         SonsOrbit.Tocar(SonsOrbit.Som.TiroPesado, ehBaseCentral ? 0.35f : 0.22f);
 
         if (prefabProjetil != null)
@@ -479,6 +500,7 @@ public class BaseController : MonoBehaviour
             if (ehBaseCentral)
             {
                 vidaAtual = 0f;
+                EfeitosOrbit.ExplosaoGrande(transform.position + Vector3.up * 1.5f);
                 SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 1f);
                 CameraIsometrica.Tremer(0.6f);
                 GameManager.Instance.BaseCentralDestruida(dono);
@@ -492,6 +514,9 @@ public class BaseController : MonoBehaviour
                 Color corOnda = (atacante == Dono.Neutro) ? new Color(1f, 0.85f, 0.1f)
                               : (atacante == Dono.Jogador && matJogador != null) ? matJogador.color
                               : new Color(0.92f, 0.15f, 0.15f);
+                // Explosão da tomada + anel de captura na cor do novo dono.
+                EfeitosOrbit.Explosao(transform.position + Vector3.up * 1.2f, 1.7f, corOnda);
+                EfeitosOrbit.AnelCaptura(transform.position, corOnda, 7.5f);
                 OndaVisual.CriarOnda(transform.position, corOnda, 8f, 0.5f);
 
                 if (atacante == Dono.Jogador)
@@ -525,13 +550,46 @@ public class BaseController : MonoBehaviour
             vidaAtual = vidaMaxima;
             AtualizarStatusPorNivel();
             SonsOrbit.Tocar(SonsOrbit.Som.Compra, 0.8f);
+            EfeitosOrbit.AnelCaptura(transform.position, Color.yellow, 6f);
             OndaVisual.CriarOnda(transform.position, Color.yellow, 7f, 0.4f);
         }
     }
 
+    // Visual da base, nesta ordem de prioridade:
+    // 1) Bunker já montado na cena (FactionColorChanger) — como sempre foi;
+    // 2) prefabModeloVisualBunker ligado no Inspector — como sempre foi;
+    // 3) FBX do Edlu em Assets/Resources/Modelos3D/ (Base_Central.fbx para
+    //    a base central, Base_Casinha.fbx para os postos), alinhado sozinho;
+    // 4) casinha composta por código (fallback bonito, nunca invisível).
     public void GarantirVisualBunker3D()
     {
-        if (visualBunkerInstanciado) return;
+        if (visualBunkerInstanciado)
+        {
+            // Base clonada (portal do modo Onda): as referências copiadas
+            // apontam para o visual da base original. Reaponta para o
+            // visual que veio junto no clone.
+            if (visualCasinha != null && !visualCasinha.transform.IsChildOf(transform))
+            {
+                visualCasinha = null;
+                string[] nomesVisuais =
+                {
+                    "Visual_Casinha_Padrao", "Modelo_Base_Casinha",
+                    "Modelo_Base_Central", "Visual_BunkerBase3"
+                };
+                foreach (string nomeVisual in nomesVisuais)
+                {
+                    Transform encontrado = transform.Find(nomeVisual);
+                    if (encontrado != null)
+                    {
+                        visualCasinha = encontrado.gameObject;
+                        escalaVisualCasinhaBase = encontrado.localScale;
+                        break;
+                    }
+                }
+                colorChangerBunker = GetComponentInChildren<FactionColorChanger>(true);
+            }
+            return;
+        }
 
         colorChangerBunker = GetComponentInChildren<FactionColorChanger>(true);
 
@@ -541,6 +599,7 @@ public class BaseController : MonoBehaviour
             // no projeto: com o bunker presente, ela fica sempre escondida.
             MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
             if (mrRaiz != null) mrRaiz.enabled = false;
+            CriarAnelFaccaoChao();
         }
         else if (prefabModeloVisualBunker != null)
         {
@@ -561,48 +620,135 @@ public class BaseController : MonoBehaviour
             foreach (Collider col in visual.GetComponentsInChildren<Collider>())
                 Destroy(col);
 
+            visualCasinha = visual;
+            escalaVisualCasinhaBase = visual.transform.localScale;
             colorChangerBunker = visual.GetComponentInChildren<FactionColorChanger>(true);
+            CriarAnelFaccaoChao();
         }
         else
         {
-            // Sem prefab de bunker ligado: casinha padrão feita por código,
-            // para a base nunca ficar invisível/quebrada.
             MeshRenderer mrAntigo = GetComponent<MeshRenderer>();
             if (mrAntigo != null) mrAntigo.enabled = false;
-            CriarCasinhaPadrao();
+
+            string caminhoModelo = ehBaseCentral
+                ? "Modelos3D/Base_Central" : "Modelos3D/Base_Casinha";
+            GameObject modelo = ModeloOrbit.Plugar(transform, caminhoModelo,
+                new ModeloOrbit.Opcoes
+                {
+                    nomeSuporte = ehBaseCentral ? "Modelo_Base_Central" : "Modelo_Base_Casinha",
+                    tamanhoAlvo = ehBaseCentral ? 6.0f : 4.5f,
+                    usarAltura = true,
+                    ancoragem = ModeloOrbit.Ancoragem.Base,
+                    giroYGraus = ehBaseCentral
+                        ? ModeloOrbit.AjusteGiro.BaseCentral
+                        : ModeloOrbit.AjusteGiro.Casinha,
+                    // A raiz da base fica 0,5 m acima do solo.
+                    deslocamentoY = -0.5f
+                });
+
+            if (modelo != null)
+            {
+                visualCasinha = modelo;
+                visualCasinhaEhModelo = true;
+                escalaVisualCasinhaBase = modelo.transform.localScale;
+            }
+            else
+            {
+                CriarCasinhaPadrao();
+            }
+            CriarAnelFaccaoChao();
         }
 
         visualBunkerInstanciado = true;
     }
 
+    // Anel colorido no chão sob a base: mostra o dono de longe.
+    private void CriarAnelFaccaoChao()
+    {
+        if (transform.Find("Faccao_AnelChao") != null) return;
+        float raio = ehBaseCentral ? 3.6f : 2.9f;
+        GameObject anel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        anel.name = "Faccao_AnelChao";
+        Destroy(anel.GetComponent<Collider>());
+        anel.transform.SetParent(transform, false);
+        anel.transform.localPosition = new Vector3(0f, -0.40f, 0f);
+        anel.transform.localScale = new Vector3(raio * 2f, 0.05f, raio * 2f);
+        MeshRenderer mr = anel.GetComponent<MeshRenderer>();
+        mr.sharedMaterial = ModeloOrbit.MaterialTransparente(
+            new Color(1f, 0.85f, 0.1f, 0.38f));
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+    }
+
+    // Casinha composta por código: paredes, telhado piramidal na cor da
+    // facção, torre com bandeira, porta, janelas acesas e chaminé.
+    // Peças com nome "Faccao_" mudam de cor ao trocar de dono.
     private void CriarCasinhaPadrao()
     {
-        float escala = ehBaseCentral ? 1.35f : 1f;
+        float escala = ehBaseCentral ? 1.18f : 0.92f;
         GameObject casinha = new GameObject("Visual_Casinha_Padrao");
         casinha.transform.SetParent(transform, false);
         casinha.transform.localPosition = new Vector3(0f, -0.5f, 0f);
         casinha.transform.localScale = Vector3.one * escala;
+        visualCasinha = casinha;
+        visualCasinhaEhModelo = false;
+        escalaVisualCasinhaBase = casinha.transform.localScale;
 
-        CriarParteCasinha(casinha.transform, "Parede", PrimitiveType.Cube,
-            new Vector3(0f, 1.1f, 0f), new Vector3(3.4f, 2.2f, 3.4f), Vector3.zero);
-        CriarParteCasinha(casinha.transform, "Telhado", PrimitiveType.Cube,
-            new Vector3(0f, 2.75f, 0f), new Vector3(2.9f, 0.55f, 2.9f), new Vector3(0f, 45f, 0f));
-        CriarParteCasinha(casinha.transform, "Torre", PrimitiveType.Cylinder,
-            new Vector3(0f, 3.6f, 0f), new Vector3(0.8f, 0.9f, 0.8f), Vector3.zero);
-        CriarParteCasinha(casinha.transform, "Porta", PrimitiveType.Cube,
-            new Vector3(0f, 0.8f, 1.72f), new Vector3(0.9f, 1.6f, 0.08f), Vector3.zero);
-    }
+        Transform t = casinha.transform;
+        Color parede = new Color(0.88f, 0.82f, 0.70f);
+        Color madeira = new Color(0.42f, 0.28f, 0.16f);
+        Color pedra = new Color(0.52f, 0.52f, 0.55f);
+        Color janela = new Color(1f, 0.82f, 0.40f);
 
-    private void CriarParteCasinha(Transform pai, string nome, PrimitiveType tipo,
-                                   Vector3 posicao, Vector3 escala, Vector3 rotacao)
-    {
-        GameObject parte = GameObject.CreatePrimitive(tipo);
-        parte.name = nome;
-        Destroy(parte.GetComponent<Collider>());
-        parte.transform.SetParent(pai, false);
-        parte.transform.localPosition = posicao;
-        parte.transform.localScale = escala;
-        parte.transform.localRotation = Quaternion.Euler(rotacao);
+        ModeloOrbit.Parte(t, "Fundacao", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.12f, 0f), new Vector3(4.3f, 0.12f, 4.3f), pedra);
+        ModeloOrbit.Parte(t, "Parede", PrimitiveType.Cube,
+            new Vector3(0f, 1.25f, 0f), new Vector3(3.4f, 2.3f, 3.4f), parede);
+        ModeloOrbit.Parte(t, "Viga_Esq", PrimitiveType.Cube,
+            new Vector3(-1.72f, 1.25f, 1.72f), new Vector3(0.18f, 2.3f, 0.18f), madeira);
+        ModeloOrbit.Parte(t, "Viga_Dir", PrimitiveType.Cube,
+            new Vector3(1.72f, 1.25f, 1.72f), new Vector3(0.18f, 2.3f, 0.18f), madeira);
+        ModeloOrbit.Parte(t, "Faccao_Faixa", PrimitiveType.Cube,
+            new Vector3(0f, 2.18f, 1.72f), new Vector3(3.44f, 0.34f, 0.06f),
+            new Color(1f, 0.85f, 0.1f));
+        ModeloOrbit.PartePiramide(t, "Faccao_Telhado",
+            new Vector3(0f, 3.05f, 0f), new Vector3(5.7f, 1.35f, 5.7f),
+            Vector3.zero, new Color(1f, 0.85f, 0.1f));
+        ModeloOrbit.Parte(t, "Porta", PrimitiveType.Cube,
+            new Vector3(0f, 0.85f, 1.72f), new Vector3(0.95f, 1.7f, 0.08f), madeira);
+        ModeloOrbit.Parte(t, "Macaneta", PrimitiveType.Sphere,
+            new Vector3(0.32f, 0.85f, 1.80f), new Vector3(0.10f, 0.10f, 0.10f),
+            new Color(0.85f, 0.70f, 0.25f), false, false);
+        ModeloOrbit.Parte(t, "Janela_Esq", PrimitiveType.Cube,
+            new Vector3(-1.05f, 1.55f, 1.72f), new Vector3(0.62f, 0.62f, 0.06f),
+            janela, true, false);
+        ModeloOrbit.Parte(t, "Janela_Dir", PrimitiveType.Cube,
+            new Vector3(1.05f, 1.55f, 1.72f), new Vector3(0.62f, 0.62f, 0.06f),
+            janela, true, false);
+        ModeloOrbit.Parte(t, "Janela_Lateral", PrimitiveType.Cube,
+            new Vector3(1.72f, 1.55f, 0f), new Vector3(0.06f, 0.62f, 0.62f),
+            janela, true, false);
+        ModeloOrbit.Parte(t, "Chamine", PrimitiveType.Cube,
+            new Vector3(-1.15f, 3.35f, -0.85f), new Vector3(0.45f, 1.1f, 0.45f), pedra);
+
+        // Torre central com bandeira da facção e luz de sinalização.
+        ModeloOrbit.Parte(t, "Torre", PrimitiveType.Cylinder,
+            new Vector3(0f, 3.85f, 0f), new Vector3(0.85f, 0.55f, 0.85f), parede);
+        ModeloOrbit.ParteCone(t, "Faccao_TopoTorre",
+            new Vector3(0f, 4.62f, 0f), new Vector3(1.25f, 0.75f, 1.25f),
+            Vector3.zero, new Color(1f, 0.85f, 0.1f));
+        ModeloOrbit.Parte(t, "Mastro", PrimitiveType.Cylinder,
+            new Vector3(0f, 5.25f, 0f), new Vector3(0.05f, 0.42f, 0.05f),
+            madeira, false, false);
+        GameObject bandeira = ModeloOrbit.Parte(t, "Faccao_Bandeira",
+            PrimitiveType.Cube, new Vector3(0.34f, 5.48f, 0f),
+            new Vector3(0.68f, 0.36f, 0.04f), new Color(1f, 0.85f, 0.1f));
+        bandeira.AddComponent<BandeiraBaseOrbit>();
+        GameObject luzSinal = ModeloOrbit.Parte(t, "Luz_Sinalizacao",
+            PrimitiveType.Sphere, new Vector3(0f, 5.72f, 0f),
+            new Vector3(0.16f, 0.16f, 0.16f), new Color(1f, 0.85f, 0.35f),
+            true, false);
+        luzSinal.AddComponent<LuzSinalizacaoBaseOrbit>();
     }
 
     public void AtualizarStatusPorNivel()
@@ -611,17 +757,26 @@ public class BaseController : MonoBehaviour
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
 
         Color corAlvo = new Color(1f, 0.85f, 0.1f);
-        Material matAlvo = matNeutro;
-
         if (dono == Dono.Jogador)
-        {
-            matAlvo = matJogador;
             corAlvo = (matJogador != null) ? matJogador.color : new Color(0.12f, 0.55f, 1f);
-        }
         else if (dono == Dono.Inimigo)
-        {
-            matAlvo = matInimigo;
             corAlvo = new Color(0.92f, 0.15f, 0.15f);
+
+        // Base evoluída fica um pouco maior (só visual).
+        if (visualCasinha != null)
+        {
+            float fatorNivel = 1f + (Mathf.Clamp(nivelBase, 1, 3) - 1) * 0.10f;
+            visualCasinha.transform.localScale = escalaVisualCasinhaBase * fatorNivel;
+        }
+
+        // Anel do chão sempre na cor do dono atual.
+        Transform anel = transform.Find("Faccao_AnelChao");
+        if (anel != null)
+        {
+            MeshRenderer mrAnel = anel.GetComponent<MeshRenderer>();
+            if (mrAnel != null)
+                mrAnel.sharedMaterial = ModeloOrbit.MaterialTransparente(
+                    new Color(corAlvo.r, corAlvo.g, corAlvo.b, 0.38f));
         }
 
         if (colorChangerBunker != null)
@@ -630,13 +785,24 @@ public class BaseController : MonoBehaviour
             return;
         }
 
+        if (visualCasinhaEhModelo && visualCasinha != null)
+        {
+            // FBX do Edlu: tingimento suave, sem estragar a textura.
+            ModeloOrbit.Tingir(visualCasinha, corAlvo, 0.38f);
+            return;
+        }
+
+        // Casinha por código: só as peças "Faccao_" mudam de cor; parede,
+        // porta e janelas mantêm as cores próprias.
         foreach (Renderer r in GetComponentsInChildren<Renderer>())
         {
-            if (r == null || r.gameObject.name.Contains("BarraVida")) continue;
-            if (matAlvo != null) r.sharedMaterial = matAlvo;
-            r.material.color = corAlvo;
+            if (r == null) continue;
+            if (!r.gameObject.name.StartsWith("Faccao_")) continue;
+            if (r.gameObject.name == "Faccao_AnelChao") continue;
+            r.material = ModeloOrbit.MaterialCor(corAlvo);
         }
     }
+
 }
 
 public class FeixeCuraBase : MonoBehaviour
@@ -673,5 +839,59 @@ public class FeixeCuraBase : MonoBehaviour
         {
             Destroy(gameObject);
         }
+    }
+}
+// Bandeira da casinha balançando no vento (só visual).
+public class BandeiraBaseOrbit : MonoBehaviour
+{
+    private Vector3 escalaBase;
+    private float fase;
+
+    void Start()
+    {
+        escalaBase = transform.localScale;
+        fase = Random.Range(0f, 6.28f);
+    }
+
+    void Update()
+    {
+        fase += Time.deltaTime * 5.5f;
+        float onda = Mathf.Sin(fase) * 0.16f;
+        transform.localRotation = Quaternion.Euler(0f, onda * 55f, onda * 18f);
+        transform.localScale = new Vector3(
+            escalaBase.x * (1f - Mathf.Abs(onda) * 0.35f),
+            escalaBase.y, escalaBase.z);
+    }
+}
+
+// Luz de sinalização no topo da torre: pisca devagar
+// (com "reduzir clarões" ligado, fica acesa fraca e parada).
+public class LuzSinalizacaoBaseOrbit : MonoBehaviour
+{
+    private MeshRenderer renderizador;
+    private float fase;
+
+    void Start()
+    {
+        renderizador = GetComponent<MeshRenderer>();
+        fase = Random.Range(0f, 6.28f);
+        OpcoesOrbit.GarantirCarregado();
+    }
+
+    void Update()
+    {
+        if (renderizador == null) return;
+        float brilho;
+        if (OpcoesOrbit.reduzirClaroes)
+        {
+            brilho = 0.55f;
+        }
+        else
+        {
+            fase += Time.deltaTime * 2.6f;
+            brilho = 0.45f + 0.85f * (0.5f + 0.5f * Mathf.Sin(fase));
+        }
+        renderizador.sharedMaterial = ModeloOrbit.MaterialEmissivo(
+            new Color(1f, 0.85f, 0.35f), brilho);
     }
 }

@@ -27,6 +27,14 @@ using UnityEngine;
 // - Durante o Play, o objeto MapaEditavel_* tem estes mesmos parâmetros no
 //   Inspector e um botão de contexto "Regenerar mapa" (clique direito no
 //   componente) para testar valores novos sem reiniciar a partida.
+// - Decorações plugáveis: se existir um FBX em Assets/Resources/Modelos3D/
+//   com o nome da decoração (Decoracao_Arvore.fbx, Decoracao_Pedra.fbx,
+//   Decoracao_Cacto.fbx, Decoracao_Cristal.fbx, Decoracao_Ruina.fbx etc. —
+//   lista completa no LEIA-ME.md), ele entra no lugar da primitiva, alinhado
+//   e com os pés no chão automaticamente.
+// - Cada bioma tem clima próprio (cor/intensidade do sol, sombra, névoa e
+//   luz ambiente) em AplicarClimaBioma. Se você personalizar a luz/névoa
+//   de um mapa no Inspector do GameManager, a sua configuração manda.
 // ============================================================================
 public class MapaTerrenoOrbit : MonoBehaviour
 {
@@ -131,7 +139,182 @@ public class MapaTerrenoOrbit : MonoBehaviour
                             escalaMinMaxObjetos, posicoesCasinhas, trechosEstrada);
         }
 
+        // 5) Céu: nuvens 3D se movendo devagar (menos na Lua/Cratera)
+        GameObject grupoCeu = CriarGrupo(raiz.transform, "05_Ceu");
+        GerarNuvens(grupoCeu.transform, indiceMapa, tamanhoMapa, semente);
+
         return raiz;
+    }
+
+    // ------------------------------------------------------------- clima do bioma
+    // Sol, sombra, névoa e luz ambiente de cada mapa. O GameManager só chama
+    // isto quando a luz/névoa do mapa está no padrão do Inspector — se o
+    // Edlu personalizar um mapa, a configuração dele manda.
+    public static void AplicarClimaBioma(int indiceMapa)
+    {
+        Color corSol;
+        float intensidadeSol;
+        float forcaSombra;
+        Color corNeblina;
+        float neblinaInicio;
+        float neblinaFim;
+        Color luzAmbiente;
+
+        switch (indiceMapa)
+        {
+            case 1: // Deserto: sol forte e quente, névoa de poeira longe
+                corSol = new Color(1f, 0.88f, 0.70f);
+                intensidadeSol = 1.35f;
+                forcaSombra = 0.85f;
+                corNeblina = new Color(0.92f, 0.78f, 0.55f);
+                neblinaInicio = 95f;
+                neblinaFim = 230f;
+                luzAmbiente = new Color(0.55f, 0.46f, 0.34f);
+                break;
+            case 2: // Lua: sol frio e duro, sombra marcada, sem névoa
+                corSol = new Color(0.88f, 0.93f, 1f);
+                intensidadeSol = 1.25f;
+                forcaSombra = 1f;
+                corNeblina = new Color(0.10f, 0.12f, 0.18f);
+                neblinaInicio = 160f;
+                neblinaFim = 320f;
+                luzAmbiente = new Color(0.30f, 0.34f, 0.44f);
+                break;
+            case 3: // Pântano: luz esverdeada e névoa baixa por perto
+                corSol = new Color(0.82f, 0.95f, 0.78f);
+                intensidadeSol = 0.95f;
+                forcaSombra = 0.55f;
+                corNeblina = new Color(0.42f, 0.55f, 0.42f);
+                neblinaInicio = 42f;
+                neblinaFim = 150f;
+                luzAmbiente = new Color(0.34f, 0.44f, 0.34f);
+                break;
+            case 4: // Cratera: sol avermelhado, névoa de cinza
+                corSol = new Color(1f, 0.72f, 0.55f);
+                intensidadeSol = 1.10f;
+                forcaSombra = 0.80f;
+                corNeblina = new Color(0.45f, 0.30f, 0.26f);
+                neblinaInicio = 60f;
+                neblinaFim = 190f;
+                luzAmbiente = new Color(0.42f, 0.30f, 0.26f);
+                break;
+            default: // 0 Planície: dia claro e limpo
+                corSol = new Color(1f, 0.97f, 0.88f);
+                intensidadeSol = 1.20f;
+                forcaSombra = 0.75f;
+                corNeblina = new Color(0.72f, 0.84f, 0.95f);
+                neblinaInicio = 110f;
+                neblinaFim = 260f;
+                luzAmbiente = new Color(0.48f, 0.54f, 0.50f);
+                break;
+        }
+
+        Light sol = Object.FindFirstObjectByType<Light>();
+        if (sol != null && sol.type == LightType.Directional)
+        {
+            sol.color = corSol;
+            sol.intensity = intensidadeSol;
+            sol.shadows = LightShadows.Soft;
+            sol.shadowStrength = forcaSombra;
+            sol.shadowBias = 0.04f;
+            sol.shadowNormalBias = 0.35f;
+        }
+
+        RenderSettings.fog = true;
+        RenderSettings.fogColor = corNeblina;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogStartDistance = neblinaInicio;
+        RenderSettings.fogEndDistance = neblinaFim;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = luzAmbiente;
+    }
+
+    // Volta ao clima neutro (lobby/vitrine, sem névoa da partida).
+    public static void RestaurarClimaPadrao()
+    {
+        RenderSettings.fog = false;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.50f, 0.52f, 0.55f);
+        Light sol = Object.FindFirstObjectByType<Light>();
+        if (sol != null && sol.type == LightType.Directional)
+        {
+            sol.color = Color.white;
+            sol.intensity = 1.1f;
+            sol.shadowStrength = 0.8f;
+        }
+    }
+
+    // Nuvens 3D macias se movendo devagar sobre o mapa.
+    private static void GerarNuvens(Transform pai, int indiceMapa, Vector2 tamanhoMapa, int semente)
+    {
+        OpcoesOrbit.GarantirCarregado();
+        int quantidade;
+        Color corNuvem;
+        float alturaBase;
+        switch (indiceMapa)
+        {
+            case 2: // Lua: sem nuvens (céu limpo do espaço)
+                return;
+            case 4: // Cratera: poucas nuvens escuras de cinza
+                quantidade = 7;
+                corNuvem = new Color(0.32f, 0.28f, 0.28f, 0.50f);
+                alturaBase = 34f;
+                break;
+            case 3: // Pântano: névoa baixa e espessa
+                quantidade = 12;
+                corNuvem = new Color(0.78f, 0.86f, 0.78f, 0.34f);
+                alturaBase = 22f;
+                break;
+            case 1: // Deserto: nuvens altas e ralas
+                quantidade = 8;
+                corNuvem = new Color(1f, 0.96f, 0.90f, 0.42f);
+                alturaBase = 38f;
+                break;
+            default: // Planície
+                quantidade = 14;
+                corNuvem = new Color(1f, 1f, 1f, 0.55f);
+                alturaBase = 32f;
+                break;
+        }
+        if (OpcoesOrbit.qualidadeGrafica <= 0)
+            quantidade = Mathf.Max(3, quantidade / 2);
+
+        System.Random rng = new System.Random(semente * 17 + indiceMapa * 313);
+        Material materialNuvem = ModeloOrbit.MaterialTransparente(corNuvem);
+
+        for (int i = 0; i < quantidade; i++)
+        {
+            GameObject nuvem = new GameObject("Nuvem_" + (i + 1));
+            nuvem.transform.SetParent(pai, false);
+            float x = (float)(rng.NextDouble() * 2.0 - 1.0) * (tamanhoMapa.x * 0.62f);
+            float z = (float)(rng.NextDouble() * 2.0 - 1.0) * (tamanhoMapa.y * 0.62f);
+            float y = alturaBase + (float)rng.NextDouble() * 9f;
+            nuvem.transform.position = new Vector3(x, y, z);
+
+            int bolas = 4 + rng.Next(3);
+            float escalaNuvem = 1.6f + (float)rng.NextDouble() * 2.2f;
+            for (int b = 0; b < bolas; b++)
+            {
+                GameObject bola = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                bola.name = "Bola_Nuvem";
+                Object.Destroy(bola.GetComponent<Collider>());
+                bola.transform.SetParent(nuvem.transform, false);
+                bola.transform.localPosition = new Vector3(
+                    (b - (bolas - 1) * 0.5f) * 2.6f * escalaNuvem * 0.62f,
+                    (float)rng.NextDouble() * 0.9f * escalaNuvem,
+                    (float)(rng.NextDouble() * 2.0 - 1.0) * 1.4f * escalaNuvem);
+                float raio = (2.2f + (float)rng.NextDouble() * 2.4f) * escalaNuvem;
+                bola.transform.localScale = new Vector3(raio * 1.5f, raio * 0.52f, raio);
+                MeshRenderer mr = bola.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = materialNuvem;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+
+            NuvemOrbit movimento = nuvem.AddComponent<NuvemOrbit>();
+            movimento.velocidade = 0.55f + (float)rng.NextDouble() * 0.75f;
+            movimento.limiteX = tamanhoMapa.x * 0.68f + 18f;
+        }
     }
 
     [ContextMenu("Regenerar mapa")]
@@ -360,7 +543,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         textura.name = "Textura_Terreno_Mapa" + (indiceMapa + 1);
         textura.wrapMode = TextureWrapMode.Clamp;
 
-        PaletaBioma(indiceMapa, out Color corBaixa, out Color corMedia, out Color corAlta, out Color corEstrada);
+        PaletaBioma(indiceMapa, out Color corBaixa, out Color corMedia, out Color corAlta, out Color corEstrada, out Color corRocha);
 
         float larguraTotal = tamanhoMapa.x + 52f;
         float comprimentoTotal = tamanhoMapa.y + 52f;
@@ -375,20 +558,40 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
                 float altura = AlturaSolo(new Vector3(mundoX, 0f, mundoZ));
                 float variacao = RuidoFbm(mundoX * 0.11f, mundoZ * 0.11f, semente + 77, 3);
+                // Manchas grandes (clareiras/áreas secas) e detalhe fino.
+                float manchas = RuidoFbm(mundoX * 0.022f, mundoZ * 0.022f, semente + 913, 3);
+                float detalhe = RuidoFbm(mundoX * 0.55f, mundoZ * 0.55f, semente + 31, 2);
 
                 Color cor = altura < 1.2f
                     ? Color.Lerp(corBaixa, corMedia, Mathf.Clamp01(altura / 1.2f))
                     : Color.Lerp(corMedia, corAlta, Mathf.Clamp01((altura - 1.2f) / 4.5f));
                 cor = Color.Lerp(cor, cor * 0.82f, variacao * 0.55f);
+                cor = Color.Lerp(cor, cor * 1.14f, Mathf.Clamp01((manchas - 0.55f) * 1.6f) * 0.5f);
+                cor = Color.Lerp(cor, cor * 0.88f, Mathf.Clamp01((0.45f - manchas) * 1.6f) * 0.45f);
+                cor *= 0.94f + detalhe * 0.12f;
+
+                // Encosta íngreme vira rocha exposta do bioma.
+                float inclinacao = Mathf.Abs(
+                    AlturaSolo(new Vector3(mundoX + 1.6f, 0f, mundoZ)) - altura) +
+                    Mathf.Abs(AlturaSolo(new Vector3(mundoX, 0f, mundoZ + 1.6f)) - altura);
+                float pesoRocha = Mathf.Clamp01((inclinacao - 0.55f) * 1.15f);
+                if (pesoRocha > 0f)
+                {
+                    Color rocha = Color.Lerp(corRocha, corRocha * 0.80f, variacao);
+                    cor = Color.Lerp(cor, rocha, pesoRocha * 0.85f);
+                }
 
                 if (trechos.Count > 0)
                 {
                     float distEstrada = DistanciaAteEstrada(ponto, trechos, out _, null);
                     float meiaLargura = larguraEstrada * 0.5f;
-                    if (distEstrada < meiaLargura + 1.1f)
+                    if (distEstrada < meiaLargura + 1.4f)
                     {
-                        float peso = 1f - Mathf.SmoothStep(meiaLargura - 0.4f, meiaLargura + 1.1f, distEstrada);
-                        Color corVia = Color.Lerp(corEstrada, corEstrada * 0.85f, variacao);
+                        float peso = 1f - Mathf.SmoothStep(meiaLargura - 0.4f, meiaLargura + 1.4f, distEstrada);
+                        // Centro mais claro (desgaste), bordas escuras (meio-fio de terra).
+                        float desgaste = 1f - Mathf.Clamp01(distEstrada / Mathf.Max(0.1f, meiaLargura));
+                        Color corVia = Color.Lerp(corEstrada * 0.82f, corEstrada * 1.12f, desgaste);
+                        corVia = Color.Lerp(corVia, corVia * 0.88f, variacao * 0.6f);
                         cor = Color.Lerp(cor, corVia, peso);
                     }
                 }
@@ -407,7 +610,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         return material;
     }
 
-    private static void PaletaBioma(int indiceMapa, out Color baixa, out Color media, out Color alta, out Color estrada)
+    private static void PaletaBioma(int indiceMapa, out Color baixa, out Color media,
+                                    out Color alta, out Color estrada, out Color rocha)
     {
         switch (indiceMapa)
         {
@@ -416,30 +620,35 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 media = new Color(0.88f, 0.71f, 0.45f);
                 alta = new Color(0.66f, 0.47f, 0.30f);
                 estrada = new Color(0.55f, 0.42f, 0.30f);
+                rocha = new Color(0.58f, 0.40f, 0.26f);
                 break;
             case 2: // Base Lunar
                 baixa = new Color(0.42f, 0.45f, 0.52f);
                 media = new Color(0.55f, 0.58f, 0.65f);
                 alta = new Color(0.72f, 0.75f, 0.82f);
                 estrada = new Color(0.30f, 0.32f, 0.38f);
+                rocha = new Color(0.34f, 0.37f, 0.44f);
                 break;
             case 3: // Pântano
                 baixa = new Color(0.20f, 0.32f, 0.22f);
                 media = new Color(0.30f, 0.42f, 0.26f);
                 alta = new Color(0.42f, 0.48f, 0.32f);
                 estrada = new Color(0.38f, 0.30f, 0.20f);
+                rocha = new Color(0.30f, 0.34f, 0.28f);
                 break;
             case 4: // Cratera (vulcânico)
                 baixa = new Color(0.28f, 0.20f, 0.18f);
                 media = new Color(0.40f, 0.27f, 0.22f);
                 alta = new Color(0.55f, 0.38f, 0.30f);
                 estrada = new Color(0.20f, 0.16f, 0.15f);
+                rocha = new Color(0.22f, 0.17f, 0.16f);
                 break;
             default: // 0 Planície
                 baixa = new Color(0.30f, 0.52f, 0.28f);
                 media = new Color(0.42f, 0.62f, 0.33f);
                 alta = new Color(0.55f, 0.58f, 0.42f);
                 estrada = new Color(0.52f, 0.42f, 0.30f);
+                rocha = new Color(0.50f, 0.48f, 0.44f);
                 break;
         }
     }
@@ -447,7 +656,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // ------------------------------------------------------------------ estradas (faixas no chão)
     private static void GerarEstradas(Transform pai, int indiceMapa, float larguraEstrada, List<Vector2[]> trechos)
     {
-        PaletaBioma(indiceMapa, out _, out _, out _, out Color corEstrada);
+        PaletaBioma(indiceMapa, out _, out _, out _, out Color corEstrada, out _);
         Material matEstrada = CriarMaterialCor(corEstrada * 0.92f);
         Material matFaixa = CriarMaterialCor(new Color(0.92f, 0.88f, 0.70f));
 
@@ -504,6 +713,36 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 faixa.GetComponent<MeshRenderer>().sharedMaterial = matFaixa;
             }
 
+            // Postes de luz alternando os lados da estrada.
+            GameObject grupoPostes = CriarGrupo(pai, "Postes_Estrada_" + numero);
+            Color corLuzPoste = indiceMapa == 2 ? new Color(0.65f, 0.90f, 1f)
+                              : indiceMapa == 4 ? new Color(1f, 0.55f, 0.25f)
+                              : indiceMapa == 3 ? new Color(0.70f, 1f, 0.65f)
+                              : new Color(1f, 0.88f, 0.55f);
+            int ladoPoste = 1;
+            for (float d = 9f; d < comprimento - 6f; d += 17f)
+            {
+                Vector2 centro = a + direcao * d;
+                Vector2 posPoste = centro + perpendicular * ladoPoste * (larguraEstrada * 0.5f + 1.3f);
+                ladoPoste = -ladoPoste;
+                float soloPoste = AlturaSolo(new Vector3(posPoste.x, 0f, posPoste.y));
+
+                GameObject poste = CriarGrupo(grupoPostes.transform, "Poste_Luz");
+                poste.transform.position = new Vector3(posPoste.x, soloPoste, posPoste.y);
+                ModeloOrbit.Parte(poste.transform, "Mastro", PrimitiveType.Cylinder,
+                    new Vector3(0f, 1.55f, 0f), new Vector3(0.13f, 1.55f, 0.13f),
+                    new Color(0.22f, 0.24f, 0.28f));
+                ModeloOrbit.Parte(poste.transform, "Base_Poste", PrimitiveType.Cylinder,
+                    new Vector3(0f, 0.16f, 0f), new Vector3(0.42f, 0.16f, 0.42f),
+                    new Color(0.40f, 0.42f, 0.45f));
+                ModeloOrbit.Parte(poste.transform, "Lampada", PrimitiveType.Sphere,
+                    new Vector3(0f, 3.25f, 0f), new Vector3(0.42f, 0.42f, 0.42f),
+                    corLuzPoste, true, false);
+                ModeloOrbit.ParteCone(poste.transform, "Chapeu_Poste",
+                    new Vector3(0f, 3.62f, 0f), new Vector3(0.85f, 0.38f, 0.85f),
+                    Vector3.zero, new Color(0.22f, 0.24f, 0.28f));
+            }
+
             numero++;
         }
     }
@@ -511,20 +750,92 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static void GerarMarcadoresCasinhas(Transform pai, List<Vector3> casinhas)
     {
         Material matAnel = CriarMaterialCor(new Color(0.85f, 0.82f, 0.72f));
+        Material matCentro = CriarMaterialCor(new Color(0.62f, 0.58f, 0.50f));
         for (int i = 0; i < casinhas.Count; i++)
         {
             Vector3 pos = casinhas[i];
+            float solo = AlturaSolo(pos);
+
+            GameObject grupo = CriarGrupo(pai, "Marcador_Casinha_" + (i + 1));
+            grupo.transform.position = new Vector3(pos.x, solo, pos.z);
+
             GameObject anel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            anel.name = "Marcador_Casinha_" + (i + 1);
+            anel.name = "Anel_Externo";
             Destroy(anel.GetComponent<Collider>());
-            anel.transform.SetParent(pai, false);
-            anel.transform.position = new Vector3(pos.x, AlturaSolo(pos) + 0.09f, pos.z);
+            anel.transform.SetParent(grupo.transform, false);
+            anel.transform.localPosition = new Vector3(0f, 0.09f, 0f);
             anel.transform.localScale = new Vector3(11f, 0.09f, 11f);
             anel.GetComponent<MeshRenderer>().sharedMaterial = matAnel;
+
+            GameObject centro = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            centro.name = "Centro_Praca";
+            Destroy(centro.GetComponent<Collider>());
+            centro.transform.SetParent(grupo.transform, false);
+            centro.transform.localPosition = new Vector3(0f, 0.13f, 0f);
+            centro.transform.localScale = new Vector3(9.2f, 0.09f, 9.2f);
+            centro.GetComponent<MeshRenderer>().sharedMaterial = matCentro;
+
+            // Pedrinhas decorativas ao redor da pracinha da casinha.
+            for (int p = 0; p < 8; p++)
+            {
+                float angulo = p / 8f * Mathf.PI * 2f + i * 0.4f;
+                Vector3 posPedra = new Vector3(
+                    Mathf.Cos(angulo) * 5.1f, 0.22f, Mathf.Sin(angulo) * 5.1f);
+                ModeloOrbit.Parte(grupo.transform, "Pedrinha_Praca",
+                    PrimitiveType.Sphere, posPedra,
+                    new Vector3(0.55f, 0.38f, 0.45f),
+                    new Vector3(0f, p * 37f, 0f),
+                    new Color(0.66f, 0.64f, 0.60f), false, false);
+            }
         }
     }
 
     // ------------------------------------------------------------------ decorações
+    // Tipos de decoração plugáveis: se existir o FBX em
+    // Assets/Resources/Modelos3D/Decoracao_<Nome>.fbx, ele entra no lugar
+    // da primitiva composta, com alinhamento automático (pés no chão).
+    private enum TipoDecoracao
+    {
+        Arvore, Pinheiro, Arbusto, Pedra, Cacto, Osso, Cristal,
+        Ruina, Cogumelo, Tronco, Lagoa, Craterinha, PocoLava, Flor, Antena
+    }
+
+    private static string ArquivoDecoracao(TipoDecoracao tipo)
+    {
+        switch (tipo)
+        {
+            case TipoDecoracao.Arvore: return "Modelos3D/Decoracao_Arvore";
+            case TipoDecoracao.Pinheiro: return "Modelos3D/Decoracao_Pinheiro";
+            case TipoDecoracao.Arbusto: return "Modelos3D/Decoracao_Arbusto";
+            case TipoDecoracao.Pedra: return "Modelos3D/Decoracao_Pedra";
+            case TipoDecoracao.Cacto: return "Modelos3D/Decoracao_Cacto";
+            case TipoDecoracao.Osso: return "Modelos3D/Decoracao_Osso";
+            case TipoDecoracao.Cristal: return "Modelos3D/Decoracao_Cristal";
+            case TipoDecoracao.Ruina: return "Modelos3D/Decoracao_Ruina";
+            case TipoDecoracao.Cogumelo: return "Modelos3D/Decoracao_Cogumelo";
+            case TipoDecoracao.Tronco: return "Modelos3D/Decoracao_Tronco";
+            default: return null; // lagoa/craterinha/lava/flor/antena: só primitiva
+        }
+    }
+
+    private static float AlturaAlvoDecoracao(TipoDecoracao tipo)
+    {
+        switch (tipo)
+        {
+            case TipoDecoracao.Arvore: return 4.6f;
+            case TipoDecoracao.Pinheiro: return 5.4f;
+            case TipoDecoracao.Arbusto: return 1.3f;
+            case TipoDecoracao.Pedra: return 1.8f;
+            case TipoDecoracao.Cacto: return 2.9f;
+            case TipoDecoracao.Osso: return 2.4f;
+            case TipoDecoracao.Cristal: return 2.6f;
+            case TipoDecoracao.Ruina: return 3.6f;
+            case TipoDecoracao.Cogumelo: return 1.7f;
+            case TipoDecoracao.Tronco: return 1.4f;
+            default: return 2f;
+        }
+    }
+
     private static void GerarDecoracoes(
         Transform pai, int indiceMapa, Vector2 tamanhoMapa, int semente,
         int quantidade, float larguraEstrada, GameObject[] modelosExclusivos,
@@ -565,13 +876,21 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
             if (temModelos)
             {
+                // Modelos exclusivos do Inspector: mantém o tamanho em que
+                // foram exportados (× escalaMinMaxObjetos), mas com os pés
+                // alinhados no chão pelo sistema único de modelos.
                 GameObject modelo = modelosExclusivos[rng.Next(modelosExclusivos.Length)];
                 if (modelo == null) continue;
-                GameObject instancia = Instantiate(modelo, posicao, Quaternion.Euler(0f, rotacaoY, 0f));
-                instancia.name = "ModeloMapa_" + (colocados + 1);
-                instancia.transform.SetParent(pai, true);
                 float escala = Mathf.Lerp(escalaMinMax.x, escalaMinMax.y, (float)rng.NextDouble());
-                instancia.transform.localScale *= escala;
+                GameObject grupo = GrupoDecoracao(pai, "ModeloMapa_" + (colocados + 1),
+                    posicao, rotacaoY, escala);
+                ModeloOrbit.PlugarPrefab(grupo.transform, modelo,
+                    new ModeloOrbit.Opcoes
+                    {
+                        nomeSuporte = "ModeloMapa_Plugado",
+                        manterTamanhoOriginal = true,
+                        ancoragem = ModeloOrbit.Ancoragem.Base
+                    });
             }
             else
             {
@@ -585,139 +904,719 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         float sorteio = (float)rng.NextDouble();
         float escala = 0.8f + (float)rng.NextDouble() * 0.9f;
+        TipoDecoracao tipo;
 
         switch (indiceMapa)
         {
-            case 1: // Deserto: cactos e pedras
-                if (sorteio < 0.45f) CriarCacto(pai, numero, posicao, rotacaoY, escala);
-                else CriarPedra(pai, numero, posicao, rotacaoY, escala, new Color(0.62f, 0.48f, 0.34f));
+            case 1: // Deserto: cactos, ossos, pedras e arbustos secos
+                if (sorteio < 0.38f) tipo = TipoDecoracao.Cacto;
+                else if (sorteio < 0.52f) tipo = TipoDecoracao.Osso;
+                else if (sorteio < 0.68f) tipo = TipoDecoracao.Arbusto;
+                else tipo = TipoDecoracao.Pedra;
                 break;
-            case 2: // Lua: pedras, cristais e craterinhas
-                if (sorteio < 0.35f) CriarCristal(pai, numero, posicao, rotacaoY, escala, new Color(0.55f, 0.85f, 1f));
-                else if (sorteio < 0.6f) CriarCraterinha(pai, numero, posicao, escala);
-                else CriarPedra(pai, numero, posicao, rotacaoY, escala, new Color(0.52f, 0.55f, 0.62f));
+            case 2: // Lua: cristais, pedras, craterinhas, ruína e antena
+                if (sorteio < 0.30f) tipo = TipoDecoracao.Cristal;
+                else if (sorteio < 0.48f) tipo = TipoDecoracao.Craterinha;
+                else if (sorteio < 0.58f) tipo = TipoDecoracao.Ruina;
+                else if (sorteio < 0.65f) tipo = TipoDecoracao.Antena;
+                else tipo = TipoDecoracao.Pedra;
                 break;
-            case 3: // Pântano: árvores escuras, lagoas e pedras com musgo
-                if (sorteio < 0.45f) CriarArvore(pai, numero, posicao, rotacaoY, escala, new Color(0.16f, 0.30f, 0.18f), true);
-                else if (sorteio < 0.65f) CriarLagoa(pai, numero, posicao, escala);
-                else CriarPedra(pai, numero, posicao, rotacaoY, escala, new Color(0.35f, 0.42f, 0.32f));
+            case 3: // Pântano: árvores tortas, cogumelos, troncos e lagoas
+                if (sorteio < 0.34f) tipo = TipoDecoracao.Arvore;
+                else if (sorteio < 0.52f) tipo = TipoDecoracao.Cogumelo;
+                else if (sorteio < 0.66f) tipo = TipoDecoracao.Tronco;
+                else if (sorteio < 0.82f) tipo = TipoDecoracao.Lagoa;
+                else tipo = TipoDecoracao.Pedra;
                 break;
-            case 4: // Cratera: rochas vulcânicas e cristais de lava
-                if (sorteio < 0.4f) CriarCristal(pai, numero, posicao, rotacaoY, escala, new Color(1f, 0.45f, 0.12f));
-                else CriarPedra(pai, numero, posicao, rotacaoY, escala * 1.25f, new Color(0.30f, 0.22f, 0.20f));
+            case 4: // Cratera: cristais de lava, ruínas, poços de lava, rochas
+                if (sorteio < 0.30f) tipo = TipoDecoracao.Cristal;
+                else if (sorteio < 0.48f) tipo = TipoDecoracao.Ruina;
+                else if (sorteio < 0.60f) tipo = TipoDecoracao.PocoLava;
+                else if (sorteio < 0.70f) tipo = TipoDecoracao.Tronco;
+                else tipo = TipoDecoracao.Pedra;
                 break;
-            default: // Planície: árvores, pedras e arbustos
-                if (sorteio < 0.55f) CriarArvore(pai, numero, posicao, rotacaoY, escala, new Color(0.20f, 0.48f, 0.22f), false);
-                else if (sorteio < 0.8f) CriarArbusto(pai, numero, posicao, escala);
-                else CriarPedra(pai, numero, posicao, rotacaoY, escala, new Color(0.55f, 0.55f, 0.52f));
+            default: // Planície: árvores, pinheiros, arbustos, flores e lagoas
+                if (sorteio < 0.36f) tipo = TipoDecoracao.Arvore;
+                else if (sorteio < 0.52f) tipo = TipoDecoracao.Pinheiro;
+                else if (sorteio < 0.68f) tipo = TipoDecoracao.Arbusto;
+                else if (sorteio < 0.80f) tipo = TipoDecoracao.Flor;
+                else if (sorteio < 0.88f) tipo = TipoDecoracao.Lagoa;
+                else tipo = TipoDecoracao.Pedra;
+                break;
+        }
+
+        // FBX plugável do Edlu tem prioridade sobre a primitiva composta.
+        string arquivo = ArquivoDecoracao(tipo);
+        if (arquivo != null)
+        {
+            GameObject modelo = ModeloOrbit.PlugarEmPosicao(pai, arquivo, posicao, rotacaoY,
+                new ModeloOrbit.Opcoes
+                {
+                    nomeSuporte = tipo.ToString() + "_" + numero,
+                    tamanhoAlvo = AlturaAlvoDecoracao(tipo) * escala,
+                    usarAltura = true,
+                    ancoragem = ModeloOrbit.Ancoragem.Base,
+                    giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                });
+            if (modelo != null) return;
+        }
+
+        CriarDecoracaoPrimitiva(pai, indiceMapa, tipo, numero, posicao, rotacaoY, escala, rng);
+    }
+
+    private static void CriarDecoracaoPrimitiva(
+        Transform pai, int indiceMapa, TipoDecoracao tipo, int numero,
+        Vector3 posicao, float rotacaoY, float escala, System.Random rng)
+    {
+        switch (tipo)
+        {
+            case TipoDecoracao.Arvore:
+                if (indiceMapa == 3)
+                    CriarArvore(pai, numero, posicao, rotacaoY, escala,
+                        new Color(0.16f, 0.30f, 0.18f), true, rng);
+                else
+                    CriarArvore(pai, numero, posicao, rotacaoY, escala,
+                        new Color(0.20f, 0.48f, 0.22f), false, rng);
+                break;
+            case TipoDecoracao.Pinheiro:
+                CriarPinheiro(pai, numero, posicao, rotacaoY, escala);
+                break;
+            case TipoDecoracao.Arbusto:
+                CriarArbusto(pai, numero, posicao, escala, indiceMapa == 1, rng);
+                break;
+            case TipoDecoracao.Cacto:
+                CriarCacto(pai, numero, posicao, rotacaoY, escala, rng);
+                break;
+            case TipoDecoracao.Osso:
+                CriarOsso(pai, numero, posicao, rotacaoY, escala);
+                break;
+            case TipoDecoracao.Cristal:
+                CriarCristal(pai, numero, posicao, rotacaoY, escala,
+                    indiceMapa == 4 ? new Color(1f, 0.45f, 0.12f) : new Color(0.55f, 0.85f, 1f));
+                break;
+            case TipoDecoracao.Ruina:
+                CriarRuina(pai, numero, posicao, rotacaoY, escala, indiceMapa, rng);
+                break;
+            case TipoDecoracao.Cogumelo:
+                CriarCogumelo(pai, numero, posicao, rotacaoY, escala, rng);
+                break;
+            case TipoDecoracao.Tronco:
+                CriarTroncoCaido(pai, numero, posicao, rotacaoY, escala, indiceMapa == 4);
+                break;
+            case TipoDecoracao.Lagoa:
+                CriarLagoa(pai, numero, posicao, escala, indiceMapa == 3);
+                break;
+            case TipoDecoracao.Craterinha:
+                CriarCraterinha(pai, numero, posicao, escala, rng);
+                break;
+            case TipoDecoracao.PocoLava:
+                CriarPocoLava(pai, numero, posicao, escala);
+                break;
+            case TipoDecoracao.Flor:
+                CriarFlores(pai, numero, posicao, escala, rng);
+                break;
+            case TipoDecoracao.Antena:
+                CriarAntenaQuebrada(pai, numero, posicao, rotacaoY, escala);
+                break;
+            default: // Pedra, cor conforme o bioma
+                Color corPedra = indiceMapa == 1 ? new Color(0.62f, 0.48f, 0.34f)
+                               : indiceMapa == 2 ? new Color(0.52f, 0.55f, 0.62f)
+                               : indiceMapa == 3 ? new Color(0.35f, 0.42f, 0.32f)
+                               : indiceMapa == 4 ? new Color(0.30f, 0.22f, 0.20f)
+                               : new Color(0.55f, 0.55f, 0.52f);
+                CriarPedra(pai, numero, posicao, rotacaoY,
+                    escala * (indiceMapa == 4 ? 1.25f : 1f), corPedra, rng);
                 break;
         }
     }
 
-    private static GameObject Primitiva(Transform pai, string nome, PrimitiveType tipo,
-                                        Vector3 posicao, Vector3 escala, Color cor, float rotacaoY = 0f)
+    private static GameObject GrupoDecoracao(Transform pai, string nome, Vector3 posicao, float rotacaoY, float escala)
     {
-        GameObject obj = GameObject.CreatePrimitive(tipo);
-        obj.name = nome;
-        Destroy(obj.GetComponent<Collider>());
-        obj.transform.SetParent(pai, false);
-        obj.transform.position = posicao;
-        obj.transform.rotation = Quaternion.Euler(0f, rotacaoY, 0f);
-        obj.transform.localScale = escala;
-        obj.GetComponent<MeshRenderer>().sharedMaterial = CriarMaterialCor(cor);
-        return obj;
+        GameObject grupo = CriarGrupo(pai, nome);
+        grupo.transform.position = posicao;
+        grupo.transform.rotation = Quaternion.Euler(0f, rotacaoY, 0f);
+        grupo.transform.localScale = Vector3.one * escala;
+        return grupo;
     }
 
-    private static void CriarArvore(Transform pai, int numero, Vector3 pos, float rotY, float escala, Color corCopa, bool torta)
+    private static void CriarArvore(Transform pai, int numero, Vector3 pos, float rotY, float escala, Color corCopa, bool pantano, System.Random rng)
     {
-        GameObject arvore = CriarGrupo(pai, "Arvore_" + numero);
-        arvore.transform.position = pos;
-        arvore.transform.rotation = Quaternion.Euler(torta ? 6f : 0f, rotY, torta ? -5f : 0f);
-        arvore.transform.localScale = Vector3.one * escala;
+        GameObject arvore = GrupoDecoracao(pai, "Arvore_" + numero, pos, rotY, escala);
+        if (pantano)
+            arvore.transform.rotation = Quaternion.Euler(6f, rotY, -5f);
+        Transform t = arvore.transform;
+        Color tronco = new Color(0.36f, 0.24f, 0.14f);
 
-        Primitiva(arvore.transform, "Tronco", PrimitiveType.Cylinder,
-                  new Vector3(0f, 0.9f, 0f), new Vector3(0.45f, 0.9f, 0.45f),
-                  new Color(0.36f, 0.24f, 0.14f));
-        Primitiva(arvore.transform, "Copa", PrimitiveType.Sphere,
-                  new Vector3(0f, 2.4f, 0f), new Vector3(2.3f, 2.0f, 2.3f), corCopa);
-        Primitiva(arvore.transform, "Copa_Topo", PrimitiveType.Sphere,
-                  new Vector3(0.5f, 3.2f, 0.3f), new Vector3(1.5f, 1.3f, 1.5f), corCopa * 1.12f);
+        ModeloOrbit.Parte(t, "Raizes", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.14f, 0f), new Vector3(0.85f, 0.16f, 0.85f), tronco * 0.85f);
+        ModeloOrbit.Parte(t, "Tronco", PrimitiveType.Cylinder,
+            new Vector3(0f, 1.05f, 0f), new Vector3(0.46f, 1.05f, 0.46f), tronco);
+        ModeloOrbit.Parte(t, "Galho_Esq", PrimitiveType.Cylinder,
+            new Vector3(-0.55f, 1.95f, 0.10f), new Vector3(0.20f, 0.62f, 0.20f),
+            new Vector3(10f, 0f, 42f), tronco);
+        ModeloOrbit.Parte(t, "Galho_Dir", PrimitiveType.Cylinder,
+            new Vector3(0.55f, 2.10f, -0.08f), new Vector3(0.18f, 0.58f, 0.18f),
+            new Vector3(-8f, 0f, -40f), tronco);
+
+        // Copa em camadas com tons variados.
+        ModeloOrbit.Parte(t, "Copa_Base", PrimitiveType.Sphere,
+            new Vector3(0f, 2.75f, 0f), new Vector3(2.55f, 1.95f, 2.55f), corCopa);
+        ModeloOrbit.Parte(t, "Copa_Esquerda", PrimitiveType.Sphere,
+            new Vector3(-0.85f, 3.25f, 0.35f), new Vector3(1.65f, 1.40f, 1.65f), corCopa * 1.12f);
+        ModeloOrbit.Parte(t, "Copa_Direita", PrimitiveType.Sphere,
+            new Vector3(0.80f, 3.40f, -0.30f), new Vector3(1.55f, 1.35f, 1.55f), corCopa * 0.92f);
+        ModeloOrbit.Parte(t, "Copa_Topo", PrimitiveType.Sphere,
+            new Vector3(0.10f, 4.05f, 0.05f), new Vector3(1.45f, 1.25f, 1.45f), corCopa * 1.20f);
+
+        if (pantano)
+        {
+            // Musgo pendurado nos galhos.
+            Color musgo = new Color(0.30f, 0.48f, 0.28f);
+            for (int i = 0; i < 4; i++)
+            {
+                float angulo = i * 1.7f + (float)rng.NextDouble();
+                ModeloOrbit.Parte(t, "Musgo_Pendurado", PrimitiveType.Cylinder,
+                    new Vector3(Mathf.Cos(angulo) * 1.05f, 2.05f, Mathf.Sin(angulo) * 1.05f),
+                    new Vector3(0.14f, 0.55f, 0.14f), musgo, false, false);
+            }
+        }
+        else
+        {
+            // Frutinhas coloridas na copa.
+            Color[] coresFruta =
+            {
+                new Color(0.92f, 0.25f, 0.20f),
+                new Color(1f, 0.62f, 0.18f),
+                new Color(0.95f, 0.85f, 0.25f)
+            };
+            for (int i = 0; i < 6; i++)
+            {
+                float angulo = (float)rng.NextDouble() * 6.28f;
+                float alturaFruta = 2.45f + (float)rng.NextDouble() * 1.5f;
+                ModeloOrbit.Parte(t, "Frutinha", PrimitiveType.Sphere,
+                    new Vector3(Mathf.Cos(angulo) * 1.18f, alturaFruta, Mathf.Sin(angulo) * 1.18f),
+                    new Vector3(0.17f, 0.17f, 0.17f),
+                    coresFruta[rng.Next(coresFruta.Length)], false, false);
+            }
+        }
     }
 
-    private static void CriarArbusto(Transform pai, int numero, Vector3 pos, float escala)
+    private static void CriarPinheiro(Transform pai, int numero, Vector3 pos, float rotY, float escala)
     {
-        Primitiva(pai, "Arbusto_" + numero, PrimitiveType.Sphere,
-                  pos + Vector3.up * 0.45f * escala,
-                  new Vector3(1.5f, 0.95f, 1.5f) * escala,
-                  new Color(0.26f, 0.52f, 0.26f));
+        GameObject pinheiro = GrupoDecoracao(pai, "Pinheiro_" + numero, pos, rotY, escala);
+        Transform t = pinheiro.transform;
+        Color verde = new Color(0.14f, 0.38f, 0.24f);
+
+        ModeloOrbit.Parte(t, "Tronco", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.65f, 0f), new Vector3(0.36f, 0.65f, 0.36f),
+            new Color(0.34f, 0.22f, 0.13f));
+        ModeloOrbit.ParteCone(t, "Copa_Baixa",
+            new Vector3(0f, 1.85f, 0f), new Vector3(2.7f, 1.9f, 2.7f), Vector3.zero, verde);
+        ModeloOrbit.ParteCone(t, "Copa_Media",
+            new Vector3(0f, 3.05f, 0f), new Vector3(2.05f, 1.7f, 2.05f), Vector3.zero, verde * 1.10f);
+        ModeloOrbit.ParteCone(t, "Copa_Alta",
+            new Vector3(0f, 4.15f, 0f), new Vector3(1.35f, 1.55f, 1.35f), Vector3.zero, verde * 1.20f);
+        ModeloOrbit.Parte(t, "Ponta", PrimitiveType.Sphere,
+            new Vector3(0f, 5.0f, 0f), new Vector3(0.22f, 0.30f, 0.22f), verde * 1.3f, false, false);
     }
 
-    private static void CriarPedra(Transform pai, int numero, Vector3 pos, float rotY, float escala, Color cor)
+    private static void CriarArbusto(Transform pai, int numero, Vector3 pos, float escala, bool seco, System.Random rng)
     {
-        GameObject pedra = Primitiva(pai, "Pedra_" + numero, PrimitiveType.Sphere,
-                  pos + Vector3.up * 0.35f * escala,
-                  new Vector3(1.7f, 1.05f, 1.35f) * escala, cor, rotY);
-        pedra.transform.rotation = Quaternion.Euler(8f, rotY, -6f);
+        GameObject arbusto = GrupoDecoracao(pai, "Arbusto_" + numero, pos, (float)rng.NextDouble() * 360f, escala);
+        Transform t = arbusto.transform;
+
+        if (seco)
+        {
+            // Arbusto seco do deserto: só galhos finos marrons.
+            Color galho = new Color(0.45f, 0.34f, 0.20f);
+            for (int i = 0; i < 7; i++)
+            {
+                float angulo = i / 7f * 360f;
+                ModeloOrbit.Parte(t, "Galho_Seco", PrimitiveType.Cylinder,
+                    new Vector3(Mathf.Cos(angulo * Mathf.Deg2Rad) * 0.28f, 0.42f,
+                                Mathf.Sin(angulo * Mathf.Deg2Rad) * 0.28f),
+                    new Vector3(0.05f, 0.48f, 0.05f),
+                    new Vector3(Mathf.Sin(angulo * Mathf.Deg2Rad) * 38f, 0f,
+                                -Mathf.Cos(angulo * Mathf.Deg2Rad) * 38f),
+                    galho, false, false);
+            }
+            return;
+        }
+
+        Color verde = new Color(0.26f, 0.52f, 0.26f);
+        ModeloOrbit.Parte(t, "Massa_Central", PrimitiveType.Sphere,
+            new Vector3(0f, 0.52f, 0f), new Vector3(1.55f, 1.0f, 1.55f), verde);
+        ModeloOrbit.Parte(t, "Massa_Lateral", PrimitiveType.Sphere,
+            new Vector3(0.55f, 0.42f, 0.30f), new Vector3(1.05f, 0.80f, 1.05f), verde * 1.14f);
+        ModeloOrbit.Parte(t, "Massa_Lateral2", PrimitiveType.Sphere,
+            new Vector3(-0.52f, 0.40f, -0.28f), new Vector3(0.95f, 0.72f, 0.95f), verde * 0.90f);
+        Color[] coresFlor =
+        {
+            new Color(0.95f, 0.45f, 0.65f),
+            new Color(1f, 0.85f, 0.30f),
+            new Color(0.95f, 0.95f, 0.95f)
+        };
+        for (int i = 0; i < 5; i++)
+        {
+            float angulo = (float)rng.NextDouble() * 6.28f;
+            ModeloOrbit.Parte(t, "Florzinha", PrimitiveType.Sphere,
+                new Vector3(Mathf.Cos(angulo) * 0.72f, 0.78f + (float)rng.NextDouble() * 0.25f,
+                            Mathf.Sin(angulo) * 0.72f),
+                new Vector3(0.15f, 0.15f, 0.15f),
+                coresFlor[rng.Next(coresFlor.Length)], false, false);
+        }
     }
 
-    private static void CriarCacto(Transform pai, int numero, Vector3 pos, float rotY, float escala)
+    private static void CriarPedra(Transform pai, int numero, Vector3 pos, float rotY, float escala, Color cor, System.Random rng)
     {
-        GameObject cacto = CriarGrupo(pai, "Cacto_" + numero);
-        cacto.transform.position = pos;
-        cacto.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
-        cacto.transform.localScale = Vector3.one * escala;
+        GameObject pedra = GrupoDecoracao(pai, "Pedra_" + numero, pos, rotY, escala);
+        Transform t = pedra.transform;
+
+        // Rocha facetada: blocos girados encaixados, meio enterrados.
+        ModeloOrbit.Parte(t, "Bloco_Principal", PrimitiveType.Cube,
+            new Vector3(0f, 0.55f, 0f), new Vector3(1.65f, 1.25f, 1.35f),
+            new Vector3(9f, 18f, -7f), cor);
+        ModeloOrbit.Parte(t, "Bloco_Superior", PrimitiveType.Cube,
+            new Vector3(0.35f, 1.15f, -0.15f), new Vector3(1.05f, 0.85f, 0.95f),
+            new Vector3(-12f, -24f, 10f), cor * 1.12f);
+        ModeloOrbit.Parte(t, "Bloco_Lateral", PrimitiveType.Cube,
+            new Vector3(-0.85f, 0.32f, 0.45f), new Vector3(0.80f, 0.65f, 0.75f),
+            new Vector3(16f, 40f, 6f), cor * 0.88f);
+        for (int i = 0; i < 3; i++)
+        {
+            float angulo = (float)rng.NextDouble() * 6.28f;
+            ModeloOrbit.Parte(t, "Pedrinha", PrimitiveType.Sphere,
+                new Vector3(Mathf.Cos(angulo) * 1.15f, 0.14f, Mathf.Sin(angulo) * 1.15f),
+                new Vector3(0.42f, 0.28f, 0.36f), cor * 0.95f, false, false);
+        }
+    }
+
+    private static void CriarCacto(Transform pai, int numero, Vector3 pos, float rotY, float escala, System.Random rng)
+    {
+        GameObject cacto = GrupoDecoracao(pai, "Cacto_" + numero, pos, rotY, escala);
+        Transform t = cacto.transform;
         Color verde = new Color(0.24f, 0.52f, 0.30f);
-        Primitiva(cacto.transform, "Corpo", PrimitiveType.Cylinder,
-                  new Vector3(0f, 1.1f, 0f), new Vector3(0.55f, 1.1f, 0.55f), verde);
-        Primitiva(cacto.transform, "Braco_Esquerdo", PrimitiveType.Cylinder,
-                  new Vector3(-0.55f, 1.35f, 0f), new Vector3(0.32f, 0.55f, 0.32f), verde);
-        Primitiva(cacto.transform, "Braco_Direito", PrimitiveType.Cylinder,
-                  new Vector3(0.55f, 1.05f, 0f), new Vector3(0.32f, 0.45f, 0.32f), verde);
+        Color verdeClaro = verde * 1.18f;
+
+        ModeloOrbit.Parte(t, "Corpo", PrimitiveType.Capsule,
+            new Vector3(0f, 1.25f, 0f), new Vector3(0.62f, 1.15f, 0.62f), verde);
+        // Braço esquerdo em L (horizontal + vertical com topo redondo).
+        ModeloOrbit.Parte(t, "Braco_Esq_H", PrimitiveType.Cylinder,
+            new Vector3(-0.52f, 1.45f, 0f), new Vector3(0.34f, 0.34f, 0.34f),
+            new Vector3(0f, 0f, 90f), verdeClaro);
+        ModeloOrbit.Parte(t, "Braco_Esq", PrimitiveType.Capsule,
+            new Vector3(-0.82f, 1.85f, 0f), new Vector3(0.36f, 0.55f, 0.36f), verdeClaro);
+        // Braço direito, mais baixo.
+        ModeloOrbit.Parte(t, "Braco_Dir_H", PrimitiveType.Cylinder,
+            new Vector3(0.52f, 1.05f, 0f), new Vector3(0.32f, 0.32f, 0.32f),
+            new Vector3(0f, 0f, 90f), verde);
+        ModeloOrbit.Parte(t, "Braco_Dir", PrimitiveType.Capsule,
+            new Vector3(0.80f, 1.38f, 0f), new Vector3(0.34f, 0.45f, 0.34f), verde);
+        // Florzinha no topo e cacto filhote ao lado.
+        ModeloOrbit.Parte(t, "Flor_Cacto", PrimitiveType.Sphere,
+            new Vector3(0f, 2.52f, 0f), new Vector3(0.26f, 0.20f, 0.26f),
+            new Color(0.95f, 0.45f, 0.60f), false, false);
+        if (rng.NextDouble() < 0.6)
+        {
+            ModeloOrbit.Parte(t, "Cacto_Filhote", PrimitiveType.Capsule,
+                new Vector3(0.85f, 0.48f, 0.55f), new Vector3(0.36f, 0.45f, 0.36f), verdeClaro);
+        }
+    }
+
+    private static void CriarOsso(Transform pai, int numero, Vector3 pos, float rotY, float escala)
+    {
+        GameObject osso = GrupoDecoracao(pai, "Osso_" + numero, pos, rotY, escala);
+        Transform t = osso.transform;
+        Color corOsso = new Color(0.90f, 0.86f, 0.74f);
+
+        // Espinha de uma criatura gigante meio enterrada na areia.
+        ModeloOrbit.Parte(t, "Espinha", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.55f, 0f), new Vector3(0.30f, 1.65f, 0.30f),
+            new Vector3(0f, 0f, 90f), corOsso);
+        for (int i = 0; i < 5; i++)
+        {
+            float x = -1.25f + i * 0.62f;
+            float alturaCostela = 1.55f - Mathf.Abs(i - 2) * 0.28f;
+            ModeloOrbit.Parte(t, "Costela_Esq", PrimitiveType.Cylinder,
+                new Vector3(x, alturaCostela * 0.5f, -0.55f),
+                new Vector3(0.13f, alturaCostela * 0.55f, 0.13f),
+                new Vector3(38f, 0f, 0f), corOsso);
+            ModeloOrbit.Parte(t, "Costela_Dir", PrimitiveType.Cylinder,
+                new Vector3(x, alturaCostela * 0.5f, 0.55f),
+                new Vector3(0.13f, alturaCostela * 0.55f, 0.13f),
+                new Vector3(-38f, 0f, 0f), corOsso * 0.96f);
+        }
+        // Crânio na ponta.
+        ModeloOrbit.Parte(t, "Cranio", PrimitiveType.Sphere,
+            new Vector3(1.95f, 0.45f, 0f), new Vector3(0.85f, 0.70f, 0.70f), corOsso);
+        ModeloOrbit.Parte(t, "Focinho", PrimitiveType.Cube,
+            new Vector3(2.55f, 0.32f, 0f), new Vector3(0.65f, 0.38f, 0.48f), corOsso * 0.94f);
+        ModeloOrbit.Parte(t, "Olho_Cranio", PrimitiveType.Sphere,
+            new Vector3(2.05f, 0.55f, 0.34f), new Vector3(0.20f, 0.20f, 0.10f),
+            new Color(0.18f, 0.15f, 0.12f), false, false);
     }
 
     private static void CriarCristal(Transform pai, int numero, Vector3 pos, float rotY, float escala, Color cor)
     {
-        GameObject cristal = CriarGrupo(pai, "Cristal_" + numero);
-        cristal.transform.position = pos;
-        cristal.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
-        cristal.transform.localScale = Vector3.one * escala;
-        GameObject ponta = Primitiva(cristal.transform, "Ponta", PrimitiveType.Cube,
-                  new Vector3(0f, 0.95f, 0f), new Vector3(0.55f, 1.9f, 0.55f), cor);
-        ponta.transform.rotation = Quaternion.Euler(45f, 0f, 12f);
-        GameObject ponta2 = Primitiva(cristal.transform, "Ponta_Menor", PrimitiveType.Cube,
-                  new Vector3(0.55f, 0.55f, 0.25f), new Vector3(0.38f, 1.1f, 0.38f), cor * 0.85f);
-        ponta2.transform.rotation = Quaternion.Euler(-30f, 20f, -18f);
+        GameObject cristal = GrupoDecoracao(pai, "Cristal_" + numero, pos, rotY, escala);
+        Transform t = cristal.transform;
+
+        ModeloOrbit.Parte(t, "Base_Rocha", PrimitiveType.Cube,
+            new Vector3(0f, 0.22f, 0f), new Vector3(1.35f, 0.50f, 1.15f),
+            new Vector3(6f, 22f, -5f), new Color(0.30f, 0.30f, 0.34f));
+        // Pontas emissivas em leque.
+        ModeloOrbit.ParteCone(t, "Ponta_Principal",
+            new Vector3(0f, 1.35f, 0f), new Vector3(0.72f, 2.3f, 0.72f),
+            new Vector3(7f, 0f, -9f), cor, true);
+        ModeloOrbit.ParteCone(t, "Ponta_Menor",
+            new Vector3(0.58f, 0.92f, 0.28f), new Vector3(0.50f, 1.55f, 0.50f),
+            new Vector3(-16f, 20f, -24f), cor * 0.88f, true);
+        ModeloOrbit.ParteCone(t, "Ponta_Pequena",
+            new Vector3(-0.55f, 0.72f, -0.22f), new Vector3(0.40f, 1.15f, 0.40f),
+            new Vector3(20f, -15f, 26f), cor * 1.08f, true);
+        // Brilho no chão ao redor (disco transparente da cor do cristal).
+        GameObject brilhoChao = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        brilhoChao.name = "Brilho_Chao_Cristal";
+        Destroy(brilhoChao.GetComponent<Collider>());
+        brilhoChao.transform.SetParent(t, false);
+        brilhoChao.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+        brilhoChao.transform.localScale = new Vector3(2.6f, 0.05f, 2.6f);
+        MeshRenderer mrBrilho = brilhoChao.GetComponent<MeshRenderer>();
+        mrBrilho.sharedMaterial = ModeloOrbit.MaterialTransparente(
+            new Color(cor.r, cor.g, cor.b, 0.20f));
+        mrBrilho.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mrBrilho.receiveShadows = false;
     }
 
-    private static void CriarCraterinha(Transform pai, int numero, Vector3 pos, float escala)
+    private static void CriarRuina(Transform pai, int numero, Vector3 pos, float rotY, float escala, int indiceMapa, System.Random rng)
     {
-        Primitiva(pai, "Craterinha_" + numero, PrimitiveType.Cylinder,
-                  pos + Vector3.up * 0.06f,
-                  new Vector3(4.2f, 0.10f, 4.2f) * escala,
-                  new Color(0.34f, 0.37f, 0.44f));
+        GameObject ruina = GrupoDecoracao(pai, "Ruina_" + numero, pos, rotY, escala);
+        Transform t = ruina.transform;
+        Color parede = indiceMapa == 2
+            ? new Color(0.55f, 0.58f, 0.64f)
+            : new Color(0.58f, 0.46f, 0.36f);
+        Color paredeEscura = parede * 0.82f;
+
+        // Parede quebrada em dois pedaços de alturas diferentes.
+        ModeloOrbit.Parte(t, "Parede_Alta", PrimitiveType.Cube,
+            new Vector3(-0.85f, 1.45f, 0f), new Vector3(1.55f, 2.9f, 0.42f), parede);
+        ModeloOrbit.Parte(t, "Parede_Baixa", PrimitiveType.Cube,
+            new Vector3(0.75f, 0.80f, 0.10f), new Vector3(1.65f, 1.6f, 0.42f),
+            new Vector3(0f, 0f, -4f), paredeEscura);
+        ModeloOrbit.Parte(t, "Topo_Quebrado", PrimitiveType.Cube,
+            new Vector3(-0.55f, 3.02f, 0f), new Vector3(0.95f, 0.42f, 0.44f),
+            new Vector3(0f, 0f, 13f), paredeEscura);
+        // Janela vazia na parede alta (buraco escuro).
+        ModeloOrbit.Parte(t, "Janela_Vazia", PrimitiveType.Cube,
+            new Vector3(-0.85f, 1.95f, 0.23f), new Vector3(0.62f, 0.85f, 0.06f),
+            new Color(0.10f, 0.09f, 0.09f), false, false);
+        // Coluna quebrada em pé e outra caída.
+        ModeloOrbit.Parte(t, "Coluna_Quebrada", PrimitiveType.Cylinder,
+            new Vector3(1.75f, 0.85f, 0.85f), new Vector3(0.52f, 0.85f, 0.52f), parede);
+        ModeloOrbit.Parte(t, "Capitel", PrimitiveType.Cube,
+            new Vector3(1.75f, 1.82f, 0.85f), new Vector3(0.78f, 0.24f, 0.78f), paredeEscura);
+        ModeloOrbit.Parte(t, "Coluna_Caida", PrimitiveType.Cylinder,
+            new Vector3(0.55f, 0.28f, 1.55f), new Vector3(0.50f, 1.05f, 0.50f),
+            new Vector3(0f, 32f, 90f), parede);
+        // Entulho ao redor.
+        for (int i = 0; i < 5; i++)
+        {
+            float angulo = (float)rng.NextDouble() * 6.28f;
+            float dist = 1.2f + (float)rng.NextDouble() * 1.1f;
+            ModeloOrbit.Parte(t, "Entulho", PrimitiveType.Cube,
+                new Vector3(Mathf.Cos(angulo) * dist, 0.20f, Mathf.Sin(angulo) * dist),
+                new Vector3(0.55f, 0.40f, 0.48f),
+                new Vector3((float)rng.NextDouble() * 40f, (float)rng.NextDouble() * 90f, 0f),
+                paredeEscura, false, false);
+        }
     }
 
-    private static void CriarLagoa(Transform pai, int numero, Vector3 pos, float escala)
+    private static void CriarCogumelo(Transform pai, int numero, Vector3 pos, float rotY, float escala, System.Random rng)
     {
-        Primitiva(pai, "Lagoa_" + numero, PrimitiveType.Cylinder,
-                  pos + Vector3.up * 0.07f,
-                  new Vector3(5.0f, 0.10f, 3.8f) * escala,
-                  new Color(0.16f, 0.38f, 0.42f));
+        GameObject cogumelo = GrupoDecoracao(pai, "Cogumelo_" + numero, pos, rotY, escala);
+        Transform t = cogumelo.transform;
+        Color caule = new Color(0.88f, 0.82f, 0.68f);
+        Color[] coresChapeu =
+        {
+            new Color(0.72f, 0.25f, 0.55f),
+            new Color(0.85f, 0.30f, 0.25f),
+            new Color(0.35f, 0.55f, 0.85f)
+        };
+        Color chapeu = coresChapeu[rng.Next(coresChapeu.Length)];
+
+        ModeloOrbit.Parte(t, "Caule", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.55f, 0f), new Vector3(0.42f, 0.55f, 0.42f), caule);
+        ModeloOrbit.Parte(t, "Chapeu", PrimitiveType.Sphere,
+            new Vector3(0f, 1.18f, 0f), new Vector3(1.55f, 0.72f, 1.55f), chapeu);
+        // Pintinhas brancas no chapéu.
+        for (int i = 0; i < 5; i++)
+        {
+            float angulo = (float)rng.NextDouble() * 6.28f;
+            float raio = 0.25f + (float)rng.NextDouble() * 0.45f;
+            ModeloOrbit.Parte(t, "Pintinha", PrimitiveType.Sphere,
+                new Vector3(Mathf.Cos(angulo) * raio, 1.48f - raio * 0.28f,
+                            Mathf.Sin(angulo) * raio),
+                new Vector3(0.17f, 0.10f, 0.17f),
+                new Color(0.96f, 0.94f, 0.88f), false, false);
+        }
+        // Brilho suave embaixo do chapéu (cogumelo mágico do pântano).
+        ModeloOrbit.Parte(t, "Brilho_Cogumelo", PrimitiveType.Sphere,
+            new Vector3(0f, 1.02f, 0f), new Vector3(0.55f, 0.30f, 0.55f),
+            new Color(0.55f, 0.95f, 0.85f), true, false);
+        // Cogumelinhos ao lado.
+        ModeloOrbit.Parte(t, "Caule_Pequeno", PrimitiveType.Cylinder,
+            new Vector3(0.75f, 0.28f, 0.45f), new Vector3(0.24f, 0.28f, 0.24f), caule);
+        ModeloOrbit.Parte(t, "Chapeu_Pequeno", PrimitiveType.Sphere,
+            new Vector3(0.75f, 0.62f, 0.45f), new Vector3(0.85f, 0.42f, 0.85f), chapeu * 1.1f);
+        ModeloOrbit.Parte(t, "Caule_Pequeno2", PrimitiveType.Cylinder,
+            new Vector3(-0.68f, 0.20f, -0.38f), new Vector3(0.20f, 0.20f, 0.20f), caule);
+        ModeloOrbit.Parte(t, "Chapeu_Pequeno2", PrimitiveType.Sphere,
+            new Vector3(-0.68f, 0.46f, -0.38f), new Vector3(0.66f, 0.34f, 0.66f), chapeu * 0.92f);
+    }
+
+    private static void CriarTroncoCaido(Transform pai, int numero, Vector3 pos, float rotY, float escala, bool queimado)
+    {
+        GameObject troncoObj = GrupoDecoracao(pai,
+            (queimado ? "ArvoreQueimada_" : "Tronco_") + numero, pos, rotY, escala);
+        Transform t = troncoObj.transform;
+        Color madeira = queimado ? new Color(0.16f, 0.13f, 0.12f) : new Color(0.40f, 0.28f, 0.17f);
+
+        if (queimado)
+        {
+            // Árvore queimada da Cratera: tronco preto e galhos sem copa.
+            ModeloOrbit.Parte(t, "Tronco_Queimado", PrimitiveType.Cylinder,
+                new Vector3(0f, 1.15f, 0f), new Vector3(0.42f, 1.15f, 0.42f),
+                new Vector3(4f, 0f, -6f), madeira);
+            ModeloOrbit.Parte(t, "Galho_Queimado_Esq", PrimitiveType.Cylinder,
+                new Vector3(-0.62f, 2.05f, 0.08f), new Vector3(0.15f, 0.72f, 0.15f),
+                new Vector3(8f, 0f, 48f), madeira);
+            ModeloOrbit.Parte(t, "Galho_Queimado_Dir", PrimitiveType.Cylinder,
+                new Vector3(0.58f, 2.30f, -0.06f), new Vector3(0.13f, 0.66f, 0.13f),
+                new Vector3(-6f, 0f, -44f), madeira);
+            ModeloOrbit.Parte(t, "Brasa_Tronco", PrimitiveType.Sphere,
+                new Vector3(0.16f, 0.55f, 0.20f), new Vector3(0.22f, 0.30f, 0.12f),
+                new Color(1f, 0.45f, 0.12f), true, false);
+            return;
+        }
+
+        ModeloOrbit.Parte(t, "Tronco_Caido", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.38f, 0f), new Vector3(0.72f, 1.55f, 0.72f),
+            new Vector3(0f, 0f, 90f), madeira);
+        ModeloOrbit.Parte(t, "Corte_Tronco", PrimitiveType.Cylinder,
+            new Vector3(1.58f, 0.38f, 0f), new Vector3(0.66f, 0.06f, 0.66f),
+            new Vector3(0f, 0f, 90f), new Color(0.78f, 0.62f, 0.42f));
+        ModeloOrbit.Parte(t, "Galho_Tronco", PrimitiveType.Cylinder,
+            new Vector3(-0.55f, 0.82f, 0.28f), new Vector3(0.16f, 0.55f, 0.16f),
+            new Vector3(28f, 0f, 24f), madeira);
+        // Musgo e cogumelinhos crescendo no tronco.
+        ModeloOrbit.Parte(t, "Musgo_Tronco", PrimitiveType.Sphere,
+            new Vector3(0.35f, 0.72f, -0.12f), new Vector3(1.15f, 0.28f, 0.62f),
+            new Color(0.32f, 0.50f, 0.30f), false, false);
+        ModeloOrbit.Parte(t, "Cogumelo_Tronco", PrimitiveType.Sphere,
+            new Vector3(-0.95f, 0.78f, 0.30f), new Vector3(0.42f, 0.24f, 0.42f),
+            new Color(0.85f, 0.55f, 0.30f), false, false);
+    }
+
+    private static void CriarLagoa(Transform pai, int numero, Vector3 pos, float escala, bool pantano)
+    {
+        GameObject lagoa = GrupoDecoracao(pai, "Lagoa_" + numero, pos, 0f, escala);
+        Transform t = lagoa.transform;
+
+        // Margem de areia/lama ao redor da água.
+        ModeloOrbit.Parte(t, "Margem_Lagoa", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.05f, 0f), new Vector3(5.9f, 0.08f, 4.6f),
+            pantano ? new Color(0.34f, 0.30f, 0.20f) : new Color(0.76f, 0.68f, 0.50f),
+            false, false);
+
+        // Água com brilho animado (componente AguaOrbit).
+        GameObject agua = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        agua.name = "Agua_Lagoa";
+        Destroy(agua.GetComponent<Collider>());
+        agua.transform.SetParent(t, false);
+        agua.transform.localPosition = new Vector3(0f, 0.10f, 0f);
+        agua.transform.localScale = new Vector3(5.2f, 0.08f, 4.0f);
+        MeshRenderer mrAgua = agua.GetComponent<MeshRenderer>();
+        Color corAgua = pantano
+            ? new Color(0.14f, 0.42f, 0.40f, 0.82f)
+            : new Color(0.18f, 0.52f, 0.85f, 0.78f);
+        mrAgua.sharedMaterial = ModeloOrbit.MaterialTransparente(corAgua);
+        mrAgua.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mrAgua.receiveShadows = false;
+        AguaOrbit animacao = agua.AddComponent<AguaOrbit>();
+        animacao.corBase = corAgua;
+        animacao.escalaBase = agua.transform.localScale;
+
+        // Reflexo claro deslizando sobre a água.
+        GameObject reflexo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        reflexo.name = "Reflexo_Agua";
+        Destroy(reflexo.GetComponent<Collider>());
+        reflexo.transform.SetParent(t, false);
+        reflexo.transform.localPosition = new Vector3(-0.9f, 0.15f, 0.5f);
+        reflexo.transform.localScale = new Vector3(2.5f, 0.04f, 1.15f);
+        MeshRenderer mrReflexo = reflexo.GetComponent<MeshRenderer>();
+        mrReflexo.sharedMaterial = ModeloOrbit.MaterialTransparente(
+            new Color(1f, 1f, 1f, 0.30f));
+        mrReflexo.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mrReflexo.receiveShadows = false;
+        AguaOrbit animReflexo = reflexo.AddComponent<AguaOrbit>();
+        animReflexo.corBase = new Color(1f, 1f, 1f, 0.30f);
+        animReflexo.escalaBase = reflexo.transform.localScale;
+        animReflexo.deslizar = true;
+
+        if (pantano)
+        {
+            // Vitórias-régias e junco na margem.
+            for (int i = 0; i < 3; i++)
+            {
+                float angulo = i * 2.2f + numero;
+                ModeloOrbit.Parte(t, "Vitoria_Regia", PrimitiveType.Cylinder,
+                    new Vector3(Mathf.Cos(angulo) * 1.5f, 0.16f, Mathf.Sin(angulo) * 1.1f),
+                    new Vector3(0.85f, 0.04f, 0.85f),
+                    new Color(0.24f, 0.52f, 0.30f), false, false);
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                float angulo = i * 1.35f + numero * 0.7f;
+                ModeloOrbit.Parte(t, "Junco", PrimitiveType.Cylinder,
+                    new Vector3(Mathf.Cos(angulo) * 2.75f, 0.55f, Mathf.Sin(angulo) * 2.1f),
+                    new Vector3(0.06f, 0.58f, 0.06f),
+                    new Vector3(Mathf.Sin(angulo) * 10f, 0f, -Mathf.Cos(angulo) * 10f),
+                    new Color(0.35f, 0.55f, 0.32f), false, false);
+            }
+        }
+    }
+
+    private static void CriarPocoLava(Transform pai, int numero, Vector3 pos, float escala)
+    {
+        GameObject poco = GrupoDecoracao(pai, "PocoLava_" + numero, pos, 0f, escala);
+        Transform t = poco.transform;
+
+        ModeloOrbit.Parte(t, "Borda_Rocha", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.10f, 0f), new Vector3(4.6f, 0.16f, 3.8f),
+            new Color(0.24f, 0.18f, 0.16f), false, false);
+
+        GameObject lava = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        lava.name = "Lava_Poco";
+        Destroy(lava.GetComponent<Collider>());
+        lava.transform.SetParent(t, false);
+        lava.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+        lava.transform.localScale = new Vector3(3.9f, 0.10f, 3.1f);
+        MeshRenderer mrLava = lava.GetComponent<MeshRenderer>();
+        Color corLava = new Color(1f, 0.42f, 0.10f, 0.96f);
+        mrLava.sharedMaterial = ModeloOrbit.MaterialEmissivo(
+            new Color(corLava.r, corLava.g, corLava.b), 1.5f);
+        mrLava.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mrLava.receiveShadows = false;
+        AguaOrbit animacao = lava.AddComponent<AguaOrbit>();
+        animacao.corBase = corLava;
+        animacao.escalaBase = lava.transform.localScale;
+        animacao.ehLava = true;
+
+        // Bolhas de lava e pedras ao redor.
+        for (int i = 0; i < 4; i++)
+        {
+            float angulo = i * 1.65f + numero;
+            ModeloOrbit.Parte(t, "Bolha_Lava", PrimitiveType.Sphere,
+                new Vector3(Mathf.Cos(angulo) * 1.15f, 0.24f, Mathf.Sin(angulo) * 0.85f),
+                new Vector3(0.42f, 0.26f, 0.42f),
+                new Color(1f, 0.62f, 0.18f), true, false);
+            ModeloOrbit.Parte(t, "Pedra_Poco", PrimitiveType.Cube,
+                new Vector3(Mathf.Cos(angulo + 0.8f) * 2.45f, 0.28f,
+                            Mathf.Sin(angulo + 0.8f) * 1.95f),
+                new Vector3(0.72f, 0.55f, 0.62f),
+                new Vector3(10f, i * 43f, -8f),
+                new Color(0.30f, 0.22f, 0.20f), false, false);
+        }
+    }
+
+    private static void CriarCraterinha(Transform pai, int numero, Vector3 pos, float escala, System.Random rng)
+    {
+        GameObject craterinha = GrupoDecoracao(pai, "Craterinha_" + numero, pos, 0f, escala);
+        Transform t = craterinha.transform;
+
+        ModeloOrbit.Parte(t, "Borda_Cratera", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.10f, 0f), new Vector3(4.4f, 0.14f, 4.4f),
+            new Color(0.58f, 0.61f, 0.68f), false, false);
+        ModeloOrbit.Parte(t, "Fundo_Cratera", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.15f, 0f), new Vector3(3.5f, 0.10f, 3.5f),
+            new Color(0.34f, 0.37f, 0.44f), false, false);
+        for (int i = 0; i < 6; i++)
+        {
+            float angulo = i / 6f * 6.28f + (float)rng.NextDouble() * 0.5f;
+            ModeloOrbit.Parte(t, "Pedra_Borda", PrimitiveType.Sphere,
+                new Vector3(Mathf.Cos(angulo) * 2.15f, 0.24f, Mathf.Sin(angulo) * 2.15f),
+                new Vector3(0.52f, 0.36f, 0.44f),
+                new Color(0.52f, 0.55f, 0.62f), false, false);
+        }
+    }
+
+    private static void CriarFlores(Transform pai, int numero, Vector3 pos, float escala, System.Random rng)
+    {
+        GameObject flores = GrupoDecoracao(pai, "Flores_" + numero, pos, 0f, escala);
+        Transform t = flores.transform;
+        Color[] coresFlor =
+        {
+            new Color(0.95f, 0.45f, 0.65f),
+            new Color(1f, 0.85f, 0.30f),
+            new Color(0.70f, 0.50f, 0.95f),
+            new Color(0.98f, 0.98f, 0.98f)
+        };
+
+        // Tufo de grama com florzinhas.
+        for (int i = 0; i < 7; i++)
+        {
+            float angulo = (float)rng.NextDouble() * 6.28f;
+            float dist = (float)rng.NextDouble() * 0.85f;
+            Vector3 posTufo = new Vector3(
+                Mathf.Cos(angulo) * dist, 0f, Mathf.Sin(angulo) * dist);
+            ModeloOrbit.ParteCone(t, "Tufo_Grama",
+                posTufo + new Vector3(0f, 0.30f, 0f),
+                new Vector3(0.42f, 0.62f, 0.42f),
+                new Vector3((float)(rng.NextDouble() * 16.0 - 8.0), 0f,
+                            (float)(rng.NextDouble() * 16.0 - 8.0)),
+                new Color(0.30f, 0.58f, 0.30f), false, false);
+            if (i % 2 == 0)
+            {
+                ModeloOrbit.Parte(t, "Flor", PrimitiveType.Sphere,
+                    posTufo + new Vector3(0f, 0.66f, 0f),
+                    new Vector3(0.20f, 0.16f, 0.20f),
+                    coresFlor[rng.Next(coresFlor.Length)], false, false);
+            }
+        }
+    }
+
+    private static void CriarAntenaQuebrada(Transform pai, int numero, Vector3 pos, float rotY, float escala)
+    {
+        GameObject antena = GrupoDecoracao(pai, "AntenaQuebrada_" + numero, pos, rotY, escala);
+        Transform t = antena.transform;
+        Color metal = new Color(0.55f, 0.58f, 0.62f);
+        Color metalEscuro = new Color(0.32f, 0.34f, 0.38f);
+
+        ModeloOrbit.Parte(t, "Base_Antena", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.22f, 0f), new Vector3(1.05f, 0.22f, 1.05f), metalEscuro);
+        ModeloOrbit.Parte(t, "Mastro_Antena", PrimitiveType.Cylinder,
+            new Vector3(0f, 1.65f, 0f), new Vector3(0.14f, 1.45f, 0.14f),
+            new Vector3(0f, 0f, 7f), metal);
+        // Prato parabólico torto apontando para o céu.
+        ModeloOrbit.Parte(t, "Prato_Antena", PrimitiveType.Sphere,
+            new Vector3(0.42f, 3.05f, 0f), new Vector3(1.65f, 0.55f, 1.65f),
+            new Vector3(-32f, 0f, -14f), metal);
+        ModeloOrbit.Parte(t, "Ponta_Antena", PrimitiveType.Cylinder,
+            new Vector3(0.72f, 3.45f, 0.28f), new Vector3(0.05f, 0.55f, 0.05f),
+            new Vector3(48f, 0f, -20f), metalEscuro, false, false);
+        ModeloOrbit.Parte(t, "Luz_Antena", PrimitiveType.Sphere,
+            new Vector3(0.88f, 3.78f, 0.52f), new Vector3(0.14f, 0.14f, 0.14f),
+            new Color(1f, 0.30f, 0.25f), true, false);
+        ModeloOrbit.Parte(t, "Caixa_Equipamento", PrimitiveType.Cube,
+            new Vector3(-0.75f, 0.42f, 0.55f), new Vector3(0.85f, 0.85f, 0.65f),
+            new Vector3(0f, 24f, 0f), metalEscuro);
     }
 
     private static readonly Dictionary<Color, Material> materiaisPorCor = new Dictionary<Color, Material>();
 
     private static Material CriarMaterialCor(Color cor)
     {
-        if (materiaisPorCor.TryGetValue(cor, out Material existente) && existente != null)
-            return existente;
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader == null) shader = Shader.Find("Standard");
-        Material material = new Material(shader) { color = cor };
-        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.12f);
-        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.12f);
-        materiaisPorCor[cor] = material;
-        return material;
+        return ModeloOrbit.MaterialCor(cor);
     }
 
     // ------------------------------------------------------------------ ruído determinístico
@@ -761,6 +1660,84 @@ public class MapaTerrenoOrbit : MonoBehaviour
             h = (h ^ (h >> 13)) * 1274126177;
             h = h ^ (h >> 16);
             return (h & 0xFFFFFF) / (float)0xFFFFFF;
+        }
+    }
+}
+
+// Nuvem 3D deslizando devagar pelo céu; ao sair do mapa, volta pelo outro lado.
+public class NuvemOrbit : MonoBehaviour
+{
+    public float velocidade = 0.8f;
+    public float limiteX = 120f;
+
+    void Update()
+    {
+        Vector3 pos = transform.position;
+        pos.x += velocidade * Time.deltaTime;
+        if (pos.x > limiteX)
+            pos.x = -limiteX;
+        transform.position = pos;
+    }
+}
+
+// Água (ou lava) com brilho animado: pulsa o tamanho de leve, oscila a
+// cor/alfa e, no reflexo, desliza de um lado para o outro da lagoa.
+public class AguaOrbit : MonoBehaviour
+{
+    public Color corBase = new Color(0.18f, 0.52f, 0.85f, 0.78f);
+    public Vector3 escalaBase = Vector3.one;
+    public bool deslizar = false;
+    public bool ehLava = false;
+
+    private MeshRenderer renderizador;
+    private Vector3 posicaoBase;
+    private float fase;
+
+    void Start()
+    {
+        renderizador = GetComponent<MeshRenderer>();
+        posicaoBase = transform.localPosition;
+        fase = Random.Range(0f, 6.28f);
+        if (renderizador != null)
+            renderizador.material = new Material(renderizador.sharedMaterial);
+    }
+
+    void Update()
+    {
+        fase += Time.deltaTime * (ehLava ? 1.6f : 1.1f);
+        float pulso = 1f + Mathf.Sin(fase) * (ehLava ? 0.020f : 0.014f);
+        transform.localScale = new Vector3(
+            escalaBase.x * pulso, escalaBase.y, escalaBase.z * pulso);
+
+        if (deslizar)
+        {
+            transform.localPosition = posicaoBase + new Vector3(
+                Mathf.Sin(fase * 0.55f) * 0.85f, 0f,
+                Mathf.Cos(fase * 0.42f) * 0.45f);
+        }
+
+        if (renderizador == null) return;
+        OpcoesOrbit.GarantirCarregado();
+        float brilho = OpcoesOrbit.reduzirClaroes
+            ? 0.35f
+            : 0.5f + 0.5f * Mathf.Sin(fase * 1.7f);
+        if (ehLava)
+        {
+            Color cor = Color.Lerp(
+                new Color(0.85f, 0.30f, 0.06f),
+                new Color(1f, 0.58f, 0.16f), brilho);
+            renderizador.material.color = cor;
+            if (renderizador.material.HasProperty("_EmissionColor"))
+                renderizador.material.SetColor("_EmissionColor", cor * (1.1f + brilho * 0.9f));
+        }
+        else
+        {
+            Color cor = corBase;
+            cor.a = corBase.a * (0.82f + brilho * 0.30f);
+            cor.r = Mathf.Clamp01(cor.r + brilho * 0.10f);
+            cor.g = Mathf.Clamp01(cor.g + brilho * 0.12f);
+            cor.b = Mathf.Clamp01(cor.b + brilho * 0.10f);
+            renderizador.material.color = cor;
         }
     }
 }

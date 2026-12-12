@@ -1,0 +1,181 @@
+# Orbit Dominion — LEIA-ME das melhorias
+
+## Como jogar (resumo)
+
+Domine tudo: vá dominando as casinhas (postos) destruindo cada uma até a
+vida zerar — ela muda de dono — e destrua a base central do outro lado
+antes que ele destrua a sua. Ao morrer, contagem de **5 segundos** e você
+renasce na sua base central com vida cheia (o comandante inimigo também).
+
+Três modos: **Livre** (5 mapas × dificuldade), **Labirinto** (fases que
+liberam a próxima; mini-chefe na 5, chefe final na 10) e **Onda**
+(defenda a base, recorde salvo). No lobby, além de PLAY/BAG/SHOP, agora
+tem **Progresso, Conquistas, Opções e Como Jogar** no mesmo estilo.
+
+## Onde subir o modelo novo da nave
+
+```
+Assets/Resources/Modelos3D/NaveLider.fbx
+```
+
+Renomeie o FBX para `NaveLider.fbx`, coloque nessa pasta e suba pelo
+GitHub Desktop. O jogo pluga sozinho como visual do líder (voando e
+pousado) e do comandante inimigo (tingido de vermelho), com tamanho
+ajustado automaticamente. Detalhes em
+`Assets/Resources/Modelos3D/COLOQUE_A_NAVE_AQUI.txt`.
+
+## Modelos 3D plugáveis (tropas, bases e decorações)
+
+Além da nave, o jogo pluga sozinho qualquer modelo seu que estiver em
+`Assets/Resources/Modelos3D/` com o nome exato da lista abaixo. Não precisa
+se preocupar com escala nem com a origem do modelo: o jogo ajusta o tamanho,
+coloca os pés no chão e preserva a orientação importada do FBX
+(sistema único em `Assets/ModeloOrbit.cs`). Enquanto o FBX não estiver lá,
+vale o visual composto por código — nada fica invisível.
+
+Suba os FBX pelo GitHub Desktop, um de cada vez ou todos de uma vez,
+sempre dentro de `Assets/Resources/Modelos3D/`:
+
+### Tropas (uma por tipo; vale para jogador, inimigo e guardas neutros)
+
+| Arquivo | Tropa | Altura no jogo |
+|---|---|---|
+| `Tropa_Soldado.fbx` | Soldado Recruta | 1,30 m |
+| `Tropa_Atirador.fbx` | Atirador Preciso | 1,45 m |
+| `Tropa_Tanque.fbx` | Tanque Blindado | 1,05 m |
+| `Tropa_Artilharia.fbx` | Artilharia Pesada | 1,35 m |
+| `Tropa_Colosso.fbx` | Colosso de Cerco | 1,95 m |
+| `Tropa_Corredor.fbx` | Corredor Mutante | 1,25 m |
+| `Tropa_Sniper.fbx` | Sniper Alienígena | 1,60 m |
+| `Tropa_Walker.fbx` | Walker de Plasma | 1,75 m |
+| `Tropa_Orbital.fbx` | Canhão Orbital | 1,85 m |
+| `Tropa_Tita.fbx` | Titã Destruidor | 2,45 m |
+
+A tropa recebe um tingimento suave da cor da facção (não estraga a textura).
+Se você ligar prefabs no campo `prefabsSoldados3D` da base (Inspector),
+esses prefabs têm prioridade e são respeitados como estão. Já o
+`prefabTropa` genérico é substituído pelo visual de cada tipo.
+
+### Bases
+
+| Arquivo | Onde entra | Altura no jogo |
+|---|---|---|
+| `Base_Casinha.fbx` | Postos (casinhas domináveis) | 4,5 m |
+| `Base_Central.fbx` | Bases centrais dos dois lados | 6,0 m |
+
+Atenção à prioridade: se a base tiver o bunker montado na cena ou o campo
+`prefabModeloVisualBunker` ligado no Inspector, esse visual manda e o FBX
+não entra. Para usar o seu FBX, desligue o campo do Inspector (e tire o
+bunker da cena, se houver). Ao trocar de dono, a base recebe tingimento
+suave da cor da facção.
+
+### Decorações do mapa (entram no lugar da primitiva do mesmo tipo)
+
+| Arquivo | Onde aparece |
+|---|---|
+| `Decoracao_Arvore.fbx` | Planície e Pântano |
+| `Decoracao_Pinheiro.fbx` | Planície |
+| `Decoracao_Arbusto.fbx` | Planície e Deserto |
+| `Decoracao_Pedra.fbx` | Todos os mapas |
+| `Decoracao_Cacto.fbx` | Deserto |
+| `Decoracao_Osso.fbx` | Deserto |
+| `Decoracao_Cristal.fbx` | Lua e Cratera |
+| `Decoracao_Ruina.fbx` | Lua e Cratera |
+| `Decoracao_Cogumelo.fbx` | Pântano |
+| `Decoracao_Tronco.fbx` | Pântano e Cratera |
+
+Lagoa, poço de lava, craterinha, flores e antena quebrada continuam só por
+código (são efeitos do chão/cenário, não modelos).
+
+### Se um modelo entrar virado
+
+Se algum modelo ficar de costas ou de lado no jogo, é um número só:
+abra `Assets/ModeloOrbit.cs`, tabela `AjusteGiro`, e mude o valor daquele
+tipo (`180` vira de costas, `90`/`-90` vira de lado). Tem um valor para a
+nave, um para cada tropa, um para as bases e um para as decorações.
+Me avise qual ficou virado que eu ajusto para você.
+
+## Efeitos e clima (lote visual)
+
+- Rastro e brilho do motor das duas naves voando; explosões com partículas
+  ao morrer tropa/guarda/líder e maior ao cair base/casinha; fumaça
+  contínua em líder/base com menos de 30% de vida; faíscas nos impactos e
+  na boca dos canhões; anel de captura ao dominar casinha; flash de dano
+  na tela e vinheta de vida baixa; poeira ao pousar/decolar.
+  Tudo respeita as Opções: "reduzir clarões" suaviza flash/vinheta e a
+  qualidade gráfica controla a quantidade de partículas.
+- Cada mapa tem clima próprio (sol, sombra, névoa, luz ambiente), nuvens
+  3D se movendo devagar (menos na Lua/Cratera), lagoas com brilho animado
+  na Planície/Pântano, poços de lava na Cratera, postes de luz nas
+  estradas e chão com manchas, rocha nas encostas e bordas de estrada.
+  Se você personalizar luz/névoa de um mapa no Inspector, a sua
+  configuração manda e o clima pronto daquele mapa não entra.
+- Barra de vida com moldura, gradiente, faixa do dano recente e losango
+  da facção; minimapa com grade de radar, anéis nas bases e setinha da
+  direção da nave; cards de tropa com faixa da cor do tipo e barrinha de
+  recarga nos poderes. Nenhum modo, tela, botão ou opção novo.
+
+## Como editar os mapas 3D
+
+Cada partida gera o mapa por código, organizado na Hierarchy assim:
+
+```
+MapaEditavel_<nome do mapa>
+  01_Relevo        terreno com morros esculpidos
+  02_Estradas      estradas ligando as casinhas + faixas
+  03_Casinhas      marcadores no chão sob cada base
+  04_Decoracoes    árvores, pedras, cristais... (um objeto por item)
+```
+
+Os parâmetros ficam no Inspector do **GameManager**, em
+*Configuração Individual dos 5 Mapas* — cada mapa tem os seus:
+
+| Parâmetro | O que faz |
+|---|---|
+| `usarTerrenoGerado` | Liga/desliga morros+estradas. Desligado = chão plano antigo com a textura do `materialChao`. |
+| `alturaMorros` | Altura máxima dos morros. `-1` = padrão do bioma, `0` = plano (só estradas). |
+| `sementeMapa` | Desenho dos morros/decorações. `0` = automática; troque o número para mudar o mapa. |
+| `quantidadeDecoracoes` | Quantos itens de decoração (árvores, cactos, cristais...). |
+| `larguraEstrada` | Largura da estrada que liga as casinhas. |
+| `grupoCenarioManualNaCena` | Grupo que **você** montou na cena (rochas, prédios, casinhas). Com ele ligado, as decorações automáticas daquele mapa somem para não brigar com as suas; relevo e estradas continuam. |
+| `modelosExclusivos` | Prefabs/FBX seus usados como decoração no lugar das primitivas. |
+| `terrainExclusivo` | Um Terrain esculpido por você na cena. Se ligado, ele manda no mapa (o gerado desliga). |
+
+Dicas:
+
+- Durante o Play, o objeto `MapaEditavel_*` mostra os mesmos parâmetros
+  no Inspector e tem o botão de contexto **Regenerar mapa** (clique
+  direito no componente) para testar valores sem reiniciar.
+- As unidades (líder, tropas, guardas, projéteis de chão) seguem a
+  altura do relevo automaticamente. Perto das casinhas e ao longo das
+  estradas o terreno é aplainado para dar para lutar e dominar.
+- Decorações não têm colisor (não travam as tropas). Se quiser colisão
+  num objeto seu, adicione o Collider no prefab dele.
+
+## Progresso, conquistas e patente
+
+Moedas, itens comprados e fases liberadas continuam no save antigo
+(PlayerPrefs do `PerfilManager`) — nada foi apagado. Progresso,
+recordes, patente e conquistas usam chaves novas (`Orbit_*`) em
+`Assets/ProgressoOrbit.cs`. Opções (volumes, qualidade, reduzir
+tremida/clarões, texto maior, alto contraste) ficam em
+`Assets/SonsOrbit.cs` (`OpcoesOrbit`) e salvam sozinhas.
+
+## Sons
+
+Todos sintetizados por código em `Assets/SonsOrbit.cs` — nenhum arquivo
+de áudio: tiro, tiro pesado, explosão, alerta, captura, contagem,
+renascer, poder, dano, compra, vitória, derrota, cliques e música de
+fundo em loop. Volumes na tela de Opções.
+
+## Limpeza pendente (só você, pelo GitHub Desktop)
+
+O envio de texto não apaga arquivos do repositório. Quando puder, apague:
+
+- `Assets/_Recovery/0.unity` (resto de recuperação do Unity)
+- `Assets/TutorialInfo/` (template)
+- `Assets/Painel_Menu_Principal.prefab` e o objeto dele na cena
+  (menu antigo sem ações — confira antes se nada aponta para ele)
+
+E as texturas gigantes/duplicadas (≈156 MB) vale comprimir no seu PC —
+é o que mais pesa no repositório.

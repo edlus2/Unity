@@ -12,9 +12,18 @@ public class GuardaNeutro : MonoBehaviour
     private float cronometroTiro = 0f;
     private BarraVida3D barraVida;
 
+    [Header("Visual (preenchido ao nascer na casinha)")]
+    public int tipoVisual = 0;
+    public Color corFaccao = new Color(1f, 0.85f, 0.1f);
+    private Transform visualGuarda;
+    private Vector3 visualPosicaoBase;
+    private float faseRespiracao = 0f;
+    private float recuoTiro = 0f;
+
     void Start()
     {
         vidaAtual = vidaMaxima;
+        AplicarVisual();
         AjustarAlturaNoRelevo();
 
         barraVida = GetComponentInChildren<BarraVida3D>();
@@ -30,9 +39,43 @@ public class GuardaNeutro : MonoBehaviour
         }
     }
 
+    // Mesmo visual das tropas (FBX do tipo ou forma composta), cor neutra.
+    private void AplicarVisual()
+    {
+        Vector3 escalaRaiz = transform.localScale;
+        Vector3 compensacao = new Vector3(
+            Mathf.Abs(escalaRaiz.x) > 0.01f ? 1f / escalaRaiz.x : 1f,
+            Mathf.Abs(escalaRaiz.y) > 0.01f ? 1f / escalaRaiz.y : 1f,
+            Mathf.Abs(escalaRaiz.z) > 0.01f ? 1f / escalaRaiz.z : 1f);
+
+        GameObject visual = TropaController.CriarVisualTropa(
+            transform, tipoVisual, corFaccao, compensacao);
+        visualGuarda = visual.transform;
+        visualPosicaoBase = new Vector3(0f, -0.5f * compensacao.y, 0f);
+        visualGuarda.localPosition = visualPosicaoBase;
+        faseRespiracao = Random.Range(0f, 6.28f);
+
+        MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
+        if (mrRaiz != null) mrRaiz.enabled = false;
+    }
+
     void Update()
     {
         if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo()) return;
+
+        // Respiração/balanço parado no posto + recuo ao atirar.
+        if (visualGuarda != null)
+        {
+            faseRespiracao += Time.deltaTime * 2.2f;
+            recuoTiro = Mathf.Max(0f, recuoTiro - Time.deltaTime * 7f);
+            float compY = Mathf.Abs(transform.localScale.y) > 0.01f
+                ? 1f / transform.localScale.y : 1f;
+            visualGuarda.localPosition = visualPosicaoBase + new Vector3(
+                0f, Mathf.Sin(faseRespiracao) * 0.02f * compY,
+                -recuoTiro * 0.10f * compY);
+            visualGuarda.localRotation = Quaternion.Euler(
+                -recuoTiro * 6f, Mathf.Sin(faseRespiracao * 0.5f) * 4f, 0f);
+        }
 
         AjustarAlturaNoRelevo();
 
@@ -119,6 +162,8 @@ public class GuardaNeutro : MonoBehaviour
 
         Vector3 origem = transform.position + Vector3.up * 0.4f;
         Vector3 dirTiro = (new Vector3(posicaoAlvo.x, origem.y, posicaoAlvo.z) - origem).normalized;
+        recuoTiro = 1f;
+        EfeitosOrbit.Faiscas(origem + dirTiro * 0.7f, new Color(1f, 0.8f, 0.2f), 5);
 
         GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         Destroy(esfera.GetComponent<Collider>());
@@ -139,6 +184,8 @@ public class GuardaNeutro : MonoBehaviour
 
         if (vidaAtual <= 0f)
         {
+            EfeitosOrbit.Explosao(transform.position + Vector3.up * 0.4f, 1f,
+                new Color(1f, 0.8f, 0.2f));
             OndaVisual.CriarOnda(transform.position, new Color(1f, 0.8f, 0.1f), 3.5f, 0.35f);
             SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.28f);
             Destroy(gameObject);

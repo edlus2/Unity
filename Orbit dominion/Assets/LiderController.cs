@@ -62,6 +62,12 @@ public class LiderController : MonoBehaviour
 
     private Vector3 direcaoMiraAtual = Vector3.right;
 
+    // Transição voar/pousar e inclinação suaves (só visual).
+    private float velocidadeVerticalSuave = 0f;
+    private float inclinacaoLateralSuave = 0f;
+    private float inclinacaoFrenteSuave = 0f;
+    private bool transicaoVooAtiva = false;
+
     void Start()
     {
         vidaAtual = vidaMaxima;
@@ -70,59 +76,35 @@ public class LiderController : MonoBehaviour
         visualModeloNave = PlugarModeloNave(transform, modeloNaveLider, Color.white, false);
         AtualizarVisibilidadeVisualNave();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
+        EfeitosOrbit.GarantirRastroMotor(gameObject,
+            () => estaVoando, () => estaMorto, new Color(0.30f, 0.85f, 1f));
+        EfeitosOrbit.GarantirFumacaDano(gameObject,
+            () => vidaMaxima > 0f && !estaMorto ? vidaAtual / vidaMaxima : 1f,
+            new Vector3(0f, 0.55f, -0.4f), 0.9f);
     }
 
     // Liga o modelo 3D da nave como filho do líder (voando e pousado).
     // Prioridade: campo do Inspector > Assets/Resources/Modelos3D/NaveLider.fbx.
     // Sem modelo nenhum, devolve null e o visual primitivo continua valendo.
+    // O alinhamento (suporte vazio, escala automática, sem zerar a rotação
+    // importada do FBX) é o sistema único do ModeloOrbit.
     public static GameObject PlugarModeloNave(Transform pai, GameObject modeloDoInspector, Color corTint, bool aplicarTint)
     {
-        GameObject prefab = modeloDoInspector;
-        if (prefab == null)
-            prefab = Resources.Load<GameObject>("Modelos3D/NaveLider");
-        if (prefab == null) return null;
-
-        GameObject instancia = Instantiate(prefab, pai);
-        instancia.name = "Modelo_Nave_Lider";
-        instancia.transform.localPosition = Vector3.zero;
-        instancia.transform.localRotation = Quaternion.identity;
-        instancia.transform.localScale = Vector3.one;
-
-        foreach (Collider col in instancia.GetComponentsInChildren<Collider>(true))
-            Destroy(col);
-
-        // Ajusta o tamanho para caber no jogo (maior dimensão ≈ 2,6 m), seja
-        // qual for a escala em que o modelo foi exportado.
-        Renderer[] renderizadores = instancia.GetComponentsInChildren<Renderer>(true);
-        if (renderizadores.Length > 0)
+        ModeloOrbit.Opcoes opcoes = new ModeloOrbit.Opcoes
         {
-            Bounds limites = renderizadores[0].bounds;
-            foreach (Renderer r in renderizadores) limites.Encapsulate(r.bounds);
-            float maiorDimensao = Mathf.Max(limites.size.x, limites.size.y, limites.size.z);
-            if (maiorDimensao > 0.01f)
-            {
-                float escala = 2.6f / maiorDimensao;
-                instancia.transform.localScale = Vector3.one * escala;
-                Vector3 centroLocal = pai.InverseTransformPoint(limites.center);
-                instancia.transform.localPosition = new Vector3(
-                    -centroLocal.x * escala, -centroLocal.y * escala, -centroLocal.z * escala);
-            }
-        }
+            nomeSuporte = "Modelo_Nave_Lider",
+            tamanhoAlvo = 2.6f,
+            usarAltura = false,
+            ancoragem = ModeloOrbit.Ancoragem.Centro,
+            giroYGraus = ModeloOrbit.AjusteGiro.Nave,
+            aplicarTint = aplicarTint,
+            corTint = corTint,
+            forcaTint = 0.55f
+        };
 
-        if (aplicarTint)
-        {
-            foreach (Renderer r in renderizadores)
-            {
-                foreach (Material mat in r.materials)
-                {
-                    if (mat.HasProperty("_BaseColor"))
-                        mat.SetColor("_BaseColor", Color.Lerp(mat.GetColor("_BaseColor"), corTint, 0.55f));
-                    else if (mat.HasProperty("_Color"))
-                        mat.SetColor("_Color", Color.Lerp(mat.GetColor("_Color"), corTint, 0.55f));
-                }
-            }
-        }
-        return instancia;
+        if (modeloDoInspector != null)
+            return ModeloOrbit.PlugarPrefab(pai, modeloDoInspector, opcoes);
+        return ModeloOrbit.Plugar(pai, "Modelos3D/NaveLider", opcoes);
     }
 
     public void AplicarDadosDoPerfil(DadosLider dadosLider, DadosSkin dadosSkin, Material matJogador)
@@ -221,9 +203,13 @@ public class LiderController : MonoBehaviour
             if (tropasCarregadas.Count == 0)
             {
                 estaVoando = !estaVoando;
+                transicaoVooAtiva = true;
                 AtualizarVisibilidadeVisualNave();
                 SonsOrbit.Tocar(SonsOrbit.Som.Poder, 0.35f);
                 OndaVisual.CriarOnda(transform.position, Color.cyan, 3.5f, 0.3f);
+                Vector3 solo = new Vector3(transform.position.x,
+                    MapaTerrenoOrbit.AlturaSolo(transform.position), transform.position.z);
+                EfeitosOrbit.Poeira(solo, estaVoando ? 1.1f : 0.8f);
             }
         }
 
@@ -257,9 +243,21 @@ public class LiderController : MonoBehaviour
         direcaoMovimentoAtual = direcaoMov;
         Vector3 novaPos = transform.position + direcaoMov * velAtual * Time.deltaTime;
         // Altura em relação ao relevo do mapa (morros), não ao zero do mundo.
+        // SmoothDamp: decola/pousa acelerando e freando suave, sem tranco.
         float alturaSolo = MapaTerrenoOrbit.AlturaSolo(transform.position);
         float alvoY = alturaSolo + (estaVoando ? alturaVoo : alturaChao);
-        novaPos.y = Mathf.Lerp(transform.position.y, alvoY, Time.deltaTime * 10f);
+        novaPos.y = Mathf.SmoothDamp(transform.position.y, alvoY,
+            ref velocidadeVerticalSuave, 0.42f, Mathf.Infinity, Time.deltaTime);
+
+        // Poeira maior no toque do pouso / na saída da decolagem.
+        if (transicaoVooAtiva && Mathf.Abs(novaPos.y - alvoY) < 0.35f)
+        {
+            transicaoVooAtiva = false;
+            Vector3 solo = new Vector3(novaPos.x,
+                MapaTerrenoOrbit.AlturaSolo(novaPos), novaPos.z);
+            EfeitosOrbit.Poeira(solo, 1.25f);
+            OndaVisual.CriarOnda(solo, Color.cyan, 3.2f, 0.3f);
+        }
 
         // Limites sincronizados com o tamanho do mapa configurado no GameManager
         float limX = (GameManager.Instance != null) ? (GameManager.Instance.tamanhoMundoMapa.x * 0.5f) - 2f : 58f;
@@ -341,13 +339,23 @@ public class LiderController : MonoBehaviour
         {
             // Nave aponta para a mira, inclinando nas curvas (voando) e
             // mergulhando/empinando conforme acelera para frente/trás.
+            // Valores suavizados: a inclinação entra e sai sem solavanco,
+            // e a subida/descida da transição também empina/mergulha.
             Quaternion rotacaoAlvo = Quaternion.LookRotation(direcaoMiraAtual, Vector3.up);
-            if (estaVoando)
+            float lateralAlvo = 0f;
+            float frenteAlvo = 0f;
+            if (estaVoando || transicaoVooAtiva)
             {
-                float lateral = Vector3.Dot(direcaoMovimentoAtual, transform.right);
-                float frente = Vector3.Dot(direcaoMovimentoAtual, direcaoMiraAtual);
-                rotacaoAlvo *= Quaternion.Euler(frente * 9f, 0f, -lateral * 20f);
+                lateralAlvo = Vector3.Dot(direcaoMovimentoAtual, transform.right);
+                frenteAlvo = Vector3.Dot(direcaoMovimentoAtual, direcaoMiraAtual);
             }
+            float suavizar = 1f - Mathf.Exp(-6.5f * Time.deltaTime);
+            inclinacaoLateralSuave = Mathf.Lerp(inclinacaoLateralSuave, lateralAlvo, suavizar);
+            inclinacaoFrenteSuave = Mathf.Lerp(inclinacaoFrenteSuave, frenteAlvo, suavizar);
+            float empinaTransicao = Mathf.Clamp(-velocidadeVerticalSuave * 2.4f, -13f, 13f);
+            rotacaoAlvo *= Quaternion.Euler(
+                inclinacaoFrenteSuave * 10f + empinaTransicao, 0f,
+                -inclinacaoLateralSuave * 26f);
             float fator = 1f - Mathf.Exp(-11f * Time.deltaTime);
             transform.rotation = Quaternion.Slerp(transform.rotation, rotacaoAlvo, fator);
         }
@@ -382,6 +390,7 @@ public class LiderController : MonoBehaviour
 
         float alturaTiro = transform.position.y;
         Vector3 origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
+        EfeitosOrbit.Faiscas(origem, estaVoando ? Color.cyan : Color.yellow, 4);
         SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.30f);
 
         if (prefabProjetil != null)
@@ -672,6 +681,8 @@ public class LiderController : MonoBehaviour
 
         vidaAtual -= quantia;
         SonsOrbit.Tocar(SonsOrbit.Som.Dano, 0.45f);
+        EfeitosOrbit.FlashImpacto(transform.position, new Color(1f, 0.35f, 0.25f), 1.5f);
+        EfeitosOrbit.FlashTelaDano(quantia >= 30f ? 1f : 0.65f);
         if (vidaAtual <= 0f)
             Morrer();
     }
@@ -685,6 +696,7 @@ public class LiderController : MonoBehaviour
         estaMorto = true;
         tempoRestanteRenascimento = tempoRenascimento;
         ultimoSegundoContagem = Mathf.CeilToInt(tempoRenascimento);
+        EfeitosOrbit.ExplosaoGrande(transform.position, new Color(1f, 0.45f, 0.20f));
         SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 0.9f);
         CameraIsometrica.Tremer(0.45f);
         OndaVisual.CriarOnda(transform.position, Color.red, 8f, 0.5f);
@@ -709,8 +721,12 @@ public class LiderController : MonoBehaviour
         direcaoMiraAtual = Vector3.right;
         transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
 
+        velocidadeVerticalSuave = 0f;
+        transicaoVooAtiva = false;
         AtualizarVisibilidadeVisualNave();
         SonsOrbit.Tocar(SonsOrbit.Som.Renascer, 0.85f);
+        EfeitosOrbit.AnelCaptura(transform.position, Color.green, 6f);
+        EfeitosOrbit.FlashImpacto(transform.position, Color.green, 2.2f);
         OndaVisual.CriarOnda(transform.position, Color.green, 7f, 0.5f);
     }
 
@@ -723,4 +739,10 @@ public class LiderController : MonoBehaviour
 
     public string ObterCooldownPoder1() => (timerPoder1 <= 0f) ? "PRONTO" : (timerPoder1.ToString("F1") + "s");
     public string ObterCooldownPoder2() => (timerPoder2 <= 0f) ? "PRONTO" : (timerPoder2.ToString("F1") + "s");
+
+    // 0 = pronto, 1 = acabou de usar (para a barrinha do HUD de batalha).
+    public float FracaoCooldownPoder1 =>
+        cooldownPoder1 > 0f ? Mathf.Clamp01(timerPoder1 / cooldownPoder1) : 0f;
+    public float FracaoCooldownPoder2 =>
+        cooldownPoder2 > 0f ? Mathf.Clamp01(timerPoder2 / cooldownPoder2) : 0f;
 }

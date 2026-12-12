@@ -361,12 +361,13 @@ public class GameManager : MonoBehaviour
         }
 
         // Líderes: o movimento já mira a altura do relevo; aqui só impede
-        // afundar no morro durante a transição pouso/decolagem.
+        // afundar no morro. O mínimo é o mesmo voando ou pousado para a
+        // decolagem subir suave (sem teleportar para a altura de voo).
         LiderController liderJog = FindFirstObjectByType<LiderController>();
         if (liderJog != null && !liderJog.estaMorto && liderJog.gameObject.activeInHierarchy)
         {
             Vector3 p = liderJog.transform.position;
-            float minimo = AlturaSoloAtual(p) + (liderJog.estaVoando ? 2.4f : 0.85f);
+            float minimo = AlturaSoloAtual(p) + 0.85f;
             if (p.y < minimo)
             {
                 p.y = minimo;
@@ -378,7 +379,7 @@ public class GameManager : MonoBehaviour
         if (liderIni != null && !liderIni.estaMorto && liderIni.gameObject.activeInHierarchy)
         {
             Vector3 p = liderIni.transform.position;
-            float minimo = AlturaSoloAtual(p) + (liderIni.estaVoando ? 2.4f : 0.85f);
+            float minimo = AlturaSoloAtual(p) + 0.85f;
             if (p.y < minimo)
             {
                 p.y = minimo;
@@ -680,20 +681,33 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        // 3. Iluminação e Neblina exclusivas do bioma
-        Light luzSol = FindFirstObjectByType<Light>();
-        if (luzSol != null && luzSol.type == LightType.Directional)
+        // 3. Iluminação e Neblina exclusivas do bioma.
+        // Se a luz/névoa deste mapa estiver no padrão do Inspector, entra o
+        // clima pronto do bioma (sol, sombra, névoa e ambiente por mapa).
+        // Se o Edlu personalizar qualquer valor, a configuração dele manda.
+        bool climaPersonalizado = cfg.corLuzDirecional != Color.white ||
+                                  !Mathf.Approximately(cfg.intensidadeLuz, 1.1f) ||
+                                  cfg.ativarNeblina;
+        if (climaPersonalizado)
         {
-            luzSol.color = cfg.corLuzDirecional;
-            luzSol.intensity = cfg.intensidadeLuz;
+            Light luzSol = FindFirstObjectByType<Light>();
+            if (luzSol != null && luzSol.type == LightType.Directional)
+            {
+                luzSol.color = cfg.corLuzDirecional;
+                luzSol.intensity = cfg.intensidadeLuz;
+            }
+            RenderSettings.fog = cfg.ativarNeblina;
+            if (cfg.ativarNeblina)
+            {
+                RenderSettings.fogColor = cfg.corNeblina;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogStartDistance = 60f;
+                RenderSettings.fogEndDistance = Mathf.Max(tamanhoMundoMapa.x, tamanhoMundoMapa.y) * 1.1f;
+            }
         }
-        RenderSettings.fog = cfg.ativarNeblina;
-        if (cfg.ativarNeblina)
+        else
         {
-            RenderSettings.fogColor = cfg.corNeblina;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 60f;
-            RenderSettings.fogEndDistance = Mathf.Max(tamanhoMundoMapa.x, tamanhoMundoMapa.y) * 1.1f;
+            MapaTerrenoOrbit.AplicarClimaBioma(idxMapa);
         }
 
         // 4. Posiciona Bases Centrais e Postos proporcionalmente ao novo tamanho do mapa
@@ -926,11 +940,19 @@ public class GameManager : MonoBehaviour
             if (modelo == null) continue;
 
             Vector3 posFinal = new Vector3(pos.x, AlturaSoloAtual(pos), pos.z);
-            GameObject inst = Instantiate(modelo, posFinal, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-            inst.name = "ObjetoMapa_" + (idxMapa + 1) + "_" + i;
+            GameObject grupo = new GameObject("ObjetoMapa_" + (idxMapa + 1) + "_" + i);
+            grupo.transform.position = posFinal;
+            grupo.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
             float esc = Random.Range(cfg.escalaMinMaxObjetos.x, cfg.escalaMinMaxObjetos.y);
-            inst.transform.localScale *= esc;
-            elementosMapaGerado.Add(inst);
+            grupo.transform.localScale = Vector3.one * esc;
+            ModeloOrbit.PlugarPrefab(grupo.transform, modelo,
+                new ModeloOrbit.Opcoes
+                {
+                    nomeSuporte = "ObjetoMapa_Plugado",
+                    manterTamanhoOriginal = true,
+                    ancoragem = ModeloOrbit.Ancoragem.Base
+                });
+            elementosMapaGerado.Add(grupo);
         }
     }
 
@@ -991,6 +1013,8 @@ public class GameManager : MonoBehaviour
         jogoEmAndamento = false;
         partidaFinalizada = false;
         Time.timeScale = 0f;
+        MapaTerrenoOrbit.RestaurarClimaPadrao();
+        EfeitosOrbit.LimparFlashTela();
 
         // Chão plano de volta para o fundo do lobby/vitrine.
         if (chaoPlaneOriginal == null) chaoPlaneOriginal = GameObject.Find("Plane");
