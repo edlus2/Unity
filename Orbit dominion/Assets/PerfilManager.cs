@@ -1,0 +1,243 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+[System.Serializable]
+public class DadosLider
+{
+    public int id;
+    public string nome;
+    public string faccaoTag;
+    public string descricaoPoder2;
+    public int preco;
+    public float velocidadeVoo;
+    public float vidaMaxima;
+    public float danoTiro;
+    public int tipoPoder2;
+}
+
+[System.Serializable]
+public class DadosSkin
+{
+    public int id;
+    public string nome;
+    public int preco;
+    public Color corSkin;
+}
+
+[System.Serializable]
+public class DadosTropaCatalogo
+{
+    public int id;
+    public string nome;
+    public string nomeCurto;
+    public int custoEnergiaPartida;
+    public float tempoConstrucao;
+    public int precoLoja;
+    public float vidaBase;
+    public float danoBase;
+    public float velocidade;
+    public float alcance;
+    public float cadencia;
+    public Vector3 escala;
+}
+
+public class PerfilManager : MonoBehaviour
+{
+    public static PerfilManager Instance;
+
+    [Header("Dados do Jogador (Salvos Automaticamente)")]
+    public int moedas = 300;
+    public int[] faseCampanhaDesbloqueada = new int[3] { 1, 1, 1 };
+    public bool[] nivelCampanhaConcluido = new bool[3] { false, false, false };
+    public int recordeOndasSobrevivencia = 0;
+    public int liderEquipadoId = 0;
+    public int skinEquipadaId = 0;
+    public int[] slotsTropasEquipadas = new int[5] { 0, 1, 2, 3, 4 };
+
+    [Header("Catálogos do Jogo")]
+    public List<DadosLider> catalogoLideres = new List<DadosLider>();
+    public List<DadosSkin> catalogoSkins = new List<DadosSkin>();
+    public List<DadosTropaCatalogo> catalogoTropas = new List<DadosTropaCatalogo>();
+
+    private HashSet<int> lideresComprados = new HashSet<int>();
+    private HashSet<int> skinsCompradas = new HashSet<int>();
+    private HashSet<int> tropasCompradas = new HashSet<int>();
+
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+
+        InicializarCatalogos();
+        CarregarPerfil();
+    }
+
+    private void InicializarCatalogos()
+    {
+        catalogoLideres.Clear();
+        catalogoLideres.Add(new DadosLider { id = 0, nome = "Vanguarda Estelar", faccaoTag = "Inicial", descricaoPoder2 = "Turbo + Cura Média", preco = 0, velocidadeVoo = 14f, vidaMaxima = 280f, danoTiro = 22f, tipoPoder2 = 0 });
+        catalogoLideres.Add(new DadosLider { id = 1, nome = "Nave Batedora ET", faccaoTag = "ET", descricaoPoder2 = "Super Velocidade + Cura", preco = 250, velocidadeVoo = 17.5f, vidaMaxima = 240f, danoTiro = 20f, tipoPoder2 = 0 });
+        catalogoLideres.Add(new DadosLider { id = 2, nome = "Mutante Alado Zumbi", faccaoTag = "Zumbi", descricaoPoder2 = "Nuvem Tóxica + Cura Horda", preco = 250, velocidadeVoo = 13f, vidaMaxima = 360f, danoTiro = 26f, tipoPoder2 = 1 });
+        catalogoLideres.Add(new DadosLider { id = 3, nome = "Comandante Grey", faccaoTag = "ET", descricaoPoder2 = "Sobrecarga + Cura", preco = 450, velocidadeVoo = 16f, vidaMaxima = 290f, danoTiro = 30f, tipoPoder2 = 2 });
+        catalogoLideres.Add(new DadosLider { id = 4, nome = "Colosso Infectado", faccaoTag = "Zumbi", descricaoPoder2 = "Veneno Mortal + Regeneração", preco = 450, velocidadeVoo = 11.5f, vidaMaxima = 450f, danoTiro = 32f, tipoPoder2 = 1 });
+        catalogoLideres.Add(new DadosLider { id = 5, nome = "Interceptor Ciborgue", faccaoTag = "Mecha", descricaoPoder2 = "Propulsão Máxima + Reparo", preco = 650, velocidadeVoo = 18.5f, vidaMaxima = 310f, danoTiro = 28f, tipoPoder2 = 0 });
+        catalogoLideres.Add(new DadosLider { id = 6, nome = "Rainha Enxame", faccaoTag = "Zumbi", descricaoPoder2 = "Esporos Ácidos + Cura Massiva", preco = 800, velocidadeVoo = 14f, vidaMaxima = 420f, danoTiro = 35f, tipoPoder2 = 1 });
+        catalogoLideres.Add(new DadosLider { id = 7, nome = "Arconte Plasmático", faccaoTag = "ET", descricaoPoder2 = "Fúria de Plasma + Escudo", preco = 950, velocidadeVoo = 16.5f, vidaMaxima = 360f, danoTiro = 40f, tipoPoder2 = 2 });
+        catalogoLideres.Add(new DadosLider { id = 8, nome = "Titã Mecânico X-9", faccaoTag = "Mecha", descricaoPoder2 = "Blindagem Pesada + Reparo", preco = 1200, velocidadeVoo = 12.5f, vidaMaxima = 540f, danoTiro = 42f, tipoPoder2 = 2 });
+        catalogoLideres.Add(new DadosLider { id = 9, nome = "Imperador Galáctico", faccaoTag = "Supremo", descricaoPoder2 = "Poder Supremo Completo", preco = 1500, velocidadeVoo = 17f, vidaMaxima = 500f, danoTiro = 48f, tipoPoder2 = 1 });
+
+        catalogoSkins.Clear();
+        catalogoSkins.Add(new DadosSkin { id = 0, nome = "Padrão Azul Cobalto", preco = 0, corSkin = new Color(0.15f, 0.55f, 1f) });
+        catalogoSkins.Add(new DadosSkin { id = 1, nome = "Carmesim Tóxico", preco = 150, corSkin = new Color(0.9f, 0.15f, 0.2f) });
+        catalogoSkins.Add(new DadosSkin { id = 2, nome = "Verde Radioativo", preco = 200, corSkin = new Color(0.2f, 0.9f, 0.25f) });
+        catalogoSkins.Add(new DadosSkin { id = 3, nome = "Ouro Imperial (Prêmio Torre)", preco = 350, corSkin = new Color(1f, 0.8f, 0.1f) });
+        catalogoSkins.Add(new DadosSkin { id = 4, nome = "Sombra Neon", preco = 450, corSkin = new Color(0.65f, 0.15f, 0.95f) });
+        catalogoSkins.Add(new DadosSkin { id = 5, nome = "Titânio Branco", preco = 600, corSkin = new Color(0.92f, 0.95f, 1f) });
+
+        catalogoTropas.Clear();
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 0, nome = "Soldado Recruta", nomeCurto = "Soldado", custoEnergiaPartida = 50, tempoConstrucao = 3.0f, precoLoja = 0, vidaBase = 55f, danoBase = 12f, velocidade = 5.2f, alcance = 6.5f, cadencia = 1.0f, escala = new Vector3(0.6f, 0.6f, 0.6f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 1, nome = "Atirador Preciso", nomeCurto = "Atirador", custoEnergiaPartida = 90, tempoConstrucao = 4.5f, precoLoja = 0, vidaBase = 65f, danoBase = 22f, velocidade = 4.5f, alcance = 10.5f, cadencia = 1.3f, escala = new Vector3(0.55f, 0.95f, 0.55f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 2, nome = "Tanque Blindado", nomeCurto = "Tanque", custoEnergiaPartida = 130, tempoConstrucao = 6.0f, precoLoja = 0, vidaBase = 160f, danoBase = 20f, velocidade = 3.5f, alcance = 7.0f, cadencia = 1.2f, escala = new Vector3(1.1f, 0.65f, 1.1f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 3, nome = "Artilharia Pesada", nomeCurto = "Artilharia", custoEnergiaPartida = 170, tempoConstrucao = 7.5f, precoLoja = 0, vidaBase = 95f, danoBase = 42f, velocidade = 3.0f, alcance = 12.0f, cadencia = 1.8f, escala = new Vector3(0.95f, 0.95f, 1.2f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 4, nome = "Colosso de Cerco", nomeCurto = "Colosso", custoEnergiaPartida = 220, tempoConstrucao = 9.0f, precoLoja = 0, vidaBase = 280f, danoBase = 36f, velocidade = 2.8f, alcance = 8.0f, cadencia = 1.1f, escala = new Vector3(1.4f, 1.3f, 1.4f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 5, nome = "Corredor Mutante (Exclusivo)", nomeCurto = "Corredor", custoEnergiaPartida = 65, tempoConstrucao = 3.5f, precoLoja = 9999, vidaBase = 80f, danoBase = 18f, velocidade = 7.2f, alcance = 5.5f, cadencia = 0.8f, escala = new Vector3(0.65f, 0.7f, 0.65f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 6, nome = "Sniper Alienígena", nomeCurto = "Sniper ET", custoEnergiaPartida = 110, tempoConstrucao = 5.0f, precoLoja = 300, vidaBase = 75f, danoBase = 38f, velocidade = 4.3f, alcance = 14.0f, cadencia = 1.5f, escala = new Vector3(0.55f, 1.1f, 0.55f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 7, nome = "Walker de Plasma", nomeCurto = "Walker", custoEnergiaPartida = 150, tempoConstrucao = 6.5f, precoLoja = 450, vidaBase = 210f, danoBase = 30f, velocidade = 4.0f, alcance = 8.5f, cadencia = 1.0f, escala = new Vector3(1.1f, 1.0f, 1.1f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 8, nome = "Canhão Orbital", nomeCurto = "Orbital", custoEnergiaPartida = 200, tempoConstrucao = 8.0f, precoLoja = 600, vidaBase = 130f, danoBase = 62f, velocidade = 2.6f, alcance = 15.0f, cadencia = 2.0f, escala = new Vector3(1.15f, 1.1f, 1.3f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 9, nome = "Titã Destruidor", nomeCurto = "Titã", custoEnergiaPartida = 260, tempoConstrucao = 10.0f, precoLoja = 850, vidaBase = 400f, danoBase = 52f, velocidade = 3.1f, alcance = 9.0f, cadencia = 1.0f, escala = new Vector3(1.6f, 1.5f, 1.6f) });
+    }
+
+    public void CarregarPerfil()
+    {
+        if (faseCampanhaDesbloqueada == null || faseCampanhaDesbloqueada.Length < 3)
+            faseCampanhaDesbloqueada = new int[3] { 1, 1, 1 };
+        if (nivelCampanhaConcluido == null || nivelCampanhaConcluido.Length < 3)
+            nivelCampanhaConcluido = new bool[3] { false, false, false };
+        if (slotsTropasEquipadas == null || slotsTropasEquipadas.Length < 5)
+            slotsTropasEquipadas = new int[5] { 0, 1, 2, 3, 4 };
+        moedas = PlayerPrefs.GetInt("Perfil_Moedas", 300);
+        for (int n = 0; n < 3; n++)
+        {
+            faseCampanhaDesbloqueada[n] = PlayerPrefs.GetInt("Perfil_Campanha_" + n, 1);
+            nivelCampanhaConcluido[n] = PlayerPrefs.GetInt("Perfil_Campanha_Conc_" + n, 0) == 1;
+        }
+        recordeOndasSobrevivencia = PlayerPrefs.GetInt("Perfil_RecordeOndas", 0);
+        liderEquipadoId = PlayerPrefs.GetInt("Perfil_LiderEquipado", 0);
+        skinEquipadaId = PlayerPrefs.GetInt("Perfil_SkinEquipada", 0);
+
+        lideresComprados.Clear();
+        lideresComprados.Add(0);
+        foreach (var l in catalogoLideres)
+            if (PlayerPrefs.GetInt("Lider_Comp_" + l.id, l.id == 0 ? 1 : 0) == 1) lideresComprados.Add(l.id);
+
+        skinsCompradas.Clear();
+        skinsCompradas.Add(0);
+        foreach (var s in catalogoSkins)
+            if (PlayerPrefs.GetInt("Skin_Comp_" + s.id, s.id == 0 ? 1 : 0) == 1) skinsCompradas.Add(s.id);
+
+        tropasCompradas.Clear();
+        for (int i = 0; i < 5; i++) tropasCompradas.Add(i);
+        foreach (var t in catalogoTropas)
+            if (PlayerPrefs.GetInt("Tropa_Comp_" + t.id, t.id < 5 ? 1 : 0) == 1) tropasCompradas.Add(t.id);
+
+        for (int s = 0; s < 5; s++)
+            slotsTropasEquipadas[s] = PlayerPrefs.GetInt("Slot_Tropa_" + s, s);
+    }
+
+    public void SalvarPerfil()
+    {
+        PlayerPrefs.SetInt("Perfil_Moedas", moedas);
+        for (int n = 0; n < 3; n++)
+        {
+            PlayerPrefs.SetInt("Perfil_Campanha_" + n, faseCampanhaDesbloqueada[n]);
+            PlayerPrefs.SetInt("Perfil_Campanha_Conc_" + n, nivelCampanhaConcluido[n] ? 1 : 0);
+        }
+        PlayerPrefs.SetInt("Perfil_RecordeOndas", recordeOndasSobrevivencia);
+        PlayerPrefs.SetInt("Perfil_LiderEquipado", liderEquipadoId);
+        PlayerPrefs.SetInt("Perfil_SkinEquipada", skinEquipadaId);
+
+        foreach (int id in lideresComprados) PlayerPrefs.SetInt("Lider_Comp_" + id, 1);
+        foreach (int id in skinsCompradas) PlayerPrefs.SetInt("Skin_Comp_" + id, 1);
+        foreach (int id in tropasCompradas) PlayerPrefs.SetInt("Tropa_Comp_" + id, 1);
+        for (int s = 0; s < 5; s++) PlayerPrefs.SetInt("Slot_Tropa_" + s, slotsTropasEquipadas[s]);
+
+        PlayerPrefs.Save();
+    }
+
+    public bool NivelTorreEstaLiberado(int nivelIndex)
+    {
+        if (nivelIndex <= 0) return true;
+        if (nivelIndex == 1) return nivelCampanhaConcluido[0];
+        if (nivelIndex == 2) return nivelCampanhaConcluido[1];
+        return false;
+    }
+
+    public void RegistrarVitoriaFaseTorre(int nivelIndex, int faseVencida)
+    {
+        if (faseVencida >= faseCampanhaDesbloqueada[nivelIndex] && faseVencida < 10)
+            faseCampanhaDesbloqueada[nivelIndex] = faseVencida + 1;
+        if (faseVencida == 10)
+            nivelCampanhaConcluido[nivelIndex] = true;
+        SalvarPerfil();
+    }
+
+    public void AdicionarMoedas(int qtd) { moedas += qtd; SalvarPerfil(); }
+    public void DesbloquearSkinGratis(int id) { if (!skinsCompradas.Contains(id)) { skinsCompradas.Add(id); SalvarPerfil(); } }
+    public void DesbloquearTropaGratis(int id) { if (!tropasCompradas.Contains(id)) { tropasCompradas.Add(id); SalvarPerfil(); } }
+
+    public bool PossuiLider(int id) => lideresComprados.Contains(id);
+    public bool PossuiSkin(int id) => skinsCompradas.Contains(id);
+    public bool PossuiTropa(int id) => tropasCompradas.Contains(id);
+
+    public bool ComprarLider(int id)
+    {
+        DadosLider item = catalogoLideres.Find(x => x.id == id);
+        if (item == null || PossuiLider(id) || moedas < item.preco) return false;
+        moedas -= item.preco;
+        lideresComprados.Add(id);
+        liderEquipadoId = id;
+        SalvarPerfil();
+        return true;
+    }
+
+    public bool ComprarSkin(int id)
+    {
+        DadosSkin item = catalogoSkins.Find(x => x.id == id);
+        if (item == null || PossuiSkin(id) || moedas < item.preco) return false;
+        moedas -= item.preco;
+        skinsCompradas.Add(id);
+        skinEquipadaId = id;
+        SalvarPerfil();
+        return true;
+    }
+
+    public bool ComprarTropa(int id)
+    {
+        DadosTropaCatalogo item = catalogoTropas.Find(x => x.id == id);
+        if (item == null || PossuiTropa(id) || moedas < item.precoLoja) return false;
+        moedas -= item.precoLoja;
+        tropasCompradas.Add(id);
+        SalvarPerfil();
+        return true;
+    }
+
+    public void EquiparLider(int id) { if (PossuiLider(id)) { liderEquipadoId = id; SalvarPerfil(); } }
+    public void EquiparSkin(int id) { if (PossuiSkin(id)) { skinEquipadaId = id; SalvarPerfil(); } }
+    public void EquiparTropaNoSlot(int slotIndex, int tropaId)
+    {
+        if (slotIndex >= 0 && slotIndex < 5 && PossuiTropa(tropaId))
+        {
+            slotsTropasEquipadas[slotIndex] = tropaId;
+            SalvarPerfil();
+        }
+    }
+
+    public DadosLider ObterLiderEquipado() => catalogoLideres.Find(x => x.id == liderEquipadoId) ?? catalogoLideres[0];
+    public DadosSkin ObterSkinEquipada() => catalogoSkins.Find(x => x.id == skinEquipadaId) ?? catalogoSkins[0];
+    public DadosTropaCatalogo ObterTropaNoSlot(int slot) => catalogoTropas.Find(x => x.id == slotsTropasEquipadas[slot]) ?? catalogoTropas[slot];
+}
