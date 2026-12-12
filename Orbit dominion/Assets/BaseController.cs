@@ -205,7 +205,7 @@ public class BaseController : MonoBehaviour
         if (dono == Dono.Jogador)
         {
             LiderController liderJog = FindFirstObjectByType<LiderController>();
-            if (liderJog != null && liderJog.vidaAtual < liderJog.vidaMaxima)
+            if (liderJog != null && !liderJog.estaMorto && liderJog.vidaAtual < liderJog.vidaMaxima)
             {
                 float dist = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
                 if (dist <= raioCuraLider)
@@ -222,7 +222,7 @@ public class BaseController : MonoBehaviour
         else if (dono == Dono.Inimigo)
         {
             InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
-            if (liderIni != null && liderIni.gameObject.activeInHierarchy && liderIni.vidaAtual < liderIni.vidaMaxima)
+            if (liderIni != null && !liderIni.estaMorto && liderIni.gameObject.activeInHierarchy && liderIni.vidaAtual < liderIni.vidaMaxima)
             {
                 float dist = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
                 if (dist <= raioCuraLider)
@@ -261,6 +261,7 @@ public class BaseController : MonoBehaviour
         for (int i = 0; i < total; i++)
         {
             Vector3 posGuarda = transform.position + pontas[i];
+            posGuarda.y = MapaTerrenoOrbit.AlturaSolo(posGuarda) + 0.85f;
 
             GameObject objGuarda = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             objGuarda.name = "GuardaNeutro_" + gameObject.name + "_" + (i + 1);
@@ -429,6 +430,7 @@ public class BaseController : MonoBehaviour
         Color corRaio = (dono == Dono.Jogador && matJogador != null) ? matJogador.color : new Color(1f, 0.25f, 0.1f);
 
         OndaVisual.CriarOnda(origem, corRaio, ehBaseCentral ? 4.5f : 2.8f, 0.25f);
+        SonsOrbit.Tocar(SonsOrbit.Som.TiroPesado, ehBaseCentral ? 0.35f : 0.22f);
 
         if (prefabProjetil != null)
         {
@@ -467,16 +469,23 @@ public class BaseController : MonoBehaviour
 
         cronometroSemDano = 0f;
 
+        // Alerta "base sob ataque" (banner + minimapa + seta na borda).
+        if (dono == Dono.Jogador && GameManager.Instance != null)
+            GameManager.Instance.RegistrarBaseSobAtaque(this);
+
         vidaAtual -= quantia;
         if (vidaAtual <= 0f)
         {
             if (ehBaseCentral)
             {
                 vidaAtual = 0f;
+                SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 1f);
+                CameraIsometrica.Tremer(0.6f);
                 GameManager.Instance.BaseCentralDestruida(dono);
             }
             else
             {
+                bool eraDoJogador = dono == Dono.Jogador;
                 dono = atacante;
                 vidaAtual = vidaMaxima;
                 AtualizarStatusPorNivel();
@@ -484,6 +493,22 @@ public class BaseController : MonoBehaviour
                               : (atacante == Dono.Jogador && matJogador != null) ? matJogador.color
                               : new Color(0.92f, 0.15f, 0.15f);
                 OndaVisual.CriarOnda(transform.position, corOnda, 8f, 0.5f);
+
+                if (atacante == Dono.Jogador)
+                {
+                    // Dominou uma casinha!
+                    SonsOrbit.Tocar(SonsOrbit.Som.Captura, 0.9f);
+                    ProgressoOrbit.RegistrarCapturaCasinha();
+                }
+                else if (eraDoJogador)
+                {
+                    SonsOrbit.Tocar(SonsOrbit.Som.Alerta, 0.9f);
+                    CameraIsometrica.Tremer(0.3f);
+                }
+                else
+                {
+                    SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.5f);
+                }
             }
         }
     }
@@ -499,6 +524,7 @@ public class BaseController : MonoBehaviour
             vidaMaxima += 400f;
             vidaAtual = vidaMaxima;
             AtualizarStatusPorNivel();
+            SonsOrbit.Tocar(SonsOrbit.Som.Compra, 0.8f);
             OndaVisual.CriarOnda(transform.position, Color.yellow, 7f, 0.4f);
         }
     }
@@ -509,7 +535,14 @@ public class BaseController : MonoBehaviour
 
         colorChangerBunker = GetComponentInChildren<FactionColorChanger>(true);
 
-        if (colorChangerBunker == null && prefabModeloVisualBunker != null)
+        if (colorChangerBunker != null)
+        {
+            // A malha antiga da raiz apontava para um modelo que não está mais
+            // no projeto: com o bunker presente, ela fica sempre escondida.
+            MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
+            if (mrRaiz != null) mrRaiz.enabled = false;
+        }
+        else if (prefabModeloVisualBunker != null)
         {
             MeshRenderer mrAntigo = GetComponent<MeshRenderer>();
             if (mrAntigo != null) mrAntigo.enabled = false;
@@ -530,8 +563,46 @@ public class BaseController : MonoBehaviour
 
             colorChangerBunker = visual.GetComponentInChildren<FactionColorChanger>(true);
         }
+        else
+        {
+            // Sem prefab de bunker ligado: casinha padrão feita por código,
+            // para a base nunca ficar invisível/quebrada.
+            MeshRenderer mrAntigo = GetComponent<MeshRenderer>();
+            if (mrAntigo != null) mrAntigo.enabled = false;
+            CriarCasinhaPadrao();
+        }
 
         visualBunkerInstanciado = true;
+    }
+
+    private void CriarCasinhaPadrao()
+    {
+        float escala = ehBaseCentral ? 1.35f : 1f;
+        GameObject casinha = new GameObject("Visual_Casinha_Padrao");
+        casinha.transform.SetParent(transform, false);
+        casinha.transform.localPosition = new Vector3(0f, -0.5f, 0f);
+        casinha.transform.localScale = Vector3.one * escala;
+
+        CriarParteCasinha(casinha.transform, "Parede", PrimitiveType.Cube,
+            new Vector3(0f, 1.1f, 0f), new Vector3(3.4f, 2.2f, 3.4f), Vector3.zero);
+        CriarParteCasinha(casinha.transform, "Telhado", PrimitiveType.Cube,
+            new Vector3(0f, 2.75f, 0f), new Vector3(2.9f, 0.55f, 2.9f), new Vector3(0f, 45f, 0f));
+        CriarParteCasinha(casinha.transform, "Torre", PrimitiveType.Cylinder,
+            new Vector3(0f, 3.6f, 0f), new Vector3(0.8f, 0.9f, 0.8f), Vector3.zero);
+        CriarParteCasinha(casinha.transform, "Porta", PrimitiveType.Cube,
+            new Vector3(0f, 0.8f, 1.72f), new Vector3(0.9f, 1.6f, 0.08f), Vector3.zero);
+    }
+
+    private void CriarParteCasinha(Transform pai, string nome, PrimitiveType tipo,
+                                   Vector3 posicao, Vector3 escala, Vector3 rotacao)
+    {
+        GameObject parte = GameObject.CreatePrimitive(tipo);
+        parte.name = nome;
+        Destroy(parte.GetComponent<Collider>());
+        parte.transform.SetParent(pai, false);
+        parte.transform.localPosition = posicao;
+        parte.transform.localScale = escala;
+        parte.transform.localRotation = Quaternion.Euler(rotacao);
     }
 
     public void AtualizarStatusPorNivel()

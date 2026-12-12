@@ -19,7 +19,7 @@ public class Projetil : MonoBehaviour
         direcao = dir.normalized;
         dano = danoProj;
         dono = donoProj;
-        tiroAereo = (transform.position.y > 2.5f);
+        tiroAereo = (transform.position.y - MapaTerrenoOrbit.AlturaSolo(transform.position) > 2.5f);
     }
 
     public void Lancar(Vector3 dir, BaseController.Dono donoProj, float danoProj)
@@ -27,7 +27,7 @@ public class Projetil : MonoBehaviour
         direcao = dir.normalized;
         dano = danoProj;
         dono = donoProj;
-        tiroAereo = (transform.position.y > 2.5f);
+        tiroAereo = (transform.position.y - MapaTerrenoOrbit.AlturaSolo(transform.position) > 2.5f);
     }
 
     public void Lancar(Vector3 dir, float danoProj, BaseController.Dono donoProj, Color corProj)
@@ -35,7 +35,7 @@ public class Projetil : MonoBehaviour
         direcao = dir.normalized;
         dano = danoProj;
         dono = donoProj;
-        tiroAereo = (transform.position.y > 2.5f);
+        tiroAereo = (transform.position.y - MapaTerrenoOrbit.AlturaSolo(transform.position) > 2.5f);
         AplicarCor(corProj);
     }
 
@@ -44,7 +44,7 @@ public class Projetil : MonoBehaviour
         direcao = dir.normalized;
         dano = danoProj;
         dono = donoProj;
-        tiroAereo = (transform.position.y > 2.5f);
+        tiroAereo = (transform.position.y - MapaTerrenoOrbit.AlturaSolo(transform.position) > 2.5f);
         AplicarCor(corProj);
     }
 
@@ -54,7 +54,7 @@ public class Projetil : MonoBehaviour
         velocidade = velProj;
         dano = danoProj;
         dono = donoProj;
-        tiroAereo = (transform.position.y > 2.5f);
+        tiroAereo = (transform.position.y - MapaTerrenoOrbit.AlturaSolo(transform.position) > 2.5f);
     }
 
     private void AplicarCor(Color cor)
@@ -66,6 +66,15 @@ public class Projetil : MonoBehaviour
     void Update()
     {
         transform.position += direcao.normalized * velocidade * Time.deltaTime;
+
+        // Tiro de chão acompanha o relevo (não enterra no morro nem flutua).
+        if (!tiroAereo)
+        {
+            Vector3 p = transform.position;
+            p.y = Mathf.Lerp(p.y, MapaTerrenoOrbit.AlturaSolo(p) + 0.8f, Time.deltaTime * 14f);
+            transform.position = p;
+        }
+
         VerificarImpactoPorProximidade();
     }
 
@@ -84,7 +93,7 @@ public class Projetil : MonoBehaviour
                 InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
                 if (liderIni != null && liderIni.gameObject.activeInHierarchy)
                 {
-                    bool iniVoando = (liderIni.transform.position.y > 2.5f);
+                    bool iniVoando = liderIni.estaVoando && !liderIni.estaMorto;
                     if (iniVoando)
                     {
                         float dist = Vector2.Distance(posProj2D, new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
@@ -100,7 +109,7 @@ public class Projetil : MonoBehaviour
             else if (dono == BaseController.Dono.Inimigo)
             {
                 LiderController liderJog = FindFirstObjectByType<LiderController>();
-                if (liderJog != null && liderJog.estaVoando)
+                if (liderJog != null && !liderJog.estaMorto && liderJog.estaVoando)
                 {
                     float dist = Vector2.Distance(posProj2D, new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
                     if (dist <= 1.6f)
@@ -154,7 +163,7 @@ public class Projetil : MonoBehaviour
             InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
             if (liderIni != null && liderIni.gameObject.activeInHierarchy)
             {
-                bool iniNoChao = (liderIni.transform.position.y <= 2.5f);
+                bool iniNoChao = !liderIni.estaVoando && !liderIni.estaMorto;
                 if (iniNoChao)
                 {
                     float dist = Vector2.Distance(posProj2D, new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
@@ -170,7 +179,7 @@ public class Projetil : MonoBehaviour
         else
         {
             LiderController liderJog = FindFirstObjectByType<LiderController>();
-            if (liderJog != null && !liderJog.estaVoando)
+            if (liderJog != null && !liderJog.estaMorto && !liderJog.estaVoando)
             {
                 float dist = Vector2.Distance(posProj2D, new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
                 if (dist <= 1.6f)

@@ -39,6 +39,19 @@ public class GameManager : MonoBehaviour
         [Tooltip("Se você quiser montar rochas/prédios na mão na cena dentro de um objeto vazio, arraste-o aqui")]
         public GameObject grupoCenarioManualNaCena;
 
+        [Header("Terreno Gerado Editável (morros + estradas + decorações)")]
+        [Tooltip("Ligado: o mapa nasce com relevo de morros, estradas ligando as casinhas e decorações do bioma. " +
+                 "Desligado: volta ao chão plano antigo com a textura do materialChao.")]
+        public bool usarTerrenoGerado = true;
+        [Tooltip("Altura máxima dos morros. -1 = altura padrão do bioma. 0 = plano (só estradas).")]
+        public float alturaMorros = -1f;
+        [Tooltip("Semente do desenho dos morros/decorações. 0 = automática por mapa. Troque para mudar o mapa.")]
+        public int sementeMapa = 0;
+        [Tooltip("Quantidade de decorações (árvores, pedras, cristais...). Some se houver grupoCenarioManualNaCena.")]
+        public int quantidadeDecoracoes = 90;
+        [Tooltip("Largura da estrada que liga as casinhas.")]
+        public float larguraEstrada = 5f;
+
         [Header("Iluminação e Clima do Mapa")]
         public Color corLuzDirecional = Color.white;
         public float intensidadeLuz = 1.1f;
@@ -102,6 +115,52 @@ public class GameManager : MonoBehaviour
     private bool partidaFinalizada = false;
     private string mensagemFinal = "";
 
+    // Alerta de base sob ataque (HUD: banner + minimapa + seta na borda)
+    private BaseController baseSobAtaque;
+    private float alertaBaseAteQuando = 0f;
+
+    // Tela de fim detalhada
+    public bool vitoriaUltimaPartida = false;
+    public int moedasGanhasUltimaPartida = 0;
+    public string detalheFimPartida = "";
+    public bool proximaFaseDisponivel = false;
+
+    private Terrain terrainExclusivoAtivo;
+
+    public BaseController BaseSobAtaqueAtual =>
+        (baseSobAtaque != null && Time.time < alertaBaseAteQuando) ? baseSobAtaque : null;
+
+    public void RegistrarBaseSobAtaque(BaseController baseAtacada)
+    {
+        if (!jogoEmAndamento || baseAtacada == null) return;
+        baseSobAtaque = baseAtacada;
+        alertaBaseAteQuando = Time.time + 4f;
+        SonsOrbit.Tocar(SonsOrbit.Som.Alerta, 0.65f);
+    }
+
+    public Vector2 TamanhoMapaAtual() => tamanhoMundoMapa;
+
+    public string NomeModoAtual()
+    {
+        if (modoSelecionado == ModoJogo.CampanhaFases) return "Labirinto";
+        if (modoSelecionado == ModoJogo.Sobrevivencia) return "Onda";
+        return "Livre";
+    }
+
+    // Altura do chão de verdade: terreno gerado, ou Terrain exclusivo do mapa.
+    public float AlturaSoloAtual(Vector3 posicao)
+    {
+        if (terrainExclusivoAtivo != null)
+            return terrainExclusivoAtivo.SampleHeight(posicao) + terrainExclusivoAtivo.transform.position.y;
+        return MapaTerrenoOrbit.AlturaSolo(posicao);
+    }
+
+    public void IniciarProximaFaseLabirinto()
+    {
+        if (modoSelecionado == ModoJogo.CampanhaFases && faseCampanhaAtual < 10)
+            IniciarModoCampanha(dificuldadeAtual, faseCampanhaAtual + 1);
+    }
+
     void Awake()
     {
         Instance = this;
@@ -141,7 +200,9 @@ public class GameManager : MonoBehaviour
             if (string.IsNullOrEmpty(configuracoesDos5Mapas[i].nomeMapa))
                 configuracoesDos5Mapas[i].nomeMapa = nomesPadrao[i];
 
-            if (configuracoesDos5Mapas[i].tamanhoMapa == Vector2.zero)
+            // Mapas 2 a 5 estavam com 22x16 na cena (tamanho da repetição de
+            // textura colado no campo errado): corrige para o tamanho real.
+            if (configuracoesDos5Mapas[i].tamanhoMapa.x <= 20f || configuracoesDos5Mapas[i].tamanhoMapa.y <= 20f)
                 configuracoesDos5Mapas[i].tamanhoMapa = new Vector2(180f, 126f);
 
             if (configuracoesDos5Mapas[i].materialChao == null && configuracoesDos5Mapas[i].corTonalidadeChao == Color.white)
@@ -158,6 +219,10 @@ public class GameManager : MonoBehaviour
         if (painelMenuInicial != null) painelMenuInicial.SetActive(false);
         if (painelFimDeJogo != null) painelFimDeJogo.SetActive(false);
 
+        OpcoesOrbit.GarantirCarregado();
+        ProgressoOrbit.GarantirCarregado();
+        SonsOrbit.IniciarMusica();
+
         AtualizarVisualVitrineLider();
     }
 
@@ -167,18 +232,19 @@ public class GameManager : MonoBehaviour
         if (skinEq != null && skinEq.id > 0)
             return skinEq.corSkin;
 
+        // Cores na ordem do catálogo do PerfilManager:
         Color[] coresDos10Personagens = new Color[]
         {
-            new Color(0.15f, 0.85f, 0.25f), // 0: ET Verde
-            new Color(0.58f, 0.20f, 0.88f), // 1: Zumbi Roxo
-            new Color(0.15f, 0.55f, 0.98f), // 2: Ciborgue Azul
-            new Color(0.95f, 0.45f, 0.10f), // 3: Mutante Laranja
-            new Color(0.10f, 0.85f, 0.85f), // 4: Comandante Ciano
-            new Color(0.92f, 0.80f, 0.15f), // 5: Imperador Dourado
-            new Color(0.90f, 0.22f, 0.65f), // 6: Psíquico Magenta
-            new Color(0.45f, 0.95f, 0.30f), // 7: Tóxico Lima
-            new Color(0.75f, 0.82f, 0.90f), // 8: Espectro Prata
-            new Color(0.85f, 0.18f, 0.32f)  // 9: Senhor Carmesim
+            new Color(0.20f, 0.55f, 1.00f), // 0: Vanguarda Estelar (azul)
+            new Color(0.25f, 0.90f, 0.35f), // 1: Nave Batedora ET (verde)
+            new Color(0.58f, 0.20f, 0.88f), // 2: Mutante Alado Zumbi (roxo)
+            new Color(0.75f, 0.80f, 0.88f), // 3: Comandante Grey (prata)
+            new Color(0.35f, 0.75f, 0.20f), // 4: Colosso Infectado (verde tóxico)
+            new Color(0.10f, 0.85f, 0.90f), // 5: Interceptor Ciborgue (ciano)
+            new Color(0.90f, 0.25f, 0.65f), // 6: Rainha Enxame (magenta)
+            new Color(0.55f, 0.35f, 1.00f), // 7: Arconte Plasmático (violeta)
+            new Color(0.95f, 0.55f, 0.15f), // 8: Titã Mecânico X-9 (laranja)
+            new Color(0.95f, 0.80f, 0.15f)  // 9: Imperador Galáctico (dourado)
         };
 
         int idx = (liderEq != null) ? Mathf.Clamp(liderEq.id, 0, coresDos10Personagens.Length - 1) : 0;
@@ -227,6 +293,8 @@ public class GameManager : MonoBehaviour
                 {
                     emFaseDePreparo = false;
                     ondaAtual++;
+                    ProgressoOrbit.RegistrarOndaAlcancada(ondaAtual);
+                    SonsOrbit.Tocar(SonsOrbit.Som.Alerta, 0.8f);
                     LancarOndaSobrevivencia();
                 }
                 return;
@@ -251,6 +319,7 @@ public class GameManager : MonoBehaviour
                 {
                     int bonusOnda = 100 + ondaAtual * 30;
                     recursosJogador += bonusOnda;
+                    SonsOrbit.Tocar(SonsOrbit.Som.Compra, 0.7f);
                     emFaseDePreparo = true;
                     tempoPreparoRestante = tempoPreparoEntreOndas;
                     OndaVisual.CriarOnda(Vector3.zero, Color.green, 14f, 0.5f);
@@ -267,71 +336,53 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // Executa DEPOIS do movimento das tropas e guardas para que todos subam e desçam os morros sem atravessar o chão
-    // Executa DEPOIS do movimento das tropas, guardas e líderes para que todos acompanhem o relevo do Terrain
+    // Executa DEPOIS do movimento: tropas/guardas acompanham o relevo.
+    // Só age quando há terreno de verdade (gerado ou Terrain exclusivo do
+    // mapa) — no chão plano antigo ninguém flutua nem afunda.
     void LateUpdate()
     {
         if (!jogoEmAndamento) return;
+        if (!MapaTerrenoOrbit.TerrenoAtivo && terrainExclusivoAtivo == null) return;
 
-        Terrain terrenoAtual = Terrain.activeTerrain;
-        if (terrenoAtual == null || !terrenoAtual.gameObject.activeInHierarchy)
-            terrenoAtual = FindFirstObjectByType<Terrain>();
-
-        if (terrenoAtual == null) return;
-
-        float baseTerrainY = terrenoAtual.transform.position.y;
-
-        // 1. Tropas no solo
         foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
         {
             if (t == null || t.sendoCarregada) continue;
-            float ySolo = terrenoAtual.SampleHeight(t.transform.position) + baseTerrainY;
             Vector3 p = t.transform.position;
-            p.y = ySolo + 0.5f;
+            p.y = AlturaSoloAtual(p) + 0.5f;
             t.transform.position = p;
         }
 
-        // 2. Guardas neutros no solo
         foreach (GuardaNeutro g in FindObjectsByType<GuardaNeutro>(FindObjectsSortMode.None))
         {
             if (g == null) continue;
-            float ySolo = terrenoAtual.SampleHeight(g.transform.position) + baseTerrainY;
             Vector3 p = g.transform.position;
-            p.y = ySolo + 0.5f;
+            p.y = AlturaSoloAtual(p) + 0.5f;
             g.transform.position = p;
         }
 
-        // 3. Nave / Líder do Jogador (altura instantânea acima do morro, sem atraso de Lerp)
+        // Líderes: o movimento já mira a altura do relevo; aqui só impede
+        // afundar no morro durante a transição pouso/decolagem.
         LiderController liderJog = FindFirstObjectByType<LiderController>();
-        if (liderJog != null && liderJog.gameObject.activeInHierarchy)
+        if (liderJog != null && !liderJog.estaMorto && liderJog.gameObject.activeInHierarchy)
         {
-            float ySolo = terrenoAtual.SampleHeight(liderJog.transform.position) + baseTerrainY;
             Vector3 p = liderJog.transform.position;
-            p.y = liderJog.estaVoando ? (ySolo + liderJog.alturaVoo) : (ySolo + 0.85f);
-            liderJog.transform.position = p;
-        }
-
-        // 4. Nave / Líder Inimigo (compara a altura relativa ao chão local, e não ao Y=0)
-        InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
-        if (liderIni != null && liderIni.gameObject.activeInHierarchy)
-        {
-            float ySolo = terrenoAtual.SampleHeight(liderIni.transform.position) + baseTerrainY;
-            Vector3 p = liderIni.transform.position;
-            bool estaVoandoIni = (p.y - ySolo) > 1.8f;
-            p.y = estaVoandoIni ? (ySolo + liderIni.alturaVoo) : (ySolo + 0.85f);
-            liderIni.transform.position = p;
-        }
-
-        // 5. Projéteis terrestres
-        foreach (Projetil proj in FindObjectsByType<Projetil>(FindObjectsSortMode.None))
-        {
-            if (proj == null || proj.tiroAereo) continue;
-            float ySolo = terrenoAtual.SampleHeight(proj.transform.position) + baseTerrainY;
-            Vector3 p = proj.transform.position;
-            if (p.y < ySolo + 0.6f)
+            float minimo = AlturaSoloAtual(p) + (liderJog.estaVoando ? 2.4f : 0.85f);
+            if (p.y < minimo)
             {
-                p.y = ySolo + 0.6f;
-                proj.transform.position = p;
+                p.y = minimo;
+                liderJog.transform.position = p;
+            }
+        }
+
+        InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
+        if (liderIni != null && !liderIni.estaMorto && liderIni.gameObject.activeInHierarchy)
+        {
+            Vector3 p = liderIni.transform.position;
+            float minimo = AlturaSoloAtual(p) + (liderIni.estaVoando ? 2.4f : 0.85f);
+            if (p.y < minimo)
+            {
+                p.y = minimo;
+                liderIni.transform.position = p;
             }
         }
     }
@@ -352,7 +403,7 @@ public class GameManager : MonoBehaviour
         if (modoSelecionado == ModoJogo.CampanhaFases)
         {
             string tagChefe = (faseCampanhaAtual == 5) ? " [MINI-CHEFE]" : (faseCampanhaAtual == 10 ? " [CHEFE FINAL]" : "");
-            return "TORRE (" + nomesDif[dificuldadeAtual] + ") — FASE " + faseCampanhaAtual + "/10" + tagChefe;
+            return "LABIRINTO (" + nomesDif[dificuldadeAtual] + ") — FASE " + faseCampanhaAtual + "/10" + tagChefe;
         }
         if (modoSelecionado == ModoJogo.Sobrevivencia)
         {
@@ -363,9 +414,9 @@ public class GameManager : MonoBehaviour
                 return "PREPARO ONDA " + proxOnda + "/" + totalOndasSobrevivencia + " (" + segPrep + "s) — POSICIONE SEUS SOLDADOS! [Enter: Iniciar Já]";
             }
             int vivos = ContarInimigosVivosNaArena();
-            return "SOBREVIVÊNCIA (Mapa " + (mapaSobrevivenciaAtual + 1) + ") — ONDA " + ondaAtual + "/" + totalOndasSobrevivencia + " (Inimigos: " + vivos + ")";
+            return "ONDA (Mapa " + (mapaSobrevivenciaAtual + 1) + ") — ONDA " + ondaAtual + "/" + totalOndasSobrevivencia + " (Inimigos: " + vivos + ")";
         }
-        return "BATALHA LIVRE — Mapa " + (mapaBatalhaLivreAtual + 1) + " (" + nomesDif[dificuldadeAtual] + ")";
+        return "LIVRE — Mapa " + (mapaBatalhaLivreAtual + 1) + " (" + nomesDif[dificuldadeAtual] + ")";
     }
 
     public void IniciarModoBatalhaLivre(int mapaIndex, int dificuldade)
@@ -421,6 +472,13 @@ public class GameManager : MonoBehaviour
     {
         LimparUnidadesEProjeteisDaArena();
 
+        baseSobAtaque = null;
+        alertaBaseAteQuando = 0f;
+        vitoriaUltimaPartida = false;
+        moedasGanhasUltimaPartida = 0;
+        detalheFimPartida = "";
+        proximaFaseDisponivel = false;
+
         recursosJogador = (modoSelecionado == ModoJogo.Sobrevivencia) ? 450 : 160;
         recursosInimigo = 150;
         cronometroRenda = 0f;
@@ -467,12 +525,15 @@ public class GameManager : MonoBehaviour
         if (liderJog != null)
         {
             Vector3 posSpawnJog = (modoSelecionado == ModoJogo.Sobrevivencia)
-                ? new Vector3(0f, liderJog.alturaVoo, 0f)
-                : new Vector3(-distBaseSpawn, liderJog.alturaVoo, 0f);
+                ? new Vector3(0f, 0f, 0f)
+                : new Vector3(-distBaseSpawn, 0f, 0f);
+            posSpawnJog.y = AlturaSoloAtual(posSpawnJog) + liderJog.alturaVoo;
 
             liderJog.transform.position = posSpawnJog;
-            liderJog.transform.rotation = Quaternion.identity;
+            liderJog.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
             liderJog.estaVoando = true;
+            liderJog.estaMorto = false;
+            liderJog.tempoRestanteRenascimento = 0f;
             liderJog.tropasCarregadas.Clear();
             liderJog.AplicarDadosDoPerfil(liderEq, skinEq, matJog);
         }
@@ -487,7 +548,13 @@ public class GameManager : MonoBehaviour
             else
             {
                 liderIni.gameObject.SetActive(true);
-                liderIni.transform.position = new Vector3(distBaseSpawn, liderIni.alturaVoo, 0f);
+                liderIni.estaMorto = false;
+                liderIni.tempoRestanteRenascimento = 0f;
+                liderIni.estaVoando = true;
+                Vector3 posSpawnIni = new Vector3(distBaseSpawn, 0f, 0f);
+                posSpawnIni.y = AlturaSoloAtual(posSpawnIni) + liderIni.alturaVoo;
+                liderIni.transform.position = posSpawnIni;
+                liderIni.transform.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
                 liderIni.AplicarFaccao(faccaoInimigo, matIni);
 
                 float multDif = 1f + dificuldadeAtual * 0.35f;
@@ -506,6 +573,8 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
         jogoEmAndamento = true;
         partidaFinalizada = false;
+        SonsOrbit.IniciarMusica();
+        SonsOrbit.Tocar(SonsOrbit.Som.Confirmar, 0.7f);
     }
 
     private void LimparUnidadesEProjeteisDaArena()
@@ -531,6 +600,8 @@ public class GameManager : MonoBehaviour
                 Destroy(elementosMapaGerado[i]);
         }
         elementosMapaGerado.Clear();
+        MapaTerrenoOrbit.Limpar();
+        terrainExclusivoAtivo = null;
     }
 
     private void ConfigurarMapaPorModo()
@@ -559,18 +630,34 @@ public class GameManager : MonoBehaviour
                 configuracoesDos5Mapas[i].grupoCenarioManualNaCena.SetActive(i == idxMapa);
         }
 
-        // 2. Alterna o Terrain esculpido deste mapa (se configurado) ou usa o Plane antigo como fallback
+        // 2. Chão do mapa: Terrain exclusivo esculpido (se ligado neste mapa)
+        //    > terreno gerado com morros/estradas > Plane plano antigo.
         bool usandoTerrainProprio = (cfg.terrainExclusivo != null);
+        bool usandoTerrenoGerado = cfg.usarTerrenoGerado && !usandoTerrainProprio;
+        terrainExclusivoAtivo = usandoTerrainProprio ? cfg.terrainExclusivo : null;
+
         for (int i = 0; i < configuracoesDos5Mapas.Length; i++)
         {
             if (configuracoesDos5Mapas[i].terrainExclusivo != null)
                 configuracoesDos5Mapas[i].terrainExclusivo.gameObject.SetActive(i == idxMapa);
         }
 
+        // Terrain solto na cena, sem estar ligado a mapa nenhum: esconde,
+        // para não brigar com o chão de verdade (era ele que fazia as
+        // unidades flutuarem/afundarem).
+        foreach (Terrain terrenoSolto in FindObjectsByType<Terrain>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            bool ligadoAAlgumMapa = false;
+            foreach (ConfiguracaoMapaIndividual c in configuracoesDos5Mapas)
+                if (c.terrainExclusivo == terrenoSolto) ligadoAAlgumMapa = true;
+            if (!ligadoAAlgumMapa)
+                terrenoSolto.gameObject.SetActive(false);
+        }
+
         if (chaoPlaneOriginal == null) chaoPlaneOriginal = GameObject.Find("Plane");
         if (chaoPlaneOriginal != null)
         {
-            if (usandoTerrainProprio)
+            if (usandoTerrainProprio || usandoTerrenoGerado)
             {
                 chaoPlaneOriginal.SetActive(false);
             }
@@ -609,13 +696,7 @@ public class GameManager : MonoBehaviour
             RenderSettings.fogEndDistance = Mathf.Max(tamanhoMundoMapa.x, tamanhoMundoMapa.y) * 1.1f;
         }
 
-        // 4. Cria as 4 barreiras de limite com o material do mapa
-        CriarParedeLimite("Limite_Norte", new Vector3(0f, 2f, metadeZ + 1f), new Vector3(tamanhoMundoMapa.x + 4f, 4f, 2f), cfg.materialParedesLimite);
-        CriarParedeLimite("Limite_Sul", new Vector3(0f, 2f, -metadeZ - 1f), new Vector3(tamanhoMundoMapa.x + 4f, 4f, 2f), cfg.materialParedesLimite);
-        CriarParedeLimite("Limite_Leste", new Vector3(metadeX + 1f, 2f, 0f), new Vector3(2f, 4f, tamanhoMundoMapa.y + 4f), cfg.materialParedesLimite);
-        CriarParedeLimite("Limite_Oeste", new Vector3(-metadeX - 1f, 2f, 0f), new Vector3(2f, 4f, tamanhoMundoMapa.y + 4f), cfg.materialParedesLimite);
-
-        // 5. Posiciona Bases Centrais e Postos proporcionalmente ao novo tamanho do mapa
+        // 4. Posiciona Bases Centrais e Postos proporcionalmente ao novo tamanho do mapa
         List<BaseController> listaBases = new List<BaseController>(basesOriginaisDaCena);
         BaseController modeloPosto = null;
         BaseController baseCentralJogador = null;
@@ -740,18 +821,52 @@ public class GameManager : MonoBehaviour
         listaBases.RemoveAll(b => b == null || !b.gameObject.activeInHierarchy);
         todasAsBases = listaBases.ToArray();
 
-        // Ajusta a altura Y das bases e portais conforme o relevo do Terrain ativo
-        if (usandoTerrainProprio)
+        // 5. Terreno editável: morros esculpidos + estradas ligando as
+        //    casinhas + decorações do bioma, tudo organizado na Hierarchy
+        //    (MapaEditavel_* > 01_Relevo / 02_Estradas / 03_Casinhas / 04_Decoracoes).
+        if (usandoTerrenoGerado)
         {
+            List<Vector3> posicoesCasinhas = new List<Vector3>();
             foreach (BaseController b in todasAsBases)
-            {
-                if (b == null) continue;
-                float alturaChao = cfg.terrainExclusivo.SampleHeight(b.transform.position) + cfg.terrainExclusivo.transform.position.y;
-                b.transform.position = new Vector3(b.transform.position.x, alturaChao + 0.5f, b.transform.position.z);
-            }
+                if (b != null) posicoesCasinhas.Add(b.transform.position);
+
+            float[] alturaPadraoBioma = { 4.5f, 6f, 3.5f, 2.5f, 7f };
+            float alturaMorros = cfg.alturaMorros >= 0f
+                ? cfg.alturaMorros
+                : alturaPadraoBioma[Mathf.Clamp(idxMapa, 0, alturaPadraoBioma.Length - 1)];
+            int semente = cfg.sementeMapa != 0 ? cfg.sementeMapa : 1000 + idxMapa * 137;
+            int qtdDecoracoes = cfg.quantidadeDecoracoes > 0 ? cfg.quantidadeDecoracoes : 90;
+            float larguraEstrada = cfg.larguraEstrada > 0.5f ? cfg.larguraEstrada : 5f;
+            // Grupo manual ligado = Edlu montou o cenário na mão: sem decoração automática.
+            bool gerarDecoracoes = cfg.grupoCenarioManualNaCena == null;
+
+            GameObject mapaGerado = MapaTerrenoOrbit.Gerar(
+                idxMapa, cfg.nomeMapa, tamanhoMundoMapa,
+                alturaMorros, semente, qtdDecoracoes, larguraEstrada,
+                gerarDecoracoes, cfg.modelosExclusivos, cfg.escalaMinMaxObjetos,
+                Color.white, posicoesCasinhas);
+            if (mapaGerado != null)
+                elementosMapaGerado.Add(mapaGerado);
+        }
+        else if (cfg.modelosExclusivos != null && cfg.modelosExclusivos.Length > 0)
+        {
+            // Sem terreno gerado, mas com modelos exclusivos: espalha os modelos.
+            GerarCenarioProcedural(idxMapa, cfg);
         }
 
-        GerarCenarioProcedural(idxMapa, cfg);
+        // 6. Casinhas assentadas no relevo (gerado ou Terrain exclusivo)
+        foreach (BaseController b in todasAsBases)
+        {
+            if (b == null) continue;
+            float alturaChao = AlturaSoloAtual(b.transform.position);
+            b.transform.position = new Vector3(b.transform.position.x, alturaChao + 0.5f, b.transform.position.z);
+        }
+
+        // 7. Barreiras de limite, na altura do relevo de cada lado
+        CriarParedeLimite("Limite_Norte", new Vector3(0f, AlturaSoloAtual(new Vector3(0f, 0f, metadeZ)) + 2f, metadeZ + 1f), new Vector3(tamanhoMundoMapa.x + 4f, 4f, 2f), cfg.materialParedesLimite);
+        CriarParedeLimite("Limite_Sul", new Vector3(0f, AlturaSoloAtual(new Vector3(0f, 0f, -metadeZ)) + 2f, -metadeZ - 1f), new Vector3(tamanhoMundoMapa.x + 4f, 4f, 2f), cfg.materialParedesLimite);
+        CriarParedeLimite("Limite_Leste", new Vector3(metadeX + 1f, AlturaSoloAtual(new Vector3(metadeX, 0f, 0f)) + 2f, 0f), new Vector3(2f, 4f, tamanhoMundoMapa.y + 4f), cfg.materialParedesLimite);
+        CriarParedeLimite("Limite_Oeste", new Vector3(-metadeX - 1f, AlturaSoloAtual(new Vector3(-metadeX, 0f, 0f)) + 2f, 0f), new Vector3(2f, 4f, tamanhoMundoMapa.y + 4f), cfg.materialParedesLimite);
     }
 
     private void CriarParedeLimite(string nome, Vector3 posicao, Vector3 escala, Material matParede)
@@ -773,12 +888,13 @@ public class GameManager : MonoBehaviour
         elementosMapaGerado.Add(parede);
     }
 
+    // Espalha os modelos exclusivos do mapa (só quando o terreno gerado está
+    // desligado — com ele ligado, os modelos entram como decoração do mapa).
+    // Os 35 cubos placeholder antigos foram removidos.
     private void GerarCenarioProcedural(int idxMapa, ConfiguracaoMapaIndividual cfg)
     {
-        bool temModelosExclusivos = (cfg.modelosExclusivos != null && cfg.modelosExclusivos.Length > 0);
-        int quantidadeElementos = cfg.quantidadeObjetos;
-
-        if (!temModelosExclusivos && quantidadeElementos <= 0) return;
+        if (cfg.modelosExclusivos == null || cfg.modelosExclusivos.Length == 0) return;
+        int quantidadeElementos = cfg.quantidadeObjetos > 0 ? cfg.quantidadeObjetos : 35;
 
         float limX = (tamanhoMundoMapa.x * 0.5f) - 10f;
         float limZ = (tamanhoMundoMapa.y * 0.5f) - 10f;
@@ -790,10 +906,7 @@ public class GameManager : MonoBehaviour
 
             for (int tentativa = 0; tentativa < 25; tentativa++)
             {
-                float rx = Random.Range(-limX, limX);
-                float rz = Random.Range(-limZ, limZ);
-                pos = new Vector3(rx, 0f, rz);
-
+                pos = new Vector3(Random.Range(-limX, limX), 0f, Random.Range(-limZ, limZ));
                 posicaoValida = true;
                 foreach (BaseController b in todasAsBases)
                 {
@@ -809,38 +922,15 @@ public class GameManager : MonoBehaviour
 
             if (!posicaoValida) continue;
 
-            float alturaRelevo = (cfg.terrainExclusivo != null)
-                ? cfg.terrainExclusivo.SampleHeight(pos) + cfg.terrainExclusivo.transform.position.y
-                : 0f;
+            GameObject modelo = cfg.modelosExclusivos[Random.Range(0, cfg.modelosExclusivos.Length)];
+            if (modelo == null) continue;
 
-            if (temModelosExclusivos)
-            {
-                GameObject modelo = cfg.modelosExclusivos[Random.Range(0, cfg.modelosExclusivos.Length)];
-                if (modelo != null)
-                {
-                    Vector3 posFinal = new Vector3(pos.x, alturaRelevo, pos.z);
-                    GameObject inst = Instantiate(modelo, posFinal, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-                    inst.name = "ObjetoMapa_" + (idxMapa + 1) + "_" + i;
-
-                    float esc = Random.Range(cfg.escalaMinMaxObjetos.x, cfg.escalaMinMaxObjetos.y);
-                    inst.transform.localScale *= esc;
-
-                    if (inst.GetComponentInChildren<Collider>() == null)
-                        inst.AddComponent<BoxCollider>();
-
-                    elementosMapaGerado.Add(inst);
-                    continue;
-                }
-            }
-
-            // Fallback caso ainda não tenha colocado modelos 3D nesse mapa
-            GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            obj.name = "PlaceholderMapa_" + (idxMapa + 1) + "_" + i;
-            Vector3 escala = new Vector3(2.8f, Random.Range(1.8f, 3.6f), 2.8f);
-            obj.transform.position = new Vector3(pos.x, alturaRelevo + escala.y * 0.45f, pos.z);
-            obj.transform.localScale = escala;
-            obj.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-            elementosMapaGerado.Add(obj);
+            Vector3 posFinal = new Vector3(pos.x, AlturaSoloAtual(pos), pos.z);
+            GameObject inst = Instantiate(modelo, posFinal, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            inst.name = "ObjetoMapa_" + (idxMapa + 1) + "_" + i;
+            float esc = Random.Range(cfg.escalaMinMaxObjetos.x, cfg.escalaMinMaxObjetos.y);
+            inst.transform.localScale *= esc;
+            elementosMapaGerado.Add(inst);
         }
     }
 
@@ -888,7 +978,11 @@ public class GameManager : MonoBehaviour
             PerfilManager.Instance.recordeOndasSobrevivencia = ondaAtual;
 
         PerfilManager.Instance.AdicionarMoedas(moedasGanhas);
-        FinalizarPartida("SOBREVIVÊNCIA CONCLUÍDA!\nVocê resistiu a todas as " + totalOndasSobrevivencia + " ondas!\nRecompensa: +" + moedasGanhas + " MOEDAS!");
+        FinalizarPartida(
+            "ONDA CONCLUÍDA!\nVocê resistiu a todas as " + totalOndasSobrevivencia + " ondas!",
+            true, moedasGanhas,
+            "Modo Onda — Mapa " + (mapaSobrevivenciaAtual + 1) + "  •  Ondas vencidas: " + ondaAtual + "/" + totalOndasSobrevivencia +
+            "\nRecorde de ondas: " + Mathf.Max(PerfilManager.Instance.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda));
     }
 
     public void VoltarAoLobby()
@@ -897,6 +991,10 @@ public class GameManager : MonoBehaviour
         jogoEmAndamento = false;
         partidaFinalizada = false;
         Time.timeScale = 0f;
+
+        // Chão plano de volta para o fundo do lobby/vitrine.
+        if (chaoPlaneOriginal == null) chaoPlaneOriginal = GameObject.Find("Plane");
+        if (chaoPlaneOriginal != null) chaoPlaneOriginal.SetActive(true);
 
         HUDXbox hud = GetComponent<HUDXbox>();
         if (hud == null) hud = FindFirstObjectByType<HUDXbox>();
@@ -945,11 +1043,19 @@ public class GameManager : MonoBehaviour
                         textoExtraBrinde += "\nNÍVEL DESBLOQUEADO: Modo " + nomesNiveis[dificuldadeAtual + 1] + " agora está liberado!";
                 }
 
-                PerfilManager.Instance.RegistrarVitoriaFaseTorre(dificuldadeAtual, faseCampanhaAtual);
+                PerfilManager.Instance.RegistrarVitoriaFaseLabirinto(dificuldadeAtual, faseCampanhaAtual);
             }
 
             PerfilManager.Instance.AdicionarMoedas(moedasGanhas);
-            FinalizarPartida("VITÓRIA!\nRecompensa: +" + moedasGanhas + " MOEDAS!" + textoExtraBrinde);
+            proximaFaseDisponivel = (modoSelecionado == ModoJogo.CampanhaFases && faseCampanhaAtual < 10);
+
+            string detalhe = modoSelecionado == ModoJogo.CampanhaFases
+                ? "Modo Labirinto — Fase " + faseCampanhaAtual + "/10" +
+                  (proximaFaseDisponivel ? "\nPróxima fase liberada: " + (faseCampanhaAtual + 1) : "\nVocê fechou este nível do Labirinto!")
+                : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
+            detalhe += "\nCasinhas dominadas (total): " + ProgressoOrbit.basesDominadas;
+
+            FinalizarPartida("VITÓRIA!" + textoExtraBrinde, true, moedasGanhas, detalhe);
         }
         else if (donoDaBaseDestruida == BaseController.Dono.Jogador)
         {
@@ -958,18 +1064,35 @@ public class GameManager : MonoBehaviour
                 PerfilManager.Instance.recordeOndasSobrevivencia = ondaAtual;
 
             PerfilManager.Instance.AdicionarMoedas(moedasConsolacao);
-            FinalizarPartida((modoSelecionado == ModoJogo.Sobrevivencia
-                ? "BASE DESTRUÍDA! Você resistiu até a Onda " + ondaAtual + " de " + totalOndasSobrevivencia + "!"
-                : "DERROTA! Sua Base Central caiu.")
-                + "\nVocê recebeu +" + moedasConsolacao + " MOEDAS!");
+
+            string detalhe = modoSelecionado == ModoJogo.Sobrevivencia
+                ? "Modo Onda — Mapa " + (mapaSobrevivenciaAtual + 1) + "  •  Resistiu até a onda " + ondaAtual + "/" + totalOndasSobrevivencia +
+                  "\nRecorde de ondas: " + Mathf.Max(PerfilManager.Instance.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda)
+                : modoSelecionado == ModoJogo.CampanhaFases
+                    ? "Modo Labirinto — Fase " + faseCampanhaAtual + "/10\nDomine as casinhas antes de atacar a base central."
+                    : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
+
+            FinalizarPartida(
+                modoSelecionado == ModoJogo.Sobrevivencia
+                    ? "BASE DESTRUÍDA! Você resistiu até a Onda " + ondaAtual + " de " + totalOndasSobrevivencia + "!"
+                    : "DERROTA! Sua Base Central caiu.",
+                false, moedasConsolacao, detalhe);
         }
     }
 
-    private void FinalizarPartida(string mensagem)
+    private void FinalizarPartida(string mensagem, bool vitoria, int moedasGanhas, string detalhe)
     {
         jogoEmAndamento = false;
         partidaFinalizada = true;
         mensagemFinal = mensagem;
+        vitoriaUltimaPartida = vitoria;
+        moedasGanhasUltimaPartida = moedasGanhas;
+        detalheFimPartida = detalhe;
         Time.timeScale = 0f;
+
+        int modo = modoSelecionado == ModoJogo.CampanhaFases ? 1
+                 : modoSelecionado == ModoJogo.Sobrevivencia ? 2 : 0;
+        ProgressoOrbit.RegistrarFimDePartida(vitoria, modo, moedasGanhas, ondaAtual);
+        SonsOrbit.Tocar(vitoria ? SonsOrbit.Som.Vitoria : SonsOrbit.Som.Derrota, 0.95f);
     }
 }

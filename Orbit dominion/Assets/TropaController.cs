@@ -129,17 +129,12 @@ public class TropaController : MonoBehaviour
 
     private void AjustarAlturaNoRelevo()
     {
-        Terrain terreno = Terrain.activeTerrain;
-        if (terreno == null || !terreno.gameObject.activeInHierarchy)
-            terreno = FindFirstObjectByType<Terrain>();
-
-        if (terreno != null && terreno.gameObject.activeInHierarchy)
-        {
-            float ySolo = terreno.SampleHeight(transform.position) + terreno.transform.position.y;
-            Vector3 p = transform.position;
-            p.y = ySolo + 0.5f;
-            transform.position = p;
-        }
+        // Segue o relevo gerado do mapa (morros/estradas). Sem terreno
+        // gerado, AlturaSolo é 0 e a unidade fica no chão plano de antes.
+        // (Antes lia o Terrain solto da cena, que não era o chão do mapa.)
+        Vector3 p = transform.position;
+        p.y = MapaTerrenoOrbit.AlturaSolo(p) + 0.5f;
+        transform.position = p;
     }
 
     private void MoverPara(Vector3 destino)
@@ -188,7 +183,7 @@ public class TropaController : MonoBehaviour
         if (dono == BaseController.Dono.Inimigo)
         {
             LiderController liderJog = FindFirstObjectByType<LiderController>();
-            if (liderJog != null && !liderJog.estaVoando)
+            if (liderJog != null && !liderJog.estaMorto && !liderJog.estaVoando)
             {
                 float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
                 if (d <= menorDist) melhor = liderJog.transform;
@@ -197,7 +192,7 @@ public class TropaController : MonoBehaviour
         else if (dono == BaseController.Dono.Jogador)
         {
             InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
-            if (liderIni != null && liderIni.gameObject.activeInHierarchy && liderIni.transform.position.y <= 2.5f)
+            if (liderIni != null && !liderIni.estaMorto && liderIni.gameObject.activeInHierarchy && !liderIni.estaVoando)
             {
                 float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
                 if (d <= menorDist) melhor = liderIni.transform;
@@ -248,6 +243,7 @@ public class TropaController : MonoBehaviour
         esfera.transform.localScale = Vector3.one * 0.28f;
 
         Color cor = (dono == BaseController.Dono.Jogador) ? Color.cyan : new Color(1f, 0.35f, 0.2f);
+        SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.12f);
         Projetil p = esfera.AddComponent<Projetil>();
         p.Lancar(dir, dano, dono, cor);
         p.tiroAereo = false;
@@ -259,6 +255,7 @@ public class TropaController : MonoBehaviour
         if (vidaAtual <= 0f)
         {
             OndaVisual.CriarOnda(transform.position, Color.yellow, 2.5f, 0.25f);
+            SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.28f);
             Destroy(gameObject);
         }
     }

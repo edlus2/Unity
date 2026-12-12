@@ -1,0 +1,289 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Progresso, recordes, patente e conquistas do Orbit Dominion.
+// Usa chaves NOVAS ("Orbit_Prog_*"): o save antigo do PerfilManager fica intacto.
+public static class ProgressoOrbit
+{
+    public static int partidas = 0;
+    public static int vitorias = 0;
+    public static int derrotas = 0;
+    public static int vitoriasLivre = 0;
+    public static int fasesLabirintoVencidas = 0;   // total de vitórias de fase (com repetições)
+    public static int melhorOnda = 0;               // recorde do modo Onda
+    public static int basesDominadas = 0;           // casinhas capturadas pelo jogador
+    public static int moedasGanhasTotal = 0;
+    public static int sequenciaVitorias = 0;
+    public static int maiorSequencia = 0;
+    public static int xp = 0;
+
+    // Aviso temporário de conquista desbloqueada (o HUD mostra e some sozinho).
+    public static string toastConquista = "";
+    public static float toastAteQuando = 0f;
+
+    private static bool carregado = false;
+    private static readonly HashSet<string> conquistasDesbloqueadas = new HashSet<string>();
+
+    public class Conquista
+    {
+        public string id;
+        public string nome;
+        public string descricao;
+        public int meta;
+        public int recompensaMoedas;
+        public System.Func<int> progressoAtual;
+
+        public bool Desbloqueada => conquistasDesbloqueadas.Contains(id);
+        public int Progresso => Mathf.Min(progressoAtual != null ? progressoAtual() : 0, meta);
+    }
+
+    private static List<Conquista> listaConquistas;
+
+    public static List<Conquista> Conquistas
+    {
+        get
+        {
+            GarantirCarregado();
+            if (listaConquistas == null) MontarConquistas();
+            return listaConquistas;
+        }
+    }
+
+    private static void MontarConquistas()
+    {
+        listaConquistas = new List<Conquista>
+        {
+            Nova("primeira_vitoria", "Primeira Vitória", "Vença a primeira partida", 1, 50, () => vitorias),
+            Nova("veterano", "Veterano", "Vença 10 partidas", 10, 150, () => vitorias),
+            Nova("imparavel", "Imparável", "Vença 5 partidas seguidas", 5, 200, () => maiorSequencia),
+            Nova("dominador", "Dominador", "Domine 10 casinhas", 10, 100, () => basesDominadas),
+            Nova("senhor_das_bases", "Senhor das Bases", "Domine 50 casinhas", 50, 300, () => basesDominadas),
+            Nova("explorador_labirinto", "Explorador do Labirinto", "Vença 5 fases do Labirinto", 5, 150, () => fasesLabirintoVencidas),
+            Nova("mestre_labirinto", "Mestre do Labirinto", "Vença 20 fases do Labirinto", 20, 400, () => fasesLabirintoVencidas),
+            Nova("sobrevivente", "Sobrevivente", "Chegue à onda 5 no modo Onda", 5, 100, () => melhorOnda),
+            Nova("muralha_viva", "Muralha Viva", "Chegue à onda 10 no modo Onda", 10, 300, () => melhorOnda),
+            Nova("batalha_livre_5", "Dono do Campo", "Vença 5 partidas no modo Livre", 5, 120, () => vitoriasLivre),
+            Nova("magnata", "Magnata", "Ganhe 5000 moedas no total", 5000, 250, () => moedasGanhasTotal),
+            Nova("colecionador", "Colecionador", "Tenha 5 personagens", 5, 200,
+                () => PerfilManager.Instance != null ? PerfilManager.Instance.QuantidadeLideresComprados() : 0),
+        };
+    }
+
+    private static Conquista Nova(string id, string nome, string descricao, int meta, int recompensa, System.Func<int> progresso)
+    {
+        return new Conquista
+        {
+            id = id,
+            nome = nome,
+            descricao = descricao,
+            meta = meta,
+            recompensaMoedas = recompensa,
+            progressoAtual = progresso
+        };
+    }
+
+    public static void GarantirCarregado()
+    {
+        if (carregado) return;
+        carregado = true;
+        partidas = PlayerPrefs.GetInt("Orbit_Prog_Partidas", 0);
+        vitorias = PlayerPrefs.GetInt("Orbit_Prog_Vitorias", 0);
+        derrotas = PlayerPrefs.GetInt("Orbit_Prog_Derrotas", 0);
+        vitoriasLivre = PlayerPrefs.GetInt("Orbit_Prog_VitoriasLivre", 0);
+        fasesLabirintoVencidas = PlayerPrefs.GetInt("Orbit_Prog_FasesLabirinto", 0);
+        melhorOnda = PlayerPrefs.GetInt("Orbit_Prog_MelhorOnda", 0);
+        basesDominadas = PlayerPrefs.GetInt("Orbit_Prog_BasesDominadas", 0);
+        moedasGanhasTotal = PlayerPrefs.GetInt("Orbit_Prog_MoedasGanhas", 0);
+        sequenciaVitorias = PlayerPrefs.GetInt("Orbit_Prog_Sequencia", 0);
+        maiorSequencia = PlayerPrefs.GetInt("Orbit_Prog_MaiorSequencia", 0);
+        xp = PlayerPrefs.GetInt("Orbit_Prog_XP", 0);
+
+        conquistasDesbloqueadas.Clear();
+        if (listaConquistas == null) MontarConquistas();
+        foreach (Conquista c in listaConquistas)
+        {
+            if (PlayerPrefs.GetInt("Orbit_Conquista_" + c.id, 0) == 1)
+                conquistasDesbloqueadas.Add(c.id);
+        }
+    }
+
+    private static void Salvar()
+    {
+        PlayerPrefs.SetInt("Orbit_Prog_Partidas", partidas);
+        PlayerPrefs.SetInt("Orbit_Prog_Vitorias", vitorias);
+        PlayerPrefs.SetInt("Orbit_Prog_Derrotas", derrotas);
+        PlayerPrefs.SetInt("Orbit_Prog_VitoriasLivre", vitoriasLivre);
+        PlayerPrefs.SetInt("Orbit_Prog_FasesLabirinto", fasesLabirintoVencidas);
+        PlayerPrefs.SetInt("Orbit_Prog_MelhorOnda", melhorOnda);
+        PlayerPrefs.SetInt("Orbit_Prog_BasesDominadas", basesDominadas);
+        PlayerPrefs.SetInt("Orbit_Prog_MoedasGanhas", moedasGanhasTotal);
+        PlayerPrefs.SetInt("Orbit_Prog_Sequencia", sequenciaVitorias);
+        PlayerPrefs.SetInt("Orbit_Prog_MaiorSequencia", maiorSequencia);
+        PlayerPrefs.SetInt("Orbit_Prog_XP", xp);
+        PlayerPrefs.Save();
+    }
+
+    // ---- Patente (a partir do XP) ----
+    private static readonly string[] NomesPatentes =
+    {
+        "Recruta", "Soldado", "Cabo", "Sargento", "Tenente", "Capitão",
+        "Major", "Coronel", "General", "Marechal", "Lenda"
+    };
+
+    public static int NivelPatente
+    {
+        get
+        {
+            GarantirCarregado();
+            int nivel = 0;
+            int necessario = 100;
+            int restante = xp;
+            while (nivel < NomesPatentes.Length - 1 && restante >= necessario)
+            {
+                restante -= necessario;
+                nivel++;
+                necessario = 100 * (nivel + 1);
+            }
+            return nivel;
+        }
+    }
+
+    public static string NomePatente => NomesPatentes[NivelPatente];
+
+    public static float ProgressoPatente
+    {
+        get
+        {
+            GarantirCarregado();
+            int nivel = 0;
+            int necessario = 100;
+            int restante = xp;
+            while (nivel < NomesPatentes.Length - 1 && restante >= necessario)
+            {
+                restante -= necessario;
+                nivel++;
+                necessario = 100 * (nivel + 1);
+            }
+            if (nivel >= NomesPatentes.Length - 1) return 1f;
+            return necessario > 0 ? Mathf.Clamp01(restante / (float)necessario) : 1f;
+        }
+    }
+
+    public static int XpParaProximaPatente
+    {
+        get
+        {
+            GarantirCarregado();
+            int nivel = 0;
+            int necessario = 100;
+            int restante = xp;
+            while (nivel < NomesPatentes.Length - 1 && restante >= necessario)
+            {
+                restante -= necessario;
+                nivel++;
+                necessario = 100 * (nivel + 1);
+            }
+            if (nivel >= NomesPatentes.Length - 1) return 0;
+            return necessario - restante;
+        }
+    }
+
+    // ---- Registros de jogo ----
+    public static void RegistrarCapturaCasinha()
+    {
+        GarantirCarregado();
+        basesDominadas++;
+        xp += 10;
+        Salvar();
+        VerificarConquistas();
+    }
+
+    public static void RegistrarOndaAlcancada(int onda)
+    {
+        GarantirCarregado();
+        if (onda > melhorOnda)
+        {
+            melhorOnda = onda;
+            Salvar();
+            VerificarConquistas();
+        }
+    }
+
+    // modo: 0 = Livre, 1 = Labirinto, 2 = Onda. No Onda, "vitoria" = completou as ondas.
+    public static void RegistrarFimDePartida(bool vitoria, int modo, int moedasGanhas, int ondaAlcancada)
+    {
+        GarantirCarregado();
+        partidas++;
+        moedasGanhasTotal += Mathf.Max(0, moedasGanhas);
+
+        if (vitoria)
+        {
+            vitorias++;
+            sequenciaVitorias++;
+            maiorSequencia = Mathf.Max(maiorSequencia, sequenciaVitorias);
+            xp += 100;
+            if (modo == 0) vitoriasLivre++;
+            if (modo == 1) fasesLabirintoVencidas++;
+        }
+        else
+        {
+            derrotas++;
+            sequenciaVitorias = 0;
+            xp += 30;
+        }
+
+        if (modo == 2 && ondaAlcancada > melhorOnda)
+            melhorOnda = ondaAlcancada;
+
+        Salvar();
+        VerificarConquistas();
+    }
+
+    public static int TotalConquistasDesbloqueadas
+    {
+        get
+        {
+            GarantirCarregado();
+            return conquistasDesbloqueadas.Count;
+        }
+    }
+
+    // Conquistas ainda não desbloqueadas, ordenadas pelas mais perto de completar.
+    public static List<Conquista> ConquistasQuaseProntas(int quantidade)
+    {
+        List<Conquista> pendentes = new List<Conquista>();
+        foreach (Conquista c in Conquistas)
+        {
+            if (!c.Desbloqueada) pendentes.Add(c);
+        }
+        pendentes.Sort((a, b) =>
+        {
+            float pa = a.meta > 0 ? a.Progresso / (float)a.meta : 0f;
+            float pb = b.meta > 0 ? b.Progresso / (float)b.meta : 0f;
+            return pb.CompareTo(pa);
+        });
+        if (pendentes.Count > quantidade)
+            pendentes.RemoveRange(quantidade, pendentes.Count - quantidade);
+        return pendentes;
+    }
+
+    private static void VerificarConquistas()
+    {
+        if (listaConquistas == null) MontarConquistas();
+        foreach (Conquista c in listaConquistas)
+        {
+            if (c.Desbloqueada) continue;
+            if (c.Progresso >= c.meta)
+            {
+                conquistasDesbloqueadas.Add(c.id);
+                PlayerPrefs.SetInt("Orbit_Conquista_" + c.id, 1);
+                PlayerPrefs.Save();
+                if (PerfilManager.Instance != null && c.recompensaMoedas > 0)
+                    PerfilManager.Instance.AdicionarMoedas(c.recompensaMoedas);
+                toastConquista = "CONQUISTA: " + c.nome + "  (+" + c.recompensaMoedas + " moedas)";
+                toastAteQuando = Time.unscaledTime + 4.5f;
+                SonsOrbit.Tocar(SonsOrbit.Som.Captura, 0.9f);
+            }
+        }
+    }
+}

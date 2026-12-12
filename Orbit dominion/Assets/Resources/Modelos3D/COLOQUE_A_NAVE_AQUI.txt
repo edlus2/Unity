@@ -1,0 +1,24 @@
+COLOQUE O MODELO NOVO DA NAVE NESTA PASTA
+==========================================
+
+Edlu, o modelo novo da nave (FBX) vai aqui, com este nome exato:
+
+    Assets/Resources/Modelos3D/NaveLider.fbx
+
+Ou seja: renomeie o seu FBX para "NaveLider.fbx" e coloque dentro desta
+pasta (Modelos3D). Depois suba pelo GitHub Desktop (arquivo binário não
+vai pelo envio de texto).
+
+O jogo procura esse arquivo sozinho e usa como visual do líder voando e
+pousado — e também do comandante inimigo, tingido de vermelho. O tamanho
+é ajustado automaticamente (maior dimensão ≈ 2,6 m), então não precisa
+se preocupar com a escala em que você exportou.
+
+Se a nave ficar virada (de costas ou de lado), me avise: é um ajuste de
+rotação de uma linha no código (LiderController.PlugarModeloNave).
+
+Alternativa: arrastar o FBX direto no campo "modeloNaveLider" do
+Lider_Jogador no Inspector — esse campo tem prioridade sobre a pasta.
+
+Enquanto o modelo não estiver aqui, o jogo continua usando o visual
+primitivo de antes, sem erro.

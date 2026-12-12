@@ -95,7 +95,7 @@ public class PerfilManager : MonoBehaviour
         catalogoSkins.Add(new DadosSkin { id = 0, nome = "Padrão Azul Cobalto", preco = 0, corSkin = new Color(0.15f, 0.55f, 1f) });
         catalogoSkins.Add(new DadosSkin { id = 1, nome = "Carmesim Tóxico", preco = 150, corSkin = new Color(0.9f, 0.15f, 0.2f) });
         catalogoSkins.Add(new DadosSkin { id = 2, nome = "Verde Radioativo", preco = 200, corSkin = new Color(0.2f, 0.9f, 0.25f) });
-        catalogoSkins.Add(new DadosSkin { id = 3, nome = "Ouro Imperial (Prêmio Torre)", preco = 350, corSkin = new Color(1f, 0.8f, 0.1f) });
+        catalogoSkins.Add(new DadosSkin { id = 3, nome = "Ouro Imperial (Prêmio Labirinto)", preco = 350, corSkin = new Color(1f, 0.8f, 0.1f) });
         catalogoSkins.Add(new DadosSkin { id = 4, nome = "Sombra Neon", preco = 450, corSkin = new Color(0.65f, 0.15f, 0.95f) });
         catalogoSkins.Add(new DadosSkin { id = 5, nome = "Titânio Branco", preco = 600, corSkin = new Color(0.92f, 0.95f, 1f) });
 
@@ -187,6 +187,25 @@ public class PerfilManager : MonoBehaviour
     }
 
     public void AdicionarMoedas(int qtd) { moedas += qtd; SalvarPerfil(); }
+
+    // ---- Labirinto (nome novo do modo de fases; os métodos "Torre" acima
+    // continuam existindo para não quebrar nada — o save é o mesmo) ----
+    public bool NivelLabirintoEstaLiberado(int nivelIndex) => NivelTorreEstaLiberado(nivelIndex);
+    public void RegistrarVitoriaFaseLabirinto(int nivelIndex, int faseVencida)
+        => RegistrarVitoriaFaseTorre(nivelIndex, faseVencida);
+
+    // Quantidade de fases já liberadas somando os 3 níveis do Labirinto.
+    public int TotalFasesLabirintoLiberadas()
+    {
+        int total = 0;
+        for (int n = 0; n < 3; n++)
+            total += Mathf.Clamp(faseCampanhaDesbloqueada[n], 1, 10);
+        return total;
+    }
+
+    public int QuantidadeLideresComprados() => lideresComprados.Count;
+    public int QuantidadeSkinsCompradas() => skinsCompradas.Count;
+    public int QuantidadeTropasCompradas() => tropasCompradas.Count;
     public void DesbloquearSkinGratis(int id) { if (!skinsCompradas.Contains(id)) { skinsCompradas.Add(id); SalvarPerfil(); } }
     public void DesbloquearTropaGratis(int id) { if (!tropasCompradas.Contains(id)) { tropasCompradas.Add(id); SalvarPerfil(); } }
 

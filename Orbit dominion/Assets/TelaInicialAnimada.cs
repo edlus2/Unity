@@ -42,6 +42,8 @@ public class TelaInicialAnimada : MonoBehaviour
     void Awake()
     {
         telaInicialAberta = true;
+        OpcoesOrbit.GarantirCarregado();
+        SonsOrbit.IniciarMusica();
     }
 
     void Start()
@@ -290,6 +292,12 @@ public class TelaInicialAnimada : MonoBehaviour
 
     private void TocarSomConfirmacao()
     {
+        // Sem clipe próprio ligado, usa o som sintetizado do jogo.
+        if (somCliqueIniciar == null)
+        {
+            SonsOrbit.Tocar(SonsOrbit.Som.Confirmar, 0.9f);
+            return;
+        }
         if (audioSource == null) return;
 
         if (somCliqueIniciar != null)

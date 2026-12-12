@@ -13,6 +13,18 @@ public class InimigoIA : MonoBehaviour
     public float cadenciaTiro = 0.45f;
     public bool estaVoando = true;
 
+    [Header("Modelo da nave (opcional)")]
+    [Tooltip("Se ficar vazio, usa o mesmo modelo do jogador " +
+             "(Assets/Resources/Modelos3D/NaveLider.fbx), tingido de vermelho.")]
+    public GameObject modeloNaveInimigo;
+    private GameObject visualModeloNave;
+
+    [Header("Renascimento")]
+    public float tempoRenascimento = 5f;
+    public bool estaMorto = false;
+    public float tempoRestanteRenascimento = 0f;
+    private float timerInvulneravel = 0f;
+
     private float cronometroTiro = 0f;
     private float cronometroCompra = 0f;
     private BaseController baseObjetivoAtual = null;
@@ -21,7 +33,25 @@ public class InimigoIA : MonoBehaviour
     void Start()
     {
         vidaAtual = vidaMaxima;
+        visualModeloNave = LiderController.PlugarModeloNave(
+            transform, modeloNaveInimigo, new Color(0.95f, 0.22f, 0.18f), true);
+        if (visualModeloNave != null)
+        {
+            MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
+            if (mrRaiz != null) mrRaiz.enabled = false;
+        }
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
+    }
+
+    private void DefinirVisivel(bool visivel)
+    {
+        foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            r.enabled = visivel;
+        if (visivel && visualModeloNave != null)
+        {
+            MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
+            if (mrRaiz != null) mrRaiz.enabled = false;
+        }
     }
 
     public void AplicarFaccao(GameManager.Faccao faccao, Material mat)
@@ -35,6 +65,17 @@ public class InimigoIA : MonoBehaviour
     void Update()
     {
         if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo()) return;
+
+        if (timerInvulneravel > 0f) timerInvulneravel -= Time.deltaTime;
+
+        // Morto: some por 5 segundos (respiro para o jogador) e volta na base dele.
+        if (estaMorto)
+        {
+            tempoRestanteRenascimento -= Time.deltaTime;
+            if (tempoRestanteRenascimento <= 0f)
+                RenascerNaBase();
+            return;
+        }
 
         cronometroTiro += Time.deltaTime;
         cronometroCompra += Time.deltaTime;
@@ -163,7 +204,7 @@ public class InimigoIA : MonoBehaviour
             ? Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z))
             : 999f;
 
-        if (liderJog != null && liderJog.estaVoando && distLiderJog <= 13f)
+        if (liderJog != null && !liderJog.estaMorto && liderJog.estaVoando && distLiderJog <= 13f)
         {
             estaVoando = true;
             Vector3 dirJog = (liderJog.transform.position - transform.position);
@@ -227,11 +268,16 @@ public class InimigoIA : MonoBehaviour
 
     private void AjustarAltitude()
     {
-        float alvoY = estaVoando ? alturaVoo : alturaChao;
+        float alturaSolo = MapaTerrenoOrbit.AlturaSolo(transform.position);
+        float alvoY = alturaSolo + (estaVoando ? alturaVoo : alturaChao);
         Vector3 pos = transform.position;
         pos.y = Mathf.Lerp(pos.y, alvoY, Time.deltaTime * 10f);
-        pos.x = Mathf.Clamp(pos.x, -29f, 29f);
-        pos.z = Mathf.Clamp(pos.z, -19f, 19f);
+
+        Vector2 tamanho = GameManager.Instance != null
+            ? GameManager.Instance.TamanhoMapaAtual()
+            : new Vector2(180f, 126f);
+        pos.x = Mathf.Clamp(pos.x, -tamanho.x * 0.5f + 2f, tamanho.x * 0.5f - 2f);
+        pos.z = Mathf.Clamp(pos.z, -tamanho.y * 0.5f + 2f, tamanho.y * 0.5f - 2f);
         transform.position = pos;
     }
 
@@ -270,7 +316,8 @@ public class InimigoIA : MonoBehaviour
     private void Disparar(Vector3 dirPlana, bool aereo)
     {
         if (dirPlana.sqrMagnitude < 0.01f) dirPlana = transform.forward;
-        float alturaTiro = aereo ? alturaVoo : 0.8f;
+        float alturaTiro = transform.position.y;
+        SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.16f);
         Vector3 origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
 
         GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -285,14 +332,38 @@ public class InimigoIA : MonoBehaviour
 
     public void ReceberDano(float quantia)
     {
+        if (estaMorto || timerInvulneravel > 0f) return;
+
         vidaAtual -= quantia;
         if (vidaAtual <= 0f)
         {
-            vidaAtual = vidaMaxima;
+            vidaAtual = 0f;
+            estaMorto = true;
+            tempoRestanteRenascimento = tempoRenascimento;
             recuandoParaCurar = false;
-            estaVoando = true;
-            transform.position = new Vector3(22f, alturaVoo, 0f);
+            SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 0.8f);
             OndaVisual.CriarOnda(transform.position, Color.red, 8f, 0.5f);
+            DefinirVisivel(false);
         }
+    }
+
+    private void RenascerNaBase()
+    {
+        estaMorto = false;
+        vidaAtual = vidaMaxima;
+        estaVoando = true;
+        timerInvulneravel = 2f;
+
+        BaseController minhaBase = ObterMinhaBaseCentral();
+        Vector3 posicaoBase = minhaBase != null
+            ? minhaBase.transform.position
+            : new Vector3((GameManager.Instance != null ? GameManager.Instance.tamanhoMundoMapa.x : 120f) * 0.36f, 0f, 0f);
+        transform.position = new Vector3(
+            posicaoBase.x - 3.5f,
+            MapaTerrenoOrbit.AlturaSolo(posicaoBase) + alturaVoo,
+            posicaoBase.z);
+        transform.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+        DefinirVisivel(true);
+        OndaVisual.CriarOnda(transform.position, new Color(1f, 0.3f, 0.25f), 7f, 0.5f);
     }
 }

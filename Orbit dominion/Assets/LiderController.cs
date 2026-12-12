@@ -15,7 +15,23 @@ public class LiderController : MonoBehaviour
     [Header("Visual Exclusivo de Nave por Personagem")]
     public GameObject modeloNaveZumbi;       // Arraste o filho Zumbi_Nave aqui no Inspector
     public GameObject modeloCorpoTerrestre; // Opcional: arraste o visual de chão aqui se separar em filho
+    [Tooltip("Modelo 3D da nave do líder (FBX). Se ficar vazio, o jogo procura " +
+             "Assets/Resources/Modelos3D/NaveLider.fbx automaticamente.")]
+    public GameObject modeloNaveLider;
+    private GameObject visualModeloNave;
     private int liderAtualId = 0;
+    private string faccaoAtual = "";
+
+    [Header("Renascimento")]
+    [Tooltip("Segundos de contagem para reviver ao morrer (igual ao Godot).")]
+    public float tempoRenascimento = 5f;
+    public bool estaMorto = false;
+    public float tempoRestanteRenascimento = 0f;
+    private float timerInvulneravel = 0f;
+    private int ultimoSegundoContagem = -1;
+    private Vector3 direcaoMovimentoAtual = Vector3.zero;
+
+    public int SegundosParaRenascer => estaMorto ? Mathf.CeilToInt(Mathf.Max(0f, tempoRestanteRenascimento)) : 0;
 
     [Header("Combate e Vida")]
     public float vidaMaxima = 280f;
@@ -51,8 +67,62 @@ public class LiderController : MonoBehaviour
         vidaAtual = vidaMaxima;
         transform.position = new Vector3(transform.position.x, estaVoando ? alturaVoo : alturaChao, transform.position.z);
         direcaoMiraAtual = Vector3.right;
+        visualModeloNave = PlugarModeloNave(transform, modeloNaveLider, Color.white, false);
         AtualizarVisibilidadeVisualNave();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
+    }
+
+    // Liga o modelo 3D da nave como filho do líder (voando e pousado).
+    // Prioridade: campo do Inspector > Assets/Resources/Modelos3D/NaveLider.fbx.
+    // Sem modelo nenhum, devolve null e o visual primitivo continua valendo.
+    public static GameObject PlugarModeloNave(Transform pai, GameObject modeloDoInspector, Color corTint, bool aplicarTint)
+    {
+        GameObject prefab = modeloDoInspector;
+        if (prefab == null)
+            prefab = Resources.Load<GameObject>("Modelos3D/NaveLider");
+        if (prefab == null) return null;
+
+        GameObject instancia = Instantiate(prefab, pai);
+        instancia.name = "Modelo_Nave_Lider";
+        instancia.transform.localPosition = Vector3.zero;
+        instancia.transform.localRotation = Quaternion.identity;
+        instancia.transform.localScale = Vector3.one;
+
+        foreach (Collider col in instancia.GetComponentsInChildren<Collider>(true))
+            Destroy(col);
+
+        // Ajusta o tamanho para caber no jogo (maior dimensão ≈ 2,6 m), seja
+        // qual for a escala em que o modelo foi exportado.
+        Renderer[] renderizadores = instancia.GetComponentsInChildren<Renderer>(true);
+        if (renderizadores.Length > 0)
+        {
+            Bounds limites = renderizadores[0].bounds;
+            foreach (Renderer r in renderizadores) limites.Encapsulate(r.bounds);
+            float maiorDimensao = Mathf.Max(limites.size.x, limites.size.y, limites.size.z);
+            if (maiorDimensao > 0.01f)
+            {
+                float escala = 2.6f / maiorDimensao;
+                instancia.transform.localScale = Vector3.one * escala;
+                Vector3 centroLocal = pai.InverseTransformPoint(limites.center);
+                instancia.transform.localPosition = new Vector3(
+                    -centroLocal.x * escala, -centroLocal.y * escala, -centroLocal.z * escala);
+            }
+        }
+
+        if (aplicarTint)
+        {
+            foreach (Renderer r in renderizadores)
+            {
+                foreach (Material mat in r.materials)
+                {
+                    if (mat.HasProperty("_BaseColor"))
+                        mat.SetColor("_BaseColor", Color.Lerp(mat.GetColor("_BaseColor"), corTint, 0.55f));
+                    else if (mat.HasProperty("_Color"))
+                        mat.SetColor("_Color", Color.Lerp(mat.GetColor("_Color"), corTint, 0.55f));
+                }
+            }
+        }
+        return instancia;
     }
 
     public void AplicarDadosDoPerfil(DadosLider dadosLider, DadosSkin dadosSkin, Material matJogador)
@@ -60,6 +130,7 @@ public class LiderController : MonoBehaviour
         if (dadosLider != null)
         {
             liderAtualId = dadosLider.id;
+            faccaoAtual = dadosLider.faccaoTag;
             velocidadeVoo = dadosLider.velocidadeVoo;
             velocidadeChao = dadosLider.velocidadeVoo * 0.62f;
             vidaMaxima = dadosLider.vidaMaxima;
@@ -82,22 +153,28 @@ public class LiderController : MonoBehaviour
 
     private void AtualizarVisibilidadeVisualNave()
     {
-        bool ehZumbi = (liderAtualId == 1); // ID 1 = Zumbi Roxo no PerfilManager
-        bool mostrarNaveZumbi = ehZumbi && estaVoando;
+        // Catálogo: id 2 = Mutante Alado Zumbi (o id 1 é a Nave Batedora ET).
+        bool ehZumbi = (liderAtualId == 2) || faccaoAtual == "Zumbi";
+        bool mostrarNaveZumbi = ehZumbi && estaVoando && visualModeloNave == null && !estaMorto;
+        bool mostrarModelo = visualModeloNave != null && !estaMorto;
+
+        if (visualModeloNave != null && visualModeloNave.activeSelf != mostrarModelo)
+            visualModeloNave.SetActive(mostrarModelo);
 
         if (modeloNaveZumbi != null && modeloNaveZumbi.activeSelf != mostrarNaveZumbi)
             modeloNaveZumbi.SetActive(mostrarNaveZumbi);
 
         if (modeloCorpoTerrestre != null)
         {
-            if (modeloCorpoTerrestre.activeSelf == mostrarNaveZumbi)
-                modeloCorpoTerrestre.SetActive(!mostrarNaveZumbi);
+            bool mostrarCorpo = !mostrarNaveZumbi && !mostrarModelo && !estaMorto;
+            if (modeloCorpoTerrestre.activeSelf != mostrarCorpo)
+                modeloCorpoTerrestre.SetActive(mostrarCorpo);
         }
         else
         {
             MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
             if (mrRaiz != null)
-                mrRaiz.enabled = !mostrarNaveZumbi;
+                mrRaiz.enabled = !mostrarNaveZumbi && !mostrarModelo && !estaMorto;
         }
     }
 
@@ -106,6 +183,23 @@ public class LiderController : MonoBehaviour
         AtualizarVisibilidadeVisualNave();
 
         if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo()) return;
+
+        if (timerInvulneravel > 0f) timerInvulneravel -= Time.deltaTime;
+
+        // Morto: contagem visível de 5 segundos e renasce na base central.
+        if (estaMorto)
+        {
+            tempoRestanteRenascimento -= Time.deltaTime;
+            int segundoAtual = Mathf.CeilToInt(Mathf.Max(0f, tempoRestanteRenascimento));
+            if (segundoAtual != ultimoSegundoContagem && segundoAtual > 0)
+            {
+                ultimoSegundoContagem = segundoAtual;
+                SonsOrbit.Tocar(SonsOrbit.Som.Contagem, 0.8f);
+            }
+            if (tempoRestanteRenascimento <= 0f)
+                RenascerNaBase();
+            return;
+        }
 
         tropasCarregadas.RemoveAll(t => t == null);
 
@@ -128,6 +222,7 @@ public class LiderController : MonoBehaviour
             {
                 estaVoando = !estaVoando;
                 AtualizarVisibilidadeVisualNave();
+                SonsOrbit.Tocar(SonsOrbit.Som.Poder, 0.35f);
                 OndaVisual.CriarOnda(transform.position, Color.cyan, 3.5f, 0.3f);
             }
         }
@@ -159,8 +254,11 @@ public class LiderController : MonoBehaviour
 
         if (timerTurbo > 0f) velAtual *= 1.45f;
 
+        direcaoMovimentoAtual = direcaoMov;
         Vector3 novaPos = transform.position + direcaoMov * velAtual * Time.deltaTime;
-        float alvoY = estaVoando ? alturaVoo : alturaChao;
+        // Altura em relação ao relevo do mapa (morros), não ao zero do mundo.
+        float alturaSolo = MapaTerrenoOrbit.AlturaSolo(transform.position);
+        float alvoY = alturaSolo + (estaVoando ? alturaVoo : alturaChao);
         novaPos.y = Mathf.Lerp(transform.position.y, alvoY, Time.deltaTime * 10f);
 
         // Limites sincronizados com o tamanho do mapa configurado no GameManager
@@ -241,7 +339,17 @@ public class LiderController : MonoBehaviour
 
         if (direcaoMiraAtual.sqrMagnitude > 0.01f)
         {
-            transform.rotation = Quaternion.LookRotation(direcaoMiraAtual, Vector3.up);
+            // Nave aponta para a mira, inclinando nas curvas (voando) e
+            // mergulhando/empinando conforme acelera para frente/trás.
+            Quaternion rotacaoAlvo = Quaternion.LookRotation(direcaoMiraAtual, Vector3.up);
+            if (estaVoando)
+            {
+                float lateral = Vector3.Dot(direcaoMovimentoAtual, transform.right);
+                float frente = Vector3.Dot(direcaoMovimentoAtual, direcaoMiraAtual);
+                rotacaoAlvo *= Quaternion.Euler(frente * 9f, 0f, -lateral * 20f);
+            }
+            float fator = 1f - Mathf.Exp(-11f * Time.deltaTime);
+            transform.rotation = Quaternion.Slerp(transform.rotation, rotacaoAlvo, fator);
         }
 
         bool querAtirar = atirandoComStickDireito || clicandoMouse || apertandoTeclaTiro;
@@ -272,8 +380,9 @@ public class LiderController : MonoBehaviour
         Vector3 dirPlana = new Vector3(dir.x, 0f, dir.z).normalized;
         if (dirPlana.sqrMagnitude < 0.01f) dirPlana = direcaoMiraAtual;
 
-        float alturaTiro = estaVoando ? alturaVoo : 0.8f;
+        float alturaTiro = transform.position.y;
         Vector3 origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
+        SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.30f);
 
         if (prefabProjetil != null)
         {
@@ -310,6 +419,7 @@ public class LiderController : MonoBehaviour
         Vector3 dirEsq = Quaternion.Euler(0f, -18f, 0f) * dirCentral;
         Vector3 dirDir = Quaternion.Euler(0f, 18f, 0f) * dirCentral;
 
+        SonsOrbit.Tocar(SonsOrbit.Som.TiroPesado, 0.6f);
         DispararProjetil(dirCentral, danoTiro * 1.3f);
         DispararProjetil(dirEsq, danoTiro * 1.2f);
         DispararProjetil(dirDir, danoTiro * 1.2f);
@@ -319,6 +429,7 @@ public class LiderController : MonoBehaviour
 
     private void UsarPoder2Especial()
     {
+        SonsOrbit.Tocar(SonsOrbit.Som.Poder, 0.8f);
         if (tipoPoder2 == 0)
         {
             timerTurbo = 5f;
@@ -501,7 +612,8 @@ public class LiderController : MonoBehaviour
             if (t == null) continue;
 
             t.transform.SetParent(null);
-            Vector3 posPouso = new Vector3(transform.position.x, 0.5f, transform.position.z) + offsetsPouso[i % offsetsPouso.Length];
+            Vector3 posPouso = new Vector3(transform.position.x, 0f, transform.position.z) + offsetsPouso[i % offsetsPouso.Length];
+            posPouso.y = MapaTerrenoOrbit.AlturaSolo(posPouso) + 0.5f;
             t.transform.position = posPouso;
             t.sendoCarregada = false;
 
@@ -509,7 +621,7 @@ public class LiderController : MonoBehaviour
                 t.ordemAtual = TropaController.OrdemTropa.Defender;
         }
 
-        OndaVisual.CriarOnda(new Vector3(transform.position.x, 0.4f, transform.position.z), Color.green, 4.5f, 0.35f);
+        OndaVisual.CriarOnda(new Vector3(transform.position.x, MapaTerrenoOrbit.AlturaSolo(transform.position) + 0.4f, transform.position.z), Color.green, 4.5f, 0.35f);
         tropasCarregadas.Clear();
     }
 
@@ -556,22 +668,50 @@ public class LiderController : MonoBehaviour
 
     public void ReceberDano(float quantia)
     {
+        if (estaMorto || timerInvulneravel > 0f) return;
+
         vidaAtual -= quantia;
+        SonsOrbit.Tocar(SonsOrbit.Som.Dano, 0.45f);
         if (vidaAtual <= 0f)
-        {
-            if (tropasCarregadas.Count > 0)
-                DesembarcarTodasAsTropas();
+            Morrer();
+    }
 
-            vidaAtual = vidaMaxima;
-            estaVoando = true;
-            AtualizarVisibilidadeVisualNave();
+    private void Morrer()
+    {
+        if (tropasCarregadas.Count > 0)
+            DesembarcarTodasAsTropas();
 
-            float distBaseSpawn = (GameManager.Instance != null) ? (GameManager.Instance.tamanhoMundoMapa.x * 0.5f) * 0.72f : 43f;
-            transform.position = (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia)
-                ? new Vector3(0f, alturaVoo, 0f)
-                : new Vector3(-distBaseSpawn, alturaVoo, 0f);
-            OndaVisual.CriarOnda(transform.position, Color.red, 8f, 0.5f);
-        }
+        vidaAtual = 0f;
+        estaMorto = true;
+        tempoRestanteRenascimento = tempoRenascimento;
+        ultimoSegundoContagem = Mathf.CeilToInt(tempoRenascimento);
+        SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 0.9f);
+        CameraIsometrica.Tremer(0.45f);
+        OndaVisual.CriarOnda(transform.position, Color.red, 8f, 0.5f);
+        AtualizarVisibilidadeVisualNave();
+    }
+
+    private void RenascerNaBase()
+    {
+        estaMorto = false;
+        vidaAtual = vidaMaxima;
+        estaVoando = true;
+        timerInvulneravel = 2f;
+
+        BaseController baseCentral = ObterBaseCentralJogador();
+        Vector3 posicaoBase = baseCentral != null
+            ? baseCentral.transform.position
+            : new Vector3(-((GameManager.Instance != null ? GameManager.Instance.tamanhoMundoMapa.x : 120f) * 0.36f), 0f, 0f);
+        transform.position = new Vector3(
+            posicaoBase.x + 3.5f,
+            MapaTerrenoOrbit.AlturaSolo(posicaoBase) + alturaVoo,
+            posicaoBase.z);
+        direcaoMiraAtual = Vector3.right;
+        transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+
+        AtualizarVisibilidadeVisualNave();
+        SonsOrbit.Tocar(SonsOrbit.Som.Renascer, 0.85f);
+        OndaVisual.CriarOnda(transform.position, Color.green, 7f, 0.5f);
     }
 
     public string ObterNomeTropaAtual()

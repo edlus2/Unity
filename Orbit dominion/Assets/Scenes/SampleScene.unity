@@ -633,7 +633,7 @@ MonoBehaviour:
   - 
   - 
   - 
-  tamanhoMundoMapa: {x: 50, y: 50}
+  tamanhoMundoMapa: {x: 180, y: 126}
   configuracoesDos5Mapas:
   - nomeMapa: "Mapa 1: Plan\xEDcie"
     tamanhoMapa: {x: 180, y: 126}
@@ -646,12 +646,17 @@ MonoBehaviour:
     quantidadeObjetos: 35
     escalaMinMaxObjetos: {x: 0.9, y: 1.4}
     grupoCenarioManualNaCena: {fileID: 0}
+    usarTerrenoGerado: 1
+    alturaMorros: 4.5
+    sementeMapa: 0
+    quantidadeDecoracoes: 90
+    larguraEstrada: 5
     corLuzDirecional: {r: 1, g: 1, b: 1, a: 1}
     intensidadeLuz: 1.1
     ativarNeblina: 0
     corNeblina: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   - nomeMapa: 'Mapa 2: Deserto'
-    tamanhoMapa: {x: 22, y: 16}
+    tamanhoMapa: {x: 180, y: 126}
     terrainExclusivo: {fileID: 0}
     materialChao: {fileID: 2100000, guid: 2bd10c36221d6dc4cbdd0d8fd2a510ce, type: 2}
     repeticaoTexturaChao: {x: 18, y: 12}
@@ -661,12 +666,17 @@ MonoBehaviour:
     quantidadeObjetos: 35
     escalaMinMaxObjetos: {x: 0.9, y: 1.4}
     grupoCenarioManualNaCena: {fileID: 0}
+    usarTerrenoGerado: 1
+    alturaMorros: 6
+    sementeMapa: 0
+    quantidadeDecoracoes: 90
+    larguraEstrada: 5
     corLuzDirecional: {r: 1, g: 1, b: 1, a: 1}
     intensidadeLuz: 1.1
     ativarNeblina: 0
     corNeblina: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   - nomeMapa: 'Mapa 3: Base lunar'
-    tamanhoMapa: {x: 22, y: 16}
+    tamanhoMapa: {x: 180, y: 126}
     terrainExclusivo: {fileID: 0}
     materialChao: {fileID: 2100000, guid: 45c5915ad29ef3b41b1f1258512f5a4c, type: 2}
     repeticaoTexturaChao: {x: 18, y: 12}
@@ -676,12 +686,17 @@ MonoBehaviour:
     quantidadeObjetos: 35
     escalaMinMaxObjetos: {x: 0.9, y: 1.4}
     grupoCenarioManualNaCena: {fileID: 0}
+    usarTerrenoGerado: 1
+    alturaMorros: 3.5
+    sementeMapa: 0
+    quantidadeDecoracoes: 90
+    larguraEstrada: 5
     corLuzDirecional: {r: 1, g: 1, b: 1, a: 1}
     intensidadeLuz: 1.1
     ativarNeblina: 0
     corNeblina: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   - nomeMapa: "Mapa 4: P\xE2ntano"
-    tamanhoMapa: {x: 22, y: 16}
+    tamanhoMapa: {x: 180, y: 126}
     terrainExclusivo: {fileID: 0}
     materialChao: {fileID: 2100000, guid: 716b226f21d94d0438680bf4964fc5c0, type: 2}
     repeticaoTexturaChao: {x: 18, y: 12}
@@ -691,12 +706,17 @@ MonoBehaviour:
     quantidadeObjetos: 35
     escalaMinMaxObjetos: {x: 0.9, y: 1.4}
     grupoCenarioManualNaCena: {fileID: 0}
+    usarTerrenoGerado: 1
+    alturaMorros: 2.5
+    sementeMapa: 0
+    quantidadeDecoracoes: 90
+    larguraEstrada: 5
     corLuzDirecional: {r: 1, g: 1, b: 1, a: 1}
     intensidadeLuz: 1.1
     ativarNeblina: 0
     corNeblina: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   - nomeMapa: 'Mapa 5: Cratera'
-    tamanhoMapa: {x: 22, y: 16}
+    tamanhoMapa: {x: 180, y: 126}
     terrainExclusivo: {fileID: 0}
     materialChao: {fileID: 2100000, guid: c1be78ef8336cf643ab522ba73308fb6, type: 2}
     repeticaoTexturaChao: {x: 18, y: 12}
@@ -706,6 +726,11 @@ MonoBehaviour:
     quantidadeObjetos: 35
     escalaMinMaxObjetos: {x: 0.9, y: 1.4}
     grupoCenarioManualNaCena: {fileID: 0}
+    usarTerrenoGerado: 1
+    alturaMorros: 7
+    sementeMapa: 0
+    quantidadeDecoracoes: 90
+    larguraEstrada: 5
     corLuzDirecional: {r: 1, g: 1, b: 1, a: 1}
     intensidadeLuz: 1.1
     ativarNeblina: 0

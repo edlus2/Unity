@@ -1,10 +1,40 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
+// Câmera isométrica do Orbit Dominion: segue o líder com suavidade,
+// zoom no scroll do mouse (ou LT/RT do controle), limites do mapa
+// e tremida de impacto (respeita a opção "reduzir tremida").
 public class CameraIsometrica : MonoBehaviour
 {
     public Transform alvo;
     public Vector3 deslocamento = new Vector3(0f, 18f, -15f);
     public float suavidade = 6f;
+
+    [Header("Zoom")]
+    [Tooltip("1 = zoom normal. Menor aproxima, maior afasta.")]
+    public float zoomMinimo = 0.62f;
+    public float zoomMaximo = 1.55f;
+    public float zoomAtual = 1f;
+
+    private Vector3 velocidadeSuave;
+    private float tremidaRestante = 0f;
+    private float tremidaForca = 0f;
+
+    // Chame em explosões/dano grande: CameraIsometrica.Tremer(0.35f).
+    private static CameraIsometrica instancia;
+
+    public static void Tremer(float forca)
+    {
+        if (instancia == null) return;
+        instancia.tremidaForca = Mathf.Max(instancia.tremidaForca, forca * OpcoesOrbit.FatorTremida);
+        instancia.tremidaRestante = 0.35f;
+    }
+
+    void Awake()
+    {
+        instancia = this;
+        OpcoesOrbit.GarantirCarregado();
+    }
 
     void LateUpdate()
     {
@@ -24,9 +54,56 @@ public class CameraIsometrica : MonoBehaviour
             }
         }
 
-        // Visão normal de combate
-        Vector3 posicaoDesejada = alvo.position + deslocamento;
-        transform.position = Vector3.Lerp(transform.position, posicaoDesejada, suavidade * Time.deltaTime);
+        AtualizarZoom();
+
+        // Visão normal de combate, com suavidade de verdade (sem solavanco).
+        Vector3 posicaoDesejada = alvo.position + deslocamento * zoomAtual;
+
+        // Limites do mapa: a câmera não sai da área jogável.
+        if (GameManager.Instance != null)
+        {
+            Vector2 tamanho = GameManager.Instance.TamanhoMapaAtual();
+            posicaoDesejada.x = Mathf.Clamp(posicaoDesejada.x, -tamanho.x * 0.5f - 6f, tamanho.x * 0.5f + 6f);
+            posicaoDesejada.z = Mathf.Clamp(posicaoDesejada.z, -tamanho.y * 0.5f - 18f, tamanho.y * 0.5f + 6f);
+        }
+
+        float tempo = Mathf.Max(Time.deltaTime, 0.0001f);
+        transform.position = Vector3.SmoothDamp(
+            transform.position, posicaoDesejada, ref velocidadeSuave, 1f / Mathf.Max(1f, suavidade), Mathf.Infinity, tempo);
+
+        // Tremida de impacto (decai sozinha)
+        if (tremidaRestante > 0f && tremidaForca > 0.001f)
+        {
+            tremidaRestante -= Time.unscaledDeltaTime;
+            Vector3 desloca = Random.insideUnitSphere * tremidaForca;
+            desloca.y *= 0.4f;
+            transform.position += desloca;
+            if (tremidaRestante <= 0f) tremidaForca = 0f;
+        }
+
         transform.rotation = Quaternion.Euler(50f, 0f, 0f);
+    }
+
+    private void AtualizarZoom()
+    {
+        float ajuste = 0f;
+
+        if (Mouse.current != null)
+        {
+            float scroll = Mouse.current.scroll.ReadValue().y;
+            if (Mathf.Abs(scroll) > 0.01f)
+                ajuste -= Mathf.Sign(scroll) * 0.09f;
+        }
+
+        if (Gamepad.current != null)
+        {
+            // LT aproxima, RT afasta
+            float lt = Gamepad.current.leftTrigger.ReadValue();
+            float rt = Gamepad.current.rightTrigger.ReadValue();
+            ajuste += (rt - lt) * Time.unscaledDeltaTime * 0.9f;
+        }
+
+        if (Mathf.Abs(ajuste) > 0.0001f)
+            zoomAtual = Mathf.Clamp(zoomAtual + ajuste, zoomMinimo, zoomMaximo);
     }
 }
