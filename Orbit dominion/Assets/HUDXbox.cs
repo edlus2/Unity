@@ -2999,28 +2999,18 @@ public class HUDXbox : MonoBehaviour
         string texto =
             "OBJETIVO: domine tudo! Vá dominando as casinhas (postos) e destrua a base central " +
             "do outro lado antes que ele destrua a sua. Para dominar uma casinha, destrua ela " +
-            "até a vida zerar — ela muda de dono e passa a render energia e soldados para você.
-
-" +
+            "até a vida zerar — ela muda de dono e passa a render energia e soldados para você.\n\n" +
             "MODOS:  LIVRE (5 mapas, escolha a dificuldade)  •  LABIRINTO (fases que liberam a " +
             "próxima, mini-chefe na 5 e chefe final na 10)  •  ONDA (defenda sua base das ondas " +
-            "e bata seu recorde).
-
-" +
+            "e bata seu recorde).\n\n" +
             "VOAR E POUSAR [ESPAÇO / A]: voando você atira em naves e carrega até 5 soldados " +
             "[F / RB]; pousado você atira no chão e nas casinhas. Tiro de voo não acerta o chão, " +
-            "e tiro do chão não acerta nave voando.
-
-" +
+            "e tiro do chão não acerta nave voando.\n\n" +
             "SOLDADOS: compre nos cards de baixo (teclas 4–8 ou clique), embarque na sua base " +
             "central e solte no campo. Ordens: [1] Avançar, [2] Seguir, [3] Defender; [Q / LB] " +
-            "seleciona os soldados perto de você.
-
-" +
+            "seleciona os soldados perto de você.\n\n" +
             "PODERES: [R / B] tiro triplo e [T / Y] poder especial do personagem. Evolua uma " +
-            "casinha sua com [E] perto dela. Cure-se voando sobre sua base central.
-
-" +
+            "casinha sua com [E] perto dela. Cure-se voando sobre sua base central.\n\n" +
             "Se você morrer, renasce na sua base após a contagem de 5 segundos — o comandante " +
             "inimigo também. Fique de olho no alerta de base sob ataque e no radar (canto " +
             "superior direito): a seta vermelha na borda aponta para a base em perigo.";
