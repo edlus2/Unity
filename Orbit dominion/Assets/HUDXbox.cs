@@ -115,7 +115,7 @@ public class HUDXbox : MonoBehaviour
     private const int QtdBrilhosLobby = 24;
 
     // Controle de foco para Controle Xbox / Teclado em todas as telas
-    private int indiceBotaoLobby = 0;       // 0 = PLAY, 1 = BAG, 2 = SHOP
+    private int indiceBotaoLobby = 0;       // 0 = JOGAR, 1 = BOLSA, 2 = LOJA, 3..6 demais
     private int focoEscolherModo = 0;       // 0..2 = Modos, 3 = Abrir Bolsa
     private int focoBatalhaLivre = 0;       // 0..4 = Mapas, 5..7 = Dif, 8 = Líder, 9 = Skin, 10..14 = Slots, 15 = Iniciar
     private int focoGavetaTropa = 0;        // Índice dentro da gaveta aberta
@@ -659,27 +659,13 @@ public class HUDXbox : MonoBehaviour
 
         if (telaAtual == TelaMenu.Lobby)
         {
-            // Todos os botões do mesmo tamanho, em duas colunas:
-            // esquerda 0 PLAY, 1 BAG, 2 SHOP, 3 Progresso;
-            // direita 4 Conquistas, 5 Opções, 6 Como Jogar.
-            int colunaLobby = indiceBotaoLobby < 4 ? 0 : 1;
-            int linhaLobby = indiceBotaoLobby < 4
-                ? indiceBotaoLobby : indiceBotaoLobby - 4;
-            int linhasColuna = colunaLobby == 0 ? 4 : 3;
-
-            if (dir.y < 0f)
-                linhaLobby = (linhaLobby + 1) % linhasColuna;
-            else if (dir.y > 0f)
-                linhaLobby = (linhaLobby + linhasColuna - 1) % linhasColuna;
-            else if (dir.x > 0f && colunaLobby == 0)
-            {
-                colunaLobby = 1;
-                linhaLobby = Mathf.Min(linhaLobby, 2);
-            }
-            else if (dir.x < 0f && colunaLobby == 1)
-                colunaLobby = 0;
-
-            indiceBotaoLobby = colunaLobby == 0 ? linhaLobby : linhaLobby + 4;
+            // Lobby novo: coluna única à esquerda (0 JOGAR, 1 BOLSA,
+            // 2 LOJA, 3 PROGRESSO, 4 CONQUISTAS, 5 OPÇÕES,
+            // 6 COMO JOGAR), nave grande ocupando o resto da tela.
+            if (dir.y < 0f || dir.x > 0f)
+                indiceBotaoLobby = (indiceBotaoLobby + 1) % 7;
+            else if (dir.y > 0f || dir.x < 0f)
+                indiceBotaoLobby = (indiceBotaoLobby + 6) % 7;
 
             if (confirmar)
             {
@@ -2077,7 +2063,8 @@ public class HUDXbox : MonoBehaviour
     // (já vem com texto, então nada é escrito por cima) > botão
     // desenhado por código. Brilho de foco (mouse/controle) sempre.
     private bool DesenharBotaoMenu(Rect area, string nomeArquivo,
-        Texture2D texturaInspector, string texto, int indiceBotao)
+        Texture2D texturaInspector, string texto, int indiceBotao,
+        bool destaqueDourado = false)
     {
         bool hover = area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu())
@@ -2097,7 +2084,7 @@ public class HUDXbox : MonoBehaviour
             GUI.DrawTexture(area, texturaResources, ScaleMode.StretchToFill);
             GUI.color = Color.white;
             DesenharBordaFoco(area, selecionado);
-            DesenharTextoBotaoMenu(area, texto, selecionado || hover, true);
+            DesenharTextoBotaoMenu(area, texto, selecionado || hover, true, destaqueDourado);
         }
         else if (texturaInspector != null)
         {
@@ -2116,11 +2103,22 @@ public class HUDXbox : MonoBehaviour
             DesenharBordaRetangulo(area,
                 new Color(0.20f, 0.85f, 1f, selecionado ? 0.95f : 0.45f), 2f);
             DesenharBordaFoco(area, selecionado);
-            DesenharTextoBotaoMenu(area, texto, selecionado || hover, false);
+            DesenharTextoBotaoMenu(area, texto, selecionado || hover, false, destaqueDourado);
         }
 
         if (texturaInspector != null && texturaResources == null)
             DesenharBordaFoco(area, selecionado);
+
+        // JOGAR em destaque dourado, como no conceito aprovado:
+        // véu dourado suave + borda dourada fina por cima do kit.
+        if (destaqueDourado && texBranca != null)
+        {
+            GUI.color = new Color(1f, 0.78f, 0.22f,
+                (selecionado || hover) ? 0.30f : 0.18f);
+            GUI.DrawTexture(area, texBranca);
+            DesenharBordaRetangulo(area,
+                new Color(1f, 0.82f, 0.30f, selecionado ? 1f : 0.75f), 2.5f);
+        }
         GUI.color = corAnterior;
         return clicou;
     }
@@ -2128,7 +2126,7 @@ public class HUDXbox : MonoBehaviour
     // Texto do botão do lobby, escrito pelo código por cima da imagem
     // (que vem sem texto), com sombra para ler em qualquer arte.
     private void DesenharTextoBotaoMenu(Rect area, string texto, bool destaque,
-        bool comIconeEsquerda)
+        bool comIconeEsquerda, bool dourado = false)
     {
         // A arte do kit tem o ícone à esquerda, separado por uma linha
         // em ~21% da largura: o texto centra só na área à direita dela
@@ -2153,8 +2151,9 @@ public class HUDXbox : MonoBehaviour
         estilo.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
         GUI.Label(new Rect(areaTexto.x + 1f, areaTexto.y + 1f,
             areaTexto.width, areaTexto.height), texto, estilo);
-        estilo.normal.textColor = destaque
-            ? Color.white : new Color(0.92f, 0.96f, 1f);
+        estilo.normal.textColor = dourado
+            ? new Color(1f, 0.90f, 0.45f)
+            : (destaque ? Color.white : new Color(0.92f, 0.96f, 1f));
         GUI.Label(areaTexto, texto, estilo);
     }
 
@@ -2894,6 +2893,226 @@ public class HUDXbox : MonoBehaviour
         GUI.color = ant;
     }
 
+    // =============================================================
+    // LOBBY NOVO (conceito aprovado pelo Edlu): botões em coluna
+    // única à esquerda com JOGAR dourado em destaque, barra fina no
+    // topo com nome do jogo/moedas/patente/nível e a nave equipada
+    // girando GRANDE na vitrine ocupando o resto da tela. Os 3 modos
+    // só aparecem depois de clicar em JOGAR (tela EscolherModo).
+    // Mesmos botões e destinos de sempre, só o visual mudou.
+    // =============================================================
+    private void DesenharLobbyNovo(float w, float h, PerfilManager perfil)
+    {
+        slotAbertoParaTroca = -1;
+        DadosLider liderEq = perfil.ObterLiderEquipado();
+        DadosSkin skinEq = perfil.ObterSkinEquipada();
+        Color dourado = new Color(1f, 0.82f, 0.30f);
+        Color corAnt = GUI.color;
+
+        // ---- Barra fina do topo ----
+        Rect barra = new Rect(40f, 16f, w - 80f, 58f);
+        GUI.color = new Color(0.03f, 0.07f, 0.13f,
+            OpcoesOrbit.altoContraste ? 0.97f : 0.82f);
+        GUI.DrawTexture(barra, texBranca);
+        DesenharBordaRetangulo(barra,
+            new Color(dourado.r, dourado.g, dourado.b, 0.55f), 1.5f);
+        GUI.color = new Color(0.20f, 0.85f, 1f, 0.85f);
+        GUI.DrawTexture(new Rect(barra.x, barra.yMax - 2f, barra.width, 2f),
+            texBranca);
+        GUI.color = Color.white;
+
+        GUIStyle stTituloJogo = new GUIStyle(estiloHeaderTexto);
+        stTituloJogo.fontSize = Mathf.RoundToInt(26f * OpcoesOrbit.FatorTexto);
+        stTituloJogo.alignment = TextAnchor.MiddleLeft;
+        stTituloJogo.normal.textColor = Color.white;
+        GUI.Label(new Rect(barra.x + 22f, barra.y, 420f, barra.height),
+            "ORBIT DOMINION", stTituloJogo);
+
+        string infoTopo = "MOEDAS: " + perfil.moedas +
+            "   |   PATENTE: " + ProgressoOrbit.NomePatente +
+            "   |   NÍVEL " + (ProgressoOrbit.NivelPatente + 1) +
+            "   |   CONQUISTAS: " +
+            ProgressoOrbit.TotalConquistasDesbloqueadas + "/" +
+            ProgressoOrbit.Conquistas.Count;
+        GUIStyle stInfoTopo = new GUIStyle(estiloHeaderTexto);
+        stInfoTopo.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
+        stInfoTopo.alignment = TextAnchor.MiddleRight;
+        stInfoTopo.normal.textColor = OpcoesOrbit.altoContraste
+            ? new Color(1f, 0.98f, 0.80f) : new Color(0.90f, 0.96f, 1f);
+        float largInfo = barra.width - 460f;
+        while (stInfoTopo.fontSize > 11 &&
+               stInfoTopo.CalcSize(new GUIContent(infoTopo)).x > largInfo)
+            stInfoTopo.fontSize--;
+        GUI.Label(new Rect(barra.xMax - largInfo - 22f, barra.y,
+            largInfo, barra.height), infoTopo, stInfoTopo);
+
+        // ---- Coluna de botões à esquerda ----
+        float margem = 40f;
+        float colX = margem;
+        float colW = Mathf.Clamp(w * 0.26f, 300f, 380f);
+        float topoConteudo = barra.yMax + 24f;
+        float baseConteudo = h - 36f;
+        float altJogar = 88f;
+        float vao = 14f;
+        float altOutros = Mathf.Max(44f,
+            (baseConteudo - topoConteudo - altJogar - vao * 6f) / 6f);
+
+        float y = topoConteudo;
+        if (DesenharBotaoMenu(new Rect(colX, y, colW, altJogar),
+                "Botao_Play", texBotaoPlay, "JOGAR", 0, true))
+        {
+            focoEscolherModo = 0;
+            telaAtual = TelaMenu.EscolherModo;
+        }
+        y += altJogar + vao;
+
+        if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
+                "Botao_Bag", texBotaoBag, "BOLSA", 1))
+        {
+            abaBolsa = 0;
+            focoGradeIndex = 0;
+            focoNaBarraSlotsBolsa = false;
+            scrollPos = Vector2.zero;
+            telaAtual = TelaMenu.Bolsa;
+        }
+        y += altOutros + vao;
+
+        if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
+                "Botao_Shop", texBotaoShop, "LOJA", 2))
+        {
+            abaLoja = 0;
+            focoGradeIndex = 0;
+            confirmandoCompra = false;
+            scrollPos = Vector2.zero;
+            telaAtual = TelaMenu.Loja;
+        }
+        y += altOutros + vao;
+
+        if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
+                "Botao_Progresso", null, "PROGRESSO", 3))
+            telaAtual = TelaMenu.Progresso;
+        y += altOutros + vao;
+
+        if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
+                "Botao_Conquistas", null, "CONQUISTAS", 4))
+            telaAtual = TelaMenu.Conquistas;
+        y += altOutros + vao;
+
+        if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
+                "Botao_Opcoes", null, "OPÇÕES", 5))
+        {
+            focoOpcoes = 0;
+            telaAtual = TelaMenu.Opcoes;
+        }
+        y += altOutros + vao;
+
+        if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
+                "Botao_ComoJogar", null, "COMO JOGAR", 6))
+            telaAtual = TelaMenu.ComoJogar;
+
+        // ---- Vitrine grande da nave equipada ----
+        Rect vitrine = new Rect(colX + colW + 28f, topoConteudo,
+            w - (colX + colW + 28f) - margem, baseConteudo - topoConteudo);
+        DesenharVitrineGrandeLobby(vitrine, perfil, liderEq, skinEq, dourado);
+        GUI.color = corAnt;
+    }
+
+    // Painel de vidro escuro com borda dourada fina e a nave equipada
+    // girando bem grande sobre plataforma holográfica de anéis ciano.
+    private void DesenharVitrineGrandeLobby(Rect area, PerfilManager perfil,
+        DadosLider liderEq, DadosSkin skinEq, Color dourado)
+    {
+        Color corAnt = GUI.color;
+        bool reduzir = OpcoesOrbit.reduzirClaroes;
+        float t = Time.unscaledTime;
+
+        GUI.color = new Color(0.03f, 0.07f, 0.13f,
+            OpcoesOrbit.altoContraste ? 0.96f : 0.72f);
+        GUI.DrawTexture(area, texBranca);
+        DesenharBordaRetangulo(area,
+            new Color(dourado.r, dourado.g, dourado.b, 0.60f), 1.5f);
+        GUI.color = new Color(dourado.r, dourado.g, dourado.b, 0.85f);
+        GUI.DrawTexture(new Rect(area.x, area.y, area.width, 3f), texBranca);
+        GUI.color = Color.white;
+
+        // Nome da nave/personagem equipado no topo do painel.
+        GUIStyle stNomeNave = new GUIStyle(estiloHeaderTexto);
+        stNomeNave.fontSize = Mathf.RoundToInt(28f * OpcoesOrbit.FatorTexto);
+        stNomeNave.alignment = TextAnchor.MiddleCenter;
+        stNomeNave.normal.textColor = Color.white;
+        while (stNomeNave.fontSize > 14 &&
+               stNomeNave.CalcSize(new GUIContent(liderEq.nome)).x >
+                   area.width - 48f)
+            stNomeNave.fontSize--;
+        GUI.Label(new Rect(area.x + 24f, area.y + 14f, area.width - 48f, 40f),
+            liderEq.nome, stNomeNave);
+
+        GUIStyle stSubNave = new GUIStyle(estiloHeaderTexto);
+        stSubNave.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
+        stSubNave.alignment = TextAnchor.MiddleCenter;
+        stSubNave.normal.textColor = new Color(0.65f, 0.90f, 1f);
+        GUI.Label(new Rect(area.x + 24f, area.y + 54f, area.width - 48f, 26f),
+            "Skin: " + skinEq.nome + "   •   Troque na BOLSA", stSubNave);
+
+        // Área da nave: quase o painel inteiro.
+        Rect areaNave = new Rect(area.x + 20f, area.y + 84f,
+            area.width - 40f, area.height - 84f - 52f);
+        float cx = areaNave.center.x;
+        float basePlataforma = areaNave.yMax - areaNave.height * 0.10f;
+
+        // Halo atrás da nave + plataforma holográfica (anéis achatados).
+        if (texBrilhoCircular != null)
+        {
+            float pulso = reduzir ? 0.30f
+                : 0.30f + 0.10f * Mathf.Sin(t * 1.8f);
+            float halo = Mathf.Min(areaNave.width, areaNave.height) * 1.05f;
+            GUI.color = new Color(0.20f, 0.75f, 1f,
+                pulso * (OpcoesOrbit.altoContraste ? 0.6f : 1f));
+            GUI.DrawTexture(new Rect(cx - halo / 2f,
+                areaNave.center.y - halo / 2f, halo, halo), texBrilhoCircular);
+
+            float largPlat = areaNave.width * 0.72f;
+            for (int anel = 0; anel < 3; anel++)
+            {
+                float f = 1f - anel * 0.22f;
+                float altAnel = largPlat * f * 0.16f;
+                GUI.color = new Color(0.25f, 0.90f, 1f,
+                    (0.55f - anel * 0.13f) *
+                    (OpcoesOrbit.altoContraste ? 0.7f : 1f));
+                GUI.DrawTexture(new Rect(cx - largPlat * f / 2f,
+                    basePlataforma - altAnel / 2f,
+                    largPlat * f, altAnel), texBrilhoCircular);
+            }
+        }
+        GUI.color = Color.white;
+
+        Texture texModelo3D = ObterTexturaVitrine3D();
+        Texture2D texRetrato = ObterRetratoLider(liderEq.id);
+        if (texModelo3D != null)
+        {
+            GUI.DrawTexture(areaNave, texModelo3D,
+                ScaleMode.ScaleToFit, true);
+        }
+        else if (texRetrato != null)
+        {
+            float lado = Mathf.Min(areaNave.width, areaNave.height) * 0.92f;
+            GUI.DrawTexture(new Rect(cx - lado / 2f,
+                areaNave.center.y - lado / 2f, lado, lado),
+                texRetrato, ScaleMode.ScaleToFit);
+        }
+
+        // Rodapé com a dica de navegação.
+        GUIStyle stDica = new GUIStyle(estiloHeaderTexto);
+        stDica.fontSize = Mathf.RoundToInt(13f * OpcoesOrbit.FatorTexto);
+        stDica.alignment = TextAnchor.MiddleCenter;
+        stDica.normal.textColor = new Color(0.80f, 0.90f, 1f);
+        GUI.Label(new Rect(area.x + 24f, area.yMax - 42f,
+            area.width - 48f, 30f),
+            "[A] Confirmar   •   Direcional / Setas: Navegar   •   Mouse: Clicar",
+            stDica);
+        GUI.color = corAnt;
+    }
+
     private void DesenharMenusPrincipais(float w, float h, PerfilManager perfil)
     {
         if (telaAtual == TelaMenu.Titulo)
@@ -2930,6 +3149,13 @@ public class HUDXbox : MonoBehaviour
             return;
         }
 
+        // Lobby novo tem barra e layout próprios (conceito aprovado).
+        if (telaAtual == TelaMenu.Lobby)
+        {
+            DesenharLobbyNovo(w, h, perfil);
+            return;
+        }
+
         // Barra Superior Translúcida (Header sci-fi)
         Color corAntesHeader = GUI.color;
         if (texBranca != null)
@@ -2950,68 +3176,7 @@ public class HUDXbox : MonoBehaviour
             "   |   RECORDE ONDAS: " + Mathf.Max(perfil.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda),
             estiloHeaderTexto);
 
-        if (telaAtual == TelaMenu.Lobby)
-        {
-            slotAbertoParaTroca = -1;
-
-            // Todos os botões do lobby no mesmo tamanho (320x82) e no
-            // mesmo estilo, em duas colunas: PLAY/BAG/SHOP/PROGRESSO à
-            // esquerda e CONQUISTAS/OPÇÕES/COMO JOGAR à direita,
-            // deixando o lado direito da tela livre para a arte.
-            float btnX = 65f;
-            float btnW = 320f;
-            float btnH = 82f;
-            float btnY = 150f;
-            float btnPassoY = 100f;
-            float btnColuna2X = btnX + btnW + 24f;
-
-            if (DesenharBotaoMenu(new Rect(btnX, btnY, btnW, btnH),
-                    "Botao_Play", texBotaoPlay, "PLAY", 0))
-            {
-                focoEscolherModo = 0;
-                telaAtual = TelaMenu.EscolherModo;
-            }
-
-            if (DesenharBotaoMenu(new Rect(btnX, btnY + btnPassoY, btnW, btnH),
-                    "Botao_Bag", texBotaoBag, "BAG", 1))
-            {
-                abaBolsa = 0;
-                focoGradeIndex = 0;
-                focoNaBarraSlotsBolsa = false;
-                scrollPos = Vector2.zero;
-                telaAtual = TelaMenu.Bolsa;
-            }
-
-            if (DesenharBotaoMenu(new Rect(btnX, btnY + btnPassoY * 2f, btnW, btnH),
-                    "Botao_Shop", texBotaoShop, "SHOP", 2))
-            {
-                abaLoja = 0;
-                focoGradeIndex = 0;
-                confirmandoCompra = false;
-                scrollPos = Vector2.zero;
-                telaAtual = TelaMenu.Loja;
-            }
-
-            if (DesenharBotaoMenu(new Rect(btnX, btnY + btnPassoY * 3f, btnW, btnH),
-                    "Botao_Progresso", null, "PROGRESSO", 3))
-                telaAtual = TelaMenu.Progresso;
-
-            if (DesenharBotaoMenu(new Rect(btnColuna2X, btnY, btnW, btnH),
-                    "Botao_Conquistas", null, "CONQUISTAS", 4))
-                telaAtual = TelaMenu.Conquistas;
-
-            if (DesenharBotaoMenu(new Rect(btnColuna2X, btnY + btnPassoY, btnW, btnH),
-                    "Botao_Opcoes", null, "OPÇÕES", 5))
-            {
-                focoOpcoes = 0;
-                telaAtual = TelaMenu.Opcoes;
-            }
-
-            if (DesenharBotaoMenu(new Rect(btnColuna2X, btnY + btnPassoY * 2f, btnW, btnH),
-                    "Botao_ComoJogar", null, "COMO JOGAR", 6))
-                telaAtual = TelaMenu.ComoJogar;
-        }
-        else if (telaAtual == TelaMenu.EscolherModo)
+        if (telaAtual == TelaMenu.EscolherModo)
         {
             slotAbertoParaTroca = -1;
             DesenharTextoComSombra(new Rect(0f, 62f, w, 36f), "ESCOLHA O MODO DE JOGO — [A] Confirmar | [B] Voltar", estiloPainelTransparente);
@@ -3023,6 +3188,21 @@ public class HUDXbox : MonoBehaviour
                 focoGradeIndex = 0;
                 focoNaBarraSlotsBolsa = false;
                 telaAtual = TelaMenu.Bolsa;
+            }
+
+            // Painel de vidro escuro com borda dourada atrás dos
+            // cards, combinando com o lobby novo.
+            {
+                float largPainelModos = Mathf.Min(w - 80f, 290f * 3f + 32f * 2f + 72f);
+                Rect painelModos = new Rect((w - largPainelModos) / 2f, 140f,
+                    largPainelModos, 435f + 36f);
+                Color corAntPainel = GUI.color;
+                GUI.color = new Color(0.03f, 0.07f, 0.13f,
+                    OpcoesOrbit.altoContraste ? 0.96f : 0.72f);
+                GUI.DrawTexture(painelModos, texBranca);
+                DesenharBordaRetangulo(painelModos,
+                    new Color(1f, 0.82f, 0.30f, 0.55f), 1.5f);
+                GUI.color = corAntPainel;
             }
 
             // 3 Retângulos Verticais ("em pé") centralizados
