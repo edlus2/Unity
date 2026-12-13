@@ -62,11 +62,21 @@ public class BarraVida3D : MonoBehaviour
 
     void Start()
     {
+        tropa = GetComponentInParent<TropaController>();
+        guarda = GetComponentInParent<GuardaNeutro>();
+        baseCtrl = GetComponentInParent<BaseController>();
         liderJog = GetComponentInParent<LiderController>();
         liderIni = GetComponentInParent<InimigoIA>();
-        tropa = GetComponentInParent<TropaController>();
-        baseCtrl = GetComponentInParent<BaseController>();
-        guarda = GetComponentInParent<GuardaNeutro>();
+        // Tropa carregada vira filha do lider: se o Start da barra roda
+        // nesse momento, o GetComponentInParent acha o lider e a barra
+        // mostrava a vida DELE (tropa "nascendo" com a vida do
+        // personagem). A dona da barra e a unidade mais perto dela:
+        // havendo tropa/guarda/base, o lider nao e o dono.
+        if (tropa != null || guarda != null || baseCtrl != null)
+        {
+            liderJog = null;
+            liderIni = null;
+        }
 
         // Barra clonada de outra unidade (ex.: portal/tropa clonada): as
         // referências apontam para as peças do original. Descarta e refaz.
@@ -466,12 +476,12 @@ public class BarraVida3D : MonoBehaviour
 
     private float ObterPercentualVida()
     {
+        if (tropa != null && tropa.vidaMaxima > 0f)
+            return Mathf.Clamp01(tropa.vidaAtual / tropa.vidaMaxima);
         if (liderJog != null && liderJog.vidaMaxima > 0f)
             return Mathf.Clamp01(liderJog.vidaAtual / liderJog.vidaMaxima);
         if (liderIni != null && liderIni.vidaMaxima > 0f)
             return Mathf.Clamp01(liderIni.vidaAtual / liderIni.vidaMaxima);
-        if (tropa != null && tropa.vidaMaxima > 0f)
-            return Mathf.Clamp01(tropa.vidaAtual / tropa.vidaMaxima);
         if (baseCtrl != null && baseCtrl.vidaMaxima > 0f)
             return Mathf.Clamp01(baseCtrl.vidaAtual / baseCtrl.vidaMaxima);
         if (guarda != null && guarda.vidaMaxima > 0f)

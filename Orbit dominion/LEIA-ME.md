@@ -10,8 +10,8 @@ Modelos3D/
   Naves/       NaveLider.fbx, Voo_0.fbx ... Voo_9.fbx, Chao_ET.fbx
                (naves da loja, a sua e a do inimigo; Chao_0..9 ficam
                aqui como reserva até virarem tropas)
-  Soldados/    Tropa_Soldado.fbx, Tropa_Tanque.fbx ... (os 10 tipos
-               comprados com energia na partida)
+  Soldados/    Tropa_Soldado.fbx, Tropa_Tanque.fbx ... e Chao_0.fbx
+               (os 11 tipos comprados com energia na partida)
   Bases/       Base_Central.fbx, Base_Casinha.fbx
   Decoracoes/  Decoracao_Arvore.fbx, Decoracao_Cacto.fbx ... (10)
   Skins/       vazia por enquanto, reservada para as skins futuras
@@ -30,9 +30,10 @@ do Project, para o .meta ir junto) ou pelo GitHub Desktop.
 
 ### O que mover (arquivo -> pasta)
 
-- Para `Naves/`: `NaveLider.fbx`, `Voo_0.fbx`, `Chao_0.fbx` (e os
+- Para `Naves/`: `NaveLider.fbx`, `Voo_0.fbx` (e os
   próximos `Voo_1..9.fbx` e o `Chao_ET.fbx` já nascem lá).
-- Para `Soldados/`: os 10 `Tropa_*.fbx`.
+- Para `Soldados/`: os 10 `Tropa_*.fbx` e o `Chao_0.fbx`
+  (Rover Blindado).
 - Para `Bases/`: `Base_Central.fbx`, `Base_Casinha.fbx`.
 - Para `Decoracoes/`: os 10 `Decoracao_*.fbx`.
 - Criar `Skins/` vazia (o GitHub não guarda pasta vazia: ela aparece
@@ -363,15 +364,15 @@ sempre: `Modelos3D/Texturas/Voo_0_Color.jpg`,
 catálogo: voando continua com o padrão dele (`NaveLider` tingida de
 vermelho) e pousado vira a navinha de ET vermelha.
 
-#### Carros viram tropas (plano)
+#### Carros viram tropas
 
-Os carros já gerados (`Chao_0.fbx` e os próximos `Chao_<id>.fbx`)
-**não serão descartados**: eles vão virar **modelos de
-soldados/tropas**, reaproveitando os modelos já feitos. Cada um vai
-receber um nome próprio de tropa quando essa etapa começar (nomes a
-definir — por enquanto **não renomeie nada**; o código ainda aceita
-o `Chao_<id>` como reserva do chão até o `Chao_ET.fbx` estar na
-pasta).
+O primeiro carro já virou tropa: o `Chao_0.fbx` (em `Soldados/`) é o
+**Rover Blindado**, 11º tipo do catálogo, comprável na loja por 250
+moedas — energia 95 e 4,5 s de criação na partida, rápido e
+resistente (entre o Corredor e o Tanque). O retrato dele é
+`Modelos3D/Retratos/Tropa_10.png`. Os próximos carros (`Chao_1..9`)
+seguem o mesmo caminho quando forem gerados, cada um com nome
+próprio de tropa.
 
 ### Cards da esquadra (tela Livre)
 
