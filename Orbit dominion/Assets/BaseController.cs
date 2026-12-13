@@ -556,10 +556,10 @@ public class BaseController : MonoBehaviour
     }
 
     // Visual da base, nesta ordem de prioridade:
-    // 1) Bunker já montado na cena (FactionColorChanger) — como sempre foi;
-    // 2) prefabModeloVisualBunker ligado no Inspector — como sempre foi;
-    // 3) FBX do Edlu em Assets/Resources/Modelos3D/ (Base_Central.fbx para
+    // 1) FBX do Edlu em Assets/Resources/Modelos3D/ (Base_Central.fbx para
     //    a base central, Base_Casinha.fbx para os postos), alinhado sozinho;
+    // 2) Bunker já montado na cena (FactionColorChanger);
+    // 3) prefabModeloVisualBunker ligado no Inspector;
     // 4) casinha composta por código (fallback bonito, nunca invisível).
     public void GarantirVisualBunker3D()
     {
@@ -593,20 +593,47 @@ public class BaseController : MonoBehaviour
 
         colorChangerBunker = GetComponentInChildren<FactionColorChanger>(true);
 
-        if (colorChangerBunker != null)
+        // Prioridade nova (12/12/2026): o FBX do Edlu em Resources/Modelos3D/
+        // vem antes do bunker antigo da cena e do prefab do Inspector.
+        // Sem o arquivo, cai na ordem antiga (bunker, prefab, casinha).
+        MeshRenderer mrRaizBase = GetComponent<MeshRenderer>();
+        if (mrRaizBase != null) mrRaizBase.enabled = false;
+
+        string caminhoModelo = ehBaseCentral
+            ? "Modelos3D/Base_Central" : "Modelos3D/Base_Casinha";
+        GameObject modelo = ModeloOrbit.Plugar(transform, caminhoModelo,
+            new ModeloOrbit.Opcoes
+            {
+                nomeSuporte = ehBaseCentral ? "Modelo_Base_Central" : "Modelo_Base_Casinha",
+                tamanhoAlvo = ehBaseCentral ? 6.0f : 4.5f,
+                usarAltura = true,
+                ancoragem = ModeloOrbit.Ancoragem.Base,
+                giroYGraus = ehBaseCentral
+                    ? ModeloOrbit.AjusteGiro.BaseCentral
+                    : ModeloOrbit.AjusteGiro.Casinha,
+                // A raiz da base fica 0,5 m acima do solo.
+                deslocamentoY = -0.5f
+            });
+
+        if (modelo != null)
         {
-            // A malha antiga da raiz apontava para um modelo que não está mais
-            // no projeto: com o bunker presente, ela fica sempre escondida.
-            MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
-            if (mrRaiz != null) mrRaiz.enabled = false;
+            // Esconde o bunker antigo montado na cena, se houver.
+            if (colorChangerBunker != null)
+            {
+                colorChangerBunker.gameObject.SetActive(false);
+                colorChangerBunker = null;
+            }
+            visualCasinha = modelo;
+            visualCasinhaEhModelo = true;
+            escalaVisualCasinhaBase = modelo.transform.localScale;
+            CriarAnelFaccaoChao();
+        }
+        else if (colorChangerBunker != null)
+        {
             CriarAnelFaccaoChao();
         }
         else if (prefabModeloVisualBunker != null)
         {
-            MeshRenderer mrAntigo = GetComponent<MeshRenderer>();
-            if (mrAntigo != null) mrAntigo.enabled = false;
-
-            // Instancia aplicando a rotação configurada no Inspector para ficar em pé
             Quaternion rotBunker = Quaternion.Euler(rotacaoVisualBunker);
             GameObject visual = Instantiate(prefabModeloVisualBunker, transform.position, rotBunker);
             visual.name = "Visual_BunkerBase3";
@@ -627,35 +654,7 @@ public class BaseController : MonoBehaviour
         }
         else
         {
-            MeshRenderer mrAntigo = GetComponent<MeshRenderer>();
-            if (mrAntigo != null) mrAntigo.enabled = false;
-
-            string caminhoModelo = ehBaseCentral
-                ? "Modelos3D/Base_Central" : "Modelos3D/Base_Casinha";
-            GameObject modelo = ModeloOrbit.Plugar(transform, caminhoModelo,
-                new ModeloOrbit.Opcoes
-                {
-                    nomeSuporte = ehBaseCentral ? "Modelo_Base_Central" : "Modelo_Base_Casinha",
-                    tamanhoAlvo = ehBaseCentral ? 6.0f : 4.5f,
-                    usarAltura = true,
-                    ancoragem = ModeloOrbit.Ancoragem.Base,
-                    giroYGraus = ehBaseCentral
-                        ? ModeloOrbit.AjusteGiro.BaseCentral
-                        : ModeloOrbit.AjusteGiro.Casinha,
-                    // A raiz da base fica 0,5 m acima do solo.
-                    deslocamentoY = -0.5f
-                });
-
-            if (modelo != null)
-            {
-                visualCasinha = modelo;
-                visualCasinhaEhModelo = true;
-                escalaVisualCasinhaBase = modelo.transform.localScale;
-            }
-            else
-            {
-                CriarCasinhaPadrao();
-            }
+            CriarCasinhaPadrao();
             CriarAnelFaccaoChao();
         }
 
