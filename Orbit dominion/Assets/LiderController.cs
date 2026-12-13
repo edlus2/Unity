@@ -16,10 +16,14 @@ public class LiderController : MonoBehaviour
     public GameObject modeloNaveZumbi;       // Arraste o filho Zumbi_Nave aqui no Inspector
     public GameObject modeloCorpoTerrestre; // Opcional: arraste o visual de chão aqui se separar em filho
     [Tooltip("Modelo 3D da nave do líder (FBX). Se ficar vazio, o jogo procura " +
-             "Assets/Resources/Modelos3D/NaveLider.fbx automaticamente.")]
+             "Assets/Resources/Modelos3D/NaveLider.fbx automaticamente. " +
+             "O modelo próprio do personagem (Modelos3D/Voo_<id>.fbx) tem " +
+             "prioridade sobre este campo; o de chão é Modelos3D/Chao_<id>.fbx.")]
     public GameObject modeloNaveLider;
-    private GameObject visualModeloNave;
+    private GameObject visualModeloNave;   // visual de voo (Voo_<id> ou NaveLider)
+    private GameObject visualModeloChao;   // visual pousado (Chao_<id>), se houver
     private int liderAtualId = 0;
+    private int idVisualAtual = -999;      // personagem dos visuais plugados
     private string faccaoAtual = "";
 
     [Header("Renascimento")]
@@ -77,7 +81,7 @@ public class LiderController : MonoBehaviour
         transform.position = new Vector3(transform.position.x, estaVoando ? alturaVoo : alturaChao, transform.position.z);
         direcaoMiraAtual = Vector3.right;
         direcaoMiraAnterior = Vector3.right;
-        visualModeloNave = PlugarModeloNave(transform, modeloNaveLider, Color.white, false);
+        GarantirVisuaisDoLider();
         AtualizarVisibilidadeVisualNave();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
         EfeitosOrbit.GarantirRastroMotor(gameObject,
@@ -87,28 +91,101 @@ public class LiderController : MonoBehaviour
             new Vector3(0f, 0.55f, -0.4f), 0.9f);
     }
 
-    // Liga o modelo 3D da nave como filho do líder (voando e pousado).
-    // Prioridade: campo do Inspector > Assets/Resources/Modelos3D/NaveLider.fbx.
-    // Sem modelo nenhum, devolve null e o visual primitivo continua valendo.
-    // O alinhamento (suporte vazio, escala automática, sem zerar a rotação
-    // importada do FBX) é o sistema único do ModeloOrbit.
-    public static GameObject PlugarModeloNave(Transform pai, GameObject modeloDoInspector, Color corTint, bool aplicarTint)
+    // Liga os modelos 3D do personagem como filhos do líder: um de voo
+    // e, se houver, um de chão (veículo terrestre). A troca entre eles
+    // é só ligar/desligar o suporte certo ao decolar/pousar (ver
+    // AtualizarVisibilidadeVisualNave) — movimento, mira e regras não
+    // mudam. Prioridades (arquivos em Assets/Resources/Modelos3D/):
+    //   voo:  Voo_<id>.fbx > campo do Inspector > NaveLider.fbx
+    //   chão: Chao_<id>.fbx > continua a nave pousada como sempre foi
+    // Sem modelo nenhum, devolve null e o visual primitivo continua
+    // valendo. O alinhamento (suporte vazio alinhado ao mundo, escala
+    // automática, sem zerar a rotação importada do FBX) é o sistema
+    // único do ModeloOrbit: voo ancorado pelo centro, chão pelos pés.
+    private void GarantirVisuaisDoLider()
+    {
+        if (idVisualAtual == liderAtualId &&
+            (visualModeloNave != null || visualModeloChao != null))
+            return;
+
+        // Troca de personagem: descarta os suportes do anterior
+        // (esconde antes, senão os dois aparecem juntos por 1 quadro).
+        if (visualModeloNave != null)
+        {
+            visualModeloNave.SetActive(false);
+            Destroy(visualModeloNave);
+        }
+        if (visualModeloChao != null)
+        {
+            visualModeloChao.SetActive(false);
+            Destroy(visualModeloChao);
+        }
+        visualModeloNave = null;
+        visualModeloChao = null;
+        idVisualAtual = liderAtualId;
+
+        visualModeloNave = PlugarModeloVoo(
+            transform, liderAtualId, modeloNaveLider, Color.white, false);
+        visualModeloChao = PlugarModeloChao(
+            transform, liderAtualId, Color.white, false, alturaChao);
+    }
+
+    // Modelo de voo do personagem (id -1 = sem personagem próprio, é o
+    // caso do comandante inimigo: usa o padrão dele, NaveLider).
+    public static GameObject PlugarModeloVoo(Transform pai, int liderId,
+        GameObject modeloDoInspector, Color corTint, bool aplicarTint)
     {
         ModeloOrbit.Opcoes opcoes = new ModeloOrbit.Opcoes
         {
-            nomeSuporte = "Modelo_Nave_Lider",
+            nomeSuporte = "Modelo_Voo_Lider",
             tamanhoAlvo = 2.6f,
             usarAltura = false,
             ancoragem = ModeloOrbit.Ancoragem.Centro,
-            giroYGraus = ModeloOrbit.AjusteGiro.Nave,
+            giroYGraus = ModeloOrbit.AjusteGiro.GiroVoo(liderId),
             aplicarTint = aplicarTint,
             corTint = corTint,
             forcaTint = 0.55f
         };
 
+        string caminhoProprio = (liderId >= 0)
+            ? "Modelos3D/Voo_" + liderId : null;
+        if (caminhoProprio != null && ModeloOrbit.ExisteModelo(caminhoProprio))
+            return ModeloOrbit.Plugar(pai, caminhoProprio, opcoes);
         if (modeloDoInspector != null)
             return ModeloOrbit.PlugarPrefab(pai, modeloDoInspector, opcoes);
         return ModeloOrbit.Plugar(pai, "Modelos3D/NaveLider", opcoes);
+    }
+
+    // Modelo de chão (veículo terrestre) do personagem. Devolve null
+    // se Chao_<id>.fbx não estiver na pasta: aí o pousado continua
+    // sendo a nave, como hoje. Os pés assentam no solo: a raiz do
+    // líder pousado fica alturaChao acima do chão, então o suporte
+    // desce esse tanto (com uma folguinha de 5 cm).
+    public static GameObject PlugarModeloChao(Transform pai, int liderId,
+        Color corTint, bool aplicarTint, float alturaChaoLider)
+    {
+        string caminho = ModeloOrbit.CaminhoModeloChaoLider(liderId);
+        if (caminho == null) return null;
+
+        ModeloOrbit.Opcoes opcoes = new ModeloOrbit.Opcoes
+        {
+            nomeSuporte = "Modelo_Chao_Lider",
+            tamanhoAlvo = 2.8f,
+            usarAltura = false,
+            ancoragem = ModeloOrbit.Ancoragem.Base,
+            giroYGraus = ModeloOrbit.AjusteGiro.GiroChao(liderId),
+            deslocamentoY = -(alturaChaoLider - 0.05f),
+            aplicarTint = aplicarTint,
+            corTint = corTint,
+            forcaTint = 0.55f
+        };
+        return ModeloOrbit.Plugar(pai, caminho, opcoes);
+    }
+
+    // Compatibilidade: nave padrão (sem personagem), como antes.
+    public static GameObject PlugarModeloNave(Transform pai, GameObject modeloDoInspector, Color corTint, bool aplicarTint)
+    {
+        return PlugarModeloVoo(pai, -1, modeloDoInspector, corTint, aplicarTint);
     }
 
     public void AplicarDadosDoPerfil(DadosLider dadosLider, DadosSkin dadosSkin, Material matJogador)
@@ -133,23 +210,34 @@ public class LiderController : MonoBehaviour
             if (dadosSkin != null && dadosSkin.id > 0) mr.material.color = dadosSkin.corSkin;
         }
 
+        // Personagem trocou na bolsa/loja: repluga voo/chão dele.
+        GarantirVisuaisDoLider();
         AtualizarVisibilidadeVisualNave();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
     }
 
+    // Troca voo/chão: voando mostra o modelo de voo; pousado mostra o
+    // veículo terrestre (Chao_<id>) se ele existir, senão a própria
+    // nave pousada, como sempre foi. Só visual.
     private void AtualizarVisibilidadeVisualNave()
     {
         // Catálogo: id 2 = Mutante Alado Zumbi (o id 1 é a Nave Batedora ET).
         bool ehZumbi = (liderAtualId == 2) || faccaoAtual == "Zumbi";
         bool mostrarNaveZumbi = ehZumbi && estaVoando && visualModeloNave == null && !estaMorto;
-        bool mostrarModelo = visualModeloNave != null && !estaMorto;
+        bool mostrarVoo = visualModeloNave != null && !estaMorto &&
+            (estaVoando || visualModeloChao == null);
+        bool mostrarChao = visualModeloChao != null && !estaMorto && !estaVoando;
 
-        if (visualModeloNave != null && visualModeloNave.activeSelf != mostrarModelo)
-            visualModeloNave.SetActive(mostrarModelo);
+        if (visualModeloNave != null && visualModeloNave.activeSelf != mostrarVoo)
+            visualModeloNave.SetActive(mostrarVoo);
+
+        if (visualModeloChao != null && visualModeloChao.activeSelf != mostrarChao)
+            visualModeloChao.SetActive(mostrarChao);
 
         if (modeloNaveZumbi != null && modeloNaveZumbi.activeSelf != mostrarNaveZumbi)
             modeloNaveZumbi.SetActive(mostrarNaveZumbi);
 
+        bool mostrarModelo = mostrarVoo || mostrarChao;
         if (modeloCorpoTerrestre != null)
         {
             bool mostrarCorpo = !mostrarNaveZumbi && !mostrarModelo && !estaMorto;

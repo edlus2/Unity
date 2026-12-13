@@ -61,6 +61,60 @@ public static class ModeloOrbit
         {
             0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
+
+        // Modelos de voo e de chão por personagem (Voo_0..Voo_9 e
+        // Chao_0..Chao_9), na ordem do catálogo de líderes do
+        // PerfilManager: Vanguarda Estelar, Nave Batedora ET, Mutante
+        // Alado Zumbi, Comandante Grey, Colosso Infectado, Interceptor
+        // Ciborgue, Rainha Enxame, Arconte Plasmático, Titã Mecânico
+        // X-9, Imperador Galáctico.
+        public static readonly float[] VooPorLider =
+        {
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+        };
+
+        public static readonly float[] ChaoPorLider =
+        {
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+        };
+
+        public static float GiroVoo(int liderId)
+        {
+            return (liderId >= 0 && liderId < VooPorLider.Length)
+                ? VooPorLider[liderId] : Nave;
+        }
+
+        public static float GiroChao(int liderId)
+        {
+            return (liderId >= 0 && liderId < ChaoPorLider.Length)
+                ? ChaoPorLider[liderId] : 0f;
+        }
+    }
+
+    // ------------------------------------------------- modelos do líder
+    // Cada personagem pode ter dois modelos próprios em
+    // Assets/Resources/Modelos3D/: Voo_<id>.fbx (voando) e
+    // Chao_<id>.fbx (pousado, veículo terrestre), com o id do catálogo
+    // de líderes (0 a 9). Prioridade do voo: Voo_<id> se existir,
+    // senão a nave padrão NaveLider.fbx. No chão: Chao_<id> se
+    // existir, senão continua a nave pousada como sempre foi (quem
+    // chama recebe null aqui e mantém o visual de voo no chão).
+    public static string CaminhoModeloVooLider(int liderId)
+    {
+        if (liderId >= 0)
+        {
+            string proprio = "Modelos3D/Voo_" + liderId;
+            if (ExisteModelo(proprio)) return proprio;
+        }
+        return ExisteModelo("Modelos3D/NaveLider")
+            ? "Modelos3D/NaveLider" : null;
+    }
+
+    public static string CaminhoModeloChaoLider(int liderId)
+    {
+        if (liderId < 0) return null;
+        string proprio = "Modelos3D/Chao_" + liderId;
+        return ExisteModelo(proprio) ? proprio : null;
     }
 
     // Cache de Resources.Load (inclusive dos que não existem, para não
@@ -364,6 +418,12 @@ public static class ModeloOrbit
                 if (nomeModelo.StartsWith("Tropa_"))
                 {
                     cor = new Color(0.55f, 0.65f, 0.85f);
+                    return true;
+                }
+                if (nomeModelo.StartsWith("Voo_") ||
+                    nomeModelo.StartsWith("Chao_"))
+                {
+                    cor = new Color(0.75f, 0.80f, 0.88f);
                     return true;
                 }
                 return false;

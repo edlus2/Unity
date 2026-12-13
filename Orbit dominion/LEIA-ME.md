@@ -214,6 +214,91 @@ intactos.
   vitória e tela de fim mais bonita com as mesmas estatísticas e
   botões. Na derrota, sem confete e tom sóbrio.
 
+## Lote botões/retratos/nave por personagem (13/12/2026)
+
+Só visual — os 3 modos, as opções do menu, as regras, a economia e a
+IA continuam intactos.
+
+### Botões do menu com imagem
+
+Todos os botões do lobby agora têm o mesmo tamanho (320×82) e o mesmo
+estilo, em duas colunas: PLAY, BAG, SHOP e PROGRESSO à esquerda;
+CONQUISTAS, OPÇÕES e COMO JOGAR à direita. As imagens são PNG **sem
+texto dentro** (o código escreve o texto por cima, com sombra), nesta
+pasta:
+
+```
+Assets/Resources/Botoes/
+  Botao_Play.png        Botao_Bag.png         Botao_Shop.png
+  Botao_Progresso.png   Botao_Conquistas.png  Botao_Opcoes.png
+  Botao_ComoJogar.png   Botao_Voltar.png
+```
+
+`Botao_Voltar.png` vale para todos os botões "VOLTAR" das telas.
+Enquanto um arquivo não estiver lá, vale o botão atual (a arte antiga
+do Inspector no PLAY/BAG/SHOP/VOLTAR, ou o botão desenhado por código
+nos demais). O brilho de foco do mouse/controle continua igual.
+
+### Retratos nos cards da loja e da bolsa
+
+PNG quadrados nesta pasta, pelo número (id) do catálogo:
+
+```
+Assets/Resources/Retratos/
+  Lider_0.png ... Lider_9.png   (personagens)
+  Tropa_0.png ... Tropa_9.png   (tropas)
+```
+
+Entram nos cards da loja e da bolsa (e também nas miniaturas da
+esquadra e nas prévias). Sem o arquivo, vale o ícone do Inspector e,
+sem ele, o quadrado colorido de sempre. Skins não mudaram.
+
+### Nave girando na bolsa + troca voo/chão por personagem
+
+A vitrine da bolsa (e das prévias de modo) mostra a **nave do jogo
+girando**: o modelo de voo do personagem equipado, ou a `NaveLider`
+padrão. Sem modelo de nave na pasta, volta a vitrine antiga da cena.
+
+Cada personagem pode ter dois modelos próprios em
+`Assets/Resources/Modelos3D/` — voando usa o de voo, pousado usa o
+veículo terrestre de chão (a troca acontece ao decolar/pousar, só
+visual). Nomes exatos, pelo id do personagem:
+
+| Id | Personagem | Voando | Pousado (chão) |
+|---|---|---|---|
+| 0 | Vanguarda Estelar | `Voo_0.fbx` | `Chao_0.fbx` |
+| 1 | Nave Batedora ET | `Voo_1.fbx` | `Chao_1.fbx` |
+| 2 | Mutante Alado Zumbi | `Voo_2.fbx` | `Chao_2.fbx` |
+| 3 | Comandante Grey | `Voo_3.fbx` | `Chao_3.fbx` |
+| 4 | Colosso Infectado | `Voo_4.fbx` | `Chao_4.fbx` |
+| 5 | Interceptor Ciborgue | `Voo_5.fbx` | `Chao_5.fbx` |
+| 6 | Rainha Enxame | `Voo_6.fbx` | `Chao_6.fbx` |
+| 7 | Arconte Plasmático | `Voo_7.fbx` | `Chao_7.fbx` |
+| 8 | Titã Mecânico X-9 | `Voo_8.fbx` | `Chao_8.fbx` |
+| 9 | Imperador Galáctico | `Voo_9.fbx` | `Chao_9.fbx` |
+
+Prioridades: voando, `Voo_<id>.fbx` se existir, senão o campo do
+Inspector, senão `NaveLider.fbx`. Pousado, `Chao_<id>.fbx` se existir,
+senão continua a nave pousada como sempre foi. O alinhamento é o
+sistema único do `ModeloOrbit` (suporte alinhado ao mundo, tamanho
+automático ≈2,6 m voando e ≈2,8 m no chão, pés no solo no veículo
+terrestre). Se algum entrar virado, o ajuste é um número nas tabelas
+`VooPorLider`/`ChaoPorLider` do `AjusteGiro` em
+`Assets/ModeloOrbit.cs`. A textura de cor solta segue a regra de
+sempre: `Modelos3D/Texturas/Voo_0_Color.jpg`, `Chao_0_Color.jpg` etc.
+O comandante inimigo não tem personagem do catálogo: continua com o
+padrão dele (`NaveLider` tingida de vermelho, voando e pousado).
+
+### Cards da esquadra (tela Livre)
+
+Cada slot virou um retângulo em pé: retrato da tropa no topo, nome
+logo abaixo e, embaixo, dividido em dois — custo de energia com o
+ícone de raio desenhado por código e, abaixo dele, o tempo de
+criação. Clique ou [A] troca igual a antes (gaveta e tooltip de
+atributos continuam). Na tela Onda, as linhas da esquadra ganharam o
+retrato e o mesmo raio, sem mudar tamanho nenhum; o Labirinto não
+mostra a esquadra e ficou como estava.
+
 ## Limpeza pendente (só você, pelo GitHub Desktop)
 
 O envio de texto não apaga arquivos do repositório. Quando puder, apague:

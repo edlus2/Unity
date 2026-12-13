@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 public class HUDXbox : MonoBehaviour
@@ -11,6 +12,12 @@ public class HUDXbox : MonoBehaviour
     public Texture2D imagemFundoMenus;
 
     [Header("Botões Personalizados do Lobby")]
+    // Prioridade: PNG sem texto em Assets/Resources/Botoes/
+    // (Botao_Play, Botao_Bag, Botao_Shop, Botao_Progresso,
+    // Botao_Conquistas, Botao_Opcoes, Botao_ComoJogar, Botao_Voltar)
+    // com o texto escrito pelo código por cima. Sem o arquivo lá,
+    // vale a textura destes campos do Inspector (arte antiga) e, sem
+    // ela também, o botão desenhado por código de sempre.
     public Texture2D texBotaoPlay;
     public Texture2D texBotaoBag;
     public Texture2D texBotaoShop;
@@ -34,6 +41,10 @@ public class HUDXbox : MonoBehaviour
     public Texture2D texBotaoIniciarBatalha;
 
     [Header("Ícones dos Itens da Loja e Bolsa (Arraste PNGs aqui quando quiser)")]
+    // Retratos: prioridade para Assets/Resources/Retratos/
+    // (Lider_0..Lider_9.png e Tropa_0..Tropa_9.png, pelo id do
+    // catálogo). Sem o arquivo lá, vale o ícone destes campos e, sem
+    // ele também, o quadrado colorido de sempre. Skins não mudam.
     public Texture2D[] iconesPersonagens = new Texture2D[10];
     public Texture2D[] iconesSoldados = new Texture2D[10];
     public Texture2D[] iconesSkins = new Texture2D[10];
@@ -75,7 +86,21 @@ public class HUDXbox : MonoBehaviour
     private GUIStyle estiloHeaderTexto;
     private Texture2D texBranca;
     private Texture2D texBrilhoCircular;
+    private Texture2D texRaioEnergia; // raio desenhado por código (cards da esquadra)
     private bool estilosCriados = false;
+
+    // Cache das imagens de Resources (botões e retratos), inclusive
+    // dos arquivos que ainda não existem, para não procurar de novo
+    // a cada quadro do OnGUI.
+    private readonly Dictionary<string, Texture2D> cacheImagensResources =
+        new Dictionary<string, Texture2D>();
+
+    // Vitrine 3D: nave do jogo (Voo_<id> do personagem equipado, ou a
+    // NaveLider padrão) plugada no PalcoVitrine3D e girando. Sem o
+    // modelo, vale a vitrine antiga (modelosLideres3D da cena).
+    private GameObject vitrineModeloNave;
+    private string vitrineCaminhoAtual;
+    private bool vitrineIndisponivel; // sem palco/modelo válido: não tenta de novo
 
     private Vector3[] estrelas;
     private Vector2[] posicoesBrilho;
@@ -141,6 +166,130 @@ public class HUDXbox : MonoBehaviour
         if (GameManager.Instance != null) GameManager.Instance.AtualizarVisualVitrineLider();
     }
 
+    // Imagem de Assets/Resources/<caminho> (sem extensão), com cache.
+    // Devolve null se o arquivo ainda não estiver lá — aí quem chamou
+    // usa o visual atual (fallback), sem erro.
+    private Texture2D ObterImagemResources(string caminho)
+    {
+        if (string.IsNullOrEmpty(caminho)) return null;
+        if (cacheImagensResources.TryGetValue(caminho, out Texture2D emCache))
+            return emCache;
+        Texture2D textura = Resources.Load<Texture2D>(caminho);
+        if (textura == null)
+        {
+            // PNG importado como Sprite (2D/UI): usa a textura dele.
+            Sprite sprite = Resources.Load<Sprite>(caminho);
+            if (sprite != null) textura = sprite.texture;
+        }
+        cacheImagensResources[caminho] = textura;
+        return textura;
+    }
+
+    // Retrato do personagem: Resources/Retratos/Lider_<id>.png, senão
+    // o ícone do Inspector, senão null (quadrado colorido de sempre).
+    private Texture2D ObterRetratoLider(int liderId)
+    {
+        Texture2D retrato = ObterImagemResources("Retratos/Lider_" + liderId);
+        if (retrato != null) return retrato;
+        return (iconesPersonagens != null && liderId >= 0 &&
+                liderId < iconesPersonagens.Length)
+            ? iconesPersonagens[liderId] : null;
+    }
+
+    // Retrato da tropa: Resources/Retratos/Tropa_<id>.png, senão o
+    // ícone do Inspector, senão null (emblema de sempre).
+    private Texture2D ObterRetratoTropa(int tropaId)
+    {
+        Texture2D retrato = ObterImagemResources("Retratos/Tropa_" + tropaId);
+        if (retrato != null) return retrato;
+        return (iconesSoldados != null && tropaId >= 0 &&
+                tropaId < iconesSoldados.Length)
+            ? iconesSoldados[tropaId] : null;
+    }
+
+    // Textura do botão Voltar: Resources/Botoes/Botao_Voltar.png
+    // (sem texto dentro; o código escreve por cima), senão a arte do
+    // Inspector de sempre.
+    private Texture2D TexturaBotaoVoltar()
+    {
+        Texture2D textura = ObterImagemResources("Botoes/Botao_Voltar");
+        return textura != null ? textura : texBotaoVoltarModo;
+    }
+
+    // Pluga a nave do jogo no palco da vitrine (PalcoVitrine3D): o
+    // modelo de voo do personagem equipado (Voo_<id>.fbx) ou a nave
+    // padrão (NaveLider.fbx). Troca sozinha quando o personagem muda
+    // na bolsa. Sem modelo nenhum, vitrineModeloNave fica null e a
+    // vitrine antiga da cena (modelosLideres3D) continua valendo.
+    private void GarantirModeloVitrineNave(int liderId)
+    {
+        string caminho = ModeloOrbit.CaminhoModeloVooLider(liderId);
+        if (caminho == vitrineCaminhoAtual &&
+            (caminho == null || vitrineModeloNave != null || vitrineIndisponivel))
+            return;
+
+        if (vitrineModeloNave != null)
+        {
+            vitrineModeloNave.SetActive(false);
+            Destroy(vitrineModeloNave);
+            vitrineModeloNave = null;
+        }
+        vitrineCaminhoAtual = caminho;
+        if (caminho == null) return;
+
+        Transform palco = ObterPalcoVitrine();
+        if (palco == null)
+        {
+            vitrineIndisponivel = true;
+            return;
+        }
+
+        // A câmera da vitrine (CamVitrine3D) fica pertinho do palco
+        // (z = 1,2, na altura y = 0,5): a nave entra menor que na
+        // batalha e centrada na altura da câmera, senão estoura o
+        // enquadramento da RenderTexture. O giro é num pivô no centro
+        // da nave, para ela girar no lugar mesmo se a origem do FBX
+        // vier deslocada.
+        GameObject pivo = new GameObject("Vitrine_Pivo_Nave");
+        pivo.transform.SetParent(palco, false);
+        pivo.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+        pivo.transform.localRotation = Quaternion.identity;
+        pivo.transform.localScale = Vector3.one;
+
+        GameObject suporte = ModeloOrbit.Plugar(pivo.transform, caminho,
+            new ModeloOrbit.Opcoes
+            {
+                nomeSuporte = "Vitrine_Nave_Lider",
+                tamanhoAlvo = 0.85f,
+                usarAltura = false,
+                ancoragem = ModeloOrbit.Ancoragem.Centro,
+                giroYGraus = ModeloOrbit.AjusteGiro.GiroVoo(liderId)
+            });
+        if (suporte == null)
+        {
+            Destroy(pivo);
+            vitrineIndisponivel = true;
+            return;
+        }
+        vitrineModeloNave = pivo;
+    }
+
+    private Transform ObterPalcoVitrine()
+    {
+        // O palco é o pai dos modelos da vitrine ligados no Inspector.
+        if (modelosLideres3D != null)
+        {
+            foreach (GameObject modelo in modelosLideres3D)
+            {
+                if (modelo != null && modelo.scene.IsValid() &&
+                    modelo.transform.parent != null)
+                    return modelo.transform.parent;
+            }
+        }
+        GameObject palco = GameObject.Find("PalcoVitrine3D");
+        return palco != null ? palco.transform : null;
+    }
+
     // Giro suave da vitrine 3D: acelera ao entrar nas telas com vitrine
     // e freia ao sair, em vez de ligar/desligar de repente. Roda no
     // Update (1x por quadro, tempo real) — o OnGUI pode rodar várias
@@ -156,6 +305,12 @@ public class HUDXbox : MonoBehaviour
                 || telaAtual == TelaMenu.PrepSobrevivencia
                 || telaAtual == TelaMenu.Bolsa);
 
+        // Nave do personagem equipado plugada no palco (troca junto
+        // quando ele muda na bolsa/loja).
+        if (vitrineVisivel && PerfilManager.Instance != null)
+            GarantirModeloVitrineNave(
+                PerfilManager.Instance.ObterLiderEquipado().id);
+
         float velocidadeAlvo = 0f;
         if (vitrineVisivel)
             velocidadeAlvo = OpcoesOrbit.reduzirTremida ? 10f : 22f;
@@ -168,11 +323,15 @@ public class HUDXbox : MonoBehaviour
             return;
         }
 
+        float giro = velocidadeVitrineAtual * Time.unscaledDeltaTime;
+        if (vitrineModeloNave != null && vitrineModeloNave.activeSelf)
+            vitrineModeloNave.transform.Rotate(0f, giro, 0f, Space.Self);
+
         if (modelosLideres3D == null) return;
         foreach (GameObject modelo in modelosLideres3D)
         {
             if (modelo != null && modelo.activeSelf && modelo.scene.IsValid())
-                modelo.transform.Rotate(0f, velocidadeVitrineAtual * Time.unscaledDeltaTime, 0f, Space.Self);
+                modelo.transform.Rotate(0f, giro, 0f, Space.Self);
         }
     }
 
@@ -311,31 +470,27 @@ public class HUDXbox : MonoBehaviour
 
         if (telaAtual == TelaMenu.Lobby)
         {
-            // 0 PLAY, 1 BAG, 2 SHOP, 3 Progresso, 4 Conquistas, 5 Opções, 6 Como Jogar
+            // Todos os botões do mesmo tamanho, em duas colunas:
+            // esquerda 0 PLAY, 1 BAG, 2 SHOP, 3 Progresso;
+            // direita 4 Conquistas, 5 Opções, 6 Como Jogar.
+            int colunaLobby = indiceBotaoLobby < 4 ? 0 : 1;
+            int linhaLobby = indiceBotaoLobby < 4
+                ? indiceBotaoLobby : indiceBotaoLobby - 4;
+            int linhasColuna = colunaLobby == 0 ? 4 : 3;
+
             if (dir.y < 0f)
-            {
-                if (indiceBotaoLobby < 2) indiceBotaoLobby++;
-                else if (indiceBotaoLobby == 2) indiceBotaoLobby = 3;
-                else if (indiceBotaoLobby == 3 || indiceBotaoLobby == 4) indiceBotaoLobby += 2;
-                else indiceBotaoLobby = 0;
-            }
+                linhaLobby = (linhaLobby + 1) % linhasColuna;
             else if (dir.y > 0f)
+                linhaLobby = (linhaLobby + linhasColuna - 1) % linhasColuna;
+            else if (dir.x > 0f && colunaLobby == 0)
             {
-                if (indiceBotaoLobby == 0) indiceBotaoLobby = 5;
-                else if (indiceBotaoLobby <= 2) indiceBotaoLobby--;
-                else if (indiceBotaoLobby == 3 || indiceBotaoLobby == 4) indiceBotaoLobby = 2;
-                else indiceBotaoLobby -= 2;
+                colunaLobby = 1;
+                linhaLobby = Mathf.Min(linhaLobby, 2);
             }
-            else if (dir.x > 0f)
-            {
-                if (indiceBotaoLobby == 3) indiceBotaoLobby = 4;
-                else if (indiceBotaoLobby == 5) indiceBotaoLobby = 6;
-            }
-            else if (dir.x < 0f)
-            {
-                if (indiceBotaoLobby == 4) indiceBotaoLobby = 3;
-                else if (indiceBotaoLobby == 6) indiceBotaoLobby = 5;
-            }
+            else if (dir.x < 0f && colunaLobby == 1)
+                colunaLobby = 0;
+
+            indiceBotaoLobby = colunaLobby == 0 ? linhaLobby : linhaLobby + 4;
 
             if (confirmar)
             {
@@ -968,6 +1123,8 @@ public class HUDXbox : MonoBehaviour
         }
         texBrilhoCircular.Apply();
 
+        texRaioEnergia = GerarTexturaRaioEnergia();
+
         estrelas = new Vector3[90];
         Random.State estadoAnterior = Random.state;
         Random.InitState(42);
@@ -1407,6 +1564,78 @@ public class HUDXbox : MonoBehaviour
         return (Input.mousePosition - ultimaPosMouse).sqrMagnitude > 1f;
     }
 
+    // Ícone de energia desenhado por código: um raio amarelo gerado
+    // pixel a pixel (polígono), sem depender de glifo de fonte nem de
+    // arquivo de imagem. Usado nos cards da esquadra.
+    private Texture2D GerarTexturaRaioEnergia()
+    {
+        int largura = 24;
+        int altura = 32;
+        // Contorno do raio em coordenadas 0..1 (y = 0 no topo).
+        Vector2[] contorno =
+        {
+            new Vector2(0.58f, 0.00f),
+            new Vector2(0.14f, 0.56f),
+            new Vector2(0.42f, 0.56f),
+            new Vector2(0.30f, 1.00f),
+            new Vector2(0.86f, 0.42f),
+            new Vector2(0.56f, 0.42f)
+        };
+
+        Texture2D textura = new Texture2D(largura, altura, TextureFormat.RGBA32, false);
+        for (int y = 0; y < altura; y++)
+        {
+            for (int x = 0; x < largura; x++)
+            {
+                // SetPixel conta y de baixo para cima; o contorno, do topo.
+                Vector2 ponto = new Vector2(
+                    (x + 0.5f) / largura,
+                    1f - (y + 0.5f) / altura);
+                bool dentro = false;
+                for (int i = 0, j = contorno.Length - 1; i < contorno.Length; j = i++)
+                {
+                    Vector2 a = contorno[i];
+                    Vector2 b = contorno[j];
+                    if ((a.y > ponto.y) != (b.y > ponto.y) &&
+                        ponto.x < (b.x - a.x) * (ponto.y - a.y) / (b.y - a.y) + a.x)
+                        dentro = !dentro;
+                }
+                textura.SetPixel(x, y, dentro
+                    ? new Color(1f, 0.85f, 0.20f, 1f)
+                    : new Color(0f, 0f, 0f, 0f));
+            }
+        }
+        textura.Apply();
+        return textura;
+    }
+
+    // Raio + custo de energia centrados na área (ícone à esquerda do
+    // número), no estilo dos cards da esquadra.
+    private void DesenharCustoEnergia(Rect area, int custo, int tamanhoFonte)
+    {
+        Color corAnt = GUI.color;
+        float iconeW = area.height * 0.62f;
+        float iconeH = area.height * 0.82f;
+        float textoW = 44f;
+        float inicioX = area.center.x - (iconeW + 4f + textoW) * 0.5f;
+
+        if (texRaioEnergia != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(inicioX,
+                area.center.y - iconeH * 0.5f, iconeW, iconeH),
+                texRaioEnergia, ScaleMode.StretchToFill, true);
+        }
+
+        GUIStyle estiloCusto = new GUIStyle(estiloHeaderTexto);
+        estiloCusto.fontSize = tamanhoFonte;
+        estiloCusto.alignment = TextAnchor.MiddleLeft;
+        estiloCusto.normal.textColor = new Color(1f, 0.85f, 0.25f);
+        GUI.Label(new Rect(inicioX + iconeW + 4f, area.y, textoW, area.height),
+            custo.ToString(CultureInfo.InvariantCulture), estiloCusto);
+        GUI.color = corAnt;
+    }
+
     // Borda + brilho do botão focado (controle/teclado) ou sob o mouse.
     // É o ponto central: todos os botões que chamam daqui ganham o
     // brilho sem mudar formato, posição nem opção nenhuma.
@@ -1550,27 +1779,72 @@ public class HUDXbox : MonoBehaviour
             OpcoesOrbit.qualidadeGrafica <= 0 ? 10 : 20);
     }
 
-    private bool DesenharBotaoImagem(Rect area, Texture2D textura, string textoFallback, int indiceBotao)
+    // Botão do lobby, todos no mesmo tamanho e estilo. Prioridade da
+    // imagem: PNG sem texto de Assets/Resources/Botoes/<nomeArquivo>
+    // (o código escreve o texto por cima) > arte antiga do Inspector
+    // (já vem com texto, então nada é escrito por cima) > botão
+    // desenhado por código. Brilho de foco (mouse/controle) sempre.
+    private bool DesenharBotaoMenu(Rect area, string nomeArquivo,
+        Texture2D texturaInspector, string texto, int indiceBotao)
     {
-        if (area.Contains(Event.current.mousePosition) && MouseMexeu())
+        bool hover = area.Contains(Event.current.mousePosition);
+        if (hover && MouseMexeu())
             indiceBotaoLobby = indiceBotao;
 
         bool selecionado = (indiceBotaoLobby == indiceBotao);
+        bool clicou = GUI.Button(area, GUIContent.none, GUIStyle.none);
 
-        if (textura == null)
-        {
-            bool clicouFallback = GUI.Button(area, textoFallback, estiloBotaoGrande);
-            DesenharBordaFoco(area, selecionado);
-            return clicouFallback;
-        }
+        Texture2D texturaResources =
+            ObterImagemResources("Botoes/" + nomeArquivo);
 
         Color corAnterior = GUI.color;
-        GUI.color = selecionado ? new Color(1.22f, 1.22f, 1.22f, 1f) : Color.white;
-        GUI.DrawTexture(area, textura, ScaleMode.ScaleToFit);
+        if (texturaResources != null)
+        {
+            GUI.color = (selecionado || hover)
+                ? new Color(1.22f, 1.22f, 1.22f, 1f) : Color.white;
+            GUI.DrawTexture(area, texturaResources, ScaleMode.StretchToFill);
+            GUI.color = Color.white;
+            DesenharTextoBotaoMenu(area, texto, selecionado || hover);
+        }
+        else if (texturaInspector != null)
+        {
+            GUI.color = (selecionado || hover)
+                ? new Color(1.22f, 1.22f, 1.22f, 1f) : Color.white;
+            GUI.DrawTexture(area, texturaInspector, ScaleMode.ScaleToFit);
+            GUI.color = Color.white;
+        }
+        else
+        {
+            GUI.color = (selecionado || hover)
+                ? new Color(0.14f, 0.30f, 0.44f, 0.96f)
+                : new Color(0.06f, 0.12f, 0.20f, 0.92f);
+            GUI.DrawTexture(area, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(area,
+                new Color(0.20f, 0.85f, 1f, selecionado ? 0.95f : 0.45f), 2f);
+            DesenharTextoBotaoMenu(area, texto, selecionado || hover);
+        }
+
         DesenharBordaFoco(area, selecionado);
         GUI.color = corAnterior;
+        return clicou;
+    }
 
-        return GUI.Button(area, GUIContent.none, GUIStyle.none);
+    // Texto do botão do lobby, escrito pelo código por cima da imagem
+    // (que vem sem texto), com sombra para ler em qualquer arte.
+    private void DesenharTextoBotaoMenu(Rect area, string texto, bool destaque)
+    {
+        GUIStyle estilo = new GUIStyle(estiloHeaderTexto);
+        estilo.fontSize = Mathf.RoundToInt(
+            Mathf.Min(area.height * 0.34f, 30f) * OpcoesOrbit.FatorTexto);
+        estilo.alignment = TextAnchor.MiddleCenter;
+
+        estilo.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
+        GUI.Label(new Rect(area.x + 2f, area.y + 2f, area.width, area.height),
+            texto, estilo);
+        estilo.normal.textColor = destaque
+            ? Color.white : new Color(0.92f, 0.96f, 1f);
+        GUI.Label(area, texto, estilo);
     }
 
     private bool DesenharBotaoCustomizado(Rect area, Texture2D textura, string texto, bool focado, int indiceFocoModo)
@@ -1785,9 +2059,7 @@ public class HUDXbox : MonoBehaviour
         GUI.DrawTexture(new Rect(cx - 65f, cy + 68f, 130f, 6f), texBranca);
 
         Texture texModelo3D = ObterTexturaVitrine3D();
-        Texture2D texPersonagem = (iconesPersonagens != null && liderEq.id >= 0 && liderEq.id < iconesPersonagens.Length)
-            ? iconesPersonagens[liderEq.id]
-            : null;
+        Texture2D texPersonagem = ObterRetratoLider(liderEq.id);
 
         if (texModelo3D != null)
         {
@@ -1872,9 +2144,7 @@ public class HUDXbox : MonoBehaviour
         GUI.DrawTexture(new Rect(cx - 72f, cy + 76f, 144f, 6f), texBranca);
 
         Texture texModelo3D = ObterTexturaVitrine3D();
-        Texture2D texPersonagem = (iconesPersonagens != null && liderEq.id >= 0 && liderEq.id < iconesPersonagens.Length)
-            ? iconesPersonagens[liderEq.id]
-            : null;
+        Texture2D texPersonagem = ObterRetratoLider(liderEq.id);
 
         if (texModelo3D != null)
         {
@@ -1921,50 +2191,80 @@ public class HUDXbox : MonoBehaviour
 
     private MaterialPropertyBlock propBlockVitrine;
 
+    // Textura da vitrine 3D (bolsa e prévias de modo). Quem aparece
+    // girando no palco é a nave do jogo: o modelo de voo do
+    // personagem equipado (Voo_<id>.fbx) ou a NaveLider padrão, nas
+    // cores dela mesma, igual à batalha. Sem modelo de nave na
+    // pasta, volta a vitrine antiga da cena (modelosLideres3D,
+    // tingida pela skin). Sem nada disso, devolve null e quem chamou
+    // mostra o retrato do personagem.
     private Texture ObterTexturaVitrine3D()
     {
         if (texturaVitrine3D == null) return null;
 
         PerfilManager perfil = PerfilManager.Instance;
-        if (perfil != null && modelosLideres3D != null && modelosLideres3D.Length > 0)
+        if (perfil == null) return null;
+        DadosLider liderEq = perfil.ObterLiderEquipado();
+
+        GarantirModeloVitrineNave(liderEq.id);
+        if (vitrineModeloNave != null)
         {
-            if (propBlockVitrine == null)
-                propBlockVitrine = new MaterialPropertyBlock();
-
-            DadosLider liderEq = perfil.ObterLiderEquipado();
-            DadosSkin skinEq = perfil.ObterSkinEquipada();
-
-            for (int i = 0; i < modelosLideres3D.Length; i++)
+            if (!vitrineModeloNave.activeSelf)
+                vitrineModeloNave.SetActive(true);
+            // Esconde os modelos antigos do palco para não aparecerem
+            // junto com a nave na RenderTexture.
+            if (modelosLideres3D != null)
             {
-                GameObject modelo = modelosLideres3D[i];
-                if (modelo == null) continue;
-
-                // Ignora se alguém arrastou um asset da pasta Project em vez do objeto da Hierarchy
-                if (!modelo.scene.IsValid()) continue;
-
-                bool ativo = (i == liderEq.id) || (liderEq.id >= modelosLideres3D.Length && i == 0);
-                if (modelo.activeSelf != ativo)
-                    modelo.SetActive(ativo);
-
-                if (ativo)
+                foreach (GameObject modelo in modelosLideres3D)
                 {
-                    // O giro fica no Update (AtualizarRotacaoVitrine):
-                    // aqui dentro do OnGUI ele rodaria várias vezes por
-                    // quadro, com velocidade irregular.
-                    Renderer[] rends = modelo.GetComponentsInChildren<Renderer>();
-                    foreach (var r in rends)
-                    {
-                        if (r == null) continue;
-                        r.GetPropertyBlock(propBlockVitrine);
-                        propBlockVitrine.SetColor("_BaseColor", skinEq.corSkin);
-                        propBlockVitrine.SetColor("_Color", skinEq.corSkin);
-                        r.SetPropertyBlock(propBlockVitrine);
-                    }
+                    if (modelo != null && modelo.scene.IsValid() &&
+                        modelo.activeSelf)
+                        modelo.SetActive(false);
+                }
+            }
+            return texturaVitrine3D;
+        }
+
+        if (modelosLideres3D == null || modelosLideres3D.Length == 0)
+            return null;
+
+        if (propBlockVitrine == null)
+            propBlockVitrine = new MaterialPropertyBlock();
+
+        DadosSkin skinEq = perfil.ObterSkinEquipada();
+        bool algumAtivo = false;
+
+        for (int i = 0; i < modelosLideres3D.Length; i++)
+        {
+            GameObject modelo = modelosLideres3D[i];
+            if (modelo == null) continue;
+
+            // Ignora se alguém arrastou um asset da pasta Project em vez do objeto da Hierarchy
+            if (!modelo.scene.IsValid()) continue;
+
+            bool ativo = (i == liderEq.id) || (liderEq.id >= modelosLideres3D.Length && i == 0);
+            if (modelo.activeSelf != ativo)
+                modelo.SetActive(ativo);
+
+            if (ativo)
+            {
+                algumAtivo = true;
+                // O giro fica no Update (AtualizarRotacaoVitrine):
+                // aqui dentro do OnGUI ele rodaria várias vezes por
+                // quadro, com velocidade irregular.
+                Renderer[] rends = modelo.GetComponentsInChildren<Renderer>();
+                foreach (var r in rends)
+                {
+                    if (r == null) continue;
+                    r.GetPropertyBlock(propBlockVitrine);
+                    propBlockVitrine.SetColor("_BaseColor", skinEq.corSkin);
+                    propBlockVitrine.SetColor("_Color", skinEq.corSkin);
+                    r.SetPropertyBlock(propBlockVitrine);
                 }
             }
         }
 
-        return texturaVitrine3D;
+        return algumAtivo ? texturaVitrine3D : null;
     }
 
     private bool DesenharBotaoSeletorLateral(Rect area, string titulo, string subtitulo, int indiceFoco)
@@ -2283,17 +2583,26 @@ public class HUDXbox : MonoBehaviour
         {
             slotAbertoParaTroca = -1;
 
+            // Todos os botões do lobby no mesmo tamanho (320x82) e no
+            // mesmo estilo, em duas colunas: PLAY/BAG/SHOP/PROGRESSO à
+            // esquerda e CONQUISTAS/OPÇÕES/COMO JOGAR à direita,
+            // deixando o lado direito da tela livre para a arte.
             float btnX = 65f;
             float btnW = 320f;
             float btnH = 82f;
+            float btnY = 150f;
+            float btnPassoY = 100f;
+            float btnColuna2X = btnX + btnW + 24f;
 
-            if (DesenharBotaoImagem(new Rect(btnX, 200f, btnW, btnH), texBotaoPlay, "PLAY", 0))
+            if (DesenharBotaoMenu(new Rect(btnX, btnY, btnW, btnH),
+                    "Botao_Play", texBotaoPlay, "PLAY", 0))
             {
                 focoEscolherModo = 0;
                 telaAtual = TelaMenu.EscolherModo;
             }
 
-            if (DesenharBotaoImagem(new Rect(btnX, 300f, btnW, btnH), texBotaoBag, "BAG", 1))
+            if (DesenharBotaoMenu(new Rect(btnX, btnY + btnPassoY, btnW, btnH),
+                    "Botao_Bag", texBotaoBag, "BAG", 1))
             {
                 abaBolsa = 0;
                 focoGradeIndex = 0;
@@ -2302,7 +2611,8 @@ public class HUDXbox : MonoBehaviour
                 telaAtual = TelaMenu.Bolsa;
             }
 
-            if (DesenharBotaoImagem(new Rect(btnX, 400f, btnW, btnH), texBotaoShop, "SHOP", 2))
+            if (DesenharBotaoMenu(new Rect(btnX, btnY + btnPassoY * 2f, btnW, btnH),
+                    "Botao_Shop", texBotaoShop, "SHOP", 2))
             {
                 abaLoja = 0;
                 focoGradeIndex = 0;
@@ -2311,19 +2621,23 @@ public class HUDXbox : MonoBehaviour
                 telaAtual = TelaMenu.Loja;
             }
 
-            // Fileira extra do menu completo (mesmo estilo dos botões dele)
-            float extraW = (btnW - 10f) / 2f;
-            float extraH = 50f;
-            if (DesenharBotaoLobbyExtra(new Rect(btnX, 498f, extraW, extraH), "PROGRESSO", 3))
+            if (DesenharBotaoMenu(new Rect(btnX, btnY + btnPassoY * 3f, btnW, btnH),
+                    "Botao_Progresso", null, "PROGRESSO", 3))
                 telaAtual = TelaMenu.Progresso;
-            if (DesenharBotaoLobbyExtra(new Rect(btnX + extraW + 10f, 498f, extraW, extraH), "CONQUISTAS", 4))
+
+            if (DesenharBotaoMenu(new Rect(btnColuna2X, btnY, btnW, btnH),
+                    "Botao_Conquistas", null, "CONQUISTAS", 4))
                 telaAtual = TelaMenu.Conquistas;
-            if (DesenharBotaoLobbyExtra(new Rect(btnX, 556f, extraW, extraH), "OPÇÕES", 5))
+
+            if (DesenharBotaoMenu(new Rect(btnColuna2X, btnY + btnPassoY, btnW, btnH),
+                    "Botao_Opcoes", null, "OPÇÕES", 5))
             {
                 focoOpcoes = 0;
                 telaAtual = TelaMenu.Opcoes;
             }
-            if (DesenharBotaoLobbyExtra(new Rect(btnX + extraW + 10f, 556f, extraW, extraH), "COMO JOGAR", 6))
+
+            if (DesenharBotaoMenu(new Rect(btnColuna2X, btnY + btnPassoY * 2f, btnW, btnH),
+                    "Botao_ComoJogar", null, "COMO JOGAR", 6))
                 telaAtual = TelaMenu.ComoJogar;
         }
         else if (telaAtual == TelaMenu.EscolherModo)
@@ -2388,7 +2702,7 @@ public class HUDXbox : MonoBehaviour
 
             Rect btnVoltarLobby = new Rect((w - 280f) / 2f, h - 58f, 280f, 46f);
             bool hoverVoltar = btnVoltarLobby.Contains(Event.current.mousePosition);
-            if (DesenharBotaoCustomizado(btnVoltarLobby, texBotaoVoltarModo, "◄ VOLTAR AO LOBBY [B]", hoverVoltar || focoEscolherModo == 4, 4))
+            if (DesenharBotaoCustomizado(btnVoltarLobby, TexturaBotaoVoltar(), "◄ VOLTAR AO LOBBY [B]", hoverVoltar || focoEscolherModo == 4, 4))
                 telaAtual = TelaMenu.Lobby;
         }
 
@@ -2397,7 +2711,7 @@ public class HUDXbox : MonoBehaviour
             DesenharTextoComSombra(new Rect(0f, 58f, w, 32f), "LIVRE — [A] Selecionar/Trocar | [B] Voltar", estiloPainelTransparente);
 
             float painelY = 96f;
-            float painelH = 398f; // Área central e laterais bem maiores para visualizar personagem e mapa
+            float painelH = 380f; // Área central e laterais (um pouco menor para os cards da esquadra em pé caberem embaixo)
             float latLarg = 285f;
             float margemX = 34f;
 
@@ -2445,7 +2759,7 @@ public class HUDXbox : MonoBehaviour
             }
 
             GUI.color = new Color(1f, 1f, 1f, 0.15f);
-            GUI.DrawTexture(new Rect(painelEsq.x + 16f, painelEsq.y + 296f, painelEsq.width - 32f, 1f), texBranca);
+            GUI.DrawTexture(new Rect(painelEsq.x + 16f, painelEsq.y + 286f, painelEsq.width - 32f, 1f), texBranca);
             GUI.color = Color.white;
 
             string[] nomesDif = { "Fácil", "Normal", "Difícil" };
@@ -2459,7 +2773,7 @@ public class HUDXbox : MonoBehaviour
             float largDif = (painelEsq.width - 36f) / 3f;
             for (int d = 0; d < 3; d++)
             {
-                Rect rDif = new Rect(painelEsq.x + 14f + d * (largDif + 4f), painelEsq.y + 316f, largDif, 58f);
+                Rect rDif = new Rect(painelEsq.x + 14f + d * (largDif + 4f), painelEsq.y + 298f, largDif, 58f);
                 bool hoverD = rDif.Contains(Event.current.mousePosition);
                 if (hoverD && MouseMexeu()) focoBatalhaLivre = 5 + d;
 
@@ -2511,7 +2825,7 @@ public class HUDXbox : MonoBehaviour
             if (DesenharBotaoSeletorLateral(rBtnSkin, "◄ Trocar Skin ►", skinEq.nome, 9))
                 TrocarProximaSkinDesbloqueada(perfil);
 
-            Rect rInfoEquip = new Rect(painelDir.x + 14f, painelDir.y + 214f, painelDir.width - 28f, 84f);
+            Rect rInfoEquip = new Rect(painelDir.x + 14f, painelDir.y + 206f, painelDir.width - 28f, 78f);
             GUI.color = new Color(0.05f, 0.09f, 0.15f, 0.85f);
             GUI.DrawTexture(rInfoEquip, texBranca);
             GUI.color = Color.white;
@@ -2523,7 +2837,7 @@ public class HUDXbox : MonoBehaviour
             stInfoEquip.normal.textColor = new Color(0.75f, 0.90f, 0.98f);
             GUI.Label(rInfoEquip, "STATUS DO LÍDER ATIVO\nVida Máxima: " + liderEq.vidaMaxima + "\nSkin: " + skinEq.nome, stInfoEquip);
 
-            Rect rBtnBolsa = new Rect(painelDir.x + 14f, painelDir.y + 316f, painelDir.width - 28f, 58f);
+            Rect rBtnBolsa = new Rect(painelDir.x + 14f, painelDir.y + 296f, painelDir.width - 28f, 58f);
             if (DesenharBotaoSeletorLateral(rBtnBolsa, "ABRIR BOLSA COMPLETA", "Gerenciar Heróis, Skins e Tropas", 16))
             {
                 abaBolsa = 0;
@@ -2533,22 +2847,25 @@ public class HUDXbox : MonoBehaviour
             }
 
             // =========================================================
-            // PAINEL INFERIOR DESCIDO: 5 SLOTS COM IMAGEM + TOOLTIP HOVER
+            // PAINEL INFERIOR: ESQUADRA EM 5 CARDS EM PÉ (retrato no
+            // topo, nome, custo de energia e tempo de criação embaixo)
+            // + TOOLTIP HOVER. Clique/[A] troca igual a antes.
             // =========================================================
             float slotsY = painelY + painelH + 10f; // Bem próximo dos botões inferiores
-            float slotsH = 140f;
-            Rect painelSlots = new Rect(margemX, slotsY, w - margemX * 2f, slotsH);
+            float slotsH = 172f;
+            float largSlot = 116f;
+            float altSlot = 134f;
+            float espacoSlot = 16f;
+            float larguraGrupoSlots = largSlot * 5f + espacoSlot * 4f;
+            Rect painelSlots = new Rect((w - (larguraGrupoSlots + 36f)) / 2f,
+                slotsY, larguraGrupoSlots + 36f, slotsH);
             DesenharPainelVidroEscuro(painelSlots, new Color(0.18f, 0.85f, 1f));
 
             GUIStyle stTituloSlots = new GUIStyle(estiloHeaderTexto);
             stTituloSlots.fontSize = 12;
             stTituloSlots.normal.textColor = new Color(0.85f, 0.96f, 1f);
-            GUI.Label(new Rect(painelSlots.x, painelSlots.y + 4f, painelSlots.width, 20f),
-                "ESQUADRA DE COMBATE — PASSE O MOUSE PARA VER ATRIBUTOS | CLIQUE OU [A] PARA TROCAR", stTituloSlots);
-
-            float areaSlotsLarg = painelSlots.width - 36f;
-            float espacoSlot = 14f;
-            float largSlot = (areaSlotsLarg - espacoSlot * 4f) / 5f;
+            GUI.Label(new Rect(painelSlots.x, painelSlots.y + 5f, painelSlots.width, 20f),
+                "ESQUADRA DE COMBATE — CLIQUE OU [A] PARA TROCAR", stTituloSlots);
 
             int slotParaTooltip = -1;
             Rect rectSlotTooltip = Rect.zero;
@@ -2556,7 +2873,7 @@ public class HUDXbox : MonoBehaviour
             for (int s = 0; s < 5; s++)
             {
                 DadosTropaCatalogo tSlot = perfil.ObterTropaNoSlot(s);
-                Rect rSlot = new Rect(painelSlots.x + 18f + s * (largSlot + espacoSlot), painelSlots.y + 26f, largSlot, 104f);
+                Rect rSlot = new Rect(painelSlots.x + 18f + s * (largSlot + espacoSlot), painelSlots.y + 30f, largSlot, altSlot);
                 bool hoverS = rSlot.Contains(Event.current.mousePosition);
                 if (hoverS && MouseMexeu()) focoBatalhaLivre = 10 + s;
 
@@ -2576,58 +2893,69 @@ public class HUDXbox : MonoBehaviour
                     focoGavetaTropa = 0;
                 }
 
-                // Fundo do card de imagem do slot
+                // Fundo do card em pé do slot
                 GUI.color = abertoS
                     ? new Color(0.24f, 0.32f, 0.10f, 0.96f)
                     : ((focadoS || hoverS) ? new Color(0.12f, 0.28f, 0.42f, 0.96f) : new Color(0.05f, 0.09f, 0.15f, 0.94f));
                 GUI.DrawTexture(rSlot, texBranca);
                 GUI.color = Color.white;
 
-                // Imagem da tropa/personagem no slot (ou emblema se ainda não houver PNG)
-                Texture2D texTropa = (iconesSoldados != null && tSlot.id >= 0 && tSlot.id < iconesSoldados.Length)
-                    ? iconesSoldados[tSlot.id]
-                    : null;
-
-                Rect areaImgSlot = new Rect(rSlot.x + 10f, rSlot.y + 18f, rSlot.width - 20f, rSlot.height - 38f);
+                // Topo: retrato da tropa (Resources/Retratos/Tropa_<id>
+                // ou ícone do Inspector; sem imagem, emblema de sempre)
+                Texture2D texTropa = ObterRetratoTropa(tSlot.id);
+                Rect areaRetrato = new Rect(rSlot.x + 8f, rSlot.y + 8f, rSlot.width - 16f, 62f);
                 if (texTropa != null)
                 {
-                    GUI.DrawTexture(areaImgSlot, texTropa, ScaleMode.ScaleToFit);
+                    GUI.DrawTexture(areaRetrato, texTropa, ScaleMode.ScaleToFit);
                 }
                 else
                 {
-                    // Emblema visual enquanto não houver imagem PNG atribuída no Inspector
                     GUI.color = new Color(0.18f, 0.72f, 0.95f, 0.25f);
-                    GUI.DrawTexture(new Rect(areaImgSlot.center.x - 24f, areaImgSlot.center.y - 22f, 48f, 44f), texBranca);
+                    GUI.DrawTexture(new Rect(areaRetrato.center.x - 24f, areaRetrato.center.y - 22f, 48f, 44f), texBranca);
                     GUI.color = Color.white;
-                    DesenharBordaRetangulo(new Rect(areaImgSlot.center.x - 24f, areaImgSlot.center.y - 22f, 48f, 44f), new Color(0.25f, 0.85f, 1f, 0.65f), 1.5f);
+                    DesenharBordaRetangulo(new Rect(areaRetrato.center.x - 24f, areaRetrato.center.y - 22f, 48f, 44f), new Color(0.25f, 0.85f, 1f, 0.65f), 1.5f);
 
                     GUIStyle stSigla = new GUIStyle(estiloHeaderTexto);
                     stSigla.fontSize = 18;
                     stSigla.normal.textColor = new Color(0.75f, 0.96f, 1f);
                     string sigla = string.IsNullOrEmpty(tSlot.nomeCurto) ? "?" : tSlot.nomeCurto.Substring(0, Mathf.Min(2, tSlot.nomeCurto.Length)).ToUpper();
-                    GUI.Label(areaImgSlot, sigla, stSigla);
+                    GUI.Label(areaRetrato, sigla, stSigla);
                 }
 
-                // Tag superior com número do slot e energia
-                GUIStyle stTopSlot = new GUIStyle(estiloHeaderTexto);
-                stTopSlot.fontSize = 10;
-                stTopSlot.alignment = TextAnchor.MiddleLeft;
-                stTopSlot.normal.textColor = new Color(0.65f, 0.88f, 1f);
-                GUI.Label(new Rect(rSlot.x + 6f, rSlot.y + 2f, rSlot.width - 12f, 16f), "SLOT " + (s + 1), stTopSlot);
+                // Número do slot, discreto no canto do retrato
+                GUIStyle stNumSlot = new GUIStyle(estiloHeaderTexto);
+                stNumSlot.fontSize = 10;
+                stNumSlot.alignment = TextAnchor.MiddleLeft;
+                stNumSlot.normal.textColor = new Color(0.65f, 0.88f, 1f);
+                GUI.Label(new Rect(rSlot.x + 6f, rSlot.y + 3f, 40f, 15f),
+                    "SLOT " + (s + 1), stNumSlot);
 
-                stTopSlot.alignment = TextAnchor.MiddleRight;
-                stTopSlot.normal.textColor = new Color(1f, 0.85f, 0.25f);
-                GUI.Label(new Rect(rSlot.x + 6f, rSlot.y + 2f, rSlot.width - 12f, 16f), "⚡" + tSlot.custoEnergiaPartida, stTopSlot);
+                // Nome da tropa, bem visível logo abaixo do retrato
+                GUIStyle stNomeSlot = new GUIStyle(estiloHeaderTexto);
+                stNomeSlot.fontSize = 13;
+                stNomeSlot.normal.textColor = abertoS ? Color.yellow : Color.white;
+                GUI.Label(new Rect(rSlot.x + 4f, rSlot.y + 72f, rSlot.width - 8f, 20f),
+                    tSlot.nomeCurto, stNomeSlot);
 
-                // Faixa inferior discreta com o nome da unidade
-                GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.84f);
-                GUI.DrawTexture(new Rect(rSlot.x + 1f, rSlot.yMax - 20f, rSlot.width - 2f, 19f), texBranca);
+                // Divisória entre nome e os números
+                GUI.color = new Color(0.25f, 0.85f, 1f, 0.35f);
+                GUI.DrawTexture(new Rect(rSlot.x + 10f, rSlot.y + 94f, rSlot.width - 20f, 1f), texBranca);
                 GUI.color = Color.white;
 
-                GUIStyle stNomeSlot = new GUIStyle(estiloHeaderTexto);
-                stNomeSlot.fontSize = 11;
-                stNomeSlot.normal.textColor = abertoS ? Color.yellow : Color.white;
-                GUI.Label(new Rect(rSlot.x + 4f, rSlot.yMax - 20f, rSlot.width - 8f, 19f), tSlot.nomeCurto, stNomeSlot);
+                // Embaixo, dividido em dois: custo de energia (raio
+                // desenhado por código + número) e, abaixo dele, o
+                // tempo de criação da tropa.
+                DesenharCustoEnergia(
+                    new Rect(rSlot.x + 6f, rSlot.y + 96f, rSlot.width - 12f, 19f),
+                    tSlot.custoEnergiaPartida, 13);
+
+                GUIStyle stTempoSlot = new GUIStyle(estiloHeaderTexto);
+                stTempoSlot.fontSize = 11;
+                stTempoSlot.fontStyle = FontStyle.Normal;
+                stTempoSlot.normal.textColor = new Color(0.70f, 0.90f, 1f);
+                GUI.Label(new Rect(rSlot.x + 4f, rSlot.y + 115f, rSlot.width - 8f, 17f),
+                    "Tempo: " + tSlot.tempoConstrucao.ToString("0.0", CultureInfo.InvariantCulture) + "s",
+                    stTempoSlot);
 
                 DesenharBordaRetangulo(rSlot, abertoS ? Color.yellow : ((focadoS || hoverS) ? new Color(0.25f, 0.92f, 1f, 0.95f) : new Color(0.25f, 0.65f, 0.85f, 0.35f)), 1.5f);
                 DesenharBordaFoco(rSlot, focadoS, abertoS);
@@ -2636,10 +2964,10 @@ public class HUDXbox : MonoBehaviour
             // =========================================================
             // RODAPÉ: VOLTAR E INICIAR BATALHA LIVRE (LOGO ABAIXO DOS SLOTS)
             // =========================================================
-            float rodapeY = slotsY + slotsH + 12f;
+            float rodapeY = slotsY + slotsH + 8f;
             Rect btnVoltarBL = new Rect(margemX, rodapeY, 240f, 46f);
             bool hoverVoltarBL = btnVoltarBL.Contains(Event.current.mousePosition);
-            if (DesenharBotaoCustomizado(btnVoltarBL, texBotaoVoltarModo, "◄ VOLTAR [B]", hoverVoltarBL || focoBatalhaLivre == 17, -1))
+            if (DesenharBotaoCustomizado(btnVoltarBL, TexturaBotaoVoltar(), "◄ VOLTAR [B]", hoverVoltarBL || focoBatalhaLivre == 17, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
             Rect btnIniciarBL = new Rect((w - 360f) / 2f, rodapeY - 2f, 360f, 50f);
@@ -2887,7 +3215,7 @@ public class HUDXbox : MonoBehaviour
             float rodapeY = janelaTorre.yMax - 62f;
             Rect btnVoltarTorre = new Rect(janelaTorre.x + 24f, rodapeY, 240f, 46f);
             bool hoverVoltarTorre = btnVoltarTorre.Contains(Event.current.mousePosition);
-            if (DesenharBotaoCustomizado(btnVoltarTorre, texBotaoVoltarModo, "◄ VOLTAR [B]", hoverVoltarTorre, -1))
+            if (DesenharBotaoCustomizado(btnVoltarTorre, TexturaBotaoVoltar(), "◄ VOLTAR [B]", hoverVoltarTorre, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
             Rect btnJogarFase = new Rect(janelaTorre.xMax - 464f, rodapeY - 2f, 440f, 50f);
@@ -3048,17 +3376,30 @@ public class HUDXbox : MonoBehaviour
                 GUI.color = Color.white;
                 DesenharBordaRetangulo(rLinhaSlot, hoverSlot ? new Color(0.25f, 0.92f, 1f, 0.90f) : new Color(1f, 1f, 1f, 0.14f), 1f);
 
+                // Retrato da tropa na linha (mesmo da bolsa/Livre),
+                // sem mudar o tamanho da linha nem do painel.
+                Texture2D texRetratoLinha = ObterRetratoTropa(trS.id);
+                float nomeX = rLinhaSlot.x + 10f;
+                if (texRetratoLinha != null)
+                {
+                    GUI.DrawTexture(new Rect(rLinhaSlot.x + 4f, rLinhaSlot.y + 2f,
+                        25f, rLinhaSlot.height - 4f),
+                        texRetratoLinha, ScaleMode.ScaleToFit);
+                    nomeX = rLinhaSlot.x + 34f;
+                }
+
                 GUIStyle stLinha = new GUIStyle(estiloHeaderTexto);
                 stLinha.fontSize = 12;
                 stLinha.alignment = TextAnchor.MiddleLeft;
                 stLinha.normal.textColor = Color.white;
-                GUI.Label(new Rect(rLinhaSlot.x + 10f, rLinhaSlot.y, rLinhaSlot.width - 70f, rLinhaSlot.height),
+                GUI.Label(new Rect(nomeX, rLinhaSlot.y,
+                        rLinhaSlot.xMax - 78f - nomeX, rLinhaSlot.height),
                     (s + 1) + ". " + trS.nomeCurto, stLinha);
 
-                stLinha.alignment = TextAnchor.MiddleRight;
-                stLinha.normal.textColor = new Color(1f, 0.85f, 0.25f);
-                GUI.Label(new Rect(rLinhaSlot.x + 10f, rLinhaSlot.y, rLinhaSlot.width - 20f, rLinhaSlot.height),
-                    "⚡" + trS.custoEnergiaPartida, stLinha);
+                // Custo com o raio desenhado por código, à direita.
+                DesenharCustoEnergia(new Rect(rLinhaSlot.xMax - 76f,
+                    rLinhaSlot.y + 4f, 70f, rLinhaSlot.height - 8f),
+                    trS.custoEnergiaPartida, 12);
             }
 
             Rect rBtnBolsaSob = new Rect(painelDir.x + 14f, painelDir.yMax - 64f, painelDir.width - 28f, 50f);
@@ -3076,7 +3417,7 @@ public class HUDXbox : MonoBehaviour
             float rodapeY = painelY + painelH + 18f;
             Rect btnVoltarSob = new Rect(margemX, rodapeY, 240f, 46f);
             bool hoverVoltarSob = btnVoltarSob.Contains(Event.current.mousePosition);
-            if (DesenharBotaoCustomizado(btnVoltarSob, texBotaoVoltarModo, "◄ VOLTAR [B]", hoverVoltarSob, -1))
+            if (DesenharBotaoCustomizado(btnVoltarSob, TexturaBotaoVoltar(), "◄ VOLTAR [B]", hoverVoltarSob, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
             Rect btnIniciarSob = new Rect((w - 380f) / 2f, rodapeY - 2f, 380f, 50f);
@@ -3116,33 +3457,6 @@ public class HUDXbox : MonoBehaviour
     // ------------------------------------------------------------------
     // Telas novas do menu completo (mesmo estilo visual do lobby dele)
     // ------------------------------------------------------------------
-    private bool DesenharBotaoLobbyExtra(Rect area, string texto, int indiceBotao)
-    {
-        bool hover = area.Contains(Event.current.mousePosition);
-        if (hover && MouseMexeu())
-            indiceBotaoLobby = indiceBotao;
-        bool selecionado = (indiceBotaoLobby == indiceBotao);
-
-        bool clicou = GUI.Button(area, GUIContent.none, GUIStyle.none);
-
-        Color corAnt = GUI.color;
-        GUI.color = selecionado || hover
-            ? new Color(0.14f, 0.30f, 0.44f, 0.96f)
-            : new Color(0.06f, 0.12f, 0.20f, 0.92f);
-        GUI.DrawTexture(area, texBranca);
-        GUI.color = Color.white;
-        DesenharBordaRetangulo(area, new Color(0.20f, 0.85f, 1f, selecionado ? 0.95f : 0.45f), 2f);
-
-        GUIStyle estilo = new GUIStyle(estiloHeaderTexto);
-        estilo.fontSize = Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
-        estilo.normal.textColor = selecionado ? Color.white : new Color(0.85f, 0.92f, 0.98f);
-        GUI.Label(area, texto, estilo);
-
-        DesenharBordaFoco(area, selecionado);
-        GUI.color = corAnt;
-        return clicou;
-    }
-
     private void DesenharBarraProgresso(Rect area, float percentual, Color cor)
     {
         Color corAnt = GUI.color;
@@ -3167,7 +3481,7 @@ public class HUDXbox : MonoBehaviour
         DesenharPainelVidroEscuro(painel, corTema);
 
         Rect btnVoltar = new Rect((w - 280f) / 2f, h - 42f, 280f, 38f);
-        if (DesenharBotaoCustomizado(btnVoltar, texBotaoVoltarModo, "◄ VOLTAR [B]",
+        if (DesenharBotaoCustomizado(btnVoltar, TexturaBotaoVoltar(), "◄ VOLTAR [B]",
                 btnVoltar.Contains(Event.current.mousePosition), -1))
             telaAtual = TelaMenu.Lobby;
         return painel;
@@ -3486,9 +3800,7 @@ public class HUDXbox : MonoBehaviour
         }
 
         Texture texModelo3D = ObterTexturaVitrine3D();
-        Texture2D texLiderAtivo = (iconesPersonagens != null && liderEq.id >= 0 && liderEq.id < iconesPersonagens.Length)
-            ? iconesPersonagens[liderEq.id]
-            : null;
+        Texture2D texLiderAtivo = ObterRetratoLider(liderEq.id);
 
         if (texModelo3D != null)
         {
@@ -3552,9 +3864,7 @@ public class HUDXbox : MonoBehaviour
             GUI.DrawTexture(rMini, texBranca);
             GUI.color = Color.white;
 
-            Texture2D texMini = (iconesSoldados != null && tMini.id >= 0 && tMini.id < iconesSoldados.Length)
-                ? iconesSoldados[tMini.id]
-                : null;
+            Texture2D texMini = ObterRetratoTropa(tMini.id);
 
             if (texMini != null)
             {
@@ -3574,7 +3884,7 @@ public class HUDXbox : MonoBehaviour
 
         // Botão Voltar
         Rect btnVoltarBolsa = new Rect(colEsq.x + 14f, colEsq.yMax - 60f, colEsq.width - 28f, 46f);
-        if (DesenharBotaoCustomizado(btnVoltarBolsa, texBotaoVoltarModo, "◄ VOLTAR [B]", btnVoltarBolsa.Contains(Event.current.mousePosition), -1))
+        if (DesenharBotaoCustomizado(btnVoltarBolsa, TexturaBotaoVoltar(), "◄ VOLTAR [B]", btnVoltarBolsa.Contains(Event.current.mousePosition), -1))
         {
             telaAtual = TelaMenu.Lobby;
             return;
@@ -3648,7 +3958,7 @@ public class HUDXbox : MonoBehaviour
                 bloqueadosOuEquipados.Add(eq);
                 textoPlaquinha.Add(eq ? "EQUIPADO" : "EQUIPAR");
                 coresEmblema.Add(paletaPersonagens[Mathf.Clamp(l.id, 0, paletaPersonagens.Length - 1)]);
-                icones.Add((iconesPersonagens != null && l.id >= 0 && l.id < iconesPersonagens.Length) ? iconesPersonagens[l.id] : null);
+                icones.Add(ObterRetratoLider(l.id));
                 tropasRef.Add(null);
             }
         }
@@ -3666,7 +3976,7 @@ public class HUDXbox : MonoBehaviour
                 bloqueadosOuEquipados.Add(jaEquipado);
                 textoPlaquinha.Add(jaEquipado ? ("SLOT " + (slotJa + 1)) : ("P/ SLOT " + (slotBolsaSelecionado + 1)));
                 coresEmblema.Add(paletaSoldados[Mathf.Clamp(tr.id, 0, paletaSoldados.Length - 1)]);
-                icones.Add((iconesSoldados != null && tr.id >= 0 && tr.id < iconesSoldados.Length) ? iconesSoldados[tr.id] : null);
+                icones.Add(ObterRetratoTropa(tr.id));
                 tropasRef.Add(tr);
             }
         }
@@ -3866,9 +4176,7 @@ public class HUDXbox : MonoBehaviour
                 GUI.color = Color.white;
 
                 // Imagem do Soldado dentro do Slot
-                Texture2D texSlot = (iconesSoldados != null && tSlot.id >= 0 && tSlot.id < iconesSoldados.Length)
-                    ? iconesSoldados[tSlot.id]
-                    : null;
+                Texture2D texSlot = ObterRetratoTropa(tSlot.id);
 
                 Rect areaImgSlot = new Rect(rSlot.x + 8f, rSlot.y + 16f, rSlot.width - 16f, rSlot.height - 34f);
                 if (texSlot != null)
@@ -3987,7 +4295,7 @@ public class HUDXbox : MonoBehaviour
 
         GUI.enabled = !confirmandoCompra;
         Rect btnVoltarLoja = new Rect(colEsq.x + 14f, colEsq.yMax - 62f, colEsq.width - 28f, 46f);
-        if (DesenharBotaoCustomizado(btnVoltarLoja, texBotaoVoltarModo, "◄ VOLTAR [B]", !confirmandoCompra && btnVoltarLoja.Contains(Event.current.mousePosition), -1))
+        if (DesenharBotaoCustomizado(btnVoltarLoja, TexturaBotaoVoltar(), "◄ VOLTAR [B]", !confirmandoCompra && btnVoltarLoja.Contains(Event.current.mousePosition), -1))
         {
             telaAtual = TelaMenu.Lobby;
             return;
@@ -4049,7 +4357,7 @@ public class HUDXbox : MonoBehaviour
                 precos.Add(l.preco);
                 comprados.Add(perfil.PossuiLider(l.id));
                 coresEmblema.Add(paletaPersonagens[Mathf.Clamp(l.id, 0, paletaPersonagens.Length - 1)]);
-                icones.Add((iconesPersonagens != null && l.id >= 0 && l.id < iconesPersonagens.Length) ? iconesPersonagens[l.id] : null);
+                icones.Add(ObterRetratoLider(l.id));
                 tropasRef.Add(null);
             }
         }
@@ -4063,7 +4371,7 @@ public class HUDXbox : MonoBehaviour
                 precos.Add(tr.precoLoja);
                 comprados.Add(perfil.PossuiTropa(tr.id));
                 coresEmblema.Add(paletaSoldados[Mathf.Clamp(tr.id, 0, paletaSoldados.Length - 1)]);
-                icones.Add((iconesSoldados != null && tr.id >= 0 && tr.id < iconesSoldados.Length) ? iconesSoldados[tr.id] : null);
+                icones.Add(ObterRetratoTropa(tr.id));
                 tropasRef.Add(tr);
             }
         }
@@ -4263,7 +4571,7 @@ public class HUDXbox : MonoBehaviour
             Rect btnNao = new Rect(popup.x + 290f, popup.y + 174f, 200f, 52f);
             if (btnNao.Contains(Event.current.mousePosition) && MouseMexeu()) focoPopupCompra = 1;
 
-            if (DesenharBotaoCustomizado(btnNao, texBotaoVoltarModo, "NÃO [B]", focoPopupCompra == 1, -1))
+            if (DesenharBotaoCustomizado(btnNao, TexturaBotaoVoltar(), "NÃO [B]", focoPopupCompra == 1, -1))
             {
                 confirmandoCompra = false;
             }

@@ -36,8 +36,12 @@ public class InimigoIA : MonoBehaviour
     void Start()
     {
         vidaAtual = vidaMaxima;
-        visualModeloNave = LiderController.PlugarModeloNave(
-            transform, modeloNaveInimigo, new Color(0.95f, 0.22f, 0.18f), true);
+        // O comandante inimigo não tem personagem do catálogo: usa o
+        // padrão dele (NaveLider tingida de vermelho, voando e pousado)
+        // — a troca Voo_<id>/Chao_<id> é dos personagens do jogador.
+        // Só visual; a IA não muda em nada.
+        visualModeloNave = LiderController.PlugarModeloVoo(
+            transform, -1, modeloNaveInimigo, new Color(0.95f, 0.22f, 0.18f), true);
         if (visualModeloNave != null)
         {
             MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
