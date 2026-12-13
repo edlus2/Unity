@@ -310,3 +310,19 @@ O envio de texto não apaga arquivos do repositório. Quando puder, apague:
 
 E as texturas gigantes/duplicadas (≈156 MB) vale comprimir no seu PC —
 é o que mais pesa no repositório.
+
+### Imagens dos poderes (batalha)
+
+As caixas Poder 1 (Tiro Triplo) e Poder 2 (Especial) mostram imagem
+à esquerda do nome/recarga. Extraia `OrbitDominion_Poderes.zip`
+dentro de `Assets/Resources/Modelos3D/` (cria `Modelos3D/Poderes/`
+com `Poder_1.png` e `Poder_2.png`, as imagens gerais).
+
+Cada personagem pode ter imagem própria depois, sem mudar código:
+coloque na mesma pasta `Poder_<id>_1.png` e `Poder_<id>_2.png`
+(id do personagem: 0 Vanguarda Estelar, 1 Nave Batedora ET,
+2 Mutante Alado Zumbi, 3 Comandante Grey, 4 Colosso Infectado,
+5 Interceptor Ciborgue, 6 Rainha Enxame, 7 Arconte Plasmático,
+8 Titã Mecânico X-9, 9 Imperador Galáctico). O jogo procura primeiro
+a do personagem equipado e, se não tiver, usa a geral. Imagem
+quadrada, sem texto dentro (o código escreve nome e recarga).
