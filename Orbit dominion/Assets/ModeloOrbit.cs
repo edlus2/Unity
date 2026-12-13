@@ -431,9 +431,11 @@ public static class ModeloOrbit
     }
 
     // ------------------------------------------------------------------ tint
-    // Tingimento suave de facção: mistura a cor original do modelo com a cor
-    // da facção. As cores originais ficam guardadas na primeira vez, então
-    // trocar de dono várias vezes não vai "sujando" o modelo.
+    // Tingimento de facção: se o modelo tiver material FactionColor, só
+    // essas peças recebem a cor da facção e o resto mantém a pintura
+    // original; sem esse slot, mistura suave no modelo todo. As cores
+    // originais ficam guardadas na primeira vez, então trocar de dono
+    // várias vezes não vai "sujando" o modelo.
     public static void Tingir(GameObject raiz, Color corFaccao, float forca)
     {
         if (raiz == null) return;
@@ -633,6 +635,8 @@ public class ModeloOrbitCoresOriginais : MonoBehaviour
 {
     private Renderer[] renderizadores;
     private Color[][] coresOriginais;
+    private bool[][] ehMaterialFaccao;
+    private bool temMaterialFaccao;
 
     public void Capturar(GameObject raiz)
     {
@@ -645,12 +649,23 @@ public class ModeloOrbitCoresOriginais : MonoBehaviour
         }
         renderizadores = lista.ToArray();
         coresOriginais = new Color[renderizadores.Length][];
+        ehMaterialFaccao = new bool[renderizadores.Length][];
+        temMaterialFaccao = false;
         for (int i = 0; i < renderizadores.Length; i++)
         {
             Material[] materiais = renderizadores[i].materials;
             coresOriginais[i] = new Color[materiais.Length];
+            ehMaterialFaccao[i] = new bool[materiais.Length];
             for (int m = 0; m < materiais.Length; m++)
+            {
                 coresOriginais[i][m] = LerCor(materiais[m]);
+                // Peças que mudam de cor por facção vêm num material
+                // separado chamado FactionColor (tropas e veículos novos).
+                ehMaterialFaccao[i][m] = materiais[m] != null &&
+                    materiais[m].name != null &&
+                    materiais[m].name.Contains("FactionColor");
+                if (ehMaterialFaccao[i][m]) temMaterialFaccao = true;
+            }
         }
     }
 
@@ -664,7 +679,25 @@ public class ModeloOrbitCoresOriginais : MonoBehaviour
             for (int m = 0; m < materiais.Length && m < coresOriginais[i].Length; m++)
             {
                 Color original = coresOriginais[i][m];
-                Color misturada = Color.Lerp(original, corFaccao, forca);
+                Color misturada;
+                if (temMaterialFaccao)
+                {
+                    // Só as peças FactionColor trocam de cor (azul do
+                    // jogador, vermelho do inimigo); o resto do modelo
+                    // mantém a pintura original, sem lavar as cores.
+                    misturada = (ehMaterialFaccao != null &&
+                        i < ehMaterialFaccao.Length &&
+                        m < ehMaterialFaccao[i].Length &&
+                        ehMaterialFaccao[i][m])
+                        ? corFaccao
+                        : original;
+                }
+                else
+                {
+                    // Modelo sem slot de facção: tingimento suave no
+                    // modelo todo, como sempre foi.
+                    misturada = Color.Lerp(original, corFaccao, forca);
+                }
                 misturada.a = original.a;
                 EscreverCor(materiais[m], misturada);
             }
