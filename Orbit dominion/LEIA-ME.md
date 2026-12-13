@@ -175,6 +175,26 @@ de áudio: tiro, tiro pesado, explosão, alerta, captura, contagem,
 renascer, poder, dano, compra, vitória, derrota, cliques e música de
 fundo em loop. Volumes na tela de Opções.
 
+## Lote visual de 13/12/2026 (só visual, sem modo/opção novo)
+
+- **Mapas**: céu com gradiente e sol por bioma (Lua escura, Cratera
+  avermelhada), nuvens andando com o vento do bioma (sem nuvens na Lua e
+  na qualidade Baixa), lagoas brilhando/ondulando e sombra suave com
+  resolução por qualidade. Ao voltar ao lobby, céu e sol da cena voltam.
+- **Efeitos**: explosão com onda de choque, destroços que quicam, faíscas
+  em arco, rastro do motor em jato e anel de captura em camadas. Tetos de
+  performance e "reduzir clarões" respeitados.
+- **Tropas**: marcha proporcional à velocidade sem afundar os pés, recuo
+  suave ao atirar, giro suave para o alvo e sombra de contato no chão
+  (tropas e guardas neutros).
+- **Bases**: bandeira tremulando e luz de topo na cor do dono, luzes de
+  pouso ao redor e fumaça abaixo de 30% de vida — sem esconder a textura
+  do modelo. Ao dominar, tudo troca de cor junto.
+- **Batalha**: barra de vida com faixa amarela de dano recente e pulso ao
+  levar dano; minimapa de radar com varredura, anéis e vida das bases;
+  alerta de base sob ataque com distância, vida da base e anel sobre ela
+  quando está na tela.
+
 ## Limpeza pendente (só você, pelo GitHub Desktop)
 
 O envio de texto não apaga arquivos do repositório. Quando puder, apague:

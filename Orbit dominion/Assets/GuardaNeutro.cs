@@ -19,6 +19,14 @@ public class GuardaNeutro : MonoBehaviour
     private Vector3 visualPosicaoBase;
     private float faseRespiracao = 0f;
     private float recuoTiro = 0f;
+    private float tempoDesdeTiro = 999f;
+    private Transform sombraContato;
+    private float diametroSombra = 1f;
+    // Rumo do último alvo: o corpo gira suave até ele (antes era giro seco
+    // no quadro do tiro). O projétil já sai na direção real do alvo, então
+    // o giro é só visual e não muda o combate.
+    private Quaternion rumoDesejado = Quaternion.identity;
+    private bool rumoDefinido = false;
 
     void Start()
     {
@@ -55,6 +63,13 @@ public class GuardaNeutro : MonoBehaviour
         visualGuarda.localPosition = visualPosicaoBase;
         faseRespiracao = Random.Range(0f, 6.28f);
 
+        // Mesma sombra de contato das tropas (disco suave no chão).
+        diametroSombra = TropaController.DiametroSombraDoTipo(tipoVisual);
+        sombraContato = TropaController.CriarSombraContato(
+            transform, diametroSombra);
+        rumoDesejado = transform.rotation;
+        rumoDefinido = true;
+
         MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
         if (mrRaiz != null) mrRaiz.enabled = false;
     }
@@ -63,19 +78,43 @@ public class GuardaNeutro : MonoBehaviour
     {
         if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo()) return;
 
-        // Respiração/balanço parado no posto + recuo ao atirar.
+        // Respiração/balanço parado no posto + recuo ao atirar (mesma
+        // curva suave das tropas, só no visual) + giro suave ao alvo.
+        float dt = Time.deltaTime;
+        if (tempoDesdeTiro < 10f) tempoDesdeTiro += dt;
+        recuoTiro = TropaController.CurvaRecuoTiro(tempoDesdeTiro, 0.30f);
+        faseRespiracao += dt * 2.2f;
+
+        if (rumoDefinido)
+            transform.rotation = TropaController.GirarSuave(
+                transform.rotation, rumoDesejado, 450f, dt);
+
+        float respiro = 0.5f + 0.5f * Mathf.Sin(faseRespiracao);
         if (visualGuarda != null)
         {
-            faseRespiracao += Time.deltaTime * 2.2f;
-            recuoTiro = Mathf.Max(0f, recuoTiro - Time.deltaTime * 7f);
-            float compY = Mathf.Abs(transform.localScale.y) > 0.01f
-                ? 1f / transform.localScale.y : 1f;
+            Vector3 escalaRaiz = transform.localScale;
+            float compX = Mathf.Abs(escalaRaiz.x) > 0.01f
+                ? 1f / escalaRaiz.x : 1f;
+            float compY = Mathf.Abs(escalaRaiz.y) > 0.01f
+                ? 1f / escalaRaiz.y : 1f;
+            float compZ = Mathf.Abs(escalaRaiz.z) > 0.01f
+                ? 1f / escalaRaiz.z : 1f;
+            // Olhar varrendo o posto, que firma enquanto o recuo dura;
+            // o respiro só levanta (pés nunca afundam no chão).
+            float varredura = Mathf.Sin(faseRespiracao * 0.5f)
+                * 3.5f * (1f - 0.7f * Mathf.Clamp01(recuoTiro));
             visualGuarda.localPosition = visualPosicaoBase + new Vector3(
-                0f, Mathf.Sin(faseRespiracao) * 0.02f * compY,
-                -recuoTiro * 0.10f * compY);
+                Mathf.Sin(faseRespiracao * 0.5f) * 0.015f * compX,
+                (respiro * 0.018f + Mathf.Max(recuoTiro, 0f) * 0.018f) * compY,
+                -recuoTiro * 0.12f * compZ);
             visualGuarda.localRotation = Quaternion.Euler(
-                -recuoTiro * 6f, Mathf.Sin(faseRespiracao * 0.5f) * 4f, 0f);
+                -recuoTiro * 6f + Mathf.Sin(faseRespiracao) * 0.4f,
+                varredura,
+                Mathf.Sin(faseRespiracao * 0.5f) * 0.6f);
         }
+        if (sombraContato != null)
+            TropaController.PosicionarSombraContato(
+                sombraContato, diametroSombra, respiro * 0.4f, 0f);
 
         AjustarAlturaNoRelevo();
 
@@ -158,11 +197,14 @@ public class GuardaNeutro : MonoBehaviour
         Vector3 dirPlana = posicaoAlvo - transform.position;
         dirPlana.y = 0f;
         if (dirPlana.sqrMagnitude > 0.01f)
-            transform.rotation = Quaternion.LookRotation(dirPlana.normalized);
+        {
+            rumoDesejado = Quaternion.LookRotation(dirPlana.normalized);
+            rumoDefinido = true;
+        }
 
         Vector3 origem = transform.position + Vector3.up * 0.4f;
         Vector3 dirTiro = (new Vector3(posicaoAlvo.x, origem.y, posicaoAlvo.z) - origem).normalized;
-        recuoTiro = 1f;
+        tempoDesdeTiro = 0f;
         EfeitosOrbit.Faiscas(origem + dirTiro * 0.7f, new Color(1f, 0.8f, 0.2f), 5);
 
         GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);

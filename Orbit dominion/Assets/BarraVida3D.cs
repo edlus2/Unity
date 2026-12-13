@@ -2,20 +2,43 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Barra de vida 3D sobre líderes, tropas, guardas e bases.
-// Visual: moldura escura com borda, trilho, frente em gradiente
-// verde→amarelo→vermelho com faixa de brilho, faixa branca do dano
-// recente (desce devagar atrás da vida), marquinhas de 25% e um
-// losango na cor da facção ao lado. Respeita "alto contraste".
+// Visual: moldura escura nítida com filete na cor da facção no topo,
+// trilho, frente em gradiente verde→amarelo→vermelho com faixa de
+// brilho, faixa amarela do dano recente (segura um instante e depois
+// desce atrasada, com pontinha brilhante marcando onde a vida estava),
+// marquinhas de 25% e losango da facção ao lado. Ao levar dano a barra
+// dá um pulso (cresce e clareia) e com vida abaixo de 30% pulsa suave
+// em vermelho. Respeita "alto contraste" e "reduzir clarões".
+// Performance: renderers em cache e cores quantizadas — o material só
+// é trocado quando a cor quantizada muda (nada de encher o cache de
+// materiais do ModeloOrbit com uma cor nova por frame).
 public class BarraVida3D : MonoBehaviour
 {
     private Transform moldura;
+    private Transform fileteFaccao;
     private Transform trilho;
     private Transform frente;
     private Transform brilho;
     private Transform danoRecente;
+    private Transform pontaDano;
     private Transform iconeFaccao;
     private readonly List<Transform> marquinhas = new List<Transform>();
     private readonly List<GameObject> todasAsPartes = new List<GameObject>();
+
+    // Renderers e últimas cores aplicadas (evita GetComponent e troca
+    // de material a cada frame).
+    private MeshRenderer mrMoldura;
+    private MeshRenderer mrFilete;
+    private MeshRenderer mrFrente;
+    private MeshRenderer mrDano;
+    private MeshRenderer mrPonta;
+    private MeshRenderer mrIcone;
+    private Color corMolduraAplicada = new Color(0f, 0f, 0f, -1f);
+    private Color corFrenteAplicada = new Color(0f, 0f, 0f, -1f);
+    private Color corDanoAplicada = new Color(0f, 0f, 0f, -1f);
+    private Color chaveFileteAplicada = new Color(0f, 0f, 0f, -1f);
+    private Color chavePontaAplicada = new Color(0f, 0f, 0f, -1f);
+    private Color chaveIconeAplicada = new Color(0f, 0f, 0f, -1f);
 
     private float alturaOffset = 2.0f;
     private float larguraBarra = 1.6f;
@@ -24,6 +47,12 @@ public class BarraVida3D : MonoBehaviour
     private float percentualExibido = 1f;
     private float percentualDanoRecente = 1f;
     private bool percentualInicializado = false;
+
+    // Estado do dano recente / pulso.
+    private float ultimoPercentualAlvo = -1f;
+    private float tempoSeguraDano = 0f;   // faixa amarela espera antes de descer
+    private float pulsoDano = 0f;         // 1 no impacto, decai até 0
+    private int ultimoFrameVisual = -1;   // AtualizarBarra + LateUpdate no mesmo frame
 
     private LiderController liderJog;
     private InimigoIA liderIni;
@@ -47,9 +76,16 @@ public class BarraVida3D : MonoBehaviour
                 Destroy(transform.GetChild(i).gameObject);
             todasAsPartes.Clear();
             marquinhas.Clear();
-            moldura = trilho = frente = brilho = danoRecente = iconeFaccao = null;
+            moldura = fileteFaccao = trilho = frente = brilho = null;
+            danoRecente = pontaDano = iconeFaccao = null;
+            mrMoldura = mrFilete = mrFrente = mrDano = mrPonta = mrIcone = null;
+            corMolduraAplicada.a = corFrenteAplicada.a = corDanoAplicada.a = -1f;
+            chaveFileteAplicada.a = chavePontaAplicada.a = chaveIconeAplicada.a = -1f;
             malhaCriada = false;
             percentualInicializado = false;
+            ultimoPercentualAlvo = -1f;
+            tempoSeguraDano = 0f;
+            pulsoDano = 0f;
         }
 
         if (!malhaCriada)
@@ -102,11 +138,15 @@ public class BarraVida3D : MonoBehaviour
         // Moldura (borda) atrás de tudo.
         moldura = CriarParteBarra("BarraVida_Moldura",
             contraste ? new Color(0.98f, 0.95f, 0.80f) : new Color(0.05f, 0.06f, 0.09f));
+        // Filete na cor da facção sobre a borda de cima da moldura.
+        fileteFaccao = CriarParteBarra("BarraVida_FileteFaccao", Color.white);
         // Trilho escuro onde a vida anda.
         trilho = CriarParteBarra("BarraVida_Trilho", new Color(0.22f, 0.07f, 0.07f));
-        // Faixa branca do dano recente (atrás da frente, desce devagar).
+        // Faixa amarela do dano recente (atrás da frente, desce atrasada).
         danoRecente = CriarParteBarra("BarraVida_DanoRecente",
-            new Color(1f, 1f, 1f, 0.85f), true);
+            new Color(1f, 0.80f, 0.20f, 0.92f), true);
+        // Pontinha brilhante na extremidade da faixa de dano.
+        pontaDano = CriarParteBarra("BarraVida_PontaDano", Color.white);
         // Frente colorida (gradiente conforme a vida).
         frente = CriarParteBarra("BarraVida_Frente", Color.green);
         // Faixa de brilho na metade de cima da frente.
@@ -119,6 +159,14 @@ public class BarraVida3D : MonoBehaviour
         // Losango da facção ao lado esquerdo.
         iconeFaccao = CriarParteBarra("BarraVida_IconeFaccao", Color.white);
         iconeFaccao.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+        // Renderers em cache: nada de GetComponent por frame.
+        mrMoldura = moldura.GetComponent<MeshRenderer>();
+        mrFilete = fileteFaccao.GetComponent<MeshRenderer>();
+        mrFrente = frente.GetComponent<MeshRenderer>();
+        mrDano = danoRecente.GetComponent<MeshRenderer>();
+        mrPonta = pontaDano.GetComponent<MeshRenderer>();
+        mrIcone = iconeFaccao.GetComponent<MeshRenderer>();
 
         AtualizarVisual(ObterPercentualVida(), true);
     }
@@ -186,47 +234,160 @@ public class BarraVida3D : MonoBehaviour
         return Color.white;
     }
 
+    // Quantiza a cor em degraus: gradiente/pulso contínuos reusam um
+    // conjunto pequeno de materiais em cache em vez de criar um por frame.
+    private static Color Quantizar(Color cor, float degraus = 24f)
+    {
+        return new Color(
+            Mathf.Round(cor.r * degraus) / degraus,
+            Mathf.Round(cor.g * degraus) / degraus,
+            Mathf.Round(cor.b * degraus) / degraus,
+            Mathf.Round(cor.a * degraus) / degraus);
+    }
+
+    private void AplicarCor(MeshRenderer mr, ref Color aplicada, Color cor,
+        bool transparente = false)
+    {
+        if (mr == null) return;
+        Color q = Quantizar(cor);
+        if (q == aplicada) return;
+        aplicada = q;
+        mr.sharedMaterial = transparente
+            ? ModeloOrbit.MaterialTransparente(q)
+            : ModeloOrbit.MaterialCor(q);
+    }
+
+    private void AplicarEmissivo(MeshRenderer mr, ref Color chaveAplicada,
+        Color cor, float intensidade)
+    {
+        if (mr == null) return;
+        intensidade = Mathf.Round(intensidade * 10f) / 10f;
+        Color chave = new Color(cor.r, cor.g, cor.b, intensidade);
+        if (chave == chaveAplicada) return;
+        chaveAplicada = chave;
+        mr.sharedMaterial = ModeloOrbit.MaterialEmissivo(cor, intensidade);
+    }
+
     private void AtualizarVisual(float pctAlvo, bool imediato)
     {
         if (!malhaCriada) return;
         OpcoesOrbit.GarantirCarregado();
+        bool contraste = OpcoesOrbit.altoContraste;
+        bool reduzir = OpcoesOrbit.reduzirClaroes;
+
+        // Quem chama AtualizarBarra todo frame (guarda) + LateUpdate não
+        // pode avançar os temporizadores duas vezes no mesmo frame.
+        float dt = (Time.frameCount == ultimoFrameVisual) ? 0f : Time.deltaTime;
+        ultimoFrameVisual = Time.frameCount;
 
         if (!percentualInicializado || imediato)
         {
             percentualExibido = pctAlvo;
             percentualDanoRecente = pctAlvo;
             percentualInicializado = true;
+            ultimoPercentualAlvo = pctAlvo;
+            tempoSeguraDano = 0f;
+            pulsoDano = 0f;
         }
         else
         {
-            // Frente acompanha rápido; a faixa branca desce devagar atrás.
+            // Levou dano: pulso proporcional ao golpe e a faixa amarela
+            // segura um instante antes de começar a descer atrás.
+            if (ultimoPercentualAlvo >= 0f && pctAlvo < ultimoPercentualAlvo - 0.004f)
+            {
+                float golpe = ultimoPercentualAlvo - pctAlvo;
+                pulsoDano = Mathf.Clamp01(Mathf.Max(pulsoDano, 0.45f + golpe * 3f));
+                tempoSeguraDano = 0.45f;
+            }
+            ultimoPercentualAlvo = pctAlvo;
+
+            pulsoDano = Mathf.MoveTowards(pulsoDano, 0f, dt * 2.6f);
+            tempoSeguraDano = Mathf.Max(0f, tempoSeguraDano - dt);
+
+            // Frente acompanha rápido; a faixa amarela desce devagar atrás.
             percentualExibido = Mathf.MoveTowards(
-                percentualExibido, pctAlvo, Time.deltaTime * 2.2f);
+                percentualExibido, pctAlvo, dt * 2.2f);
             if (percentualDanoRecente > percentualExibido)
             {
-                percentualDanoRecente = Mathf.MoveTowards(
-                    percentualDanoRecente, percentualExibido, Time.deltaTime * 0.45f);
+                if (tempoSeguraDano <= 0f)
+                {
+                    percentualDanoRecente = Mathf.MoveTowards(
+                        percentualDanoRecente, percentualExibido, dt * 0.38f);
+                }
             }
             else
             {
+                // Curou: a faixa acompanha a vida para cima na hora.
                 percentualDanoRecente = percentualExibido;
             }
         }
 
         float pct = Mathf.Clamp01(percentualExibido);
         float pctDano = Mathf.Clamp01(Mathf.Max(percentualDanoRecente, pct));
-        float larg = larguraBarra;
-        float alturaBarra = OpcoesOrbit.altoContraste ? 0.30f : 0.24f;
-        float borda = OpcoesOrbit.altoContraste ? 0.075f : 0.045f;
+
+        // Pulso do impacto (bem menor com "reduzir clarões") e pulso
+        // suave de vida baixa (fixo, sem piscar, se reduzir clarões).
+        float pulso = reduzir ? pulsoDano * 0.35f : pulsoDano;
+        float vidaBaixa = 0f;
+        if (pct > 0f && pct < 0.30f)
+        {
+            vidaBaixa = reduzir
+                ? 0.55f
+                : 0.50f + 0.50f * Mathf.Sin(Time.time * 6f);
+        }
+
+        float larg = larguraBarra * (1f + 0.05f * pulso);
+        float alturaBarra = (contraste ? 0.30f : 0.24f)
+            * (1f + 0.38f * pulso + 0.10f * vidaBaixa);
+        float borda = contraste ? 0.080f : 0.055f;
 
         moldura.localScale = new Vector3(larg + borda * 2f, alturaBarra + borda * 2f, 0.16f);
         moldura.localPosition = new Vector3(0f, 0f, 0.03f);
+        Color corMoldura = contraste
+            ? new Color(0.98f, 0.95f, 0.80f)
+            : new Color(0.05f, 0.06f, 0.09f);
+        // Moldura esquenta para vermelho no impacto e na vida baixa.
+        float calorMoldura = Mathf.Clamp01(pulso * 0.70f + vidaBaixa * 0.35f);
+        if (calorMoldura > 0.01f)
+        {
+            corMoldura = Color.Lerp(corMoldura,
+                contraste ? new Color(1f, 0.55f, 0.20f)
+                          : new Color(0.85f, 0.15f, 0.12f),
+                calorMoldura);
+        }
+        AplicarCor(mrMoldura, ref corMolduraAplicada, corMoldura);
+
+        // Filete da facção colado na borda de cima da moldura.
+        Color corFaccao = CorFaccaoAtual();
+        fileteFaccao.localScale = new Vector3(larg + borda * 2f, 0.050f, 0.22f);
+        fileteFaccao.localPosition = new Vector3(
+            0f, alturaBarra * 0.5f + borda - 0.020f, -0.02f);
+        AplicarEmissivo(mrFilete, ref chaveFileteAplicada, corFaccao,
+            0.9f + 0.9f * pulso + 0.5f * vidaBaixa);
 
         trilho.localScale = new Vector3(larg, alturaBarra, 0.18f);
         trilho.localPosition = Vector3.zero;
 
         danoRecente.localScale = new Vector3(larg * pctDano, alturaBarra * 0.92f, 0.19f);
         danoRecente.localPosition = new Vector3(-(larg * (1f - pctDano)) * 0.5f, 0f, -0.005f);
+        // Amarelo que clareia para branco no instante do golpe.
+        AplicarCor(mrDano, ref corDanoAplicada,
+            Color.Lerp(new Color(1f, 0.80f, 0.20f, 0.92f),
+                       new Color(1f, 1f, 1f, 0.95f), pulso),
+            true);
+
+        // Pontinha brilhante onde a vida estava antes do dano.
+        bool mostrarPonta = pctDano > pct + 0.012f;
+        pontaDano.localScale = mostrarPonta
+            ? new Vector3(0.055f, alturaBarra * 1.08f, 0.23f)
+            : new Vector3(0.0001f, 0.0001f, 0.0001f);
+        pontaDano.localPosition = new Vector3(
+            -larg * 0.5f + larg * pctDano, 0f, -0.025f);
+        if (mostrarPonta)
+        {
+            AplicarEmissivo(mrPonta, ref chavePontaAplicada,
+                new Color(1f, 0.92f, 0.55f), 1.2f + 0.8f * pulso);
+        }
 
         frente.localScale = new Vector3(Mathf.Max(0.001f, larg * pct), alturaBarra * 0.92f, 0.20f);
         frente.localPosition = new Vector3(-(larg * (1f - pct)) * 0.5f, 0f, -0.01f);
@@ -238,11 +399,13 @@ public class BarraVida3D : MonoBehaviour
         Color corFrente = pct > 0.5f
             ? Color.Lerp(new Color(1f, 0.85f, 0.15f), new Color(0.25f, 0.95f, 0.35f), (pct - 0.5f) * 2f)
             : Color.Lerp(new Color(0.95f, 0.20f, 0.15f), new Color(1f, 0.85f, 0.15f), pct * 2f);
-        if (OpcoesOrbit.altoContraste)
+        if (contraste)
             corFrente = pct > 0.30f ? new Color(0.20f, 1f, 0.30f) : new Color(1f, 0.15f, 0.10f);
-        MeshRenderer mrFrente = frente.GetComponent<MeshRenderer>();
-        if (mrFrente != null)
-            mrFrente.sharedMaterial = ModeloOrbit.MaterialCor(corFrente);
+        if (vidaBaixa > 0.01f)
+            corFrente = Color.Lerp(corFrente, new Color(1f, 0.12f, 0.08f), vidaBaixa * 0.45f);
+        if (pulso > 0.01f)
+            corFrente = Color.Lerp(corFrente, Color.white, pulso * 0.65f);
+        AplicarCor(mrFrente, ref corFrenteAplicada, corFrente);
 
         for (int i = 0; i < marquinhas.Count; i++)
         {
@@ -252,12 +415,12 @@ public class BarraVida3D : MonoBehaviour
                 -larg * 0.5f + larg * fracao, 0f, -0.02f);
         }
 
-        float tamanhoIcone = alturaBarra * 1.15f;
+        float tamanhoIcone = alturaBarra * 1.15f
+            * (1f + 0.25f * pulso + 0.12f * vidaBaixa);
         iconeFaccao.localScale = new Vector3(tamanhoIcone, tamanhoIcone, 0.18f);
         iconeFaccao.localPosition = new Vector3(-(larg * 0.5f + tamanhoIcone * 0.95f), 0f, 0f);
-        MeshRenderer mrIcone = iconeFaccao.GetComponent<MeshRenderer>();
-        if (mrIcone != null)
-            mrIcone.sharedMaterial = ModeloOrbit.MaterialEmissivo(CorFaccaoAtual(), 0.9f);
+        AplicarEmissivo(mrIcone, ref chaveIconeAplicada, corFaccao,
+            0.9f + 0.8f * pulso + 0.4f * vidaBaixa);
     }
 
     void LateUpdate()

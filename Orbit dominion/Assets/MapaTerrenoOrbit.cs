@@ -32,9 +32,15 @@ using UnityEngine;
 //   Decoracao_Cacto.fbx, Decoracao_Cristal.fbx, Decoracao_Ruina.fbx etc. —
 //   lista completa no LEIA-ME.md), ele entra no lugar da primitiva, alinhado
 //   e com os pés no chão automaticamente.
-// - Cada bioma tem clima próprio (cor/intensidade do sol, sombra, névoa e
-//   luz ambiente) em AplicarClimaBioma. Se você personalizar a luz/névoa
-//   de um mapa no Inspector do GameManager, a sua configuração manda.
+// - Cada bioma tem clima próprio em AplicarClimaBioma: céu com gradiente e
+//   disco do sol (skybox procedural por código, sem asset novo), ângulo/cor/
+//   intensidade do sol, sombra suave (resolução conforme a qualidade
+//   gráfica das Opções), névoa e luz ambiente em três tons (céu/meio/chão).
+//   Ao voltar ao lobby, RestaurarClimaPadrao devolve o skybox e o ângulo
+//   originais da cena. Se você personalizar a luz/névoa de um mapa no
+//   Inspector do GameManager, a sua configuração manda.
+// - Nuvens andam com o vento do bioma (nunca na Lua; qualidade Baixa =
+//   sem nuvens) e a água das lagoas/poças brilha e ondula (AguaOrbit).
 // ============================================================================
 public class MapaTerrenoOrbit : MonoBehaviour
 {
@@ -147,140 +153,326 @@ public class MapaTerrenoOrbit : MonoBehaviour
     }
 
     // ------------------------------------------------------------- clima do bioma
-    // Sol, sombra, névoa e luz ambiente de cada mapa. O GameManager só chama
-    // isto quando a luz/névoa do mapa está no padrão do Inspector — se o
-    // Edlu personalizar um mapa, a configuração dele manda.
+    // Céu (gradiente + sol), sol, sombra, névoa e luz ambiente de cada mapa.
+    // O GameManager só chama isto quando a luz/névoa do mapa está no padrão
+    // do Inspector — se o Edlu personalizar um mapa, a configuração dele manda.
+    //
+    // O céu usa o shader embutido "Skybox/Procedural" num material único,
+    // criado uma vez e reutilizado em todas as partidas (só as cores mudam),
+    // então não vaza material nem precisa de asset novo. O skybox e o ângulo
+    // originais da cena são guardados na primeira chamada para o lobby voltar
+    // exatamente como era (RestaurarClimaPadrao).
+    private static Material materialCeuBioma;
+    private static Material skyboxOriginalCena;
+    private static bool skyboxOriginalGuardado;
+    private static Quaternion rotacaoSolOriginal;
+    private static bool rotacaoSolGuardada;
+
     public static void AplicarClimaBioma(int indiceMapa)
     {
         Color corSol;
         float intensidadeSol;
         float forcaSombra;
+        Vector3 anguloSol;          // Euler da luz direcional (altura/direção do sol)
         Color corNeblina;
         float neblinaInicio;
         float neblinaFim;
-        Color luzAmbiente;
+        Color corCeuTopo;           // gradiente do céu: topo...
+        Color corHorizonte;         // ...até o horizonte (casa com a névoa)
+        float exposicaoCeu;
+        float espessuraAtmosfera;   // maior = horizonte mais lavado/nebuloso
+        float tamanhoSolCeu;        // disco do sol no céu
+        Color ambienteCeu;          // luz ambiente em três tons (trilight):
+        Color ambienteMeio;         //   de cima, do horizonte e rebatida do chão
+        Color ambienteChao;
 
         switch (indiceMapa)
         {
-            case 1: // Deserto: sol forte e quente, névoa de poeira longe
+            case 1: // Deserto: sol a pino, quente, horizonte de poeira
                 corSol = new Color(1f, 0.88f, 0.70f);
                 intensidadeSol = 1.35f;
                 forcaSombra = 0.85f;
+                anguloSol = new Vector3(64f, -18f, 0f);
                 corNeblina = new Color(0.92f, 0.78f, 0.55f);
                 neblinaInicio = 95f;
                 neblinaFim = 230f;
-                luzAmbiente = new Color(0.55f, 0.46f, 0.34f);
+                corCeuTopo = new Color(0.46f, 0.66f, 0.95f);
+                corHorizonte = new Color(0.96f, 0.82f, 0.60f);
+                exposicaoCeu = 1.30f;
+                espessuraAtmosfera = 1.35f;
+                tamanhoSolCeu = 0.055f;
+                ambienteCeu = new Color(0.62f, 0.58f, 0.48f);
+                ambienteMeio = new Color(0.55f, 0.46f, 0.34f);
+                ambienteChao = new Color(0.45f, 0.34f, 0.22f);
                 break;
-            case 2: // Lua: sol frio e duro, sombra marcada, sem névoa
+            case 2: // Lua: céu preto de espaço, sol baixo e duro, sombra marcada
                 corSol = new Color(0.88f, 0.93f, 1f);
                 intensidadeSol = 1.25f;
                 forcaSombra = 1f;
+                anguloSol = new Vector3(34f, -58f, 0f);
                 corNeblina = new Color(0.10f, 0.12f, 0.18f);
                 neblinaInicio = 160f;
                 neblinaFim = 320f;
-                luzAmbiente = new Color(0.30f, 0.34f, 0.44f);
+                corCeuTopo = new Color(0.015f, 0.025f, 0.06f);
+                corHorizonte = new Color(0.10f, 0.12f, 0.18f);
+                exposicaoCeu = 0.55f;
+                espessuraAtmosfera = 0.12f;
+                tamanhoSolCeu = 0.028f;
+                ambienteCeu = new Color(0.20f, 0.24f, 0.34f);
+                ambienteMeio = new Color(0.30f, 0.34f, 0.44f);
+                ambienteChao = new Color(0.16f, 0.18f, 0.24f);
                 break;
-            case 3: // Pântano: luz esverdeada e névoa baixa por perto
+            case 3: // Pântano: luz esverdeada difusa, névoa baixa por perto
                 corSol = new Color(0.82f, 0.95f, 0.78f);
                 intensidadeSol = 0.95f;
                 forcaSombra = 0.55f;
+                anguloSol = new Vector3(44f, -30f, 0f);
                 corNeblina = new Color(0.42f, 0.55f, 0.42f);
                 neblinaInicio = 42f;
                 neblinaFim = 150f;
-                luzAmbiente = new Color(0.34f, 0.44f, 0.34f);
+                corCeuTopo = new Color(0.40f, 0.58f, 0.52f);
+                corHorizonte = new Color(0.60f, 0.70f, 0.58f);
+                exposicaoCeu = 0.92f;
+                espessuraAtmosfera = 1.80f;
+                tamanhoSolCeu = 0.070f;
+                ambienteCeu = new Color(0.34f, 0.46f, 0.38f);
+                ambienteMeio = new Color(0.34f, 0.44f, 0.34f);
+                ambienteChao = new Color(0.20f, 0.28f, 0.20f);
                 break;
-            case 4: // Cratera: sol avermelhado, névoa de cinza
+            case 4: // Cratera: sol baixo avermelhado, céu de cinza e brasa
                 corSol = new Color(1f, 0.72f, 0.55f);
                 intensidadeSol = 1.10f;
                 forcaSombra = 0.80f;
+                anguloSol = new Vector3(30f, -125f, 0f);
                 corNeblina = new Color(0.45f, 0.30f, 0.26f);
                 neblinaInicio = 60f;
                 neblinaFim = 190f;
-                luzAmbiente = new Color(0.42f, 0.30f, 0.26f);
+                corCeuTopo = new Color(0.34f, 0.20f, 0.19f);
+                corHorizonte = new Color(0.72f, 0.42f, 0.30f);
+                exposicaoCeu = 1.00f;
+                espessuraAtmosfera = 1.55f;
+                tamanhoSolCeu = 0.075f;
+                ambienteCeu = new Color(0.42f, 0.30f, 0.26f);
+                ambienteMeio = new Color(0.40f, 0.28f, 0.24f);
+                ambienteChao = new Color(0.24f, 0.16f, 0.14f);
                 break;
             default: // 0 Planície: dia claro e limpo
                 corSol = new Color(1f, 0.97f, 0.88f);
                 intensidadeSol = 1.20f;
                 forcaSombra = 0.75f;
+                anguloSol = new Vector3(52f, -38f, 0f);
                 corNeblina = new Color(0.72f, 0.84f, 0.95f);
                 neblinaInicio = 110f;
                 neblinaFim = 260f;
-                luzAmbiente = new Color(0.48f, 0.54f, 0.50f);
+                corCeuTopo = new Color(0.36f, 0.58f, 0.92f);
+                corHorizonte = new Color(0.78f, 0.86f, 0.92f);
+                exposicaoCeu = 1.12f;
+                espessuraAtmosfera = 0.90f;
+                tamanhoSolCeu = 0.045f;
+                ambienteCeu = new Color(0.45f, 0.58f, 0.72f);
+                ambienteMeio = new Color(0.48f, 0.54f, 0.50f);
+                ambienteChao = new Color(0.30f, 0.36f, 0.26f);
                 break;
         }
 
         Light sol = Object.FindFirstObjectByType<Light>();
         if (sol != null && sol.type == LightType.Directional)
         {
+            if (!rotacaoSolGuardada)
+            {
+                rotacaoSolOriginal = sol.transform.rotation;
+                rotacaoSolGuardada = true;
+            }
             sol.color = corSol;
             sol.intensity = intensidadeSol;
-            sol.shadows = LightShadows.Soft;
-            sol.shadowStrength = forcaSombra;
-            sol.shadowBias = 0.04f;
-            sol.shadowNormalBias = 0.35f;
+            sol.transform.rotation = Quaternion.Euler(anguloSol);
+            ConfigurarSombras(sol, forcaSombra);
+            // O disco do sol no céu acompanha esta luz.
+            RenderSettings.sun = sol;
         }
+
+        AplicarCeuBioma(corCeuTopo, corHorizonte, exposicaoCeu,
+                        espessuraAtmosfera, tamanhoSolCeu);
 
         RenderSettings.fog = true;
         RenderSettings.fogColor = corNeblina;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogStartDistance = neblinaInicio;
         RenderSettings.fogEndDistance = neblinaFim;
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = luzAmbiente;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = ambienteCeu;
+        RenderSettings.ambientEquatorColor = ambienteMeio;
+        RenderSettings.ambientGroundColor = ambienteChao;
+        RenderSettings.ambientIntensity = 1f;
     }
 
-    // Volta ao clima neutro (lobby/vitrine, sem névoa da partida).
+    // Céu com gradiente (topo -> horizonte) e disco do sol, sem asset novo.
+    // Reutiliza sempre o mesmo material; se o shader procedural não existir
+    // no build, mantém o skybox atual da cena (o resto do clima entra igual).
+    private static void AplicarCeuBioma(Color corTopo, Color corHorizonte,
+                                        float exposicao, float atmosfera,
+                                        float tamanhoSol)
+    {
+        if (!skyboxOriginalGuardado)
+        {
+            skyboxOriginalCena = RenderSettings.skybox;
+            skyboxOriginalGuardado = true;
+        }
+
+        if (materialCeuBioma == null)
+        {
+            Shader shaderCeu = Shader.Find("Skybox/Procedural");
+            if (shaderCeu == null) return;
+            materialCeuBioma = new Material(shaderCeu) { name = "Ceu_Bioma_Orbit" };
+        }
+
+        if (materialCeuBioma.HasProperty("_SkyTint"))
+            materialCeuBioma.SetColor("_SkyTint", corTopo);
+        if (materialCeuBioma.HasProperty("_GroundColor"))
+            materialCeuBioma.SetColor("_GroundColor", corHorizonte);
+        if (materialCeuBioma.HasProperty("_Exposure"))
+            materialCeuBioma.SetFloat("_Exposure", exposicao);
+        if (materialCeuBioma.HasProperty("_AtmosphereThickness"))
+            materialCeuBioma.SetFloat("_AtmosphereThickness", atmosfera);
+        if (materialCeuBioma.HasProperty("_SunSize"))
+            materialCeuBioma.SetFloat("_SunSize", tamanhoSol);
+        if (materialCeuBioma.HasProperty("_SunSizeConvergence"))
+            materialCeuBioma.SetFloat("_SunSizeConvergence", 6f);
+
+        RenderSettings.skybox = materialCeuBioma;
+        // Reflexos/ambiente acompanham o céu novo sem custo por frame.
+        DynamicGI.UpdateEnvironment();
+    }
+
+    // Sombra suave sempre; o que muda com a qualidade gráfica das Opções
+    // (OpcoesOrbit.qualidadeGrafica: 0 Baixa, 1 Média, 2 Alta) é a
+    // resolução/alcance. No URP o asset do pipeline pode limitar estes
+    // valores — aqui fica o pedido certo para cada qualidade.
+    private static void ConfigurarSombras(Light sol, float forcaSombra)
+    {
+        OpcoesOrbit.GarantirCarregado();
+        int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
+
+        sol.shadows = LightShadows.Soft;
+        sol.shadowStrength = forcaSombra;
+        sol.shadowBias = 0.04f;
+        sol.shadowNormalBias = 0.35f;
+        sol.shadowNearPlane = 0.2f;
+
+        switch (qualidade)
+        {
+            case 0: // Baixa: sombra leve, alcance curto
+                sol.shadowResolution = LightShadowResolution.Low;
+                sol.shadowCustomResolution = 1024;
+                sol.shadowRadius = 2f;
+                QualitySettings.shadowResolution = ShadowResolution.Low;
+                QualitySettings.shadowDistance = 95f;
+                QualitySettings.shadowCascades = 2;
+                QualitySettings.shadowNearPlaneOffset = 2f;
+                break;
+            case 2: // Alta: sombra nítida até longe
+                sol.shadowResolution = LightShadowResolution.High;
+                sol.shadowCustomResolution = 4096;
+                sol.shadowRadius = 4f;
+                QualitySettings.shadowResolution = ShadowResolution.High;
+                QualitySettings.shadowDistance = 195f;
+                QualitySettings.shadowCascades = 4;
+                QualitySettings.shadowNearPlaneOffset = 3f;
+                break;
+            default: // Média
+                sol.shadowResolution = LightShadowResolution.Medium;
+                sol.shadowCustomResolution = 2048;
+                sol.shadowRadius = 3f;
+                QualitySettings.shadowResolution = ShadowResolution.Medium;
+                QualitySettings.shadowDistance = 145f;
+                QualitySettings.shadowCascades = 2;
+                QualitySettings.shadowNearPlaneOffset = 2.5f;
+                break;
+        }
+    }
+
+    // Volta ao clima neutro (lobby/vitrine, sem névoa da partida), devolvendo
+    // o skybox e o ângulo do sol originais da cena.
     public static void RestaurarClimaPadrao()
     {
         RenderSettings.fog = false;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(0.50f, 0.52f, 0.55f);
+        if (skyboxOriginalGuardado)
+            RenderSettings.skybox = skyboxOriginalCena;
+        DynamicGI.UpdateEnvironment();
+
         Light sol = Object.FindFirstObjectByType<Light>();
         if (sol != null && sol.type == LightType.Directional)
         {
             sol.color = Color.white;
             sol.intensity = 1.1f;
             sol.shadowStrength = 0.8f;
+            sol.shadows = LightShadows.Soft;
+            if (rotacaoSolGuardada)
+                sol.transform.rotation = rotacaoSolOriginal;
         }
     }
 
-    // Nuvens 3D macias se movendo devagar sobre o mapa.
+    // Nuvens 3D macias andando com o vento do bioma sobre o mapa.
+    // Lua nunca tem nuvem; qualidade Baixa também não (ganho de performance);
+    // Alta ganha ~40% mais nuvens. Cada nuvem tem a "barriga" mais escura
+    // que o topo para dar volume sem custo de luz/sombra.
     private static void GerarNuvens(Transform pai, int indiceMapa, Vector2 tamanhoMapa, int semente)
     {
         OpcoesOrbit.GarantirCarregado();
+        if (OpcoesOrbit.qualidadeGrafica <= 0)
+            return; // Baixa: sem nuvens
+
         int quantidade;
         Color corNuvem;
         float alturaBase;
+        Vector2 vento;          // direção do vento (x,z), normalizada abaixo
+        float velocidadeVento;  // multiplicador da velocidade de cada nuvem
         switch (indiceMapa)
         {
             case 2: // Lua: sem nuvens (céu limpo do espaço)
                 return;
-            case 4: // Cratera: poucas nuvens escuras de cinza
+            case 4: // Cratera: poucas nuvens escuras de cinza, vento cruzado
                 quantidade = 7;
                 corNuvem = new Color(0.32f, 0.28f, 0.28f, 0.50f);
                 alturaBase = 34f;
+                vento = new Vector2(1f, 0.45f);
+                velocidadeVento = 1.15f;
                 break;
-            case 3: // Pântano: névoa baixa e espessa
+            case 3: // Pântano: névoa baixa e espessa, quase parada
                 quantidade = 12;
                 corNuvem = new Color(0.78f, 0.86f, 0.78f, 0.34f);
                 alturaBase = 22f;
+                vento = new Vector2(1f, 0.10f);
+                velocidadeVento = 0.45f;
                 break;
-            case 1: // Deserto: nuvens altas e ralas
+            case 1: // Deserto: nuvens altas e ralas, vento rápido
                 quantidade = 8;
                 corNuvem = new Color(1f, 0.96f, 0.90f, 0.42f);
                 alturaBase = 38f;
+                vento = new Vector2(1f, -0.30f);
+                velocidadeVento = 1.45f;
                 break;
             default: // Planície
                 quantidade = 14;
                 corNuvem = new Color(1f, 1f, 1f, 0.55f);
                 alturaBase = 32f;
+                vento = new Vector2(1f, 0.18f);
+                velocidadeVento = 1f;
                 break;
         }
-        if (OpcoesOrbit.qualidadeGrafica <= 0)
-            quantidade = Mathf.Max(3, quantidade / 2);
+        if (OpcoesOrbit.qualidadeGrafica >= 2)
+            quantidade = Mathf.RoundToInt(quantidade * 1.4f);
+        vento = vento.normalized;
 
         System.Random rng = new System.Random(semente * 17 + indiceMapa * 313);
         Material materialNuvem = ModeloOrbit.MaterialTransparente(corNuvem);
+        // Barriga da nuvem: mesmo tom, mais escuro (volume sem sombra real).
+        Color corBarriga = new Color(
+            corNuvem.r * 0.78f, corNuvem.g * 0.80f, corNuvem.b * 0.86f,
+            corNuvem.a);
+        Material materialBarriga = ModeloOrbit.MaterialTransparente(corBarriga);
 
         for (int i = 0; i < quantidade; i++)
         {
@@ -290,6 +482,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             float z = (float)(rng.NextDouble() * 2.0 - 1.0) * (tamanhoMapa.y * 0.62f);
             float y = alturaBase + (float)rng.NextDouble() * 9f;
             nuvem.transform.position = new Vector3(x, y, z);
+            // Nuvem alinhada com o vento (comprida na direção em que anda).
+            nuvem.transform.rotation = Quaternion.Euler(0f,
+                -Mathf.Atan2(vento.y, vento.x) * Mathf.Rad2Deg, 0f);
 
             int bolas = 4 + rng.Next(3);
             float escalaNuvem = 1.6f + (float)rng.NextDouble() * 2.2f;
@@ -299,21 +494,29 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 bola.name = "Bola_Nuvem";
                 Object.Destroy(bola.GetComponent<Collider>());
                 bola.transform.SetParent(nuvem.transform, false);
+                float alturaBola = (float)rng.NextDouble() * 0.9f * escalaNuvem;
                 bola.transform.localPosition = new Vector3(
                     (b - (bolas - 1) * 0.5f) * 2.6f * escalaNuvem * 0.62f,
-                    (float)rng.NextDouble() * 0.9f * escalaNuvem,
+                    alturaBola,
                     (float)(rng.NextDouble() * 2.0 - 1.0) * 1.4f * escalaNuvem);
                 float raio = (2.2f + (float)rng.NextDouble() * 2.4f) * escalaNuvem;
                 bola.transform.localScale = new Vector3(raio * 1.5f, raio * 0.52f, raio);
                 MeshRenderer mr = bola.GetComponent<MeshRenderer>();
-                mr.sharedMaterial = materialNuvem;
+                // Bolas de baixo = barriga sombreada; as de cima pegam o sol.
+                mr.sharedMaterial = alturaBola < 0.45f * escalaNuvem
+                    ? materialBarriga
+                    : materialNuvem;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 mr.receiveShadows = false;
             }
 
             NuvemOrbit movimento = nuvem.AddComponent<NuvemOrbit>();
-            movimento.velocidade = 0.55f + (float)rng.NextDouble() * 0.75f;
+            movimento.velocidade = (0.55f + (float)rng.NextDouble() * 0.75f) * velocidadeVento;
+            movimento.direcaoVento = vento;
             movimento.limiteX = tamanhoMapa.x * 0.68f + 18f;
+            movimento.limiteZ = tamanhoMapa.y * 0.68f + 18f;
+            movimento.alturaBase = y;
+            movimento.faseBalanco = (float)rng.NextDouble() * 6.28f;
         }
     }
 
@@ -1439,7 +1642,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Color corAgua = pantano
             ? new Color(0.14f, 0.42f, 0.40f, 0.82f)
             : new Color(0.18f, 0.52f, 0.85f, 0.78f);
-        mrAgua.sharedMaterial = ModeloOrbit.MaterialTransparente(corAgua);
+        // Material Lit transparente e bem liso: pega o brilho do sol do
+        // bioma (o transparente comum é fosco e não reflete nada).
+        mrAgua.sharedMaterial = MaterialAgua(corAgua);
         mrAgua.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mrAgua.receiveShadows = false;
         AguaOrbit animacao = agua.AddComponent<AguaOrbit>();
@@ -1619,6 +1824,63 @@ public class MapaTerrenoOrbit : MonoBehaviour
         return ModeloOrbit.MaterialCor(cor);
     }
 
+    // Água transparente que brilha: Lit bem liso (reflexo do sol/céu) com um
+    // toque de emissão que o AguaOrbit faz cintilar. Cache por cor, como os
+    // outros materiais — cada lagoa clona o seu ao animar, sem vazar.
+    private static readonly Dictionary<Color, Material> materiaisAgua =
+        new Dictionary<Color, Material>();
+
+    private static Material MaterialAgua(Color cor)
+    {
+        if (materiaisAgua.TryGetValue(cor, out Material existente) && existente != null)
+            return existente;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        bool urp = shader != null;
+        if (!urp) shader = Shader.Find("Standard");
+        if (shader == null) return ModeloOrbit.MaterialTransparente(cor);
+
+        Material material = new Material(shader) { name = "Material_Agua_Lagoa" };
+        material.color = cor;
+        if (material.HasProperty("_BaseColor"))
+            material.SetColor("_BaseColor", cor);
+        material.SetOverrideTag("RenderType", "Transparent");
+        material.SetInt("_SrcBlend",
+            (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        material.SetInt("_DstBlend",
+            (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        material.SetInt("_ZWrite", 0);
+        material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        if (urp)
+        {
+            if (material.HasProperty("_Surface"))
+                material.SetFloat("_Surface", 1f); // 1 = transparente no URP
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            if (material.HasProperty("_Smoothness"))
+                material.SetFloat("_Smoothness", 0.92f);
+            if (material.HasProperty("_Metallic"))
+                material.SetFloat("_Metallic", 0f);
+        }
+        else
+        {
+            if (material.HasProperty("_Mode"))
+                material.SetFloat("_Mode", 3f); // 3 = transparente no Standard
+            material.EnableKeyword("_ALPHABLEND_ON");
+            if (material.HasProperty("_Glossiness"))
+                material.SetFloat("_Glossiness", 0.92f);
+            if (material.HasProperty("_Metallic"))
+                material.SetFloat("_Metallic", 0f);
+        }
+        if (material.HasProperty("_EmissionColor"))
+        {
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor",
+                new Color(cor.r, cor.g, cor.b) * 0.18f);
+        }
+        materiaisAgua[cor] = material;
+        return material;
+    }
+
     // ------------------------------------------------------------------ ruído determinístico
     private static float RuidoFbm(float x, float z, int semente, int oitavas)
     {
@@ -1664,24 +1926,34 @@ public class MapaTerrenoOrbit : MonoBehaviour
     }
 }
 
-// Nuvem 3D deslizando devagar pelo céu; ao sair do mapa, volta pelo outro lado.
+// Nuvem 3D andando com o vento do bioma; ao sair do mapa, volta pelo outro
+// lado. Balança de leve na altura para não parecer um bloco deslizando.
 public class NuvemOrbit : MonoBehaviour
 {
     public float velocidade = 0.8f;
+    public Vector2 direcaoVento = Vector2.right; // (x,z) normalizada
     public float limiteX = 120f;
+    public float limiteZ = 90f;
+    public float alturaBase = 32f;
+    public float faseBalanco = 0f;
 
     void Update()
     {
         Vector3 pos = transform.position;
-        pos.x += velocidade * Time.deltaTime;
-        if (pos.x > limiteX)
-            pos.x = -limiteX;
+        pos.x += direcaoVento.x * velocidade * Time.deltaTime;
+        pos.z += direcaoVento.y * velocidade * Time.deltaTime;
+        if (pos.x > limiteX) pos.x = -limiteX;
+        else if (pos.x < -limiteX) pos.x = limiteX;
+        if (pos.z > limiteZ) pos.z = -limiteZ;
+        else if (pos.z < -limiteZ) pos.z = limiteZ;
+        pos.y = alturaBase + Mathf.Sin(Time.time * 0.22f + faseBalanco) * 0.55f;
         transform.position = pos;
     }
 }
 
-// Água (ou lava) com brilho animado: pulsa o tamanho de leve, oscila a
-// cor/alfa e, no reflexo, desliza de um lado para o outro da lagoa.
+// Água (ou lava) viva: ondula de leve (escala e altura), cintila na cor e
+// na emissão e, no reflexo, desliza e estica sobre a lagoa. Respeita
+// "reduzir clarões" e, na qualidade Baixa, fica quase parada (sem cintilar).
 public class AguaOrbit : MonoBehaviour
 {
     public Color corBase = new Color(0.18f, 0.52f, 0.85f, 0.78f);
@@ -1689,35 +1961,52 @@ public class AguaOrbit : MonoBehaviour
     public bool deslizar = false;
     public bool ehLava = false;
 
-    private MeshRenderer renderizador;
+    private Material materialProprio;
     private Vector3 posicaoBase;
     private float fase;
+    private bool qualidadeBaixa;
 
     void Start()
     {
-        renderizador = GetComponent<MeshRenderer>();
+        MeshRenderer renderizador = GetComponent<MeshRenderer>();
         posicaoBase = transform.localPosition;
         fase = Random.Range(0f, 6.28f);
+        OpcoesOrbit.GarantirCarregado();
+        qualidadeBaixa = OpcoesOrbit.qualidadeGrafica <= 0;
         if (renderizador != null)
-            renderizador.material = new Material(renderizador.sharedMaterial);
+        {
+            // Cópia só desta lagoa: animar a cor sem pintar as outras.
+            materialProprio = new Material(renderizador.sharedMaterial);
+            renderizador.material = materialProprio;
+        }
     }
 
     void Update()
     {
         fase += Time.deltaTime * (ehLava ? 1.6f : 1.1f);
         float pulso = 1f + Mathf.Sin(fase) * (ehLava ? 0.020f : 0.014f);
-        transform.localScale = new Vector3(
-            escalaBase.x * pulso, escalaBase.y, escalaBase.z * pulso);
 
         if (deslizar)
         {
+            // Reflexo: desliza, estica e some/aparece como luz na água.
+            float estica = 1f + Mathf.Sin(fase * 0.9f) * 0.22f;
+            transform.localScale = new Vector3(
+                escalaBase.x * pulso * estica, escalaBase.y,
+                escalaBase.z * pulso);
             transform.localPosition = posicaoBase + new Vector3(
                 Mathf.Sin(fase * 0.55f) * 0.85f, 0f,
                 Mathf.Cos(fase * 0.42f) * 0.45f);
         }
+        else
+        {
+            transform.localScale = new Vector3(
+                escalaBase.x * pulso, escalaBase.y, escalaBase.z * pulso);
+            // Ondulação leve na altura (a margem esconde a borda).
+            transform.localPosition = posicaoBase + new Vector3(0f,
+                Mathf.Sin(fase * 0.8f) * (ehLava ? 0.020f : 0.012f), 0f);
+        }
 
-        if (renderizador == null) return;
-        OpcoesOrbit.GarantirCarregado();
+        if (materialProprio == null || qualidadeBaixa) return;
         float brilho = OpcoesOrbit.reduzirClaroes
             ? 0.35f
             : 0.5f + 0.5f * Mathf.Sin(fase * 1.7f);
@@ -1726,9 +2015,16 @@ public class AguaOrbit : MonoBehaviour
             Color cor = Color.Lerp(
                 new Color(0.85f, 0.30f, 0.06f),
                 new Color(1f, 0.58f, 0.16f), brilho);
-            renderizador.material.color = cor;
-            if (renderizador.material.HasProperty("_EmissionColor"))
-                renderizador.material.SetColor("_EmissionColor", cor * (1.1f + brilho * 0.9f));
+            materialProprio.color = cor;
+            if (materialProprio.HasProperty("_EmissionColor"))
+                materialProprio.SetColor("_EmissionColor",
+                    cor * (1.1f + brilho * 0.9f));
+        }
+        else if (deslizar)
+        {
+            Color cor = corBase;
+            cor.a = corBase.a * (0.45f + brilho * 0.75f);
+            materialProprio.color = cor;
         }
         else
         {
@@ -1737,7 +2033,14 @@ public class AguaOrbit : MonoBehaviour
             cor.r = Mathf.Clamp01(cor.r + brilho * 0.10f);
             cor.g = Mathf.Clamp01(cor.g + brilho * 0.12f);
             cor.b = Mathf.Clamp01(cor.b + brilho * 0.10f);
-            renderizador.material.color = cor;
+            materialProprio.color = cor;
+            if (materialProprio.HasProperty("_BaseColor"))
+                materialProprio.SetColor("_BaseColor", cor);
+            // Cintilação: a emissão acompanha o brilho, como sol na água.
+            if (materialProprio.HasProperty("_EmissionColor"))
+                materialProprio.SetColor("_EmissionColor",
+                    new Color(corBase.r, corBase.g, corBase.b) *
+                    (0.10f + brilho * 0.22f));
         }
     }
 }

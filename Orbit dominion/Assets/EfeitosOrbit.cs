@@ -4,17 +4,36 @@ using UnityEngine;
 // ============================================================================
 // EfeitosOrbit — efeitos visuais por código do Orbit Dominion (sem assets).
 //
-// Partículas geradas por código: rastro do motor, explosões, fumaça de dano,
-// faíscas de impacto, anel de captura, flash de impacto e poeira de
-// pouso/decolagem. Tudo com limite de quantidade para não pesar e
-// respeitando as opções de acessibilidade (reduzir clarões) e a qualidade
-// gráfica escolhida nas Opções.
+// Partículas geradas por código: rastro do motor, explosões (núcleo, chamas,
+// onda de choque, destroços e fumaça), fumaça de dano, faíscas de impacto,
+// anel de captura, flash de impacto e poeira de pouso/decolagem. Tudo com
+// limite de quantidade para não pesar e respeitando as opções de
+// acessibilidade (reduzir clarões) e a qualidade gráfica escolhida nas
+// Opções (OpcoesOrbit: qualidadeGrafica 0 = Baixa corta camadas extras,
+// FatorClaroes amortece os clarões).
 // ============================================================================
 public static class EfeitosOrbit
 {
     // Limite de sistemas de partículas temporários vivos ao mesmo tempo.
     private const int MaxSistemasTemporarios = 48;
     private static int sistemasTemporariosVivos = 0;
+
+    // Limites das peças que não são partículas: expansões transparentes
+    // (flash, onda de choque, anéis — muito overdraw se empilhar) e
+    // destroços sólidos voando.
+    private const int MaxExpansoesVivas = 30;
+    private static int expansoesVivas = 0;
+    private const int MaxDestrocosVivos = 56;
+    private static int destrocosVivos = 0;
+
+    private static bool QualidadeBaixa
+    {
+        get
+        {
+            OpcoesOrbit.GarantirCarregado();
+            return OpcoesOrbit.qualidadeGrafica <= 0;
+        }
+    }
 
     // Flash vermelho na tela ao o jogador tomar dano (o HUD de batalha lê).
     private static float flashTelaAteQuando = 0f;
@@ -68,68 +87,218 @@ public static class EfeitosOrbit
 
     // ------------------------------------------------------------------ explosões
     // Explosão comum (morte de tropa/guarda). escala 1 = tropa, 2+ = base.
+    // Camadas: núcleo claro, chamas, onda de choque, destroços com
+    // gravidade, fumaça e flash. Na qualidade Baixa o núcleo e as brasas
+    // são cortados, a onda grande fica só com o anel e as quantidades
+    // caem (FatorQuantidade/Qtd).
     public static void Explosao(Vector3 posicao, float escala = 1f, Color? corChama = null)
     {
-        Color chama = corChama ?? new Color(1f, 0.55f, 0.15f);
-        OpcoesOrbit.GarantirCarregado();
-        float brilho = OpcoesOrbit.FatorClaroes;
-
-        // Chamas + faíscas voando
-        CriarBurst(posicao, new ConfigBurst
-        {
-            quantidade = Qtd(Mathf.RoundToInt(26f * escala)),
-            duracaoVida = 0.55f * Mathf.Sqrt(escala),
-            velocidade = 5.5f * escala,
-            tamanho = 0.42f * escala,
-            corInicio = new Color(chama.r, chama.g, chama.b, 0.95f * brilho + 0.25f),
-            corFim = new Color(0.85f, 0.20f, 0.05f, 0f),
-            gravidade = -0.15f,
-            raioEmissao = 0.35f * escala
-        });
-
-        // Fumaça escura subindo
-        CriarBurst(posicao + Vector3.up * 0.3f * escala, new ConfigBurst
-        {
-            quantidade = Qtd(Mathf.RoundToInt(14f * escala)),
-            duracaoVida = 1.15f * Mathf.Sqrt(escala),
-            velocidade = 1.6f * escala,
-            tamanho = 0.75f * escala,
-            corInicio = new Color(0.16f, 0.15f, 0.15f, 0.55f),
-            corFim = new Color(0.25f, 0.24f, 0.24f, 0f),
-            gravidade = -0.55f,
-            raioEmissao = 0.45f * escala,
-            crescer = 2.2f
-        });
-
-        FlashImpacto(posicao, chama, 1.6f * escala);
+        // Tropa (escala < 1,6) já ganha o disco da OndaVisual de quem chama:
+        // aqui só a esfera da onda, sem anel no chão, para não duplicar.
+        ExplosaoInterna(posicao, escala, corChama,
+                        3.4f * escala, 0.42f, escala >= 1.6f);
     }
 
     // Explosão grande (base central destruída, líder abatido).
     public static void ExplosaoGrande(Vector3 posicao, Color? corChama = null)
     {
-        Explosao(posicao, 2.6f, corChama);
-        AnelCaptura(posicao, corChama ?? new Color(1f, 0.55f, 0.15f), 9f);
+        // A onda de choque grande substitui o anel de captura que era
+        // chamado aqui (mesmo raio/duração aproximados, visual novo).
+        ExplosaoInterna(posicao, 2.6f, corChama, 10.5f, 0.75f, true);
         Poeira(new Vector3(posicao.x, MapaTerrenoOrbit.AlturaSolo(posicao), posicao.z), 2.2f);
+    }
+
+    private static void ExplosaoInterna(
+        Vector3 posicao, float escala, Color? corChama,
+        float raioOnda, float duracaoOnda, bool ondaComAnel)
+    {
+        escala = Mathf.Max(0.3f, escala);
+        Color chama = corChama ?? new Color(1f, 0.55f, 0.15f);
+        OpcoesOrbit.GarantirCarregado();
+        float brilho = OpcoesOrbit.FatorClaroes;
+        float raizEscala = Mathf.Sqrt(escala);
+
+        // Núcleo: bola clara e curta que cresce (o "clarão" da explosão).
+        // Cortado na Baixa e bem amolecido com "reduzir clarões".
+        if (!QualidadeBaixa)
+        {
+            CriarBurst(posicao, new ConfigBurst
+            {
+                quantidade = Qtd(Mathf.RoundToInt(10f * escala)),
+                duracaoVida = 0.30f * raizEscala,
+                velocidade = 1.8f * escala,
+                tamanho = 0.62f * escala,
+                corInicio = new Color(1f, 0.96f, 0.82f,
+                                      Mathf.Clamp01(0.30f + 0.65f * brilho)),
+                corMeio = new Color(chama.r, chama.g, chama.b, 0.75f),
+                corFim = new Color(0.85f, 0.25f, 0.05f, 0f),
+                gravidade = -0.10f,
+                raioEmissao = 0.22f * escala,
+                crescer = 2.0f
+            });
+        }
+
+        // Chamas voando: branco-amarelado -> cor da chama -> vermelho escuro,
+        // girando e perdendo velocidade (arrasto) para não voar longe demais.
+        CriarBurst(posicao, new ConfigBurst
+        {
+            quantidade = Qtd(Mathf.RoundToInt(26f * escala)),
+            duracaoVida = 0.55f * raizEscala,
+            velocidade = 5.5f * escala,
+            tamanho = 0.42f * escala,
+            corInicio = new Color(1f, 0.88f, 0.55f,
+                                  Mathf.Clamp01(0.35f + 0.65f * brilho)),
+            corMeio = new Color(chama.r, chama.g, chama.b, 0.90f),
+            corFim = new Color(0.45f, 0.10f, 0.03f, 0f),
+            gravidade = -0.15f,
+            raioEmissao = 0.35f * escala,
+            rotacaoGrausPorSeg = 240f,
+            arrasto = 0.55f
+        });
+
+        // Onda de choque: esfera achatada expandindo + anel fino no chão.
+        OndaChoqueInterna(posicao, chama, raioOnda, duracaoOnda, ondaComAnel);
+
+        // Destroços sólidos com gravidade (quicam no solo e somem).
+        CriarDestrocos(posicao, escala, chama);
+
+        // Brasas: pontinhos quentes que sobem e caem devagar.
+        if (!QualidadeBaixa)
+        {
+            CriarBurst(posicao, new ConfigBurst
+            {
+                quantidade = Qtd(Mathf.RoundToInt(12f * escala)),
+                duracaoVida = 0.85f * raizEscala,
+                velocidade = 4.6f * escala,
+                tamanho = 0.10f * escala,
+                corInicio = new Color(1f, 0.80f, 0.35f, 1f),
+                corMeio = new Color(chama.r, chama.g, chama.b, 0.9f),
+                corFim = new Color(0.35f, 0.08f, 0.02f, 0f),
+                gravidade = 0.85f,
+                raioEmissao = 0.30f * escala,
+                hemisferio = true,
+                esticar = true,
+                comprimentoEsticar = 1.4f
+            });
+        }
+
+        // Fumaça escura subindo e girando devagar.
+        CriarBurst(posicao + Vector3.up * 0.3f * escala, new ConfigBurst
+        {
+            quantidade = Qtd(Mathf.RoundToInt(14f * escala)),
+            duracaoVida = 1.15f * raizEscala,
+            velocidade = 1.6f * escala,
+            tamanho = 0.75f * escala,
+            corInicio = new Color(0.16f, 0.15f, 0.15f, 0.55f),
+            corMeio = new Color(0.22f, 0.20f, 0.20f, 0.34f),
+            corFim = new Color(0.28f, 0.27f, 0.27f, 0f),
+            gravidade = -0.55f,
+            raioEmissao = 0.45f * escala,
+            crescer = 2.2f,
+            rotacaoGrausPorSeg = 70f
+        });
+
+        FlashImpacto(posicao, chama, 1.6f * escala);
+    }
+
+    // Cubinhos de destroço: voam, giram, quicam no solo e encolhem no fim.
+    // Contagem própria com teto global; Baixa gera metade.
+    private static void CriarDestrocos(Vector3 posicao, float escala, Color chama)
+    {
+        OpcoesOrbit.GarantirCarregado();
+        float fator = OpcoesOrbit.qualidadeGrafica <= 0 ? 0.5f
+                    : OpcoesOrbit.qualidadeGrafica == 1 ? 0.75f : 1f;
+        int quantidade = Mathf.Clamp(
+            Mathf.RoundToInt(6f * escala * fator), 2, 16);
+        float raizEscala = Mathf.Sqrt(escala);
+
+        for (int i = 0; i < quantidade; i++)
+        {
+            if (destrocosVivos >= MaxDestrocosVivos) return;
+
+            GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            obj.name = "Efeito_Destroco";
+            UnityEngine.Object.Destroy(obj.GetComponent<Collider>());
+            obj.transform.position = posicao +
+                UnityEngine.Random.insideUnitSphere * 0.30f * escala;
+            float tamanho = UnityEngine.Random.Range(0.11f, 0.28f) *
+                            Mathf.Pow(escala, 0.7f);
+            obj.transform.localScale = new Vector3(
+                tamanho,
+                tamanho * UnityEngine.Random.Range(0.55f, 1f),
+                tamanho * UnityEngine.Random.Range(0.7f, 1.3f));
+            obj.transform.rotation = UnityEngine.Random.rotation;
+
+            MeshRenderer mr = obj.GetComponent<MeshRenderer>();
+            // 1 em cada 4 sai incandescente; o resto é metal/carvão escuro.
+            mr.sharedMaterial = i % 4 == 3
+                ? ModeloOrbit.MaterialEmissivo(chama, 0.7f)
+                : ModeloOrbit.MaterialCor(i % 2 == 0
+                    ? new Color(0.16f, 0.14f, 0.13f)
+                    : new Color(0.34f, 0.27f, 0.22f));
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            float angulo = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            float velHorizontal = UnityEngine.Random.Range(1.4f, 4.2f) * raizEscala;
+            DestrocoOrbit destroco = obj.AddComponent<DestrocoOrbit>();
+            destroco.velocidade = new Vector3(
+                Mathf.Cos(angulo) * velHorizontal,
+                UnityEngine.Random.Range(3.2f, 6.8f) * raizEscala,
+                Mathf.Sin(angulo) * velHorizontal);
+            destroco.eixoRotacao = UnityEngine.Random.onUnitSphere;
+            destroco.velocidadeRotacao = UnityEngine.Random.Range(240f, 720f);
+            destroco.tempoVida = UnityEngine.Random.Range(1.0f, 1.55f);
+            destrocosVivos++;
+            destroco.aoDestruir = () => destrocosVivos =
+                Mathf.Max(0, destrocosVivos - 1);
+        }
     }
 
     private static float ultimoFaiscas = -1f;
 
     // Faíscas ao um tiro acertar (e clarãozinho na boca do canhão).
     // Com limite de frequência: tiroteio pesado não vira nuvem de sistemas.
+    // Duas camadas: riscos esticados na direção do voo (hemisfério para
+    // cima, gravidade faz o arco) + brasinhas lentas caindo. Na Baixa,
+    // só a camada principal, com menos partículas (Qtd).
     public static void Faiscas(Vector3 posicao, Color cor, int quantidade = 9)
     {
         if (Time.time - ultimoFaiscas < 0.035f) return;
         ultimoFaiscas = Time.time;
+        OpcoesOrbit.GarantirCarregado();
+        float brilho = 0.45f + 0.55f * OpcoesOrbit.FatorClaroes;
+
         CriarBurst(posicao, new ConfigBurst
         {
             quantidade = Qtd(quantidade),
-            duracaoVida = 0.32f,
-            velocidade = 4.2f,
-            tamanho = 0.13f,
-            corInicio = new Color(cor.r, cor.g, cor.b, 1f),
-            corFim = new Color(1f, 0.85f, 0.35f, 0f),
-            gravidade = 0.9f,
-            raioEmissao = 0.12f
+            duracaoVida = 0.38f,
+            velocidade = 5.0f,
+            tamanho = 0.11f,
+            corInicio = new Color(1f, 0.97f, 0.88f, brilho),
+            corMeio = new Color(cor.r, cor.g, cor.b, 0.95f * brilho),
+            corFim = new Color(1f, 0.55f, 0.15f, 0f),
+            gravidade = 1.05f,
+            raioEmissao = 0.12f,
+            hemisferio = true,
+            esticar = true,
+            comprimentoEsticar = 2.2f,
+            arrasto = 0.45f
+        });
+
+        if (QualidadeBaixa) return;
+        CriarBurst(posicao, new ConfigBurst
+        {
+            quantidade = Qtd(Mathf.Max(3, quantidade / 2)),
+            duracaoVida = 0.60f,
+            velocidade = 2.0f,
+            tamanho = 0.075f,
+            corInicio = new Color(cor.r, cor.g, cor.b, 0.9f * brilho),
+            corMeio = new Color(1f, 0.75f, 0.30f, 0.7f * brilho),
+            corFim = new Color(0.40f, 0.12f, 0.03f, 0f),
+            gravidade = 0.70f,
+            raioEmissao = 0.10f,
+            hemisferio = true
         });
     }
 
@@ -151,18 +320,60 @@ public static class EfeitosOrbit
         });
     }
 
-    // Flash de impacto: esfera de luz que expande e some (respeita clarões).
+    // Flash de impacto: esfera de luz que expande rápido e some
+    // (respeita clarões e o teto de expansões transparentes).
     public static void FlashImpacto(Vector3 posicao, Color cor, float raio = 1.2f)
     {
         OpcoesOrbit.GarantirCarregado();
         float alfa = 0.55f * OpcoesOrbit.FatorClaroes;
         if (alfa <= 0.02f) return;
+        CriarEsferaExpansao(posicao, cor, raio * 0.35f, raio * 2f,
+                            0.22f, alfa, 1f, 1.6f, 0f);
+    }
+
+    // Onda de choque de explosão: esfera achatada expandindo e sumindo +
+    // anel fino correndo pelo chão. Método novo (pode ser chamado direto).
+    public static void OndaChoque(
+        Vector3 posicao, Color cor, float raioFinal = 4f, float duracao = 0.45f)
+    {
+        OndaChoqueInterna(posicao, cor, raioFinal, duracao, true);
+    }
+
+    private static void OndaChoqueInterna(
+        Vector3 posicao, Color cor, float raioFinal, float duracao, bool comAnel)
+    {
+        OpcoesOrbit.GarantirCarregado();
+        float fator = OpcoesOrbit.FatorClaroes;
+
+        // Esfera: alfa baixo (é volume, não clarão) e some depressa no fim.
+        // Na Baixa ela é cortada (overdraw) e fica só o anel no chão.
+        if (!QualidadeBaixa || !comAnel)
+        {
+            float alfaEsfera = 0.30f * (0.25f + 0.75f * fator);
+            CriarEsferaExpansao(posicao, cor, raioFinal * 0.22f, raioFinal * 2f,
+                                duracao, alfaEsfera, 0.55f, 1.35f, 0f);
+        }
+
+        if (!comAnel) return;
+        float alfaAnel = 0.60f * (0.40f + 0.60f * fator);
+        CriarAnelChao(posicao, cor, raioFinal, duracao * 1.15f,
+                      alfaAnel, 0.03f, true, 0.18f);
+    }
+
+    // Esfera transparente que expande (flash e onda). Devolve false se o
+    // teto de expansões estiver cheio.
+    private static bool CriarEsferaExpansao(
+        Vector3 posicao, Color cor, float tamanhoInicial, float tamanhoFinal,
+        float duracao, float alfa, float escalaY, float expoenteAlfa, float atraso)
+    {
+        if (expansoesVivas >= MaxExpansoesVivas) return false;
 
         GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        obj.name = "Efeito_FlashImpacto";
+        obj.name = "Efeito_ExpansaoEsfera";
         UnityEngine.Object.Destroy(obj.GetComponent<Collider>());
         obj.transform.position = posicao;
-        obj.transform.localScale = Vector3.one * raio * 0.35f;
+        obj.transform.localScale = new Vector3(
+            tamanhoInicial, tamanhoInicial * escalaY, tamanhoInicial);
 
         MeshRenderer mr = obj.GetComponent<MeshRenderer>();
         mr.sharedMaterial = ModeloOrbit.MaterialTransparente(
@@ -171,25 +382,72 @@ public static class EfeitosOrbit
         mr.receiveShadows = false;
 
         EfeitoExpansao expansao = obj.AddComponent<EfeitoExpansao>();
-        expansao.tamanhoFinal = raio * 2f;
-        expansao.duracao = 0.22f;
+        expansao.tamanhoFinal = tamanhoFinal;
+        expansao.duracao = duracao;
         expansao.alfaInicial = alfa;
         expansao.corBase = cor;
+        expansao.escalaY = escalaY;
+        expansao.expoenteAlfa = expoenteAlfa;
+        expansao.atraso = atraso;
+        expansao.suavizacaoCubica = true;
+        expansoesVivas++;
+        expansao.aoDestruir = () => expansoesVivas =
+            Mathf.Max(0, expansoesVivas - 1);
+        return true;
     }
 
-    // Anel expandindo no chão ao dominar uma casinha (ou explosão grande).
+    // Anel expandindo no chão ao dominar uma casinha (e ao renascer).
+    // Capricho em camadas: anel principal grosso, eco fino atrasado,
+    // disco suave no centro e faíscas subindo na cor de quem dominou.
+    // Na Baixa ficam os dois anéis (sem disco nem faíscas).
     public static void AnelCaptura(Vector3 posicao, Color cor, float raioFinal = 7f)
     {
-        float y = MapaTerrenoOrbit.AlturaSolo(posicao) + 0.22f;
-        GameObject obj = new GameObject("Efeito_AnelCaptura");
+        OpcoesOrbit.GarantirCarregado();
+        float alfa = 0.85f * (0.45f + 0.55f * OpcoesOrbit.FatorClaroes);
+
+        CriarAnelChao(posicao, cor, raioFinal, 0.70f, alfa, 0f, false, 0.22f);
+        CriarAnelChao(posicao, cor, raioFinal * 0.80f, 0.70f,
+                      alfa * 0.55f, 0.14f, true, 0.26f);
+
+        if (QualidadeBaixa) return;
+
+        // Disco central bem suave, some antes dos anéis.
+        CriarDiscoChao(posicao, cor, raioFinal * 0.92f, 0.50f, alfa * 0.16f);
+
+        // Faíscas subindo em volta da casinha.
+        float y = MapaTerrenoOrbit.AlturaSolo(posicao) + 0.35f;
+        CriarBurst(new Vector3(posicao.x, y, posicao.z), new ConfigBurst
+        {
+            quantidade = Qtd(20),
+            duracaoVida = 0.75f,
+            velocidade = 2.4f,
+            tamanho = 0.12f,
+            corInicio = new Color(1f, 0.98f, 0.90f, 0.95f),
+            corMeio = new Color(cor.r, cor.g, cor.b, 0.90f),
+            corFim = new Color(cor.r, cor.g, cor.b, 0f),
+            gravidade = -0.35f,
+            raioEmissao = raioFinal * 0.32f,
+            achatarVertical = 0.18f,
+            esticar = true,
+            comprimentoEsticar = 1.5f
+        });
+    }
+
+    // Um anel plano no chão (grosso ou fino) expandindo e sumindo.
+    private static bool CriarAnelChao(
+        Vector3 posicao, Color cor, float raioFinal, float duracao,
+        float alfa, float atraso, bool fino, float alturaSobreSolo)
+    {
+        if (expansoesVivas >= MaxExpansoesVivas) return false;
+
+        float y = MapaTerrenoOrbit.AlturaSolo(posicao) + alturaSobreSolo;
+        GameObject obj = new GameObject("Efeito_AnelChao");
         obj.transform.position = new Vector3(posicao.x, y, posicao.z);
         obj.transform.localScale = Vector3.one * 0.6f;
 
         MeshFilter filtro = obj.AddComponent<MeshFilter>();
-        filtro.sharedMesh = MalhaAnel();
+        filtro.sharedMesh = fino ? MalhaAnelFino() : MalhaAnel();
         MeshRenderer mr = obj.AddComponent<MeshRenderer>();
-        OpcoesOrbit.GarantirCarregado();
-        float alfa = 0.85f * (0.45f + 0.55f * OpcoesOrbit.FatorClaroes);
         mr.sharedMaterial = ModeloOrbit.MaterialTransparente(
             new Color(cor.r, cor.g, cor.b, alfa));
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -197,21 +455,73 @@ public static class EfeitosOrbit
 
         EfeitoExpansao expansao = obj.AddComponent<EfeitoExpansao>();
         expansao.tamanhoFinal = raioFinal * 2f;
-        expansao.duracao = 0.65f;
+        expansao.duracao = duracao;
         expansao.alfaInicial = alfa;
         expansao.corBase = cor;
         expansao.soHorizontal = true;
+        expansao.atraso = atraso;
+        expansao.expoenteAlfa = 0.65f; // segura o brilho e some no fim
+        expansoesVivas++;
+        expansao.aoDestruir = () => expansoesVivas =
+            Mathf.Max(0, expansoesVivas - 1);
+        return true;
+    }
+
+    // Disco plano suave no chão (centro do anel de captura).
+    private static bool CriarDiscoChao(
+        Vector3 posicao, Color cor, float raioFinal, float duracao, float alfa)
+    {
+        if (expansoesVivas >= MaxExpansoesVivas) return false;
+
+        float y = MapaTerrenoOrbit.AlturaSolo(posicao) + 0.16f;
+        GameObject obj = new GameObject("Efeito_DiscoChao");
+        obj.transform.position = new Vector3(posicao.x, y, posicao.z);
+        obj.transform.localScale = Vector3.one * 0.6f;
+
+        MeshFilter filtro = obj.AddComponent<MeshFilter>();
+        filtro.sharedMesh = MalhaDisco();
+        MeshRenderer mr = obj.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = ModeloOrbit.MaterialTransparente(
+            new Color(cor.r, cor.g, cor.b, alfa));
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+
+        EfeitoExpansao expansao = obj.AddComponent<EfeitoExpansao>();
+        expansao.tamanhoFinal = raioFinal * 2f;
+        expansao.duracao = duracao;
+        expansao.alfaInicial = alfa;
+        expansao.corBase = cor;
+        expansao.soHorizontal = true;
+        expansao.expoenteAlfa = 1.3f;
+        expansoesVivas++;
+        expansao.aoDestruir = () => expansoesVivas =
+            Mathf.Max(0, expansoesVivas - 1);
+        return true;
     }
 
     private static Mesh malhaAnel;
+    private static Mesh malhaAnelFino;
+    private static Mesh malhaDisco;
 
     // Anel plano (rosquinha achatada) de raio externo 0,5, no plano XZ.
     private static Mesh MalhaAnel()
     {
-        if (malhaAnel != null) return malhaAnel;
-        const int lados = 40;
+        if (malhaAnel == null) malhaAnel = CriarMalhaAnel(0.40f, "Anel_Orbit");
+        return malhaAnel;
+    }
+
+    // Mesmo anel, faixa mais fina (eco da captura e onda de choque).
+    private static Mesh MalhaAnelFino()
+    {
+        if (malhaAnelFino == null)
+            malhaAnelFino = CriarMalhaAnel(0.465f, "AnelFino_Orbit");
+        return malhaAnelFino;
+    }
+
+    private static Mesh CriarMalhaAnel(float raioInterno, string nome)
+    {
+        const int lados = 48;
         const float raioExterno = 0.5f;
-        const float raioInterno = 0.40f;
         Vector3[] vertices = new Vector3[lados * 2];
         int[] triangulos = new int[lados * 6];
         for (int i = 0; i < lados; i++)
@@ -230,12 +540,38 @@ public static class EfeitosOrbit
             triangulos[t + 4] = proximo;
             triangulos[t + 5] = proximo + 1;
         }
-        malhaAnel = new Mesh { name = "Anel_Orbit" };
-        malhaAnel.vertices = vertices;
-        malhaAnel.triangles = triangulos;
-        malhaAnel.RecalculateNormals();
-        malhaAnel.RecalculateBounds();
-        return malhaAnel;
+        Mesh malha = new Mesh { name = nome };
+        malha.vertices = vertices;
+        malha.triangles = triangulos;
+        malha.RecalculateNormals();
+        malha.RecalculateBounds();
+        return malha;
+    }
+
+    // Disco plano cheio de raio 0,5, no plano XZ (leque de triângulos).
+    private static Mesh MalhaDisco()
+    {
+        if (malhaDisco != null) return malhaDisco;
+        const int lados = 40;
+        Vector3[] vertices = new Vector3[lados + 1];
+        int[] triangulos = new int[lados * 3];
+        vertices[0] = Vector3.zero;
+        for (int i = 0; i < lados; i++)
+        {
+            float angulo = i / (float)lados * Mathf.PI * 2f;
+            vertices[i + 1] = new Vector3(
+                Mathf.Cos(angulo) * 0.5f, 0f, Mathf.Sin(angulo) * 0.5f);
+            int proximo = (i + 1) % lados;
+            triangulos[i * 3] = 0;
+            triangulos[i * 3 + 1] = proximo + 1;
+            triangulos[i * 3 + 2] = i + 1;
+        }
+        malhaDisco = new Mesh { name = "Disco_Orbit" };
+        malhaDisco.vertices = vertices;
+        malhaDisco.triangles = triangulos;
+        malhaDisco.RecalculateNormals();
+        malhaDisco.RecalculateBounds();
+        return malhaDisco;
     }
 
     // ------------------------------------------------- efeitos contínuos (anexados)
@@ -266,11 +602,17 @@ public static class EfeitosOrbit
         public float velocidade = 4f;
         public float tamanho = 0.35f;
         public Color corInicio = Color.white;
+        public Color? corMeio = null;         // cor do meio da vida (gradiente)
         public Color corFim = new Color(1f, 1f, 1f, 0f);
         public float gravidade = 0f;          // positivo cai, negativo sobe
         public float raioEmissao = 0.3f;
         public float achatarVertical = 1f;    // <1 espalha mais na horizontal
         public float crescer = 1f;            // tamanho final / inicial
+        public bool hemisferio = false;       // emite só para cima (arco)
+        public bool esticar = false;          // risco alinhado à velocidade
+        public float comprimentoEsticar = 1.8f;
+        public float rotacaoGrausPorSeg = 0f; // giro aleatório +/- este valor
+        public float arrasto = 0f;            // 0..1, freia a partícula
     }
 
     private static void CriarBurst(Vector3 posicao, ConfigBurst cfg)
@@ -281,7 +623,9 @@ public static class EfeitosOrbit
         obj.transform.position = posicao;
         ParticleSystem ps = obj.AddComponent<ParticleSystem>();
         ConfigurarSistema(ps, cfg.corInicio, cfg.corFim, cfg.duracaoVida,
-                          cfg.tamanho, cfg.gravidade, cfg.crescer);
+                          cfg.tamanho, cfg.gravidade, cfg.crescer,
+                          cfg.corMeio, null,
+                          cfg.rotacaoGrausPorSeg, cfg.arrasto);
         ParticleSystem.MainModule main = ps.main;
         main.loop = false;
         main.duration = 0.12f;
@@ -293,9 +637,23 @@ public static class EfeitosOrbit
         emissao.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)cfg.quantidade) });
 
         ParticleSystem.ShapeModule forma = ps.shape;
-        forma.shapeType = ParticleSystemShapeType.Sphere;
+        forma.shapeType = cfg.hemisferio
+            ? ParticleSystemShapeType.Hemisphere
+            : ParticleSystemShapeType.Sphere;
         forma.radius = cfg.raioEmissao;
         forma.scale = new Vector3(1f, cfg.achatarVertical, 1f);
+
+        if (cfg.esticar)
+        {
+            ParticleSystemRenderer renderizador =
+                ps.GetComponent<ParticleSystemRenderer>();
+            if (renderizador != null)
+            {
+                renderizador.renderMode = ParticleSystemRenderMode.Stretch;
+                renderizador.lengthScale = cfg.comprimentoEsticar;
+                renderizador.velocityScale = 0.10f;
+            }
+        }
 
         sistemasTemporariosVivos++;
         float tempoTotal = 0.15f + cfg.duracaoVida + 0.1f;
@@ -307,9 +665,13 @@ public static class EfeitosOrbit
     }
 
     // Configuração comum dos sistemas (burst e contínuos).
+    // corMeio/curvaTamanho/rotacao/arrasto são opcionais (gradiente de
+    // 3 cores, tamanho ao longo da vida, giro e freio da partícula).
     internal static void ConfigurarSistema(
         ParticleSystem ps, Color corInicio, Color corFim,
-        float duracaoVida, float tamanho, float gravidade, float crescer = 1f)
+        float duracaoVida, float tamanho, float gravidade, float crescer = 1f,
+        Color? corMeio = null, AnimationCurve curvaTamanho = null,
+        float rotacaoGrausPorSeg = 0f, float arrasto = 0f)
     {
         // AddComponent<ParticleSystem> já nasce tocando (playOnAwake padrão):
         // sem parar antes, mudar duration/loop gera o erro
@@ -325,31 +687,77 @@ public static class EfeitosOrbit
         main.gravityModifier = gravidade;
         main.maxParticles = 220;
 
-        // Cor ao longo da vida: da cor inicial até sumir.
+        // Cor ao longo da vida: início -> (meio) -> sumir. Com cor do meio,
+        // o alfa dela manda no meio da vida (ex.: chama que esfria).
         ParticleSystem.ColorOverLifetimeModule corVida = ps.colorOverLifetime;
         corVida.enabled = true;
         Gradient gradiente = new Gradient();
-        gradiente.SetKeys(
-            new[]
-            {
-                new GradientColorKey(new Color(corInicio.r, corInicio.g, corInicio.b), 0f),
-                new GradientColorKey(new Color(corFim.r, corFim.g, corFim.b), 1f)
-            },
-            new[]
-            {
-                new GradientAlphaKey(corInicio.a, 0f),
-                new GradientAlphaKey(corInicio.a, 0.55f),
-                new GradientAlphaKey(corFim.a, 1f)
-            });
+        if (corMeio.HasValue)
+        {
+            Color meio = corMeio.Value;
+            gradiente.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(corInicio.r, corInicio.g, corInicio.b), 0f),
+                    new GradientColorKey(new Color(meio.r, meio.g, meio.b), 0.45f),
+                    new GradientColorKey(new Color(corFim.r, corFim.g, corFim.b), 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(corInicio.a, 0f),
+                    new GradientAlphaKey(meio.a, 0.45f),
+                    new GradientAlphaKey(corFim.a, 1f)
+                });
+        }
+        else
+        {
+            gradiente.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(corInicio.r, corInicio.g, corInicio.b), 0f),
+                    new GradientColorKey(new Color(corFim.r, corFim.g, corFim.b), 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(corInicio.a, 0f),
+                    new GradientAlphaKey(corInicio.a, 0.55f),
+                    new GradientAlphaKey(corFim.a, 1f)
+                });
+        }
         corVida.color = new ParticleSystem.MinMaxGradient(gradiente);
 
-        if (Mathf.Abs(crescer - 1f) > 0.01f)
+        if (curvaTamanho != null || Mathf.Abs(crescer - 1f) > 0.01f)
         {
             ParticleSystem.SizeOverLifetimeModule tamanhoVida = ps.sizeOverLifetime;
             tamanhoVida.enabled = true;
-            AnimationCurve curva = new AnimationCurve(
+            AnimationCurve curva = curvaTamanho ?? new AnimationCurve(
                 new Keyframe(0f, 1f), new Keyframe(1f, crescer));
             tamanhoVida.size = new ParticleSystem.MinMaxCurve(1f, curva);
+        }
+
+        // Giro aleatório da partícula (fumaça/chama rolando). O módulo
+        // trabalha em radianos por segundo.
+        if (rotacaoGrausPorSeg > 0.01f)
+        {
+            main.startRotation = new ParticleSystem.MinMaxCurve(
+                0f, Mathf.PI * 2f);
+            ParticleSystem.RotationOverLifetimeModule rotacao =
+                ps.rotationOverLifetime;
+            rotacao.enabled = true;
+            float rad = rotacaoGrausPorSeg * Mathf.Deg2Rad;
+            rotacao.z = new ParticleSystem.MinMaxCurve(-rad, rad);
+        }
+
+        // Arrasto: freia a partícula ao longo da vida sem limitar a
+        // velocidade inicial (limite bem alto, só o dampen atua).
+        if (arrasto > 0.01f)
+        {
+            ParticleSystem.LimitVelocityOverLifetimeModule limite =
+                ps.limitVelocityOverLifetime;
+            limite.enabled = true;
+            limite.space = ParticleSystemSimulationSpace.World;
+            limite.limit = new ParticleSystem.MinMaxCurve(60f);
+            limite.dampen = Mathf.Clamp01(arrasto);
         }
 
         ParticleSystemRenderer renderizador = ps.GetComponent<ParticleSystemRenderer>();
@@ -403,7 +811,10 @@ public static class EfeitosOrbit
     }
 }
 
-// Expande e some (flash de impacto e anel de captura).
+// Expande e some (flash, onda de choque, anéis e disco de captura).
+// Campos novos são opcionais: atraso (eco), escalaY (esfera achatada),
+// expoenteAlfa (<1 segura o brilho, >1 some depressa), suavizacaoCubica
+// (arranca rápido, como onda) e aoDestruir (contador de limite).
 public class EfeitoExpansao : MonoBehaviour
 {
     public float tamanhoFinal = 3f;
@@ -411,10 +822,17 @@ public class EfeitoExpansao : MonoBehaviour
     public float alfaInicial = 0.6f;
     public Color corBase = Color.white;
     public bool soHorizontal = false;
+    public float escalaY = 1f;
+    public float atraso = 0f;
+    public float expoenteAlfa = 1f;
+    public bool suavizacaoCubica = false;
+    public Action aoDestruir;
 
     private float tempo = 0f;
     private float tamanhoInicial;
     private MeshRenderer renderizador;
+    private Material materialProprio;
+    private bool avisouDestruicao = false;
 
     void Start()
     {
@@ -423,29 +841,48 @@ public class EfeitoExpansao : MonoBehaviour
         if (renderizador != null)
         {
             // Material próprio: o alfa muda a cada quadro sem sujar o cache.
-            renderizador.material = new Material(renderizador.sharedMaterial);
+            materialProprio = new Material(renderizador.sharedMaterial);
+            renderizador.material = materialProprio;
+            if (atraso > 0f) renderizador.enabled = false;
         }
     }
 
     void Update()
     {
         tempo += Time.deltaTime;
-        float t = duracao > 0f ? Mathf.Clamp01(tempo / duracao) : 1f;
-        float suave = 1f - (1f - t) * (1f - t);
+        if (tempo < atraso) return;
+        if (renderizador != null && !renderizador.enabled)
+            renderizador.enabled = true;
+
+        float t = duracao > 0f ? Mathf.Clamp01((tempo - atraso) / duracao) : 1f;
+        float restante = 1f - t;
+        float suave = suavizacaoCubica
+            ? 1f - restante * restante * restante
+            : 1f - restante * restante;
         float tamanho = Mathf.Lerp(tamanhoInicial, tamanhoFinal, suave);
         transform.localScale = soHorizontal
             ? new Vector3(tamanho, 1f, tamanho)
-            : Vector3.one * tamanho;
+            : new Vector3(tamanho, tamanho * escalaY, tamanho);
 
-        if (renderizador != null)
+        if (materialProprio != null)
         {
-            float alfa = alfaInicial * (1f - t);
-            renderizador.material.color =
+            float alfa = alfaInicial * Mathf.Pow(restante, expoenteAlfa);
+            materialProprio.color =
                 new Color(corBase.r, corBase.g, corBase.b, alfa);
         }
 
         if (t >= 1f)
             Destroy(gameObject);
+    }
+
+    void OnDestroy()
+    {
+        if (!avisouDestruicao)
+        {
+            avisouDestruicao = true;
+            if (aoDestruir != null) aoDestruir();
+        }
+        if (materialProprio != null) Destroy(materialProprio);
     }
 }
 
@@ -466,6 +903,77 @@ public class EfeitoAutoDestruir : MonoBehaviour
     }
 }
 
+// Destroço sólido de explosão: voa com gravidade, gira, quica no solo
+// (perdendo força) e encolhe até sumir. Sem física/collider: barato.
+public class DestrocoOrbit : MonoBehaviour
+{
+    public Vector3 velocidade;
+    public Vector3 eixoRotacao = Vector3.up;
+    public float velocidadeRotacao = 360f; // graus por segundo
+    public float tempoVida = 1.2f;
+    public Action aoDestruir;
+
+    private float tempo = 0f;
+    private Vector3 escalaInicial;
+    private bool avisouDestruicao = false;
+
+    void Start()
+    {
+        escalaInicial = transform.localScale;
+    }
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        tempo += dt;
+        if (tempo >= tempoVida)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        velocidade.y -= 13.5f * dt; // gravidade um pouco mais pesada
+        Vector3 posicao = transform.position + velocidade * dt;
+
+        float solo = MapaTerrenoOrbit.AlturaSolo(posicao) +
+                     escalaInicial.y * 0.5f;
+        if (posicao.y < solo)
+        {
+            posicao.y = solo;
+            if (velocidade.y < -1.2f)
+            {
+                velocidade.y = -velocidade.y * 0.38f; // quique
+                velocidade.x *= 0.65f;
+                velocidade.z *= 0.65f;
+                velocidadeRotacao *= 0.6f;
+            }
+            else
+            {
+                // Assentado: desliza e para de girar aos poucos.
+                velocidade.y = 0f;
+                float freio = Mathf.Max(0f, 1f - 6f * dt);
+                velocidade.x *= freio;
+                velocidade.z *= freio;
+                velocidadeRotacao *= freio;
+            }
+        }
+        transform.position = posicao;
+        transform.Rotate(eixoRotacao, velocidadeRotacao * dt, Space.World);
+
+        // Encolhe nos últimos 0,25 s em vez de sumir de repente.
+        float restante = tempoVida - tempo;
+        if (restante < 0.25f)
+            transform.localScale = escalaInicial * (restante / 0.25f);
+    }
+
+    void OnDestroy()
+    {
+        if (avisouDestruicao) return;
+        avisouDestruicao = true;
+        if (aoDestruir != null) aoDestruir();
+    }
+}
+
 // Rastro do motor + brilho pulsante atrás da nave, só enquanto voa.
 public class RastroMotorOrbit : MonoBehaviour
 {
@@ -473,7 +981,8 @@ public class RastroMotorOrbit : MonoBehaviour
     private Func<bool> estaMorto;
     private Color cor;
     private ParticleSystem particulas;
-    private GameObject brilhoMotor;
+    private GameObject brilhoMotor;   // núcleo emissivo
+    private GameObject haloMotor;     // halo transparente em volta
     private float fasePulso;
 
     public void Inicializar(Func<bool> voando, Func<bool> morto, Color corRastro)
@@ -486,36 +995,64 @@ public class RastroMotorOrbit : MonoBehaviour
         emissor.transform.SetParent(transform, false);
         emissor.transform.localPosition = new Vector3(0f, -0.05f, -1.25f);
 
+        // Gradiente de 3 cores: nasce quase branco (quente), passa pela cor
+        // da facção e some escurecendo. Tamanho: nasce fino, engrossa um
+        // pouco e afina na ponta, como chama de motor.
+        Color corQuente = Color.Lerp(cor, Color.white, 0.65f);
+        Color corFria = Color.Lerp(cor, Color.black, 0.45f);
+        AnimationCurve curvaTamanho = new AnimationCurve(
+            new Keyframe(0f, 0.55f),
+            new Keyframe(0.25f, 1.05f),
+            new Keyframe(0.65f, 1.30f),
+            new Keyframe(1f, 0.30f));
         particulas = emissor.AddComponent<ParticleSystem>();
         EfeitosOrbit.ConfigurarSistema(
             particulas,
-            new Color(cor.r, cor.g, cor.b, 0.75f),
-            new Color(cor.r, cor.g, cor.b, 0f),
-            0.5f, 0.34f, 0f, 2.4f);
+            new Color(corQuente.r, corQuente.g, corQuente.b, 0.85f),
+            new Color(corFria.r, corFria.g, corFria.b, 0f),
+            0.55f, 0.38f, 0f, 1f,
+            new Color(cor.r, cor.g, cor.b, 0.55f), curvaTamanho);
 
         ParticleSystem.MainModule main = particulas.main;
         main.loop = true;
         main.duration = 1f;
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.1f);
-        main.maxParticles = 90;
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.4f);
+        main.maxParticles = 110;
 
         ParticleSystem.EmissionModule emissao = particulas.emission;
         emissao.rateOverTime = 0f;
 
+        // Cone estreito apontando para trás (-Z local): jato, não nuvem.
         ParticleSystem.ShapeModule forma = particulas.shape;
-        forma.shapeType = ParticleSystemShapeType.Sphere;
-        forma.radius = 0.16f;
+        forma.shapeType = ParticleSystemShapeType.Cone;
+        forma.angle = 16f;
+        forma.radius = 0.14f;
+        forma.rotation = new Vector3(0f, 180f, 0f);
 
-        // Brilho do motor (esfera emissiva pulsante na traseira).
+        // Brilho do motor: núcleo emissivo claro + halo transparente da cor
+        // da facção, os dois pulsando juntos na traseira.
         brilhoMotor = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         brilhoMotor.name = "Efeito_BrilhoMotor";
         Destroy(brilhoMotor.GetComponent<Collider>());
         brilhoMotor.transform.SetParent(transform, false);
         brilhoMotor.transform.localPosition = new Vector3(0f, -0.05f, -1.3f);
-        brilhoMotor.transform.localScale = Vector3.one * 0.42f;
+        brilhoMotor.transform.localScale = Vector3.one * 0.40f;
         MeshRenderer mr = brilhoMotor.GetComponent<MeshRenderer>();
-        mr.sharedMaterial = ModeloOrbit.MaterialEmissivo(cor, 2.0f);
+        mr.sharedMaterial = ModeloOrbit.MaterialEmissivo(corQuente, 2.0f);
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+
+        haloMotor = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        haloMotor.name = "Efeito_HaloMotor";
+        Destroy(haloMotor.GetComponent<Collider>());
+        haloMotor.transform.SetParent(transform, false);
+        haloMotor.transform.localPosition = new Vector3(0f, -0.05f, -1.34f);
+        haloMotor.transform.localScale = Vector3.one * 0.78f;
+        MeshRenderer mrHalo = haloMotor.GetComponent<MeshRenderer>();
+        mrHalo.sharedMaterial = ModeloOrbit.MaterialTransparente(
+            new Color(cor.r, cor.g, cor.b, 0.30f));
+        mrHalo.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mrHalo.receiveShadows = false;
 
         particulas.Play();
     }
@@ -530,7 +1067,8 @@ public class RastroMotorOrbit : MonoBehaviour
         {
             ParticleSystem.EmissionModule emissao = particulas.emission;
             OpcoesOrbit.GarantirCarregado();
-            float taxa = OpcoesOrbit.qualidadeGrafica <= 0 ? 18f : 34f;
+            float taxa = OpcoesOrbit.qualidadeGrafica <= 0 ? 16f
+                       : OpcoesOrbit.qualidadeGrafica == 1 ? 28f : 40f;
             emissao.rateOverTime = ativo ? taxa : 0f;
 
             // As partículas ficam para trás no mundo (velocidade contrária
@@ -549,11 +1087,22 @@ public class RastroMotorOrbit : MonoBehaviour
         {
             if (brilhoMotor.activeSelf != ativo)
                 brilhoMotor.SetActive(ativo);
+            if (haloMotor != null && haloMotor.activeSelf != ativo)
+                haloMotor.SetActive(ativo);
             if (ativo)
             {
+                // Pulso com duas frequências (menos mecânico) e amolecido
+                // pela opção "reduzir clarões".
+                OpcoesOrbit.GarantirCarregado();
+                float fator = 0.70f + 0.30f * OpcoesOrbit.FatorClaroes;
                 fasePulso += Time.deltaTime * 14f;
-                float pulso = 0.40f + 0.09f * Mathf.Sin(fasePulso);
-                brilhoMotor.transform.localScale = Vector3.one * pulso;
+                float pulso = 0.40f + 0.07f * Mathf.Sin(fasePulso)
+                                    + 0.03f * Mathf.Sin(fasePulso * 2.7f);
+                brilhoMotor.transform.localScale =
+                    Vector3.one * pulso * fator;
+                if (haloMotor != null)
+                    haloMotor.transform.localScale =
+                        Vector3.one * pulso * 1.95f * fator;
             }
         }
     }

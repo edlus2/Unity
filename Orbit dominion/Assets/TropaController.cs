@@ -33,9 +33,17 @@ public class TropaController : MonoBehaviour
     private Transform visualTropa;
     private Vector3 visualPosicaoBase;
     private float faseBalanco = 0f;
+    private float faseRespiracao = 0f;
     private float recuoTiro = 0f;
+    private float tempoDesdeTiro = 999f;
+    private float intensidadeAndar = 0f;
+    private float velocidadeSuave = 0f;
+    private Vector3 direcaoMovimentoLocal = Vector3.forward;
     private Vector3 posicaoAnteriorAnimacao;
     private bool animacaoInicializada = false;
+    private Transform sombraContato;
+    private bool sombraVisivel = true;
+    private float diametroSombra = 1f;
 
     void Start()
     {
@@ -84,10 +92,7 @@ public class TropaController : MonoBehaviour
         Transform alvoUnidade = BuscarAlvoNoAlcance();
         if (alvoUnidade != null)
         {
-            Vector3 dir = (alvoUnidade.position - transform.position);
-            dir.y = 0f;
-            if (dir.sqrMagnitude > 0.01f)
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir.normalized), Time.deltaTime * 10f);
+            VirarSuavePara(alvoUnidade.position - transform.position);
 
             if (cronometroAtaque >= cadenciaAtaque)
             {
@@ -131,10 +136,7 @@ public class TropaController : MonoBehaviour
             }
             else
             {
-                Vector3 dir = (baseAlvo.transform.position - transform.position);
-                dir.y = 0f;
-                if (dir.sqrMagnitude > 0.01f)
-                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir.normalized), Time.deltaTime * 10f);
+                VirarSuavePara(baseAlvo.transform.position - transform.position);
 
                 if (cronometroAtaque >= cadenciaAtaque)
                 {
@@ -161,10 +163,38 @@ public class TropaController : MonoBehaviour
         dir.y = 0f;
         if (dir.sqrMagnitude > 0.01f)
         {
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir.normalized), Time.deltaTime * 10f);
+            VirarSuavePara(dir);
             transform.position += dir.normalized * velocidade * Time.deltaTime;
             AjustarAlturaNoRelevo();
         }
+    }
+
+    // Giro só visual (o movimento e o tiro já usam a direção real, sem
+    // depender do rumo): pesado vira devagar, corredor vira rápido, e o
+    // passo diminui perto do rumo final para não passar do ponto.
+    private void VirarSuavePara(Vector3 direcao)
+    {
+        direcao.y = 0f;
+        if (direcao.sqrMagnitude <= 0.01f) return;
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+        bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
+        float grausPorSegundo = tipo == 5 ? 640f : (pesado ? 340f : 520f);
+        transform.rotation = GirarSuave(transform.rotation,
+            Quaternion.LookRotation(direcao.normalized),
+            grausPorSegundo, Time.deltaTime);
+    }
+
+    // Interpolação angular com teto de velocidade e desaceleração no fim
+    // do giro (sem o tranco inicial do Slerp proporcional ao ângulo).
+    // Compartilhado com o GuardaNeutro.
+    public static Quaternion GirarSuave(
+        Quaternion atual, Quaternion alvo, float grausPorSegundo, float dt)
+    {
+        if (dt <= 0f) return atual;
+        float angulo = Quaternion.Angle(atual, alvo);
+        if (angulo < 0.01f) return alvo;
+        float passo = grausPorSegundo * dt * Mathf.Clamp01(0.30f + angulo / 45f);
+        return Quaternion.RotateTowards(atual, alvo, passo);
     }
 
     private Transform BuscarAlvoNoAlcance()
@@ -254,7 +284,7 @@ public class TropaController : MonoBehaviour
     {
         Vector3 origem = transform.position + Vector3.up * 0.4f;
         Vector3 dir = (new Vector3(alvoPos.x, origem.y, alvoPos.z) - origem).normalized;
-        recuoTiro = 1f;
+        tempoDesdeTiro = 0f;
         EfeitosOrbit.Faiscas(origem + dir * 0.75f,
             dono == BaseController.Dono.Jogador ? Color.cyan : new Color(1f, 0.45f, 0.20f), 5);
 
@@ -335,13 +365,47 @@ public class TropaController : MonoBehaviour
         return AlturaAlvoPorTipo[Mathf.Clamp(tipo, 0, AlturaAlvoPorTipo.Length - 1)];
     }
 
+    // Diâmetro (m) da sombra de contato no chão, pela pegada de cada tipo
+    // (tanque/walker são largos e baixos; titã é o maior de todos).
+    private static readonly float[] DiametroSombraPorTipo =
+    {
+        1.00f, 0.95f, 1.50f, 1.45f, 1.70f, 1.05f, 0.95f, 1.55f, 1.50f, 2.10f
+    };
+
+    public static float DiametroSombraDoTipo(int tipo)
+    {
+        return DiametroSombraPorTipo[
+            Mathf.Clamp(tipo, 0, DiametroSombraPorTipo.Length - 1)];
+    }
+
     // Monta (ou remonta) o visual desta tropa. Chamado no Start; a base
     // preenche tipoTropa/corFaccao/visualExterno antes disso.
     public void AplicarVisual()
     {
-        if (visualExterno) return;
-
         int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+
+        // Sombra de contato vale para qualquer visual (FBX plugado, forma
+        // por código e até prefab do Inspector): é filha da raiz, não do
+        // visual, então não briga com o suporte alinhado ao mundo.
+        diametroSombra = DiametroSombraPorTipo[tipo];
+        sombraContato = CriarSombraContato(transform, diametroSombra);
+        sombraVisivel = sombraContato.gameObject.activeSelf;
+
+        // Fases sorteadas: o esquadrão não marcha nem respira em uníssono.
+        faseBalanco = Random.Range(0f, Mathf.PI * 2f);
+        faseRespiracao = Random.Range(0f, Mathf.PI * 2f);
+        intensidadeAndar = 0f;
+        velocidadeSuave = 0f;
+        tempoDesdeTiro = 999f;
+        recuoTiro = 0f;
+
+        if (visualExterno)
+        {
+            visualTropa = null;
+            posicaoAnteriorAnimacao = transform.position;
+            animacaoInicializada = true;
+            return;
+        }
 
         // Remove visual anterior (ex.: tropa clonada de outra em campo).
         Transform antigo = transform.Find("Visual_Tropa");
@@ -369,7 +433,7 @@ public class TropaController : MonoBehaviour
             if (r == null) continue;
             if (r.transform.IsChildOf(visualTropa)) continue;
             if (r.gameObject.name.Contains("BarraVida")) continue;
-            if (r.gameObject.name.StartsWith("Efeito")) continue;
+            if (r.gameObject.name.StartsWith("Efeito")) continue; // sombra de contato
             r.enabled = false;
         }
 
@@ -406,10 +470,19 @@ public class TropaController : MonoBehaviour
         return visual;
     }
 
-    // Balanço ao andar + recuo ao atirar (só visual, não mexe no combate).
+    // ========================================================================
+    // TROPAS COM VIDA (só visual: não toca velocidade, dano, alcance nem IA)
+    //
+    // Tudo é aplicado no Visual_Tropa (a embalagem que guarda o suporte do
+    // FBX ou as peças por código), nunca no transform de gameplay. A fase
+    // do passo avança pela DISTÂNCIA andada (comprimento do passo por
+    // tipo), então o balanço é proporcional à velocidade e não desliza;
+    // uma intensidade suavizada liga/desliga o ciclo sem tranco ao parar.
+    // O bob é sempre >= 0: os pés levantam, nunca afundam no chão.
+    // ========================================================================
     private void AtualizarAnimacaoVisual()
     {
-        if (visualTropa == null) return;
+        float dt = Time.deltaTime;
         if (!animacaoInicializada)
         {
             posicaoAnteriorAnimacao = transform.position;
@@ -420,35 +493,242 @@ public class TropaController : MonoBehaviour
         deslocamento.y = 0f;
         posicaoAnteriorAnimacao = transform.position;
 
-        float velocidadeReal = Time.deltaTime > 0f
-            ? deslocamento.magnitude / Time.deltaTime : 0f;
-        bool andando = !sendoCarregada && velocidadeReal > 0.4f;
+        // Carregada pela nave (ou recém-solta): o deslocamento é da nave/
+        // do pouso, não passo da tropa. O teto também ignora teleporte.
+        bool soltaAgora = estavaSendoCarregada && !sendoCarregada;
+        float distancia = (sendoCarregada || soltaAgora)
+            ? 0f : deslocamento.magnitude;
+        float distanciaMaxima = velocidade * dt * 1.6f + 0.02f;
+        if (distancia > distanciaMaxima) distancia = distanciaMaxima;
+
+        float velocidadeReal = dt > 0f ? distancia / dt : 0f;
+        velocidadeSuave = Mathf.Lerp(velocidadeSuave, velocidadeReal,
+            1f - Mathf.Exp(-dt * 9f));
+        float alvoIntensidade = sendoCarregada ? 0f
+            : Mathf.Clamp01(velocidadeSuave / Mathf.Max(velocidade * 0.85f, 0.1f));
+        intensidadeAndar = Mathf.MoveTowards(intensidadeAndar, alvoIntensidade,
+            dt * (alvoIntensidade > intensidadeAndar ? 5f : 3.5f));
 
         int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
         bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
-        float ritmo = tipo == 5 ? 13f : (pesado ? 5.5f : 9f);
-        float amplitude = pesado ? 0.035f : 0.07f;
+        bool corredor = tipo == 5;
 
-        if (andando)
-            faseBalanco += Time.deltaTime * ritmo;
-        else
-            faseBalanco = Mathf.Lerp(faseBalanco,
-                Mathf.Round(faseBalanco / Mathf.PI) * Mathf.PI, Time.deltaTime * 8f);
+        // Um ciclo = dois passos. Os comprimentos são maiores que a
+        // passada real de propósito: a velocidade de jogo é de corrida
+        // (2,6 a 7,2 m/s) e passo realista viraria tremedeira. Assim o
+        // bob fica em torno de 2 a 4 batidas por segundo, por tipo.
+        float comprimentoCiclo = pesado ? 2.60f : (corredor ? 3.40f : 2.90f);
+        if (distancia > 0.0001f)
+            faseBalanco += distancia * (Mathf.PI * 2f / comprimentoCiclo);
 
-        recuoTiro = Mathf.Max(0f, recuoTiro - Time.deltaTime * 7f);
+        // Direção do movimento no espaço da tropa, para inclinar o corpo
+        // para onde ela realmente vai (inclusive no meio da curva).
+        if (distancia > 0.001f && deslocamento.sqrMagnitude > 0.000001f)
+        {
+            Vector3 dirMovimento = deslocamento.normalized;
+            Vector3 local = new Vector3(
+                Vector3.Dot(dirMovimento, transform.right), 0f,
+                Vector3.Dot(dirMovimento, transform.forward));
+            direcaoMovimentoLocal = Vector3.Lerp(direcaoMovimentoLocal, local,
+                1f - Mathf.Exp(-dt * 7f));
+            if (direcaoMovimentoLocal.sqrMagnitude > 0.0001f)
+                direcaoMovimentoLocal.Normalize();
+        }
 
-        float bob = andando ? Mathf.Abs(Mathf.Sin(faseBalanco)) * amplitude : 0f;
-        float balancoLateral = andando ? Mathf.Sin(faseBalanco) * (pesado ? 2.2f : 4.5f) : 0f;
-        float inclinacaoFrente = (tipo == 5 ? 10f : 0f) - recuoTiro * 7f;
+        if (tempoDesdeTiro < 10f) tempoDesdeTiro += dt;
+        float duracaoRecuo = pesado ? 0.40f : (corredor ? 0.24f : 0.30f);
+        recuoTiro = CurvaRecuoTiro(tempoDesdeTiro, duracaoRecuo);
+
+        float senoPasso = Mathf.Sin(faseBalanco);
+        float fatorBob = senoPasso * senoPasso * intensidadeAndar;
+
+        // Sombra de contato: some enquanto carregada e encolhe no topo do
+        // bob (a tropa "descola" do chão), esticando um pouco ao andar.
+        if (sombraContato != null)
+        {
+            bool visivel = !sendoCarregada;
+            if (visivel != sombraVisivel)
+            {
+                sombraContato.gameObject.SetActive(visivel);
+                sombraVisivel = visivel;
+            }
+            if (visivel)
+                PosicionarSombraContato(sombraContato, diametroSombra,
+                    fatorBob, intensidadeAndar);
+        }
+
+        if (visualTropa == null) return; // prefab externo: só a sombra
+
+        faseRespiracao += dt * 2.1f;
+        float pesoParado = 1f - intensidadeAndar;
+
+        float amplitudeBob = pesado ? 0.040f : (corredor ? 0.080f : 0.065f);
+        // O giro do visual é em torno dos pés: inclinar/recuar mergulha a
+        // ponta do pé ou o calcanhar. Esta folga compensa o mergulho.
+        float folgaInclinacao = intensidadeAndar
+                * (corredor ? 0.032f : (pesado ? 0.004f : 0.012f))
+            + Mathf.Max(recuoTiro, 0f) * 0.020f;
+        float bob = amplitudeBob * fatorBob + folgaInclinacao
+            + (0.008f + 0.008f * Mathf.Sin(faseRespiracao))
+                * pesoParado * (pesado ? 0.5f : 1f);
+
+        float amplitudeBalanco = pesado ? 2.4f : (corredor ? 5.0f : 4.2f);
+        float balancoLateral = senoPasso * amplitudeBalanco * intensidadeAndar
+            + Mathf.Sin(faseRespiracao * 0.5f) * 0.5f * pesoParado;
+        float giroOmbros = senoPasso * (pesado ? 1.0f : 2.0f) * intensidadeAndar;
+        float desvioLateral = senoPasso * (pesado ? 0.040f : 0.025f)
+            * intensidadeAndar;
+
+        // Inclinação na direção do movimento + recuo para trás ao atirar.
+        float inclinacaoMaxima = corredor ? 11f : (pesado ? 1.8f : 4.0f);
+        float inclinacaoFrente = inclinacaoMaxima * intensidadeAndar
+                * direcaoMovimentoLocal.z
+            - recuoTiro * (pesado ? 5f : 7f)
+            + Mathf.Sin(faseRespiracao) * 0.5f * pesoParado;
+        float inclinacaoLateral = balancoLateral
+            - inclinacaoMaxima * 0.55f * intensidadeAndar
+                * direcaoMovimentoLocal.x;
+
+        float amplitudeRecuo = pesado ? 0.17f : (corredor ? 0.10f : 0.13f);
 
         Vector3 escalaRaiz = transform.localScale;
+        float compX = Mathf.Abs(escalaRaiz.x) > 0.01f ? 1f / escalaRaiz.x : 1f;
         float compY = Mathf.Abs(escalaRaiz.y) > 0.01f ? 1f / escalaRaiz.y : 1f;
         float compZ = Mathf.Abs(escalaRaiz.z) > 0.01f ? 1f / escalaRaiz.z : 1f;
 
         visualTropa.localPosition = visualPosicaoBase + new Vector3(
-            0f, bob * compY, -recuoTiro * 0.13f * compZ);
+            desvioLateral * compX,
+            bob * compY,
+            -recuoTiro * amplitudeRecuo * compZ);
         visualTropa.localRotation = Quaternion.Euler(
-            inclinacaoFrente, 0f, balancoLateral);
+            inclinacaoFrente, giroOmbros, inclinacaoLateral);
+    }
+
+    // Curva do recuo (0..1): empurrão rápido para trás, retorno suave e
+    // um fiapo de avanço no assentamento. Sem o salto de um quadro que o
+    // recuo antigo tinha ao ligar em 1 de uma vez. Compartilhada com o
+    // GuardaNeutro.
+    public static float CurvaRecuoTiro(float tempoDesdeTiro, float duracao)
+    {
+        if (tempoDesdeTiro < 0f || tempoDesdeTiro >= duracao) return 0f;
+        float subida = duracao * 0.22f;
+        if (tempoDesdeTiro < subida)
+        {
+            float s = tempoDesdeTiro / subida;
+            return s * s * (3f - 2f * s);
+        }
+        float r = (tempoDesdeTiro - subida) / (duracao - subida);
+        float retorno = r * r * (3f - 2f * r);
+        return 1f - retorno - 0.08f * Mathf.Sin(r * Mathf.PI) * r;
+    }
+
+    // ------------------------------------------------------------------
+    // Sombra de contato (blob): disco escuro translúcido de borda suave
+    // sob a unidade. Filha da raiz (que AjustarAlturaNoRelevo já mantém
+    // em AlturaSolo + 0,5 todo quadro), então segue o relevo sem raycast
+    // e sem chamada extra de altura. Fica 0,20 m acima do solo para não
+    // sumir sob a estrada (+0,07), as faixas (+0,12) e a pracinha das
+    // casinhas (topo em +0,175), onde os guardas ficam de pé. Malha e
+    // material são compartilhados por todas as tropas/guardas.
+    // ------------------------------------------------------------------
+    private const float AlturaSombraSobreSolo = 0.20f;
+
+    public static Transform CriarSombraContato(Transform pai, float diametro)
+    {
+        Transform existente = pai.Find("Efeito_SombraContato");
+        GameObject sombra;
+        if (existente != null)
+        {
+            sombra = existente.gameObject; // tropa clonada: reaproveita
+        }
+        else
+        {
+            sombra = new GameObject("Efeito_SombraContato");
+            sombra.transform.SetParent(pai, false);
+            sombra.AddComponent<MeshFilter>().sharedMesh = MalhaDiscoSombra();
+            MeshRenderer mr = sombra.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = ModeloOrbit.MaterialTransparente(
+                new Color(0.02f, 0.02f, 0.03f, 0.36f));
+            mr.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            // Desenha cedo entre os transparentes: barra de vida, anéis e
+            // água misturam por cima da sombra, não o contrário.
+            mr.sortingOrder = -1;
+        }
+        PosicionarSombraContato(sombra.transform, diametro, 0f, 0f);
+        return sombra.transform;
+    }
+
+    // Assenta o disco no chão compensando a escala da raiz (que vem do
+    // catálogo, às vezes achatada): encolhimento = topo do bob (0..1),
+    // esticamento = intensidade do andar (0..1). Sem alocação por quadro.
+    public static void PosicionarSombraContato(
+        Transform sombra, float diametro, float encolhimento, float esticamento)
+    {
+        if (sombra == null || sombra.parent == null) return;
+        Vector3 escalaRaiz = sombra.parent.localScale;
+        float compX = Mathf.Abs(escalaRaiz.x) > 0.01f ? 1f / escalaRaiz.x : 1f;
+        float compY = Mathf.Abs(escalaRaiz.y) > 0.01f ? 1f / escalaRaiz.y : 1f;
+        float compZ = Mathf.Abs(escalaRaiz.z) > 0.01f ? 1f / escalaRaiz.z : 1f;
+
+        float tamanho = diametro * (1f - 0.09f * Mathf.Clamp01(encolhimento));
+        sombra.localPosition = new Vector3(
+            0f, (AlturaSombraSobreSolo - 0.5f) * compY, 0f);
+        sombra.localRotation = Quaternion.identity;
+        sombra.localScale = new Vector3(
+            tamanho * (1f - 0.03f * esticamento) * compX,
+            1f,
+            tamanho * (1f + 0.07f * esticamento) * compZ);
+    }
+
+    private static Mesh malhaDiscoSombra;
+
+    // Disco de diâmetro 1 no plano XZ com alfa radial (centro firme,
+    // borda some): a borda suave esconde o corte do disco nas encostas.
+    private static Mesh MalhaDiscoSombra()
+    {
+        if (malhaDiscoSombra != null) return malhaDiscoSombra;
+        const int lados = 24;
+        // centro + anel do meio + anel da borda
+        Vector3[] vertices = new Vector3[1 + lados * 2];
+        Color[] cores = new Color[vertices.Length];
+        int[] triangulos = new int[lados * 9];
+
+        vertices[0] = Vector3.zero;
+        cores[0] = new Color(1f, 1f, 1f, 1f);
+        for (int i = 0; i < lados; i++)
+        {
+            float angulo = i / (float)lados * Mathf.PI * 2f;
+            float cos = Mathf.Cos(angulo);
+            float sin = Mathf.Sin(angulo);
+            vertices[1 + i] = new Vector3(cos * 0.28f, 0f, sin * 0.28f);
+            cores[1 + i] = new Color(1f, 1f, 1f, 0.72f);
+            vertices[1 + lados + i] = new Vector3(cos * 0.5f, 0f, sin * 0.5f);
+            cores[1 + lados + i] = new Color(1f, 1f, 1f, 0f);
+        }
+        for (int i = 0; i < lados; i++)
+        {
+            int proximo = (i + 1) % lados;
+            int t = i * 9;
+            triangulos[t] = 0;
+            triangulos[t + 1] = 1 + proximo;
+            triangulos[t + 2] = 1 + i;
+            triangulos[t + 3] = 1 + i;
+            triangulos[t + 4] = 1 + proximo;
+            triangulos[t + 5] = 1 + lados + i;
+            triangulos[t + 6] = 1 + proximo;
+            triangulos[t + 7] = 1 + lados + proximo;
+            triangulos[t + 8] = 1 + lados + i;
+        }
+
+        malhaDiscoSombra = new Mesh { name = "DiscoSombra_Orbit" };
+        malhaDiscoSombra.vertices = vertices;
+        malhaDiscoSombra.colors = cores;
+        malhaDiscoSombra.triangles = triangulos;
+        malhaDiscoSombra.RecalculateNormals();
+        malhaDiscoSombra.RecalculateBounds();
+        return malhaDiscoSombra;
     }
 
     // ------------------------------------------------ formas compostas por tipo

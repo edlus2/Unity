@@ -73,10 +73,43 @@ public class BaseController : MonoBehaviour
         AtualizarStatusPorNivel();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
         // Fumaça contínua quando a base está quase caindo (< 30% de vida).
-        EfeitosOrbit.GarantirFumacaDano(gameObject,
-            () => vidaMaxima > 0f ? vidaAtual / vidaMaxima : 1f,
-            new Vector3(0f, ehBaseCentral ? 3.4f : 2.6f, 0f),
-            ehBaseCentral ? 1.7f : 1.25f);
+        // Clone (portal do modo Onda): o componente e o emissor vêm junto
+        // na cópia, mas a função de percentual de vida não; sem limpar, o
+        // GarantirFumacaDano veria o componente e não religaria a fumaça
+        // nesta base. Limpa a cópia e cria uma ligada a esta vida.
+        FumacaDanoOrbit fumacaCopiada =
+            GetComponentInChildren<FumacaDanoOrbit>(true);
+        if (fumacaCopiada != null)
+        {
+            // Imediato: com Destroy comum o componente ainda existiria
+            // neste quadro e o Garantir abaixo desistiria de criar.
+            Transform emissorCopiado = fumacaCopiada.transform.Find(
+                "Efeito_FumacaDano");
+            if (emissorCopiado == null)
+                emissorCopiado = transform.Find("Efeito_FumacaDano");
+            if (emissorCopiado != null) DestroyImmediate(emissorCopiado.gameObject);
+            DestroyImmediate(fumacaCopiada);
+        }
+        // Emissor pendurado nos adornos (alinhados ao mundo, escala 1):
+        // filho direto da raiz, o offset herdaria o giro/escala 10x da
+        // cena e a fumaça nasceria longe e gigante. Sem adornos (não
+        // deveria acontecer), cai na raiz com offset compensado.
+        Transform adornos = transform.Find("Adornos_Base");
+        if (adornos != null)
+        {
+            EfeitosOrbit.GarantirFumacaDano(adornos.gameObject,
+                () => vidaMaxima > 0f ? vidaAtual / vidaMaxima : 1f,
+                new Vector3(0f, ehBaseCentral ? 3.9f : 3.0f, 0f),
+                ehBaseCentral ? 1.7f : 1.25f);
+        }
+        else
+        {
+            EfeitosOrbit.GarantirFumacaDano(gameObject,
+                () => vidaMaxima > 0f ? vidaAtual / vidaMaxima : 1f,
+                transform.InverseTransformVector(
+                    Vector3.up * (ehBaseCentral ? 3.4f : 2.6f)),
+                ehBaseCentral ? 1.7f : 1.25f);
+        }
     }
 
     void Update()
@@ -588,6 +621,32 @@ public class BaseController : MonoBehaviour
                 }
                 colorChangerBunker = GetComponentInChildren<FactionColorChanger>(true);
             }
+            // Adornos que vieram no clone: só realinha ao mundo na nova
+            // posição/rotação da raiz, sem duplicar bandeira/luzes.
+            GarantirAdornosBase(visualCasinha == null ||
+                visualCasinha.name != "Visual_Casinha_Padrao");
+            return;
+        }
+
+        // Clone cuja flag não veio na cópia, mas o visual veio junto:
+        // reaproveita o que já está montado em vez de plugar outro modelo
+        // por cima (duplicaria modelo, anel e adornos no portal do Onda).
+        string[] nomesVisuaisExistentes =
+        {
+            "Visual_Casinha_Padrao", "Modelo_Base_Casinha",
+            "Modelo_Base_Central", "Visual_BunkerBase3"
+        };
+        foreach (string nomeVisual in nomesVisuaisExistentes)
+        {
+            Transform visualExistente = transform.Find(nomeVisual);
+            if (visualExistente == null) continue;
+            visualCasinha = visualExistente.gameObject;
+            visualCasinhaEhModelo = nomeVisual.StartsWith("Modelo_");
+            escalaVisualCasinhaBase = visualExistente.localScale;
+            colorChangerBunker = GetComponentInChildren<FactionColorChanger>(true);
+            visualBunkerInstanciado = true;
+            CriarAnelFaccaoChao();
+            GarantirAdornosBase(nomeVisual != "Visual_Casinha_Padrao");
             return;
         }
 
@@ -627,10 +686,12 @@ public class BaseController : MonoBehaviour
             visualCasinhaEhModelo = true;
             escalaVisualCasinhaBase = modelo.transform.localScale;
             CriarAnelFaccaoChao();
+            GarantirAdornosBase(true);
         }
         else if (colorChangerBunker != null)
         {
             CriarAnelFaccaoChao();
+            GarantirAdornosBase(true);
         }
         else if (prefabModeloVisualBunker != null)
         {
@@ -651,11 +712,15 @@ public class BaseController : MonoBehaviour
             escalaVisualCasinhaBase = visual.transform.localScale;
             colorChangerBunker = visual.GetComponentInChildren<FactionColorChanger>(true);
             CriarAnelFaccaoChao();
+            GarantirAdornosBase(true);
         }
         else
         {
+            // Casinha por código já tem bandeira, luz de topo e janelas
+            // acesas próprias: dos adornos, só as luzes de pouso.
             CriarCasinhaPadrao();
             CriarAnelFaccaoChao();
+            GarantirAdornosBase(false);
         }
 
         visualBunkerInstanciado = true;
@@ -690,6 +755,198 @@ public class BaseController : MonoBehaviour
             new Color(1f, 0.85f, 0.1f, 0.22f));
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
+    }
+
+    // Adornos da base (item visual): bandeira tremulando e luz de topo na
+    // cor do dono + luzes de pouso ao redor do anel. Ficam num grupo
+    // IRMÃO do modelo (nunca filho dele): assim o tingimento de facção do
+    // FBX não pinta os adornos e a textura do modelo fica intacta.
+    // Janela na fachada do FBX não entra: sem saber onde a fachada está,
+    // o pontinho flutuaria ou sumiria dentro do modelo; as luzes de pouso
+    // no chão fazem o papel de "base acesa" sem esse risco (a casinha de
+    // reserva já tem janelas próprias).
+    // comMastroEBandeira = false na casinha por código, que já tem os seus.
+    private void GarantirAdornosBase(bool comMastroEBandeira)
+    {
+        Transform existente = transform.Find("Adornos_Base");
+        if (existente != null)
+        {
+            // Veio no clone (portal do Onda) ou já foi criado: só realinha
+            // ao mundo na posição/rotação atuais da raiz, sem duplicar.
+            AlinharAdornosAoMundo(existente);
+            return;
+        }
+
+        GameObject adornos = new GameObject("Adornos_Base");
+        adornos.transform.SetParent(transform, false);
+        AlinharAdornosAoMundo(adornos.transform);
+        Transform t = adornos.transform;
+
+        // Mede o visual atual para dimensionar mastros sem encostar no
+        // modelo: altura do topo e meia-largura, com limites seguros para
+        // o caso de o bunker antigo ter escala estranha na cena.
+        float alturaModelo = ehBaseCentral ? 5.2f : 3.8f;
+        float raioModelo = ehBaseCentral ? 2.6f : 2.0f;
+        GameObject alvoMedicao = visualCasinha != null ? visualCasinha
+            : (colorChangerBunker != null ? colorChangerBunker.gameObject : null);
+        if (alvoMedicao != null)
+        {
+            bool mediu = false;
+            Bounds limites = new Bounds();
+            foreach (Renderer r in alvoMedicao.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null || r is ParticleSystemRenderer) continue;
+                if (!r.enabled || !r.gameObject.activeSelf) continue;
+                if (!mediu) { limites = r.bounds; mediu = true; }
+                else limites.Encapsulate(r.bounds);
+            }
+            if (mediu)
+            {
+                float soloY = transform.position.y - 0.5f;
+                alturaModelo = Mathf.Clamp(limites.max.y - soloY,
+                    ehBaseCentral ? 3.4f : 2.7f, ehBaseCentral ? 6.4f : 5.0f);
+                raioModelo = Mathf.Clamp(
+                    Mathf.Max(limites.size.x, limites.size.z) * 0.5f,
+                    1.5f, ehBaseCentral ? 3.1f : 2.5f);
+            }
+        }
+
+        Color corInicial = new Color(1f, 0.85f, 0.1f);
+        Color metalEscuro = new Color(0.28f, 0.30f, 0.34f);
+
+        if (comMastroEBandeira)
+        {
+            // Mastro da bandeira aterrado ao lado da base (fora da pegada
+            // do modelo), bandeira tremulando por cima da borda do teto.
+            // Aterrado de propósito: mastro espetado no centro do FBX
+            // poderia flutuar ou atravessar uma torre do modelo.
+            float alturaMastro = alturaModelo + (ehBaseCentral ? 1.35f : 1.1f);
+            float limiteAnel = (ehBaseCentral ? 3.4f : 2.7f) - 0.12f;
+            Vector3 posMastro = new Vector3(
+                -Mathf.Min(raioModelo + 0.55f, limiteAnel), 0f,
+                -raioModelo * 0.55f);
+            ModeloOrbit.Parte(t, "Base_Mastro", PrimitiveType.Cylinder,
+                posMastro + Vector3.up * 0.09f,
+                new Vector3(0.42f, 0.09f, 0.42f), metalEscuro);
+            ModeloOrbit.Parte(t, "Mastro_Bandeira", PrimitiveType.Cylinder,
+                posMastro + Vector3.up * (alturaMastro * 0.5f),
+                new Vector3(0.07f, alturaMastro * 0.5f, 0.07f), metalEscuro);
+            ModeloOrbit.Parte(t, "Ponta_Mastro", PrimitiveType.Sphere,
+                posMastro + Vector3.up * (alturaMastro + 0.05f),
+                new Vector3(0.13f, 0.13f, 0.13f),
+                new Color(0.85f, 0.70f, 0.25f), false, false);
+
+            // Pano em 5 segmentos encadeados (caixa fina): visível dos dois
+            // lados sem material dupla-face, ondula por rotação senoidal
+            // de cada pivô (ver BandeiraSegmentadaBaseOrbit).
+            float comprimentoPano = ehBaseCentral ? 1.25f : 1.0f;
+            float alturaPano = ehBaseCentral ? 0.66f : 0.54f;
+            int segmentos = 5;
+            float seg = comprimentoPano / segmentos;
+            GameObject raizBandeira = new GameObject("Bandeira_Base");
+            raizBandeira.transform.SetParent(t, false);
+            raizBandeira.transform.localPosition =
+                posMastro + Vector3.up * (alturaMastro - alturaPano * 0.5f - 0.04f);
+            raizBandeira.AddComponent<BandeiraSegmentadaBaseOrbit>();
+            Transform pivoPai = raizBandeira.transform;
+            for (int i = 0; i < segmentos; i++)
+            {
+                GameObject pivo = new GameObject("PivoBandeira_" + i);
+                pivo.transform.SetParent(pivoPai, false);
+                pivo.transform.localPosition =
+                    i == 0 ? Vector3.zero : new Vector3(seg, 0f, 0f);
+                ModeloOrbit.Parte(pivo.transform, "Faccao_BandeiraSeg_" + i,
+                    PrimitiveType.Cube, new Vector3(seg * 0.5f, 0f, 0f),
+                    new Vector3(seg * 1.02f, alturaPano, 0.035f), corInicial);
+                pivoPai = pivo.transform;
+            }
+
+            // Antena com luz de sinalização do outro lado: esfera emissiva
+            // pulsante na cor do dono. Luz de verdade (PointLight) só na
+            // base central e só na qualidade Alta, sem sombra; nos postos
+            // é só emissivo, para não pesar com muitas bases na tela.
+            float alturaAntena = alturaModelo + (ehBaseCentral ? 0.85f : 0.65f);
+            Vector3 posAntena = new Vector3(
+                Mathf.Min(raioModelo + 0.45f, limiteAnel), 0f,
+                -raioModelo * 0.55f);
+            ModeloOrbit.Parte(t, "Base_Antena", PrimitiveType.Cylinder,
+                posAntena + Vector3.up * 0.09f,
+                new Vector3(0.36f, 0.09f, 0.36f), metalEscuro);
+            ModeloOrbit.Parte(t, "Mastro_Antena", PrimitiveType.Cylinder,
+                posAntena + Vector3.up * (alturaAntena * 0.5f),
+                new Vector3(0.055f, alturaAntena * 0.5f, 0.055f), metalEscuro);
+            float diametroLuz = ehBaseCentral ? 0.36f : 0.29f;
+            GameObject luzTopo = ModeloOrbit.Parte(t, "Luz_TopoBase",
+                PrimitiveType.Sphere,
+                posAntena + Vector3.up * (alturaAntena + diametroLuz * 0.4f),
+                Vector3.one * diametroLuz, corInicial, true, false);
+            LuzTopoBaseOrbit compLuz = luzTopo.AddComponent<LuzTopoBaseOrbit>();
+            compLuz.corDono = corInicial;
+            compLuz.ehBaseCentral = ehBaseCentral;
+            compLuz.escalaBase = diametroLuz;
+            if (ehBaseCentral)
+            {
+                GameObject objLuzReal = new GameObject("LuzReal_TopoBase");
+                objLuzReal.transform.SetParent(luzTopo.transform, false);
+                Light luzReal = objLuzReal.AddComponent<Light>();
+                luzReal.type = LightType.Point;
+                luzReal.shadows = LightShadows.None;
+                luzReal.range = 7f;
+                luzReal.intensity = 0f; // quem liga é o LuzTopoBaseOrbit
+                luzReal.color = corInicial;
+            }
+        }
+
+        // Luzes de pouso: pontinhos emissivos no chão ao redor do anel,
+        // na cor do dono, acendendo em sequência suave (paradas e fracas
+        // com "reduzir clarões" ou na qualidade Baixa).
+        float raioPouso = (ehBaseCentral ? 3.4f : 2.7f) - 0.32f;
+        int qtdPouso = ehBaseCentral ? 8 : 6;
+        for (int i = 0; i < qtdPouso; i++)
+        {
+            float angulo = (i / (float)qtdPouso) * Mathf.PI * 2f + 0.39f;
+            Vector3 pos = new Vector3(
+                Mathf.Cos(angulo) * raioPouso, 0f,
+                Mathf.Sin(angulo) * raioPouso);
+            ModeloOrbit.Parte(t, "Base_LuzPouso_" + i, PrimitiveType.Cylinder,
+                pos + Vector3.up * 0.035f, new Vector3(0.30f, 0.035f, 0.30f),
+                metalEscuro, false, false);
+            ModeloOrbit.Parte(t, "LuzPouso_" + i, PrimitiveType.Sphere,
+                pos + Vector3.up * 0.10f, new Vector3(0.21f, 0.11f, 0.21f),
+                corInicial, true, false);
+        }
+        LuzesPousoBaseOrbit compPouso = adornos.AddComponent<LuzesPousoBaseOrbit>();
+        compPouso.corDono = corInicial;
+    }
+
+    // Grupo de adornos alinhado ao mundo (mesma compensação do anel e da
+    // casinha): em pé, pés no chão, sem herdar o giro/escala da raiz.
+    private void AlinharAdornosAoMundo(Transform adornos)
+    {
+        adornos.rotation = Quaternion.identity;
+        adornos.position = transform.position + Vector3.down * 0.5f;
+        adornos.localScale = ModeloOrbit.EscalaLocalParaMundo(
+            transform, Quaternion.identity, 1f);
+    }
+
+    // Cor do dono nos adornos (bandeira, luz de topo, luzes de pouso e a
+    // luz da casinha de reserva). Chamado antes dos retornos antecipados
+    // de AtualizarStatusPorNivel, senão o FBX/bunker trocaria de dono e
+    // os adornos ficariam na cor antiga.
+    private void AtualizarCorAdornos(Color corAlvo)
+    {
+        foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null) continue;
+            if (r.gameObject.name.StartsWith("Faccao_Bandeira"))
+                r.sharedMaterial = ModeloOrbit.MaterialCor(corAlvo);
+        }
+        foreach (LuzTopoBaseOrbit luz in GetComponentsInChildren<LuzTopoBaseOrbit>(true))
+            luz.corDono = corAlvo;
+        foreach (LuzesPousoBaseOrbit pouso in GetComponentsInChildren<LuzesPousoBaseOrbit>(true))
+            pouso.corDono = corAlvo;
+        foreach (LuzSinalizacaoBaseOrbit sinal in GetComponentsInChildren<LuzSinalizacaoBaseOrbit>(true))
+            sinal.corDono = corAlvo;
     }
 
     // Casinha composta por código: paredes, telhado piramidal na cor da
@@ -795,6 +1052,10 @@ public class BaseController : MonoBehaviour
                     new Color(corAlvo.r, corAlvo.g, corAlvo.b, 0.22f));
         }
 
+        // Bandeira/luzes acompanham o dono em todos os visuais (FBX,
+        // bunker e casinha), antes dos retornos antecipados abaixo.
+        AtualizarCorAdornos(corAlvo);
+
         if (colorChangerBunker != null)
         {
             colorChangerBunker.SetFactionColor(corAlvo);
@@ -880,10 +1141,12 @@ public class BandeiraBaseOrbit : MonoBehaviour
     }
 }
 
-// Luz de sinalização no topo da torre: pisca devagar
-// (com "reduzir clarões" ligado, fica acesa fraca e parada).
+// Luz de sinalização no topo da torre da casinha: pisca devagar na cor
+// do dono (com "reduzir clarões" ligado, fica acesa fraca e parada).
 public class LuzSinalizacaoBaseOrbit : MonoBehaviour
 {
+    public Color corDono = new Color(1f, 0.85f, 0.35f);
+
     private MeshRenderer renderizador;
     private float fase;
 
@@ -908,6 +1171,160 @@ public class LuzSinalizacaoBaseOrbit : MonoBehaviour
             brilho = 0.45f + 0.85f * (0.5f + 0.5f * Mathf.Sin(fase));
         }
         renderizador.sharedMaterial = ModeloOrbit.MaterialEmissivo(
-            new Color(1f, 0.85f, 0.35f), brilho);
+            corDono, brilho);
+    }
+}
+
+// Bandeira segmentada da base com modelo FBX/bunker: cada pivô gira com
+// seno defasado, formando a onda do pano no vento (só visual).
+public class BandeiraSegmentadaBaseOrbit : MonoBehaviour
+{
+    private Transform[] pivos;
+    private float fase;
+
+    void Start()
+    {
+        System.Collections.Generic.List<Transform> lista =
+            new System.Collections.Generic.List<Transform>();
+        foreach (Transform filho in GetComponentsInChildren<Transform>(true))
+        {
+            if (filho.name.StartsWith("PivoBandeira_"))
+                lista.Add(filho);
+        }
+        lista.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+        pivos = lista.ToArray();
+        fase = Random.Range(0f, 6.28f);
+    }
+
+    void Update()
+    {
+        if (pivos == null) return;
+        fase += Time.deltaTime * 6.2f;
+        for (int i = 0; i < pivos.Length; i++)
+        {
+            if (pivos[i] == null) continue;
+            float onda = Mathf.Sin(fase - i * 0.95f);
+            // Amplitude cresce para a ponta livre do pano.
+            float forca = 5f + i * 3.5f;
+            pivos[i].localRotation = Quaternion.Euler(
+                0f, onda * forca, onda * forca * 0.22f);
+        }
+    }
+}
+
+// Luz de topo da antena (base com FBX/bunker): esfera emissiva pulsante
+// na cor do dono. PointLight de verdade só na base central, na qualidade
+// Alta e sem "reduzir clarões" (sem sombra); no resto é só emissivo.
+public class LuzTopoBaseOrbit : MonoBehaviour
+{
+    public Color corDono = new Color(1f, 0.85f, 0.1f);
+    public bool ehBaseCentral = false;
+    public float escalaBase = 0.32f;
+
+    private MeshRenderer renderizador;
+    private Light luzReal;
+    private float fase;
+
+    void Start()
+    {
+        renderizador = GetComponent<MeshRenderer>();
+        luzReal = GetComponentInChildren<Light>(true);
+        if (escalaBase <= 0.01f) escalaBase = transform.localScale.x;
+        fase = Random.Range(0f, 6.28f);
+        OpcoesOrbit.GarantirCarregado();
+    }
+
+    void Update()
+    {
+        OpcoesOrbit.GarantirCarregado();
+        float brilho;
+        float pulsoEscala = 1f;
+        if (OpcoesOrbit.reduzirClaroes)
+        {
+            brilho = 0.6f;
+        }
+        else
+        {
+            fase += Time.deltaTime * 2.3f;
+            float seno = 0.5f + 0.5f * Mathf.Sin(fase);
+            brilho = 0.5f + 1.15f * seno;
+            if (OpcoesOrbit.qualidadeGrafica > 0)
+                pulsoEscala = 1f + 0.13f * Mathf.Sin(fase);
+        }
+        if (renderizador != null)
+            renderizador.sharedMaterial = ModeloOrbit.MaterialEmissivo(
+                corDono, brilho);
+        transform.localScale = Vector3.one * (escalaBase * pulsoEscala);
+
+        if (luzReal != null)
+        {
+            bool podeLuzReal = ehBaseCentral &&
+                OpcoesOrbit.qualidadeGrafica >= 2 &&
+                !OpcoesOrbit.reduzirClaroes;
+            luzReal.enabled = podeLuzReal;
+            if (podeLuzReal)
+            {
+                luzReal.color = corDono;
+                luzReal.intensity = 0.55f + 0.75f * brilho;
+            }
+        }
+    }
+}
+
+// Luzes de pouso ao redor da base: acendem em sequência suave na cor do
+// dono. Com "reduzir clarões" ou na qualidade Baixa, ficam acesas fracas
+// e paradas (sem troca de material a cada quadro).
+public class LuzesPousoBaseOrbit : MonoBehaviour
+{
+    public Color corDono = new Color(1f, 0.85f, 0.1f);
+
+    private MeshRenderer[] luzes;
+    private float fase;
+    private bool paradoAplicado = false;
+    private Color corParadaAplicada = Color.clear;
+
+    void Start()
+    {
+        System.Collections.Generic.List<MeshRenderer> lista =
+            new System.Collections.Generic.List<MeshRenderer>();
+        foreach (MeshRenderer r in GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (r != null && r.gameObject.name.StartsWith("LuzPouso_"))
+                lista.Add(r);
+        }
+        lista.Sort((a, b) => string.CompareOrdinal(
+            a.gameObject.name, b.gameObject.name));
+        luzes = lista.ToArray();
+        fase = Random.Range(0f, 6.28f);
+        OpcoesOrbit.GarantirCarregado();
+    }
+
+    void Update()
+    {
+        if (luzes == null || luzes.Length == 0) return;
+        OpcoesOrbit.GarantirCarregado();
+        bool parado = OpcoesOrbit.reduzirClaroes ||
+                      OpcoesOrbit.qualidadeGrafica <= 0;
+        if (parado)
+        {
+            if (paradoAplicado && corParadaAplicada == corDono) return;
+            paradoAplicado = true;
+            corParadaAplicada = corDono;
+            Material fraco = ModeloOrbit.MaterialEmissivo(corDono, 0.75f);
+            foreach (MeshRenderer r in luzes)
+                if (r != null) r.sharedMaterial = fraco;
+            return;
+        }
+        paradoAplicado = false;
+        fase += Time.deltaTime * 2.6f;
+        for (int i = 0; i < luzes.Length; i++)
+        {
+            if (luzes[i] == null) continue;
+            float onda = 0.5f + 0.5f * Mathf.Sin(
+                fase - i * (Mathf.PI * 2f / luzes.Length));
+            float brilho = 0.45f + 0.95f * onda * onda;
+            luzes[i].sharedMaterial = ModeloOrbit.MaterialEmissivo(
+                corDono, brilho);
+        }
     }
 }

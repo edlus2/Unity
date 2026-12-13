@@ -4161,6 +4161,30 @@ public class HUDXbox : MonoBehaviour
         GUI.color = corAnt;
     }
 
+    // ---- Cache do alerta de base / minimapa (item 5: polimento) ----
+    // Estilos reusados entre frames: nada de "new GUIStyle" por OnGUI.
+    private GUIStyle estiloAlertaCache;
+    private GUIStyle estiloSetaAlertaCache;
+    private GUIStyle estiloDistanciaAlertaCache;
+    private GUIStyle estiloRadarMiniCache;
+    // Tropas/inimigo do radar buscados no máximo 4x por segundo.
+    private TropaController[] tropasRadarCache;
+    private InimigoIA inimigoRadarCache;
+    private float proximaAtualizacaoRadar = 0f;
+    // Entrada suave do banner quando um alerta novo aparece.
+    private BaseController ultimaBaseAlerta;
+    private float alertaBaseDesde = -10f;
+    private float ultimoAlertaVistoEm = -10f;
+
+    private GUIStyle ObterEstiloCache(ref GUIStyle cache)
+    {
+        if (cache == null)
+            cache = new GUIStyle(estiloHeaderTexto);
+        cache.alignment = TextAnchor.MiddleCenter;
+        cache.wordWrap = false;
+        return cache;
+    }
+
     private void DesenharAlertasBatalha(float w, float h, LiderController lider)
     {
         // Contagem de renascimento (5 segundos, bem visível no centro)
@@ -4188,27 +4212,107 @@ public class HUDXbox : MonoBehaviour
                 "Renascendo na sua base central...", estiloRenascendo);
         }
 
-        // Alerta de base sob ataque: banner piscante + seta na borda da tela
+        // Alerta de base sob ataque: banner com distância e vida da base,
+        // seta na borda (com distância) se ela estiver fora da vista ou
+        // marcador em anel sobre ela se já estiver na tela.
         BaseController baseEmPerigo = GameManager.Instance.BaseSobAtaqueAtual;
         if (baseEmPerigo != null && !lider.estaMorto)
         {
-            float pulso = OpcoesOrbit.reduzirClaroes
+            bool reduzir = OpcoesOrbit.reduzirClaroes;
+            float agora = Time.unscaledTime;
+            if (baseEmPerigo != ultimaBaseAlerta || agora - ultimoAlertaVistoEm > 0.6f)
+            {
+                ultimaBaseAlerta = baseEmPerigo;
+                alertaBaseDesde = agora;
+            }
+            ultimoAlertaVistoEm = agora;
+
+            // Entrada suave (desliza e aparece); sem animação se reduzir clarões.
+            float entrada = reduzir
+                ? 1f
+                : Mathf.Clamp01((agora - alertaBaseDesde) / 0.25f);
+            float entradaSuave = 1f - (1f - entrada) * (1f - entrada);
+            float pulso = reduzir
                 ? 0.92f
-                : 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 9f);
-            GUIStyle estiloAlerta = new GUIStyle(estiloHeaderTexto);
-            estiloAlerta.fontSize = Mathf.RoundToInt(19f * OpcoesOrbit.FatorTexto);
-            estiloAlerta.normal.textColor = new Color(1f, 0.35f, 0.30f, pulso);
+                : 0.65f + 0.35f * Mathf.Sin(agora * 9f);
+
+            float distancia = Vector2.Distance(
+                new Vector2(lider.transform.position.x, lider.transform.position.z),
+                new Vector2(baseEmPerigo.transform.position.x, baseEmPerigo.transform.position.z));
+            string textoDistancia = Mathf.RoundToInt(distancia) + "m";
+            float pctVidaBase = baseEmPerigo.vidaMaxima > 0f
+                ? Mathf.Clamp01(baseEmPerigo.vidaAtual / baseEmPerigo.vidaMaxima)
+                : 1f;
 
             string nomeBase = baseEmPerigo.ehBaseCentral ? "SUA BASE CENTRAL" : "UMA CASINHA SUA";
-            Rect banner = new Rect((w - 560f) / 2f, 58f, 560f, 38f);
+            Rect banner = new Rect((w - 560f) / 2f,
+                58f - (1f - entradaSuave) * 14f, 560f, 38f);
             Color corAnt = GUI.color;
-            GUI.color = new Color(0.30f, 0.04f, 0.04f, 0.82f);
-            GUI.DrawTexture(banner, texBranca);
-            GUI.color = corAnt;
-            DesenharBordaRetangulo(banner, new Color(1f, 0.30f, 0.25f, pulso), 2f);
-            GUI.Label(banner, "⚠ " + nomeBase + " ESTÁ SOB ATAQUE! ⚠", estiloAlerta);
 
-            // Seta na borda apontando para a base (se ela estiver fora da vista)
+            // Fundo em degradê + faixas laterais pulsantes.
+            GUI.color = new Color(0.30f, 0.04f, 0.04f, 0.88f * entradaSuave);
+            GUI.DrawTexture(banner, texBranca);
+            GUI.color = new Color(0.55f, 0.10f, 0.08f, 0.35f * entradaSuave);
+            GUI.DrawTexture(new Rect(banner.x, banner.y, banner.width, banner.height * 0.5f), texBranca);
+            GUI.color = new Color(1f, 0.25f, 0.20f, pulso * entradaSuave);
+            GUI.DrawTexture(new Rect(banner.x, banner.y, 6f, banner.height), texBranca);
+            GUI.DrawTexture(new Rect(banner.xMax - 6f, banner.y, 6f, banner.height), texBranca);
+            GUI.color = corAnt;
+            DesenharBordaRetangulo(banner,
+                new Color(1f, 0.30f, 0.25f, pulso * entradaSuave), 2f);
+            DesenharBordaRetangulo(
+                new Rect(banner.x + 3f, banner.y + 3f, banner.width - 6f, banner.height - 6f),
+                new Color(1f, 0.55f, 0.45f, 0.35f * entradaSuave), 1f);
+
+            // Cantoneiras claras nos 4 cantos do banner.
+            GUI.color = new Color(1f, 0.80f, 0.65f, pulso * entradaSuave);
+            GUI.DrawTexture(new Rect(banner.x, banner.y, 16f, 3f), texBranca);
+            GUI.DrawTexture(new Rect(banner.x, banner.y, 3f, 12f), texBranca);
+            GUI.DrawTexture(new Rect(banner.xMax - 16f, banner.y, 16f, 3f), texBranca);
+            GUI.DrawTexture(new Rect(banner.xMax - 3f, banner.y, 3f, 12f), texBranca);
+            GUI.DrawTexture(new Rect(banner.x, banner.yMax - 3f, 16f, 3f), texBranca);
+            GUI.DrawTexture(new Rect(banner.x, banner.yMax - 12f, 3f, 12f), texBranca);
+            GUI.DrawTexture(new Rect(banner.xMax - 16f, banner.yMax - 3f, 16f, 3f), texBranca);
+            GUI.DrawTexture(new Rect(banner.xMax - 3f, banner.yMax - 12f, 3f, 12f), texBranca);
+            GUI.color = corAnt;
+
+            // Texto principal com sombra (área menor: a direita é da distância).
+            GUIStyle estiloAlerta = ObterEstiloCache(ref estiloAlertaCache);
+            estiloAlerta.fontSize = Mathf.RoundToInt(18f * OpcoesOrbit.FatorTexto);
+            Rect areaTexto = new Rect(banner.x + 8f, banner.y + 1f,
+                banner.width - 100f, banner.height - 8f);
+            estiloAlerta.normal.textColor = new Color(0f, 0f, 0f, 0.75f * entradaSuave);
+            GUI.Label(new Rect(areaTexto.x + 1.5f, areaTexto.y + 1.5f,
+                areaTexto.width, areaTexto.height),
+                "⚠ " + nomeBase + " ESTÁ SOB ATAQUE! ⚠", estiloAlerta);
+            estiloAlerta.normal.textColor = new Color(1f, 0.42f, 0.36f, pulso * entradaSuave);
+            GUI.Label(areaTexto, "⚠ " + nomeBase + " ESTÁ SOB ATAQUE! ⚠", estiloAlerta);
+
+            // Pílula com a distância até a base em perigo.
+            Rect pilulaDistancia = new Rect(banner.xMax - 88f, banner.y + 5f, 76f, 24f);
+            GUI.color = new Color(0.10f, 0.02f, 0.02f, 0.85f * entradaSuave);
+            GUI.DrawTexture(pilulaDistancia, texBranca);
+            GUI.color = corAnt;
+            DesenharBordaRetangulo(pilulaDistancia,
+                new Color(1f, 0.45f, 0.38f, 0.80f * entradaSuave), 1.5f);
+            GUIStyle estiloDistancia = ObterEstiloCache(ref estiloDistanciaAlertaCache);
+            estiloDistancia.fontSize = Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
+            estiloDistancia.normal.textColor = new Color(1f, 0.95f, 0.90f, entradaSuave);
+            GUI.Label(pilulaDistancia, textoDistancia, estiloDistancia);
+
+            // Barrinha de vida da base no rodapé do próprio banner.
+            Rect trilhoVida = new Rect(banner.x + 10f, banner.yMax - 6f,
+                banner.width - 20f, 3.5f);
+            GUI.color = new Color(0.05f, 0.02f, 0.02f, 0.85f * entradaSuave);
+            GUI.DrawTexture(trilhoVida, texBranca);
+            Color corVidaBase = Color.Lerp(
+                new Color(1f, 0.20f, 0.15f), new Color(0.35f, 1f, 0.45f), pctVidaBase);
+            corVidaBase.a = entradaSuave;
+            GUI.color = corVidaBase;
+            GUI.DrawTexture(new Rect(trilhoVida.x, trilhoVida.y,
+                trilhoVida.width * pctVidaBase, trilhoVida.height), texBranca);
+            GUI.color = corAnt;
+
             Camera cam = Camera.main;
             if (cam != null)
             {
@@ -4225,14 +4329,78 @@ public class HUDXbox : MonoBehaviour
                     Vector2 posSeta = centro + new Vector2(
                         direcao.x * (w / 2f - 56f),
                         direcao.y * (h / 2f - 56f));
+                    // Não cobre o banner nem o minimapa (canto superior direito).
+                    posSeta.x = Mathf.Clamp(posSeta.x, 52f, w - 52f);
+                    posSeta.y = Mathf.Clamp(posSeta.y, 140f, h - 64f);
+                    if (posSeta.x > w - 310f && posSeta.y < 224f)
+                        posSeta.x = w - 310f;
                     string seta = Mathf.Abs(direcao.x) > Mathf.Abs(direcao.y)
                         ? (direcao.x > 0f ? "►" : "◄")
                         : (direcao.y > 0f ? "▼" : "▲");
 
-                    GUIStyle estiloSeta = new GUIStyle(estiloHeaderTexto);
-                    estiloSeta.fontSize = 44;
-                    estiloSeta.normal.textColor = new Color(1f, 0.30f, 0.25f, pulso);
-                    GUI.Label(new Rect(posSeta.x - 30f, posSeta.y - 30f, 60f, 60f), seta, estiloSeta);
+                    // Brilho + pílula atrás da seta e da distância.
+                    if (texBrilhoCircular != null)
+                    {
+                        GUI.color = new Color(1f, 0.25f, 0.20f,
+                            (reduzir ? 0.18f : 0.35f * pulso) * entradaSuave);
+                        GUI.DrawTexture(new Rect(posSeta.x - 55f, posSeta.y - 55f, 110f, 110f),
+                            texBrilhoCircular);
+                        GUI.color = corAnt;
+                    }
+                    Rect pilulaSeta = new Rect(posSeta.x - 42f, posSeta.y - 42f, 84f, 80f);
+                    GUI.color = new Color(0.28f, 0.04f, 0.04f, 0.82f * entradaSuave);
+                    GUI.DrawTexture(pilulaSeta, texBranca);
+                    GUI.color = corAnt;
+                    DesenharBordaRetangulo(pilulaSeta,
+                        new Color(1f, 0.30f, 0.25f, pulso * entradaSuave), 2f);
+
+                    GUIStyle estiloSeta = ObterEstiloCache(ref estiloSetaAlertaCache);
+                    estiloSeta.fontSize = reduzir
+                        ? 44
+                        : Mathf.RoundToInt(42f + 4f * Mathf.Sin(agora * 9f));
+                    estiloSeta.normal.textColor = new Color(1f, 0.32f, 0.27f, pulso * entradaSuave);
+                    GUI.Label(new Rect(posSeta.x - 32f, posSeta.y - 42f, 64f, 52f), seta, estiloSeta);
+
+                    estiloDistancia.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
+                    estiloDistancia.normal.textColor = new Color(1f, 0.95f, 0.90f, entradaSuave);
+                    GUI.Label(new Rect(posSeta.x - 42f, posSeta.y + 8f, 84f, 26f),
+                        textoDistancia, estiloDistancia);
+                }
+                else
+                {
+                    // Base já na tela: anel pulsante sobre ela + aviso e distância.
+                    Vector2 posBase = new Vector2(tela.x * w, (1f - tela.y) * h);
+                    float tamAnel = reduzir
+                        ? 60f
+                        : 56f + 8f * Mathf.Sin(agora * 9f);
+                    DesenharBordaRetangulo(
+                        new Rect(posBase.x - tamAnel / 2f, posBase.y - tamAnel / 2f,
+                                 tamAnel, tamAnel),
+                        new Color(1f, 0.28f, 0.22f, pulso * entradaSuave), 2.5f);
+                    float tamAnelInterno = tamAnel - 12f;
+                    DesenharBordaRetangulo(
+                        new Rect(posBase.x - tamAnelInterno / 2f, posBase.y - tamAnelInterno / 2f,
+                                 tamAnelInterno, tamAnelInterno),
+                        new Color(1f, 0.60f, 0.50f, 0.40f * entradaSuave), 1.5f);
+
+                    GUIStyle estiloSeta = ObterEstiloCache(ref estiloSetaAlertaCache);
+                    estiloSeta.fontSize = 22;
+                    estiloSeta.normal.textColor = new Color(1f, 0.38f, 0.32f, pulso * entradaSuave);
+                    GUI.Label(new Rect(posBase.x - 20f,
+                        Mathf.Max(100f, posBase.y - tamAnel / 2f - 28f), 40f, 26f),
+                        "⚠", estiloSeta);
+
+                    Rect pilulaDistanciaBase = new Rect(
+                        posBase.x - 34f,
+                        Mathf.Min(posBase.y + tamAnel / 2f + 4f, h - 28f), 68f, 22f);
+                    GUI.color = new Color(0.28f, 0.04f, 0.04f, 0.82f * entradaSuave);
+                    GUI.DrawTexture(pilulaDistanciaBase, texBranca);
+                    GUI.color = corAnt;
+                    DesenharBordaRetangulo(pilulaDistanciaBase,
+                        new Color(1f, 0.30f, 0.25f, 0.80f * entradaSuave), 1.5f);
+                    estiloDistancia.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
+                    estiloDistancia.normal.textColor = new Color(1f, 0.95f, 0.90f, entradaSuave);
+                    GUI.Label(pilulaDistanciaBase, textoDistancia, estiloDistancia);
                 }
             }
         }
@@ -4259,6 +4427,8 @@ public class HUDXbox : MonoBehaviour
     {
         Rect areaMapa = new Rect(mapX, mapY, mapW, mapH);
         bool contraste = OpcoesOrbit.altoContraste;
+        bool reduzir = OpcoesOrbit.reduzirClaroes;
+        Color corAntMapa = GUI.color;
 
         // Fundo em degradê escuro + grade sutil de radar.
         GUI.color = contraste
@@ -4268,11 +4438,47 @@ public class HUDXbox : MonoBehaviour
         GUI.color = new Color(0.10f, 0.20f, 0.26f, contraste ? 0.35f : 0.55f);
         GUI.DrawTexture(new Rect(mapX, mapY, mapW, mapH * 0.45f), texBranca);
 
-        GUI.color = new Color(0.35f, 0.75f, 0.85f, contraste ? 0.28f : 0.16f);
+        // Grade suave, com a cruz central um pouco mais forte.
+        float alturaUtil = mapH - 20f;
         for (int i = 1; i < 4; i++)
         {
-            GUI.DrawTexture(new Rect(mapX + mapW * i / 4f, mapY + 4f, 1f, mapH - 24f), texBranca);
-            GUI.DrawTexture(new Rect(mapX + 4f, mapY + (mapH - 20f) * i / 4f, mapW - 8f, 1f), texBranca);
+            float alfaGrade = (i == 2)
+                ? (contraste ? 0.42f : 0.30f)
+                : (contraste ? 0.24f : 0.13f);
+            GUI.color = new Color(0.35f, 0.75f, 0.85f, alfaGrade);
+            GUI.DrawTexture(new Rect(mapX + mapW * i / 4f, mapY + 4f, 1f, alturaUtil - 4f), texBranca);
+            GUI.DrawTexture(new Rect(mapX + 4f, mapY + alturaUtil * i / 4f, mapW - 8f, 1f), texBranca);
+        }
+
+        // Anéis de alcance pontilhados a partir do centro do radar.
+        Vector2 centroRadar = new Vector2(mapX + mapW * 0.5f, mapY + alturaUtil * 0.5f);
+        float raioRadar = alturaUtil * 0.5f - 5f;
+        Color corAnel = new Color(0.35f, 0.85f, 0.95f, contraste ? 0.34f : 0.20f);
+        DesenharAnelRadar(centroRadar, raioRadar * 0.52f, corAnel, 2f, 32);
+        DesenharAnelRadar(centroRadar, raioRadar, corAnel, 2f, 48);
+
+        // Varredura girando discreta, pontilhada como os anéis (sem
+        // mexer na matriz do GUI, que já vem escalada). Parada com
+        // "reduzir clarões".
+        if (!reduzir)
+        {
+            float anguloVarredura = Time.unscaledTime * 42f;
+            for (int rastro = 3; rastro >= 0; rastro--)
+            {
+                float angRad = (anguloVarredura - rastro * 14f) * Mathf.Deg2Rad;
+                float alfaVarredura = rastro == 0 ? 0.42f : 0.22f / rastro;
+                GUI.color = new Color(0.40f, 0.95f, 1f, alfaVarredura);
+                for (int passo = 1; passo <= 10; passo++)
+                {
+                    float fracao = passo / 10f;
+                    float px = centroRadar.x + Mathf.Cos(angRad) * raioRadar * fracao;
+                    float py = centroRadar.y + Mathf.Sin(angRad) * raioRadar * fracao;
+                    float tamPonto = 1.8f + 1.6f * fracao;
+                    GUI.DrawTexture(new Rect(px - tamPonto / 2f, py - tamPonto / 2f,
+                        tamPonto, tamPonto), texBranca);
+                }
+            }
+            GUI.color = corAntMapa;
         }
 
         // Borda dupla: dourada por fora, ciano por dentro.
@@ -4282,6 +4488,12 @@ public class HUDXbox : MonoBehaviour
         DesenharBordaRetangulo(
             new Rect(mapX + 3f, mapY + 3f, mapW - 6f, mapH - 6f),
             new Color(0.30f, 0.85f, 1f, contraste ? 0.75f : 0.40f), 1f);
+
+        // Norte do mapa no topo do radar.
+        GUIStyle estiloMini = ObterEstiloCache(ref estiloRadarMiniCache);
+        estiloMini.fontSize = 10;
+        estiloMini.normal.textColor = new Color(0.75f, 0.95f, 1f, 0.75f);
+        GUI.Label(new Rect(centroRadar.x - 8f, mapY + 3f, 16f, 14f), "N", estiloMini);
 
         Vector2 mundo = GameManager.Instance.tamanhoMundoMapa;
 
@@ -4298,7 +4510,7 @@ public class HUDXbox : MonoBehaviour
                     corBase = new Color(0.2f, 0.65f, 1f, 1f);
                 else if (b.dono == BaseController.Dono.Inimigo)
                 {
-                    float pulso = (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia)
+                    float pulso = (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia && !reduzir)
                         ? (0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 7f))
                         : 1f;
                     corBase = new Color(1f, 0.15f, 0.15f, pulso);
@@ -4307,73 +4519,143 @@ public class HUDXbox : MonoBehaviour
                 else
                     corBase = Color.yellow;
 
-                // Anel ao redor da base + ponto com borda escura.
-                DesenharBordaRetangulo(
-                    new Rect(p.x - tamBase * 0.85f, p.y - tamBase * 0.85f,
-                             tamBase * 1.7f, tamBase * 1.7f),
-                    new Color(corBase.r, corBase.g, corBase.b, 0.55f), 1.5f);
+                // Anel circular na cor do dono + ponto com borda escura.
+                // Base central ganha um segundo anel por fora.
+                DesenharAnelRadar(p, tamBase * 0.95f,
+                    new Color(corBase.r, corBase.g, corBase.b, 0.65f), 2.2f, 14);
+                if (b.ehBaseCentral)
+                {
+                    DesenharAnelRadar(p, tamBase * 0.95f + 3.5f,
+                        new Color(corBase.r, corBase.g, corBase.b, 0.40f), 2f, 18);
+                }
                 DesenharPontoMinimapa(p, tamBase, corBase);
+
+                // Barrinha de vida sob a base quando ela já sofreu dano.
+                float pctVidaBase = b.vidaMaxima > 0f
+                    ? Mathf.Clamp01(b.vidaAtual / b.vidaMaxima) : 1f;
+                if (pctVidaBase < 0.999f)
+                {
+                    float largVida = tamBase + 6f;
+                    float vidaX = Mathf.Clamp(p.x - largVida / 2f,
+                        mapX + 4f, mapX + mapW - largVida - 4f);
+                    float vidaY = Mathf.Min(p.y + tamBase + 3f, mapY + alturaUtil - 5f);
+                    GUI.color = new Color(0.03f, 0.05f, 0.08f, 0.90f);
+                    GUI.DrawTexture(new Rect(vidaX, vidaY, largVida, 2.5f), texBranca);
+                    Color corVida = Color.Lerp(
+                        new Color(1f, 0.20f, 0.15f), new Color(0.35f, 1f, 0.45f), pctVidaBase);
+                    GUI.color = corVida;
+                    GUI.DrawTexture(new Rect(vidaX, vidaY, largVida * pctVidaBase, 2.5f), texBranca);
+                }
 
                 if (GameManager.Instance.BaseSobAtaqueAtual == b)
                 {
-                    float pulsoAnel = OpcoesOrbit.reduzirClaroes
+                    float pulsoAnel = reduzir
                         ? 0.95f
                         : 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 9f);
-                    float tamAnel = tamBase + 13f;
-                    DesenharBordaRetangulo(
-                        new Rect(p.x - tamAnel / 2f, p.y - tamAnel / 2f, tamAnel, tamAnel),
-                        new Color(1f, 0.25f, 0.20f, pulsoAnel), 2.5f);
+                    if (texBrilhoCircular != null)
+                    {
+                        GUI.color = new Color(1f, 0.25f, 0.20f,
+                            reduzir ? 0.22f : 0.40f * pulsoAnel);
+                        GUI.DrawTexture(new Rect(p.x - 22f, p.y - 22f, 44f, 44f),
+                            texBrilhoCircular);
+                    }
+                    float raioAlerta = reduzir
+                        ? 15f
+                        : 13.5f + 2.5f * Mathf.Sin(Time.unscaledTime * 9f);
+                    DesenharAnelRadar(p, raioAlerta,
+                        new Color(1f, 0.25f, 0.20f, pulsoAnel), 3f, 20);
                 }
             }
         }
 
-        foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        // Tropas e líder inimigo em cache: busca cara só 4x por segundo.
+        if (tropasRadarCache == null || Time.unscaledTime >= proximaAtualizacaoRadar)
         {
-            if (t == null) continue;
-            Vector2 p = MundoParaMinimapa(t.transform.position, mapX, mapY, mapW, mapH, mundo);
-            Color corTropa = (t.dono == BaseController.Dono.Jogador)
-                ? Color.green : new Color(1f, 0.35f, 0.35f, 1f);
-            DesenharPontoMinimapa(p, 5f, corTropa);
+            tropasRadarCache = FindObjectsByType<TropaController>(FindObjectsSortMode.None);
+            inimigoRadarCache = FindFirstObjectByType<InimigoIA>();
+            proximaAtualizacaoRadar = Time.unscaledTime + 0.25f;
         }
 
-        InimigoIA inimigo = FindFirstObjectByType<InimigoIA>();
+        if (tropasRadarCache != null)
+        {
+            foreach (TropaController t in tropasRadarCache)
+            {
+                if (t == null || !t.gameObject.activeInHierarchy) continue;
+                Vector2 p = MundoParaMinimapa(t.transform.position, mapX, mapY, mapW, mapH, mundo);
+                Color corTropa;
+                if (t.dono == BaseController.Dono.Jogador)
+                    corTropa = Color.green;
+                else if (t.dono == BaseController.Dono.Inimigo)
+                    corTropa = new Color(1f, 0.35f, 0.35f, 1f);
+                else
+                    corTropa = Color.yellow;
+                DesenharPontoMinimapa(p, 5f, corTropa);
+            }
+        }
+
+        InimigoIA inimigo = inimigoRadarCache;
         if (inimigo != null && inimigo.gameObject.activeInHierarchy && !inimigo.estaMorto)
         {
             Vector2 pIni = MundoParaMinimapa(inimigo.transform.position, mapX, mapY, mapW, mapH, mundo);
+            DesenharAnelRadar(pIni, 8f, new Color(1f, 0.5f, 0f, 0.75f), 2.2f, 14);
             DesenharPontoMinimapa(pIni, 9f, new Color(1f, 0.5f, 0f, 1f));
-            GUIStyle estiloX = new GUIStyle(estiloHeaderTexto);
-            estiloX.fontSize = 11;
-            estiloX.normal.textColor = Color.white;
-            GUI.Label(new Rect(pIni.x - 8f, pIni.y - 9f, 16f, 16f), "X", estiloX);
+            estiloMini.fontSize = 11;
+            estiloMini.normal.textColor = Color.white;
+            GUI.Label(new Rect(pIni.x - 8f, pIni.y - 9f, 16f, 16f), "X", estiloMini);
         }
 
-        // Jogador: ponto ciano com anel pulsante e setinha da direção da nave.
+        // Jogador: brilho, anel circular pulsante, ponto ciano e setinha
+        // da direção da nave (com sombra para ler sobre qualquer fundo).
         Vector2 pJog = MundoParaMinimapa(lider.transform.position, mapX, mapY, mapW, mapH, mundo);
-        float pulsoJog = OpcoesOrbit.reduzirClaroes
-            ? 15f
-            : 13f + 3f * Mathf.Sin(Time.unscaledTime * 5f);
-        DesenharBordaRetangulo(
-            new Rect(pJog.x - pulsoJog / 2f, pJog.y - pulsoJog / 2f, pulsoJog, pulsoJog),
-            new Color(0.30f, 0.95f, 1f, 0.75f), 1.5f);
+        if (texBrilhoCircular != null)
+        {
+            GUI.color = new Color(0.25f, 0.85f, 1f, reduzir ? 0.25f : 0.35f);
+            GUI.DrawTexture(new Rect(pJog.x - 18f, pJog.y - 18f, 36f, 36f),
+                texBrilhoCircular);
+        }
+        float raioJog = reduzir
+            ? 9f
+            : 8f + 1.5f * Mathf.Sin(Time.unscaledTime * 5f);
+        DesenharAnelRadar(pJog, raioJog, new Color(0.30f, 0.95f, 1f, 0.85f), 2.4f, 18);
         DesenharPontoMinimapa(pJog, 9f, Color.cyan);
 
-        // Setinha deslocada na direção para onde a nave aponta.
         Vector3 frente = lider.transform.forward;
         Vector2 dirSeta = new Vector2(frente.x, -frente.z);
         if (dirSeta.sqrMagnitude < 0.01f) dirSeta = Vector2.up;
         dirSeta.Normalize();
-        Vector2 posSeta = pJog + dirSeta * 13f;
+        Vector2 posSeta = pJog + dirSeta * 14f;
+        posSeta.x = Mathf.Clamp(posSeta.x, mapX + 8f, mapX + mapW - 8f);
+        posSeta.y = Mathf.Clamp(posSeta.y, mapY + 8f, mapY + alturaUtil - 4f);
         string glifoSeta = Mathf.Abs(dirSeta.x) > Mathf.Abs(dirSeta.y)
             ? (dirSeta.x > 0f ? "►" : "◄")
             : (dirSeta.y > 0f ? "▼" : "▲");
-        GUIStyle estiloSetaJog = new GUIStyle(estiloHeaderTexto);
-        estiloSetaJog.fontSize = 13;
-        estiloSetaJog.normal.textColor = Color.white;
-        GUI.Label(new Rect(posSeta.x - 8f, posSeta.y - 9f, 16f, 16f), glifoSeta, estiloSetaJog);
+        estiloMini.fontSize = 13;
+        estiloMini.normal.textColor = new Color(0f, 0f, 0f, 0.80f);
+        GUI.Label(new Rect(posSeta.x - 7f, posSeta.y - 8f, 16f, 16f), glifoSeta, estiloMini);
+        estiloMini.normal.textColor = Color.white;
+        GUI.Label(new Rect(posSeta.x - 8f, posSeta.y - 9f, 16f, 16f), glifoSeta, estiloMini);
 
         GUI.color = contraste ? new Color(1f, 0.97f, 0.70f) : Color.white;
         GUI.Label(new Rect(mapX + 6f, mapY + mapH - 20f, mapW - 12f, 18f), "RADAR: Você(Ciano) | Bases | Tropas");
-        GUI.color = Color.white;
+        GUI.color = corAntMapa;
+    }
+
+    // Anel pontilhado de radar (pontinhos da textura branca em cache).
+    private void DesenharAnelRadar(Vector2 centro, float raio, Color cor,
+        float tamPonto, int segmentos)
+    {
+        if (raio <= 0f || segmentos < 4) return;
+        Color corAnt = GUI.color;
+        GUI.color = cor;
+        for (int i = 0; i < segmentos; i++)
+        {
+            float ang = i * Mathf.PI * 2f / segmentos;
+            float px = centro.x + Mathf.Cos(ang) * raio;
+            float py = centro.y + Mathf.Sin(ang) * raio;
+            GUI.DrawTexture(new Rect(px - tamPonto / 2f, py - tamPonto / 2f,
+                tamPonto, tamPonto), texBranca);
+        }
+        GUI.color = corAnt;
     }
 
     // Ponto do minimapa com borda escura para destacar do fundo.
