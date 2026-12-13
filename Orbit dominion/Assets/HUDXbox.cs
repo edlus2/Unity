@@ -101,6 +101,13 @@ public class HUDXbox : MonoBehaviour
     private GameObject vitrineModeloNave;
     private string vitrineCaminhoAtual;
     private bool vitrineIndisponivel; // sem palco/modelo válido: não tenta de novo
+    // O que a vitrine está mostrando agora (bolsa: nave equipada;
+    // loja: item focado). Trocar a chave troca o modelo uma vez só,
+    // não a cada quadro. vitrineTintSujo marca que o modelo atual
+    // foi tingido (prévia de skin) e precisa replugar para voltar
+    // às cores originais ao sair da loja.
+    private string vitrineChaveAtual;
+    private bool vitrineTintSujo;
 
     private Vector3[] estrelas;
     private Vector2[] posicoesBrilho;
@@ -246,16 +253,135 @@ public class HUDXbox : MonoBehaviour
     }
 
     // Pluga a nave do jogo no palco da vitrine (PalcoVitrine3D): o
-    // modelo de voo do personagem equipado (Voo_<id>.fbx) ou a nave
-    // padrão (NaveLider.fbx). Troca sozinha quando o personagem muda
-    // na bolsa. Sem modelo nenhum, vitrineModeloNave fica null e a
-    // vitrine antiga da cena (modelosLideres3D) continua valendo.
+    // modelo de voo do personagem equipado (Nave_<id>_<Nome>.fbx) ou
+    // a nave padrão (Nave_Padrao.fbx). Troca sozinha quando o
+    // personagem muda na bolsa. Sem modelo nenhum, vitrineModeloNave
+    // fica null e a vitrine antiga da cena (modelosLideres3D)
+    // continua valendo.
     private void GarantirModeloVitrineNave(int liderId)
     {
-        string caminho = ModeloOrbit.CaminhoModeloVooLider(liderId);
-        if (caminho == vitrineCaminhoAtual &&
-            (caminho == null || vitrineModeloNave != null || vitrineIndisponivel))
+        GarantirModeloVitrineGenerica(
+            ModeloOrbit.CaminhoModeloVooLider(liderId),
+            ModeloOrbit.AjusteGiro.GiroVoo(liderId),
+            "nave-" + liderId, -1, false, Color.white);
+    }
+
+    // Vitrine da loja: mostra girando o modelo do item focado na
+    // grade (mouse ou controle), para ver antes de comprar.
+    // Personagem: nave dele. Soldados: modelo da tropa. Skins: nave
+    // do personagem equipado tingida com a cor da skin focada.
+    private void GarantirModeloVitrineLoja(PerfilManager perfil)
+    {
+        if (perfil == null) return;
+        string caminho;
+        float giro;
+        string chave;
+        int tipoTropaPrimitivo;
+        bool aplicarTint;
+        Color corTint;
+        ResolverItemFocadoLoja(perfil, out caminho, out giro, out chave,
+            out tipoTropaPrimitivo, out aplicarTint, out corTint, out _);
+        GarantirModeloVitrineGenerica(caminho, giro, chave,
+            tipoTropaPrimitivo, aplicarTint, corTint);
+    }
+
+    // Traduz aba + foco da loja no modelo que a vitrine deve mostrar.
+    // A ordem é a mesma da grade desenhada (soldados sem preço de
+    // loja ficam fora, igual aos cards).
+    private void ResolverItemFocadoLoja(PerfilManager perfil,
+        out string caminho, out float giro, out string chave,
+        out int tipoTropaPrimitivo, out bool aplicarTint, out Color corTint,
+        out string nomeItem)
+    {
+        caminho = null;
+        giro = 0f;
+        chave = "loja-vazia";
+        tipoTropaPrimitivo = -1;
+        aplicarTint = false;
+        corTint = Color.white;
+        nomeItem = "";
+
+        if (abaLoja == 0 && perfil.catalogoLideres.Count > 0)
+        {
+            int idx = Mathf.Clamp(focoGradeIndex, 0,
+                perfil.catalogoLideres.Count - 1);
+            DadosLider lider = perfil.catalogoLideres[idx];
+            caminho = ModeloOrbit.CaminhoModeloVooLider(lider.id);
+            giro = ModeloOrbit.AjusteGiro.GiroVoo(lider.id);
+            chave = "loja-lider-" + lider.id;
+            nomeItem = lider.nome;
+        }
+        else if (abaLoja == 1)
+        {
+            int totalVendaveis = 0;
+            foreach (DadosTropaCatalogo tr in perfil.catalogoTropas)
+                if (tr.precoLoja < 9999) totalVendaveis++;
+            if (totalVendaveis == 0) return;
+            int idx = Mathf.Clamp(focoGradeIndex, 0, totalVendaveis - 1);
+            DadosTropaCatalogo tropa = null;
+            int posicao = 0;
+            foreach (DadosTropaCatalogo tr in perfil.catalogoTropas)
+            {
+                if (tr.precoLoja >= 9999) continue;
+                if (posicao == idx) { tropa = tr; break; }
+                posicao++;
+            }
+            if (tropa == null) return;
+            if (tropa.id >= 0 &&
+                tropa.id < ModeloOrbit.NomesTropaPorTipo.Length)
+            {
+                string candidato = "Modelos3D/" +
+                    ModeloOrbit.NomesTropaPorTipo[tropa.id];
+                if (ModeloOrbit.ExisteModelo(candidato))
+                    caminho = candidato;
+            }
+            giro = ModeloOrbit.AjusteGiro.GiroTropa(tropa.id);
+            chave = "loja-tropa-" + tropa.id;
+            // Sem FBX da tropa, a vitrine monta a forma primitiva
+            // dela (a mesma da batalha), em vez de ficar vazia.
+            tipoTropaPrimitivo = tropa.id;
+            nomeItem = tropa.nome;
+        }
+        else if (abaLoja == 2 && perfil.catalogoSkins.Count > 0)
+        {
+            int idx = Mathf.Clamp(focoGradeIndex, 0,
+                perfil.catalogoSkins.Count - 1);
+            DadosSkin skin = perfil.catalogoSkins[idx];
+            DadosLider liderEq = perfil.ObterLiderEquipado();
+            caminho = ModeloOrbit.CaminhoModeloVooLider(liderEq.id);
+            giro = ModeloOrbit.AjusteGiro.GiroVoo(liderEq.id);
+            chave = "loja-skin-" + liderEq.id + "-" + skin.id;
+            aplicarTint = true;
+            corTint = skin.corSkin;
+            nomeItem = skin.nome;
+        }
+    }
+
+    // Núcleo da vitrine: um modelo só no palco, trocado apenas
+    // quando a chave muda (seleção/personagem). Mesmo modelo com
+    // outra cor (navegar nas skins) só retinge, sem replugar.
+    private void GarantirModeloVitrineGenerica(string caminho, float giro,
+        string chave, int tipoTropaPrimitivo, bool aplicarTint, Color corTint)
+    {
+        if (chave == vitrineChaveAtual &&
+            (vitrineModeloNave != null || caminho == null ||
+             vitrineIndisponivel))
+        {
+            if (vitrineModeloNave != null &&
+                !vitrineModeloNave.activeSelf)
+                vitrineModeloNave.SetActive(true);
             return;
+        }
+
+        // Mesmo FBX já plugado: só a cor muda (prévia de skin).
+        if (vitrineModeloNave != null && caminho != null &&
+            caminho == vitrineCaminhoAtual && aplicarTint)
+        {
+            ModeloOrbit.Tingir(vitrineModeloNave, corTint, 0.55f);
+            vitrineTintSujo = true;
+            vitrineChaveAtual = chave;
+            return;
+        }
 
         if (vitrineModeloNave != null)
         {
@@ -263,8 +389,11 @@ public class HUDXbox : MonoBehaviour
             Destroy(vitrineModeloNave);
             vitrineModeloNave = null;
         }
+        vitrineChaveAtual = chave;
         vitrineCaminhoAtual = caminho;
-        if (caminho == null) return;
+        vitrineTintSujo = false;
+        vitrineIndisponivel = false;
+        if (caminho == null && tipoTropaPrimitivo < 0) return;
 
         Transform palco = ObterPalcoVitrine();
         if (palco == null)
@@ -274,10 +403,10 @@ public class HUDXbox : MonoBehaviour
         }
 
         // A câmera da vitrine (CamVitrine3D) fica pertinho do palco
-        // (z = 1,2, na altura y = 0,5): a nave entra menor que na
-        // batalha e centrada na altura da câmera, senão estoura o
+        // (z = 1,2, na altura y = 0,5): o modelo entra menor que na
+        // batalha e centrado na altura da câmera, senão estoura o
         // enquadramento da RenderTexture. O giro é num pivô no centro
-        // da nave, para ela girar no lugar mesmo se a origem do FBX
+        // do modelo, para girar no lugar mesmo se a origem do FBX
         // vier deslocada.
         GameObject pivo = new GameObject("Vitrine_Pivo_Nave");
         pivo.transform.SetParent(palco, false);
@@ -285,15 +414,33 @@ public class HUDXbox : MonoBehaviour
         pivo.transform.localRotation = Quaternion.identity;
         pivo.transform.localScale = Vector3.one;
 
-        GameObject suporte = ModeloOrbit.Plugar(pivo.transform, caminho,
-            new ModeloOrbit.Opcoes
+        GameObject suporte = (caminho != null)
+            ? ModeloOrbit.Plugar(pivo.transform, caminho,
+                new ModeloOrbit.Opcoes
+                {
+                    nomeSuporte = "Vitrine_Nave_Lider",
+                    tamanhoAlvo = 0.85f,
+                    usarAltura = false,
+                    ancoragem = ModeloOrbit.Ancoragem.Centro,
+                    giroYGraus = giro
+                })
+            : null;
+
+        if (suporte == null && tipoTropaPrimitivo >= 0)
+        {
+            // Tropa sem FBX: forma primitiva da batalha, encolhida
+            // para o enquadramento da vitrine e centrada no pivô.
+            GameObject visual = TropaController.CriarVisualTropa(
+                pivo.transform, tipoTropaPrimitivo,
+                new Color(0.20f, 0.55f, 1.00f),
+                new Vector3(0.34f, 0.34f, 0.34f));
+            if (visual != null)
             {
-                nomeSuporte = "Vitrine_Nave_Lider",
-                tamanhoAlvo = 0.85f,
-                usarAltura = false,
-                ancoragem = ModeloOrbit.Ancoragem.Centro,
-                giroYGraus = ModeloOrbit.AjusteGiro.GiroVoo(liderId)
-            });
+                visual.transform.localPosition = new Vector3(0f, -0.25f, 0f);
+                suporte = visual;
+            }
+        }
+
         if (suporte == null)
         {
             Destroy(pivo);
@@ -301,6 +448,11 @@ public class HUDXbox : MonoBehaviour
             return;
         }
         vitrineModeloNave = pivo;
+        if (aplicarTint)
+        {
+            ModeloOrbit.Tingir(vitrineModeloNave, corTint, 0.55f);
+            vitrineTintSujo = true;
+        }
     }
 
     private Transform ObterPalcoVitrine()
@@ -332,13 +484,21 @@ public class HUDXbox : MonoBehaviour
                 || telaAtual == TelaMenu.EscolherModo
                 || telaAtual == TelaMenu.PrepBatalhaLivre
                 || telaAtual == TelaMenu.PrepSobrevivencia
-                || telaAtual == TelaMenu.Bolsa);
+                || telaAtual == TelaMenu.Bolsa
+                || telaAtual == TelaMenu.Loja);
 
-        // Nave do personagem equipado plugada no palco (troca junto
-        // quando ele muda na bolsa/loja).
+        // Modelo plugado no palco: na loja, o item focado (para ver
+        // antes de comprar); nas outras telas, a nave do personagem
+        // equipado. Ao sair da loja a chave muda e a vitrine volta
+        // sozinha para a nave equipada, sem vazar modelo tingido.
         if (vitrineVisivel && PerfilManager.Instance != null)
-            GarantirModeloVitrineNave(
-                PerfilManager.Instance.ObterLiderEquipado().id);
+        {
+            if (telaAtual == TelaMenu.Loja)
+                GarantirModeloVitrineLoja(PerfilManager.Instance);
+            else
+                GarantirModeloVitrineNave(
+                    PerfilManager.Instance.ObterLiderEquipado().id);
+        }
 
         float velocidadeAlvo = 0f;
         if (vitrineVisivel)
@@ -2357,35 +2517,82 @@ public class HUDXbox : MonoBehaviour
 
     // Textura da vitrine 3D (bolsa e prévias de modo). Quem aparece
     // girando no palco é a nave do jogo: o modelo de voo do
-    // personagem equipado (Voo_<id>.fbx) ou a NaveLider padrão, nas
-    // cores dela mesma, igual à batalha. Sem modelo de nave na
+    // personagem equipado (Nave_<id>_<Nome>.fbx) ou a nave padrão,
+    // nas cores dela mesma, igual à batalha. Sem modelo de nave na
     // pasta, volta a vitrine antiga da cena (modelosLideres3D,
     // tingida pela skin). Sem nada disso, devolve null e quem chamou
     // mostra o retrato do personagem.
     private Texture ObterTexturaVitrine3D()
     {
         if (texturaVitrine3D == null) return null;
-
         PerfilManager perfil = PerfilManager.Instance;
         if (perfil == null) return null;
         DadosLider liderEq = perfil.ObterLiderEquipado();
-
         GarantirModeloVitrineNave(liderEq.id);
+        return TexturaVitrineComFallbackAntigo(
+            liderEq.id, perfil.ObterSkinEquipada().corSkin);
+    }
+
+    // Textura da vitrine da loja: o modelo do item focado, já
+    // plugado pelo Update (GarantirModeloVitrineLoja). Sem FBX,
+    // personagem/skin caem na vitrine antiga da cena e soldado
+    // devolve null (quem desenha mostra o retrato da tropa).
+    private Texture ObterTexturaVitrineLoja(PerfilManager perfil)
+    {
+        if (texturaVitrine3D == null || perfil == null) return null;
+        GarantirModeloVitrineLoja(perfil);
         if (vitrineModeloNave != null)
         {
             if (!vitrineModeloNave.activeSelf)
                 vitrineModeloNave.SetActive(true);
-            // Esconde os modelos antigos do palco para não aparecerem
-            // junto com a nave na RenderTexture.
-            if (modelosLideres3D != null)
-            {
-                foreach (GameObject modelo in modelosLideres3D)
-                {
-                    if (modelo != null && modelo.scene.IsValid() &&
-                        modelo.activeSelf)
-                        modelo.SetActive(false);
-                }
-            }
+            EsconderModelosAntigosVitrine();
+            return texturaVitrine3D;
+        }
+        if (abaLoja == 1) return null;
+        int liderAntigo;
+        Color corAntiga;
+        if (abaLoja == 0 && perfil.catalogoLideres.Count > 0)
+        {
+            int idx = Mathf.Clamp(focoGradeIndex, 0,
+                perfil.catalogoLideres.Count - 1);
+            liderAntigo = perfil.catalogoLideres[idx].id;
+            corAntiga = perfil.ObterSkinEquipada().corSkin;
+        }
+        else
+        {
+            liderAntigo = perfil.ObterLiderEquipado().id;
+            corAntiga = (perfil.catalogoSkins.Count > 0)
+                ? perfil.catalogoSkins[Mathf.Clamp(focoGradeIndex, 0,
+                    perfil.catalogoSkins.Count - 1)].corSkin
+                : perfil.ObterSkinEquipada().corSkin;
+        }
+        return TexturaVitrineComFallbackAntigo(liderAntigo, corAntiga);
+    }
+
+    private void EsconderModelosAntigosVitrine()
+    {
+        // Esconde os modelos antigos do palco para não aparecerem
+        // junto com o modelo plugado na RenderTexture.
+        if (modelosLideres3D == null) return;
+        foreach (GameObject modelo in modelosLideres3D)
+        {
+            if (modelo != null && modelo.scene.IsValid() &&
+                modelo.activeSelf)
+                modelo.SetActive(false);
+        }
+    }
+
+    // RenderTexture da vitrine: modelo plugado se houver; senão o
+    // modelo antigo da cena do personagem dado, tingido pela cor
+    // dada; senão null.
+    private Texture TexturaVitrineComFallbackAntigo(
+        int liderIdAntigo, Color corSkinAntiga)
+    {
+        if (vitrineModeloNave != null)
+        {
+            if (!vitrineModeloNave.activeSelf)
+                vitrineModeloNave.SetActive(true);
+            EsconderModelosAntigosVitrine();
             return texturaVitrine3D;
         }
 
@@ -2395,7 +2602,6 @@ public class HUDXbox : MonoBehaviour
         if (propBlockVitrine == null)
             propBlockVitrine = new MaterialPropertyBlock();
 
-        DadosSkin skinEq = perfil.ObterSkinEquipada();
         bool algumAtivo = false;
 
         for (int i = 0; i < modelosLideres3D.Length; i++)
@@ -2406,7 +2612,8 @@ public class HUDXbox : MonoBehaviour
             // Ignora se alguém arrastou um asset da pasta Project em vez do objeto da Hierarchy
             if (!modelo.scene.IsValid()) continue;
 
-            bool ativo = (i == liderEq.id) || (liderEq.id >= modelosLideres3D.Length && i == 0);
+            bool ativo = (i == liderIdAntigo) ||
+                (liderIdAntigo >= modelosLideres3D.Length && i == 0);
             if (modelo.activeSelf != ativo)
                 modelo.SetActive(ativo);
 
@@ -2421,8 +2628,8 @@ public class HUDXbox : MonoBehaviour
                 {
                     if (r == null) continue;
                     r.GetPropertyBlock(propBlockVitrine);
-                    propBlockVitrine.SetColor("_BaseColor", skinEq.corSkin);
-                    propBlockVitrine.SetColor("_Color", skinEq.corSkin);
+                    propBlockVitrine.SetColor("_BaseColor", corSkinAntiga);
+                    propBlockVitrine.SetColor("_Color", corSkinAntiga);
                     r.SetPropertyBlock(propBlockVitrine);
                 }
             }
@@ -4426,6 +4633,91 @@ public class HUDXbox : MonoBehaviour
             stCat.fontSize = 14;
             stCat.normal.textColor = selecionada ? new Color(1f, 0.95f, 0.70f) : new Color(0.82f, 0.86f, 0.92f);
             GUI.Label(btnCat, (selecionada ? "► " : "") + categorias[c], stCat);
+        }
+
+        // Vitrine 3D do item focado, no espaço vazio abaixo das
+        // abas: o modelo gira igual ao da bolsa, para ver antes de
+        // comprar. A caixa ocupa só o vão entre as abas e o saldo,
+        // em qualquer altura de janela; se o vão ficar pequeno
+        // demais, ela some em vez de cobrir saldo ou VOLTAR.
+        Rect boxVitrineLoja = new Rect(colEsq.x + 14f, colEsq.y + 248f,
+            colEsq.width - 28f, (colEsq.yMax - 140f) - (colEsq.y + 248f));
+        if (boxVitrineLoja.height >= 110f)
+        {
+            GUI.color = new Color(0.04f, 0.06f, 0.10f, 0.95f);
+            GUI.DrawTexture(boxVitrineLoja, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(boxVitrineLoja,
+                new Color(1f, 0.82f, 0.22f, 0.55f), 1.5f);
+
+            GUIStyle stTitVitrineLoja = new GUIStyle(estiloHeaderTexto);
+            stTitVitrineLoja.fontSize = 11;
+            stTitVitrineLoja.normal.textColor = new Color(1f, 0.88f, 0.40f);
+            GUI.Label(new Rect(boxVitrineLoja.x + 6f, boxVitrineLoja.y + 5f,
+                boxVitrineLoja.width - 12f, 18f), "VITRINE 3D",
+                stTitVitrineLoja);
+
+            ResolverItemFocadoLoja(perfil, out _, out _, out _, out _,
+                out _, out _, out string nomeItemVitrine);
+
+            Rect rectModeloLoja = new Rect(boxVitrineLoja.x + 8f,
+                boxVitrineLoja.y + 24f, boxVitrineLoja.width - 16f,
+                boxVitrineLoja.height - 52f);
+
+            if (texBrilhoCircular != null)
+            {
+                float pulsoLoja = 0.32f +
+                    0.10f * Mathf.Sin(Time.unscaledTime * 3f);
+                float tamBrilho = Mathf.Min(rectModeloLoja.width,
+                    rectModeloLoja.height) * 0.92f;
+                GUI.color = new Color(1f, 0.82f, 0.30f, pulsoLoja);
+                GUI.DrawTexture(new Rect(
+                    rectModeloLoja.center.x - tamBrilho * 0.5f,
+                    rectModeloLoja.center.y - tamBrilho * 0.5f,
+                    tamBrilho, tamBrilho), texBrilhoCircular);
+                GUI.color = Color.white;
+            }
+
+            Texture texVitrineLoja = ObterTexturaVitrineLoja(perfil);
+            if (texVitrineLoja != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(rectModeloLoja, texVitrineLoja,
+                    ScaleMode.ScaleToFit, true);
+            }
+            else
+            {
+                // Sem modelo 3D: retrato do item focado no lugar.
+                Texture2D retratoLoja = null;
+                if (abaLoja == 0 && perfil.catalogoLideres.Count > 0)
+                    retratoLoja = ObterRetratoLider(perfil.catalogoLideres[
+                        Mathf.Clamp(focoGradeIndex, 0,
+                            perfil.catalogoLideres.Count - 1)].id);
+                else if (abaLoja == 1)
+                {
+                    // tipoTropaPrimitivo carrega o id da tropa focada.
+                    ResolverItemFocadoLoja(perfil, out _, out _, out _,
+                        out int tropaFocadaId, out _, out _, out _);
+                    if (tropaFocadaId >= 0)
+                        retratoLoja = ObterRetratoTropa(tropaFocadaId);
+                }
+                else
+                    retratoLoja = ObterRetratoLider(
+                        perfil.ObterLiderEquipado().id);
+                if (retratoLoja != null)
+                {
+                    GUI.color = Color.white;
+                    GUI.DrawTexture(rectModeloLoja, retratoLoja,
+                        ScaleMode.ScaleToFit);
+                }
+            }
+
+            GUIStyle stNomeVitrineLoja = new GUIStyle(estiloHeaderTexto);
+            stNomeVitrineLoja.fontSize = 12;
+            stNomeVitrineLoja.normal.textColor = Color.white;
+            GUI.Label(new Rect(boxVitrineLoja.x + 6f,
+                boxVitrineLoja.yMax - 26f, boxVitrineLoja.width - 12f, 20f),
+                nomeItemVitrine, stNomeVitrineLoja);
         }
 
         // Caixa de Moedas em Destaque
