@@ -20,11 +20,16 @@ public class LiderController : MonoBehaviour
              "NaveLider.fbx) automaticamente. " +
              "O modelo próprio do personagem (Naves/Nave_<id>_<Nome>.fbx, " +
              "antigo Voo_<id>.fbx) tem " +
-             "prioridade sobre este campo; no chão todos viram a navinha " +
-             "de ET (Naves/Chao_NavinhaET.fbx, antigo Chao_ET.fbx).")]
+             "prioridade sobre este campo. Pousado continua a mesma nave, " +
+             "só um pouco menor (escalaNavePousada).")]
     public GameObject modeloNaveLider;
-    private GameObject visualModeloNave;   // visual de voo (Voo_<id> ou NaveLider)
-    private GameObject visualModeloChao;   // visual pousado (navinha ET), se houver
+    [Tooltip("Tamanho da nave pousada em relação ao voo (0,82 = 82%). " +
+             "Pousado é a MESMA nave do personagem, só menor, para dar " +
+             "a sensação de que desceu ao chão.")]
+    [Range(0.5f, 1f)]
+    public float escalaNavePousada = 0.82f;
+    private GameObject visualModeloNave;   // nave do personagem (voo e chão)
+    private bool visuaisPlugados = false;
     private int liderAtualId = 0;
     private int idVisualAtual = -999;      // personagem dos visuais plugados
     private string faccaoAtual = "";
@@ -88,51 +93,45 @@ public class LiderController : MonoBehaviour
         AtualizarVisibilidadeVisualNave();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
         EfeitosOrbit.GarantirRastroMotor(gameObject,
-            () => estaVoando, () => estaMorto, new Color(0.30f, 0.85f, 1f));
+            () => estaVoando, () => estaMorto, new Color(0.30f, 0.85f, 1f),
+            alturaChao, escalaNavePousada);
         EfeitosOrbit.GarantirFumacaDano(gameObject,
             () => vidaMaxima > 0f && !estaMorto ? vidaAtual / vidaMaxima : 1f,
             new Vector3(0f, 0.55f, -0.4f), 0.9f);
     }
 
-    // Liga os modelos 3D do personagem como filhos do líder: um de voo
-    // e, se houver, um de chão (veículo terrestre). A troca entre eles
-    // é só ligar/desligar o suporte certo ao decolar/pousar (ver
-    // AtualizarVisibilidadeVisualNave) — movimento, mira e regras não
-    // mudam. Prioridades (arquivos em Assets/Resources/Modelos3D/):
-    //   voo:  Nave_<id>_<Nome>.fbx (antigo Voo_<id>) > Inspector >
-    //         Nave_Padrao.fbx (antiga NaveLider)
-    //   chão: Chao_NavinhaET.fbx (antigo Chao_ET, todos) > Chao_<id>.fbx
-    //         (reserva) > continua a nave pousada como sempre foi
-    // Sem modelo nenhum, devolve null e o visual primitivo continua
-    // valendo. O alinhamento (suporte vazio alinhado ao mundo, escala
-    // automática, sem zerar a rotação importada do FBX) é o sistema
-    // único do ModeloOrbit: voo ancorado pelo centro, chão pelos pés.
+    // Liga o modelo 3D da nave do personagem como filho do líder.
+    // É a MESMA nave voando e pousado: no chão ela só fica um pouco
+    // menor (escalaNavePousada, aplicado suave pelo RastroMotorOrbit
+    // junto com o balanço de pouso/decolagem) e assentada no solo.
+    // Não há mais troca para a navinha de ET nem para carro no pouso
+    // (decisão do Edlu; o disco ET virou só a nave de voo do
+    // personagem 3, Comandante Grey). Prioridade (arquivos em
+    // Assets/Resources/Modelos3D/):
+    //   Nave_<id>_<Nome>.fbx (antigo Voo_<id>) > Inspector >
+    //   Nave_Padrao.fbx (antiga NaveLider)
+    // Sem modelo nenhum, o visual primitivo continua valendo. O
+    // alinhamento (suporte vazio alinhado ao mundo, escala automática
+    // igual para todas voando, sem zerar a rotação importada do FBX)
+    // é o sistema único do ModeloOrbit, ancorado pelo centro.
     private void GarantirVisuaisDoLider()
     {
-        if (idVisualAtual == liderAtualId &&
-            (visualModeloNave != null || visualModeloChao != null))
+        if (visuaisPlugados && idVisualAtual == liderAtualId)
             return;
 
-        // Troca de personagem: descarta os suportes do anterior
+        // Troca de personagem: descarta o suporte do anterior
         // (esconde antes, senão os dois aparecem juntos por 1 quadro).
         if (visualModeloNave != null)
         {
             visualModeloNave.SetActive(false);
             Destroy(visualModeloNave);
         }
-        if (visualModeloChao != null)
-        {
-            visualModeloChao.SetActive(false);
-            Destroy(visualModeloChao);
-        }
         visualModeloNave = null;
-        visualModeloChao = null;
         idVisualAtual = liderAtualId;
+        visuaisPlugados = true;
 
         visualModeloNave = PlugarModeloVoo(
             transform, liderAtualId, modeloNaveLider, Color.white, false);
-        visualModeloChao = PlugarModeloChao(
-            transform, liderAtualId, Color.white, false, alturaChao);
     }
 
     // Modelo de voo do personagem (id -1 = sem personagem próprio, é o
@@ -164,10 +163,10 @@ public class LiderController : MonoBehaviour
             pai, "Modelos3D/" + ModeloOrbit.NomeNavePadrao, opcoes);
     }
 
-    // Modelo de chão: a navinha de ET (Chao_ET.fbx), igual para
-    // todos os personagens e para o inimigo (liderId -1). Sem ela,
-    // cai no carro Chao_<id>.fbx se existir; sem nenhum dos dois,
-    // devolve null e o pousado continua sendo a nave, como hoje.
+    // DORMENTE (não é mais chamado): modelo de chão separado
+    // (navinha de ET Chao_NavinhaET/Chao_ET ou carro Chao_<id>).
+    // O Edlu decidiu que pousado continua a mesma nave, menor; o
+    // método fica guardado caso um dia queira voltar à troca.
     // A base assenta no solo: a raiz do
     // líder pousado fica alturaChao acima do chão, então o suporte
     // desce esse tanto (com uma folguinha de 5 cm).
@@ -229,29 +228,23 @@ public class LiderController : MonoBehaviour
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
     }
 
-    // Troca voo/chão: voando mostra o modelo de voo do personagem;
-    // pousado mostra a navinha de ET (Chao_ET) se ela existir, senão
-    // a própria nave pousada, como sempre foi. Só visual — a frente
+    // Mesma nave voando e pousado (pousado ela só encolhe suave e
+    // assenta no solo, via RastroMotorOrbit). Só visual — a frente
     // segue a mira igual nos dois estados.
     private void AtualizarVisibilidadeVisualNave()
     {
         // Catálogo: id 2 = Mutante Alado Zumbi (o id 1 é a Nave Batedora ET).
         bool ehZumbi = (liderAtualId == 2) || faccaoAtual == "Zumbi";
-        bool mostrarNaveZumbi = ehZumbi && estaVoando && visualModeloNave == null && !estaMorto;
-        bool mostrarVoo = visualModeloNave != null && !estaMorto &&
-            (estaVoando || visualModeloChao == null);
-        bool mostrarChao = visualModeloChao != null && !estaMorto && !estaVoando;
+        bool mostrarNaveZumbi = ehZumbi && visualModeloNave == null && !estaMorto;
+        bool mostrarVoo = visualModeloNave != null && !estaMorto;
 
         if (visualModeloNave != null && visualModeloNave.activeSelf != mostrarVoo)
             visualModeloNave.SetActive(mostrarVoo);
 
-        if (visualModeloChao != null && visualModeloChao.activeSelf != mostrarChao)
-            visualModeloChao.SetActive(mostrarChao);
-
         if (modeloNaveZumbi != null && modeloNaveZumbi.activeSelf != mostrarNaveZumbi)
             modeloNaveZumbi.SetActive(mostrarNaveZumbi);
 
-        bool mostrarModelo = mostrarVoo || mostrarChao;
+        bool mostrarModelo = mostrarVoo;
         if (modeloCorpoTerrestre != null)
         {
             bool mostrarCorpo = !mostrarNaveZumbi && !mostrarModelo && !estaMorto;

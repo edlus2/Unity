@@ -579,12 +579,17 @@ public static class EfeitosOrbit
     // ------------------------------------------------- efeitos contínuos (anexados)
     // Rastro do motor da nave (jogador e inimigo) + brilho do motor,
     // luzes de ponta de asa e balanço visual de pouso/decolagem.
+    // alturaChaoLider/escalaPousada: pousado continua a MESMA nave,
+    // só menor (escalaPousada, ex.: 0,82) e assentada no solo; a
+    // raiz do líder pousado fica alturaChaoLider acima do chão.
     public static void GarantirRastroMotor(
-        GameObject dono, Func<bool> estaVoando, Func<bool> estaMorto, Color cor)
+        GameObject dono, Func<bool> estaVoando, Func<bool> estaMorto, Color cor,
+        float alturaChaoLider = 1f, float escalaPousada = 0.82f)
     {
         if (dono == null || dono.GetComponent<RastroMotorOrbit>() != null) return;
         RastroMotorOrbit rastro = dono.AddComponent<RastroMotorOrbit>();
-        rastro.Inicializar(estaVoando, estaMorto, cor);
+        rastro.Inicializar(estaVoando, estaMorto, cor,
+            alturaChaoLider, escalaPousada);
     }
 
     // Fumaça contínua quando a vida está baixa (< 30%).
@@ -1028,6 +1033,12 @@ public class RastroMotorOrbit : MonoBehaviour
     private Transform suporteModelo;
     private Vector3 suportePosicaoBase;
     private Quaternion suporteRotacaoBase;
+    private Vector3 suporteEscalaBase = Vector3.one;
+    private float suporteMeiaAltura = 0.5f;  // metade da altura do modelo (mundo)
+    private float alturaChaoLider = 1f;
+    private float escalaPousada = 0.82f;
+    private float fatorEscalaAtual = 1f;     // 1 voando, escalaPousada no chão
+    private bool fatorEscalaInicializado = false;
     private float timerBuscaSuporte = 0f;
     private float molaY = 0f;
     private float molaVelocidadeY = 0f;
@@ -1038,11 +1049,14 @@ public class RastroMotorOrbit : MonoBehaviour
     private float picoDescida = 0f;
     private bool pousoArmado = false;
 
-    public void Inicializar(Func<bool> voando, Func<bool> morto, Color corRastro)
+    public void Inicializar(Func<bool> voando, Func<bool> morto, Color corRastro,
+        float alturaChao = 1f, float escalaNavePousada = 0.82f)
     {
         estaVoando = voando;
         estaMorto = morto;
         cor = corRastro;
+        alturaChaoLider = Mathf.Max(0.1f, alturaChao);
+        escalaPousada = Mathf.Clamp(escalaNavePousada, 0.5f, 1f);
         faseLuz = UnityEngine.Random.Range(0f, 1.6f);
         faseHover = UnityEngine.Random.Range(0f, 6.28f);
         posicaoAnterior = transform.position;
@@ -1500,11 +1514,42 @@ public class RastroMotorOrbit : MonoBehaviour
             timerBuscaSuporte -= dt;
             if (timerBuscaSuporte > 0f) return;
             timerBuscaSuporte = 0.5f;
-            suporteModelo = transform.Find("Modelo_Nave_Lider");
+            suporteModelo = transform.Find("Modelo_Voo_Lider");
+            if (suporteModelo == null)
+                suporteModelo = transform.Find("Modelo_Nave_Lider");
             if (suporteModelo == null) return;
+            // Suporte (re)plugado: guarda a base sem escala de pouso
+            // (posição/rotação/escala de voo) e mede a altura do
+            // modelo para assentar a base no solo quando pousar.
             suportePosicaoBase = suporteModelo.localPosition;
             suporteRotacaoBase = suporteModelo.localRotation;
+            suporteEscalaBase = suporteModelo.localScale;
+            suporteMeiaAltura = MedirMeiaAlturaSuporte();
+            if (!fatorEscalaInicializado)
+            {
+                fatorEscalaInicializado = true;
+                fatorEscalaAtual = voando ? 1f : escalaPousada;
+            }
         }
+
+        // Mesma nave pousado, só menor: o fator de escala desliza
+        // junto com a descida/subida (mesma suavidade do SmoothDamp
+        // da altura), sem pulo, e o assentamento acompanha o fator.
+        float fatorAlvo = voando ? 1f : escalaPousada;
+        fatorEscalaAtual = Mathf.Lerp(fatorEscalaAtual, fatorAlvo,
+            1f - Mathf.Exp(-4.5f * dt));
+        if (Mathf.Abs(fatorEscalaAtual - fatorAlvo) < 0.001f)
+            fatorEscalaAtual = fatorAlvo;
+        suporteModelo.localScale = suporteEscalaBase * fatorEscalaAtual;
+        float progressoPouso = escalaPousada < 0.999f
+            ? Mathf.Clamp01((1f - fatorEscalaAtual) / (1f - escalaPousada))
+            : 0f;
+        // Centro da nave pousada: base a 5 cm do solo. A raiz fica
+        // alturaChaoLider acima do chão, então o suporte desce a
+        // diferença (se a nave for alta, o deslocamento sobe em vez
+        // de afundar no solo).
+        float assentamentoY = progressoPouso *
+            (0.05f + suporteMeiaAltura * escalaPousada - alturaChaoLider);
 
         // Flutuação suave pairando, menor em velocidade (a nave "firme"
         // no voo rápido) e bem menor com "reduzir tremida".
@@ -1528,9 +1573,33 @@ public class RastroMotorOrbit : MonoBehaviour
 
         float escalaY = Mathf.Max(Mathf.Abs(transform.lossyScale.y), 0.01f);
         suporteModelo.localPosition = suportePosicaoBase +
-            Vector3.up * (deslocamentoY / escalaY);
+            Vector3.up * ((deslocamentoY + assentamentoY) / escalaY);
         suporteModelo.localRotation = suporteRotacaoBase *
             Quaternion.Euler(pitch, 0f, roll);
+    }
+
+    // Metade da altura do modelo no mundo (sem a escala de pouso),
+    // para assentar a base da nave no solo. Sem renderizador, usa
+    // um valor típico de nave (1 m de altura).
+    private float MedirMeiaAlturaSuporte()
+    {
+        Bounds limites = new Bounds();
+        bool primeiro = true;
+        foreach (Renderer r in
+                 suporteModelo.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || r is ParticleSystemRenderer) continue;
+            if (primeiro)
+            {
+                limites = r.bounds;
+                primeiro = false;
+            }
+            else
+            {
+                limites.Encapsulate(r.bounds);
+            }
+        }
+        return primeiro ? 0.5f : Mathf.Max(0.05f, limites.size.y * 0.5f);
     }
 }
 

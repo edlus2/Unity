@@ -1,6 +1,6 @@
 # Pasta Naves
 
-Aqui ficam as naves 3D (arquivos `.fbx`): a nave de cada personagem da loja (a sua e a do inimigo), a nave padrão e a navinha de ET do chão.
+Aqui ficam as naves 3D (arquivos `.fbx`): a nave de cada personagem da loja (a sua e a do inimigo), a nave padrão. Pousado continua a mesma nave, só um pouco menor (82%) — não há modelo separado de chão.
 
 ## Nomes certos dos arquivos
 
@@ -17,7 +17,6 @@ Aqui ficam as naves 3D (arquivos `.fbx`): a nave de cada personagem da loja (a s
 | `Nave_8_TitaMecanicoX9.fbx` | 8 Titã Mecânico X-9 | `Voo_8.fbx` |
 | `Nave_9_ImperadorGalactico.fbx` | 9 Imperador Galáctico | `Voo_9.fbx` |
 | `Nave_Padrao.fbx` | nave padrão (reserva) | `NaveLider.fbx` |
-| `Chao_NavinhaET.fbx` | navinha de ET (forma no chão, para todos) | `Chao_ET.fbx` |
 
 Modelo novo já nasce com o nome novo. O jogo procura primeiro o nome novo e depois o antigo, então nada quebra enquanto renomeia.
 

@@ -86,9 +86,9 @@ public static class ModeloOrbit
             0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
-        // Navinha de ET (disco voador pequeno) que TODOS viram no
-        // chão: Chao_ET.fbx. O disco é redondo, então o giro acompanha
-        // a mira sem parecer virado; ajuste aqui se entrar de costas.
+        // DORMENTE: giro da antiga navinha de ET de chão
+        // (Chao_NavinhaET/Chao_ET). Pousado hoje continua a mesma
+        // nave, menor; o disco ET é só a nave de voo do personagem 3.
         public const float ChaoET = 0f;
 
         public static float GiroVoo(int liderId)
@@ -207,18 +207,16 @@ public static class ModeloOrbit
     }
 
     // ------------------------------------------------- modelos do líder
-    // Voando, cada personagem tem o modelo próprio em
-    // Assets/Resources/Modelos3D/: Voo_<id>.fbx, com o id do catálogo
-    // de líderes (0 a 9); sem ele, vale a nave padrão NaveLider.fbx.
-    // No chão, TODOS viram a mesma navinha de ET (disco voador
-    // pequeno): Chao_ET.fbx — decisão do Edlu, porque o carro girava
-    // errado em relação ao tiro; o disco redondo acompanha a mira.
-    // Prioridade no chão: Chao_ET > Chao_<id> (carro do personagem,
-    // mantido só como reserva enquanto o Chao_ET não chega; depois os
-    // carros viram modelos de tropa) > nave pousada como sempre foi
-    // (quem chama recebe null aqui e mantém o visual de voo no chão).
-    // Vale para o jogador e para o comandante inimigo (id -1), que no
-    // chão também vira a navinha de ET, tingida de vermelho.
+    // Cada personagem tem o modelo próprio em
+    // Assets/Resources/Modelos3D/: Nave_<id>_<Nome>.fbx (antigo
+    // Voo_<id>), com o id do catálogo de líderes (0 a 9); sem ele,
+    // vale a nave padrão Nave_Padrao.fbx. É a MESMA nave voando e
+    // pousado — no chão ela só fica um pouco menor e assentada
+    // (escalaNavePousada no LiderController/InimigoIA, aplicado pelo
+    // RastroMotorOrbit). Não há mais troca para navinha de ET nem
+    // carro no pouso; o disco ET é só a nave de voo do personagem 3
+    // (Comandante Grey). CaminhoModeloChaoLider abaixo ficou
+    // dormente, guardado caso a troca um dia volte.
     // Modelo de voo próprio do personagem (nome novo; o antigo Voo_<id>
     // continua achado pelo alias do carregador), ou null.
     public static string CaminhoModeloVooProprioLider(int liderId)
@@ -236,6 +234,8 @@ public static class ModeloOrbit
             ? "Modelos3D/" + NomeNavePadrao : null;
     }
 
+    // DORMENTE (ninguém chama): antiga prioridade do modelo de chão
+    // separado. Mantido para o caso de a troca voltar um dia.
     public static string CaminhoModeloChaoLider(int liderId)
     {
         // Navinha de ET para todos (jogador e inimigo).
@@ -257,8 +257,8 @@ public static class ModeloOrbit
 
     // ------------------------------------------------- organização nova
     // Os FBX ficam organizados em subpastas dentro de Modelos3D/:
-    //   Naves/      Nave_Padrao, Nave_0..9_<Nome>, Chao_NavinhaET
-    //               (nomes antigos NaveLider/Voo_*/Chao_ET valem)
+    //   Naves/      Nave_Padrao, Nave_0..9_<Nome>
+    //               (nomes antigos NaveLider/Voo_* valem)
     //   Soldados/   Tropa_<id>_<Nome> (comprados com energia)
     //   Bases/      Base_Central, Base_Casinha
     //   Decoracoes/ Decoracao_*

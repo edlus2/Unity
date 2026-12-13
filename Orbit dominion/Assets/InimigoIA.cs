@@ -17,8 +17,11 @@ public class InimigoIA : MonoBehaviour
     [Tooltip("Se ficar vazio, usa o mesmo modelo do jogador " +
              "(Assets/Resources/Modelos3D/NaveLider.fbx), tingido de vermelho.")]
     public GameObject modeloNaveInimigo;
-    private GameObject visualModeloNave;   // voando (NaveLider vermelha)
-    private GameObject visualModeloChao;   // pousado (navinha ET vermelha)
+    [Tooltip("Tamanho da nave pousada em relação ao voo (0,82 = 82%), " +
+             "igual ao jogador: mesma nave, só menor no chão.")]
+    [Range(0.5f, 1f)]
+    public float escalaNavePousada = 0.82f;
+    private GameObject visualModeloNave;   // nave do inimigo (voo e chão)
 
     [Header("Renascimento")]
     public float tempoRenascimento = 5f;
@@ -37,18 +40,14 @@ public class InimigoIA : MonoBehaviour
     void Start()
     {
         vidaAtual = vidaMaxima;
-        // O comandante inimigo não tem personagem do catálogo: voando
-        // usa o padrão dele (NaveLider tingida de vermelho); pousado,
-        // vira a mesma navinha de ET do jogador (Chao_ET), também
-        // vermelha nas peças FactionColor. Sem o Chao_ET na pasta,
-        // continua a nave pousada, como antes. Só visual; a IA não
-        // muda em nada.
+        // O comandante inimigo não tem personagem do catálogo: usa o
+        // padrão dele (NaveLider tingida de vermelho) voando e
+        // pousado — no chão é a mesma nave, só um pouco menor e
+        // assentada, igual ao jogador. Só visual; a IA não muda.
         Color vermelhoFaccao = new Color(0.95f, 0.22f, 0.18f);
         visualModeloNave = LiderController.PlugarModeloVoo(
             transform, -1, modeloNaveInimigo, vermelhoFaccao, true);
-        visualModeloChao = LiderController.PlugarModeloChao(
-            transform, -1, vermelhoFaccao, true, alturaChao);
-        if (visualModeloNave != null || visualModeloChao != null)
+        if (visualModeloNave != null)
         {
             MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
             if (mrRaiz != null) mrRaiz.enabled = false;
@@ -56,7 +55,8 @@ public class InimigoIA : MonoBehaviour
         AtualizarVisibilidadeVisual();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
         EfeitosOrbit.GarantirRastroMotor(gameObject,
-            () => estaVoando, () => estaMorto, new Color(1f, 0.42f, 0.20f));
+            () => estaVoando, () => estaMorto, new Color(1f, 0.42f, 0.20f),
+            alturaChao, escalaNavePousada);
         EfeitosOrbit.GarantirFumacaDano(gameObject,
             () => vidaMaxima > 0f && !estaMorto ? vidaAtual / vidaMaxima : 1f,
             new Vector3(0f, 0.55f, -0.4f), 0.9f);
@@ -88,22 +88,18 @@ public class InimigoIA : MonoBehaviour
             transform.rotation, rotacaoAlvo, Time.deltaTime * velocidadeGiro);
     }
 
-    // Troca voo/chão do inimigo, igual à do jogador: voando mostra a
-    // nave; pousado mostra a navinha de ET se ela existir, senão a
-    // própria nave pousada. Morto, some tudo. Só visual.
+    // Mesma nave do inimigo voando e pousado (pousado ela só encolhe
+    // suave e assenta no solo, via RastroMotorOrbit). Morto, some
+    // tudo. Só visual.
     private void AtualizarVisibilidadeVisual()
     {
-        bool mostrarVoo = visualModeloNave != null && !estaMorto &&
-            (estaVoando || visualModeloChao == null);
-        bool mostrarChao = visualModeloChao != null && !estaMorto && !estaVoando;
+        bool mostrarVoo = visualModeloNave != null && !estaMorto;
 
         if (visualModeloNave != null && visualModeloNave.activeSelf != mostrarVoo)
             visualModeloNave.SetActive(mostrarVoo);
-        if (visualModeloChao != null && visualModeloChao.activeSelf != mostrarChao)
-            visualModeloChao.SetActive(mostrarChao);
 
         MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
-        if (mrRaiz != null && (visualModeloNave != null || visualModeloChao != null))
+        if (mrRaiz != null && visualModeloNave != null)
             mrRaiz.enabled = false;
     }
 
@@ -113,8 +109,8 @@ public class InimigoIA : MonoBehaviour
             r.enabled = visivel;
         if (visivel)
         {
-            // Reaplica a troca voo/chão (não mostra os dois juntos) e
-            // mantém a malha primitiva da raiz escondida.
+            // Reaplica a visibilidade da nave e mantém a malha
+            // primitiva da raiz escondida.
             AtualizarVisibilidadeVisual();
         }
     }

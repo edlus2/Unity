@@ -7,9 +7,9 @@ Os modelos 3D ficam organizados assim dentro de
 
 ```
 Modelos3D/
-  Naves/       Nave_Padrao.fbx, Nave_0_VanguardaEstelar.fbx ...,
-               Chao_NavinhaET.fbx (naves da loja, a sua e a do
-               inimigo; nomes antigos NaveLider/Voo_*/Chao_ET valem)
+  Naves/       Nave_Padrao.fbx, Nave_0_VanguardaEstelar.fbx ...
+               (naves da loja, a sua e a do inimigo; nomes antigos
+               NaveLider/Voo_* valem)
   Soldados/    Tropa_0_SoldadoRecruta.fbx, Tropa_2_TanqueBlindado.fbx
                ... (os 11 tipos comprados com energia na partida)
   Bases/       Base_Central.fbx, Base_Casinha.fbx
@@ -31,7 +31,7 @@ do Project, para o .meta ir junto) ou pelo GitHub Desktop.
 ### O que mover (arquivo -> pasta)
 
 - Para `Naves/`: `NaveLider.fbx`, `Voo_0.fbx` (e os
-  próximos `Voo_1..9.fbx` e o `Chao_ET.fbx` já nascem lá).
+  próximos `Voo_1..9.fbx` já nascem lá).
 - Para `Soldados/`: os 10 `Tropa_*.fbx` e o `Chao_0.fbx`
   (Rover Blindado).
 - Para `Bases/`: `Base_Central.fbx`, `Base_Casinha.fbx`.
@@ -94,7 +94,7 @@ nasce com o nome novo.
 | `Voo_8.fbx` | `Nave_8_TitaMecanicoX9.fbx` | Titã Mecânico X-9 |
 | `Voo_9.fbx` | `Nave_9_ImperadorGalactico.fbx` | Imperador Galáctico |
 | `NaveLider.fbx` | `Nave_Padrao.fbx` | nave padrão / inimigo |
-| `Chao_ET.fbx` | `Chao_NavinhaET.fbx` | navinha de ET (chão, todos) |
+| `Chao_ET.fbx` | `Nave_3_ComandanteGrey.fbx` | disco ET = nave de voo do personagem 3 |
 
 Os carros `Chao_1..9.fbx` (reserva, se forem gerados) ficam com o
 nome atual por enquanto: quando virarem tropas, ganham nome próprio
@@ -429,7 +429,7 @@ Entram nos cards da loja e da bolsa (e também nas miniaturas da
 esquadra e nas prévias). Sem o arquivo, vale o ícone do Inspector e,
 sem ele, o quadrado colorido de sempre. Skins não mudaram.
 
-### Nave girando na bolsa + voo por personagem, chão navinha de ET
+### Nave girando na bolsa + voo por personagem, pousado menor
 
 A vitrine da bolsa (e das prévias de modo) mostra a **nave do jogo
 girando**: o modelo de voo do personagem equipado, ou a `NaveLider`
@@ -452,31 +452,28 @@ A vitrine continua sendo só o modelo de voo.
 | 8 | Titã Mecânico X-9 | `Voo_8.fbx` |
 | 9 | Imperador Galáctico | `Voo_9.fbx` |
 
-**No chão, todos viram a mesma navinha de ET** (disco voador
-pequeno), não mais carro — o carro girava errado em relação ao
-tiro, e o disco redondo acompanha a mira naturalmente. Vale para
-todos os personagens do jogador **e para o comandante inimigo**
-(nele, as peças `FactionColor` ficam vermelhas). Arquivo exato:
+**Pousado continua a mesma nave do personagem, só um pouco menor**
+(82% do tamanho de voo, parâmetro `escalaNavePousada` no
+`LiderController` e no `InimigoIA`), encolhendo suave junto com a
+descida e assentando a base no solo; decolando, volta ao tamanho
+normal. Voando, todas têm a mesma largura/tamanho (≈2,6 m). Não há
+mais troca para navinha de ET nem carro no pouso — o disco ET é só
+a nave de voo do personagem 3 (Comandante Grey,
+`Nave_3_ComandanteGrey.fbx`). Vale para o jogador **e para o
+comandante inimigo** (mesma nave dele, menor pousado, tingida de
+vermelho).
 
-```
-Assets/Resources/Modelos3D/Chao_ET.fbx
-```
-
-Prioridades: voando, `Voo_<id>.fbx` se existir, senão o campo do
-Inspector, senão `NaveLider.fbx`. Pousado, `Chao_ET.fbx` se existir;
-senão o carro `Chao_<id>.fbx` do personagem (reserva, só enquanto o
-`Chao_ET` não chega); senão continua a nave pousada como sempre foi.
-A troca acontece ao decolar/pousar, só visual, com a frente alinhada
-à mira nos dois estados. O alinhamento é o sistema único do
-`ModeloOrbit` (suporte alinhado ao mundo, tamanho automático
-≈2,6 m voando e ≈2,8 m no chão, base assentada no solo). Se algum
-entrar virado, o ajuste é um número nas tabelas `VooPorLider`/
-`ChaoPorLider` ou na constante `ChaoET` do `AjusteGiro` em
-`Assets/ModeloOrbit.cs`. A textura de cor solta segue a regra de
-sempre: `Modelos3D/Texturas/Voo_0_Color.jpg`,
-`Chao_ET_Color.jpg` etc. O comandante inimigo não tem personagem do
-catálogo: voando continua com o padrão dele (`NaveLider` tingida de
-vermelho) e pousado vira a navinha de ET vermelha.
+Prioridade do modelo: `Nave_<id>_<Nome>.fbx` (antigo `Voo_<id>`) se
+existir, senão o campo do Inspector, senão `Nave_Padrao.fbx`
+(antiga `NaveLider`). Só visual, com a frente alinhada à mira nos
+dois estados. O alinhamento é o sistema único do `ModeloOrbit`
+(suporte alinhado ao mundo, tamanho automático ≈2,6 m voando). Se
+algum entrar virado, o ajuste é um número na tabela `VooPorLider`
+do `AjusteGiro` em `Assets/ModeloOrbit.cs`. A textura de cor solta
+segue a regra de sempre: `Modelos3D/Texturas/Voo_0_Color.jpg` etc.
+O caminho antigo da troca de modelo no chão ficou dormente no
+código (`PlugarModeloChao`/`CaminhoModeloChaoLider`), caso um dia
+volte.
 
 #### Carros viram tropas
 
