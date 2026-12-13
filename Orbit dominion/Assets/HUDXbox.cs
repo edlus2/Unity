@@ -1624,6 +1624,34 @@ public class HUDXbox : MonoBehaviour
 
     // Raio + custo de energia centrados na área (ícone à esquerda do
     // número), no estilo dos cards da esquadra.
+    // Estilo de texto dos cards/poderes da batalha: sem padding da skin
+    // e sem corte (clipping Overflow), senão o topo da letra some nas
+    // caixinhas baixas (foto do teste: "PODER 1" e "5. Colosso"
+    // cortados). Respeita a opção de texto maior; quem chama encolhe a
+    // fonte com EncolherFonteParaCaber para caber na largura.
+    private GUIStyle EstiloTextoBatalha(int tamanhoBase, Color cor,
+        bool negrito = true)
+    {
+        GUIStyle estilo = new GUIStyle(estiloHeaderTexto);
+        estilo.fontSize = Mathf.RoundToInt(tamanhoBase * OpcoesOrbit.FatorTexto);
+        estilo.fontStyle = negrito ? FontStyle.Bold : FontStyle.Normal;
+        estilo.alignment = TextAnchor.MiddleLeft;
+        estilo.normal.textColor = cor;
+        estilo.padding = new RectOffset(0, 0, 0, 0);
+        estilo.margin = new RectOffset(0, 0, 0, 0);
+        estilo.clipping = TextClipping.Overflow;
+        estilo.wordWrap = false;
+        return estilo;
+    }
+
+    private static void EncolherFonteParaCaber(GUIStyle estilo, string texto,
+        float larguraMax, int tamanhoMinimo)
+    {
+        while (estilo.fontSize > tamanhoMinimo &&
+               estilo.CalcSize(new GUIContent(texto)).x > larguraMax)
+            estilo.fontSize--;
+    }
+
     private void DesenharCustoEnergia(Rect area, int custo, int tamanhoFonte)
     {
         Color corAnt = GUI.color;
@@ -1640,10 +1668,8 @@ public class HUDXbox : MonoBehaviour
                 texRaioEnergia, ScaleMode.StretchToFill, true);
         }
 
-        GUIStyle estiloCusto = new GUIStyle(estiloHeaderTexto);
-        estiloCusto.fontSize = tamanhoFonte;
-        estiloCusto.alignment = TextAnchor.MiddleLeft;
-        estiloCusto.normal.textColor = new Color(1f, 0.85f, 0.25f);
+        GUIStyle estiloCusto = EstiloTextoBatalha(tamanhoFonte,
+            new Color(1f, 0.85f, 0.25f));
         GUI.Label(new Rect(inicioX + iconeW + 4f, area.y, textoW, area.height),
             custo.ToString(CultureInfo.InvariantCulture), estiloCusto);
         GUI.color = corAnt;
@@ -4843,10 +4869,9 @@ public class HUDXbox : MonoBehaviour
             }
             else
             {
-                GUIStyle stSiglaBatalha = new GUIStyle(estiloHeaderTexto);
-                stSiglaBatalha.fontSize = 15;
-                stSiglaBatalha.normal.textColor =
-                    new Color(0.75f, 0.96f, 1f);
+                GUIStyle stSiglaBatalha = EstiloTextoBatalha(15,
+                    new Color(0.75f, 0.96f, 1f));
+                stSiglaBatalha.alignment = TextAnchor.MiddleCenter;
                 string siglaBatalha = string.IsNullOrEmpty(tSlot.nomeCurto)
                     ? "?" : tSlot.nomeCurto.Substring(0,
                         Mathf.Min(2, tSlot.nomeCurto.Length)).ToUpper();
@@ -4856,38 +4881,33 @@ public class HUDXbox : MonoBehaviour
             float textoX = areaCard.x + 50f;
             float textoW = areaCard.width - 54f;
 
-            GUIStyle stNomeBatalha = new GUIStyle(estiloHeaderTexto);
-            stNomeBatalha.fontSize = 12;
-            stNomeBatalha.alignment = TextAnchor.MiddleLeft;
-            stNomeBatalha.normal.textColor = selecionada
-                ? Color.yellow : Color.white;
-            while (stNomeBatalha.fontSize > 9 &&
-                   stNomeBatalha.CalcSize(new GUIContent(
-                       (i + 1) + "." + tSlot.nomeCurto)).x > textoW)
-                stNomeBatalha.fontSize--;
-            GUI.Label(new Rect(textoX, areaCard.y + 10f, textoW, 18f),
-                (selecionada ? "► " : "") + (i + 1) + "." + tSlot.nomeCurto,
-                stNomeBatalha);
+            // Nome inteiro (com o marcador de seleção na conta da
+            // largura): encolhe a fonte até caber, sem cortar o topo.
+            string nomeCardBatalha = (selecionada ? "► " : "") +
+                (i + 1) + "." + tSlot.nomeCurto;
+            GUIStyle stNomeBatalha = EstiloTextoBatalha(12,
+                selecionada ? Color.yellow : Color.white);
+            EncolherFonteParaCaber(stNomeBatalha, nomeCardBatalha, textoW, 8);
+            GUI.Label(new Rect(textoX, areaCard.y + 7f, textoW, 20f),
+                nomeCardBatalha, stNomeBatalha);
 
             DesenharCustoEnergia(
-                new Rect(textoX - 6f, areaCard.y + 29f, textoW + 6f, 17f),
+                new Rect(textoX - 6f, areaCard.y + 28f, textoW + 6f, 17f),
                 tSlot.custoEnergiaPartida, 12);
 
-            GUIStyle stTempoBatalha = new GUIStyle(estiloHeaderTexto);
-            stTempoBatalha.fontSize = 11;
-            stTempoBatalha.fontStyle = FontStyle.Normal;
-            stTempoBatalha.alignment = TextAnchor.MiddleLeft;
-            stTempoBatalha.normal.textColor = new Color(0.70f, 0.90f, 1f);
-            GUI.Label(new Rect(textoX, areaCard.y + 47f, textoW, 16f),
-                "Tempo: " + tSlot.tempoConstrucao.ToString("0.0",
-                    CultureInfo.InvariantCulture) + "s", stTempoBatalha);
+            string tempoCardBatalha = "Tempo: " +
+                tSlot.tempoConstrucao.ToString("0.0",
+                    CultureInfo.InvariantCulture) + "s";
+            GUIStyle stTempoBatalha = EstiloTextoBatalha(11,
+                new Color(0.70f, 0.90f, 1f), false);
+            EncolherFonteParaCaber(stTempoBatalha, tempoCardBatalha, textoW, 8);
+            GUI.Label(new Rect(textoX, areaCard.y + 45f, textoW, 17f),
+                tempoCardBatalha, stTempoBatalha);
 
-            GUIStyle stTeclaBatalha = new GUIStyle(estiloHeaderTexto);
-            stTeclaBatalha.fontSize = 10;
-            stTeclaBatalha.fontStyle = FontStyle.Normal;
-            stTeclaBatalha.normal.textColor = new Color(0.65f, 0.88f, 1f);
-            GUI.Label(new Rect(areaCard.x + 4f, areaCard.y + 63f,
-                areaCard.width - 8f, 16f),
+            GUIStyle stTeclaBatalha = EstiloTextoBatalha(10,
+                new Color(0.65f, 0.88f, 1f), false);
+            GUI.Label(new Rect(areaCard.x + 4f, areaCard.y + 62f,
+                areaCard.width - 8f, 17f),
                 "[Tecla " + (i + 4) + "]", stTeclaBatalha);
 
             if (selecionada)
@@ -4973,8 +4993,15 @@ public class HUDXbox : MonoBehaviour
         Texture2D imagem = ObterImagemPoder(liderId, numeroPoder);
         if (imagem == null)
         {
-            GUI.Box(caixa, titulo + "\n" + nomePoder + "\n(" + cooldown + ")",
+            GUIStyle stCaixaPoder = new GUIStyle(
                 pronto ? estiloPoderPronto : estiloPoderRecarga);
+            stCaixaPoder.padding = new RectOffset(4, 4, 4, 4);
+            stCaixaPoder.clipping = TextClipping.Overflow;
+            stCaixaPoder.wordWrap = false;
+            EncolherFonteParaCaber(stCaixaPoder, titulo, caixa.width - 8f, 9);
+            EncolherFonteParaCaber(stCaixaPoder, nomePoder, caixa.width - 8f, 9);
+            GUI.Box(caixa, titulo + "\n" + nomePoder + "\n(" + cooldown + ")",
+                stCaixaPoder);
             return;
         }
 
@@ -4994,30 +5021,22 @@ public class HUDXbox : MonoBehaviour
         float textoX = caixa.x + 58f;
         float textoW = caixa.width - 62f;
 
-        GUIStyle stTituloPoder = new GUIStyle(estiloHeaderTexto);
-        stTituloPoder.fontSize = 11;
-        stTituloPoder.alignment = TextAnchor.MiddleLeft;
-        stTituloPoder.normal.textColor = new Color(0.70f, 0.90f, 1f);
-        GUI.Label(new Rect(textoX, caixa.y + 8f, textoW, 16f),
+        GUIStyle stTituloPoder = EstiloTextoBatalha(11,
+            new Color(0.70f, 0.90f, 1f));
+        EncolherFonteParaCaber(stTituloPoder, titulo, textoW, 8);
+        GUI.Label(new Rect(textoX, caixa.y + 5f, textoW, 19f),
             titulo, stTituloPoder);
 
-        GUIStyle stNomePoder = new GUIStyle(estiloHeaderTexto);
-        stNomePoder.fontSize = 13;
-        stNomePoder.alignment = TextAnchor.MiddleLeft;
-        stNomePoder.normal.textColor = pronto
-            ? Color.green : new Color(0.75f, 0.80f, 0.85f);
-        while (stNomePoder.fontSize > 9 &&
-               stNomePoder.CalcSize(new GUIContent(nomePoder)).x > textoW)
-            stNomePoder.fontSize--;
-        GUI.Label(new Rect(textoX, caixa.y + 25f, textoW, 20f),
+        GUIStyle stNomePoder = EstiloTextoBatalha(13,
+            pronto ? Color.green : new Color(0.75f, 0.80f, 0.85f));
+        EncolherFonteParaCaber(stNomePoder, nomePoder, textoW, 8);
+        GUI.Label(new Rect(textoX, caixa.y + 24f, textoW, 21f),
             nomePoder, stNomePoder);
 
-        GUIStyle stCdPoder = new GUIStyle(estiloHeaderTexto);
-        stCdPoder.fontSize = 12;
-        stCdPoder.alignment = TextAnchor.MiddleLeft;
-        stCdPoder.normal.textColor = pronto
-            ? Color.green : new Color(0.85f, 0.70f, 0.35f);
-        GUI.Label(new Rect(textoX, caixa.y + 46f, textoW, 18f),
+        GUIStyle stCdPoder = EstiloTextoBatalha(12,
+            pronto ? Color.green : new Color(0.85f, 0.70f, 0.35f));
+        EncolherFonteParaCaber(stCdPoder, "(" + cooldown + ")", textoW, 8);
+        GUI.Label(new Rect(textoX, caixa.y + 45f, textoW, 19f),
             "(" + cooldown + ")", stCdPoder);
 
         GUI.color = corAnt;

@@ -930,6 +930,60 @@ public class GameManager : MonoBehaviour
             b.transform.position = new Vector3(b.transform.position.x, alturaChao + 0.5f, b.transform.position.z);
         }
 
+        // 6b. Fachada de cada base apontando para onde importa, pelas
+        // posições reais desta partida: central de frente para a
+        // central oposta (no Onda, para o portal mais perto), posto
+        // de frente para o centro do mapa (o do centro, para a base
+        // do jogador). Só visual; trocar de dono não muda a frente.
+        BaseController centralJog = null;
+        BaseController centralIni = null;
+        foreach (BaseController b in todasAsBases)
+        {
+            if (b == null || !b.ehBaseCentral) continue;
+            if (b.dono == BaseController.Dono.Jogador) centralJog = b;
+            else if (b.dono == BaseController.Dono.Inimigo) centralIni = b;
+        }
+        foreach (BaseController b in todasAsBases)
+        {
+            if (b == null) continue;
+            Vector3 alvoFrente;
+            if (b.ehBaseCentral)
+            {
+                BaseController oposta = (b == centralJog) ? centralIni : centralJog;
+                if (oposta != null)
+                {
+                    alvoFrente = oposta.transform.position;
+                }
+                else
+                {
+                    // Sem central oposta (Onda): olha para a outra base
+                    // mais perto (portal de invasão).
+                    alvoFrente = b.transform.position + Vector3.right;
+                    float menorDist = float.MaxValue;
+                    foreach (BaseController outra in todasAsBases)
+                    {
+                        if (outra == null || outra == b) continue;
+                        float dist = Vector3.Distance(
+                            b.transform.position, outra.transform.position);
+                        if (dist < menorDist)
+                        {
+                            menorDist = dist;
+                            alvoFrente = outra.transform.position;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                alvoFrente = Vector3.zero;
+                Vector3 posPlana = b.transform.position;
+                posPlana.y = 0f;
+                if (posPlana.sqrMagnitude < 1f && centralJog != null)
+                    alvoFrente = centralJog.transform.position;
+            }
+            b.OrientarFrentePara(alvoFrente);
+        }
+
         // 7. Barreiras de limite, na altura do relevo de cada lado
         CriarParedeLimite("Limite_Norte", new Vector3(0f, AlturaSoloAtual(new Vector3(0f, 0f, metadeZ)) + 2f, metadeZ + 1f), new Vector3(tamanhoMundoMapa.x + 4f, 4f, 2f), cfg.materialParedesLimite);
         CriarParedeLimite("Limite_Sul", new Vector3(0f, AlturaSoloAtual(new Vector3(0f, 0f, -metadeZ)) + 2f, -metadeZ - 1f), new Vector3(tamanhoMundoMapa.x + 4f, 4f, 2f), cfg.materialParedesLimite);

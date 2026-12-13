@@ -47,6 +47,15 @@ public class BaseController : MonoBehaviour
     private GameObject visualCasinha;       // FBX plugado ou casinha por código
     private bool visualCasinhaEhModelo = false;
     private Vector3 escalaVisualCasinhaBase = Vector3.one;
+    // Rumo (graus Y no mundo) para onde a fachada da base aponta.
+    // Calculado das posições reais a cada partida (OrientarFrentePara):
+    // base central de frente para a central oposta, posto de frente
+    // para o centro do mapa. Trocar de dono não muda a frente.
+    private float giroFrenteGraus = 0f;
+    // Escala de mundo do visual ao ser montado (antes do fator de
+    // nível). Guardada porque no clone do Onda a raiz muda de rotação
+    // e medir a escala pela cópia daria tamanho errado ao reorientar.
+    private float escalaMundoVisual = 0f;
 
     [Header("Prefabs de Unidades e Defensores")]
     public GameObject prefabTropa;
@@ -650,6 +659,8 @@ public class BaseController : MonoBehaviour
             visualCasinha = visualExistente.gameObject;
             visualCasinhaEhModelo = nomeVisual.StartsWith("Modelo_");
             escalaVisualCasinhaBase = visualExistente.localScale;
+            if (escalaMundoVisual <= 0f)
+                escalaMundoVisual = Mathf.Abs(visualExistente.lossyScale.y);
             colorChangerBunker = GetComponentInChildren<FactionColorChanger>(true);
             visualBunkerInstanciado = true;
             CriarAnelFaccaoChao();
@@ -729,6 +740,10 @@ public class BaseController : MonoBehaviour
             CriarAnelFaccaoChao();
             GarantirAdornosBase(false);
         }
+
+        if (visualCasinha != null && escalaMundoVisual <= 0f)
+            escalaMundoVisual = Mathf.Abs(
+                visualCasinha.transform.lossyScale.y);
 
         visualBunkerInstanciado = true;
     }
@@ -927,13 +942,100 @@ public class BaseController : MonoBehaviour
     }
 
     // Grupo de adornos alinhado ao mundo (mesma compensação do anel e da
-    // casinha): em pé, pés no chão, sem herdar o giro/escala da raiz.
+    // casinha): em pé, pés no chão, sem herdar o giro/escala da raiz, e
+    // girado junto com a fachada (mastro/luzes acompanham a frente).
     private void AlinharAdornosAoMundo(Transform adornos)
     {
-        adornos.rotation = Quaternion.identity;
+        Quaternion rotFrente = Quaternion.Euler(0f, giroFrenteGraus, 0f);
+        adornos.rotation = rotFrente;
         adornos.position = transform.position + Vector3.down * 0.5f;
         adornos.localScale = ModeloOrbit.EscalaLocalParaMundo(
-            transform, Quaternion.identity, 1f);
+            transform, rotFrente, 1f);
+    }
+
+    // Aponta a fachada da base para um ponto do mundo (a fachada dos
+    // modelos foi alinhada para +Z na revisão dos FBX). O GameManager
+    // chama depois de posicionar as bases de cada partida: central
+    // olha para a central oposta e posto olha para o centro do mapa.
+    // Orientação absoluta (não acumula giro entre partidas nem no
+    // clone do modo Onda) e só visual: anel no chão e barra de vida
+    // não giram, e trocar de dono não muda a frente.
+    public void OrientarFrentePara(Vector3 alvoMundo)
+    {
+        Vector3 direcao = alvoMundo - transform.position;
+        direcao.y = 0f;
+        if (direcao.sqrMagnitude < 0.01f) return;
+        giroFrenteGraus = Mathf.Atan2(direcao.x, direcao.z) * Mathf.Rad2Deg;
+
+        GarantirVisualBunker3D();
+
+        if (visualCasinha != null)
+        {
+            Transform visual = visualCasinha.transform;
+            // Ajuste próprio de cada visual: FBX usa a tabela de giro,
+            // bunker do Inspector mantém a inclinação que o deixa em pé
+            // e a casinha por código já tem a porta para +Z.
+            Quaternion rotVisual;
+            if (visualCasinha.name == "Visual_BunkerBase3")
+                rotVisual = Quaternion.Euler(0f, giroFrenteGraus, 0f) *
+                            Quaternion.Euler(rotacaoVisualBunker);
+            else if (visualCasinhaEhModelo)
+                rotVisual = Quaternion.Euler(0f, giroFrenteGraus +
+                    (ehBaseCentral ? ModeloOrbit.AjusteGiro.BaseCentral
+                                   : ModeloOrbit.AjusteGiro.Casinha), 0f);
+            else
+                rotVisual = Quaternion.Euler(0f, giroFrenteGraus, 0f);
+
+            float fatorNivel = 1f +
+                (Mathf.Clamp(nivelBase, 1, 3) - 1) * 0.10f;
+            float escalaMundo = escalaMundoVisual > 0f
+                ? escalaMundoVisual * fatorNivel
+                : Mathf.Max(Mathf.Abs(visual.lossyScale.y), 0.0001f);
+            visual.rotation = rotVisual;
+            visual.localScale = ModeloOrbit.EscalaLocalParaMundo(
+                transform, rotVisual, escalaMundo);
+            // A evolução multiplica esta escala-base: guarda já
+            // compensada para o novo giro, sem o fator de nível.
+            escalaVisualCasinhaBase = visual.localScale / fatorNivel;
+
+            if (visualCasinhaEhModelo)
+            {
+                // Reassenta o modelo girado: centro sobre a base e pés
+                // no chão (o suporte nem sempre fica no centro da malha).
+                bool mediu = false;
+                Bounds limites = new Bounds();
+                foreach (Renderer r in
+                    visualCasinha.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r == null || r is ParticleSystemRenderer) continue;
+                    if (!mediu) { limites = r.bounds; mediu = true; }
+                    else limites.Encapsulate(r.bounds);
+                }
+                if (mediu)
+                {
+                    Vector3 ancora = new Vector3(limites.center.x,
+                        limites.min.y, limites.center.z);
+                    Vector3 alvo = transform.position + Vector3.down * 0.5f;
+                    visual.position += alvo - ancora;
+                }
+            }
+            else
+            {
+                visual.position = transform.position + Vector3.down * 0.5f;
+            }
+        }
+        else if (colorChangerBunker != null)
+        {
+            // Bunker antigo montado na cena (sem FBX): gira em volta do
+            // eixo da base até a frente pedida.
+            float delta = Mathf.DeltaAngle(
+                colorChangerBunker.transform.eulerAngles.y, giroFrenteGraus);
+            colorChangerBunker.transform.RotateAround(
+                transform.position, Vector3.up, delta);
+        }
+
+        Transform adornos = transform.Find("Adornos_Base");
+        if (adornos != null) AlinharAdornosAoMundo(adornos);
     }
 
     // Cor do dono nos adornos (bandeira, luz de topo, luzes de pouso e a
