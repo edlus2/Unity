@@ -212,7 +212,8 @@ public class GuardaNeutro : MonoBehaviour
         esfera.transform.position = origem;
         esfera.transform.localScale = Vector3.one * 0.3f;
 
-        SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.12f);
+        // Mesmo timbre por tipo das tropas (guarda é Soldado/Atirador).
+        SonsOrbit.TocarTiroTropa(tipoVisual, 0.30f);
         Projetil p = esfera.AddComponent<Projetil>();
         p.Lancar(dirTiro, dano, BaseController.Dono.Neutro, new Color(1f, 0.8f, 0.1f));
         p.tiroAereo = false;

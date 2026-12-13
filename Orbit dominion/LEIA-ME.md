@@ -195,6 +195,25 @@ fundo em loop. Volumes na tela de Opções.
   alerta de base sob ataque com distância, vida da base e anel sobre ela
   quando está na tela.
 
+## Lote nave/menu/som/fim (13/12/2026)
+
+Só visual, efeitos, som e polimento — modos, menu, regras e economia
+intactos.
+
+- **Nave**: inclina nas curvas, balança ao pousar e decolar, luzes de
+  ponta de asa piscando (vermelha/verde) e rastro do motor que cresce
+  com a velocidade. Vale para você e para o inimigo.
+- **Menu e lobby**: fundo animado combinando com os mapas (a sua arte
+  continua, com um véu leve por cima), botões com brilho no mouse e no
+  foco do controle, vitrine 3D girando suave.
+- **Som**: tiro com timbre próprio por tipo de tropa, explosão com
+  grave, sirene de alerta de base mais clara e música que ganha
+  bateria/baixo enquanto sua base está sob ataque (volta ao normal
+  sozinha). Volume e mudo das opções valem para tudo.
+- **Fim de partida**: câmera lenta breve no golpe final, confete na
+  vitória e tela de fim mais bonita com as mesmas estatísticas e
+  botões. Na derrota, sem confete e tom sóbrio.
+
 ## Limpeza pendente (só você, pelo GitHub Desktop)
 
 O envio de texto não apaga arquivos do repositório. Quando puder, apague:

@@ -62,20 +62,45 @@ public static class OpcoesOrbit
 
 // Sons 100% sintetizados por código (nenhum arquivo de áudio).
 // Uso: SonsOrbit.Tocar(SonsOrbit.Som.Tiro); SonsOrbit.IniciarMusica();
+// Tiro de tropa: SonsOrbit.TocarTiroTropa(tipoTropa, volume); (timbre por tipo)
+//
+// Batalha mais rica (item 3):
+// - cada um dos 10 tipos de tropa tem timbre de tiro próprio (tabela abaixo);
+// - explosão com camada grave (sub que desce + harmônico audível em
+//   alto-falante pequeno) e estalo inicial;
+// - alerta de base sob ataque vira sirene de dois tons, bem diferente das
+//   melodias de captura/vitória, com trava de repetição longa (o registro
+//   do ataque é chamado a cada dano recebido);
+// - música ganha camada extra de tensão (baixo ostinato + bateria +
+//   arpejo) enquanto a base do jogador está sob ataque, entrando e saindo
+//   com fade. O estado vem de GameManager.BaseSobAtaqueAtual (público, já
+//   expira sozinho e é limpo a cada partida), então nada vaza entre
+//   partidas/modos e não foi preciso tocar em GameManager/HUDXbox.
+// Todos os clipes são pré-gerados uma única vez (cache) em IniciarMusica:
+// nenhum clipe é gerado por tiro nem no meio da batalha.
 public static class SonsOrbit
 {
     public enum Som
     {
         Clique, Confirmar, Voltar, Tiro, TiroPesado, Explosao, ExplosaoGrande,
-        Alerta, Captura, Contagem, Renascer, Poder, Dano, Compra, Vitoria, Derrota
+        Alerta, Captura, Contagem, Renascer, Poder, Dano, Compra, Vitoria, Derrota,
+        // Acrescentados no fim para não mudar o valor dos sons antigos.
+        AlertaPerda, TiroTorre, TiroTorreCentral
     }
 
     private static GameObject objetoAudio;
     private static AudioSource fonteMusica;
+    private static AudioSource fonteMusicaIntensa;
     private static readonly List<AudioSource> fontesEfeitos = new List<AudioSource>();
     private static readonly Dictionary<Som, AudioClip> clips = new Dictionary<Som, AudioClip>();
     private static readonly Dictionary<Som, float> ultimoToque = new Dictionary<Som, float>();
+    private static readonly AudioClip[] clipsTiroTropa = new AudioClip[10];
+    private static readonly float[] ultimoTiroTropa =
+        { -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f };
     private static AudioClip clipMusica;
+    private static AudioClip clipMusicaIntensa;
+    // 0 = música normal, 1 = camada de ataque totalmente dentro.
+    private static float intensidadeAtaque = 0f;
     private static System.Random rng = new System.Random(12345);
 
     private static void GarantirObjeto()
@@ -88,37 +113,148 @@ public static class SonsOrbit
         fonteMusica = objetoAudio.AddComponent<AudioSource>();
         fonteMusica.loop = true;
         fonteMusica.playOnAwake = false;
+        fonteMusica.pitch = 1f;
         fonteMusica.volume = OpcoesOrbit.volumeMusica * 0.5f;
 
-        for (int i = 0; i < 10; i++)
+        // Camada de tensão da música (base sob ataque). Toca o loop do
+        // mesmo tamanho da música principal, sincronizada por amostra,
+        // e só entra pelo volume (fade) — nunca troca o clip principal.
+        fonteMusicaIntensa = objetoAudio.AddComponent<AudioSource>();
+        fonteMusicaIntensa.loop = true;
+        fonteMusicaIntensa.playOnAwake = false;
+        fonteMusicaIntensa.pitch = 1f;
+        fonteMusicaIntensa.volume = 0f;
+
+        for (int i = 0; i < 12; i++)
         {
             AudioSource fonte = objetoAudio.AddComponent<AudioSource>();
             fonte.playOnAwake = false;
             fontesEfeitos.Add(fonte);
         }
+
+        // Quem observa o ataque e faz o fade da camada (ver abaixo).
+        objetoAudio.AddComponent<SonsOrbitDriver>();
     }
 
     public static void AtualizarVolumes()
     {
+        AplicarVolumesMusica();
+    }
+
+    // Volume das duas camadas sempre a partir da opção do jogador:
+    // volumeMusica = 0 (mudo) cala as duas, inclusive a de ataque.
+    private static void AplicarVolumesMusica()
+    {
         if (fonteMusica != null)
-            fonteMusica.volume = OpcoesOrbit.volumeMusica * 0.5f;
+            fonteMusica.volume = OpcoesOrbit.volumeMusica * 0.5f
+                * (1f + 0.12f * intensidadeAtaque);
+        if (fonteMusicaIntensa != null)
+            fonteMusicaIntensa.volume = OpcoesOrbit.volumeMusica * 0.5f
+                * 0.95f * intensidadeAtaque;
     }
 
     public static void IniciarMusica()
     {
         GarantirObjeto();
         if (clipMusica == null) clipMusica = GerarMusica();
+        if (clipMusicaIntensa == null) clipMusicaIntensa = GerarMusicaIntensa();
+        // Pré-gera os clipes de batalha fora do combate (menu/início da
+        // partida): o primeiro tiro/explosão/alerta não paga a síntese.
+        PreGerarClipsBatalha();
+
+        // Começo limpo a cada menu/partida: se uma partida terminou com a
+        // base sob ataque, a camada de tensão não entra na próxima. Se o
+        // ataque ainda estiver acontecendo, o driver sobe a camada de novo.
+        intensidadeAtaque = 0f;
+        if (fonteMusicaIntensa.isPlaying) fonteMusicaIntensa.Stop();
+
         if (fonteMusica.clip != clipMusica)
             fonteMusica.clip = clipMusica;
-        fonteMusica.volume = OpcoesOrbit.volumeMusica * 0.5f;
+        AplicarVolumesMusica();
         if (!fonteMusica.isPlaying)
             fonteMusica.Play();
+    }
+
+    private static void PreGerarClipsBatalha()
+    {
+        for (int tipo = 0; tipo < clipsTiroTropa.Length; tipo++)
+            ObterClipTiroTropa(tipo);
+        ObterClip(Som.Tiro);
+        ObterClip(Som.TiroPesado);
+        ObterClip(Som.TiroTorre);
+        ObterClip(Som.TiroTorreCentral);
+        ObterClip(Som.Explosao);
+        ObterClip(Som.ExplosaoGrande);
+        ObterClip(Som.Alerta);
+        ObterClip(Som.AlertaPerda);
+    }
+
+    // Chamado todo quadro pelo SonsOrbitDriver (objeto DontDestroyOnLoad).
+    // Lê o estado público que o HUD já usa: BaseSobAtaqueAtual expira 4 s
+    // depois do último dano e é limpo no início de cada partida; somado ao
+    // JogoEstaAtivo, a camada desliga sozinha no fim da partida, no menu e
+    // ao trocar de modo — sem estado vazado entre partidas.
+    public static void AtualizarIntensidadeMusica()
+    {
+        if (fonteMusica == null || fonteMusicaIntensa == null) return;
+
+        bool sobAtaque = false;
+        if (GameManager.Instance != null && GameManager.Instance.JogoEstaAtivo())
+        {
+            BaseController baseEmPerigo = GameManager.Instance.BaseSobAtaqueAtual;
+            // Dono conferido aqui: se a casinha foi tomada no meio do
+            // alerta, ela já não é do jogador e a tensão cai na hora.
+            sobAtaque = baseEmPerigo != null
+                && baseEmPerigo.dono == BaseController.Dono.Jogador
+                && baseEmPerigo.vidaAtual > 0f;
+        }
+
+        // Sobe em ~1,2 s (urgência sem tranco) e desce em ~2,2 s.
+        // Tempo sem escala: o fade continua mesmo com o jogo pausado
+        // (Time.timeScale = 0 no fim da partida/menu).
+        float alvo = sobAtaque ? 1f : 0f;
+        float velocidade = sobAtaque ? 0.85f : 0.45f;
+        intensidadeAtaque = Mathf.MoveTowards(intensidadeAtaque, alvo,
+            velocidade * Time.unscaledDeltaTime);
+
+        if (intensidadeAtaque > 0.001f && !fonteMusicaIntensa.isPlaying)
+        {
+            if (clipMusicaIntensa == null)
+                clipMusicaIntensa = GerarMusicaIntensa();
+            fonteMusicaIntensa.clip = clipMusicaIntensa;
+            // Mesmo ponto do loop da música principal: baixo/bateria da
+            // camada caem na mesma grade de acordes e batidas.
+            fonteMusicaIntensa.timeSamples = fonteMusica.isPlaying
+                ? fonteMusica.timeSamples : 0;
+            fonteMusicaIntensa.Play();
+        }
+
+        AplicarVolumesMusica();
+
+        if (intensidadeAtaque <= 0.001f && !sobAtaque
+            && fonteMusicaIntensa.isPlaying)
+            fonteMusicaIntensa.Stop();
     }
 
     public static void Tocar(Som som, float volume = 1f)
     {
         // Limite de repetição: tiros/explosões em massa não viram chiado.
-        float intervaloMinimo = (som == Som.Tiro || som == Som.TiroPesado) ? 0.07f : 0.12f;
+        // O alerta tem trava longa de propósito: RegistrarBaseSobAtaque é
+        // chamado a cada dano na base, e a sirene deve lembrar do ataque
+        // a cada ~2,4 s, não apitar a cada projétil que acerta.
+        float intervaloMinimo;
+        switch (som)
+        {
+            case Som.Alerta: intervaloMinimo = 2.4f; break;
+            case Som.AlertaPerda: intervaloMinimo = 1.0f; break;
+            case Som.ExplosaoGrande: intervaloMinimo = 0.25f; break;
+            case Som.Explosao: intervaloMinimo = 0.09f; break;
+            case Som.Tiro:
+            case Som.TiroPesado:
+            case Som.TiroTorre:
+            case Som.TiroTorreCentral: intervaloMinimo = 0.07f; break;
+            default: intervaloMinimo = 0.12f; break;
+        }
         float agora = Time.unscaledTime;
         if (ultimoToque.TryGetValue(som, out float anterior) && agora - anterior < intervaloMinimo)
             return;
@@ -128,15 +264,74 @@ public static class SonsOrbit
         AudioClip clip = ObterClip(som);
         if (clip == null) return;
 
-        AudioSource livre = null;
+        // Som importante pode tomar a fonte mais antiga; tiro comum, não
+        // (ver TocarTiroTropa) — assim a sirene nunca é cortada por tiro.
+        AudioSource livre = ObterFonteLivre(true);
+        if (livre == null) return;
+
+        // Variação de pitch só onde ela ajuda (tiro/explosão/dano): sirene,
+        // contagem e melodias ficam sempre na mesma altura, reconhecíveis.
+        switch (som)
+        {
+            case Som.Tiro:
+            case Som.TiroPesado:
+            case Som.TiroTorre:
+            case Som.TiroTorreCentral:
+            case Som.Dano:
+            case Som.Poder:
+                livre.pitch = 0.94f + (float)rng.NextDouble() * 0.12f;
+                break;
+            case Som.Explosao:
+            case Som.ExplosaoGrande:
+                livre.pitch = 0.92f + (float)rng.NextDouble() * 0.13f;
+                break;
+            default:
+                livre.pitch = 1f;
+                break;
+        }
+        livre.PlayOneShot(clip, Mathf.Clamp01(volume) * OpcoesOrbit.volumeEfeitos);
+    }
+
+    // Tiro com o timbre do tipo de tropa do catálogo (0..9; tipoVisual do
+    // guarda neutro também entra aqui). Clipe em cache por tipo: a síntese
+    // acontece uma vez (pré-gerada em IniciarMusica), nunca por tiro.
+    public static void TocarTiroTropa(int tipoTropa, float volume = 0.34f)
+    {
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+
+        // Trava por tipo: um esquadrão inteiro do mesmo tipo não empilha
+        // o mesmo timbre até virar chiado; tipos diferentes soam juntos.
+        float agora = Time.unscaledTime;
+        if (agora - ultimoTiroTropa[tipo] < IntervaloTiroPorTipo[tipo])
+            return;
+        ultimoTiroTropa[tipo] = agora;
+
+        GarantirObjeto();
+        AudioClip clip = ObterClipTiroTropa(tipo);
+        if (clip == null) return;
+
+        // Sem fonte livre, o tiro simplesmente não soa: nunca corta uma
+        // explosão ou a sirene que já estejam tocando.
+        AudioSource livre = ObterFonteLivre(false);
+        if (livre == null) return;
+
+        float variacao = VariacaoPitchPorTipo[tipo];
+        livre.pitch = 1f - variacao
+            + (float)rng.NextDouble() * variacao * 2f;
+        float ganho = Mathf.Clamp01(volume * GanhoTiroPorTipo[tipo])
+            * OpcoesOrbit.volumeEfeitos;
+        livre.PlayOneShot(clip, ganho);
+    }
+
+    private static AudioSource ObterFonteLivre(bool podeRoubar)
+    {
         foreach (AudioSource fonte in fontesEfeitos)
         {
-            if (fonte != null && !fonte.isPlaying) { livre = fonte; break; }
+            if (fonte != null && !fonte.isPlaying) return fonte;
         }
-        if (livre == null) livre = fontesEfeitos[0];
-
-        livre.pitch = 0.94f + (float)rng.NextDouble() * 0.12f;
-        livre.PlayOneShot(clip, Mathf.Clamp01(volume) * OpcoesOrbit.volumeEfeitos);
+        if (podeRoubar && fontesEfeitos.Count > 0)
+            return fontesEfeitos[0];
+        return null;
     }
 
     private static AudioClip ObterClip(Som som)
@@ -148,6 +343,13 @@ public static class SonsOrbit
         return novo;
     }
 
+    private static AudioClip ObterClipTiroTropa(int tipo)
+    {
+        if (clipsTiroTropa[tipo] != null) return clipsTiroTropa[tipo];
+        clipsTiroTropa[tipo] = GerarTiroTropa(tipo);
+        return clipsTiroTropa[tipo];
+    }
+
     private const int TaxaAmostragem = 22050;
 
     private static AudioClip GerarClip(Som som)
@@ -157,11 +359,14 @@ public static class SonsOrbit
             case Som.Clique: return Tom("clique", 0.07f, 880f, 660f, 0.35f, false);
             case Som.Confirmar: return Sequencia("confirmar", new[] { 660f, 990f }, 0.09f, 0.40f);
             case Som.Voltar: return Sequencia("voltar", new[] { 520f, 380f }, 0.09f, 0.35f);
-            case Som.Tiro: return Tom("tiro", 0.12f, 1250f, 420f, 0.30f, true);
-            case Som.TiroPesado: return Tom("tiro_pesado", 0.22f, 520f, 130f, 0.55f, true);
-            case Som.Explosao: return Ruido("explosao", 0.45f, 0.65f, 900f);
-            case Som.ExplosaoGrande: return Ruido("explosao_grande", 0.95f, 0.90f, 420f);
-            case Som.Alerta: return Sequencia("alerta", new[] { 980f, 980f }, 0.13f, 0.50f);
+            case Som.Tiro: return Tom("tiro", 0.12f, 1250f, 420f, 0.32f, true);
+            case Som.TiroPesado: return Tom("tiro_pesado", 0.26f, 460f, 95f, 0.60f, true);
+            case Som.TiroTorre: return Energia("tiro_torre", 0.20f, 1650f, 240f, 0.42f, 0f);
+            case Som.TiroTorreCentral: return Energia("tiro_torre_central", 0.30f, 1150f, 140f, 0.55f, 72f);
+            case Som.Explosao: return Ruido("explosao", 0.55f, 0.70f, 850f, 105f, 42f, 0.75f, 0f);
+            case Som.ExplosaoGrande: return Ruido("explosao_grande", 1.25f, 0.95f, 480f, 88f, 30f, 1.00f, 0.24f);
+            case Som.Alerta: return Sirene("alerta_base", false);
+            case Som.AlertaPerda: return Sirene("alerta_perda", true);
             case Som.Captura: return Sequencia("captura", new[] { 523f, 659f, 784f, 1046f }, 0.11f, 0.45f);
             case Som.Contagem: return Tom("contagem", 0.14f, 740f, 740f, 0.45f, false);
             case Som.Renascer: return Sequencia("renascer", new[] { 440f, 660f, 880f }, 0.12f, 0.50f);
@@ -172,6 +377,244 @@ public static class SonsOrbit
             case Som.Derrota: return Sequencia("derrota", new[] { 392f, 330f, 262f, 196f }, 0.22f, 0.50f);
             default: return Tom("padrao", 0.1f, 660f, 660f, 0.3f, false);
         }
+    }
+
+    // ========================================================================
+    // TIRO POR TIPO DE TROPA (catálogo do PerfilManager, ids 0..9)
+    //
+    // Famílias audíveis: leve balístico (0, 1, 5), pesado com sub-grave
+    // (2, 3, 4, 9) e energia/plasma (6, 7, 8) — e dentro de cada família
+    // cada tipo tem duração, altura, brilho e gesto próprios:
+    //   0 Soldado    estalo curto e seco de rifle
+    //   1 Atirador   estalo mais agudo com ping metálico e cauda
+    //   2 Tanque     estrondo grave de canhão
+    //   3 Artilharia baque fundo e longo de morteiro
+    //   4 Colosso    canhão duplo (dois baques seguidos)
+    //   5 Corredor   cuspe rápido que sobe de altura (orgânico)
+    //   6 Sniper ET  zap de plasma que desce varrendo
+    //   7 Walker     pulso de plasma tremulante, em dois tempos
+    //   8 Orbital    apito de carga subindo + disparo grave
+    //   9 Titã       o canhão maior: mais longo, mais fundo, mais alto
+    // ========================================================================
+
+    private static readonly float[] DuracaoTiroPorTipo =
+        { 0.11f, 0.18f, 0.30f, 0.46f, 0.34f, 0.09f, 0.24f, 0.26f, 0.52f, 0.48f };
+    private static readonly float[] FreqIniTiroPorTipo =
+        { 1350f, 1750f, 320f, 190f, 260f, 850f, 2350f, 720f, 420f, 240f };
+    private static readonly float[] FreqFimTiroPorTipo =
+        { 480f, 620f, 75f, 52f, 80f, 1500f, 320f, 980f, 1750f, 46f };
+    // Expoente da varredura de altura (maior = desce rápido no começo).
+    private static readonly float[] CurvaFreqTiroPorTipo =
+        { 1.6f, 1.8f, 1.2f, 1.0f, 1.2f, 0.8f, 1.5f, 1.0f, 2.2f, 1.1f };
+    private static readonly float[] Harm2TiroPorTipo =
+        { 0.25f, 0.45f, 0.15f, 0.10f, 0.20f, 0.35f, 0.55f, 0.40f, 0.30f, 0.12f };
+    private static readonly float[] Harm3TiroPorTipo =
+        { 0.10f, 0.30f, 0.05f, 0.00f, 0.08f, 0.15f, 0.35f, 0.20f, 0.15f, 0.04f };
+    // Quanto do som é ruído (estalo/estrondo) em vez de tom.
+    private static readonly float[] RuidoTiroPorTipo =
+        { 0.55f, 0.35f, 0.65f, 0.55f, 0.60f, 0.30f, 0.08f, 0.12f, 0.18f, 0.70f };
+    // Brilho do ruído: alto = estalo agudo, baixo = estrondo abafado.
+    private static readonly float[] BrilhoRuidoPorTipo =
+        { 0.55f, 0.70f, 0.16f, 0.10f, 0.20f, 0.45f, 0.80f, 0.60f, 0.50f, 0.12f };
+    // Sub-grave (0 = sem sub): frequência inicial e força por tipo.
+    private static readonly float[] SubFreqPorTipo =
+        { 0f, 0f, 85f, 62f, 74f, 0f, 0f, 0f, 58f, 48f };
+    private static readonly float[] SubForcaPorTipo =
+        { 0f, 0f, 0.55f, 0.75f, 0.60f, 0f, 0f, 0f, 0.80f, 0.90f };
+    private static readonly float[] DecaimentoTiroPorTipo =
+        { 2.2f, 2.6f, 1.7f, 1.5f, 1.8f, 2.4f, 2.0f, 1.9f, 1.3f, 1.5f };
+    // Tremulação de altura (plasma/orgânico): Hz e profundidade.
+    private static readonly float[] VibratoHzPorTipo =
+        { 0f, 0f, 0f, 0f, 0f, 28f, 0f, 22f, 9f, 0f };
+    private static readonly float[] VibratoForcaPorTipo =
+        { 0f, 0f, 0f, 0f, 0f, 0.18f, 0f, 0.22f, 0.06f, 0f };
+    // Segundo baque (canhão duplo, pulso duplo, disparo do Orbital).
+    private static readonly float[] SegundoAtrasoPorTipo =
+        { 0f, 0f, 0f, 0f, 0.075f, 0f, 0f, 0.11f, 0.32f, 0f };
+    private static readonly float[] SegundoForcaPorTipo =
+        { 0f, 0f, 0f, 0f, 0.80f, 0f, 0f, 0.55f, 1.00f, 0f };
+    private static readonly float[] GanhoTiroPorTipo =
+        { 0.85f, 0.90f, 1.15f, 1.25f, 1.15f, 0.75f, 0.95f, 1.00f, 1.30f, 1.35f };
+    private static readonly float[] IntervaloTiroPorTipo =
+        { 0.06f, 0.09f, 0.11f, 0.14f, 0.12f, 0.05f, 0.11f, 0.09f, 0.16f, 0.14f };
+    private static readonly float[] VariacaoPitchPorTipo =
+        { 0.06f, 0.04f, 0.03f, 0.025f, 0.03f, 0.07f, 0.03f, 0.04f, 0.02f, 0.02f };
+
+    private static AudioClip GerarTiroTropa(int tipo)
+    {
+        float duracao = DuracaoTiroPorTipo[tipo];
+        int amostras = Mathf.Max(1, (int)(TaxaAmostragem * duracao));
+        float[] dados = new float[amostras];
+        double fase = 0;
+        double faseSub = 0;
+        double faseSegundo = 0;
+        float ruidoAnterior = 0f;
+        float ruidoSegundo = 0f;
+        float normalizaTom = 1f / (1f + Harm2TiroPorTipo[tipo]
+            + Harm3TiroPorTipo[tipo]);
+
+        for (int i = 0; i < amostras; i++)
+        {
+            float tempo = i / (float)TaxaAmostragem;
+            float t = i / (float)amostras;
+
+            float freq = Mathf.Lerp(FreqIniTiroPorTipo[tipo],
+                FreqFimTiroPorTipo[tipo],
+                Mathf.Pow(t, CurvaFreqTiroPorTipo[tipo]));
+            if (tipo == 5)
+            {
+                // Corredor: a altura sobe e volta (cuspe orgânico).
+                freq += Mathf.Sin(Mathf.PI * t) * 520f;
+            }
+            if (tipo == 8 && t > 0.62f)
+            {
+                // Orbital: depois da carga, a altura despenca no disparo.
+                float u = (t - 0.62f) / 0.38f;
+                freq = Mathf.Lerp(1750f, 180f, Mathf.Pow(u, 0.6f));
+            }
+            if (VibratoHzPorTipo[tipo] > 0f)
+            {
+                freq *= 1f + VibratoForcaPorTipo[tipo]
+                    * Mathf.Sin(2f * Mathf.PI * VibratoHzPorTipo[tipo] * tempo);
+            }
+            fase += 2.0 * System.Math.PI * freq / TaxaAmostragem;
+            float tom = (Mathf.Sin((float)fase)
+                + Harm2TiroPorTipo[tipo] * Mathf.Sin((float)fase * 2f)
+                + Harm3TiroPorTipo[tipo] * Mathf.Sin((float)fase * 3f))
+                * normalizaTom;
+
+            float ruidoBruto = (float)(rng.NextDouble() * 2.0 - 1.0);
+            ruidoAnterior = Mathf.Lerp(ruidoAnterior, ruidoBruto,
+                BrilhoRuidoPorTipo[tipo] * (1f - t * 0.5f));
+
+            float sub = 0f;
+            if (SubFreqPorTipo[tipo] > 0f)
+            {
+                float freqSub = SubFreqPorTipo[tipo] * Mathf.Lerp(1f, 0.6f, t);
+                faseSub += 2.0 * System.Math.PI * freqSub / TaxaAmostragem;
+                // Harmônico do sub: o grave continua audível em
+                // alto-falante pequeno, que não reproduz 40-60 Hz.
+                sub = (Mathf.Sin((float)faseSub)
+                    + 0.35f * Mathf.Sin((float)faseSub * 2f))
+                    * SubForcaPorTipo[tipo];
+            }
+
+            float envelope;
+            if (tipo == 8 && t <= 0.62f)
+            {
+                // Carga do Orbital: apito crescendo, ainda contido.
+                envelope = 0.12f + 0.38f * (t / 0.62f);
+            }
+            else
+            {
+                float ataque = Mathf.Clamp01(tempo / 0.004f);
+                envelope = ataque
+                    * Mathf.Pow(1f - t, DecaimentoTiroPorTipo[tipo]);
+            }
+
+            float valor = (tom * (1f - RuidoTiroPorTipo[tipo] * 0.6f)
+                + ruidoAnterior * RuidoTiroPorTipo[tipo]
+                + sub * 0.7f) * envelope;
+
+            // Segundo baque: ruído + tom grave curtos no atraso do tipo.
+            float atraso = SegundoAtrasoPorTipo[tipo];
+            if (atraso > 0f && tempo >= atraso)
+            {
+                float tempoSegundo = tempo - atraso;
+                float freqSegundo = FreqIniTiroPorTipo[tipo] * 0.6f
+                    * Mathf.Lerp(1f, 0.55f,
+                        Mathf.Clamp01(tempoSegundo / 0.18f));
+                faseSegundo += 2.0 * System.Math.PI * freqSegundo
+                    / TaxaAmostragem;
+                ruidoSegundo = Mathf.Lerp(ruidoSegundo, ruidoBruto,
+                    BrilhoRuidoPorTipo[tipo]);
+                float envelopeSegundo = Mathf.Exp(-tempoSegundo * 16f)
+                    * SegundoForcaPorTipo[tipo];
+                valor += (Mathf.Sin((float)faseSegundo) * 0.7f
+                    + ruidoSegundo * 0.6f) * envelopeSegundo * 0.55f;
+            }
+
+            dados[i] = Suavizar(valor * 0.62f);
+        }
+
+        AudioClip clip = AudioClip.Create("tiro_tropa_" + tipo, amostras, 1,
+            TaxaAmostragem, false);
+        clip.SetData(dados, 0);
+        return clip;
+    }
+
+    // Zap de energia das torres de base (posto x base central): varredura
+    // descendente com harmônicos fortes; a central é mais longa e tem sub.
+    private static AudioClip Energia(string nome, float duracao,
+        float freqIni, float freqFim, float volume, float freqSub)
+    {
+        int amostras = Mathf.Max(1, (int)(TaxaAmostragem * duracao));
+        float[] dados = new float[amostras];
+        double fase = 0;
+        double faseSub = 0;
+        float ruidoAnterior = 0f;
+        for (int i = 0; i < amostras; i++)
+        {
+            float tempo = i / (float)TaxaAmostragem;
+            float t = i / (float)amostras;
+            float freq = Mathf.Lerp(freqIni, freqFim, Mathf.Pow(t, 1.4f));
+            fase += 2.0 * System.Math.PI * freq / TaxaAmostragem;
+            float tom = Mathf.Sin((float)fase) * 0.62f
+                + Mathf.Sin((float)fase * 2f) * 0.26f
+                + Mathf.Sin((float)fase * 3f) * 0.12f;
+            float ruido = (float)(rng.NextDouble() * 2.0 - 1.0);
+            ruidoAnterior = Mathf.Lerp(ruidoAnterior, ruido, 0.65f);
+            float sub = 0f;
+            if (freqSub > 0f)
+            {
+                faseSub += 2.0 * System.Math.PI
+                    * (freqSub * Mathf.Lerp(1f, 0.65f, t)) / TaxaAmostragem;
+                sub = Mathf.Sin((float)faseSub) * 0.45f;
+            }
+            float envelope = Mathf.Clamp01(tempo / 0.004f)
+                * Mathf.Pow(1f - t, 1.8f);
+            dados[i] = Suavizar((tom + ruidoAnterior * 0.18f + sub)
+                * envelope * volume);
+        }
+        AudioClip clip = AudioClip.Create(nome, amostras, 1,
+            TaxaAmostragem, false);
+        clip.SetData(dados, 0);
+        return clip;
+    }
+
+    // Sirene de alerta: dois tons alternados com timbre áspero, gesto que
+    // nenhum outro som do jogo faz (captura/vitória são melodias que sobem,
+    // compra/contagem são notas únicas). Perda da casinha: três tons
+    // descendo, mais graves — "perdeu" em vez de "estão atacando".
+    private static AudioClip Sirene(string nome, bool perda)
+    {
+        float[] tons = perda
+            ? new[] { 660f, 520f, 392f }
+            : new[] { 740f, 554f, 740f, 554f, 740f, 554f };
+        float duracaoPulso = perda ? 0.18f : 0.14f;
+        int amostrasPulso = Mathf.Max(1, (int)(TaxaAmostragem * duracaoPulso));
+        int amostras = amostrasPulso * tons.Length;
+        float[] dados = new float[amostras];
+        for (int n = 0; n < tons.Length; n++)
+        {
+            double fase = 0;
+            for (int i = 0; i < amostrasPulso; i++)
+            {
+                float t = i / (float)amostrasPulso;
+                fase += 2.0 * System.Math.PI * tons[n] / TaxaAmostragem;
+                float tom = Mathf.Sin((float)fase) * 0.68f
+                    + Mathf.Sin((float)fase * 2f) * 0.24f
+                    + Mathf.Sin((float)fase * 3f) * 0.08f;
+                // Pulso com respiro entre um tom e outro.
+                float envelope = Mathf.Pow(
+                    Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)), 0.7f);
+                dados[n * amostrasPulso + i] = tom * envelope * 0.52f;
+            }
+        }
+        AudioClip clip = AudioClip.Create(nome, amostras, 1,
+            TaxaAmostragem, false);
+        clip.SetData(dados, 0);
+        return clip;
     }
 
     private static AudioClip Tom(string nome, float duracao, float freqIni, float freqFim, float volume, bool comRuido)
@@ -222,27 +665,81 @@ public static class SonsOrbit
         return clip;
     }
 
-    private static AudioClip Ruido(string nome, float duracao, float volume, float corteHz)
+    // Explosão em camadas: estalo inicial agudo, corpo de ruído, rumble
+    // abafado de cauda longa e sub-grave que desce (com harmônico, para o
+    // grave aparecer também em alto-falante de notebook). A grande ganha
+    // um segundo estrondo atrasado, como eco do primeiro.
+    private static AudioClip Ruido(string nome, float duracao, float volume,
+        float corteHz, float graveIni, float graveFim, float forcaGrave,
+        float atrasoSegundoEstrondo)
     {
         int amostras = Mathf.Max(1, (int)(TaxaAmostragem * duracao));
         float[] dados = new float[amostras];
         float filtro = 0f;
+        float filtroRumble = 0f;
+        float filtroSegundo = 0f;
         float alfa = Mathf.Clamp01(corteHz / TaxaAmostragem * 2f);
         double faseGrave = 0;
+        double faseSegundo = 0;
         for (int i = 0; i < amostras; i++)
         {
+            float tempo = i / (float)TaxaAmostragem;
             float t = i / (float)amostras;
             float ruido = (float)(rng.NextDouble() * 2.0 - 1.0);
+
             filtro = Mathf.Lerp(filtro, ruido, alfa * (1f - t * 0.7f));
-            faseGrave += 2.0 * System.Math.PI * Mathf.Lerp(90f, 38f, t) / TaxaAmostragem;
-            float grave = Mathf.Sin((float)faseGrave) * 0.6f;
-            float envelope = Mathf.Pow(1f - t, 1.6f);
-            dados[i] = (filtro * 0.8f + grave) * envelope * volume;
+            filtroRumble = Mathf.Lerp(filtroRumble, ruido, 0.035f);
+
+            float estalo = tempo < 0.035f
+                ? ruido * 0.65f * (1f - tempo / 0.035f) : 0f;
+            float corpo = filtro * 0.85f * Mathf.Pow(1f - t, 1.7f);
+            float rumble = filtroRumble * 0.9f * Mathf.Pow(1f - t, 1.1f);
+
+            faseGrave += 2.0 * System.Math.PI
+                * Mathf.Lerp(graveIni, graveFim, t) / TaxaAmostragem;
+            float grave = (Mathf.Sin((float)faseGrave)
+                + 0.35f * Mathf.Sin((float)faseGrave * 2f))
+                * forcaGrave * Mathf.Pow(1f - t, 1.25f)
+                * Mathf.Clamp01(tempo / 0.006f);
+
+            float segundo = 0f;
+            if (atrasoSegundoEstrondo > 0f && tempo >= atrasoSegundoEstrondo)
+            {
+                float tempoSegundo = tempo - atrasoSegundoEstrondo;
+                filtroSegundo = Mathf.Lerp(filtroSegundo, ruido, 0.05f);
+                faseSegundo += 2.0 * System.Math.PI
+                    * Mathf.Lerp(64f, 34f,
+                        Mathf.Clamp01(tempoSegundo / 0.7f)) / TaxaAmostragem;
+                float envelopeSegundo = Mathf.Exp(-tempoSegundo * 4.5f);
+                segundo = (filtroSegundo * 0.7f
+                    + Mathf.Sin((float)faseSegundo) * 0.65f)
+                    * envelopeSegundo * 0.55f;
+            }
+
+            dados[i] = Suavizar((estalo + corpo + rumble + grave + segundo)
+                * volume);
         }
-        AudioClip clip = AudioClip.Create(nome, amostras, 1, TaxaAmostragem, false);
+        AudioClip clip = AudioClip.Create(nome, amostras, 1,
+            TaxaAmostragem, false);
         clip.SetData(dados, 0);
         return clip;
     }
+
+    // Saturação suave: segura os picos das camadas somadas sem o corte
+    // seco (chiado) de um clamp simples.
+    private static float Suavizar(float valor)
+    {
+        return (float)System.Math.Tanh(valor);
+    }
+
+    // Progressão compartilhada pelas duas camadas da música (Am-F-C-G).
+    private static readonly float[][] AcordesMusica =
+    {
+        new[] { 110.00f, 220.00f, 261.63f, 329.63f },
+        new[] { 87.31f, 174.61f, 220.00f, 261.63f },
+        new[] { 130.81f, 261.63f, 329.63f, 392.00f },
+        new[] { 98.00f, 196.00f, 246.94f, 293.66f }
+    };
 
     // Música simples em loop: acordes suaves + baixo + melodia espaçada (16 segundos).
     private static AudioClip GerarMusica()
@@ -251,14 +748,7 @@ public static class SonsOrbit
         int amostras = (int)(TaxaAmostragem * duracao);
         float[] dados = new float[amostras];
 
-        // Progressão Am - F - C - G (frequências base)
-        float[][] acordes =
-        {
-            new[] { 110.00f, 220.00f, 261.63f, 329.63f },
-            new[] { 87.31f, 174.61f, 220.00f, 261.63f },
-            new[] { 130.81f, 261.63f, 329.63f, 392.00f },
-            new[] { 98.00f, 196.00f, 246.94f, 293.66f }
-        };
+        float[][] acordes = AcordesMusica;
         float[] melodia = { 440f, 0f, 523.25f, 0f, 659.25f, 0f, 523.25f, 0f,
                             349.23f, 0f, 440f, 0f, 523.25f, 0f, 440f, 0f,
                             392f, 0f, 523.25f, 0f, 659.25f, 0f, 783.99f, 0f,
@@ -306,5 +796,93 @@ public static class SonsOrbit
         AudioClip clip = AudioClip.Create("musica_orbit", amostras, 1, TaxaAmostragem, false);
         clip.SetData(dados, 0);
         return clip;
+    }
+
+    // Camada de tensão (base do jogador sob ataque): mesmo loop de 16 s,
+    // mesma progressão e mesma grade de batidas da música principal, só
+    // com o que falta para dar urgência — baixo ostinato em colcheias,
+    // bateria marcada (bumbo/caixa/chimbal) e arpejo rápido do acorde.
+    // Entra e sai pelo volume (fade no driver), sincronizada por amostra.
+    private static AudioClip GerarMusicaIntensa()
+    {
+        float duracao = 16f;
+        int amostras = (int)(TaxaAmostragem * duracao);
+        float[] dados = new float[amostras];
+
+        // Padrão do baixo por colcheia dentro do compasso (0,25 s cada):
+        // fundamental, fundamental, oitava, fundamental, quinta...
+        float[] padraoBaixo = { 1f, 1f, 2f, 1f, 1.5f, 1f, 2f, 1.5f,
+                                1f, 1f, 2f, 1f, 1.5f, 1f, 2f, 2f };
+
+        for (int i = 0; i < amostras; i++)
+        {
+            float tempo = i / (float)TaxaAmostragem;
+            int compasso = Mathf.Min(3, (int)(tempo / 4f));
+            float[] acorde = AcordesMusica[compasso];
+            float valor = 0f;
+
+            // Baixo ostinato: nota curta e seca a cada colcheia.
+            int passoColcheia = (int)(tempo / 0.25f);
+            float tColcheia = tempo - passoColcheia * 0.25f;
+            float freqBaixo = acorde[0] * 2f
+                * padraoBaixo[passoColcheia % padraoBaixo.Length];
+            float envelopeBaixo = Mathf.Exp(-tColcheia * 11f);
+            valor += (Mathf.Sin(2f * Mathf.PI * freqBaixo * tempo) * 0.85f
+                + Mathf.Sin(4f * Mathf.PI * freqBaixo * tempo) * 0.15f)
+                * 0.20f * envelopeBaixo;
+            // Fundamental grave sustentada por baixo do ostinato.
+            valor += Mathf.Sin(2f * Mathf.PI * acorde[0] * tempo) * 0.10f;
+
+            // Arpejo rápido do acorde (uma nota por colcheia, subindo).
+            float freqArpejo = acorde[1 + (passoColcheia % 3)] * 2f;
+            float envelopeArpejo = Mathf.Exp(-tColcheia * 9f);
+            valor += (Mathf.Sin(2f * Mathf.PI * freqArpejo * tempo) * 0.8f
+                + Mathf.Sin(4f * Mathf.PI * freqArpejo * tempo) * 0.2f)
+                * 0.055f * envelopeArpejo;
+
+            // Bateria: bumbo em toda batida (0,5 s), caixa nos contratempos
+            // do compasso e chimbal nas colcheias fora da batida.
+            float tempoBatida = tempo % 0.5f;
+            if (tempoBatida < 0.12f)
+            {
+                valor += Mathf.Sin(2f * Mathf.PI
+                        * Mathf.Lerp(135f, 50f, tempoBatida / 0.12f)
+                        * tempoBatida)
+                    * 0.30f * (1f - tempoBatida / 0.12f);
+            }
+            int passoBatida = (int)(tempo / 0.5f);
+            if (passoBatida % 4 == 2 && tempoBatida < 0.11f)
+            {
+                float ruidoCaixa = (float)(rng.NextDouble() * 2.0 - 1.0);
+                valor += ruidoCaixa * 0.13f * (1f - tempoBatida / 0.11f);
+                valor += Mathf.Sin(2f * Mathf.PI * 190f * tempoBatida)
+                    * 0.06f * (1f - tempoBatida / 0.11f);
+            }
+            float tempoChimbal = (tempo + 0.25f) % 0.5f;
+            if (tempoChimbal < 0.05f)
+            {
+                valor += (float)(rng.NextDouble() * 2.0 - 1.0) * 0.055f
+                    * (1f - tempoChimbal / 0.05f);
+            }
+
+            // Mesmo fade de pontas da música principal (loops alinhados).
+            float fade = Mathf.Clamp01(Mathf.Min(tempo, duracao - tempo) / 0.25f);
+            dados[i] = Suavizar(valor) * 0.9f * fade;
+        }
+
+        AudioClip clip = AudioClip.Create("musica_orbit_tensao", amostras, 1,
+            TaxaAmostragem, false);
+        clip.SetData(dados, 0);
+        return clip;
+    }
+}
+
+// Observador da música: mora no objeto de áudio (DontDestroyOnLoad) e só
+// repassa o quadro para o SonsOrbit cuidar do fade da camada de ataque.
+public class SonsOrbitDriver : MonoBehaviour
+{
+    void Update()
+    {
+        SonsOrbit.AtualizarIntensidadeMusica();
     }
 }

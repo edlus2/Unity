@@ -294,7 +294,8 @@ public class TropaController : MonoBehaviour
         esfera.transform.localScale = Vector3.one * 0.28f;
 
         Color cor = (dono == BaseController.Dono.Jogador) ? Color.cyan : new Color(1f, 0.35f, 0.2f);
-        SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.12f);
+        // Timbre de tiro próprio de cada tipo do catálogo (0..9).
+        SonsOrbit.TocarTiroTropa(tipoTropa, 0.34f);
         Projetil p = esfera.AddComponent<Projetil>();
         p.Lancar(dir, dano, dono, cor);
         p.tiroAereo = false;
@@ -308,7 +309,16 @@ public class TropaController : MonoBehaviour
             float escalaExplosao = tipoTropa >= 4 ? 1.5f : 1f;
             EfeitosOrbit.Explosao(transform.position + Vector3.up * 0.4f, escalaExplosao);
             OndaVisual.CriarOnda(transform.position, Color.yellow, 2.5f, 0.25f);
-            SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.28f);
+            // Morte dos tipos grandes explode maior (com o grave novo);
+            // os demais mantêm a explosão comum, um pouco mais presente
+            // nos tipos pesados. Só som: dano/vida não mudam.
+            int tipoSom = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+            if (tipoSom == 4 || tipoSom == 8 || tipoSom == 9)
+                SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 0.42f);
+            else if (tipoSom == 2 || tipoSom == 3 || tipoSom == 7)
+                SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.38f);
+            else
+                SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.28f);
             Destroy(gameObject);
         }
     }

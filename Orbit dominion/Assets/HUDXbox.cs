@@ -99,6 +99,17 @@ public class HUDXbox : MonoBehaviour
     private float tempoProximoNav = 0f;
     private Vector3 ultimaPosMouse;
 
+    // Vitrine 3D: velocidade atual da rotação (acelera/freia suave no
+    // Update; antes girava dentro do OnGUI, que roda várias vezes por
+    // quadro e deixava o giro irregular).
+    private float velocidadeVitrineAtual = 0f;
+
+    // Confete da vitória (desenhado no OnGUI, funciona com timeScale 0).
+    private const int QtdMaxConfete = 110;
+    private Vector4[] confeteDados;   // x inicial, velocidade, fase, tamanho
+    private int[] confeteCor;
+    private float[] confeteGiro;
+
     void Start()
     {
         InicializarBrilhosLobby();
@@ -128,6 +139,41 @@ public class HUDXbox : MonoBehaviour
         indiceBotaoLobby = 0;
         telaAtual = TelaMenu.Lobby;
         if (GameManager.Instance != null) GameManager.Instance.AtualizarVisualVitrineLider();
+    }
+
+    // Giro suave da vitrine 3D: acelera ao entrar nas telas com vitrine
+    // e freia ao sair, em vez de ligar/desligar de repente. Roda no
+    // Update (1x por quadro, tempo real) — o OnGUI pode rodar várias
+    // vezes por quadro e fazia o modelo girar em solavancos.
+    private void AtualizarRotacaoVitrine()
+    {
+        bool vitrineVisivel = GameManager.Instance != null
+            && !GameManager.Instance.JogoEstaAtivo()
+            && !GameManager.Instance.PartidaJaTerminou()
+            && (telaAtual == TelaMenu.Lobby
+                || telaAtual == TelaMenu.EscolherModo
+                || telaAtual == TelaMenu.PrepBatalhaLivre
+                || telaAtual == TelaMenu.PrepSobrevivencia
+                || telaAtual == TelaMenu.Bolsa);
+
+        float velocidadeAlvo = 0f;
+        if (vitrineVisivel)
+            velocidadeAlvo = OpcoesOrbit.reduzirTremida ? 10f : 22f;
+
+        float suavizacao = 1f - Mathf.Exp(-2.5f * Time.unscaledDeltaTime);
+        velocidadeVitrineAtual = Mathf.Lerp(velocidadeVitrineAtual, velocidadeAlvo, suavizacao);
+        if (Mathf.Abs(velocidadeVitrineAtual) < 0.05f)
+        {
+            velocidadeVitrineAtual = 0f;
+            return;
+        }
+
+        if (modelosLideres3D == null) return;
+        foreach (GameObject modelo in modelosLideres3D)
+        {
+            if (modelo != null && modelo.activeSelf && modelo.scene.IsValid())
+                modelo.transform.Rotate(0f, velocidadeVitrineAtual * Time.unscaledDeltaTime, 0f, Space.Self);
+        }
     }
 
     private Vector2 LerDirecaoMenu()
@@ -182,11 +228,16 @@ public class HUDXbox : MonoBehaviour
         if (GameManager.Instance == null) return;
 
         PerfilManager perfil = GarantirPerfil();
+        AtualizarRotacaoVitrine();
 
         if (!GameManager.Instance.JogoEstaAtivo() && !jogoPausado)
         {
             if (GameManager.Instance.PartidaJaTerminou())
             {
+                // Durante a câmera lenta do golpe final (< 1 s) nenhum
+                // botão responde: o painel de fim ainda nem apareceu.
+                if (GameManager.Instance.CameraLentaGolpeFinalAtiva)
+                    return;
                 Vector2 dirFim = LerDirecaoMenu();
                 if (dirFim.x != 0f || dirFim.y != 0f)
                     focoFim = 1 - focoFim;
@@ -1030,6 +1081,11 @@ public class HUDXbox : MonoBehaviour
 
     public void AlternarPausa()
     {
+        // Sem pausa na tela de fim / câmera lenta do golpe final: mexer
+        // no timeScale aqui quebraria o efeito e o congelamento do fim.
+        if (GameManager.Instance != null && GameManager.Instance.PartidaJaTerminou())
+            return;
+
         jogoPausado = !jogoPausado;
         focoPausa = 0;
         Time.timeScale = jogoPausado ? 0f : 1f;
@@ -1061,6 +1117,9 @@ public class HUDXbox : MonoBehaviour
             {
                 GUI.color = Color.white;
                 GUI.DrawTexture(new Rect(0f, 0f, w, h), imagemFundoMenus, ScaleMode.ScaleAndCrop);
+                // Véu animado bem leve sobre a arte dele (não apaga nada):
+                // gradiente azul-petróleo combinando com os mapas.
+                DesenharVeuAnimadoMenus(w, h, 0.55f);
                 DesenharBrilhosHangar(w, h);
             }
             else if (telaAtual != TelaMenu.Titulo)
@@ -1078,35 +1137,117 @@ public class HUDXbox : MonoBehaviour
         if (GameManager.Instance.PartidaJaTerminou())
         {
             bool vitoria = GameManager.Instance.vitoriaUltimaPartida;
+
+            // Câmera lenta do golpe final: só a vinheta sobre a cena,
+            // sem painel e sem botões clicáveis por cima da batalha.
+            if (GameManager.Instance.CameraLentaGolpeFinalAtiva)
+            {
+                DesenharVinhetaGolpeFinal(w, h, vitoria,
+                    GameManager.Instance.ProgressoCameraLentaGolpeFinal);
+                ultimaPosMouse = Input.mousePosition;
+                GUI.matrix = matrizAnterior;
+                return;
+            }
+
             bool temProximaFase = GameManager.Instance.proximaFaseDisponivel;
             if (!temProximaFase) focoFim = 1;
 
+            float tempoFim = Mathf.Max(0f, GameManager.Instance.SegundosDesdePainelFim);
+            Color corAcentoFim = vitoria
+                ? new Color(1f, 0.85f, 0.25f)
+                : new Color(0.78f, 0.36f, 0.33f);
+
+            // Escurece a cena congelada atrás do painel (na derrota um
+            // pouco mais, tom sóbrio) com gradiente nas cores do fim.
+            DesenharGradienteVertical(new Rect(0f, 0f, w, h),
+                new Color(0.02f, 0.03f, 0.07f, vitoria ? 0.52f : 0.66f),
+                new Color(0.03f, 0.05f, 0.05f, vitoria ? 0.62f : 0.74f), 16);
+
+            // Confete atrás do painel também (a festa ocupa a tela toda).
+            if (vitoria)
+                DesenharConfeteVitoria(w, h, tempoFim, 0.75f);
+
             float largFim = 720f;
             float altFim = 360f;
-            Rect boxFim = new Rect((w - largFim) / 2f, (h - altFim) / 2f, largFim, altFim);
-            DesenharPainelVidroEscuro(boxFim, vitoria ? new Color(1f, 0.85f, 0.25f) : new Color(1f, 0.35f, 0.30f));
+
+            // Entrada suave do painel (sobe e assenta); sem movimento se
+            // "reduzir tremida" estiver ligado.
+            float progressoEntrada = Mathf.Clamp01(tempoFim / 0.35f);
+            float entradaSuave = 1f - Mathf.Pow(1f - progressoEntrada, 3f);
+            float deslocamentoEntrada = OpcoesOrbit.reduzirTremida
+                ? 0f
+                : (1f - entradaSuave) * 26f;
+            Rect boxFim = new Rect((w - largFim) / 2f,
+                (h - altFim) / 2f + deslocamentoEntrada, largFim, altFim);
+
+            // Brilho dourado atrás do painel só na vitória.
+            if (vitoria && texBrilhoCircular != null)
+            {
+                float pulsoBrilho = OpcoesOrbit.reduzirClaroes
+                    ? 0.30f
+                    : 0.32f + 0.10f * Mathf.Sin(Time.unscaledTime * 2.2f);
+                GUI.color = new Color(1f, 0.82f, 0.25f,
+                    pulsoBrilho * entradaSuave * (OpcoesOrbit.altoContraste ? 0.5f : 1f));
+                GUI.DrawTexture(new Rect(boxFim.x - 90f, boxFim.y - 70f,
+                    largFim + 180f, altFim + 140f), texBrilhoCircular);
+                GUI.color = Color.white;
+            }
+
+            DesenharPainelVidroEscuro(boxFim, corAcentoFim);
+
+            // Confete na frente do fundo do painel, atrás dos textos e
+            // botões: comemora sem atrapalhar a leitura.
+            if (vitoria)
+                DesenharConfeteVitoria(w, h, tempoFim, 0.45f);
 
             GUIStyle estiloFimTitulo = new GUIStyle(estiloPainelTransparente);
-            estiloFimTitulo.fontSize = Mathf.RoundToInt(30f * OpcoesOrbit.FatorTexto);
-            estiloFimTitulo.normal.textColor = vitoria ? new Color(1f, 0.90f, 0.35f) : new Color(1f, 0.45f, 0.40f);
-            GUI.Label(new Rect(boxFim.x + 20f, boxFim.y + 18f, largFim - 40f, 44f),
+            estiloFimTitulo.fontSize = Mathf.RoundToInt(32f * OpcoesOrbit.FatorTexto);
+            estiloFimTitulo.normal.textColor = vitoria
+                ? new Color(1f, 0.90f, 0.35f)
+                : new Color(0.92f, 0.55f, 0.50f);
+            GUI.Label(new Rect(boxFim.x + 20f, boxFim.y + 14f, largFim - 40f, 46f),
                 vitoria ? "★ VITÓRIA! ★" : "DERROTA", estiloFimTitulo);
+
+            // Linha divisória na cor do resultado.
+            GUI.color = new Color(corAcentoFim.r, corAcentoFim.g, corAcentoFim.b, 0.65f);
+            GUI.DrawTexture(new Rect(boxFim.x + 90f, boxFim.y + 64f, largFim - 180f, 2f), texBranca);
+            GUI.color = Color.white;
 
             GUIStyle estiloFimTexto = new GUIStyle(estiloHeaderTexto);
             estiloFimTexto.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
             estiloFimTexto.fontStyle = FontStyle.Normal;
             estiloFimTexto.alignment = TextAnchor.UpperCenter;
-            GUI.Label(new Rect(boxFim.x + 30f, boxFim.y + 70f, largFim - 60f, 110f),
+            GUI.Label(new Rect(boxFim.x + 30f, boxFim.y + 74f, largFim - 60f, 86f),
                 GameManager.Instance.ObterMensagemFinal(), estiloFimTexto);
+
+            // Moedas em faixa destacada (mesma estatística de sempre).
+            Rect faixaMoedas = new Rect(boxFim.x + 110f, boxFim.y + 162f, largFim - 220f, 42f);
+            GUI.color = vitoria
+                ? new Color(0.28f, 0.20f, 0.04f, 0.92f)
+                : new Color(0.10f, 0.11f, 0.14f, 0.92f);
+            GUI.DrawTexture(faixaMoedas, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(faixaMoedas,
+                new Color(corAcentoFim.r, corAcentoFim.g, corAcentoFim.b, 0.80f), 1.5f);
 
             GUIStyle estiloFimMoedas = new GUIStyle(estiloHeaderTexto);
             estiloFimMoedas.fontSize = Mathf.RoundToInt(22f * OpcoesOrbit.FatorTexto);
-            estiloFimMoedas.normal.textColor = new Color(1f, 0.88f, 0.30f);
-            GUI.Label(new Rect(boxFim.x + 30f, boxFim.y + 168f, largFim - 60f, 34f),
+            estiloFimMoedas.normal.textColor = vitoria
+                ? new Color(1f, 0.88f, 0.30f)
+                : new Color(0.88f, 0.82f, 0.70f);
+            GUI.Label(faixaMoedas,
                 "MOEDAS GANHAS: +" + GameManager.Instance.moedasGanhasUltimaPartida +
                 "   •   TOTAL: " + perfil.moedas, estiloFimMoedas);
 
-            GUI.Label(new Rect(boxFim.x + 30f, boxFim.y + 206f, largFim - 60f, 56f),
+            // Detalhe da partida em caixinha discreta.
+            Rect caixaDetalhe = new Rect(boxFim.x + 60f, boxFim.y + 214f, largFim - 120f, 54f);
+            GUI.color = new Color(0.03f, 0.05f, 0.09f, 0.75f);
+            GUI.DrawTexture(caixaDetalhe, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(caixaDetalhe,
+                new Color(1f, 1f, 1f, OpcoesOrbit.altoContraste ? 0.45f : 0.16f), 1f);
+            GUI.Label(new Rect(caixaDetalhe.x + 12f, caixaDetalhe.y + 6f,
+                    caixaDetalhe.width - 24f, caixaDetalhe.height - 12f),
                 GameManager.Instance.detalheFimPartida, estiloFimTexto);
 
             float btnY = boxFim.y + altFim - 74f;
@@ -1127,11 +1268,13 @@ public class HUDXbox : MonoBehaviour
             else
             {
                 Rect btnLobby = new Rect(boxFim.x + (largFim - 320f) / 2f, btnY, 320f, 54f);
+                if (btnLobby.Contains(Event.current.mousePosition) && MouseMexeu()) focoFim = 1;
                 if (GUI.Button(btnLobby, "VOLTAR AO LOBBY [A]", estiloBotaoGrande))
                     GameManager.Instance.VoltarAoLobby();
                 DesenharBordaFoco(btnLobby, true, vitoria);
             }
 
+            ultimaPosMouse = Input.mousePosition;
             GUI.matrix = matrizAnterior;
             return;
         }
@@ -1141,23 +1284,172 @@ public class HUDXbox : MonoBehaviour
         GUI.matrix = matrizAnterior;
     }
 
+    // Vinheta breve durante a câmera lenta do golpe final: bordas
+    // douradas na vitória, avermelhadas e sóbrias na derrota. Entra e
+    // sai suave com o progresso do efeito (sem clarão).
+    private void DesenharVinhetaGolpeFinal(float w, float h, bool vitoria, float progresso)
+    {
+        if (texBranca == null) return;
+
+        float envelope = Mathf.Sin(Mathf.Clamp01(progresso) * Mathf.PI);
+        float forca = envelope * (OpcoesOrbit.reduzirClaroes ? 0.35f : 1f);
+        Color cor = vitoria
+            ? new Color(1f, 0.82f, 0.25f)
+            : new Color(0.75f, 0.28f, 0.25f);
+
+        Color corAnterior = GUI.color;
+        int faixas = OpcoesOrbit.qualidadeGrafica <= 0 ? 4 : 7;
+        float espessuraTotal = 90f;
+        for (int i = 0; i < faixas; i++)
+        {
+            float fracao = (float)i / faixas;
+            float alpha = (1f - fracao) * (vitoria ? 0.20f : 0.26f) * forca;
+            GUI.color = new Color(cor.r, cor.g, cor.b, alpha);
+            float margem = fracao * espessuraTotal;
+            float esp = espessuraTotal / faixas + 1f;
+            GUI.DrawTexture(new Rect(0f, margem, w, esp), texBranca);
+            GUI.DrawTexture(new Rect(0f, h - margem - esp, w, esp), texBranca);
+            GUI.DrawTexture(new Rect(margem, 0f, esp, h), texBranca);
+            GUI.DrawTexture(new Rect(w - margem - esp, 0f, esp, h), texBranca);
+        }
+        GUI.color = corAnterior;
+    }
+
+    private void GarantirDadosConfete()
+    {
+        if (confeteDados != null) return;
+
+        confeteDados = new Vector4[QtdMaxConfete];
+        confeteCor = new int[QtdMaxConfete];
+        confeteGiro = new float[QtdMaxConfete];
+
+        Random.State estadoAnterior = Random.state;
+        Random.InitState(20261213);
+        for (int i = 0; i < QtdMaxConfete; i++)
+        {
+            confeteDados[i] = new Vector4(
+                Random.value,                       // x inicial (0..1)
+                Random.Range(150f, 300f),           // velocidade de queda
+                Random.Range(0f, Mathf.PI * 2f),    // fase do balanço
+                Random.Range(6f, 12f));             // tamanho
+            confeteCor[i] = Random.Range(0, 5);
+            confeteGiro[i] = Random.Range(-260f, 260f);
+        }
+        Random.state = estadoAnterior;
+    }
+
+    // Confete da vitória caindo por alguns segundos e desvanecendo.
+    // Desenhado no OnGUI (tempo real), então funciona com o jogo
+    // congelado na tela de fim e não depende de ParticleSystem.
+    private void DesenharConfeteVitoria(float w, float h, float tempoFim, float intensidade)
+    {
+        if (texBranca == null) return;
+
+        const float duracaoConfete = 4.6f;
+        if (tempoFim < 0f || tempoFim > duracaoConfete) return;
+        GarantirDadosConfete();
+
+        bool reduzir = OpcoesOrbit.reduzirClaroes;
+        int qtd = OpcoesOrbit.qualidadeGrafica <= 0 ? 35
+                : OpcoesOrbit.qualidadeGrafica == 1 ? 70
+                : QtdMaxConfete;
+        if (reduzir) qtd /= 2;
+
+        float fadeFinal = Mathf.Clamp01((duracaoConfete - tempoFim) / 1.1f);
+        float alphaBase = intensidade * fadeFinal * (reduzir ? 0.55f : 0.95f);
+        float velocidadeTempo = reduzir ? 0.7f : 1f;
+
+        Color[] coresConfete =
+        {
+            new Color(1f, 0.85f, 0.25f),    // dourado
+            new Color(0.25f, 0.90f, 1f),    // ciano
+            new Color(0.35f, 0.95f, 0.50f), // verde
+            new Color(1f, 0.45f, 0.70f),    // rosa
+            new Color(0.65f, 0.50f, 1f)     // roxo
+        };
+
+        Color corAnterior = GUI.color;
+        Matrix4x4 matrizAnterior = GUI.matrix;
+
+        for (int i = 0; i < qtd; i++)
+        {
+            Vector4 dados = confeteDados[i];
+            float queda = (tempoFim * velocidadeTempo * dados.y + i * 53f) % (h + 60f);
+            float y = -30f + queda;
+            float x = dados.x * w + Mathf.Sin(tempoFim * 2.2f + dados.z) * 26f;
+            float tam = dados.w;
+            // A largura aparente oscila com o giro, como papel virando.
+            float largura = tam * (0.35f + 0.65f * Mathf.Abs(Mathf.Sin(tempoFim * 3f + dados.z)));
+            Rect pedaco = new Rect(x - largura * 0.5f, y - tam * 0.5f, largura, tam * 0.62f);
+
+            Color cor = coresConfete[confeteCor[i] % coresConfete.Length];
+            GUI.color = new Color(cor.r, cor.g, cor.b, alphaBase);
+
+            if (OpcoesOrbit.qualidadeGrafica > 0 && !reduzir)
+            {
+                GUI.matrix = matrizAnterior;
+                GUIUtility.RotateAroundPivot(confeteGiro[i] * tempoFim, pedaco.center);
+                GUI.DrawTexture(pedaco, texBranca);
+                GUI.matrix = matrizAnterior;
+            }
+            else
+            {
+                GUI.DrawTexture(pedaco, texBranca);
+            }
+        }
+
+        GUI.matrix = matrizAnterior;
+        GUI.color = corAnterior;
+    }
+
     private bool MouseMexeu()
     {
         return (Input.mousePosition - ultimaPosMouse).sqrMagnitude > 1f;
     }
 
+    // Borda + brilho do botão focado (controle/teclado) ou sob o mouse.
+    // É o ponto central: todos os botões que chamam daqui ganham o
+    // brilho sem mudar formato, posição nem opção nenhuma.
     private void DesenharBordaFoco(Rect area, bool focado, bool dourado = false)
     {
         if (!focado || texBranca == null) return;
 
         Color corAnterior = GUI.color;
-        float pulso = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 6f);
-        Color corBorda = dourado
-            ? new Color(1f, 0.85f, 0.20f, pulso)
-            : new Color(0.25f, 0.95f, 1f, pulso);
+        bool reduzir = OpcoesOrbit.reduzirClaroes;
+        float pulso = reduzir
+            ? 0.90f
+            : 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 4.5f);
+        Color corBase = dourado
+            ? new Color(1f, 0.85f, 0.20f)
+            : new Color(0.25f, 0.95f, 1f);
+        Color corBorda = new Color(corBase.r, corBase.g, corBase.b, pulso);
+
+        // Halo suave em volta (camadas que desvanecem). Qualidade baixa
+        // usa menos camadas; reduzir clarões/alto contraste abaixa o halo
+        // e mantém a borda bem visível.
+        float forcaHalo = (reduzir ? 0.35f : 1f) * (OpcoesOrbit.altoContraste ? 0.45f : 1f);
+        int camadasHalo = OpcoesOrbit.qualidadeGrafica <= 0 ? 1 : 3;
+        for (int camada = camadasHalo; camada >= 1; camada--)
+        {
+            float margem = 4f + camada * 5f;
+            float alphaHalo = 0.16f * pulso * forcaHalo / camada;
+            DesenharBordaRetangulo(
+                new Rect(area.x - margem, area.y - margem,
+                    area.width + margem * 2f, area.height + margem * 2f),
+                new Color(corBase.r, corBase.g, corBase.b, alphaHalo), 5f);
+        }
+
+        // Brilho interno discreto no topo do botão focado.
+        if (texBrilhoCircular != null)
+        {
+            GUI.color = new Color(corBase.r, corBase.g, corBase.b,
+                0.20f * pulso * forcaHalo);
+            GUI.DrawTexture(new Rect(area.x, area.y - area.height * 0.35f,
+                area.width, area.height * 0.9f), texBrilhoCircular);
+        }
 
         Rect rBorda = new Rect(area.x - 4f, area.y - 4f, area.width + 8f, area.height + 8f);
-        DesenharBordaRetangulo(rBorda, corBorda, 3f);
+        DesenharBordaRetangulo(rBorda, corBorda, OpcoesOrbit.altoContraste ? 4f : 3f);
 
         // Cantoneiras de destaque sci-fi nos 4 cantos
         GUI.color = dourado ? new Color(1f, 0.95f, 0.55f, 1f) : new Color(0.65f, 1f, 1f, 1f);
@@ -1180,15 +1472,34 @@ public class HUDXbox : MonoBehaviour
         if (posicoesBrilho == null || texBrilhoCircular == null) return;
 
         Color corAnterior = GUI.color;
+        bool reduzir = OpcoesOrbit.reduzirClaroes;
+        float fatorAlpha = (reduzir ? 0.35f : 1f) * (OpcoesOrbit.altoContraste ? 0.45f : 1f);
+        float t = Time.unscaledTime;
 
-        float pulsoHolograma = 0.14f + 0.12f * Mathf.Sin(Time.unscaledTime * 2.4f);
-        GUI.color = new Color(0.25f, 0.92f, 1f, pulsoHolograma);
-        GUI.DrawTexture(new Rect(w * 0.56f, h * 0.42f, w * 0.28f, h * 0.36f), texBrilhoCircular);
+        // Dois halos de "nebulosa" passeando bem devagar atrás dos
+        // painéis: ciano (céu/lua) e verde-petróleo (planície/pântano),
+        // combinando com os biomas dos mapas sem cobrir a arte.
+        float pulsoHolograma = reduzir ? 0.16f : 0.14f + 0.08f * Mathf.Sin(t * 1.6f);
+        GUI.color = new Color(0.25f, 0.92f, 1f, pulsoHolograma * fatorAlpha);
+        GUI.DrawTexture(new Rect(
+            w * (0.56f + 0.03f * Mathf.Sin(t * 0.11f)),
+            h * (0.40f + 0.02f * Mathf.Cos(t * 0.09f)),
+            w * 0.30f, h * 0.38f), texBrilhoCircular);
 
-        for (int i = 0; i < QtdBrilhosLobby; i++)
+        GUI.color = new Color(0.20f, 0.85f, 0.55f, pulsoHolograma * 0.7f * fatorAlpha);
+        GUI.DrawTexture(new Rect(
+            w * (0.04f + 0.02f * Mathf.Cos(t * 0.08f)),
+            h * (0.58f + 0.02f * Mathf.Sin(t * 0.10f)),
+            w * 0.26f, h * 0.34f), texBrilhoCircular);
+
+        // Partículas leves flutuando (deriva lenta + cintilação suave).
+        int qtd = OpcoesOrbit.qualidadeGrafica <= 0 ? QtdBrilhosLobby / 2
+                : OpcoesOrbit.qualidadeGrafica == 1 ? (QtdBrilhosLobby * 3) / 4
+                : QtdBrilhosLobby;
+        for (int i = 0; i < qtd; i++)
         {
-            float onda = (Mathf.Sin(Time.unscaledTime * velocidadesBrilho[i] + i * 1.37f) + 1f) * 0.5f;
-            float alpha = Mathf.Pow(onda, 2.0f) * 0.75f;
+            float onda = (Mathf.Sin(t * velocidadesBrilho[i] * (reduzir ? 0.5f : 1f) + i * 1.37f) + 1f) * 0.5f;
+            float alpha = Mathf.Pow(onda, 2.0f) * 0.70f * fatorAlpha;
             float tamanho = (i % 3 == 0) ? 18f : 11f;
 
             if (i % 4 == 0)
@@ -1196,12 +1507,47 @@ public class HUDXbox : MonoBehaviour
             else
                 GUI.color = new Color(0.35f, 0.95f, 1f, alpha);
 
-            float px = posicoesBrilho[i].x * w - (tamanho * 0.5f);
-            float py = posicoesBrilho[i].y * h - (tamanho * 0.5f);
+            float derivaX = Mathf.Sin(t * 0.16f + i * 2.1f) * 14f;
+            float derivaY = Mathf.Cos(t * 0.12f + i * 1.6f) * 10f;
+            float px = posicoesBrilho[i].x * w - (tamanho * 0.5f) + derivaX;
+            float py = posicoesBrilho[i].y * h - (tamanho * 0.5f) + derivaY;
             GUI.DrawTexture(new Rect(px, py, tamanho, tamanho), texBrilhoCircular);
         }
 
         GUI.color = corAnterior;
+    }
+
+    // Gradiente vertical em faixas (sem textura nova): topo -> base.
+    private void DesenharGradienteVertical(Rect area, Color corTopo, Color corBase, int faixas)
+    {
+        if (texBranca == null || faixas <= 0) return;
+        Color corAnterior = GUI.color;
+        float alturaFaixa = area.height / faixas;
+        for (int i = 0; i < faixas; i++)
+        {
+            float fracao = faixas == 1 ? 0f : (float)i / (faixas - 1);
+            GUI.color = Color.Lerp(corTopo, corBase, fracao);
+            // +1 de altura evita fresta entre faixas.
+            GUI.DrawTexture(new Rect(area.x, area.y + i * alturaFaixa,
+                area.width, alturaFaixa + 1f), texBranca);
+        }
+        GUI.color = corAnterior;
+    }
+
+    // Véu animado sobre a arte de fundo dos menus: escurece um pouco as
+    // bordas (leitura dos botões) e traz um respiro de luz azul-petróleo
+    // bem lento. Intensidade baixa para nunca apagar a arte dele.
+    private void DesenharVeuAnimadoMenus(float w, float h, float intensidade)
+    {
+        if (texBranca == null) return;
+        bool reduzir = OpcoesOrbit.reduzirClaroes;
+        float respiro = reduzir ? 0.85f : 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 0.45f);
+        float forca = intensidade * respiro * (OpcoesOrbit.altoContraste ? 1.35f : 1f);
+
+        DesenharGradienteVertical(new Rect(0f, 0f, w, h),
+            new Color(0.02f, 0.05f, 0.11f, 0.34f * forca),
+            new Color(0.02f, 0.10f, 0.10f, 0.42f * forca),
+            OpcoesOrbit.qualidadeGrafica <= 0 ? 10 : 20);
     }
 
     private bool DesenharBotaoImagem(Rect area, Texture2D textura, string textoFallback, int indiceBotao)
@@ -1602,8 +1948,9 @@ public class HUDXbox : MonoBehaviour
 
                 if (ativo)
                 {
-                    modelo.transform.Rotate(0f, 35f * Time.unscaledDeltaTime, 0f, Space.Self);
-
+                    // O giro fica no Update (AtualizarRotacaoVitrine):
+                    // aqui dentro do OnGUI ele rodaria várias vezes por
+                    // quadro, com velocidade irregular.
                     Renderer[] rends = modelo.GetComponentsInChildren<Renderer>();
                     foreach (var r in rends)
                     {
@@ -1765,41 +2112,73 @@ public class HUDXbox : MonoBehaviour
         {
             GUI.color = Color.white;
             GUI.DrawTexture(new Rect(0f, 0f, w, h), imagemCustom, ScaleMode.ScaleAndCrop);
-            GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.42f);
-            GUI.DrawTexture(new Rect(0f, 0f, w, h), texBranca);
+            // Só um véu leve animado sobre a arte dele (nunca apaga).
+            DesenharVeuAnimadoMenus(w, h, 0.8f);
+            DesenharBrilhosHangar(w, h);
             GUI.color = Color.white;
             return;
         }
 
-        GUI.color = new Color(0.04f, 0.06f, 0.13f, 1f);
-        GUI.DrawTexture(new Rect(0f, 0f, w, h), texBranca);
+        bool reduzir = OpcoesOrbit.reduzirClaroes;
+        float t = Time.unscaledTime;
+        float fatorAlpha = (reduzir ? 0.4f : 1f) * (OpcoesOrbit.altoContraste ? 0.5f : 1f);
 
-        GUI.color = new Color(0.08f, 0.16f, 0.30f, 0.55f);
-        GUI.DrawTexture(new Rect(0f, h * 0.25f, w, h * 0.50f), texBranca);
+        // Gradiente de fundo nas cores dos mapas: azul-noite no topo
+        // (Base Lunar), roxo-azulado no meio e verde-petróleo embaixo
+        // (Planície/Pântano), com um respiro de luz bem lento.
+        float respiro = reduzir ? 0f : 0.03f * Mathf.Sin(t * 0.4f);
+        DesenharGradienteVertical(new Rect(0f, 0f, w, h),
+            new Color(0.03f, 0.05f, 0.12f, 1f),
+            new Color(0.03f, 0.13f + respiro, 0.12f, 1f),
+            OpcoesOrbit.qualidadeGrafica <= 0 ? 12 : 24);
 
-        GUI.color = new Color(0.18f, 0.08f, 0.28f, 0.35f);
-        GUI.DrawTexture(new Rect(w * 0.15f, h * 0.10f, w * 0.70f, h * 0.40f), texBranca);
+        // Nebulosas suaves passeando devagar (ciano, roxo e verde).
+        if (texBrilhoCircular != null)
+        {
+            GUI.color = new Color(0.16f, 0.45f, 0.85f, 0.30f * fatorAlpha);
+            GUI.DrawTexture(new Rect(w * (0.08f + 0.03f * Mathf.Sin(t * 0.07f)),
+                h * 0.02f, w * 0.55f, h * 0.55f), texBrilhoCircular);
+            GUI.color = new Color(0.45f, 0.20f, 0.70f, 0.24f * fatorAlpha);
+            GUI.DrawTexture(new Rect(w * (0.48f + 0.03f * Mathf.Cos(t * 0.06f)),
+                h * 0.10f, w * 0.50f, h * 0.50f), texBrilhoCircular);
+            GUI.color = new Color(0.15f, 0.65f, 0.40f, 0.20f * fatorAlpha);
+            GUI.DrawTexture(new Rect(w * 0.30f,
+                h * (0.52f + 0.02f * Mathf.Sin(t * 0.08f)),
+                w * 0.45f, h * 0.42f), texBrilhoCircular);
+        }
 
+        // Estrelas cintilando com deriva lateral lenta (parallax: as
+        // maiores andam um pouco mais). Quantidade conforme a qualidade.
         if (estrelas != null)
         {
-            for (int i = 0; i < estrelas.Length; i++)
+            int qtdEstrelas = OpcoesOrbit.qualidadeGrafica <= 0 ? estrelas.Length / 2
+                            : OpcoesOrbit.qualidadeGrafica == 1 ? (estrelas.Length * 3) / 4
+                            : estrelas.Length;
+            for (int i = 0; i < qtdEstrelas; i++)
             {
-                float brilho = 0.35f + 0.65f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * estrelas[i].z + i));
+                float cintila = reduzir
+                    ? 0.75f
+                    : 0.35f + 0.65f * Mathf.Abs(Mathf.Sin(t * estrelas[i].z * 0.6f + i));
                 float tam = (i % 4 == 0) ? 3f : 2f;
-                GUI.color = new Color(0.85f, 0.95f, 1f, brilho);
-                GUI.DrawTexture(new Rect(estrelas[i].x * w, estrelas[i].y * h, tam, tam), texBranca);
+                float deriva = reduzir ? 0f : (t * (2f + tam * 1.5f) + i * 37f) % (w + 8f);
+                float px = (estrelas[i].x * w + deriva) % (w + 8f) - 4f;
+                GUI.color = new Color(0.85f, 0.95f, 1f, cintila * (OpcoesOrbit.altoContraste ? 0.55f : 1f));
+                GUI.DrawTexture(new Rect(px, estrelas[i].y * h, tam, tam), texBranca);
             }
         }
 
         if (mostrarGradeTatica)
         {
             float horizonteY = h * 0.66f;
-            GUI.color = new Color(0.05f, 0.12f, 0.22f, 0.85f);
-            GUI.DrawTexture(new Rect(0f, horizonteY, w, h - horizonteY), texBranca);
+            DesenharGradienteVertical(new Rect(0f, horizonteY, w, h - horizonteY),
+                new Color(0.05f, 0.14f, 0.20f, 0.88f),
+                new Color(0.02f, 0.06f, 0.10f, 0.92f), 8);
 
-            GUI.color = new Color(0.15f, 0.75f, 1f, 0.28f);
+            float brilhoHorizonte = reduzir ? 0.30f : 0.26f + 0.10f * Mathf.Sin(t * 1.8f);
+            GUI.color = new Color(0.15f, 0.75f, 1f, brilhoHorizonte);
             GUI.DrawTexture(new Rect(0f, horizonteY, w, 2f), texBranca);
 
+            GUI.color = new Color(0.15f, 0.75f, 1f, 0.16f * fatorAlpha + 0.06f);
             for (int l = 1; l <= 5; l++)
             {
                 float ly = horizonteY + Mathf.Pow(l / 5f, 1.5f) * (h - horizonteY);

@@ -62,10 +62,13 @@ public class LiderController : MonoBehaviour
 
     private Vector3 direcaoMiraAtual = Vector3.right;
 
-    // Transição voar/pousar e inclinação suaves (só visual).
+    // Transição voar/pousar e inclinação suaves (só visual: a mira e o
+    // tiro usam direcaoMiraAtual/posição, nunca o pitch/roll da raiz).
     private float velocidadeVerticalSuave = 0f;
-    private float inclinacaoLateralSuave = 0f;
+    private float inclinacaoCurvaGraus = 0f;   // banking atual, em graus
     private float inclinacaoFrenteSuave = 0f;
+    private Vector3 direcaoMiraAnterior = Vector3.right;
+    private float velocidadeViradaSuave = 0f;  // graus/s da mira, suavizado
     private bool transicaoVooAtiva = false;
 
     void Start()
@@ -73,6 +76,7 @@ public class LiderController : MonoBehaviour
         vidaAtual = vidaMaxima;
         transform.position = new Vector3(transform.position.x, estaVoando ? alturaVoo : alturaChao, transform.position.z);
         direcaoMiraAtual = Vector3.right;
+        direcaoMiraAnterior = Vector3.right;
         visualModeloNave = PlugarModeloNave(transform, modeloNaveLider, Color.white, false);
         AtualizarVisibilidadeVisualNave();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
@@ -337,26 +341,70 @@ public class LiderController : MonoBehaviour
 
         if (direcaoMiraAtual.sqrMagnitude > 0.01f)
         {
-            // Nave aponta para a mira, inclinando nas curvas (voando) e
+            // Nave aponta para a mira, inclinando nas curvas (banking
+            // proporcional à velocidade da virada + deslize lateral) e
             // mergulhando/empinando conforme acelera para frente/trás.
             // Valores suavizados: a inclinação entra e sai sem solavanco,
             // e a subida/descida da transição também empina/mergulha.
-            Quaternion rotacaoAlvo = Quaternion.LookRotation(direcaoMiraAtual, Vector3.up);
-            float lateralAlvo = 0f;
-            float frenteAlvo = 0f;
-            if (estaVoando || transicaoVooAtiva)
+            // Só visual: o tiro sai de direcaoMiraAtual (plana) e da
+            // posição, então pitch/roll da raiz não mudam a mira.
+            float dt = Time.deltaTime;
+            Vector3 miraPlana = new Vector3(
+                direcaoMiraAtual.x, 0f, direcaoMiraAtual.z);
+            if (miraPlana.sqrMagnitude > 0.01f)
             {
-                lateralAlvo = Vector3.Dot(direcaoMovimentoAtual, transform.right);
-                frenteAlvo = Vector3.Dot(direcaoMovimentoAtual, direcaoMiraAtual);
+                miraPlana.Normalize();
+                if (dt > 0.0001f)
+                {
+                    // Virada da mira neste quadro (graus/s; positivo =
+                    // virando para a direita). O teto ignora o chicote
+                    // do mouse de um quadro só.
+                    float viradaInstantanea = Mathf.Clamp(
+                        Vector3.SignedAngle(direcaoMiraAnterior, miraPlana,
+                                            Vector3.up) / dt,
+                        -280f, 280f);
+                    velocidadeViradaSuave = Mathf.Lerp(
+                        velocidadeViradaSuave, viradaInstantanea,
+                        1f - Mathf.Exp(-9f * dt));
+                }
+                direcaoMiraAnterior = miraPlana;
             }
-            float suavizar = 1f - Mathf.Exp(-6.5f * Time.deltaTime);
-            inclinacaoLateralSuave = Mathf.Lerp(inclinacaoLateralSuave, lateralAlvo, suavizar);
-            inclinacaoFrenteSuave = Mathf.Lerp(inclinacaoFrenteSuave, frenteAlvo, suavizar);
-            float empinaTransicao = Mathf.Clamp(-velocidadeVerticalSuave * 2.4f, -13f, 13f);
-            rotacaoAlvo *= Quaternion.Euler(
-                inclinacaoFrenteSuave * 10f + empinaTransicao, 0f,
-                -inclinacaoLateralSuave * 26f);
-            float fator = 1f - Mathf.Exp(-11f * Time.deltaTime);
+            else
+            {
+                miraPlana = direcaoMiraAnterior;
+            }
+
+            bool noAr = estaVoando || transicaoVooAtiva;
+            Vector3 direitaMira = Vector3.Cross(Vector3.up, miraPlana);
+            float lateral = Vector3.Dot(direcaoMovimentoAtual, direitaMira);
+            float frente = Vector3.Dot(direcaoMovimentoAtual, miraPlana);
+
+            OpcoesOrbit.GarantirCarregado();
+            float fatorAcessibilidade =
+                OpcoesOrbit.reduzirTremida ? 0.65f : 1f;
+
+            // Banking: virar rápido deita a nave para dentro da curva;
+            // deslizar de lado também deita um pouco. No chão, volta a 0.
+            float curvaAlvoGraus = noAr
+                ? Mathf.Clamp(-velocidadeViradaSuave * 0.115f
+                              - lateral * 17f, -31f, 31f)
+                  * fatorAcessibilidade
+                : 0f;
+            float suavizar = 1f - Mathf.Exp(-6.5f * dt);
+            inclinacaoCurvaGraus = Mathf.Lerp(
+                inclinacaoCurvaGraus, curvaAlvoGraus, suavizar);
+            inclinacaoFrenteSuave = Mathf.Lerp(
+                inclinacaoFrenteSuave, noAr ? frente : 0f, suavizar);
+
+            float empinaTransicao = Mathf.Clamp(
+                -velocidadeVerticalSuave * 2.4f, -13f, 13f)
+                * fatorAcessibilidade;
+            Quaternion rotacaoAlvo =
+                Quaternion.LookRotation(miraPlana, Vector3.up) *
+                Quaternion.Euler(
+                    inclinacaoFrenteSuave * 10f + empinaTransicao, 0f,
+                    inclinacaoCurvaGraus);
+            float fator = 1f - Mathf.Exp(-11f * dt);
             transform.rotation = Quaternion.Slerp(transform.rotation, rotacaoAlvo, fator);
         }
 
@@ -694,6 +742,9 @@ public class LiderController : MonoBehaviour
 
         vidaAtual = 0f;
         estaMorto = true;
+        inclinacaoCurvaGraus = 0f;
+        inclinacaoFrenteSuave = 0f;
+        velocidadeViradaSuave = 0f;
         tempoRestanteRenascimento = tempoRenascimento;
         ultimoSegundoContagem = Mathf.CeilToInt(tempoRenascimento);
         EfeitosOrbit.ExplosaoGrande(transform.position, new Color(1f, 0.45f, 0.20f));
@@ -719,9 +770,13 @@ public class LiderController : MonoBehaviour
             MapaTerrenoOrbit.AlturaSolo(posicaoBase) + alturaVoo,
             posicaoBase.z);
         direcaoMiraAtual = Vector3.right;
+        direcaoMiraAnterior = Vector3.right;
         transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
 
         velocidadeVerticalSuave = 0f;
+        inclinacaoCurvaGraus = 0f;
+        inclinacaoFrenteSuave = 0f;
+        velocidadeViradaSuave = 0f;
         transicaoVooAtiva = false;
         AtualizarVisibilidadeVisualNave();
         SonsOrbit.Tocar(SonsOrbit.Som.Renascer, 0.85f);

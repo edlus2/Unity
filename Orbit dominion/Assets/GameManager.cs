@@ -125,6 +125,28 @@ public class GameManager : MonoBehaviour
     public string detalheFimPartida = "";
     public bool proximaFaseDisponivel = false;
 
+    // Câmera lenta breve no golpe final: o tempo desacelera por menos de
+    // 1 s (tempo real) e depois congela como sempre para a tela de fim.
+    // O painel/confete do HUD só aparecem quando ela termina.
+    private bool cameraLentaAtiva = false;
+    private float duracaoCameraLenta = 0f;
+    private float tempoRestanteCameraLenta = 0f;
+    private float escalaCameraLenta = 0.25f;
+    private float fixedDeltaOriginal = 0.02f;
+    private float instantePainelFim = -100f;
+
+    public bool CameraLentaGolpeFinalAtiva => cameraLentaAtiva;
+
+    // 0 no golpe final, 1 quando a tela de fim pode aparecer.
+    public float ProgressoCameraLentaGolpeFinal =>
+        cameraLentaAtiva && duracaoCameraLenta > 0.01f
+            ? Mathf.Clamp01(1f - tempoRestanteCameraLenta / duracaoCameraLenta)
+            : 1f;
+
+    // Segundos (tempo real) desde que o painel de fim apareceu; negativo
+    // durante a câmera lenta. O HUD usa isto para o confete/entrada.
+    public float SegundosDesdePainelFim => Time.unscaledTime - instantePainelFim;
+
     private Terrain terrainExclusivoAtivo;
 
     public BaseController BaseSobAtaqueAtual =>
@@ -235,6 +257,7 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
+        CancelarCameraLentaGolpeFinal();
         Time.timeScale = 0f;
         jogoEmAndamento = false;
         partidaFinalizada = false;
@@ -304,6 +327,10 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
+        // A câmera lenta roda em tempo real, mesmo com a partida encerrada.
+        if (cameraLentaAtiva)
+            AtualizarCameraLentaGolpeFinal();
+
         if (!jogoEmAndamento) return;
 
         if (modoSelecionado == ModoJogo.Sobrevivencia)
@@ -445,6 +472,7 @@ public class GameManager : MonoBehaviour
 
     public void IniciarModoBatalhaLivre(int mapaIndex, int dificuldade)
     {
+        CancelarCameraLentaGolpeFinal();
         modoSelecionado = ModoJogo.BatalhaLivre;
         mapaBatalhaLivreAtual = mapaIndex;
         dificuldadeAtual = dificuldade;
@@ -459,6 +487,7 @@ public class GameManager : MonoBehaviour
 
     public void IniciarModoCampanha(int nivelDificuldade, int fase)
     {
+        CancelarCameraLentaGolpeFinal();
         modoSelecionado = ModoJogo.CampanhaFases;
         dificuldadeAtual = nivelDificuldade;
         faseCampanhaAtual = fase;
@@ -478,6 +507,7 @@ public class GameManager : MonoBehaviour
 
     public void IniciarModoSobrevivencia(int mapaIndex)
     {
+        CancelarCameraLentaGolpeFinal();
         modoSelecionado = ModoJogo.Sobrevivencia;
         mapaSobrevivenciaAtual = mapaIndex;
         ondaAtual = 0;
@@ -494,6 +524,7 @@ public class GameManager : MonoBehaviour
 
     private void IniciarPartidaComPerfil()
     {
+        CancelarCameraLentaGolpeFinal();
         LimparUnidadesEProjeteisDaArena();
 
         baseSobAtaque = null;
@@ -1032,6 +1063,7 @@ public class GameManager : MonoBehaviour
 
     public void VoltarAoLobby()
     {
+        CancelarCameraLentaGolpeFinal();
         LimparUnidadesEProjeteisDaArena();
         jogoEmAndamento = false;
         partidaFinalizada = false;
@@ -1135,11 +1167,100 @@ public class GameManager : MonoBehaviour
         vitoriaUltimaPartida = vitoria;
         moedasGanhasUltimaPartida = moedasGanhas;
         detalheFimPartida = detalhe;
-        Time.timeScale = 0f;
 
         int modo = modoSelecionado == ModoJogo.CampanhaFases ? 1
                  : modoSelecionado == ModoJogo.Sobrevivencia ? 2 : 0;
         ProgressoOrbit.RegistrarFimDePartida(vitoria, modo, moedasGanhas, ondaAtual);
         SonsOrbit.Tocar(vitoria ? SonsOrbit.Som.Vitoria : SonsOrbit.Som.Derrota, 0.95f);
+
+        // Golpe final em câmera lenta breve; ao terminar, congela em 0
+        // como antes e a tela de fim aparece. Na derrota é mais curto e
+        // menos lento (tom sóbrio, sem comemoração).
+        IniciarCameraLentaGolpeFinal(vitoria);
+    }
+
+    private void IniciarCameraLentaGolpeFinal(bool vitoria)
+    {
+        OpcoesOrbit.GarantirCarregado();
+
+        duracaoCameraLenta = vitoria ? 0.95f : 0.55f;
+        escalaCameraLenta = vitoria ? 0.22f : 0.40f;
+
+        // Acessibilidade/qualidade: efeito mais curto e suave.
+        if (OpcoesOrbit.reduzirTremida)
+        {
+            duracaoCameraLenta *= 0.55f;
+            escalaCameraLenta = Mathf.Min(0.55f, escalaCameraLenta + 0.18f);
+        }
+        if (OpcoesOrbit.qualidadeGrafica <= 0)
+            duracaoCameraLenta *= 0.8f;
+
+        if (duracaoCameraLenta <= 0.05f)
+        {
+            cameraLentaAtiva = false;
+            instantePainelFim = Time.unscaledTime;
+            Time.timeScale = 0f;
+            return;
+        }
+
+        // Só captura o valor original fora do efeito (nunca o já reduzido).
+        if (!cameraLentaAtiva)
+            fixedDeltaOriginal = Time.fixedDeltaTime > 0.0001f ? Time.fixedDeltaTime : 0.02f;
+        tempoRestanteCameraLenta = duracaoCameraLenta;
+        instantePainelFim = Time.unscaledTime + duracaoCameraLenta;
+        cameraLentaAtiva = true;
+        // Começa em 1 e o Update desacelera suave até a escala lenta.
+        Time.timeScale = 1f;
+        Time.fixedDeltaTime = fixedDeltaOriginal;
+    }
+
+    private void AtualizarCameraLentaGolpeFinal()
+    {
+        tempoRestanteCameraLenta -= Time.unscaledDeltaTime;
+
+        if (tempoRestanteCameraLenta <= 0f)
+        {
+            cameraLentaAtiva = false;
+            tempoRestanteCameraLenta = 0f;
+            instantePainelFim = Time.unscaledTime;
+            Time.fixedDeltaTime = fixedDeltaOriginal;
+            Time.timeScale = 0f;
+            return;
+        }
+
+        // Entra rápido no lento, segura e desacelera até o congelamento
+        // da tela de fim (sem salto brusco de velocidade).
+        float progresso = ProgressoCameraLentaGolpeFinal;
+        float escala;
+        if (progresso < 0.15f)
+            escala = Mathf.Lerp(1f, escalaCameraLenta, progresso / 0.15f);
+        else if (progresso > 0.70f)
+            escala = Mathf.Lerp(escalaCameraLenta, 0f, (progresso - 0.70f) / 0.30f);
+        else
+            escala = escalaCameraLenta;
+
+        Time.timeScale = escala;
+        Time.fixedDeltaTime = fixedDeltaOriginal * Mathf.Max(escala, 0.01f);
+    }
+
+    // Cancela a câmera lenta e devolve o relógio ao estado certo:
+    // congelado (0) se a partida já terminou (lobby/tela de fim), normal
+    // (1) se há partida em andamento. Quem chama ainda define o
+    // timeScale do seu fluxo logo em seguida. Sem isto, sair/reiniciar
+    // no meio do efeito poderia congelar a partida seguinte.
+    private void CancelarCameraLentaGolpeFinal()
+    {
+        if (!cameraLentaAtiva) return;
+        cameraLentaAtiva = false;
+        tempoRestanteCameraLenta = 0f;
+        Time.fixedDeltaTime = fixedDeltaOriginal;
+        Time.timeScale = partidaFinalizada ? 0f : 1f;
+    }
+
+    void OnDisable()
+    {
+        // Se o objeto for desligado no meio do efeito, o Update para:
+        // restaura o relógio aqui para o jogo nunca ficar preso no lento.
+        CancelarCameraLentaGolpeFinal();
     }
 }

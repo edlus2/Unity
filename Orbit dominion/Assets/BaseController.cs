@@ -484,7 +484,11 @@ public class BaseController : MonoBehaviour
 
         OndaVisual.CriarOnda(origem, corRaio, ehBaseCentral ? 4.5f : 2.8f, 0.25f);
         EfeitosOrbit.Faiscas(origem + dir * 0.8f, corRaio, ehBaseCentral ? 10 : 7);
-        SonsOrbit.Tocar(SonsOrbit.Som.TiroPesado, ehBaseCentral ? 0.35f : 0.22f);
+        // Torre com zap de energia próprio: a da base central é mais
+        // longa e grave que a do posto (antes era o tiro pesado genérico).
+        SonsOrbit.Tocar(ehBaseCentral
+            ? SonsOrbit.Som.TiroTorreCentral : SonsOrbit.Som.TiroTorre,
+            ehBaseCentral ? 0.42f : 0.30f);
 
         if (prefabProjetil != null)
         {
@@ -560,7 +564,10 @@ public class BaseController : MonoBehaviour
                 }
                 else if (eraDoJogador)
                 {
-                    SonsOrbit.Tocar(SonsOrbit.Som.Alerta, 0.9f);
+                    // Perda da casinha tem alerta próprio (tons descendo),
+                    // diferente da sirene de "base sob ataque" e sem ficar
+                    // preso na trava de repetição dela.
+                    SonsOrbit.Tocar(SonsOrbit.Som.AlertaPerda, 0.9f);
                     CameraIsometrica.Tremer(0.3f);
                 }
                 else

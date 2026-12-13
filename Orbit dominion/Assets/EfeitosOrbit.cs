@@ -4,9 +4,11 @@ using UnityEngine;
 // ============================================================================
 // EfeitosOrbit — efeitos visuais por código do Orbit Dominion (sem assets).
 //
-// Partículas geradas por código: rastro do motor, explosões (núcleo, chamas,
-// onda de choque, destroços e fumaça), fumaça de dano, faíscas de impacto,
-// anel de captura, flash de impacto e poeira de pouso/decolagem. Tudo com
+// Partículas geradas por código: rastro do motor (reage à velocidade real
+// da nave, com luzes de ponta de asa e balanço de pouso/decolagem),
+// explosões (núcleo, chamas, onda de choque, destroços e fumaça), fumaça
+// de dano, faíscas de impacto, anel de captura, flash de impacto e poeira
+// de pouso/decolagem. Tudo com
 // limite de quantidade para não pesar e respeitando as opções de
 // acessibilidade (reduzir clarões) e a qualidade gráfica escolhida nas
 // Opções (OpcoesOrbit: qualidadeGrafica 0 = Baixa corta camadas extras,
@@ -575,7 +577,8 @@ public static class EfeitosOrbit
     }
 
     // ------------------------------------------------- efeitos contínuos (anexados)
-    // Rastro do motor da nave (jogador e inimigo) + brilho do motor.
+    // Rastro do motor da nave (jogador e inimigo) + brilho do motor,
+    // luzes de ponta de asa e balanço visual de pouso/decolagem.
     public static void GarantirRastroMotor(
         GameObject dono, Func<bool> estaVoando, Func<bool> estaMorto, Color cor)
     {
@@ -974,22 +977,76 @@ public class DestrocoOrbit : MonoBehaviour
     }
 }
 
-// Rastro do motor + brilho pulsante atrás da nave, só enquanto voa.
+// Rastro do motor + brilho pulsante atrás da nave, luzes de ponta de asa
+// (vermelha à esquerda, verde à direita, com strobe duplo) e balanço
+// visual de voo/pouso/decolagem. É o mesmo componente no jogador
+// (LiderController) e no inimigo (InimigoIA): tudo é derivado do
+// movimento real do transform (velocidade horizontal/vertical medida
+// quadro a quadro), então funciona igual nos dois sem mexer na IA.
+// Nada aqui altera posição/rotação de gameplay: o balanço mexe só no
+// suporte do modelo FBX ("Modelo_Nave_Lider"), e o resto são partículas
+// e emissivos filhos. Respeita qualidade gráfica e as opções de reduzir
+// clarões/tremida.
 public class RastroMotorOrbit : MonoBehaviour
 {
     private Func<bool> estaVoando;
     private Func<bool> estaMorto;
     private Color cor;
+    private Color corQuente;
     private ParticleSystem particulas;
     private GameObject brilhoMotor;   // núcleo emissivo
     private GameObject haloMotor;     // halo transparente em volta
+    private MeshRenderer renderizadorBrilho;
     private float fasePulso;
+    private float ultimaIntensidadeBrilho = -1f;
+    private float intensidadeMotorSuave = 0f; // liga/desliga sem corte seco
+
+    // Luzes de ponta de asa (emissivo + halo, sem PointLight).
+    private GameObject luzAsaEsquerda;
+    private GameObject luzAsaDireita;
+    private GameObject haloAsaEsquerda;
+    private GameObject haloAsaDireita;
+    private MeshRenderer renderizadorLuzEsquerda;
+    private MeshRenderer renderizadorLuzDireita;
+    private Vector3 escalaLuzAsa;
+    private Vector3 escalaHaloAsa;
+    private float faseLuz;
+    private float brilhoStrobeSuave = 0f;
+    private float ultimaIntensidadeLuz = -1f;
+    private bool luzParadaAplicada = false;
+
+    // Velocidade real medida do transform (vale para jogador e inimigo,
+    // já inclui turbo, peso das tropas e recuo da IA).
+    private Vector3 posicaoAnterior;
+    private bool temPosicaoAnterior = false;
+    private Vector3 velocidadeHorizontalSuave = Vector3.zero;
+    private float velocidadeVerticalRealSuave = 0f;
+    private float fatorVelocidadeSuave = 0f;
+
+    // Balanço visual: mola amortecida no suporte do modelo (pouso/
+    // decolagem) + flutuação suave pairando.
+    private Transform suporteModelo;
+    private Vector3 suportePosicaoBase;
+    private Quaternion suporteRotacaoBase;
+    private float timerBuscaSuporte = 0f;
+    private float molaY = 0f;
+    private float molaVelocidadeY = 0f;
+    private float faseHover = 0f;
+    private float amplitudeHoverSuave = 0f;
+    private bool voandoAnterior = false;
+    private bool estadoVooInicializado = false;
+    private float picoDescida = 0f;
+    private bool pousoArmado = false;
 
     public void Inicializar(Func<bool> voando, Func<bool> morto, Color corRastro)
     {
         estaVoando = voando;
         estaMorto = morto;
         cor = corRastro;
+        faseLuz = UnityEngine.Random.Range(0f, 1.6f);
+        faseHover = UnityEngine.Random.Range(0f, 6.28f);
+        posicaoAnterior = transform.position;
+        temPosicaoAnterior = true;
 
         GameObject emissor = new GameObject("Efeito_RastroMotor");
         emissor.transform.SetParent(transform, false);
@@ -998,7 +1055,7 @@ public class RastroMotorOrbit : MonoBehaviour
         // Gradiente de 3 cores: nasce quase branco (quente), passa pela cor
         // da facção e some escurecendo. Tamanho: nasce fino, engrossa um
         // pouco e afina na ponta, como chama de motor.
-        Color corQuente = Color.Lerp(cor, Color.white, 0.65f);
+        corQuente = Color.Lerp(cor, Color.white, 0.65f);
         Color corFria = Color.Lerp(cor, Color.black, 0.45f);
         AnimationCurve curvaTamanho = new AnimationCurve(
             new Keyframe(0f, 0.55f),
@@ -1017,7 +1074,7 @@ public class RastroMotorOrbit : MonoBehaviour
         main.loop = true;
         main.duration = 1f;
         main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.4f);
-        main.maxParticles = 110;
+        main.maxParticles = 150;
 
         ParticleSystem.EmissionModule emissao = particulas.emission;
         emissao.rateOverTime = 0f;
@@ -1037,10 +1094,12 @@ public class RastroMotorOrbit : MonoBehaviour
         brilhoMotor.transform.SetParent(transform, false);
         brilhoMotor.transform.localPosition = new Vector3(0f, -0.05f, -1.3f);
         brilhoMotor.transform.localScale = Vector3.one * 0.40f;
-        MeshRenderer mr = brilhoMotor.GetComponent<MeshRenderer>();
-        mr.sharedMaterial = ModeloOrbit.MaterialEmissivo(corQuente, 2.0f);
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        mr.receiveShadows = false;
+        renderizadorBrilho = brilhoMotor.GetComponent<MeshRenderer>();
+        renderizadorBrilho.sharedMaterial =
+            ModeloOrbit.MaterialEmissivo(corQuente, 2.0f);
+        renderizadorBrilho.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderizadorBrilho.receiveShadows = false;
 
         haloMotor = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         haloMotor.name = "Efeito_HaloMotor";
@@ -1051,60 +1110,427 @@ public class RastroMotorOrbit : MonoBehaviour
         MeshRenderer mrHalo = haloMotor.GetComponent<MeshRenderer>();
         mrHalo.sharedMaterial = ModeloOrbit.MaterialTransparente(
             new Color(cor.r, cor.g, cor.b, 0.30f));
-        mrHalo.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mrHalo.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
         mrHalo.receiveShadows = false;
+
+        // Luzes de navegação nas pontas das asas: vermelha à esquerda
+        // (-X) e verde à direita (+X), como avião de verdade. A raiz do
+        // líder tem escala achatada (1,5 / 0,7 / 1,5 na cena), então
+        // posição e tamanho são compensados pela escala do pai para a
+        // luz sair redonda e no lugar certo no mundo (o modelo da nave
+        // tem 2,6 m na maior dimensão: pontas perto de +-1,2 m).
+        Vector3 escalaPai = transform.lossyScale;
+        escalaLuzAsa = new Vector3(
+            0.17f / Mathf.Max(Mathf.Abs(escalaPai.x), 0.01f),
+            0.17f / Mathf.Max(Mathf.Abs(escalaPai.y), 0.01f),
+            0.17f / Mathf.Max(Mathf.Abs(escalaPai.z), 0.01f));
+        escalaHaloAsa = escalaLuzAsa * 2.6f;
+        luzAsaEsquerda = CriarLuzAsa("Efeito_LuzAsaEsquerda",
+            new Color(1f, 0.16f, 0.12f), -1f,
+            out renderizadorLuzEsquerda, out haloAsaEsquerda);
+        luzAsaDireita = CriarLuzAsa("Efeito_LuzAsaDireita",
+            new Color(0.15f, 1f, 0.35f), 1f,
+            out renderizadorLuzDireita, out haloAsaDireita);
 
         particulas.Play();
     }
 
+    private GameObject CriarLuzAsa(
+        string nome, Color corLuz, float lado,
+        out MeshRenderer renderizador, out GameObject halo)
+    {
+        Vector3 escalaPai = transform.lossyScale;
+        Vector3 posicaoLocal = new Vector3(
+            lado * 1.18f / Mathf.Max(Mathf.Abs(escalaPai.x), 0.01f),
+            0.10f / Mathf.Max(Mathf.Abs(escalaPai.y), 0.01f),
+            -0.18f / Mathf.Max(Mathf.Abs(escalaPai.z), 0.01f));
+
+        GameObject luz = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        luz.name = nome;
+        Destroy(luz.GetComponent<Collider>());
+        luz.transform.SetParent(transform, false);
+        luz.transform.localPosition = posicaoLocal;
+        luz.transform.localScale = escalaLuzAsa;
+        renderizador = luz.GetComponent<MeshRenderer>();
+        renderizador.sharedMaterial = ModeloOrbit.MaterialEmissivo(corLuz, 1.2f);
+        renderizador.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderizador.receiveShadows = false;
+
+        halo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        halo.name = nome + "_Halo";
+        Destroy(halo.GetComponent<Collider>());
+        halo.transform.SetParent(transform, false);
+        halo.transform.localPosition = posicaoLocal;
+        halo.transform.localScale = escalaHaloAsa;
+        MeshRenderer mrHalo = halo.GetComponent<MeshRenderer>();
+        mrHalo.sharedMaterial = ModeloOrbit.MaterialTransparente(
+            new Color(corLuz.r, corLuz.g, corLuz.b, 0.28f));
+        mrHalo.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+        mrHalo.receiveShadows = false;
+        return luz;
+    }
+
     void Update()
     {
-        bool ativo = estaVoando != null && estaVoando() &&
-                     (estaMorto == null || !estaMorto()) &&
-                     GameManager.Instance != null && GameManager.Instance.JogoEstaAtivo();
+        float dt = Time.deltaTime;
+        bool morto = estaMorto != null && estaMorto();
+        bool voando = estaVoando != null && estaVoando();
+        bool partidaAtiva = GameManager.Instance != null &&
+                            GameManager.Instance.JogoEstaAtivo();
+        OpcoesOrbit.GarantirCarregado();
 
-        if (particulas != null)
+        AtualizarVelocidadeReal(dt, morto, partidaAtiva);
+        float alturaAcimaSolo = transform.position.y -
+            MapaTerrenoOrbit.AlturaSolo(transform.position);
+
+        // Motor ligado voando e durante a descida/subida da transição
+        // (antes cortava no instante do pouso, com a nave ainda no ar).
+        // Pousada no chão (altura ~1 m) ele desliga suave.
+        bool motorLigado = partidaAtiva && !morto &&
+            (voando || alturaAcimaSolo > 1.55f ||
+             Mathf.Abs(velocidadeVerticalRealSuave) > 0.9f);
+        intensidadeMotorSuave = Mathf.MoveTowards(
+            intensidadeMotorSuave, motorLigado ? 1f : 0f, dt * 5f);
+
+        AtualizarMola(dt, voando, morto, partidaAtiva, alturaAcimaSolo);
+        AtualizarRastro();
+        AtualizarBrilhoMotor(dt);
+        AtualizarLuzesAsa(dt, partidaAtiva && !morto, voando);
+        AplicarBalancoVisual(dt, voando, motorLigado);
+    }
+
+    // Mede a velocidade de verdade pelo deslocamento do transform.
+    // Teleporte (renascer na base) é ignorado para não gerar pico falso.
+    private void AtualizarVelocidadeReal(float dt, bool morto, bool partidaAtiva)
+    {
+        if (!temPosicaoAnterior || dt <= 0.0001f)
         {
-            ParticleSystem.EmissionModule emissao = particulas.emission;
-            OpcoesOrbit.GarantirCarregado();
-            float taxa = OpcoesOrbit.qualidadeGrafica <= 0 ? 16f
-                       : OpcoesOrbit.qualidadeGrafica == 1 ? 28f : 40f;
-            emissao.rateOverTime = ativo ? taxa : 0f;
-
-            // As partículas ficam para trás no mundo (velocidade contrária
-            // ao bico da nave), formando o rastro.
-            ParticleSystem.VelocityOverLifetimeModule velocidade =
-                particulas.velocityOverLifetime;
-            velocidade.enabled = true;
-            velocidade.space = ParticleSystemSimulationSpace.World;
-            Vector3 paraTras = -transform.forward * 3.2f;
-            velocidade.x = paraTras.x;
-            velocidade.y = paraTras.y;
-            velocidade.z = paraTras.z;
+            posicaoAnterior = transform.position;
+            temPosicaoAnterior = true;
+            return;
         }
 
-        if (brilhoMotor != null)
+        Vector3 deslocamento = transform.position - posicaoAnterior;
+        posicaoAnterior = transform.position;
+        if (deslocamento.magnitude > 3.5f)
         {
-            if (brilhoMotor.activeSelf != ativo)
-                brilhoMotor.SetActive(ativo);
-            if (haloMotor != null && haloMotor.activeSelf != ativo)
-                haloMotor.SetActive(ativo);
-            if (ativo)
+            velocidadeHorizontalSuave = Vector3.zero;
+            velocidadeVerticalRealSuave = 0f;
+            fatorVelocidadeSuave = 0f;
+            molaY = 0f;
+            molaVelocidadeY = 0f;
+            pousoArmado = false;
+            picoDescida = 0f;
+            return;
+        }
+
+        Vector3 velocidadeHorizontal = new Vector3(
+            deslocamento.x, 0f, deslocamento.z) / dt;
+        float velocidadeVertical = deslocamento.y / dt;
+        if (morto || !partidaAtiva)
+        {
+            velocidadeHorizontal = Vector3.zero;
+            velocidadeVertical = 0f;
+        }
+
+        float suavizarH = 1f - Mathf.Exp(-8f * dt);
+        velocidadeHorizontalSuave = Vector3.Lerp(
+            velocidadeHorizontalSuave, velocidadeHorizontal, suavizarH);
+        float suavizarV = 1f - Mathf.Exp(-10f * dt);
+        velocidadeVerticalRealSuave = Mathf.Lerp(
+            velocidadeVerticalRealSuave, velocidadeVertical, suavizarV);
+
+        // 13,5 m/s ~ voo rápido (jogador 14, turbo passa disso e satura).
+        float fatorAlvo = Mathf.Clamp01(
+            velocidadeHorizontalSuave.magnitude / 13.5f);
+        fatorVelocidadeSuave = Mathf.Lerp(
+            fatorVelocidadeSuave, fatorAlvo, 1f - Mathf.Exp(-5f * dt));
+    }
+
+    // 0 pairando/pousada, 1 em voo rápido ou subindo forte na decolagem.
+    private float FatorMotor
+    {
+        get
+        {
+            float subida = Mathf.Clamp01(
+                Mathf.Abs(velocidadeVerticalRealSuave) / 6f);
+            return Mathf.Clamp01(fatorVelocidadeSuave + subida * 0.25f);
+        }
+    }
+
+    private void AtualizarRastro()
+    {
+        if (particulas == null) return;
+        float fator = FatorMotor;
+
+        // Quantidade, tamanho, vida e velocidade das partículas crescem
+        // com a velocidade: pairando é um fiozinho, rápido é um jato.
+        // (startSize/startSpeed/startLifetime podem mudar com o sistema
+        // tocando; só duration/loop é que não podem.)
+        ParticleSystem.EmissionModule emissao = particulas.emission;
+        float taxaBase = OpcoesOrbit.qualidadeGrafica <= 0 ? 16f
+                       : OpcoesOrbit.qualidadeGrafica == 1 ? 28f : 40f;
+        emissao.rateOverTime =
+            taxaBase * (0.50f + 0.85f * fator) * intensidadeMotorSuave;
+
+        ParticleSystem.MainModule main = particulas.main;
+        float tamanho = 0.38f * (0.82f + 0.50f * fator);
+        main.startSize = new ParticleSystem.MinMaxCurve(
+            tamanho * 0.7f, tamanho * 1.25f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(
+            0.5f + 0.9f * fator, 1.2f + 2.2f * fator);
+        float vida = 0.42f + 0.28f * fator;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(
+            vida * 0.65f, vida);
+
+        // As partículas ficam para trás no mundo, contra o movimento real
+        // (não só contra o bico: voando de lado o rastro acompanha) e
+        // descem um pouco quando a nave sobe.
+        ParticleSystem.VelocityOverLifetimeModule velocidade =
+            particulas.velocityOverLifetime;
+        velocidade.enabled = true;
+        velocidade.space = ParticleSystemSimulationSpace.World;
+        Vector3 frente = transform.forward;
+        frente.y = 0f;
+        if (frente.sqrMagnitude < 0.01f) frente = Vector3.forward;
+        frente.Normalize();
+        Vector3 direcaoTras = -frente;
+        float velocidadeReal = velocidadeHorizontalSuave.magnitude;
+        if (velocidadeReal > 1f)
+        {
+            direcaoTras = -(velocidadeHorizontalSuave / velocidadeReal * 0.65f
+                            + frente * 0.35f);
+            if (direcaoTras.sqrMagnitude > 0.01f)
+                direcaoTras.Normalize();
+            else
+                direcaoTras = -frente;
+        }
+        float forcaTras = 2.4f + velocidadeReal * 0.32f + fator * 1.2f;
+        Vector3 paraTras = direcaoTras * forcaTras;
+        paraTras.y = -velocidadeVerticalRealSuave * 0.35f;
+        velocidade.x = paraTras.x;
+        velocidade.y = paraTras.y;
+        velocidade.z = paraTras.z;
+    }
+
+    private void AtualizarBrilhoMotor(float dt)
+    {
+        if (brilhoMotor == null) return;
+        bool visivel = intensidadeMotorSuave > 0.03f;
+        if (brilhoMotor.activeSelf != visivel)
+            brilhoMotor.SetActive(visivel);
+        if (haloMotor != null && haloMotor.activeSelf != visivel)
+            haloMotor.SetActive(visivel);
+        if (!visivel) return;
+
+        float fator = FatorMotor;
+        // Pulso com duas frequências (menos mecânico), amolecido pela
+        // opção "reduzir clarões". O tamanho e o brilho do núcleo
+        // crescem com a velocidade e somem suave ao pousar.
+        float fatorClaroes = 0.70f + 0.30f * OpcoesOrbit.FatorClaroes;
+        fasePulso += dt * (11f + 7f * fator);
+        float pulso = 0.07f * Mathf.Sin(fasePulso)
+                    + 0.03f * Mathf.Sin(fasePulso * 2.7f);
+        float escala = (0.34f + 0.20f * fator + pulso) *
+                       fatorClaroes * (0.35f + 0.65f * intensidadeMotorSuave);
+        brilhoMotor.transform.localScale = Vector3.one * escala;
+        if (haloMotor != null)
+            haloMotor.transform.localScale =
+                Vector3.one * escala * (1.8f + 0.5f * fator);
+
+        if (renderizadorBrilho != null)
+        {
+            float intensidade = 1.5f + 1.7f * fator;
+            if (Mathf.Abs(intensidade - ultimaIntensidadeBrilho) >= 0.1f)
             {
-                // Pulso com duas frequências (menos mecânico) e amolecido
-                // pela opção "reduzir clarões".
-                OpcoesOrbit.GarantirCarregado();
-                float fator = 0.70f + 0.30f * OpcoesOrbit.FatorClaroes;
-                fasePulso += Time.deltaTime * 14f;
-                float pulso = 0.40f + 0.07f * Mathf.Sin(fasePulso)
-                                    + 0.03f * Mathf.Sin(fasePulso * 2.7f);
-                brilhoMotor.transform.localScale =
-                    Vector3.one * pulso * fator;
-                if (haloMotor != null)
-                    haloMotor.transform.localScale =
-                        Vector3.one * pulso * 1.95f * fator;
+                ultimaIntensidadeBrilho = intensidade;
+                renderizadorBrilho.sharedMaterial =
+                    ModeloOrbit.MaterialEmissivo(corQuente, intensidade);
             }
         }
+    }
+
+    private void AtualizarLuzesAsa(float dt, bool visivel, bool voando)
+    {
+        if (luzAsaEsquerda == null || luzAsaDireita == null) return;
+        bool mostrarHalo = visivel && OpcoesOrbit.qualidadeGrafica > 0;
+        if (luzAsaEsquerda.activeSelf != visivel)
+            luzAsaEsquerda.SetActive(visivel);
+        if (luzAsaDireita.activeSelf != visivel)
+            luzAsaDireita.SetActive(visivel);
+        if (haloAsaEsquerda != null && haloAsaEsquerda.activeSelf != mostrarHalo)
+            haloAsaEsquerda.SetActive(mostrarHalo);
+        if (haloAsaDireita != null && haloAsaDireita.activeSelf != mostrarHalo)
+            haloAsaDireita.SetActive(mostrarHalo);
+        if (!visivel) return;
+
+        // Com "reduzir clarões" ou na qualidade Baixa: acesas fracas e
+        // paradas (aplica uma vez, sem trocar material a cada quadro).
+        if (OpcoesOrbit.reduzirClaroes || OpcoesOrbit.qualidadeGrafica <= 0)
+        {
+            if (luzParadaAplicada) return;
+            luzParadaAplicada = true;
+            ultimaIntensidadeLuz = -1f;
+            if (renderizadorLuzEsquerda != null)
+                renderizadorLuzEsquerda.sharedMaterial =
+                    ModeloOrbit.MaterialEmissivo(
+                        new Color(1f, 0.16f, 0.12f), 0.8f);
+            if (renderizadorLuzDireita != null)
+                renderizadorLuzDireita.sharedMaterial =
+                    ModeloOrbit.MaterialEmissivo(
+                        new Color(0.15f, 1f, 0.35f), 0.8f);
+            luzAsaEsquerda.transform.localScale = escalaLuzAsa;
+            luzAsaDireita.transform.localScale = escalaLuzAsa;
+            return;
+        }
+        luzParadaAplicada = false;
+
+        // Strobe duplo a cada 1,6 s (dois clarões curtos), com um brilho
+        // de fundo constante; pousada pisca mais fraco que voando.
+        float ciclo = (Time.time + faseLuz) % 1.6f;
+        bool clarao = ciclo < 0.07f || (ciclo > 0.16f && ciclo < 0.23f);
+        float alvoStrobe = clarao ? 1f : 0f;
+        brilhoStrobeSuave = Mathf.Lerp(brilhoStrobeSuave, alvoStrobe,
+            1f - Mathf.Exp(-28f * dt));
+        float forca = voando ? 1f : 0.55f;
+        float intensidade = (0.55f + 2.4f * brilhoStrobeSuave) * forca;
+
+        if (Mathf.Abs(intensidade - ultimaIntensidadeLuz) >= 0.1f)
+        {
+            ultimaIntensidadeLuz = intensidade;
+            if (renderizadorLuzEsquerda != null)
+                renderizadorLuzEsquerda.sharedMaterial =
+                    ModeloOrbit.MaterialEmissivo(
+                        new Color(1f, 0.16f, 0.12f), intensidade);
+            if (renderizadorLuzDireita != null)
+                renderizadorLuzDireita.sharedMaterial =
+                    ModeloOrbit.MaterialEmissivo(
+                        new Color(0.15f, 1f, 0.35f), intensidade);
+        }
+
+        float escala = 1f + 0.35f * brilhoStrobeSuave * forca;
+        luzAsaEsquerda.transform.localScale = escalaLuzAsa * escala;
+        luzAsaDireita.transform.localScale = escalaLuzAsa * escala;
+        if (mostrarHalo)
+        {
+            float escalaHalo = 1f + 0.8f * brilhoStrobeSuave * forca;
+            if (haloAsaEsquerda != null)
+                haloAsaEsquerda.transform.localScale =
+                    escalaHaloAsa * escalaHalo;
+            if (haloAsaDireita != null)
+                haloAsaDireita.transform.localScale =
+                    escalaHaloAsa * escalaHalo;
+        }
+    }
+
+    // Mola do balanço: impulso para cima ao decolar e "amortecedor"
+    // afundando e voltando ao tocar o chão, proporcional à descida.
+    private void AtualizarMola(
+        float dt, bool voando, bool morto, bool partidaAtiva,
+        float alturaAcimaSolo)
+    {
+        float fatorTremida = OpcoesOrbit.reduzirTremida ? 0.35f : 1f;
+
+        if (!estadoVooInicializado)
+        {
+            estadoVooInicializado = true;
+            voandoAnterior = voando;
+        }
+        else if (partidaAtiva && !morto)
+        {
+            if (voando && !voandoAnterior && alturaAcimaSolo < 2.2f)
+            {
+                // Decolagem: leve impulso visual para cima.
+                molaVelocidadeY += 1.15f * fatorTremida;
+                pousoArmado = false;
+                picoDescida = 0f;
+            }
+            voandoAnterior = voando;
+        }
+
+        if (partidaAtiva && !morto && !voando)
+        {
+            if (velocidadeVerticalRealSuave < -1.6f)
+            {
+                picoDescida = Mathf.Max(
+                    picoDescida, -velocidadeVerticalRealSuave);
+                pousoArmado = true;
+            }
+            if (pousoArmado && alturaAcimaSolo <= 1.30f)
+            {
+                // Toque no chão: afunda um pouco e volta balançando.
+                molaVelocidadeY -= Mathf.Clamp(
+                    picoDescida * 0.38f, 0.75f, 1.9f) * fatorTremida;
+                pousoArmado = false;
+                picoDescida = 0f;
+            }
+        }
+        else if (voando && alturaAcimaSolo > 2f)
+        {
+            pousoArmado = false;
+            picoDescida = 0f;
+        }
+
+        if (morto)
+        {
+            molaY = Mathf.MoveTowards(molaY, 0f, dt * 1.5f);
+            molaVelocidadeY = 0f;
+            return;
+        }
+        if (dt <= 0.0001f) return;
+
+        // Mola amortecida (passo limitado para não explodir em quadro
+        // lento): balança ~2 vezes e assenta em menos de 1 segundo.
+        float passo = Mathf.Min(dt, 0.05f);
+        float aceleracao = -60f * molaY - 7.5f * molaVelocidadeY;
+        molaVelocidadeY += aceleracao * passo;
+        molaY = Mathf.Clamp(molaY + molaVelocidadeY * passo, -0.22f, 0.22f);
+    }
+
+    // Aplica mola + flutuação pairando só no suporte do modelo FBX.
+    // Sem modelo (visual primitivo), não há suporte e nada se move:
+    // rastro e luzes continuam funcionando na raiz.
+    private void AplicarBalancoVisual(float dt, bool voando, bool motorLigado)
+    {
+        if (suporteModelo == null)
+        {
+            timerBuscaSuporte -= dt;
+            if (timerBuscaSuporte > 0f) return;
+            timerBuscaSuporte = 0.5f;
+            suporteModelo = transform.Find("Modelo_Nave_Lider");
+            if (suporteModelo == null) return;
+            suportePosicaoBase = suporteModelo.localPosition;
+            suporteRotacaoBase = suporteModelo.localRotation;
+        }
+
+        // Flutuação suave pairando, menor em velocidade (a nave "firme"
+        // no voo rápido) e bem menor com "reduzir tremida".
+        faseHover += dt * (2.2f + 1.5f * fatorVelocidadeSuave);
+        float amplitudeAlvo = (voando && motorLigado)
+            ? 0.045f * (1f - 0.65f * fatorVelocidadeSuave) *
+              OpcoesOrbit.FatorTremida
+            : 0f;
+        amplitudeHoverSuave = Mathf.Lerp(amplitudeHoverSuave, amplitudeAlvo,
+            1f - Mathf.Exp(-4f * dt));
+        float fracaoHover = Mathf.Clamp01(amplitudeHoverSuave / 0.045f);
+        float bob = Mathf.Sin(faseHover) * amplitudeHoverSuave;
+
+        float deslocamentoY = molaY + bob;
+        // Nariz abaixa ao afundar no pouso e empina ao sair na decolagem;
+        // rolagemzinha acompanhando a mola e a flutuação.
+        float pitch = Mathf.Clamp(-molaVelocidadeY * 3.2f, -5f, 6.5f)
+                    + Mathf.Cos(faseHover) * 1.2f * fracaoHover;
+        float roll = Mathf.Clamp(molaY * 22f, -3.5f, 3.5f)
+                   + Mathf.Sin(faseHover * 0.83f + 1.3f) * 0.9f * fracaoHover;
+
+        float escalaY = Mathf.Max(Mathf.Abs(transform.lossyScale.y), 0.01f);
+        suporteModelo.localPosition = suportePosicaoBase +
+            Vector3.up * (deslocamentoY / escalaY);
+        suporteModelo.localRotation = suporteRotacaoBase *
+            Quaternion.Euler(pitch, 0f, roll);
     }
 }
 
