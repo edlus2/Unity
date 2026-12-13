@@ -665,16 +665,29 @@ public class BaseController : MonoBehaviour
     private void CriarAnelFaccaoChao()
     {
         if (transform.Find("Faccao_AnelChao") != null) return;
-        float raio = ehBaseCentral ? 3.6f : 2.9f;
+        float raio = ehBaseCentral ? 3.4f : 2.7f;
         GameObject anel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         anel.name = "Faccao_AnelChao";
         Destroy(anel.GetComponent<Collider>());
         anel.transform.SetParent(transform, false);
-        anel.transform.localPosition = new Vector3(0f, -0.40f, 0f);
-        anel.transform.localScale = new Vector3(raio * 2f, 0.05f, raio * 2f);
+
+        // Alinhado ao mundo: a raiz da base está girada 90 graus e com
+        // escala 10x10x4 na cena. Filho comum virava um disco translúcido
+        // gigante (a "luz grande" do teste). Aqui o anel fica plano no
+        // chão, com o tamanho certo, logo abaixo da base (raiz a 0,5 m
+        // do solo).
+        anel.transform.rotation = Quaternion.identity;
+        anel.transform.position = transform.position + Vector3.down * 0.44f;
+        Vector3 compensacao = ModeloOrbit.EscalaLocalParaMundo(
+            transform, Quaternion.identity, 1f);
+        anel.transform.localScale = new Vector3(
+            raio * 2f * compensacao.x,
+            0.10f * compensacao.y,
+            raio * 2f * compensacao.z);
+
         MeshRenderer mr = anel.GetComponent<MeshRenderer>();
         mr.sharedMaterial = ModeloOrbit.MaterialTransparente(
-            new Color(1f, 0.85f, 0.1f, 0.38f));
+            new Color(1f, 0.85f, 0.1f, 0.22f));
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
     }
@@ -687,8 +700,12 @@ public class BaseController : MonoBehaviour
         float escala = ehBaseCentral ? 1.18f : 0.92f;
         GameObject casinha = new GameObject("Visual_Casinha_Padrao");
         casinha.transform.SetParent(transform, false);
-        casinha.transform.localPosition = new Vector3(0f, -0.5f, 0f);
-        casinha.transform.localScale = Vector3.one * escala;
+        // Alinhada ao mundo (a raiz da base está girada/escalada na cena):
+        // em pé, pés no chão (raiz a 0,5 m do solo), sem deformar.
+        casinha.transform.rotation = Quaternion.identity;
+        casinha.transform.position = transform.position + Vector3.down * 0.5f;
+        casinha.transform.localScale = ModeloOrbit.EscalaLocalParaMundo(
+            transform, Quaternion.identity, escala);
         visualCasinha = casinha;
         visualCasinhaEhModelo = false;
         escalaVisualCasinhaBase = casinha.transform.localScale;
@@ -775,7 +792,7 @@ public class BaseController : MonoBehaviour
             MeshRenderer mrAnel = anel.GetComponent<MeshRenderer>();
             if (mrAnel != null)
                 mrAnel.sharedMaterial = ModeloOrbit.MaterialTransparente(
-                    new Color(corAlvo.r, corAlvo.g, corAlvo.b, 0.38f));
+                    new Color(corAlvo.r, corAlvo.g, corAlvo.b, 0.22f));
         }
 
         if (colorChangerBunker != null)
@@ -787,7 +804,7 @@ public class BaseController : MonoBehaviour
         if (visualCasinhaEhModelo && visualCasinha != null)
         {
             // FBX do Edlu: tingimento suave, sem estragar a textura.
-            ModeloOrbit.Tingir(visualCasinha, corAlvo, 0.38f);
+            ModeloOrbit.Tingir(visualCasinha, corAlvo, 0.22f);
             return;
         }
 

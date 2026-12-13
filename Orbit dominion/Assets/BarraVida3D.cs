@@ -289,6 +289,10 @@ public class BarraVida3D : MonoBehaviour
         {
             transform.position = transform.parent.position + Vector3.up * alturaOffset;
             transform.rotation = Quaternion.Euler(50f, 0f, 0f);
+            // Pai girado/escalado (raiz das bases: 90 graus, 10x10x4) não
+            // pode deformar nem agigantar a barra.
+            transform.localScale = ModeloOrbit.EscalaLocalParaMundo(
+                transform.parent, transform.rotation, 1f);
         }
 
         if (percentualManual >= 0f)

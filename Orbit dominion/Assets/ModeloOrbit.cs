@@ -39,6 +39,11 @@ public static class ModeloOrbit
         public Color corTint = Color.white;
         public float forcaTint = 0.55f;       // 0 = cor original, 1 = cor da facção chapada
         public bool removerColliders = true;
+        // Preenchido pelo Plugar: textura de cor em Resources
+        // (Modelos3D/Texturas/<Modelo>_Color), usada quando o Unity não
+        // extraiu a textura embutida do FBX e o material veio branco.
+        public string caminhoTexturaCor = null;
+        public string nomeModelo = null;
     }
 
     // ---- Tabela de ajuste de giro (graus Y) por tipo de modelo ----
@@ -84,6 +89,16 @@ public static class ModeloOrbit
     {
         GameObject prefab = CarregarModelo(caminhoResources);
         if (prefab == null || pai == null) return null;
+        if (opcoes == null) opcoes = new Opcoes();
+        if (string.IsNullOrEmpty(opcoes.nomeModelo))
+        {
+            int barra = caminhoResources.LastIndexOf('/');
+            opcoes.nomeModelo = barra >= 0
+                ? caminhoResources.Substring(barra + 1) : caminhoResources;
+        }
+        if (string.IsNullOrEmpty(opcoes.caminhoTexturaCor))
+            opcoes.caminhoTexturaCor =
+                "Modelos3D/Texturas/" + opcoes.nomeModelo + "_Color";
         return PlugarPrefab(pai, prefab, opcoes);
     }
 
@@ -95,9 +110,17 @@ public static class ModeloOrbit
 
         GameObject suporte = new GameObject(opcoes.nomeSuporte);
         suporte.transform.SetParent(pai, false);
-        suporte.transform.localPosition = Vector3.zero;
-        suporte.transform.localRotation = Quaternion.Euler(0f, opcoes.giroYGraus, 0f);
-        suporte.transform.localScale = Vector3.one;
+
+        // Suporte alinhado ao MUNDO, não ao pai: a raiz das bases na cena
+        // está girada 90 graus e com escala 10x10x4 (herança do cilindro
+        // antigo) e o líder tem escala achatada. Filho comum herdava isso e
+        // o modelo ficava de lado, afundado e deformado. Aqui o suporte
+        // nasce na posição do pai, só com o giro Y (rumo do pai + ajuste),
+        // e a escala local compensa a do pai (ver AlinharSuporte).
+        suporte.transform.position = pai.position;
+        suporte.transform.rotation = RotacaoMundoDesejada(pai, opcoes.giroYGraus);
+        suporte.transform.localScale = EscalaLocalParaMundo(
+            pai, suporte.transform.rotation, 1f);
 
         GameObject instancia = Object.Instantiate(prefab, suporte.transform);
         instancia.name = opcoes.nomeSuporte + "_Importado";
@@ -119,6 +142,8 @@ public static class ModeloOrbit
             Object.Destroy(suporte);
             return null;
         }
+
+        AplicarTexturaSeFaltar(instancia, opcoes);
 
         if (opcoes.aplicarTint)
             Tingir(suporte, opcoes.corTint, opcoes.forcaTint);
@@ -145,72 +170,204 @@ public static class ModeloOrbit
         return suporte;
     }
 
-    // Mede o modelo, escala o suporte para o tamanho alvo e centraliza.
+    // Rumo (só giro Y) do pai + ajuste fino: o modelo fica em pé no mundo
+    // mesmo se o pai estiver tombado (bases) ou inclinado (nave em curva).
+    public static Quaternion RotacaoMundoDesejada(Transform pai, float giroYGraus)
+    {
+        float rumoPai = 0f;
+        if (pai != null)
+        {
+            Vector3 frente = pai.forward;
+            frente.y = 0f;
+            if (frente.sqrMagnitude > 0.0001f)
+                rumoPai = Mathf.Atan2(frente.x, frente.z) * Mathf.Rad2Deg;
+        }
+        return Quaternion.Euler(0f, rumoPai + giroYGraus, 0f);
+    }
+
+    // Escala local que, sob um pai girado/escalado, resulta na escala de
+    // mundo pedida (sem deformar). Usado pelo suporte dos modelos, pelo
+    // anel das bases e pela barra de vida.
+    public static Vector3 EscalaLocalParaMundo(
+        Transform pai, Quaternion rotacaoMundo, float escalaMundo)
+    {
+        if (pai == null) return Vector3.one * escalaMundo;
+        Quaternion inversaPai = Quaternion.Inverse(pai.rotation);
+        Vector3 perda = pai.lossyScale;
+        float[] resultado = new float[3];
+        for (int i = 0; i < 3; i++)
+        {
+            Vector3 eixoMundo = rotacaoMundo * Eixo(i);
+            Vector3 eixoNoPai = inversaPai * eixoMundo;
+            float efetiva = Vector3.Scale(perda, eixoNoPai).magnitude;
+            resultado[i] = escalaMundo / Mathf.Max(efetiva, 0.0001f);
+        }
+        return new Vector3(resultado[0], resultado[1], resultado[2]);
+    }
+
+    private static Vector3 Eixo(int i)
+    {
+        if (i == 0) return Vector3.right;
+        if (i == 1) return Vector3.up;
+        return Vector3.forward;
+    }
+
+    // Mede o modelo já alinhado ao mundo, escala para o tamanho alvo e
+    // assenta a âncora (centro ou pés) na posição do pai.
     private static bool AlinharSuporte(GameObject suporte, GameObject instancia, Opcoes opcoes)
     {
-        Renderer[] renderizadores = instancia.GetComponentsInChildren<Renderer>(true);
-        List<Renderer> validos = new List<Renderer>();
-        foreach (Renderer r in renderizadores)
-        {
-            if (r != null && !(r is ParticleSystemRenderer))
-                validos.Add(r);
-        }
-        if (validos.Count == 0) return false;
-
-        // Limites do modelo em coordenadas do suporte (antes de escalar),
-        // pelos cantos das caixas de cada parte — funciona com qualquer
-        // rotação importada do FBX.
-        Bounds limitesLocais = new Bounds();
-        bool primeiro = true;
-        foreach (Renderer r in validos)
-        {
-            Bounds b = r.bounds;
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 canto = new Vector3(
-                    (i & 1) == 0 ? b.min.x : b.max.x,
-                    (i & 2) == 0 ? b.min.y : b.max.y,
-                    (i & 4) == 0 ? b.min.z : b.max.z);
-                Vector3 cantoLocal = suporte.transform.InverseTransformPoint(canto);
-                if (primeiro)
-                {
-                    limitesLocais = new Bounds(cantoLocal, Vector3.zero);
-                    primeiro = false;
-                }
-                else
-                {
-                    limitesLocais.Encapsulate(cantoLocal);
-                }
-            }
-        }
+        if (!MedirLimitesMundo(instancia, out Bounds limites))
+            return false;
 
         float dimensao = opcoes.usarAltura
-            ? limitesLocais.size.y
-            : Mathf.Max(limitesLocais.size.x, limitesLocais.size.y, limitesLocais.size.z);
+            ? limites.size.y
+            : Mathf.Max(limites.size.x, limites.size.y, limites.size.z);
         if (dimensao <= 0.0001f) return false;
 
         Transform pai = suporte.transform.parent;
-        float escalaPai = (pai != null && Mathf.Abs(pai.lossyScale.x) > 0.0001f)
-            ? Mathf.Abs(pai.lossyScale.x) : 1f;
-        float escalaPaiY = (pai != null && Mathf.Abs(pai.lossyScale.y) > 0.0001f)
-            ? Mathf.Abs(pai.lossyScale.y) : 1f;
+        float escalaMundo;
+        if (opcoes.manterTamanhoOriginal)
+        {
+            // Modelos exclusivos do Inspector: tamanho exportado vezes a
+            // escala do grupo que os espalha pelo mapa.
+            escalaMundo = (pai != null)
+                ? Mathf.Max(Mathf.Abs(pai.lossyScale.x), 0.0001f) : 1f;
+        }
+        else
+        {
+            escalaMundo = opcoes.tamanhoAlvo / dimensao;
+        }
 
-        float escala = opcoes.manterTamanhoOriginal
-            ? 1f
-            : opcoes.tamanhoAlvo / (dimensao * escalaPai);
-        suporte.transform.localScale = Vector3.one * escala;
+        suporte.transform.localScale = EscalaLocalParaMundo(
+            pai, suporte.transform.rotation, escalaMundo);
 
-        // Ponto do modelo que deve cair na origem do pai.
-        Vector3 pontoAlvoLocal = opcoes.ancoragem == Ancoragem.Base
-            ? new Vector3(limitesLocais.center.x, limitesLocais.min.y, limitesLocais.center.z)
-            : limitesLocais.center;
-
-        // O suporte está girado (giroY): compensa o giro no deslocamento.
-        Quaternion giro = Quaternion.Euler(0f, opcoes.giroYGraus, 0f);
-        Vector3 posicaoSuporte = -(giro * (pontoAlvoLocal * escala));
-        posicaoSuporte.y += opcoes.deslocamentoY / escalaPaiY;
-        suporte.transform.localPosition = posicaoSuporte;
+        // Reassenta: âncora do modelo na posição do pai (+ deslocamento Y).
+        if (!MedirLimitesMundo(instancia, out limites))
+            return false;
+        Vector3 ancora = opcoes.ancoragem == Ancoragem.Base
+            ? new Vector3(limites.center.x, limites.min.y, limites.center.z)
+            : limites.center;
+        Vector3 alvo = (pai != null ? pai.position : Vector3.zero)
+            + Vector3.up * opcoes.deslocamentoY;
+        suporte.transform.position += alvo - ancora;
         return true;
+    }
+
+    private static bool MedirLimitesMundo(GameObject instancia, out Bounds limites)
+    {
+        limites = new Bounds();
+        bool primeiro = true;
+        foreach (Renderer r in instancia.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || r is ParticleSystemRenderer) continue;
+            if (primeiro)
+            {
+                limites = r.bounds;
+                primeiro = false;
+            }
+            else
+            {
+                limites.Encapsulate(r.bounds);
+            }
+        }
+        return !primeiro;
+    }
+
+    // ------------------------------------------------------------- textura
+    // O Unity nem sempre extrai a textura embutida do FBX (Tripo): o
+    // material importado vem sem mapa e o modelo aparece branco. A textura
+    // de cor de cada modelo vai também solta em
+    // Assets/Resources/Modelos3D/Texturas/<Modelo>_Color.jpg e é aplicada
+    // aqui, só nos materiais que estão sem mapa. Sem o arquivo solto, cai
+    // numa cor de reserva por modelo (nunca branco chapado).
+    private static readonly Dictionary<string, Texture2D> cacheTexturas =
+        new Dictionary<string, Texture2D>();
+
+    private static void AplicarTexturaSeFaltar(GameObject instancia, Opcoes opcoes)
+    {
+        Texture2D textura = null;
+        if (!string.IsNullOrEmpty(opcoes.caminhoTexturaCor))
+        {
+            if (!cacheTexturas.TryGetValue(opcoes.caminhoTexturaCor, out textura))
+            {
+                textura = Resources.Load<Texture2D>(opcoes.caminhoTexturaCor);
+                cacheTexturas[opcoes.caminhoTexturaCor] = textura;
+            }
+        }
+
+        foreach (Renderer r in instancia.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || r is ParticleSystemRenderer) continue;
+            Material[] materiais = r.materials;
+            bool mudou = false;
+            for (int m = 0; m < materiais.Length; m++)
+            {
+                Material material = materiais[m];
+                if (material == null) continue;
+                // Slot de facção das tropas: quem pinta é o Tingir.
+                if (material.name != null && material.name.Contains("FactionColor"))
+                    continue;
+                bool temMapa =
+                    (material.HasProperty("_BaseMap") && material.GetTexture("_BaseMap") != null) ||
+                    (material.HasProperty("_MainTex") && material.GetTexture("_MainTex") != null);
+                if (temMapa) continue;
+
+                if (textura != null)
+                {
+                    if (material.HasProperty("_BaseMap"))
+                        material.SetTexture("_BaseMap", textura);
+                    if (material.HasProperty("_MainTex"))
+                        material.SetTexture("_MainTex", textura);
+                    // Cor base branca para a textura aparecer como ela é
+                    // (o tingimento de facção mistura depois, se houver).
+                    if (material.HasProperty("_BaseColor"))
+                        material.SetColor("_BaseColor", Color.white);
+                    else if (material.HasProperty("_Color"))
+                        material.SetColor("_Color", Color.white);
+                    mudou = true;
+                }
+                else if (CorReservaModelo(opcoes.nomeModelo, out Color reserva))
+                {
+                    if (material.HasProperty("_BaseColor"))
+                        material.SetColor("_BaseColor", reserva);
+                    else if (material.HasProperty("_Color"))
+                        material.SetColor("_Color", reserva);
+                    mudou = true;
+                }
+            }
+            if (mudou) r.materials = materiais;
+        }
+    }
+
+    // Cor aproximada de cada modelo, só para o caso de a textura solta
+    // ainda não ter sido colocada na pasta Texturas.
+    private static bool CorReservaModelo(string nomeModelo, out Color cor)
+    {
+        cor = Color.white;
+        if (string.IsNullOrEmpty(nomeModelo)) return false;
+        switch (nomeModelo)
+        {
+            case "Decoracao_Cacto": cor = new Color(0.25f, 0.55f, 0.30f); return true;
+            case "Decoracao_Arvore": cor = new Color(0.25f, 0.52f, 0.28f); return true;
+            case "Decoracao_Pinheiro": cor = new Color(0.18f, 0.42f, 0.30f); return true;
+            case "Decoracao_Arbusto": cor = new Color(0.30f, 0.55f, 0.30f); return true;
+            case "Decoracao_Cogumelo": cor = new Color(0.20f, 0.75f, 0.80f); return true;
+            case "Decoracao_Cristal": cor = new Color(0.62f, 0.40f, 0.95f); return true;
+            case "Decoracao_Osso": cor = new Color(0.88f, 0.84f, 0.74f); return true;
+            case "Decoracao_Pedra": cor = new Color(0.52f, 0.52f, 0.55f); return true;
+            case "Decoracao_Ruina": cor = new Color(0.58f, 0.56f, 0.52f); return true;
+            case "Decoracao_Tronco": cor = new Color(0.45f, 0.33f, 0.22f); return true;
+            case "Base_Central":
+            case "Base_Casinha": cor = new Color(0.55f, 0.62f, 0.70f); return true;
+            case "NaveLider": cor = new Color(0.75f, 0.80f, 0.88f); return true;
+            default:
+                if (nomeModelo.StartsWith("Tropa_"))
+                {
+                    cor = new Color(0.55f, 0.65f, 0.85f);
+                    return true;
+                }
+                return false;
+        }
     }
 
     // ------------------------------------------------------------------ tint

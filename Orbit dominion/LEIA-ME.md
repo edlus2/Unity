@@ -36,6 +36,13 @@ vale o visual composto por código — nada fica invisível.
 Suba os FBX pelo GitHub Desktop, um de cada vez ou todos de uma vez,
 sempre dentro de `Assets/Resources/Modelos3D/`:
 
+> **Texturas:** o Unity nem sempre extrai a textura embutida do FBX e o
+> modelo aparece branco no jogo. Por isso a textura de cor de cada modelo
+> vai também solta em `Assets/Resources/Modelos3D/Texturas/`, com o nome
+> `<Modelo>_Color.jpg` (ex.: `Decoracao_Cacto_Color.jpg`). O jogo aplica
+> sozinho nos materiais que estiverem sem mapa. Modelo novo: coloque o
+> FBX em `Modelos3D/` e a textura de cor em `Modelos3D/Texturas/`.
+
 ### Tropas (uma por tipo; vale para jogador, inimigo e guardas neutros)
 
 | Arquivo | Tropa | Altura no jogo |

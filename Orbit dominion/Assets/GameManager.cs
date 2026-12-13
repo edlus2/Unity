@@ -164,11 +164,34 @@ public class GameManager : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        GarantirUmAudioListener();
         if (todasAsBases != null)
             basesOriginaisDaCena = new List<BaseController>(todasAsBases);
 
         chaoPlaneOriginal = GameObject.Find("Plane");
         GarantirConfiguracoesDos5Mapas();
+    }
+
+    // A cena tem AudioListener na Main Camera e na CamVitrine3D: o Unity
+    // reclama ("There are 2 audio listeners in the scene") e o som pode
+    // sair dobrado. Mantém só o da câmera principal.
+    private void GarantirUmAudioListener()
+    {
+        AudioListener[] ouvintes =
+            FindObjectsByType<AudioListener>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        if (ouvintes.Length <= 1) return;
+
+        AudioListener manter = null;
+        if (Camera.main != null)
+            manter = Camera.main.GetComponent<AudioListener>();
+        if (manter == null)
+            manter = ouvintes[0];
+
+        foreach (AudioListener ouvinte in ouvintes)
+        {
+            if (ouvinte != null && ouvinte != manter)
+                ouvinte.enabled = false;
+        }
     }
 
     private void GarantirConfiguracoesDos5Mapas()

@@ -311,6 +311,11 @@ public static class EfeitosOrbit
         ParticleSystem ps, Color corInicio, Color corFim,
         float duracaoVida, float tamanho, float gravidade, float crescer = 1f)
     {
+        // AddComponent<ParticleSystem> já nasce tocando (playOnAwake padrão):
+        // sem parar antes, mudar duration/loop gera o erro
+        // "Setting the duration while system is still playing" no Console.
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
         ParticleSystem.MainModule main = ps.main;
         main.playOnAwake = false;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
