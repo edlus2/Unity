@@ -17,7 +17,8 @@ public class InimigoIA : MonoBehaviour
     [Tooltip("Se ficar vazio, usa o mesmo modelo do jogador " +
              "(Assets/Resources/Modelos3D/NaveLider.fbx), tingido de vermelho.")]
     public GameObject modeloNaveInimigo;
-    private GameObject visualModeloNave;
+    private GameObject visualModeloNave;   // voando (NaveLider vermelha)
+    private GameObject visualModeloChao;   // pousado (navinha ET vermelha)
 
     [Header("Renascimento")]
     public float tempoRenascimento = 5f;
@@ -36,17 +37,23 @@ public class InimigoIA : MonoBehaviour
     void Start()
     {
         vidaAtual = vidaMaxima;
-        // O comandante inimigo não tem personagem do catálogo: usa o
-        // padrão dele (NaveLider tingida de vermelho, voando e pousado)
-        // — a troca Voo_<id>/Chao_<id> é dos personagens do jogador.
-        // Só visual; a IA não muda em nada.
+        // O comandante inimigo não tem personagem do catálogo: voando
+        // usa o padrão dele (NaveLider tingida de vermelho); pousado,
+        // vira a mesma navinha de ET do jogador (Chao_ET), também
+        // vermelha nas peças FactionColor. Sem o Chao_ET na pasta,
+        // continua a nave pousada, como antes. Só visual; a IA não
+        // muda em nada.
+        Color vermelhoFaccao = new Color(0.95f, 0.22f, 0.18f);
         visualModeloNave = LiderController.PlugarModeloVoo(
-            transform, -1, modeloNaveInimigo, new Color(0.95f, 0.22f, 0.18f), true);
-        if (visualModeloNave != null)
+            transform, -1, modeloNaveInimigo, vermelhoFaccao, true);
+        visualModeloChao = LiderController.PlugarModeloChao(
+            transform, -1, vermelhoFaccao, true, alturaChao);
+        if (visualModeloNave != null || visualModeloChao != null)
         {
             MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
             if (mrRaiz != null) mrRaiz.enabled = false;
         }
+        AtualizarVisibilidadeVisual();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
         EfeitosOrbit.GarantirRastroMotor(gameObject,
             () => estaVoando, () => estaMorto, new Color(1f, 0.42f, 0.20f));
@@ -81,14 +88,34 @@ public class InimigoIA : MonoBehaviour
             transform.rotation, rotacaoAlvo, Time.deltaTime * velocidadeGiro);
     }
 
+    // Troca voo/chão do inimigo, igual à do jogador: voando mostra a
+    // nave; pousado mostra a navinha de ET se ela existir, senão a
+    // própria nave pousada. Morto, some tudo. Só visual.
+    private void AtualizarVisibilidadeVisual()
+    {
+        bool mostrarVoo = visualModeloNave != null && !estaMorto &&
+            (estaVoando || visualModeloChao == null);
+        bool mostrarChao = visualModeloChao != null && !estaMorto && !estaVoando;
+
+        if (visualModeloNave != null && visualModeloNave.activeSelf != mostrarVoo)
+            visualModeloNave.SetActive(mostrarVoo);
+        if (visualModeloChao != null && visualModeloChao.activeSelf != mostrarChao)
+            visualModeloChao.SetActive(mostrarChao);
+
+        MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
+        if (mrRaiz != null && (visualModeloNave != null || visualModeloChao != null))
+            mrRaiz.enabled = false;
+    }
+
     private void DefinirVisivel(bool visivel)
     {
         foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
             r.enabled = visivel;
-        if (visivel && visualModeloNave != null)
+        if (visivel)
         {
-            MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
-            if (mrRaiz != null) mrRaiz.enabled = false;
+            // Reaplica a troca voo/chão (não mostra os dois juntos) e
+            // mantém a malha primitiva da raiz escondida.
+            AtualizarVisibilidadeVisual();
         }
     }
 
@@ -102,6 +129,7 @@ public class InimigoIA : MonoBehaviour
 
     void Update()
     {
+        AtualizarVisibilidadeVisual();
         if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo()) return;
 
         if (timerInvulneravel > 0f) timerInvulneravel -= Time.deltaTime;

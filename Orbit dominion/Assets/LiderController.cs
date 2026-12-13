@@ -18,10 +18,11 @@ public class LiderController : MonoBehaviour
     [Tooltip("Modelo 3D da nave do líder (FBX). Se ficar vazio, o jogo procura " +
              "Assets/Resources/Modelos3D/NaveLider.fbx automaticamente. " +
              "O modelo próprio do personagem (Modelos3D/Voo_<id>.fbx) tem " +
-             "prioridade sobre este campo; o de chão é Modelos3D/Chao_<id>.fbx.")]
+             "prioridade sobre este campo; no chão todos viram a navinha " +
+             "de ET (Modelos3D/Chao_ET.fbx).")]
     public GameObject modeloNaveLider;
     private GameObject visualModeloNave;   // visual de voo (Voo_<id> ou NaveLider)
-    private GameObject visualModeloChao;   // visual pousado (Chao_<id>), se houver
+    private GameObject visualModeloChao;   // visual pousado (navinha ET), se houver
     private int liderAtualId = 0;
     private int idVisualAtual = -999;      // personagem dos visuais plugados
     private string faccaoAtual = "";
@@ -97,7 +98,8 @@ public class LiderController : MonoBehaviour
     // AtualizarVisibilidadeVisualNave) — movimento, mira e regras não
     // mudam. Prioridades (arquivos em Assets/Resources/Modelos3D/):
     //   voo:  Voo_<id>.fbx > campo do Inspector > NaveLider.fbx
-    //   chão: Chao_<id>.fbx > continua a nave pousada como sempre foi
+    //   chão: Chao_ET.fbx (navinha de ET, todos) > Chao_<id>.fbx
+    //         (reserva) > continua a nave pousada como sempre foi
     // Sem modelo nenhum, devolve null e o visual primitivo continua
     // valendo. O alinhamento (suporte vazio alinhado ao mundo, escala
     // automática, sem zerar a rotação importada do FBX) é o sistema
@@ -156,9 +158,11 @@ public class LiderController : MonoBehaviour
         return ModeloOrbit.Plugar(pai, "Modelos3D/NaveLider", opcoes);
     }
 
-    // Modelo de chão (veículo terrestre) do personagem. Devolve null
-    // se Chao_<id>.fbx não estiver na pasta: aí o pousado continua
-    // sendo a nave, como hoje. Os pés assentam no solo: a raiz do
+    // Modelo de chão: a navinha de ET (Chao_ET.fbx), igual para
+    // todos os personagens e para o inimigo (liderId -1). Sem ela,
+    // cai no carro Chao_<id>.fbx se existir; sem nenhum dos dois,
+    // devolve null e o pousado continua sendo a nave, como hoje.
+    // A base assenta no solo: a raiz do
     // líder pousado fica alturaChao acima do chão, então o suporte
     // desce esse tanto (com uma folguinha de 5 cm).
     public static GameObject PlugarModeloChao(Transform pai, int liderId,
@@ -173,7 +177,9 @@ public class LiderController : MonoBehaviour
             tamanhoAlvo = 2.8f,
             usarAltura = false,
             ancoragem = ModeloOrbit.Ancoragem.Base,
-            giroYGraus = ModeloOrbit.AjusteGiro.GiroChao(liderId),
+            giroYGraus = caminho.EndsWith("Chao_ET")
+                ? ModeloOrbit.AjusteGiro.ChaoET
+                : ModeloOrbit.AjusteGiro.GiroChao(liderId),
             deslocamentoY = -(alturaChaoLider - 0.05f),
             aplicarTint = aplicarTint,
             corTint = corTint,
@@ -216,9 +222,10 @@ public class LiderController : MonoBehaviour
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
     }
 
-    // Troca voo/chão: voando mostra o modelo de voo; pousado mostra o
-    // veículo terrestre (Chao_<id>) se ele existir, senão a própria
-    // nave pousada, como sempre foi. Só visual.
+    // Troca voo/chão: voando mostra o modelo de voo do personagem;
+    // pousado mostra a navinha de ET (Chao_ET) se ela existir, senão
+    // a própria nave pousada, como sempre foi. Só visual — a frente
+    // segue a mira igual nos dois estados.
     private void AtualizarVisibilidadeVisualNave()
     {
         // Catálogo: id 2 = Mutante Alado Zumbi (o id 1 é a Nave Batedora ET).

@@ -78,6 +78,11 @@ public static class ModeloOrbit
             0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
+        // Navinha de ET (disco voador pequeno) que TODOS viram no
+        // chão: Chao_ET.fbx. O disco é redondo, então o giro acompanha
+        // a mira sem parecer virado; ajuste aqui se entrar de costas.
+        public const float ChaoET = 0f;
+
         public static float GiroVoo(int liderId)
         {
             return (liderId >= 0 && liderId < VooPorLider.Length)
@@ -92,13 +97,18 @@ public static class ModeloOrbit
     }
 
     // ------------------------------------------------- modelos do líder
-    // Cada personagem pode ter dois modelos próprios em
-    // Assets/Resources/Modelos3D/: Voo_<id>.fbx (voando) e
-    // Chao_<id>.fbx (pousado, veículo terrestre), com o id do catálogo
-    // de líderes (0 a 9). Prioridade do voo: Voo_<id> se existir,
-    // senão a nave padrão NaveLider.fbx. No chão: Chao_<id> se
-    // existir, senão continua a nave pousada como sempre foi (quem
-    // chama recebe null aqui e mantém o visual de voo no chão).
+    // Voando, cada personagem tem o modelo próprio em
+    // Assets/Resources/Modelos3D/: Voo_<id>.fbx, com o id do catálogo
+    // de líderes (0 a 9); sem ele, vale a nave padrão NaveLider.fbx.
+    // No chão, TODOS viram a mesma navinha de ET (disco voador
+    // pequeno): Chao_ET.fbx — decisão do Edlu, porque o carro girava
+    // errado em relação ao tiro; o disco redondo acompanha a mira.
+    // Prioridade no chão: Chao_ET > Chao_<id> (carro do personagem,
+    // mantido só como reserva enquanto o Chao_ET não chega; depois os
+    // carros viram modelos de tropa) > nave pousada como sempre foi
+    // (quem chama recebe null aqui e mantém o visual de voo no chão).
+    // Vale para o jogador e para o comandante inimigo (id -1), que no
+    // chão também vira a navinha de ET, tingida de vermelho.
     public static string CaminhoModeloVooLider(int liderId)
     {
         if (liderId >= 0)
@@ -112,9 +122,16 @@ public static class ModeloOrbit
 
     public static string CaminhoModeloChaoLider(int liderId)
     {
-        if (liderId < 0) return null;
-        string proprio = "Modelos3D/Chao_" + liderId;
-        return ExisteModelo(proprio) ? proprio : null;
+        // Navinha de ET para todos (jogador e inimigo).
+        if (ExisteModelo("Modelos3D/Chao_ET"))
+            return "Modelos3D/Chao_ET";
+        // Reserva: carro do personagem, enquanto o Chao_ET não chega.
+        if (liderId >= 0)
+        {
+            string proprio = "Modelos3D/Chao_" + liderId;
+            if (ExisteModelo(proprio)) return proprio;
+        }
+        return null;
     }
 
     // Cache de Resources.Load (inclusive dos que não existem, para não

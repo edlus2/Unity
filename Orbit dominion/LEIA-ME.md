@@ -253,41 +253,64 @@ Entram nos cards da loja e da bolsa (e também nas miniaturas da
 esquadra e nas prévias). Sem o arquivo, vale o ícone do Inspector e,
 sem ele, o quadrado colorido de sempre. Skins não mudaram.
 
-### Nave girando na bolsa + troca voo/chão por personagem
+### Nave girando na bolsa + voo por personagem, chão navinha de ET
 
 A vitrine da bolsa (e das prévias de modo) mostra a **nave do jogo
 girando**: o modelo de voo do personagem equipado, ou a `NaveLider`
 padrão. Sem modelo de nave na pasta, volta a vitrine antiga da cena.
+A vitrine continua sendo só o modelo de voo.
 
-Cada personagem pode ter dois modelos próprios em
-`Assets/Resources/Modelos3D/` — voando usa o de voo, pousado usa o
-veículo terrestre de chão (a troca acontece ao decolar/pousar, só
-visual). Nomes exatos, pelo id do personagem:
+**Voando**, cada personagem usa o modelo próprio dele em
+`Assets/Resources/Modelos3D/`, pelo id do personagem:
 
-| Id | Personagem | Voando | Pousado (chão) |
-|---|---|---|---|
-| 0 | Vanguarda Estelar | `Voo_0.fbx` | `Chao_0.fbx` |
-| 1 | Nave Batedora ET | `Voo_1.fbx` | `Chao_1.fbx` |
-| 2 | Mutante Alado Zumbi | `Voo_2.fbx` | `Chao_2.fbx` |
-| 3 | Comandante Grey | `Voo_3.fbx` | `Chao_3.fbx` |
-| 4 | Colosso Infectado | `Voo_4.fbx` | `Chao_4.fbx` |
-| 5 | Interceptor Ciborgue | `Voo_5.fbx` | `Chao_5.fbx` |
-| 6 | Rainha Enxame | `Voo_6.fbx` | `Chao_6.fbx` |
-| 7 | Arconte Plasmático | `Voo_7.fbx` | `Chao_7.fbx` |
-| 8 | Titã Mecânico X-9 | `Voo_8.fbx` | `Chao_8.fbx` |
-| 9 | Imperador Galáctico | `Voo_9.fbx` | `Chao_9.fbx` |
+| Id | Personagem | Voando |
+|---|---|---|
+| 0 | Vanguarda Estelar | `Voo_0.fbx` |
+| 1 | Nave Batedora ET | `Voo_1.fbx` |
+| 2 | Mutante Alado Zumbi | `Voo_2.fbx` |
+| 3 | Comandante Grey | `Voo_3.fbx` |
+| 4 | Colosso Infectado | `Voo_4.fbx` |
+| 5 | Interceptor Ciborgue | `Voo_5.fbx` |
+| 6 | Rainha Enxame | `Voo_6.fbx` |
+| 7 | Arconte Plasmático | `Voo_7.fbx` |
+| 8 | Titã Mecânico X-9 | `Voo_8.fbx` |
+| 9 | Imperador Galáctico | `Voo_9.fbx` |
+
+**No chão, todos viram a mesma navinha de ET** (disco voador
+pequeno), não mais carro — o carro girava errado em relação ao
+tiro, e o disco redondo acompanha a mira naturalmente. Vale para
+todos os personagens do jogador **e para o comandante inimigo**
+(nele, as peças `FactionColor` ficam vermelhas). Arquivo exato:
+
+```
+Assets/Resources/Modelos3D/Chao_ET.fbx
+```
 
 Prioridades: voando, `Voo_<id>.fbx` se existir, senão o campo do
-Inspector, senão `NaveLider.fbx`. Pousado, `Chao_<id>.fbx` se existir,
-senão continua a nave pousada como sempre foi. O alinhamento é o
-sistema único do `ModeloOrbit` (suporte alinhado ao mundo, tamanho
-automático ≈2,6 m voando e ≈2,8 m no chão, pés no solo no veículo
-terrestre). Se algum entrar virado, o ajuste é um número nas tabelas
-`VooPorLider`/`ChaoPorLider` do `AjusteGiro` em
+Inspector, senão `NaveLider.fbx`. Pousado, `Chao_ET.fbx` se existir;
+senão o carro `Chao_<id>.fbx` do personagem (reserva, só enquanto o
+`Chao_ET` não chega); senão continua a nave pousada como sempre foi.
+A troca acontece ao decolar/pousar, só visual, com a frente alinhada
+à mira nos dois estados. O alinhamento é o sistema único do
+`ModeloOrbit` (suporte alinhado ao mundo, tamanho automático
+≈2,6 m voando e ≈2,8 m no chão, base assentada no solo). Se algum
+entrar virado, o ajuste é um número nas tabelas `VooPorLider`/
+`ChaoPorLider` ou na constante `ChaoET` do `AjusteGiro` em
 `Assets/ModeloOrbit.cs`. A textura de cor solta segue a regra de
-sempre: `Modelos3D/Texturas/Voo_0_Color.jpg`, `Chao_0_Color.jpg` etc.
-O comandante inimigo não tem personagem do catálogo: continua com o
-padrão dele (`NaveLider` tingida de vermelho, voando e pousado).
+sempre: `Modelos3D/Texturas/Voo_0_Color.jpg`,
+`Chao_ET_Color.jpg` etc. O comandante inimigo não tem personagem do
+catálogo: voando continua com o padrão dele (`NaveLider` tingida de
+vermelho) e pousado vira a navinha de ET vermelha.
+
+#### Carros viram tropas (plano)
+
+Os carros já gerados (`Chao_0.fbx` e os próximos `Chao_<id>.fbx`)
+**não serão descartados**: eles vão virar **modelos de
+soldados/tropas**, reaproveitando os modelos já feitos. Cada um vai
+receber um nome próprio de tropa quando essa etapa começar (nomes a
+definir — por enquanto **não renomeie nada**; o código ainda aceita
+o `Chao_<id>` como reserva do chão até o `Chao_ET.fbx` estar na
+pasta).
 
 ### Cards da esquadra (tela Livre)
 
