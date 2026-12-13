@@ -305,6 +305,36 @@ Dicas:
 - Decorações não têm colisor (não travam as tropas). Se quiser colisão
   num objeto seu, adicione o Collider no prefab dele.
 
+### Textura do chão de verdade (imagem externa, opcional)
+
+O chão nasce pintado por código (grama/terra/crateras/asfalto), mas dá para
+trocar o detalhe por uma imagem de verdade, igual às naves: é só colocar o
+arquivo em `Assets/Resources/Modelos3D/Texturas/` e subir. Sem o arquivo,
+fica a pintura por código, sem quebrar nada.
+
+| Arquivo | Onde entra |
+|---|---|
+| `Chao_Planicie.jpg` | chão do Mapa 1 (Planície) |
+| `Chao_Deserto.jpg` | chão do Mapa 2 (Deserto) |
+| `Chao_Lua.jpg` | chão do Mapa 3 (Base Lunar) |
+| `Chao_Pantano.jpg` | chão do Mapa 4 (Pântano) |
+| `Chao_Cratera.jpg` | chão do Mapa 5 (Cratera) |
+| `Chao_Estrada.jpg` | estrada de todos os mapas |
+| `Chao_Estrada_Planicie.jpg` (etc.) | estrada só daquele mapa (tem prioridade) |
+
+Como a imagem deve ser:
+
+- **Chão:** 1024×1024 (ou 2048×2048), **repetível/sem emenda** (tileable),
+  só a textura do solo vista de cima (grama, areia, regolito...), sem
+  estrada, sem base, sem texto. O jogo repete a imagem a cada 12 m e mistura
+  com a pintura por código: clareiras de terra, crateras, acostamento e
+  rocha das encostas continuam aparecendo por cima.
+- **Estrada:** 512×512 (ou 1024×1024), repetível na vertical, já com a
+  estrada desenhada: asfalto/terra no meio, faixa branca nas bordas e
+  tracejado no centro. Repete a cada 9 m ao longo do traçado.
+- Nome sem acento e sem espaço, exatamente como na tabela. Pode colocar um
+  mapa de cada vez e testar.
+
 ## Progresso, conquistas e patente
 
 Moedas, itens comprados e fases liberadas continuam no save antigo

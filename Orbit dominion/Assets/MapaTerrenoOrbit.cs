@@ -732,29 +732,48 @@ public class MapaTerrenoOrbit : MonoBehaviour
         objetoTerreno.AddComponent<MeshCollider>().sharedMesh = malha;
     }
 
-    // Textura pintada por código no estilo da referência: chão detalhado do
-    // bioma (grama/areia/regolito com variação e pontinhos), manchas de terra
-    // batida, crateras, pedrinhas/tufos e acostamento de terra ao longo da
-    // estrada. O asfalto com faixas vai na fita da estrada (GerarEstradas),
-    // para ficar nítido de perto.
+    // Textura pintada por código, segunda passada de realismo (referência do
+    // Edlu: grama fotográfica, terra batida, crateras com sombra, pedras).
+    // Resolução conforme a qualidade gráfica: Alta 2048x1536, Média
+    // 1536x1152, Baixa 1024x768. Os ruídos grandes são pré-calculados em
+    // campos de meia resolução (grades por oitava, amostragem bilinear) para
+    // a geração não travar a entrada na partida; o detalhe fino (folhagem,
+    // grão, pedrinhas) é hash por pixel/célula, barato. O asfalto com faixas
+    // vai na fita da estrada (GerarEstradas), para ficar nítido de perto.
     private static Material CriarMaterialTerreno(
         int indiceMapa, Vector2 tamanhoMapa, float larguraEstrada,
         Color corTonalidade, List<Vector2[]> trechos, int semente, List<Vector3> casinhas)
     {
-        int texLargura = 1024;
-        int texAltura = 768;
+        int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
+        int texLargura = qualidade >= 2 ? 2048 : qualidade == 1 ? 1536 : 1024;
+        int texAltura = qualidade >= 2 ? 1536 : qualidade == 1 ? 1152 : 768;
         Texture2D textura = new Texture2D(texLargura, texAltura, TextureFormat.RGB24, true);
         textura.name = "Textura_Terreno_Mapa" + (indiceMapa + 1);
         textura.wrapMode = TextureWrapMode.Clamp;
-        textura.anisoLevel = 4;
+        textura.anisoLevel = qualidade >= 1 ? 8 : 4;
 
         PaletaBioma(indiceMapa, out Color corBaixa, out Color corMedia, out Color corAlta, out Color corEstrada, out Color corRocha);
         CoresDetalheBioma(indiceMapa, out Color corTerra, out Color corTerraEscura,
                           out Color corCratera, out Color corBordaCratera, out Color corTufo, out int qtdCrateras);
+        // Tons extras da rampa fotográfica do bioma (sombra profunda, ponta
+        // clara/amarelada e aglomerado escuro de folhagem).
+        Color corSombraProfunda = corBaixa * 0.62f;
+        Color corPontaClara = Color.Lerp(corAlta, new Color(0.72f, 0.74f, 0.42f), indiceMapa == 0 || indiceMapa == 3 ? 0.55f : 0.25f);
+        Color corAglomerado = corBaixa * 0.72f;
+        Color corSeco = Color.Lerp(corAlta, corTerra, 0.45f);
 
         float larguraTotal = tamanhoMapa.x + 52f;
         float comprimentoTotal = tamanhoMapa.y + 52f;
         float meiaLargura = larguraEstrada * 0.5f;
+
+        // Textura de verdade (opcional): se existir
+        // Resources/Modelos3D/Texturas/Chao_<Bioma>.jpg, ela entra repetida
+        // a cada 12 m como detalhe fotográfico do chão, misturada com a
+        // pintura por código (terra, crateras, acostamento e rocha continuam
+        // por cima). Sem o arquivo, fica só a genérica por código.
+        Color[] pixelsExternos = CarregarPixelsTexturaExterna(
+            "Modelos3D/Texturas/Chao_" + NomeBiomaTextura(indiceMapa),
+            out int externaLargura, out int externaAltura);
 
         // Crateras/buracos sorteados longe de estrada e das casinhas.
         List<Vector3> crateras = new List<Vector3>(); // x, z, raio
@@ -771,6 +790,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (!pertoCasinha) crateras.Add(new Vector3(cx, cz, raio));
         }
 
+        // Campos de ruído pré-calculados em meia resolução.
+        int campoLargura = texLargura / 2;
+        int campoAltura = texAltura / 2;
+        float[] campoMacro = GerarCampoRuido(0.018f, 0.018f, semente + 913, 4, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
+        float[] campoMeso = GerarCampoRuido(0.07f, 0.07f, semente + 77, 4, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
+        float[] campoMicro = GerarCampoRuido(0.35f, 0.35f, semente + 31, 3, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
+        float[] campoSeco = GerarCampoRuido(0.025f, 0.025f, semente + 1777, 3, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
+        float[] campoSombra = GerarCampoRuido(0.05f, 0.05f, semente + 1444, 3, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
+        float[] campoWarp = GerarCampoRuido(0.03f, 0.03f, semente + 1321, 3, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
+        // Estrias da terra: ruído esticado num eixo (marcas arrastadas/trilhas).
+        float[] campoEstrias = GerarCampoRuido(0.10f, 0.85f, semente + 1888, 2, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
+
         // Alturas primeiro (uma amostragem por pixel; inclinação sai dos vizinhos).
         float[] alturasPx = new float[texLargura * texAltura];
         for (int py = 0; py < texAltura; py++)
@@ -783,110 +814,190 @@ public class MapaTerrenoOrbit : MonoBehaviour
             }
         }
         float passoPx = larguraTotal / texLargura;
+        int celulaFolhagem = Mathf.Max(2, texLargura / 640);
+
+        // Tonalidade do mapa como matiz suave (não esmaga a textura): usa a
+        // direção da cor, misturada com branco, em vez de multiplicar direto.
+        float maiorCanal = Mathf.Max(corTonalidade.r, Mathf.Max(corTonalidade.g, corTonalidade.b));
+        Color matiz = maiorCanal > 0.01f
+            ? Color.Lerp(Color.white, new Color(corTonalidade.r / maiorCanal, corTonalidade.g / maiorCanal, corTonalidade.b / maiorCanal), 0.38f)
+            : Color.white;
 
         Color[] pixels = new Color[texLargura * texAltura];
         for (int py = 0; py < texAltura; py++)
         {
             float mundoZ = -comprimentoTotal * 0.5f + (py / (float)(texAltura - 1)) * comprimentoTotal;
+            float vCampo = py / (float)(texAltura - 1) * (campoAltura - 1);
             for (int px = 0; px < texLargura; px++)
             {
                 float mundoX = -larguraTotal * 0.5f + (px / (float)(texLargura - 1)) * larguraTotal;
                 Vector2 ponto = new Vector2(mundoX, mundoZ);
                 float altura = alturasPx[py * texLargura + px];
+                float uCampo = px / (float)(texLargura - 1) * (campoLargura - 1);
 
-                float variacao = RuidoFbm(mundoX * 0.11f, mundoZ * 0.11f, semente + 77, 2);
-                float manchas = RuidoFbm(mundoX * 0.020f, mundoZ * 0.020f, semente + 913, 3);
-                float detalhe = RuidoFbm(mundoX * 0.60f, mundoZ * 0.60f, semente + 31, 2);
+                float macro = AmostrarCampo(campoMacro, campoLargura, campoAltura, uCampo, vCampo);
+                float meso = AmostrarCampo(campoMeso, campoLargura, campoAltura, uCampo, vCampo);
+                float micro = AmostrarCampo(campoMicro, campoLargura, campoAltura, uCampo, vCampo);
+                float seco = AmostrarCampo(campoSeco, campoLargura, campoAltura, uCampo, vCampo);
+                float sombraMancha = AmostrarCampo(campoSombra, campoLargura, campoAltura, uCampo, vCampo);
+                float warp = AmostrarCampo(campoWarp, campoLargura, campoAltura, uCampo, vCampo);
+                float estrias = AmostrarCampo(campoEstrias, campoLargura, campoAltura, uCampo, vCampo);
                 float grao = Hash(px, py, semente + 4242);
+                float pesoCodigo = 0f; // onde a pintura por código manda (terra/cratera/etc.)
 
-                // Base do bioma por altura, com variação e detalhe fino.
-                Color cor = altura < 1.2f
-                    ? Color.Lerp(corBaixa, corMedia, Mathf.Clamp01(altura / 1.2f))
-                    : Color.Lerp(corMedia, corAlta, Mathf.Clamp01((altura - 1.2f) / 4.5f));
-                cor = Color.Lerp(cor, cor * 0.80f, variacao * 0.55f);
-                cor = Color.Lerp(cor, cor * 1.16f, Mathf.Clamp01((manchas - 0.58f) * 1.8f) * 0.45f);
-                cor *= 0.92f + detalhe * 0.16f;
-                cor *= 0.97f + grao * 0.06f;
+                // Base do bioma: rampa fotográfica por ruído + altura.
+                float tRampa = Mathf.Clamp01(macro * 0.62f + meso * 0.42f + Mathf.Clamp01(altura / 6f) * 0.18f - 0.10f);
+                Color cor = Color.Lerp(corSombraProfunda, corBaixa, Mathf.SmoothStep(0.05f, 0.42f, tRampa));
+                cor = Color.Lerp(cor, corMedia, Mathf.SmoothStep(0.38f, 0.72f, tRampa));
+                cor = Color.Lerp(cor, corAlta, Mathf.SmoothStep(0.68f, 0.95f, tRampa));
+                // Manchas secas/amareladas e sombras suaves de mato.
+                cor = Color.Lerp(cor, corSeco, Mathf.SmoothStep(0.62f, 0.86f, seco) * 0.45f);
+                cor *= 1f - 0.22f * Mathf.SmoothStep(0.55f, 0.86f, sombraMancha);
+                cor *= 0.86f + micro * 0.28f;
 
-                // Manchas orgânicas de terra batida (clareiras da referência).
-                float pesoTerra = Mathf.SmoothStep(0.60f, 0.74f, manchas + (detalhe - 0.5f) * 0.10f);
+                // Micro-folhagem: aglomerados escuros e pontas claras por célula.
+                float aglomerado = Hash(px / celulaFolhagem, py / celulaFolhagem, semente + 9099);
+                if (aglomerado > 0.72f)
+                    cor = Color.Lerp(cor, corAglomerado, Mathf.Clamp01((aglomerado - 0.72f) * 2.6f) * 0.55f);
+                float ponta = Hash(px / celulaFolhagem + 517, py / celulaFolhagem + 263, semente + 9199);
+                if (ponta > 0.74f)
+                    cor = Color.Lerp(cor, corPontaClara, Mathf.Clamp01((ponta - 0.74f) * 2.8f) * 0.42f);
+                cor *= 0.95f + grao * 0.10f;
+
+                // Manchas orgânicas de terra batida, borda irregular (warp) e
+                // transição suave, com franja de grama rala ao redor.
+                float campoTerra = macro + (warp - 0.5f) * 0.22f + (micro - 0.5f) * 0.06f;
+                float pesoTerra = Mathf.SmoothStep(0.585f, 0.70f, campoTerra);
                 if (pesoTerra > 0f)
                 {
-                    Color terra = Color.Lerp(corTerraEscura, corTerra, variacao);
-                    terra *= 0.94f + detalhe * 0.12f;
-                    cor = Color.Lerp(cor, terra, pesoTerra * 0.92f);
+                    float tTerra = Mathf.Clamp01(meso * 0.6f + micro * 0.5f);
+                    Color terra = Color.Lerp(corTerraEscura, corTerra, tTerra);
+                    terra = Color.Lerp(terra, corBordaCratera, Mathf.SmoothStep(0.6f, 0.92f, micro) * 0.45f);
+                    terra *= 0.90f + estrias * 0.20f; // estrias/trilhas arrastadas
+                    terra *= 0.94f + grao * 0.12f;
+                    if (Hash(px + 31, py + 97, semente + 7331) > 0.9965f)
+                        terra = Color.Lerp(terra, new Color(0.55f, 0.52f, 0.48f), 0.8f); // pedrinha
+                    cor = Color.Lerp(cor, terra, pesoTerra * 0.96f);
+                    pesoCodigo = Mathf.Max(pesoCodigo, pesoTerra);
                 }
+                float franja = Mathf.SmoothStep(0.52f, 0.585f, campoTerra) * (1f - pesoTerra);
+                if (franja > 0f)
+                    cor = Color.Lerp(cor, corSeco, franja * 0.45f);
 
-                // Encosta íngreme vira rocha exposta do bioma.
+                // Encosta íngreme vira rocha exposta do bioma, com estratos.
                 float altDir = alturasPx[py * texLargura + Mathf.Min(px + 3, texLargura - 1)];
                 float altCima = alturasPx[Mathf.Min(py + 3, texAltura - 1) * texLargura + px];
                 float inclinacao = (Mathf.Abs(altDir - altura) + Mathf.Abs(altCima - altura)) / (passoPx * 3f);
                 float pesoRocha = Mathf.Clamp01((inclinacao - 0.42f) * 1.5f);
                 if (pesoRocha > 0f)
                 {
-                    Color rocha = Color.Lerp(corRocha, corRocha * 0.78f, variacao);
-                    rocha *= 0.92f + detalhe * 0.16f;
-                    cor = Color.Lerp(cor, rocha, pesoRocha * 0.88f);
+                    Color rocha = Color.Lerp(corRocha * 0.72f, corRocha * 1.08f, meso);
+                    rocha *= 0.90f + micro * 0.20f;
+                    rocha *= 0.94f + 0.10f * Mathf.Sin(altura * 2.4f + meso * 3f); // estratos
+                    cor = Color.Lerp(cor, rocha, pesoRocha * 0.90f);
+                    pesoCodigo = Mathf.Max(pesoCodigo, pesoRocha);
                 }
 
-                // Crateras: miolo escuro, borda levantada mais clara.
+                // Crateras com relevo pintado: parede interna em sombra de um
+                // lado, borda levantada iluminada do outro, detritos ao redor.
                 foreach (Vector3 cratera in crateras)
                 {
                     float dx = mundoX - cratera.x;
-                    if (dx > cratera.z * 1.5f || dx < -cratera.z * 1.5f) continue;
+                    float alcance = cratera.z * 1.8f;
+                    if (dx > alcance || dx < -alcance) continue;
                     float dz = mundoZ - cratera.y;
-                    if (dz > cratera.z * 1.5f || dz < -cratera.z * 1.5f) continue;
-                    float distC = Mathf.Sqrt(dx * dx + dz * dz) + (detalhe - 0.5f) * 0.9f;
-                    float r = cratera.z;
-                    if (distC < r * 1.35f)
+                    if (dz > alcance || dz < -alcance) continue;
+                    float distC = Mathf.Sqrt(dx * dx + dz * dz);
+                    float angulo = Mathf.Atan2(dz, dx);
+                    float irregular = 1f + 0.07f * Mathf.Sin(angulo * 3f + cratera.x)
+                                         + 0.05f * Mathf.Sin(angulo * 7f + cratera.y)
+                                         + (micro - 0.5f) * 0.12f;
+                    float dn = distC / (cratera.z * irregular);
+                    if (dn < 1.75f)
                     {
-                        float dentro = 1f - Mathf.SmoothStep(r * 0.55f, r, distC);
-                        Color miolo = Color.Lerp(corCratera * 1.12f, corCratera * 0.72f,
-                                                 1f - Mathf.Clamp01(distC / r));
-                        cor = Color.Lerp(cor, miolo, dentro * 0.95f);
-                        float anel = Mathf.Clamp01(1f - Mathf.Abs(distC - r * 1.08f) / (r * 0.28f));
-                        cor = Color.Lerp(cor, corBordaCratera, anel * 0.75f);
+                        float inclinacaoParede = Mathf.Exp(-Mathf.Pow((dn - 0.82f) / 0.30f, 2f));
+                        float luz = Mathf.Clamp(0.82f + 0.55f * Mathf.Cos(angulo - 2.35f) * inclinacaoParede
+                                                     + 0.18f * Mathf.Exp(-Mathf.Pow((dn - 1.12f) / 0.18f, 2f)), 0.35f, 1.3f);
+                        Color miolo = Color.Lerp(corCratera, corBordaCratera, Mathf.Clamp01(dn)) * luz;
+                        miolo *= 0.92f + micro * 0.16f;
+                        float mascara = 1f - Mathf.SmoothStep(1.05f, 1.45f, dn);
+                        float detritos = Mathf.SmoothStep(1.0f, 1.15f, dn) * (1f - Mathf.SmoothStep(1.25f, 1.7f, dn))
+                                       * Mathf.SmoothStep(0.55f, 0.8f, micro);
+                        cor = Color.Lerp(cor, corBordaCratera * 0.92f, detritos * 0.5f);
+                        cor = Color.Lerp(cor, miolo, mascara * 0.96f);
+                        pesoCodigo = Mathf.Max(pesoCodigo, mascara);
                     }
                 }
 
-                // Pracinha de terra ao redor das casinhas (embaixo do marcador).
+                // Pracinha de terra ao redor das casinhas, com anel de trilha.
                 foreach (Vector3 casinha in casinhas)
                 {
                     float dist = Vector2.Distance(ponto, new Vector2(casinha.x, casinha.z));
                     if (dist < 11.5f)
                     {
                         float peso = 1f - Mathf.SmoothStep(8.8f, 11.5f, dist);
-                        Color terra = Color.Lerp(corTerraEscura, corTerra, variacao) * (0.95f + detalhe * 0.10f);
-                        cor = Color.Lerp(cor, terra, peso * 0.85f);
+                        Color terra = Color.Lerp(corTerraEscura, corTerra, Mathf.Clamp01(meso * 0.6f + micro * 0.5f));
+                        terra *= 0.92f + estrias * 0.16f;
+                        float anelTrilha = Mathf.Exp(-Mathf.Pow((dist - 7.6f) / 0.55f, 2f));
+                        terra *= 1f - anelTrilha * 0.18f;
+                        cor = Color.Lerp(cor, terra, peso * 0.88f);
+                        pesoCodigo = Mathf.Max(pesoCodigo, peso);
                     }
                 }
 
-                // Acostamento de terra + asfalto de reserva sob a fita da estrada.
+                // Acostamento de terra irregular + marcas de pneu + asfalto de
+                // reserva sob a fita da estrada.
                 if (trechos.Count > 0)
                 {
                     float distEstrada = DistanciaAteEstrada(ponto, trechos, out _, null);
-                    if (distEstrada < meiaLargura + 2.6f)
+                    float larguraAcostamento = meiaLargura + 1.9f + (meso - 0.5f) * 1.7f;
+                    if (distEstrada < larguraAcostamento + 1.2f)
                     {
-                        float pesoAcostamento = 1f - Mathf.SmoothStep(meiaLargura + 0.5f, meiaLargura + 2.6f, distEstrada);
-                        Color acostamento = Color.Lerp(corTerraEscura, corTerra, variacao + (detalhe - 0.5f) * 0.3f);
+                        float pesoAcostamento = 1f - Mathf.SmoothStep(larguraAcostamento - 0.6f, larguraAcostamento + 1.2f, distEstrada);
+                        Color acostamento = Color.Lerp(corTerraEscura, corTerra, Mathf.Clamp01(meso + (micro - 0.5f) * 0.4f));
+                        acostamento *= 0.90f + estrias * 0.18f;
+                        float marcaPneu = Mathf.Exp(-Mathf.Pow((distEstrada - (meiaLargura + 0.65f)) / 0.34f, 2f));
+                        acostamento *= 1f - marcaPneu * 0.22f;
                         cor = Color.Lerp(cor, acostamento, pesoAcostamento * 0.95f);
+                        pesoCodigo = Mathf.Max(pesoCodigo, pesoAcostamento);
                         if (distEstrada < meiaLargura + 0.35f)
                         {
                             float pesoAsfalto = 1f - Mathf.SmoothStep(meiaLargura - 0.25f, meiaLargura + 0.35f, distEstrada);
-                            cor = Color.Lerp(cor, corEstrada * (0.9f + detalhe * 0.2f), pesoAsfalto);
+                            cor = Color.Lerp(cor, corEstrada * (0.88f + micro * 0.24f), pesoAsfalto);
                         }
                     }
                 }
 
-                // Pontinhos: tufos claros, sombra de mato e pedrinhas.
-                if (grao > 0.965f) cor = Color.Lerp(cor, corTufo, 0.65f);
-                else if (grao < 0.035f) cor *= 0.82f;
-                if (Hash(px + 913, py + 371, semente + 8181) > 0.992f)
-                    cor = Color.Lerp(cor, new Color(0.62f, 0.60f, 0.56f), 0.8f);
+                // Textura externa repetida (12 m por repetição), modulada pela
+                // variação grande do código para não parecer papel de parede.
+                if (pixelsExternos != null)
+                {
+                    float pesoExterna = 0.88f * (1f - Mathf.Clamp01(pesoCodigo));
+                    if (pesoExterna > 0.01f)
+                    {
+                        Color externa = AmostrarTexturaRepetida(pixelsExternos, externaLargura, externaAltura,
+                                                                mundoX / 12f, mundoZ / 12f);
+                        externa *= (0.80f + macro * 0.40f) * (1f - 0.18f * Mathf.SmoothStep(0.55f, 0.86f, sombraMancha));
+                        cor = Color.Lerp(cor, externa, pesoExterna);
+                    }
+                }
 
-                pixels[py * texLargura + px] = cor * corTonalidade;
+                // Acabamento fotográfico: dessatura um pouco, contraste suave.
+                float luminancia = cor.r * 0.299f + cor.g * 0.587f + cor.b * 0.114f;
+                cor = Color.Lerp(cor, new Color(luminancia, luminancia, luminancia), 0.08f);
+                cor.r = Mathf.Clamp01((cor.r - 0.5f) * 1.06f + 0.5f);
+                cor.g = Mathf.Clamp01((cor.g - 0.5f) * 1.06f + 0.5f);
+                cor.b = Mathf.Clamp01((cor.b - 0.5f) * 1.06f + 0.5f);
+
+                pixels[py * texLargura + px] = cor * matiz;
             }
         }
+
+        // Carimbos finais: pedras com sombra projetada e tufos de mato.
+        float fatorCarimbos = qualidade >= 2 ? 1f : qualidade == 1 ? 0.75f : 0.5f;
+        CarimbarPedrasETufos(pixels, texLargura, texAltura, larguraTotal, comprimentoTotal,
+                             semente, trechos, meiaLargura, casinhas, corTufo, corAglomerado, fatorCarimbos);
+
         textura.SetPixels(pixels);
         textura.Apply();
 
@@ -894,9 +1005,198 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (shader == null) shader = Shader.Find("Standard");
         Material material = new Material(shader) { name = "Material_Terreno_Mapa" + (indiceMapa + 1) };
         material.mainTexture = textura;
-        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.08f);
-        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.08f);
+        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.06f);
+        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.06f);
         return material;
+    }
+
+    // Nome do bioma nos arquivos de textura externa do chão.
+    private static string NomeBiomaTextura(int indiceMapa)
+    {
+        switch (indiceMapa)
+        {
+            case 1: return "Deserto";
+            case 2: return "Lua";
+            case 3: return "Pantano";
+            case 4: return "Cratera";
+            default: return "Planicie";
+        }
+    }
+
+    // Lê os pixels de uma textura externa de Resources (funciona mesmo se a
+    // imagem foi importada como não-legível, via cópia por RenderTexture).
+    // Sem o arquivo, devolve null e o chão fica só com a pintura por código.
+    private static Color[] CarregarPixelsTexturaExterna(string caminho, out int largura, out int altura)
+    {
+        largura = 0;
+        altura = 0;
+        Texture2D original = Resources.Load<Texture2D>(caminho);
+        if (original == null) return null;
+
+        largura = original.width;
+        altura = original.height;
+        RenderTexture temporaria = RenderTexture.GetTemporary(
+            largura, altura, 0, RenderTextureFormat.ARGB32);
+        Graphics.Blit(original, temporaria);
+        RenderTexture anterior = RenderTexture.active;
+        RenderTexture.active = temporaria;
+        Texture2D copia = new Texture2D(largura, altura, TextureFormat.RGB24, false);
+        copia.ReadPixels(new Rect(0, 0, largura, altura), 0, 0);
+        copia.Apply();
+        RenderTexture.active = anterior;
+        RenderTexture.ReleaseTemporary(temporaria);
+        Color[] pixels = copia.GetPixels();
+        Object.Destroy(copia);
+        return pixels;
+    }
+
+    // Amostragem bilinear com repetição (wrap) da textura externa.
+    private static Color AmostrarTexturaRepetida(Color[] pixels, int largura, int altura, float u, float v)
+    {
+        float x = (u - Mathf.Floor(u)) * (largura - 1);
+        float y = (v - Mathf.Floor(v)) * (altura - 1);
+        int x0 = Mathf.Clamp(Mathf.FloorToInt(x), 0, largura - 2);
+        int y0 = Mathf.Clamp(Mathf.FloorToInt(y), 0, altura - 2);
+        float fx = Mathf.Clamp01(x - x0);
+        float fy = Mathf.Clamp01(y - y0);
+        Color a = pixels[y0 * largura + x0];
+        Color b = pixels[y0 * largura + x0 + 1];
+        Color c = pixels[(y0 + 1) * largura + x0];
+        Color d = pixels[(y0 + 1) * largura + x0 + 1];
+        return Color.Lerp(Color.Lerp(a, b, fx), Color.Lerp(c, d, fx), fy);
+    }
+
+    // Campo de ruído fbm pré-calculado: cada oitava nasce numa grade pequena
+    // de hashes e é somada com amostragem bilinear (rápido e suave).
+    private static float[] GerarCampoRuido(float escalaX, float escalaZ, int semente, int oitavas,
+                                           int largura, int altura, float larguraTotal, float comprimentoTotal)
+    {
+        float[] campo = new float[largura * altura];
+        float amplitude = 0.55f;
+        float frequencia = 1f;
+        float normalizar = 0f;
+        for (int o = 0; o < oitavas; o++)
+        {
+            int gradeLargura = Mathf.Max(2, Mathf.CeilToInt(larguraTotal * escalaX * frequencia) + 2);
+            int gradeAltura = Mathf.Max(2, Mathf.CeilToInt(comprimentoTotal * escalaZ * frequencia) + 2);
+            float[] grade = new float[gradeLargura * gradeAltura];
+            for (int gz = 0; gz < gradeAltura; gz++)
+                for (int gx = 0; gx < gradeLargura; gx++)
+                    grade[gz * gradeLargura + gx] = Hash(gx, gz, semente + o * 131);
+
+            for (int py = 0; py < altura; py++)
+            {
+                float vGrade = py / (float)(altura - 1) * (gradeAltura - 1);
+                for (int px = 0; px < largura; px++)
+                {
+                    float uGrade = px / (float)(largura - 1) * (gradeLargura - 1);
+                    campo[py * largura + px] += AmostrarCampo(grade, gradeLargura, gradeAltura, uGrade, vGrade) * amplitude;
+                }
+            }
+            normalizar += amplitude;
+            amplitude *= 0.5f;
+            frequencia *= 2.03f;
+        }
+        if (normalizar > 0f)
+            for (int i = 0; i < campo.Length; i++) campo[i] /= normalizar;
+        return campo;
+    }
+
+    // Amostragem bilinear de um campo (coordenadas em pixels do campo).
+    private static float AmostrarCampo(float[] campo, int largura, int altura, float u, float v)
+    {
+        int x0 = Mathf.Clamp(Mathf.FloorToInt(u), 0, largura - 2);
+        int y0 = Mathf.Clamp(Mathf.FloorToInt(v), 0, altura - 2);
+        float fx = Mathf.Clamp01(u - x0);
+        float fy = Mathf.Clamp01(v - y0);
+        float sx = fx * fx * (3f - 2f * fx);
+        float sy = fy * fy * (3f - 2f * fy);
+        float a = campo[y0 * largura + x0];
+        float b = campo[y0 * largura + x0 + 1];
+        float c = campo[(y0 + 1) * largura + x0];
+        float d = campo[(y0 + 1) * largura + x0 + 1];
+        return Mathf.Lerp(Mathf.Lerp(a, b, sx), Mathf.Lerp(c, d, sx), sy);
+    }
+
+    // Pedras (sombra projetada + brilho) e tufos de mato carimbados na
+    // textura, longe das estradas e das casinhas. Posições determinísticas.
+    private static void CarimbarPedrasETufos(
+        Color[] pixels, int texLargura, int texAltura, float larguraTotal, float comprimentoTotal,
+        int semente, List<Vector2[]> trechos, float meiaLargura, List<Vector3> casinhas,
+        Color corTufo, Color corAglomerado, float fator)
+    {
+        float pixelsPorMetro = texLargura / larguraTotal;
+        int qtdPedras = Mathf.RoundToInt(170f * fator);
+        int qtdTufos = Mathf.RoundToInt(750f * fator);
+
+        for (int i = 0; i < qtdPedras + qtdTufos; i++)
+        {
+            bool pedra = i < qtdPedras;
+            float mundoX = (Hash(i, 71, semente + 5151) - 0.5f) * (larguraTotal - 8f);
+            float mundoZ = (Hash(73, i, semente + 6161) - 0.5f) * (comprimentoTotal - 8f);
+            Vector2 ponto = new Vector2(mundoX, mundoZ);
+            if (trechos.Count > 0 && DistanciaAteEstrada(ponto, trechos, out _, null) < meiaLargura + 1.6f) continue;
+            bool pertoCasinha = false;
+            foreach (Vector3 casinha in casinhas)
+                if (Vector2.Distance(ponto, new Vector2(casinha.x, casinha.z)) < 10f) { pertoCasinha = true; break; }
+            if (pertoCasinha) continue;
+
+            float centroX = (mundoX / larguraTotal + 0.5f) * (texLargura - 1);
+            float centroY = (mundoZ / comprimentoTotal + 0.5f) * (texAltura - 1);
+            float raioMetros = pedra
+                ? 0.16f + Hash(i, 79, semente + 7171) * 0.42f
+                : 0.30f + Hash(i, 79, semente + 7171) * 0.62f;
+            float raioX = Mathf.Max(1.2f, raioMetros * pixelsPorMetro);
+            float raioY = raioX * 0.68f;
+
+            if (pedra)
+            {
+                float tom = 0.40f + Hash(i, 83, semente + 8181) * 0.16f;
+                Color corPedra = new Color(tom, tom * 0.97f, tom * 0.90f);
+                CarimbarElipse(pixels, texLargura, texAltura, centroX + raioX * 0.35f, centroY - raioY * 0.45f,
+                               raioX, raioY, new Color(0.10f, 0.12f, 0.06f), 0.38f);
+                CarimbarElipse(pixels, texLargura, texAltura, centroX, centroY, raioX, raioY, corPedra, 0.95f);
+                CarimbarElipse(pixels, texLargura, texAltura, centroX - raioX * 0.22f, centroY + raioY * 0.28f,
+                               raioX * 0.45f, raioY * 0.38f, corPedra * 1.32f, 0.85f);
+            }
+            else
+            {
+                CarimbarElipse(pixels, texLargura, texAltura, centroX + raioX * 0.25f, centroY - raioY * 0.35f,
+                               raioX, raioY, new Color(0.10f, 0.14f, 0.06f), 0.30f);
+                CarimbarElipse(pixels, texLargura, texAltura, centroX, centroY, raioX, raioY, corAglomerado, 0.42f);
+                for (int j = 0; j < 6; j++)
+                {
+                    float pontaX = centroX + (Hash(i * 7 + j, 89, semente + 9191) - 0.5f) * raioX * 1.5f;
+                    float pontaY = centroY + (Hash(97, i * 7 + j, semente + 9292) - 0.5f) * raioY * 1.5f;
+                    CarimbarElipse(pixels, texLargura, texAltura, pontaX, pontaY,
+                                   Mathf.Max(1f, raioX * 0.16f), Mathf.Max(1f, raioY * 0.16f), corTufo, 0.65f);
+                }
+            }
+        }
+    }
+
+    // Elipse com borda suave misturada nos pixels da textura.
+    private static void CarimbarElipse(Color[] pixels, int texLargura, int texAltura,
+                                       float centroX, float centroY, float raioX, float raioY,
+                                       Color cor, float alfa)
+    {
+        int x0 = Mathf.Max(0, Mathf.FloorToInt(centroX - raioX - 1f));
+        int x1 = Mathf.Min(texLargura - 1, Mathf.CeilToInt(centroX + raioX + 1f));
+        int y0 = Mathf.Max(0, Mathf.FloorToInt(centroY - raioY - 1f));
+        int y1 = Mathf.Min(texAltura - 1, Mathf.CeilToInt(centroY + raioY + 1f));
+        for (int py = y0; py <= y1; py++)
+        {
+            float dy = (py - centroY) / raioY;
+            for (int px = x0; px <= x1; px++)
+            {
+                float dx = (px - centroX) / raioX;
+                float d2 = dx * dx + dy * dy;
+                if (d2 >= 1.2f) continue;
+                float peso = alfa * Mathf.Clamp01((1.1f - Mathf.Sqrt(d2)) * 2.2f);
+                int indice = py * texLargura + px;
+                pixels[indice] = Color.Lerp(pixels[indice], cor, peso);
+            }
+        }
     }
 
     // Cores de detalhe por bioma: terra batida, cratera, tufo e quantas crateras.
@@ -938,11 +1238,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 qtdCrateras = 10;
                 break;
             default: // 0 Planície: terra batida marrom, grama viva
-                terra = new Color(0.64f, 0.51f, 0.35f);
-                terraEscura = new Color(0.49f, 0.38f, 0.26f);
-                cratera = new Color(0.42f, 0.32f, 0.22f);
-                bordaCratera = new Color(0.70f, 0.58f, 0.42f);
-                tufo = new Color(0.62f, 0.80f, 0.38f);
+                terra = new Color(0.60f, 0.48f, 0.33f);
+                terraEscura = new Color(0.43f, 0.33f, 0.23f);
+                cratera = new Color(0.36f, 0.27f, 0.19f);
+                bordaCratera = new Color(0.62f, 0.50f, 0.36f);
+                tufo = new Color(0.52f, 0.65f, 0.32f);
                 qtdCrateras = 7;
                 break;
         }
@@ -954,61 +1254,85 @@ public class MapaTerrenoOrbit : MonoBehaviour
         switch (indiceMapa)
         {
             case 1: // Deserto
-                baixa = new Color(0.80f, 0.63f, 0.38f);
-                media = new Color(0.88f, 0.71f, 0.45f);
-                alta = new Color(0.66f, 0.47f, 0.30f);
+                baixa = new Color(0.72f, 0.56f, 0.36f);
+                media = new Color(0.80f, 0.64f, 0.42f);
+                alta = new Color(0.62f, 0.46f, 0.31f);
                 estrada = new Color(0.50f, 0.40f, 0.28f);
                 rocha = new Color(0.58f, 0.40f, 0.26f);
                 break;
             case 2: // Base Lunar
-                baixa = new Color(0.42f, 0.45f, 0.52f);
-                media = new Color(0.55f, 0.58f, 0.65f);
-                alta = new Color(0.72f, 0.75f, 0.82f);
+                baixa = new Color(0.40f, 0.42f, 0.48f);
+                media = new Color(0.52f, 0.54f, 0.60f);
+                alta = new Color(0.68f, 0.70f, 0.76f);
                 estrada = new Color(0.27f, 0.29f, 0.35f);
                 rocha = new Color(0.34f, 0.37f, 0.44f);
                 break;
             case 3: // Pântano
-                baixa = new Color(0.20f, 0.32f, 0.22f);
-                media = new Color(0.30f, 0.42f, 0.26f);
-                alta = new Color(0.42f, 0.48f, 0.32f);
+                baixa = new Color(0.19f, 0.29f, 0.20f);
+                media = new Color(0.28f, 0.39f, 0.24f);
+                alta = new Color(0.40f, 0.46f, 0.30f);
                 estrada = new Color(0.34f, 0.27f, 0.18f);
                 rocha = new Color(0.30f, 0.34f, 0.28f);
                 break;
             case 4: // Cratera (vulcânico)
-                baixa = new Color(0.28f, 0.20f, 0.18f);
-                media = new Color(0.40f, 0.27f, 0.22f);
-                alta = new Color(0.55f, 0.38f, 0.30f);
+                baixa = new Color(0.27f, 0.20f, 0.18f);
+                media = new Color(0.38f, 0.27f, 0.22f);
+                alta = new Color(0.52f, 0.38f, 0.30f);
                 estrada = new Color(0.19f, 0.16f, 0.15f);
                 rocha = new Color(0.22f, 0.17f, 0.16f);
                 break;
             default: // 0 Planície: grama rica da referência, asfalto escuro
-                baixa = new Color(0.25f, 0.47f, 0.21f);
-                media = new Color(0.37f, 0.59f, 0.27f);
-                alta = new Color(0.53f, 0.60f, 0.34f);
-                estrada = new Color(0.23f, 0.23f, 0.25f);
-                rocha = new Color(0.50f, 0.48f, 0.44f);
+                baixa = new Color(0.23f, 0.36f, 0.15f);
+                media = new Color(0.34f, 0.47f, 0.20f);
+                alta = new Color(0.50f, 0.58f, 0.29f);
+                estrada = new Color(0.205f, 0.205f, 0.215f);
+                rocha = new Color(0.47f, 0.45f, 0.41f);
                 break;
         }
     }
 
-    // Textura da fita da estrada (repete a cada 9 m): asfalto com grão e
-    // rachaduras, faixa branca de borda, tracejado central e bordas de terra.
-    // Deserto/Pântano viram estrada de terra com trilhos de pneu.
+    // Textura da fita da estrada (repete a cada 9 m), segunda passada de
+    // realismo: asfalto com grão fino e agregados, rachaduras desenhadas em
+    // passeio aleatório, manchas de óleo/remendos, faixas brancas gastas com
+    // falhas, poeira e terra invadindo as bordas irregulares. Deserto/Pântano
+    // viram estrada de terra com trilhos de pneu e faixa central de mato ralo.
+    // 512x512 na qualidade Média/Alta, 256x256 na Baixa.
     private static Material CriarMaterialEstrada(int indiceMapa)
     {
         PaletaBioma(indiceMapa, out _, out _, out _, out Color corEstrada, out _);
         CoresDetalheBioma(indiceMapa, out Color corTerra, out Color corTerraEscura,
-                          out _, out _, out _, out _);
+                          out _, out _, out Color corTufo, out _);
         bool asfalto = indiceMapa == 0 || indiceMapa == 2 || indiceMapa == 4;
 
-        int largura = 256;
-        int altura = 256;
+        // Estrada de verdade (opcional): Chao_Estrada_<Bioma>.jpg tem
+        // prioridade sobre Chao_Estrada.jpg, em Resources/Modelos3D/Texturas/.
+        // A imagem já deve trazer a estrada com faixas (borda + tracejado),
+        // repetível na vertical a cada 9 m. Sem arquivo, gera por código.
+        Texture2D texturaExternaEstrada =
+            Resources.Load<Texture2D>("Modelos3D/Texturas/Chao_Estrada_" + NomeBiomaTextura(indiceMapa))
+            ?? Resources.Load<Texture2D>("Modelos3D/Texturas/Chao_Estrada");
+        if (texturaExternaEstrada != null)
+        {
+            texturaExternaEstrada.wrapMode = TextureWrapMode.Repeat;
+            texturaExternaEstrada.anisoLevel = 8;
+            Shader shaderExterno = Shader.Find("Universal Render Pipeline/Lit");
+            if (shaderExterno == null) shaderExterno = Shader.Find("Standard");
+            Material materialExterno = new Material(shaderExterno) { name = "Material_Estrada_Mapa" + (indiceMapa + 1) };
+            materialExterno.mainTexture = texturaExternaEstrada;
+            if (materialExterno.HasProperty("_Smoothness")) materialExterno.SetFloat("_Smoothness", 0.08f);
+            if (materialExterno.HasProperty("_Glossiness")) materialExterno.SetFloat("_Glossiness", 0.08f);
+            return materialExterno;
+        }
+
+        int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
+        int largura = qualidade >= 1 ? 512 : 256;
+        int altura = largura;
         Texture2D textura = new Texture2D(largura, altura, TextureFormat.RGB24, true);
         textura.name = "Textura_Estrada_Mapa" + (indiceMapa + 1);
         textura.wrapMode = TextureWrapMode.Repeat;
-        textura.anisoLevel = 4;
+        textura.anisoLevel = qualidade >= 1 ? 8 : 4;
 
-        Color faixa = new Color(0.93f, 0.92f, 0.86f);
+        Color faixa = new Color(0.90f, 0.89f, 0.83f);
         Color[] pixels = new Color[largura * altura];
         for (int py = 0; py < altura; py++)
         {
@@ -1017,41 +1341,103 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 float u = px / (float)largura; // 0 e 1 = bordas, 0.5 = centro
                 float grao = Hash(px, py, 20240 + indiceMapa);
-                float ruido = RuidoFbm(u * 14f, v * 14f, 606 + indiceMapa, 2);
+                float meso = RuidoFbm(u * 10f, v * 10f, 606 + indiceMapa, 3);
+                float micro = RuidoFbm(u * 60f, v * 60f, 707 + indiceMapa, 2);
 
-                Color cor = corEstrada * (0.88f + ruido * 0.24f);
-                cor *= 0.96f + grao * 0.08f;
-                // Rachaduras/mancha escura do asfalto gasto.
-                float rachadura = RuidoFbm(u * 22f, v * 30f, 909 + indiceMapa, 2);
-                if (rachadura > 0.72f) cor *= 0.78f;
+                Color cor = corEstrada * (0.82f + meso * 0.36f);
+                cor *= 0.92f + micro * 0.16f;
+                cor *= 0.94f + grao * 0.12f;
 
                 if (asfalto)
                 {
-                    // Faixas brancas de borda, gastas pelo uso.
-                    float desgaste = 0.55f + ruido * 0.45f;
-                    if ((u > 0.055f && u < 0.105f) || (u > 0.895f && u < 0.945f))
-                        cor = Color.Lerp(cor, faixa, 0.88f * desgaste);
-                    // Tracejado central (cerca de 3 m pintados, 6 m de vão).
-                    if (u > 0.478f && u < 0.522f && v > 0.06f && v < 0.40f)
-                        cor = Color.Lerp(cor, faixa, 0.90f * desgaste);
+                    // Agregados: pedrinhas claras e escuras do asfalto.
+                    float agregado = Hash(px + 401, py + 809, 30330 + indiceMapa);
+                    if (agregado > 0.985f) cor *= 1.65f;
+                    else if (agregado < 0.010f) cor *= 0.55f;
+                    // Manchas de óleo e remendos mais escuros.
+                    float oleo = Mathf.SmoothStep(0.62f, 0.86f, RuidoFbm(u * 6f, v * 6f, 909 + indiceMapa, 3));
+                    cor *= 1f - oleo * 0.34f;
+                    float remendo = Mathf.SmoothStep(0.66f, 0.72f, RuidoFbm(u * 4f, v * 4f, 111 + indiceMapa, 2));
+                    cor = Color.Lerp(cor, corEstrada * 0.78f, remendo * 0.35f);
+
+                    // Faixas brancas gastas: erosão por ruído fino.
+                    float desgaste = Mathf.Clamp01((RuidoFbm(u * 90f, v * 90f, 313 + indiceMapa, 2) - 0.16f) * 2.4f);
+                    bool faixaBorda = (u > 0.055f && u < 0.105f) || (u > 0.895f && u < 0.945f);
+                    bool tracejado = u > 0.478f && u < 0.522f && v > 0.06f && v < 0.40f;
+                    if (faixaBorda || tracejado)
+                        cor = Color.Lerp(cor, faixa, 0.92f * desgaste);
                 }
                 else
                 {
-                    // Estrada de terra: dois trilhos de pneu mais escuros.
-                    float trilho = Mathf.Exp(-Mathf.Pow((u - 0.30f) / 0.07f, 2f)) +
-                                   Mathf.Exp(-Mathf.Pow((u - 0.70f) / 0.07f, 2f));
-                    cor = Color.Lerp(cor, corTerraEscura, Mathf.Clamp01(trilho) * 0.55f);
-                    cor = Color.Lerp(cor, corTerra, Mathf.Clamp01(1f - trilho) * 0.25f);
+                    // Estrada de terra: trilhos de pneu, centro elevado claro e
+                    // mato ralo no meio.
+                    float trilho = Mathf.Exp(-Mathf.Pow((u - 0.30f) / 0.065f, 2f)) +
+                                   Mathf.Exp(-Mathf.Pow((u - 0.70f) / 0.065f, 2f));
+                    cor = Color.Lerp(cor, corTerraEscura, Mathf.Clamp01(trilho) * 0.60f);
+                    cor = Color.Lerp(cor, corTerra, Mathf.Clamp01(1f - trilho) * 0.30f);
+                    float centroMato = Mathf.Exp(-Mathf.Pow((u - 0.5f) / 0.05f, 2f))
+                                     * Mathf.SmoothStep(0.55f, 0.8f, meso);
+                    cor = Color.Lerp(cor, corTufo * 0.8f, centroMato * 0.45f);
+                    if (Hash(px + 601, py + 907, 40440 + indiceMapa) > 0.993f)
+                        cor = Color.Lerp(cor, new Color(0.55f, 0.52f, 0.48f), 0.75f);
                 }
 
-                // Bordas virando terra (encontra o acostamento do terreno).
-                float borda = Mathf.Clamp01(1f - Mathf.Min(u, 1f - u) / 0.045f);
-                if (borda > 0f)
-                    cor = Color.Lerp(cor, Color.Lerp(corTerraEscura, corTerra, ruido), borda * 0.9f);
+                // Terra invadindo as bordas (máscara irregular) + poeira.
+                float distanciaBorda = Mathf.Min(u, 1f - u);
+                float invasao = 1f - Mathf.SmoothStep(0f, 0.055f,
+                    distanciaBorda + (RuidoFbm(u * 24f, v * 24f, 414 + indiceMapa, 2) - 0.5f) * 0.07f);
+                if (invasao > 0f)
+                {
+                    Color terra = Color.Lerp(corTerraEscura, corTerra, meso) * (0.88f + micro * 0.24f);
+                    cor = Color.Lerp(cor, terra, invasao * 0.90f);
+                }
+                float poeira = (1f - Mathf.SmoothStep(0.05f, 0.22f, distanciaBorda))
+                             * Mathf.SmoothStep(0.45f, 0.75f, meso);
+                if (poeira > 0f)
+                    cor = Color.Lerp(cor, corTerra, poeira * 0.32f);
 
                 pixels[py * largura + px] = cor;
             }
         }
+
+        // Rachaduras do asfalto: passeios aleatórios finos com ramificações,
+        // carimbados por cima (com volta no eixo v para repetir sem emenda).
+        if (asfalto)
+        {
+            uint estado = (uint)(1234567 + indiceMapa * 7654321);
+            int qtdRachaduras = qualidade >= 1 ? 22 : 12;
+            for (int i = 0; i < qtdRachaduras; i++)
+            {
+                float x = ProximoAleatorio(ref estado) * largura;
+                float y = ProximoAleatorio(ref estado) * altura;
+                float angulo = ProximoAleatorio(ref estado) * 6.283f;
+                int passos = 10 + (int)(ProximoAleatorio(ref estado) * 24f);
+                float meioX = x, meioY = y;
+                for (int s = 0; s < passos; s++)
+                {
+                    angulo += (ProximoAleatorio(ref estado) - 0.5f) * 0.9f;
+                    x += Mathf.Cos(angulo) * largura * 0.010f;
+                    y += Mathf.Sin(angulo) * altura * 0.010f;
+                    if (s == passos / 2) { meioX = x; meioY = y; }
+                    CarimbarPontoEstrada(pixels, largura, altura, x, y, 0.42f);
+                }
+                if (ProximoAleatorio(ref estado) < 0.5f)
+                {
+                    float bx = meioX, by = meioY;
+                    float bangulo = angulo + (ProximoAleatorio(ref estado) < 0.5f ? -1f : 1f)
+                                  * (0.5f + ProximoAleatorio(ref estado) * 0.6f);
+                    int passosRamo = 6 + (int)(ProximoAleatorio(ref estado) * 16f);
+                    for (int s = 0; s < passosRamo; s++)
+                    {
+                        bangulo += (ProximoAleatorio(ref estado) - 0.5f) * 0.8f;
+                        bx += Mathf.Cos(bangulo) * largura * 0.008f;
+                        by += Mathf.Sin(bangulo) * altura * 0.008f;
+                        CarimbarPontoEstrada(pixels, largura, altura, bx, by, 0.34f);
+                    }
+                }
+            }
+        }
+
         textura.SetPixels(pixels);
         textura.Apply();
 
@@ -1059,9 +1445,26 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (shader == null) shader = Shader.Find("Standard");
         Material material = new Material(shader) { name = "Material_Estrada_Mapa" + (indiceMapa + 1) };
         material.mainTexture = textura;
-        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.10f);
-        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.10f);
+        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.08f);
+        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.08f);
         return material;
+    }
+
+    // Aleatório determinístico simples (LCG) para as rachaduras.
+    private static float ProximoAleatorio(ref uint estado)
+    {
+        estado = estado * 1664525u + 1013904223u;
+        return (estado >> 8) / 16777216f;
+    }
+
+    // Ponto escuro de rachadura na textura da estrada (volta nas bordas).
+    private static void CarimbarPontoEstrada(Color[] pixels, int largura, int altura,
+                                             float x, float y, float alfa)
+    {
+        int px = ((Mathf.RoundToInt(x) % largura) + largura) % largura;
+        int py = ((Mathf.RoundToInt(y) % altura) + altura) % altura;
+        int indice = py * largura + px;
+        pixels[indice] = Color.Lerp(pixels[indice], new Color(0.07f, 0.07f, 0.08f), alfa);
     }
 
     // ------------------------------------------------------------------ estradas (faixas no chão)

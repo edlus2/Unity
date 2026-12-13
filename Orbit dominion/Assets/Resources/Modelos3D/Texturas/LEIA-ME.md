@@ -15,3 +15,12 @@ Aqui ficam as texturas soltas dos modelos (arquivos `.jpg`), porque o Unity nem 
 Nomes antigos também aceitos (ex.: `Voo_0_Color.jpg`, `Chao_0_Color.jpg`, `Tropa_Tanque_Color.jpg`). Ao renomear um modelo, renomeie a textura junto, com o mesmo nome novo.
 
 **Renomear:** sempre dentro do Unity, na janela Project, para o arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
+
+## Textura do chão (opcional)
+
+Também moram aqui as imagens do chão de verdade, quando você gerar/baixar:
+
+- `Chao_Planicie.jpg`, `Chao_Deserto.jpg`, `Chao_Lua.jpg`, `Chao_Pantano.jpg`, `Chao_Cratera.jpg` — solo de cada mapa, 1024×1024 repetível/sem emenda, só a textura vista de cima.
+- `Chao_Estrada.jpg` — estrada de todos os mapas, 512×512 repetível na vertical, já com faixas desenhadas. `Chao_Estrada_Planicie.jpg` (etc.) vale só para aquele mapa.
+
+Sem esses arquivos, o chão é pintado por código normalmente.
