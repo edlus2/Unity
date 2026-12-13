@@ -95,6 +95,20 @@ public class HUDXbox : MonoBehaviour
     private readonly Dictionary<string, Texture2D> cacheImagensResources =
         new Dictionary<string, Texture2D>();
 
+    // Kit visual do lobby (opcional): PNGs transparentes extraídos em
+    // Assets/Resources/Modelos3D/Lobby/ com estes nomes exatos:
+    // Logo_OrbitDominion.png, Icone_Moeda.png, Icone_Patente.png,
+    // Icone_Nivel.png, Icone_Conquista.png, Botao_Fundo.png e
+    // Botao_FundoDestaque.png (fundos de botão sem texto/ícone: vidro
+    // escuro com borda ciano; o destaque, com borda dourada). Sem o
+    // kit, o lobby mantém o visual desenhado por código de sempre.
+    // Fonte opcional no mesmo lugar: FonteLobby.ttf (ou .otf); se
+    // existir, vale só para os textos do lobby. Como o carregamento é
+    // preguiçoso e cacheado (inclusive a ausência), depois de extrair
+    // o kit é preciso reiniciar o jogo para ele aparecer.
+    private Font fonteLobby;
+    private bool fonteLobbyProcurada = false;
+
     // Vitrine 3D: nave do jogo (Voo_<id> do personagem equipado, ou a
     // NaveLider padrão) plugada no PalcoVitrine3D e girando. Sem o
     // modelo, vale a vitrine antiga (modelosLideres3D da cena).
@@ -190,6 +204,110 @@ public class HUDXbox : MonoBehaviour
         }
         cacheImagensResources[caminho] = textura;
         return textura;
+    }
+
+    // Imagem do kit do lobby: Resources/Modelos3D/Lobby/<nome>.png,
+    // preguiçosa e cacheada pelo ObterImagemResources (a ausência
+    // também fica em cache, então não procura a cada quadro). Null
+    // quando o arquivo não foi extraído: quem chamou usa o fallback.
+    private Texture2D ObterImagemLobby(string nome)
+    {
+        return ObterImagemResources("Modelos3D/Lobby/" + nome);
+    }
+
+    // Fonte opcional do lobby (FonteLobby.ttf/.otf na pasta do kit),
+    // carregada uma única vez. Só é aceita se tiver os acentos que o
+    // lobby usa; sem ela (ou sem acento), vale a fonte padrão.
+    private Font ObterFonteLobby()
+    {
+        if (fonteLobbyProcurada) return fonteLobby;
+        fonteLobbyProcurada = true;
+        Font candidata = Resources.Load<Font>("Modelos3D/Lobby/FonteLobby");
+        if (candidata != null &&
+            candidata.HasCharacter('A') && candidata.HasCharacter('Í') &&
+            candidata.HasCharacter('Ç') && candidata.HasCharacter('Õ') &&
+            candidata.HasCharacter('•'))
+            fonteLobby = candidata;
+        return fonteLobby;
+    }
+
+    // Cópia de estilo só para textos do lobby: aplica a fonte opcional
+    // do kit (se houver), desliga rich text (nome de nave com "<" não
+    // vira marcação) e corta o excesso dentro da área em vez de vazar
+    // por cima dos vizinhos.
+    private GUIStyle CriarEstiloLobby(GUIStyle estiloBase)
+    {
+        GUIStyle estilo = new GUIStyle(estiloBase);
+        Font fonte = ObterFonteLobby();
+        if (fonte != null) estilo.font = fonte;
+        estilo.richText = false;
+        estilo.clipping = TextClipping.Clip;
+        estilo.normal.background = null;
+        estilo.hover.background = null;
+        estilo.active.background = null;
+        estilo.focused.background = null;
+        return estilo;
+    }
+
+    // Texto do lobby com sombra suave e consistente: um deslocamento
+    // inteiro (fracionário borrava a letra sob a escala da tela),
+    // maior nos títulos. No alto contraste a sombra vira contorno
+    // discreto nos 4 lados, para ler sobre qualquer fundo.
+    private void DesenharLabelLobby(Rect area, string texto, GUIStyle estilo)
+    {
+        Color corTexto = estilo.normal.textColor;
+        float desloc = estilo.fontSize >= 24 ? 2f : 1f;
+        estilo.normal.textColor = new Color(0f, 0f, 0f,
+            OpcoesOrbit.altoContraste ? 0.95f : 0.80f);
+        if (OpcoesOrbit.altoContraste)
+        {
+            DesenharLabelLobbyDeslocado(area, texto, estilo, -1f, 0f);
+            DesenharLabelLobbyDeslocado(area, texto, estilo, 1f, 0f);
+            DesenharLabelLobbyDeslocado(area, texto, estilo, 0f, -1f);
+        }
+        DesenharLabelLobbyDeslocado(area, texto, estilo, desloc, desloc);
+        estilo.normal.textColor = corTexto;
+        GUI.Label(area, texto, estilo);
+    }
+
+    // Uma cópia deslocada do texto (sombra/contorno), com a área
+    // 2px maior no sentido que não move o texto: o clipping do
+    // estilo não corta a borda da letra deslocada, qualquer que
+    // seja o alinhamento.
+    private void DesenharLabelLobbyDeslocado(Rect area, string texto,
+        GUIStyle estilo, float dx, float dy)
+    {
+        float x = area.x + dx;
+        if (estilo.alignment == TextAnchor.MiddleCenter ||
+            estilo.alignment == TextAnchor.UpperCenter ||
+            estilo.alignment == TextAnchor.LowerCenter)
+            x -= 1f;
+        else if (estilo.alignment == TextAnchor.MiddleRight ||
+                 estilo.alignment == TextAnchor.UpperRight ||
+                 estilo.alignment == TextAnchor.LowerRight)
+            x -= 2f;
+        float y = area.y + dy;
+        if (estilo.alignment == TextAnchor.MiddleLeft ||
+            estilo.alignment == TextAnchor.MiddleCenter ||
+            estilo.alignment == TextAnchor.MiddleRight)
+            y -= 1f;
+        else if (estilo.alignment == TextAnchor.LowerLeft ||
+                 estilo.alignment == TextAnchor.LowerCenter ||
+                 estilo.alignment == TextAnchor.LowerRight)
+            y -= 2f;
+        GUI.Label(new Rect(x, y, area.width + 2f, area.height + 2f),
+            texto, estilo);
+    }
+
+    // Encolhe a fonte do estilo até o texto caber na largura dada
+    // (nunca abaixo do mínimo), para janela estreita/texto maior não
+    // cortarem nem estourarem o layout.
+    private void AjustarFonteParaCaber(GUIStyle estilo, string texto,
+        float larguraMaxima, int fonteMinima)
+    {
+        while (estilo.fontSize > fonteMinima &&
+               estilo.CalcSize(new GUIContent(texto)).x > larguraMaxima)
+            estilo.fontSize--;
     }
 
     // Retrato do personagem: Resources/Retratos/Lider_<id>.png, senão
@@ -2057,14 +2175,70 @@ public class HUDXbox : MonoBehaviour
             OpcoesOrbit.qualidadeGrafica <= 0 ? 10 : 20);
     }
 
-    // Botão do lobby, todos no mesmo tamanho e estilo. Prioridade da
-    // imagem: PNG sem texto de Assets/Resources/Botoes/<nomeArquivo>
-    // (o código escreve o texto por cima) > arte antiga do Inspector
-    // (já vem com texto, então nada é escrito por cima) > botão
-    // desenhado por código. Brilho de foco (mouse/controle) sempre.
+    // Ícone do kit atual de botões (Botao_Play etc.) recortado da
+    // faixa esquerda da arte (~22% da largura, onde fica o ícone
+    // separado pela linha divisória), para desenhar por cima do
+    // fundo pintado do kit do lobby sem trazer junto o fundo antigo
+    // inteiro. Depois do recorte, as faixas da borda do fundo
+    // pintado são redesenhadas no mesmo lugar (mesma região da
+    // mesma textura = emenda invisível), apagando a borda/divisória
+    // antigas e deixando a moldura pintada contínua; sobra só o
+    // ícone sobre o vidro novo, como no conceito.
+    private void DesenharIconeKitBotao(Rect area, Texture2D texturaKit,
+        Texture2D fundoPintado, Color tinta)
+    {
+        float fracaoIcone = 0.22f;
+        float largFaixa = area.width * fracaoIcone;
+        Color corAnterior = GUI.color;
+
+        GUI.color = tinta;
+        GUI.DrawTextureWithTexCoords(
+            new Rect(area.x, area.y, largFaixa, area.height),
+            texturaKit, new Rect(0f, 0f, fracaoIcone, 1f));
+
+        if (fundoPintado != null)
+        {
+            // Mesma tinta da base: sem emenda de brilho no hover.
+            GUI.color = tinta;
+            float altBorda = area.height * 0.13f;
+            float largBorda = area.width * 0.03f;
+            // Topo e base da moldura pintada sobre a faixa do ícone
+            // (v das coordenadas de textura nasce embaixo: a faixa do
+            // topo da imagem é v de 0,87 a 1).
+            GUI.DrawTextureWithTexCoords(
+                new Rect(area.x, area.y, largFaixa, altBorda),
+                fundoPintado, new Rect(0f, 0.87f, fracaoIcone, 0.13f));
+            GUI.DrawTextureWithTexCoords(
+                new Rect(area.x, area.yMax - altBorda, largFaixa, altBorda),
+                fundoPintado, new Rect(0f, 0f, fracaoIcone, 0.13f));
+            // Lateral esquerda da moldura.
+            GUI.DrawTextureWithTexCoords(
+                new Rect(area.x, area.y, largBorda, area.height),
+                fundoPintado, new Rect(0f, 0f, 0.03f, 1f));
+            // Apaga a linha divisória antiga do kit (fica em ~21%):
+            // redesenha o vidro pintado por cima dela.
+            float xDivisoria = area.x + area.width * 0.20f;
+            GUI.DrawTextureWithTexCoords(
+                new Rect(xDivisoria, area.y, area.width * 0.025f, area.height),
+                fundoPintado, new Rect(0.20f, 0f, 0.025f, 1f));
+        }
+        GUI.color = corAnterior;
+    }
+
+    // Botão do lobby, todos no mesmo tamanho e estilo. Com o kit do
+    // lobby extraído (usarFundoPintadoLobby), o fundo pintado
+    // Botao_Fundo/Botao_FundoDestaque vira a base do botão e por
+    // cima vão só o ícone do kit atual e o texto do código. Sem o
+    // kit, vale a prioridade de sempre: PNG sem texto de
+    // Modelos3D/Botoes/<nomeArquivo> > arte antiga do Inspector (já
+    // vem com texto, nada é escrito por cima) > botão desenhado por
+    // código. Foco de controle (halo + cantoneiras), hover do mouse
+    // (clareia + borda acesa) e clique funcionam igual nos dois
+    // caminhos; o parâmetro opcional mantém o fundo pintado só no
+    // lobby, sem mudar nenhuma outra tela que um dia reuse o método.
     private bool DesenharBotaoMenu(Rect area, string nomeArquivo,
         Texture2D texturaInspector, string texto, int indiceBotao,
-        bool destaqueDourado = false)
+        bool destaqueDourado = false, bool usarFundoPintadoLobby = false)
     {
         bool hover = area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu())
@@ -2075,23 +2249,67 @@ public class HUDXbox : MonoBehaviour
 
         Texture2D texturaResources =
             ObterImagemResources("Modelos3D/Botoes/" + nomeArquivo);
+        Texture2D fundoPintado = usarFundoPintadoLobby
+            ? ObterImagemLobby(destaqueDourado
+                ? "Botao_FundoDestaque" : "Botao_Fundo")
+            : null;
+        // JOGAR sem o fundo de destaque, mas com o fundo comum do
+        // kit: usa o comum e ganha a moldura dourada do código.
+        if (fundoPintado == null && usarFundoPintadoLobby && destaqueDourado)
+            fundoPintado = ObterImagemLobby("Botao_Fundo");
 
         Color corAnterior = GUI.color;
-        if (texturaResources != null)
+        Color tintaAcesa = (selecionado || hover)
+            ? new Color(1.20f, 1.20f, 1.20f, 1f) : Color.white;
+        if (OpcoesOrbit.altoContraste && !selecionado && !hover)
+            tintaAcesa = new Color(0.88f, 0.92f, 0.98f, 1f);
+
+        if (fundoPintado != null)
         {
-            GUI.color = (selecionado || hover)
-                ? new Color(1.22f, 1.22f, 1.22f, 1f) : Color.white;
+            // Base pintada (vidro escuro, borda ciano ou dourada).
+            GUI.color = tintaAcesa;
+            GUI.DrawTexture(area, fundoPintado, ScaleMode.StretchToFill);
+            GUI.color = Color.white;
+
+            if (texturaResources != null)
+            {
+                // Mantém o ícone do kit atual, sem o fundo antigo.
+                DesenharIconeKitBotao(area, texturaResources,
+                    fundoPintado, tintaAcesa);
+                DesenharBordaFoco(area, selecionado, destaqueDourado);
+                DesenharTextoBotaoMenu(area, texto, selecionado || hover,
+                    true, destaqueDourado);
+            }
+            else if (texturaInspector != null)
+            {
+                // Arte antiga já traz ícone e texto: entra por cima
+                // do fundo pintado, sem texto do código duplicado.
+                GUI.color = tintaAcesa;
+                GUI.DrawTexture(area, texturaInspector, ScaleMode.ScaleToFit);
+                GUI.color = Color.white;
+                DesenharBordaFoco(area, selecionado, destaqueDourado);
+            }
+            else
+            {
+                DesenharBordaFoco(area, selecionado, destaqueDourado);
+                DesenharTextoBotaoMenu(area, texto, selecionado || hover,
+                    false, destaqueDourado);
+            }
+        }
+        else if (texturaResources != null)
+        {
+            GUI.color = tintaAcesa;
             GUI.DrawTexture(area, texturaResources, ScaleMode.StretchToFill);
             GUI.color = Color.white;
-            DesenharBordaFoco(area, selecionado);
+            DesenharBordaFoco(area, selecionado, destaqueDourado);
             DesenharTextoBotaoMenu(area, texto, selecionado || hover, true, destaqueDourado);
         }
         else if (texturaInspector != null)
         {
-            GUI.color = (selecionado || hover)
-                ? new Color(1.22f, 1.22f, 1.22f, 1f) : Color.white;
+            GUI.color = tintaAcesa;
             GUI.DrawTexture(area, texturaInspector, ScaleMode.ScaleToFit);
             GUI.color = Color.white;
+            DesenharBordaFoco(area, selecionado, destaqueDourado);
         }
         else
         {
@@ -2102,22 +2320,36 @@ public class HUDXbox : MonoBehaviour
             GUI.color = Color.white;
             DesenharBordaRetangulo(area,
                 new Color(0.20f, 0.85f, 1f, selecionado ? 0.95f : 0.45f), 2f);
-            DesenharBordaFoco(area, selecionado);
+            DesenharBordaFoco(area, selecionado, destaqueDourado);
             DesenharTextoBotaoMenu(area, texto, selecionado || hover, false, destaqueDourado);
         }
 
-        if (texturaInspector != null && texturaResources == null)
-            DesenharBordaFoco(area, selecionado);
+        // Hover do mouse sem ser o foco do controle: borda acesa fina
+        // (o halo com cantoneiras continua marcando o foco de verdade,
+        // para não confundir onde o [A] vai agir).
+        if (hover && !selecionado && texBranca != null)
+        {
+            DesenharBordaRetangulo(area, destaqueDourado
+                ? new Color(1f, 0.85f, 0.35f, 0.95f)
+                : new Color(0.45f, 0.97f, 1f, 0.95f), 2f);
+        }
 
-        // JOGAR em destaque dourado, como no conceito aprovado:
-        // véu dourado suave + borda dourada fina por cima do kit.
+        // JOGAR em destaque: SEM o véu/preenchimento amarelo de antes
+        // (ele lavava o botão inteiro). O destaque agora é só moldura:
+        // borda dourada dupla por fora do vidro + texto dourado, com
+        // respiro de brilho bem leve (parado se reduzir clarões).
         if (destaqueDourado && texBranca != null)
         {
-            GUI.color = new Color(1f, 0.78f, 0.22f,
-                (selecionado || hover) ? 0.30f : 0.18f);
-            GUI.DrawTexture(area, texBranca);
+            float respiro = OpcoesOrbit.reduzirClaroes
+                ? 0.85f
+                : 0.78f + 0.22f * Mathf.Sin(Time.unscaledTime * 2.4f);
+            float alphaBorda = (selecionado || hover) ? 1f : 0.80f * respiro;
             DesenharBordaRetangulo(area,
-                new Color(1f, 0.82f, 0.30f, selecionado ? 1f : 0.75f), 2.5f);
+                new Color(1f, 0.82f, 0.30f, alphaBorda), 2.5f);
+            DesenharBordaRetangulo(
+                new Rect(area.x + 4f, area.y + 4f,
+                    area.width - 8f, area.height - 8f),
+                new Color(1f, 0.88f, 0.45f, alphaBorda * 0.45f), 1f);
         }
         GUI.color = corAnterior;
         return clicou;
@@ -2137,24 +2369,21 @@ public class HUDXbox : MonoBehaviour
                 area.width * 0.75f, area.height)
             : area;
 
-        GUIStyle estilo = new GUIStyle(estiloHeaderTexto);
+        GUIStyle estilo = CriarEstiloLobby(estiloHeaderTexto);
         estilo.fontSize = Mathf.RoundToInt(
             Mathf.Min(area.height * 0.34f, 30f) * OpcoesOrbit.FatorTexto);
         estilo.alignment = TextAnchor.MiddleCenter;
-        // Encolhe a fonte até caber na área do texto, sem estourar.
-        while (estilo.fontSize > 12 &&
-               estilo.CalcSize(new GUIContent(texto)).x > areaTexto.width - 8f)
-            estilo.fontSize--;
+        // Encolhe a fonte até caber na área do texto, sem estourar
+        // (vale também com texto maior ligado).
+        AjustarFonteParaCaber(estilo, texto, areaTexto.width - 12f, 12);
 
-        // Sombra de 1px inteiro: deslocamento fracionário borrava a
-        // letra sob a escala da tela.
-        estilo.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
-        GUI.Label(new Rect(areaTexto.x + 1f, areaTexto.y + 1f,
-            areaTexto.width, areaTexto.height), texto, estilo);
         estilo.normal.textColor = dourado
             ? new Color(1f, 0.90f, 0.45f)
-            : (destaque ? Color.white : new Color(0.92f, 0.96f, 1f));
-        GUI.Label(areaTexto, texto, estilo);
+            : (destaque ? Color.white
+                : (OpcoesOrbit.altoContraste
+                    ? new Color(1f, 0.98f, 0.85f)
+                    : new Color(0.88f, 0.95f, 1f)));
+        DesenharLabelLobby(areaTexto, texto, estilo);
     }
 
     private bool DesenharBotaoCustomizado(Rect area, Texture2D textura, string texto, bool focado, int indiceFocoModo)
@@ -2893,11 +3122,299 @@ public class HUDXbox : MonoBehaviour
         GUI.color = ant;
     }
 
+    // Barra fina do topo do lobby: à esquerda o logo pintado do kit
+    // (Logo_OrbitDominion.png, altura da barra com a proporção
+    // preservada) ou, sem o kit, o nome do jogo em texto com sombra,
+    // respiro entre as palavras e subtítulo espaçado; à direita, a
+    // barra de status (moedas/patente/nível/conquistas) com o ícone
+    // do kit antes de cada item quando ele existir.
+    // Devolve nada: desenha dentro de "barra" sem estourar dela.
+    private void DesenharTopoLobby(Rect barra, PerfilManager perfil,
+        Color dourado)
+    {
+        Color corAnt = GUI.color;
+        GUI.color = new Color(0.03f, 0.07f, 0.13f,
+            OpcoesOrbit.altoContraste ? 0.97f : 0.82f);
+        GUI.DrawTexture(barra, texBranca);
+        DesenharBordaRetangulo(barra,
+            new Color(dourado.r, dourado.g, dourado.b, 0.55f), 1.5f);
+        GUI.color = new Color(0.20f, 0.85f, 1f, 0.85f);
+        GUI.DrawTexture(new Rect(barra.x, barra.yMax - 2f, barra.width, 2f),
+            texBranca);
+        GUI.color = Color.white;
+
+        float xTitulo = barra.x + 20f;
+        float larguraTitulo;
+        Texture2D logo = ObterImagemLobby("Logo_OrbitDominion");
+        if (logo != null && logo.width > 0 && logo.height > 0)
+        {
+            // Altura da barra (com respiro), proporção preservada e
+            // teto de largura para sobrar lugar para o status.
+            float altLogo = barra.height - 10f;
+            float largLogo = altLogo * logo.width / logo.height;
+            float largMaxima = Mathf.Min(470f, barra.width * 0.40f);
+            if (largLogo > largMaxima)
+            {
+                largLogo = largMaxima;
+                altLogo = largLogo * logo.height / logo.width;
+            }
+            Rect areaLogo = new Rect(xTitulo,
+                barra.y + (barra.height - altLogo) * 0.5f,
+                largLogo, altLogo);
+            // Sombra da silhueta do logo (PNG transparente), discreta.
+            GUI.color = new Color(0f, 0f, 0f, 0.45f);
+            GUI.DrawTexture(new Rect(areaLogo.x + 2f, areaLogo.y + 2f,
+                areaLogo.width, areaLogo.height), logo,
+                ScaleMode.StretchToFill, true);
+            GUI.color = Color.white;
+            GUI.DrawTexture(areaLogo, logo, ScaleMode.StretchToFill, true);
+            larguraTitulo = largLogo;
+        }
+        else
+        {
+            // Sem logo: título em dourado claro com sombra, palavras
+            // respirando, e subtítulo ciano espaçado por baixo, como
+            // no conceito. A fonte encolhe se o texto maior apertar.
+            GUIStyle stTituloJogo = CriarEstiloLobby(estiloHeaderTexto);
+            stTituloJogo.fontSize =
+                Mathf.RoundToInt(25f * OpcoesOrbit.FatorTexto);
+            stTituloJogo.alignment = TextAnchor.MiddleLeft;
+            stTituloJogo.normal.textColor = OpcoesOrbit.altoContraste
+                ? new Color(1f, 0.97f, 0.75f)
+                : new Color(1f, 0.89f, 0.62f);
+            string titulo = "ORBIT  DOMINION";
+            AjustarFonteParaCaber(stTituloJogo, titulo, 420f, 16);
+            larguraTitulo = stTituloJogo.CalcSize(
+                new GUIContent(titulo)).x;
+            DesenharLabelLobby(
+                new Rect(xTitulo, barra.y + 2f, 440f, 34f),
+                titulo, stTituloJogo);
+
+            GUIStyle stSubtitulo = CriarEstiloLobby(estiloHeaderTexto);
+            stSubtitulo.fontSize =
+                Mathf.RoundToInt(10f * OpcoesOrbit.FatorTexto);
+            stSubtitulo.alignment = TextAnchor.MiddleLeft;
+            stSubtitulo.normal.textColor = OpcoesOrbit.altoContraste
+                ? new Color(0.75f, 0.97f, 1f)
+                : new Color(0.45f, 0.85f, 1f);
+            string subtitulo = "L O B B Y   P R I N C I P A L";
+            AjustarFonteParaCaber(stSubtitulo, subtitulo, 420f, 8);
+            larguraTitulo = Mathf.Max(larguraTitulo,
+                stSubtitulo.CalcSize(new GUIContent(subtitulo)).x);
+            DesenharLabelLobby(
+                new Rect(xTitulo + 2f, barra.y + 34f, 440f, 20f),
+                subtitulo, stSubtitulo);
+        }
+
+        // Status ocupa o resto da barra, sem invadir o título/logo.
+        float xStatus = xTitulo + larguraTitulo + 22f;
+        Rect areaStatus = new Rect(xStatus, barra.y,
+            barra.xMax - 16f - xStatus, barra.height);
+        if (areaStatus.width > 120f)
+            DesenharStatusLobby(areaStatus, perfil, dourado);
+        GUI.color = corAnt;
+    }
+
+    // Moedas, patente, nível e conquistas em cápsulas de vidro, cada
+    // uma com o ícone do kit antes do texto (Icone_Moeda etc.).
+    // Sem o ícone, o item mantém o rótulo escrito de sempre. Se
+    // apertar (janela estreita, texto maior, patente com nome
+    // longo), primeiro os rótulos que o ícone já explica somem
+    // (moedas/conquistas viram só o número, patente só o nome) e a
+    // fonte encolhe; por último o nome da patente é encurtado com
+    // "...", para nunca invadir o logo nem sair da barra.
+    private void DesenharStatusLobby(Rect area, PerfilManager perfil,
+        Color dourado)
+    {
+        string[] rotulos = { "MOEDAS:", "PATENTE:", "NÍVEL", "CONQUISTAS:" };
+        string[] valores =
+        {
+            perfil.moedas.ToString("N0",
+                CultureInfo.GetCultureInfo("pt-BR")),
+            ProgressoOrbit.NomePatente,
+            (ProgressoOrbit.NivelPatente + 1).ToString(),
+            ProgressoOrbit.TotalConquistasDesbloqueadas + "/" +
+                ProgressoOrbit.Conquistas.Count
+        };
+        Texture2D[] icones =
+        {
+            ObterImagemLobby("Icone_Moeda"),
+            ObterImagemLobby("Icone_Patente"),
+            ObterImagemLobby("Icone_Nivel"),
+            ObterImagemLobby("Icone_Conquista")
+        };
+        Color[] coresValor =
+        {
+            new Color(1f, 0.88f, 0.52f),
+            new Color(0.92f, 0.97f, 1f),
+            new Color(0.92f, 0.97f, 1f),
+            new Color(0.92f, 0.97f, 1f)
+        };
+        if (OpcoesOrbit.altoContraste)
+        {
+            for (int i = 0; i < coresValor.Length; i++)
+                coresValor[i] = new Color(1f, 0.98f, 0.82f);
+        }
+
+        GUIStyle estilo = CriarEstiloLobby(estiloHeaderTexto);
+        estilo.alignment = TextAnchor.MiddleLeft;
+
+        // Procura o maior tamanho (e o modo mais completo) que cabe.
+        int fonteInicial =
+            Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
+        bool compacto = false;
+        float[] largurasItem = new float[4];
+        float larguraTotal = 0f;
+        float tamIcone = 0f;
+        float vaoItem = 10f;
+        // Maior fonte primeiro (texto maior continua maior, mesmo
+        // que para isso o rótulo compacte); no mesmo tamanho, o
+        // modo completo ganha do compacto.
+        bool coube = false;
+        for (int fonte = fonteInicial; fonte >= 10 && !coube; fonte--)
+        {
+            for (int tentativa = 0; tentativa < 2 && !coube; tentativa++)
+            {
+                compacto = tentativa == 1;
+                estilo.fontSize = fonte;
+                tamIcone = Mathf.Clamp(fonte * 1.45f, 16f,
+                    area.height - 22f);
+                vaoItem = fonte >= 14 ? 10f : 7f;
+                larguraTotal = 0f;
+                for (int i = 0; i < 4; i++)
+                {
+                    string rotulo = RotuloStatusLobby(rotulos[i],
+                        icones[i] != null, compacto);
+                    float larg = 20f; // respiro interno da cápsula
+                    if (icones[i] != null) larg += tamIcone + 6f;
+                    if (rotulo.Length > 0)
+                        larg += estilo.CalcSize(
+                            new GUIContent(rotulo + " ")).x;
+                    larg += estilo.CalcSize(new GUIContent(valores[i])).x;
+                    largurasItem[i] = larg;
+                    larguraTotal += larg + (i > 0 ? vaoItem : 0f);
+                }
+                if (larguraTotal <= area.width)
+                    coube = true;
+            }
+        }
+        if (!coube)
+        {
+            // Nem no menor tamanho compacto coube (logo largo +
+            // texto maior): desenha no mínimo e encurta a patente.
+            estilo.fontSize = 10;
+            tamIcone = 16f;
+            vaoItem = 6f;
+            compacto = true;
+            larguraTotal = 0f;
+            for (int i = 0; i < 4; i++)
+            {
+                string rotulo = RotuloStatusLobby(rotulos[i],
+                    icones[i] != null, true);
+                float larg = 16f;
+                if (icones[i] != null) larg += tamIcone + 5f;
+                if (rotulo.Length > 0)
+                    larg += estilo.CalcSize(
+                        new GUIContent(rotulo + " ")).x;
+                larg += estilo.CalcSize(new GUIContent(valores[i])).x;
+                largurasItem[i] = larg;
+                larguraTotal += larg + (i > 0 ? vaoItem : 0f);
+            }
+            // Último recurso: encurta o nome da patente com "..."
+            // até caber, em vez de cortar um item inteiro da barra.
+            string nomePatente = valores[1];
+            while (larguraTotal > area.width && nomePatente.Length > 3)
+            {
+                float antes = estilo.CalcSize(
+                    new GUIContent(valores[1])).x;
+                nomePatente = nomePatente.Substring(
+                    0, nomePatente.Length - 1);
+                valores[1] = nomePatente + "...";
+                float depois = estilo.CalcSize(
+                    new GUIContent(valores[1])).x;
+                largurasItem[1] += depois - antes;
+                larguraTotal += depois - antes;
+                if (depois >= antes) break;
+            }
+        }
+
+        float altCapsula = Mathf.Min(area.height - 14f, 38f);
+        float yCapsula = area.y + (area.height - altCapsula) * 0.5f;
+        // Alinhado à direita da barra, como no conceito.
+        float x = area.xMax - larguraTotal;
+
+        Color corAnt = GUI.color;
+        for (int i = 0; i < 4; i++)
+        {
+            Rect capsula = new Rect(x, yCapsula,
+                largurasItem[i], altCapsula);
+            GUI.color = new Color(0.02f, 0.05f, 0.10f,
+                OpcoesOrbit.altoContraste ? 0.92f : 0.62f);
+            GUI.DrawTexture(capsula, texBranca);
+            DesenharBordaRetangulo(capsula, i == 0
+                ? new Color(dourado.r, dourado.g, dourado.b,
+                    OpcoesOrbit.altoContraste ? 0.85f : 0.50f)
+                : new Color(0.25f, 0.80f, 1f,
+                    OpcoesOrbit.altoContraste ? 0.80f : 0.38f), 1f);
+            GUI.color = Color.white;
+
+            float cursorX = capsula.x + 10f;
+            if (icones[i] != null)
+            {
+                Rect areaIcone = new Rect(cursorX,
+                    capsula.y + (altCapsula - tamIcone) * 0.5f,
+                    tamIcone, tamIcone);
+                GUI.color = new Color(0f, 0f, 0f, 0.45f);
+                GUI.DrawTexture(new Rect(areaIcone.x + 1f,
+                    areaIcone.y + 1f, tamIcone, tamIcone), icones[i],
+                    ScaleMode.ScaleToFit, true);
+                GUI.color = Color.white;
+                GUI.DrawTexture(areaIcone, icones[i],
+                    ScaleMode.ScaleToFit, true);
+                cursorX += tamIcone + 6f;
+            }
+
+            string rotulo = RotuloStatusLobby(rotulos[i],
+                icones[i] != null, compacto);
+            if (rotulo.Length > 0)
+            {
+                float largRotulo = estilo.CalcSize(
+                    new GUIContent(rotulo + " ")).x;
+                estilo.normal.textColor = OpcoesOrbit.altoContraste
+                    ? new Color(0.82f, 0.96f, 1f)
+                    : new Color(0.58f, 0.80f, 0.94f);
+                DesenharLabelLobby(new Rect(cursorX, capsula.y,
+                    largRotulo, altCapsula), rotulo, estilo);
+                cursorX += largRotulo;
+            }
+            estilo.normal.textColor = coresValor[i];
+            DesenharLabelLobby(new Rect(cursorX, capsula.y,
+                capsula.xMax - cursorX - 2f, altCapsula),
+                valores[i], estilo);
+
+            x += largurasItem[i] + vaoItem;
+        }
+        GUI.color = corAnt;
+    }
+
+    // Rótulo de um item do status: no modo compacto, some quando o
+    // ícone já diz o que é (menos o NÍVEL, que continua escrito como
+    // no conceito); sem ícone, o rótulo sempre fica.
+    private string RotuloStatusLobby(string rotulo, bool temIcone,
+        bool compacto)
+    {
+        if (compacto && temIcone && rotulo != "NÍVEL") return "";
+        return rotulo;
+    }
+
     // =============================================================
     // LOBBY NOVO (conceito aprovado pelo Edlu): botões em coluna
-    // única à esquerda com JOGAR dourado em destaque, barra fina no
-    // topo com nome do jogo/moedas/patente/nível e a nave equipada
-    // girando GRANDE na vitrine ocupando o resto da tela. Os 3 modos
+    // única à esquerda com JOGAR em destaque só na moldura dourada
+    // (sem véu amarelo), barra fina no topo com logo ou nome do jogo
+    // e status com ícones, e a nave equipada girando GRANDE na
+    // vitrine ocupando o resto da tela. Com o kit de imagens em
+    // Resources/Modelos3D/Lobby/ entram logo, ícones e fundos
+    // pintados; sem ele, o visual por código de sempre. Os 3 modos
     // só aparecem depois de clicar em JOGAR (tela EscolherModo).
     // Mesmos botões e destinos de sempre, só o visual mudou.
     // =============================================================
@@ -2909,42 +3426,9 @@ public class HUDXbox : MonoBehaviour
         Color dourado = new Color(1f, 0.82f, 0.30f);
         Color corAnt = GUI.color;
 
-        // ---- Barra fina do topo ----
+        // ---- Barra fina do topo (logo/título + status) ----
         Rect barra = new Rect(40f, 16f, w - 80f, 58f);
-        GUI.color = new Color(0.03f, 0.07f, 0.13f,
-            OpcoesOrbit.altoContraste ? 0.97f : 0.82f);
-        GUI.DrawTexture(barra, texBranca);
-        DesenharBordaRetangulo(barra,
-            new Color(dourado.r, dourado.g, dourado.b, 0.55f), 1.5f);
-        GUI.color = new Color(0.20f, 0.85f, 1f, 0.85f);
-        GUI.DrawTexture(new Rect(barra.x, barra.yMax - 2f, barra.width, 2f),
-            texBranca);
-        GUI.color = Color.white;
-
-        GUIStyle stTituloJogo = new GUIStyle(estiloHeaderTexto);
-        stTituloJogo.fontSize = Mathf.RoundToInt(26f * OpcoesOrbit.FatorTexto);
-        stTituloJogo.alignment = TextAnchor.MiddleLeft;
-        stTituloJogo.normal.textColor = Color.white;
-        GUI.Label(new Rect(barra.x + 22f, barra.y, 420f, barra.height),
-            "ORBIT DOMINION", stTituloJogo);
-
-        string infoTopo = "MOEDAS: " + perfil.moedas +
-            "   |   PATENTE: " + ProgressoOrbit.NomePatente +
-            "   |   NÍVEL " + (ProgressoOrbit.NivelPatente + 1) +
-            "   |   CONQUISTAS: " +
-            ProgressoOrbit.TotalConquistasDesbloqueadas + "/" +
-            ProgressoOrbit.Conquistas.Count;
-        GUIStyle stInfoTopo = new GUIStyle(estiloHeaderTexto);
-        stInfoTopo.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
-        stInfoTopo.alignment = TextAnchor.MiddleRight;
-        stInfoTopo.normal.textColor = OpcoesOrbit.altoContraste
-            ? new Color(1f, 0.98f, 0.80f) : new Color(0.90f, 0.96f, 1f);
-        float largInfo = barra.width - 460f;
-        while (stInfoTopo.fontSize > 11 &&
-               stInfoTopo.CalcSize(new GUIContent(infoTopo)).x > largInfo)
-            stInfoTopo.fontSize--;
-        GUI.Label(new Rect(barra.xMax - largInfo - 22f, barra.y,
-            largInfo, barra.height), infoTopo, stInfoTopo);
+        DesenharTopoLobby(barra, perfil, dourado);
 
         // ---- Coluna de botões à esquerda ----
         float margem = 40f;
@@ -2959,7 +3443,7 @@ public class HUDXbox : MonoBehaviour
 
         float y = topoConteudo;
         if (DesenharBotaoMenu(new Rect(colX, y, colW, altJogar),
-                "Botao_Play", texBotaoPlay, "JOGAR", 0, true))
+                "Botao_Play", texBotaoPlay, "JOGAR", 0, true, true))
         {
             focoEscolherModo = 0;
             telaAtual = TelaMenu.EscolherModo;
@@ -2967,7 +3451,7 @@ public class HUDXbox : MonoBehaviour
         y += altJogar + vao;
 
         if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
-                "Botao_Bag", texBotaoBag, "BOLSA", 1))
+                "Botao_Bag", texBotaoBag, "BOLSA", 1, false, true))
         {
             abaBolsa = 0;
             focoGradeIndex = 0;
@@ -2978,7 +3462,7 @@ public class HUDXbox : MonoBehaviour
         y += altOutros + vao;
 
         if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
-                "Botao_Shop", texBotaoShop, "LOJA", 2))
+                "Botao_Shop", texBotaoShop, "LOJA", 2, false, true))
         {
             abaLoja = 0;
             focoGradeIndex = 0;
@@ -2989,17 +3473,17 @@ public class HUDXbox : MonoBehaviour
         y += altOutros + vao;
 
         if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
-                "Botao_Progresso", null, "PROGRESSO", 3))
+                "Botao_Progresso", null, "PROGRESSO", 3, false, true))
             telaAtual = TelaMenu.Progresso;
         y += altOutros + vao;
 
         if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
-                "Botao_Conquistas", null, "CONQUISTAS", 4))
+                "Botao_Conquistas", null, "CONQUISTAS", 4, false, true))
             telaAtual = TelaMenu.Conquistas;
         y += altOutros + vao;
 
         if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
-                "Botao_Opcoes", null, "OPÇÕES", 5))
+                "Botao_Opcoes", null, "OPÇÕES", 5, false, true))
         {
             focoOpcoes = 0;
             telaAtual = TelaMenu.Opcoes;
@@ -3007,7 +3491,7 @@ public class HUDXbox : MonoBehaviour
         y += altOutros + vao;
 
         if (DesenharBotaoMenu(new Rect(colX, y, colW, altOutros),
-                "Botao_ComoJogar", null, "COMO JOGAR", 6))
+                "Botao_ComoJogar", null, "COMO JOGAR", 6, false, true))
             telaAtual = TelaMenu.ComoJogar;
 
         // ---- Vitrine grande da nave equipada ----
@@ -3035,24 +3519,33 @@ public class HUDXbox : MonoBehaviour
         GUI.DrawTexture(new Rect(area.x, area.y, area.width, 3f), texBranca);
         GUI.color = Color.white;
 
-        // Nome da nave/personagem equipado no topo do painel.
-        GUIStyle stNomeNave = new GUIStyle(estiloHeaderTexto);
+        // Nome da nave/personagem equipado no topo do painel, com a
+        // mesma sombra dos outros textos do lobby e fonte que
+        // encolhe para caber (nome longo/texto maior não cortam).
+        GUIStyle stNomeNave = CriarEstiloLobby(estiloHeaderTexto);
         stNomeNave.fontSize = Mathf.RoundToInt(28f * OpcoesOrbit.FatorTexto);
         stNomeNave.alignment = TextAnchor.MiddleCenter;
-        stNomeNave.normal.textColor = Color.white;
-        while (stNomeNave.fontSize > 14 &&
-               stNomeNave.CalcSize(new GUIContent(liderEq.nome)).x >
-                   area.width - 48f)
-            stNomeNave.fontSize--;
-        GUI.Label(new Rect(area.x + 24f, area.y + 14f, area.width - 48f, 40f),
+        stNomeNave.normal.textColor = OpcoesOrbit.altoContraste
+            ? new Color(1f, 0.98f, 0.85f) : Color.white;
+        AjustarFonteParaCaber(stNomeNave, liderEq.nome,
+            area.width - 56f, 14);
+        DesenharLabelLobby(
+            new Rect(area.x + 24f, area.y + 12f, area.width - 48f, 42f),
             liderEq.nome, stNomeNave);
 
-        GUIStyle stSubNave = new GUIStyle(estiloHeaderTexto);
+        GUIStyle stSubNave = CriarEstiloLobby(estiloHeaderTexto);
         stSubNave.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
         stSubNave.alignment = TextAnchor.MiddleCenter;
-        stSubNave.normal.textColor = new Color(0.65f, 0.90f, 1f);
-        GUI.Label(new Rect(area.x + 24f, area.y + 54f, area.width - 48f, 26f),
-            "Skin: " + skinEq.nome + "   •   Troque na BOLSA", stSubNave);
+        stSubNave.normal.textColor = OpcoesOrbit.altoContraste
+            ? new Color(0.82f, 0.96f, 1f)
+            : new Color(0.65f, 0.90f, 1f);
+        string textoSubNave =
+            "Skin: " + skinEq.nome + "   •   Troque na BOLSA";
+        AjustarFonteParaCaber(stSubNave, textoSubNave,
+            area.width - 56f, 10);
+        DesenharLabelLobby(
+            new Rect(area.x + 24f, area.y + 54f, area.width - 48f, 26f),
+            textoSubNave, stSubNave);
 
         // Área da nave: quase o painel inteiro.
         Rect areaNave = new Rect(area.x + 20f, area.y + 84f,
@@ -3101,15 +3594,19 @@ public class HUDXbox : MonoBehaviour
                 texRetrato, ScaleMode.ScaleToFit);
         }
 
-        // Rodapé com a dica de navegação.
-        GUIStyle stDica = new GUIStyle(estiloHeaderTexto);
+        // Rodapé com a dica de navegação (sombra igual à do resto do
+        // lobby; encolhe para caber com texto maior).
+        GUIStyle stDica = CriarEstiloLobby(estiloHeaderTexto);
         stDica.fontSize = Mathf.RoundToInt(13f * OpcoesOrbit.FatorTexto);
         stDica.alignment = TextAnchor.MiddleCenter;
-        stDica.normal.textColor = new Color(0.80f, 0.90f, 1f);
-        GUI.Label(new Rect(area.x + 24f, area.yMax - 42f,
-            area.width - 48f, 30f),
-            "[A] Confirmar   •   Direcional / Setas: Navegar   •   Mouse: Clicar",
-            stDica);
+        stDica.normal.textColor = OpcoesOrbit.altoContraste
+            ? new Color(0.92f, 0.98f, 1f)
+            : new Color(0.80f, 0.90f, 1f);
+        string textoDica =
+            "[A] Confirmar   •   Direcional / Setas: Navegar   •   Mouse: Clicar";
+        AjustarFonteParaCaber(stDica, textoDica, area.width - 56f, 10);
+        DesenharLabelLobby(new Rect(area.x + 24f, area.yMax - 42f,
+            area.width - 48f, 30f), textoDica, stDica);
         GUI.color = corAnt;
     }
 
