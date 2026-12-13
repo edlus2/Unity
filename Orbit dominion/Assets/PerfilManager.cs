@@ -110,6 +110,7 @@ public class PerfilManager : MonoBehaviour
         catalogoTropas.Add(new DadosTropaCatalogo { id = 7, nome = "Walker de Plasma", nomeCurto = "Walker", custoEnergiaPartida = 150, tempoConstrucao = 6.5f, precoLoja = 450, vidaBase = 210f, danoBase = 30f, velocidade = 4.0f, alcance = 8.5f, cadencia = 1.0f, escala = new Vector3(1.1f, 1.0f, 1.1f) });
         catalogoTropas.Add(new DadosTropaCatalogo { id = 8, nome = "Canhão Orbital", nomeCurto = "Orbital", custoEnergiaPartida = 200, tempoConstrucao = 8.0f, precoLoja = 600, vidaBase = 130f, danoBase = 62f, velocidade = 2.6f, alcance = 15.0f, cadencia = 2.0f, escala = new Vector3(1.15f, 1.1f, 1.3f) });
         catalogoTropas.Add(new DadosTropaCatalogo { id = 9, nome = "Titã Destruidor", nomeCurto = "Titã", custoEnergiaPartida = 260, tempoConstrucao = 10.0f, precoLoja = 850, vidaBase = 400f, danoBase = 52f, velocidade = 3.1f, alcance = 9.0f, cadencia = 1.0f, escala = new Vector3(1.6f, 1.5f, 1.6f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 10, nome = "Rover Blindado", nomeCurto = "Rover", custoEnergiaPartida = 95, tempoConstrucao = 4.5f, precoLoja = 250, vidaBase = 130f, danoBase = 20f, velocidade = 5.6f, alcance = 7.0f, cadencia = 1.0f, escala = new Vector3(1.0f, 0.6f, 1.2f) });
     }
 
     public void CarregarPerfil()

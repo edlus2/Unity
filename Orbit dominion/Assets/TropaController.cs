@@ -176,7 +176,7 @@ public class TropaController : MonoBehaviour
     {
         direcao.y = 0f;
         if (direcao.sqrMagnitude <= 0.01f) return;
-        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 10);
         bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
         float grausPorSegundo = tipo == 5 ? 640f : (pesado ? 340f : 520f);
         transform.rotation = GirarSuave(transform.rotation,
@@ -312,7 +312,7 @@ public class TropaController : MonoBehaviour
             // Morte dos tipos grandes explode maior (com o grave novo);
             // os demais mantêm a explosão comum, um pouco mais presente
             // nos tipos pesados. Só som: dano/vida não mudam.
-            int tipoSom = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+            int tipoSom = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 10);
             if (tipoSom == 4 || tipoSom == 8 || tipoSom == 9)
                 SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 0.42f);
             else if (tipoSom == 2 || tipoSom == 3 || tipoSom == 7)
@@ -343,12 +343,13 @@ public class TropaController : MonoBehaviour
         "Modelos3D/Tropa_Sniper",     // 6 Sniper Alienígena
         "Modelos3D/Tropa_Walker",     // 7 Walker de Plasma
         "Modelos3D/Tropa_Orbital",    // 8 Canhão Orbital
-        "Modelos3D/Tropa_Tita"        // 9 Titã Destruidor
+        "Modelos3D/Tropa_Tita",       // 9 Titã Destruidor
+        "Modelos3D/Chao_0"            // 10 Rover Blindado (carro reaproveitado)
     };
 
     private static readonly float[] AlturaAlvoPorTipo =
     {
-        1.30f, 1.45f, 1.05f, 1.35f, 1.95f, 1.25f, 1.60f, 1.75f, 1.85f, 2.45f
+        1.30f, 1.45f, 1.05f, 1.35f, 1.95f, 1.25f, 1.60f, 1.75f, 1.85f, 2.45f, 1.10f
     };
 
     private static readonly Color[] CoresPorTipo =
@@ -362,7 +363,8 @@ public class TropaController : MonoBehaviour
         new Color(0.45f, 0.62f, 0.55f), // 6 Sniper ET: verde alien
         new Color(0.40f, 0.30f, 0.55f), // 7 Walker: roxo plasma
         new Color(0.55f, 0.45f, 0.25f), // 8 Orbital: dourado escuro
-        new Color(0.38f, 0.22f, 0.22f)  // 9 Titã: vermelho escuro
+        new Color(0.38f, 0.22f, 0.22f), // 9 Titã: vermelho escuro
+        new Color(0.85f, 0.88f, 0.92f)  // 10 Rover: branco da Vanguarda
     };
 
     public static Color CorDoTipo(int tipo)
@@ -379,7 +381,7 @@ public class TropaController : MonoBehaviour
     // (tanque/walker são largos e baixos; titã é o maior de todos).
     private static readonly float[] DiametroSombraPorTipo =
     {
-        1.00f, 0.95f, 1.50f, 1.45f, 1.70f, 1.05f, 0.95f, 1.55f, 1.50f, 2.10f
+        1.00f, 0.95f, 1.50f, 1.45f, 1.70f, 1.05f, 0.95f, 1.55f, 1.50f, 2.10f, 1.45f
     };
 
     public static float DiametroSombraDoTipo(int tipo)
@@ -392,7 +394,7 @@ public class TropaController : MonoBehaviour
     // preenche tipoTropa/corFaccao/visualExterno antes disso.
     public void AplicarVisual()
     {
-        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 10);
 
         // Sombra de contato vale para qualquer visual (FBX plugado, forma
         // por código e até prefab do Inspector): é filha da raiz, não do
@@ -456,7 +458,7 @@ public class TropaController : MonoBehaviour
     public static GameObject CriarVisualTropa(
         Transform pai, int tipo, Color corFaccao, Vector3 compensacaoEscala)
     {
-        int tipoSeguro = Mathf.Clamp(tipo, 0, 9);
+        int tipoSeguro = Mathf.Clamp(tipo, 0, 10);
         GameObject visual = new GameObject("Visual_Tropa");
         visual.transform.SetParent(pai, false);
         visual.transform.localScale = compensacaoEscala;
@@ -519,7 +521,7 @@ public class TropaController : MonoBehaviour
         intensidadeAndar = Mathf.MoveTowards(intensidadeAndar, alvoIntensidade,
             dt * (alvoIntensidade > intensidadeAndar ? 5f : 3.5f));
 
-        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 10);
         bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
         bool corredor = tipo == 5;
 

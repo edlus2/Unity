@@ -152,6 +152,9 @@ public static class ModeloOrbit
     public static string SubpastaDoModelo(string nomeModelo)
     {
         if (string.IsNullOrEmpty(nomeModelo)) return null;
+        // Chao_0 virou tropa (Rover Blindado) e mora em Soldados/;
+        // os demais Chao_* continuam reserva de nave em Naves/.
+        if (nomeModelo == "Chao_0") return "Soldados";
         if (nomeModelo.StartsWith("Voo_") ||
             nomeModelo.StartsWith("Chao_") ||
             nomeModelo == "NaveLider") return "Naves";
@@ -173,8 +176,15 @@ public static class ModeloOrbit
             ? caminhoResources.Substring(barra + 1) : caminhoResources;
         string subpasta = SubpastaDoModelo(nome);
         if (subpasta != null)
+        {
             prefab = Resources.Load<GameObject>(
                 "Modelos3D/" + subpasta + "/" + nome);
+            // As pastas bases/ e decoracoes/ foram criadas em
+            // minusculas: procura nelas tambem.
+            if (prefab == null)
+                prefab = Resources.Load<GameObject>(
+                    "Modelos3D/" + subpasta.ToLowerInvariant() + "/" + nome);
+        }
         if (prefab == null)
             prefab = Resources.Load<GameObject>(caminhoResources);
         cacheModelos[caminhoResources] = prefab;

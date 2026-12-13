@@ -94,9 +94,9 @@ public static class SonsOrbit
     private static readonly List<AudioSource> fontesEfeitos = new List<AudioSource>();
     private static readonly Dictionary<Som, AudioClip> clips = new Dictionary<Som, AudioClip>();
     private static readonly Dictionary<Som, float> ultimoToque = new Dictionary<Som, float>();
-    private static readonly AudioClip[] clipsTiroTropa = new AudioClip[10];
+    private static readonly AudioClip[] clipsTiroTropa = new AudioClip[11];
     private static readonly float[] ultimoTiroTropa =
-        { -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f };
+        { -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f };
     private static AudioClip clipMusica;
     private static AudioClip clipMusicaIntensa;
     // 0 = música normal, 1 = camada de ataque totalmente dentro.
@@ -297,7 +297,7 @@ public static class SonsOrbit
     // acontece uma vez (pré-gerada em IniciarMusica), nunca por tiro.
     public static void TocarTiroTropa(int tipoTropa, float volume = 0.34f)
     {
-        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 9);
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 10);
 
         // Trava por tipo: um esquadrão inteiro do mesmo tipo não empilha
         // o mesmo timbre até virar chiado; tipos diferentes soam juntos.
@@ -398,47 +398,47 @@ public static class SonsOrbit
     // ========================================================================
 
     private static readonly float[] DuracaoTiroPorTipo =
-        { 0.11f, 0.18f, 0.30f, 0.46f, 0.34f, 0.09f, 0.24f, 0.26f, 0.52f, 0.48f };
+        { 0.11f, 0.18f, 0.30f, 0.46f, 0.34f, 0.09f, 0.24f, 0.26f, 0.52f, 0.48f, 0.22f };
     private static readonly float[] FreqIniTiroPorTipo =
-        { 1350f, 1750f, 320f, 190f, 260f, 850f, 2350f, 720f, 420f, 240f };
+        { 1350f, 1750f, 320f, 190f, 260f, 850f, 2350f, 720f, 420f, 240f, 520f };
     private static readonly float[] FreqFimTiroPorTipo =
-        { 480f, 620f, 75f, 52f, 80f, 1500f, 320f, 980f, 1750f, 46f };
+        { 480f, 620f, 75f, 52f, 80f, 1500f, 320f, 980f, 1750f, 46f, 110f };
     // Expoente da varredura de altura (maior = desce rápido no começo).
     private static readonly float[] CurvaFreqTiroPorTipo =
-        { 1.6f, 1.8f, 1.2f, 1.0f, 1.2f, 0.8f, 1.5f, 1.0f, 2.2f, 1.1f };
+        { 1.6f, 1.8f, 1.2f, 1.0f, 1.2f, 0.8f, 1.5f, 1.0f, 2.2f, 1.1f, 1.3f };
     private static readonly float[] Harm2TiroPorTipo =
-        { 0.25f, 0.45f, 0.15f, 0.10f, 0.20f, 0.35f, 0.55f, 0.40f, 0.30f, 0.12f };
+        { 0.25f, 0.45f, 0.15f, 0.10f, 0.20f, 0.35f, 0.55f, 0.40f, 0.30f, 0.12f, 0.18f };
     private static readonly float[] Harm3TiroPorTipo =
-        { 0.10f, 0.30f, 0.05f, 0.00f, 0.08f, 0.15f, 0.35f, 0.20f, 0.15f, 0.04f };
+        { 0.10f, 0.30f, 0.05f, 0.00f, 0.08f, 0.15f, 0.35f, 0.20f, 0.15f, 0.04f, 0.06f };
     // Quanto do som é ruído (estalo/estrondo) em vez de tom.
     private static readonly float[] RuidoTiroPorTipo =
-        { 0.55f, 0.35f, 0.65f, 0.55f, 0.60f, 0.30f, 0.08f, 0.12f, 0.18f, 0.70f };
+        { 0.55f, 0.35f, 0.65f, 0.55f, 0.60f, 0.30f, 0.08f, 0.12f, 0.18f, 0.70f, 0.60f };
     // Brilho do ruído: alto = estalo agudo, baixo = estrondo abafado.
     private static readonly float[] BrilhoRuidoPorTipo =
-        { 0.55f, 0.70f, 0.16f, 0.10f, 0.20f, 0.45f, 0.80f, 0.60f, 0.50f, 0.12f };
+        { 0.55f, 0.70f, 0.16f, 0.10f, 0.20f, 0.45f, 0.80f, 0.60f, 0.50f, 0.12f, 0.22f };
     // Sub-grave (0 = sem sub): frequência inicial e força por tipo.
     private static readonly float[] SubFreqPorTipo =
-        { 0f, 0f, 85f, 62f, 74f, 0f, 0f, 0f, 58f, 48f };
+        { 0f, 0f, 85f, 62f, 74f, 0f, 0f, 0f, 58f, 48f, 80f };
     private static readonly float[] SubForcaPorTipo =
-        { 0f, 0f, 0.55f, 0.75f, 0.60f, 0f, 0f, 0f, 0.80f, 0.90f };
+        { 0f, 0f, 0.55f, 0.75f, 0.60f, 0f, 0f, 0f, 0.80f, 0.90f, 0.50f };
     private static readonly float[] DecaimentoTiroPorTipo =
-        { 2.2f, 2.6f, 1.7f, 1.5f, 1.8f, 2.4f, 2.0f, 1.9f, 1.3f, 1.5f };
+        { 2.2f, 2.6f, 1.7f, 1.5f, 1.8f, 2.4f, 2.0f, 1.9f, 1.3f, 1.5f, 1.9f };
     // Tremulação de altura (plasma/orgânico): Hz e profundidade.
     private static readonly float[] VibratoHzPorTipo =
-        { 0f, 0f, 0f, 0f, 0f, 28f, 0f, 22f, 9f, 0f };
+        { 0f, 0f, 0f, 0f, 0f, 28f, 0f, 22f, 9f, 0f, 0f };
     private static readonly float[] VibratoForcaPorTipo =
-        { 0f, 0f, 0f, 0f, 0f, 0.18f, 0f, 0.22f, 0.06f, 0f };
+        { 0f, 0f, 0f, 0f, 0f, 0.18f, 0f, 0.22f, 0.06f, 0f, 0f };
     // Segundo baque (canhão duplo, pulso duplo, disparo do Orbital).
     private static readonly float[] SegundoAtrasoPorTipo =
-        { 0f, 0f, 0f, 0f, 0.075f, 0f, 0f, 0.11f, 0.32f, 0f };
+        { 0f, 0f, 0f, 0f, 0.075f, 0f, 0f, 0.11f, 0.32f, 0f, 0f };
     private static readonly float[] SegundoForcaPorTipo =
-        { 0f, 0f, 0f, 0f, 0.80f, 0f, 0f, 0.55f, 1.00f, 0f };
+        { 0f, 0f, 0f, 0f, 0.80f, 0f, 0f, 0.55f, 1.00f, 0f, 0f };
     private static readonly float[] GanhoTiroPorTipo =
-        { 0.85f, 0.90f, 1.15f, 1.25f, 1.15f, 0.75f, 0.95f, 1.00f, 1.30f, 1.35f };
+        { 0.85f, 0.90f, 1.15f, 1.25f, 1.15f, 0.75f, 0.95f, 1.00f, 1.30f, 1.35f, 1.05f };
     private static readonly float[] IntervaloTiroPorTipo =
-        { 0.06f, 0.09f, 0.11f, 0.14f, 0.12f, 0.05f, 0.11f, 0.09f, 0.16f, 0.14f };
+        { 0.06f, 0.09f, 0.11f, 0.14f, 0.12f, 0.05f, 0.11f, 0.09f, 0.16f, 0.14f, 0.10f };
     private static readonly float[] VariacaoPitchPorTipo =
-        { 0.06f, 0.04f, 0.03f, 0.025f, 0.03f, 0.07f, 0.03f, 0.04f, 0.02f, 0.02f };
+        { 0.06f, 0.04f, 0.03f, 0.025f, 0.03f, 0.07f, 0.03f, 0.04f, 0.02f, 0.02f, 0.03f };
 
     private static AudioClip GerarTiroTropa(int tipo)
     {
