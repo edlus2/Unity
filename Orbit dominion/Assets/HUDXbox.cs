@@ -207,6 +207,19 @@ public class HUDXbox : MonoBehaviour
             ? iconesSoldados[tropaId] : null;
     }
 
+    // Imagem do poder: primeiro a do personagem equipado
+    // (Modelos3D/Poderes/Poder_<liderId>_1.png ou _2.png), senão a
+    // geral (Poder_1.png / Poder_2.png), senão null (caixa de sempre).
+    // Assim cada personagem pode ganhar imagem própria depois, sem
+    // mudar código: é só colocar o arquivo com esse nome na pasta.
+    private Texture2D ObterImagemPoder(int liderId, int numeroPoder)
+    {
+        Texture2D imagem = ObterImagemResources(
+            "Modelos3D/Poderes/Poder_" + liderId + "_" + numeroPoder);
+        if (imagem != null) return imagem;
+        return ObterImagemResources("Modelos3D/Poderes/Poder_" + numeroPoder);
+    }
+
     // Textura do botão Voltar: Resources/Botoes/Botao_Voltar.png
     // (sem texto dentro; o código escreve por cima), senão a arte do
     // Inspector de sempre.
@@ -1636,6 +1649,88 @@ public class HUDXbox : MonoBehaviour
         GUI.color = corAnt;
     }
 
+    // Card de tropa em pé, o mesmo em todo lugar: retrato no topo,
+    // nome, custo de energia (raio + número) e tempo de criação
+    // embaixo. Usado nos slots da esquadra (tela Livre) e na gaveta
+    // "ESCOLHA O SOLDADO PARA O SLOT", para os dois ficarem iguais.
+    private void DesenharCardTropaEmPe(Rect area, DadosTropaCatalogo tSlot,
+        Color corFundo, Color corNome, string rotuloCanto,
+        bool focado, bool dourado)
+    {
+        float k = area.height / 134f;
+
+        GUI.color = corFundo;
+        GUI.DrawTexture(area, texBranca);
+        GUI.color = Color.white;
+
+        Texture2D texTropa = ObterRetratoTropa(tSlot.id);
+        Rect areaRetrato = new Rect(area.x + 8f * k, area.y + 8f * k,
+            area.width - 16f * k, 62f * k);
+        if (texTropa != null)
+        {
+            GUI.DrawTexture(areaRetrato, texTropa, ScaleMode.ScaleToFit);
+        }
+        else
+        {
+            Rect areaEmblema = new Rect(areaRetrato.center.x - 24f * k,
+                areaRetrato.center.y - 22f * k, 48f * k, 44f * k);
+            GUI.color = new Color(0.18f, 0.72f, 0.95f, 0.25f);
+            GUI.DrawTexture(areaEmblema, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(areaEmblema,
+                new Color(0.25f, 0.85f, 1f, 0.65f), 1.5f);
+
+            GUIStyle stSigla = new GUIStyle(estiloHeaderTexto);
+            stSigla.fontSize = Mathf.Max(10, Mathf.RoundToInt(18f * k));
+            stSigla.normal.textColor = new Color(0.75f, 0.96f, 1f);
+            string sigla = string.IsNullOrEmpty(tSlot.nomeCurto) ? "?"
+                : tSlot.nomeCurto.Substring(0,
+                    Mathf.Min(2, tSlot.nomeCurto.Length)).ToUpper();
+            GUI.Label(areaRetrato, sigla, stSigla);
+        }
+
+        if (!string.IsNullOrEmpty(rotuloCanto))
+        {
+            GUIStyle stCanto = new GUIStyle(estiloHeaderTexto);
+            stCanto.fontSize = Mathf.Max(9, Mathf.RoundToInt(10f * k));
+            stCanto.alignment = TextAnchor.MiddleLeft;
+            stCanto.normal.textColor = new Color(0.65f, 0.88f, 1f);
+            GUI.Label(new Rect(area.x + 6f * k, area.y + 3f * k,
+                area.width - 10f * k, 15f * k), rotuloCanto, stCanto);
+        }
+
+        GUIStyle stNome = new GUIStyle(estiloHeaderTexto);
+        stNome.fontSize = Mathf.Max(10, Mathf.RoundToInt(13f * k));
+        stNome.normal.textColor = corNome;
+        GUI.Label(new Rect(area.x + 4f, area.y + 72f * k,
+            area.width - 8f, 20f * k), tSlot.nomeCurto, stNome);
+
+        GUI.color = new Color(0.25f, 0.85f, 1f, 0.35f);
+        GUI.DrawTexture(new Rect(area.x + 10f * k, area.y + 94f * k,
+            area.width - 20f * k, 1f), texBranca);
+        GUI.color = Color.white;
+
+        DesenharCustoEnergia(
+            new Rect(area.x + 6f, area.y + 96f * k,
+                area.width - 12f, 19f * k),
+            tSlot.custoEnergiaPartida,
+            Mathf.Max(10, Mathf.RoundToInt(13f * k)));
+
+        GUIStyle stTempo = new GUIStyle(estiloHeaderTexto);
+        stTempo.fontSize = Mathf.Max(9, Mathf.RoundToInt(11f * k));
+        stTempo.fontStyle = FontStyle.Normal;
+        stTempo.normal.textColor = new Color(0.70f, 0.90f, 1f);
+        GUI.Label(new Rect(area.x + 4f, area.y + 115f * k,
+            area.width - 8f, 17f * k),
+            "Tempo: " + tSlot.tempoConstrucao.ToString("0.0",
+                CultureInfo.InvariantCulture) + "s", stTempo);
+
+        DesenharBordaRetangulo(area, dourado ? Color.yellow
+            : (focado ? new Color(0.25f, 0.92f, 1f, 0.95f)
+                      : new Color(0.25f, 0.65f, 0.85f, 0.35f)), 1.5f);
+        DesenharBordaFoco(area, focado, dourado);
+    }
+
     // Borda + brilho do botão focado (controle/teclado) ou sob o mouse.
     // É o ponto central: todos os botões que chamam daqui ganham o
     // brilho sem mudar formato, posição nem opção nenhuma.
@@ -1668,14 +1763,9 @@ public class HUDXbox : MonoBehaviour
                 new Color(corBase.r, corBase.g, corBase.b, alphaHalo), 5f);
         }
 
-        // Brilho interno discreto no topo do botão focado.
-        if (texBrilhoCircular != null)
-        {
-            GUI.color = new Color(corBase.r, corBase.g, corBase.b,
-                0.20f * pulso * forcaHalo);
-            GUI.DrawTexture(new Rect(area.x, area.y - area.height * 0.35f,
-                area.width, area.height * 0.9f), texBrilhoCircular);
-        }
+        // Sem brilho desenhado por cima da área: ele lavava o texto do
+        // botão no hover (nome borrado). O destaque fica só no halo e
+        // na borda, fora do texto.
 
         Rect rBorda = new Rect(area.x - 4f, area.y - 4f, area.width + 8f, area.height + 8f);
         DesenharBordaRetangulo(rBorda, corBorda, OpcoesOrbit.altoContraste ? 4f : 3f);
@@ -1804,7 +1894,8 @@ public class HUDXbox : MonoBehaviour
                 ? new Color(1.22f, 1.22f, 1.22f, 1f) : Color.white;
             GUI.DrawTexture(area, texturaResources, ScaleMode.StretchToFill);
             GUI.color = Color.white;
-            DesenharTextoBotaoMenu(area, texto, selecionado || hover);
+            DesenharBordaFoco(area, selecionado);
+            DesenharTextoBotaoMenu(area, texto, selecionado || hover, true);
         }
         else if (texturaInspector != null)
         {
@@ -1822,29 +1913,47 @@ public class HUDXbox : MonoBehaviour
             GUI.color = Color.white;
             DesenharBordaRetangulo(area,
                 new Color(0.20f, 0.85f, 1f, selecionado ? 0.95f : 0.45f), 2f);
-            DesenharTextoBotaoMenu(area, texto, selecionado || hover);
+            DesenharBordaFoco(area, selecionado);
+            DesenharTextoBotaoMenu(area, texto, selecionado || hover, false);
         }
 
-        DesenharBordaFoco(area, selecionado);
+        if (texturaInspector != null && texturaResources == null)
+            DesenharBordaFoco(area, selecionado);
         GUI.color = corAnterior;
         return clicou;
     }
 
     // Texto do botão do lobby, escrito pelo código por cima da imagem
     // (que vem sem texto), com sombra para ler em qualquer arte.
-    private void DesenharTextoBotaoMenu(Rect area, string texto, bool destaque)
+    private void DesenharTextoBotaoMenu(Rect area, string texto, bool destaque,
+        bool comIconeEsquerda)
     {
+        // A arte do kit tem o ícone à esquerda, separado por uma linha
+        // em ~21% da largura: o texto centra só na área à direita dela
+        // (antes centrava no botão inteiro e nomes longos como
+        // PROGRESSO/CONQUISTAS começavam sobre o ícone).
+        Rect areaTexto = comIconeEsquerda
+            ? new Rect(area.x + area.width * 0.22f, area.y,
+                area.width * 0.75f, area.height)
+            : area;
+
         GUIStyle estilo = new GUIStyle(estiloHeaderTexto);
         estilo.fontSize = Mathf.RoundToInt(
             Mathf.Min(area.height * 0.34f, 30f) * OpcoesOrbit.FatorTexto);
         estilo.alignment = TextAnchor.MiddleCenter;
+        // Encolhe a fonte até caber na área do texto, sem estourar.
+        while (estilo.fontSize > 12 &&
+               estilo.CalcSize(new GUIContent(texto)).x > areaTexto.width - 8f)
+            estilo.fontSize--;
 
+        // Sombra de 1px inteiro: deslocamento fracionário borrava a
+        // letra sob a escala da tela.
         estilo.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
-        GUI.Label(new Rect(area.x + 2f, area.y + 2f, area.width, area.height),
-            texto, estilo);
+        GUI.Label(new Rect(areaTexto.x + 1f, areaTexto.y + 1f,
+            areaTexto.width, areaTexto.height), texto, estilo);
         estilo.normal.textColor = destaque
             ? Color.white : new Color(0.92f, 0.96f, 1f);
-        GUI.Label(area, texto, estilo);
+        GUI.Label(areaTexto, texto, estilo);
     }
 
     private bool DesenharBotaoCustomizado(Rect area, Texture2D textura, string texto, bool focado, int indiceFocoModo)
@@ -1870,22 +1979,35 @@ public class HUDXbox : MonoBehaviour
             GUI.color = Color.white;
         }
 
-        // Estilo limpo sem fundo/sombra dupla que causa borrão no hover
+        // Borda de foco antes do texto: nada é desenhado por cima da
+        // letra (era o que borrava o nome no hover).
+        DesenharBordaFoco(area, focado || hover);
+
+        // Botões do kit (Botao_*.png) têm ícone à esquerda: o texto
+        // centra só na área à direita dele, igual ao lobby.
+        bool comIconeKit = textura != null &&
+            textura.name != null && textura.name.StartsWith("Botao_");
+        Rect areaTextoBtn = comIconeKit
+            ? new Rect(area.x + area.width * 0.22f, area.y,
+                area.width * 0.75f, area.height)
+            : area;
+
         GUIStyle estiloTxtBtn = new GUIStyle();
         estiloTxtBtn.font = estiloHeaderTexto.font;
         estiloTxtBtn.fontSize = 14;
         estiloTxtBtn.fontStyle = FontStyle.Bold;
         estiloTxtBtn.alignment = TextAnchor.MiddleCenter;
+        while (estiloTxtBtn.fontSize > 10 &&
+               estiloTxtBtn.CalcSize(new GUIContent(texto)).x > areaTextoBtn.width - 8f)
+            estiloTxtBtn.fontSize--;
 
-        // Sombra nítida de 1.5px usando apenas GUI.Label
+        // Sombra de 1px inteiro (fracionário borrava sob a escala).
         estiloTxtBtn.normal.textColor = new Color(0f, 0f, 0f, 0.90f);
-        GUI.Label(new Rect(area.x + 1.5f, area.y + 1.5f, area.width, area.height), texto, estiloTxtBtn);
+        GUI.Label(new Rect(areaTextoBtn.x + 1f, areaTextoBtn.y + 1f,
+            areaTextoBtn.width, areaTextoBtn.height), texto, estiloTxtBtn);
 
-        // Texto principal nítido
         estiloTxtBtn.normal.textColor = (hover || focado) ? new Color(0.85f, 1f, 1f) : Color.white;
-        GUI.Label(area, texto, estiloTxtBtn);
-
-        DesenharBordaFoco(area, focado || hover);
+        GUI.Label(areaTextoBtn, texto, estiloTxtBtn);
         GUI.color = corAnt;
         return clicou;
     }
@@ -2893,72 +3015,13 @@ public class HUDXbox : MonoBehaviour
                     focoGavetaTropa = 0;
                 }
 
-                // Fundo do card em pé do slot
-                GUI.color = abertoS
-                    ? new Color(0.24f, 0.32f, 0.10f, 0.96f)
-                    : ((focadoS || hoverS) ? new Color(0.12f, 0.28f, 0.42f, 0.96f) : new Color(0.05f, 0.09f, 0.15f, 0.94f));
-                GUI.DrawTexture(rSlot, texBranca);
-                GUI.color = Color.white;
-
-                // Topo: retrato da tropa (Resources/Retratos/Tropa_<id>
-                // ou ícone do Inspector; sem imagem, emblema de sempre)
-                Texture2D texTropa = ObterRetratoTropa(tSlot.id);
-                Rect areaRetrato = new Rect(rSlot.x + 8f, rSlot.y + 8f, rSlot.width - 16f, 62f);
-                if (texTropa != null)
-                {
-                    GUI.DrawTexture(areaRetrato, texTropa, ScaleMode.ScaleToFit);
-                }
-                else
-                {
-                    GUI.color = new Color(0.18f, 0.72f, 0.95f, 0.25f);
-                    GUI.DrawTexture(new Rect(areaRetrato.center.x - 24f, areaRetrato.center.y - 22f, 48f, 44f), texBranca);
-                    GUI.color = Color.white;
-                    DesenharBordaRetangulo(new Rect(areaRetrato.center.x - 24f, areaRetrato.center.y - 22f, 48f, 44f), new Color(0.25f, 0.85f, 1f, 0.65f), 1.5f);
-
-                    GUIStyle stSigla = new GUIStyle(estiloHeaderTexto);
-                    stSigla.fontSize = 18;
-                    stSigla.normal.textColor = new Color(0.75f, 0.96f, 1f);
-                    string sigla = string.IsNullOrEmpty(tSlot.nomeCurto) ? "?" : tSlot.nomeCurto.Substring(0, Mathf.Min(2, tSlot.nomeCurto.Length)).ToUpper();
-                    GUI.Label(areaRetrato, sigla, stSigla);
-                }
-
-                // Número do slot, discreto no canto do retrato
-                GUIStyle stNumSlot = new GUIStyle(estiloHeaderTexto);
-                stNumSlot.fontSize = 10;
-                stNumSlot.alignment = TextAnchor.MiddleLeft;
-                stNumSlot.normal.textColor = new Color(0.65f, 0.88f, 1f);
-                GUI.Label(new Rect(rSlot.x + 6f, rSlot.y + 3f, 40f, 15f),
-                    "SLOT " + (s + 1), stNumSlot);
-
-                // Nome da tropa, bem visível logo abaixo do retrato
-                GUIStyle stNomeSlot = new GUIStyle(estiloHeaderTexto);
-                stNomeSlot.fontSize = 13;
-                stNomeSlot.normal.textColor = abertoS ? Color.yellow : Color.white;
-                GUI.Label(new Rect(rSlot.x + 4f, rSlot.y + 72f, rSlot.width - 8f, 20f),
-                    tSlot.nomeCurto, stNomeSlot);
-
-                // Divisória entre nome e os números
-                GUI.color = new Color(0.25f, 0.85f, 1f, 0.35f);
-                GUI.DrawTexture(new Rect(rSlot.x + 10f, rSlot.y + 94f, rSlot.width - 20f, 1f), texBranca);
-                GUI.color = Color.white;
-
-                // Embaixo, dividido em dois: custo de energia (raio
-                // desenhado por código + número) e, abaixo dele, o
-                // tempo de criação da tropa.
-                DesenharCustoEnergia(
-                    new Rect(rSlot.x + 6f, rSlot.y + 96f, rSlot.width - 12f, 19f),
-                    tSlot.custoEnergiaPartida, 13);
-
-                GUIStyle stTempoSlot = new GUIStyle(estiloHeaderTexto);
-                stTempoSlot.fontSize = 11;
-                stTempoSlot.fontStyle = FontStyle.Normal;
-                stTempoSlot.normal.textColor = new Color(0.70f, 0.90f, 1f);
-                GUI.Label(new Rect(rSlot.x + 4f, rSlot.y + 115f, rSlot.width - 8f, 17f),
-                    "Tempo: " + tSlot.tempoConstrucao.ToString("0.0", CultureInfo.InvariantCulture) + "s",
-                    stTempoSlot);
-
-                DesenharBordaRetangulo(rSlot, abertoS ? Color.yellow : ((focadoS || hoverS) ? new Color(0.25f, 0.92f, 1f, 0.95f) : new Color(0.25f, 0.65f, 0.85f, 0.35f)), 1.5f);
-                DesenharBordaFoco(rSlot, focadoS, abertoS);
+                DesenharCardTropaEmPe(rSlot, tSlot,
+                    abertoS ? new Color(0.24f, 0.32f, 0.10f, 0.96f)
+                        : ((focadoS || hoverS)
+                            ? new Color(0.12f, 0.28f, 0.42f, 0.96f)
+                            : new Color(0.05f, 0.09f, 0.15f, 0.94f)),
+                    abertoS ? Color.yellow : Color.white,
+                    "SLOT " + (s + 1), focadoS, abertoS);
             }
 
             // =========================================================
@@ -2995,41 +3058,83 @@ public class HUDXbox : MonoBehaviour
                 foreach (var tr in perfil.catalogoTropas)
                     if (perfil.PossuiTropa(tr.id)) disponiveis.Add(tr);
 
-                float gavetaW = Mathf.Min(w - 120f, Mathf.Max(420f, disponiveis.Count * 155f + 40f));
-                float gavetaH = 148f;
-                Rect rGaveta = new Rect((w - gavetaW) / 2f, slotsY - gavetaH - 10f, gavetaW, gavetaH);
+                // Mesmo card em pé da esquadra de baixo (retrato,
+                // nome, energia e tempo), um para cada soldado
+                // escolhível. Quem já está num slot aparece apagado
+                // com o número do slot e não clica.
+                float cardWGav = 116f;
+                float cardHGav = 134f;
+                float espacoGav = 10f;
+                float larguraCards = disponiveis.Count * cardWGav
+                    + Mathf.Max(0, disponiveis.Count - 1) * espacoGav;
+                if (larguraCards > w - 150f && disponiveis.Count > 0)
+                {
+                    cardWGav = (w - 150f
+                        - (disponiveis.Count - 1) * espacoGav)
+                        / disponiveis.Count;
+                    cardHGav = cardWGav * 134f / 116f;
+                    larguraCards = disponiveis.Count * cardWGav
+                        + (disponiveis.Count - 1) * espacoGav;
+                }
+                float gavetaW = larguraCards + 36f;
+                float gavetaH = cardHGav + 52f;
+                Rect rGaveta = new Rect((w - gavetaW) / 2f,
+                    slotsY - gavetaH - 10f, gavetaW, gavetaH);
 
                 GUI.color = new Color(0.04f, 0.07f, 0.13f, 0.97f);
                 GUI.DrawTexture(rGaveta, texBranca);
-                DesenharBordaRetangulo(rGaveta, new Color(1f, 0.82f, 0.22f, 0.95f), 2f);
+                DesenharBordaRetangulo(rGaveta,
+                    new Color(1f, 0.82f, 0.22f, 0.95f), 2f);
                 GUI.color = Color.white;
 
                 GUIStyle stTitGav = new GUIStyle(estiloHeaderTexto);
                 stTitGav.fontSize = 13;
                 stTitGav.normal.textColor = Color.yellow;
-                GUI.Label(new Rect(rGaveta.x, rGaveta.y + 8f, rGaveta.width, 24f),
-                    "ESCOLHA O SOLDADO PARA O SLOT " + (slotAbertoParaTroca + 1) + " ([B] Fechar)", stTitGav);
+                GUI.Label(new Rect(rGaveta.x, rGaveta.y + 8f,
+                    rGaveta.width, 24f),
+                    "ESCOLHA O SOLDADO PARA O SLOT "
+                    + (slotAbertoParaTroca + 1) + " ([B] Fechar)", stTitGav);
 
-                float cardW = (rGaveta.width - 30f - (disponiveis.Count - 1) * 8f) / Mathf.Max(1, disponiveis.Count);
                 for (int i = 0; i < disponiveis.Count; i++)
                 {
                     DadosTropaCatalogo tr = disponiveis[i];
                     int slotJa = ObterSlotOndeTropaEstaEquipada(perfil, tr.id);
                     bool jaEquipada = (slotJa != -1);
 
-                    Rect rCardTropa = new Rect(rGaveta.x + 15f + i * (cardW + 8f), rGaveta.y + 38f, cardW, 94f);
-                    if (rCardTropa.Contains(Event.current.mousePosition) && MouseMexeu())
+                    Rect rCardTropa = new Rect(
+                        rGaveta.x + 18f + i * (cardWGav + espacoGav),
+                        rGaveta.y + 38f, cardWGav, cardHGav);
+                    bool hoverCard = rCardTropa.Contains(
+                        Event.current.mousePosition);
+                    if (hoverCard && MouseMexeu())
                         focoGavetaTropa = i;
+                    bool focadoCard = (focoGavetaTropa == i);
 
-                    GUI.enabled = !jaEquipada;
-                    string txtTropa = tr.nomeCurto + "\nEnerg: " + tr.custoEnergiaPartida + "\n" + (jaEquipada ? ("Slot " + (slotJa + 1)) : "EQUIPAR");
-                    if (GUI.Button(rCardTropa, txtTropa, jaEquipada ? estiloCardComprado : estiloCardNormal))
+                    if (!jaEquipada &&
+                        GUI.Button(rCardTropa, GUIContent.none, GUIStyle.none))
                     {
                         perfil.EquiparTropaNoSlot(slotAbertoParaTroca, tr.id);
                         slotAbertoParaTroca = -1;
                     }
-                    GUI.enabled = true;
-                    DesenharBordaFoco(rCardTropa, focoGavetaTropa == i, true);
+
+                    DesenharCardTropaEmPe(rCardTropa, tr,
+                        jaEquipada
+                            ? new Color(0.05f, 0.07f, 0.10f, 0.94f)
+                            : ((focadoCard || hoverCard)
+                                ? new Color(0.12f, 0.28f, 0.42f, 0.96f)
+                                : new Color(0.05f, 0.09f, 0.15f, 0.94f)),
+                        jaEquipada ? new Color(0.55f, 0.60f, 0.65f)
+                            : Color.white,
+                        jaEquipada ? ("SLOT " + (slotJa + 1)) : "EQUIPAR",
+                        focadoCard, focadoCard);
+
+                    if (jaEquipada)
+                    {
+                        // Apaga o card de quem já está equipado.
+                        GUI.color = new Color(0.02f, 0.03f, 0.05f, 0.45f);
+                        GUI.DrawTexture(rCardTropa, texBranca);
+                        GUI.color = Color.white;
+                    }
                 }
             }
         }
@@ -4704,25 +4809,87 @@ public class HUDXbox : MonoBehaviour
         {
             DadosTropaCatalogo tSlot = perfil.ObterTropaNoSlot(i);
             bool selecionada = tropaAtual.StartsWith((i + 1).ToString());
-            string textoCard = (selecionada ? "► " : "") + (i + 1) + "." + tSlot.nomeCurto +
-                               "\nEnerg: " + tSlot.custoEnergiaPartida + " | " + tSlot.tempoConstrucao.ToString("F0") + "s" +
-                               "\n[Tecla " + (i + 4) + "]";
-
             Rect areaCard = new Rect(inicioX + i * (largCard + 8f), posY, largCard, altCard);
-            if (GUI.Button(areaCard, textoCard, selecionada ? estiloCardSelecionado : estiloCardNormal))
+
+            if (GUI.Button(areaCard, GUIContent.none, GUIStyle.none))
             {
                 if (baseJog != null)
                     baseJog.EncomendarConstrucaoTropa(tSlot);
             }
 
-            // Acabamento do card: faixa na cor do tipo da tropa no topo e
-            // borda de destaque no card selecionado (sem mudar o layout).
-            Color corTipo = TropaController.CorDoTipo(tSlot.id);
+            // Card da partida no mesmo estilo da esquadra: retrato da
+            // tropa à esquerda e, à direita, nome, energia (raio +
+            // custo) e tempo de criação. Leitura rápida em batalha.
             Color corAntCard = GUI.color;
+            GUI.color = selecionada
+                ? new Color(0.10f, 0.26f, 0.20f, 0.96f)
+                : new Color(0.05f, 0.09f, 0.15f, 0.94f);
+            GUI.DrawTexture(areaCard, texBranca);
+            GUI.color = corAntCard;
+
+            Color corTipo = TropaController.CorDoTipo(tSlot.id);
             GUI.color = new Color(corTipo.r, corTipo.g, corTipo.b, 0.95f);
             GUI.DrawTexture(new Rect(areaCard.x + 3f, areaCard.y + 3f,
                 areaCard.width - 6f, 5f), texBranca);
-            GUI.color = corAntCard;
+            GUI.color = Color.white;
+
+            Texture2D texTropaBatalha = ObterRetratoTropa(tSlot.id);
+            Rect areaRetratoBatalha = new Rect(areaCard.x + 5f,
+                areaCard.y + 12f, 42f, 42f);
+            if (texTropaBatalha != null)
+            {
+                GUI.DrawTexture(areaRetratoBatalha, texTropaBatalha,
+                    ScaleMode.ScaleToFit);
+            }
+            else
+            {
+                GUIStyle stSiglaBatalha = new GUIStyle(estiloHeaderTexto);
+                stSiglaBatalha.fontSize = 15;
+                stSiglaBatalha.normal.textColor =
+                    new Color(0.75f, 0.96f, 1f);
+                string siglaBatalha = string.IsNullOrEmpty(tSlot.nomeCurto)
+                    ? "?" : tSlot.nomeCurto.Substring(0,
+                        Mathf.Min(2, tSlot.nomeCurto.Length)).ToUpper();
+                GUI.Label(areaRetratoBatalha, siglaBatalha, stSiglaBatalha);
+            }
+
+            float textoX = areaCard.x + 50f;
+            float textoW = areaCard.width - 54f;
+
+            GUIStyle stNomeBatalha = new GUIStyle(estiloHeaderTexto);
+            stNomeBatalha.fontSize = 12;
+            stNomeBatalha.alignment = TextAnchor.MiddleLeft;
+            stNomeBatalha.normal.textColor = selecionada
+                ? Color.yellow : Color.white;
+            while (stNomeBatalha.fontSize > 9 &&
+                   stNomeBatalha.CalcSize(new GUIContent(
+                       (i + 1) + "." + tSlot.nomeCurto)).x > textoW)
+                stNomeBatalha.fontSize--;
+            GUI.Label(new Rect(textoX, areaCard.y + 10f, textoW, 18f),
+                (selecionada ? "► " : "") + (i + 1) + "." + tSlot.nomeCurto,
+                stNomeBatalha);
+
+            DesenharCustoEnergia(
+                new Rect(textoX - 6f, areaCard.y + 29f, textoW + 6f, 17f),
+                tSlot.custoEnergiaPartida, 12);
+
+            GUIStyle stTempoBatalha = new GUIStyle(estiloHeaderTexto);
+            stTempoBatalha.fontSize = 11;
+            stTempoBatalha.fontStyle = FontStyle.Normal;
+            stTempoBatalha.alignment = TextAnchor.MiddleLeft;
+            stTempoBatalha.normal.textColor = new Color(0.70f, 0.90f, 1f);
+            GUI.Label(new Rect(textoX, areaCard.y + 47f, textoW, 16f),
+                "Tempo: " + tSlot.tempoConstrucao.ToString("0.0",
+                    CultureInfo.InvariantCulture) + "s", stTempoBatalha);
+
+            GUIStyle stTeclaBatalha = new GUIStyle(estiloHeaderTexto);
+            stTeclaBatalha.fontSize = 10;
+            stTeclaBatalha.fontStyle = FontStyle.Normal;
+            stTeclaBatalha.normal.textColor = new Color(0.65f, 0.88f, 1f);
+            GUI.Label(new Rect(areaCard.x + 4f, areaCard.y + 63f,
+                areaCard.width - 8f, 16f),
+                "[Tecla " + (i + 4) + "]", stTeclaBatalha);
+
             if (selecionada)
             {
                 float pulsoCard = OpcoesOrbit.reduzirClaroes
@@ -4730,6 +4897,11 @@ public class HUDXbox : MonoBehaviour
                     : 0.70f + 0.30f * Mathf.Sin(Time.unscaledTime * 6f);
                 DesenharBordaRetangulo(areaCard,
                     new Color(0.30f, 0.95f, 1f, pulsoCard), 2.5f);
+            }
+            else
+            {
+                DesenharBordaRetangulo(areaCard,
+                    new Color(0.25f, 0.65f, 0.85f, 0.35f), 1.5f);
             }
         }
 
@@ -4742,8 +4914,10 @@ public class HUDXbox : MonoBehaviour
 
         Rect caixaPoder1 = new Rect(w - 340f, posY, 150f, altCard);
         Rect caixaPoder2 = new Rect(w - 175f, posY, 155f, altCard);
-        GUI.Box(caixaPoder1, "PODER 1 [R / B]\nTIRO TRIPLO\n(" + cd1 + ")", (cd1 == "PRONTO") ? estiloPoderPronto : estiloPoderRecarga);
-        GUI.Box(caixaPoder2, "PODER 2 [T / Y]\nESPECIAL\n(" + cd2 + ")", (cd2 == "PRONTO") ? estiloPoderPronto : estiloPoderRecarga);
+        DesenharCaixaPoder(caixaPoder1, perfil.liderEquipadoId, 1,
+            "PODER 1 [R / B]", "TIRO TRIPLO", cd1);
+        DesenharCaixaPoder(caixaPoder2, perfil.liderEquipadoId, 2,
+            "PODER 2 [T / Y]", "ESPECIAL", cd2);
 
         // Acabamento dos poderes: borda (dourada quando pronto) e barrinha
         // de recarga no rodapé da própria caixa.
@@ -4786,6 +4960,67 @@ public class HUDXbox : MonoBehaviour
             }
             DesenharBordaFoco(btnSair, focoPausa == 1);
         }
+    }
+
+    // Caixa de poder com imagem: imagem do poder à esquerda e, à
+    // direita, nome, tecla e recarga. Sem imagem, caixa de sempre.
+    // A imagem vem de Modelos3D/Poderes/ (ver ObterImagemPoder):
+    // Poder_<liderId>_1/_2.png por personagem, senão Poder_1/_2.png.
+    private void DesenharCaixaPoder(Rect caixa, int liderId, int numeroPoder,
+        string titulo, string nomePoder, string cooldown)
+    {
+        bool pronto = cooldown == "PRONTO";
+        Texture2D imagem = ObterImagemPoder(liderId, numeroPoder);
+        if (imagem == null)
+        {
+            GUI.Box(caixa, titulo + "\n" + nomePoder + "\n(" + cooldown + ")",
+                pronto ? estiloPoderPronto : estiloPoderRecarga);
+            return;
+        }
+
+        Color corAnt = GUI.color;
+        GUI.color = pronto
+            ? new Color(0.08f, 0.20f, 0.12f, 0.96f)
+            : new Color(0.05f, 0.09f, 0.15f, 0.94f);
+        GUI.DrawTexture(caixa, texBranca);
+        GUI.color = Color.white;
+
+        // Em recarga a imagem apaga um pouco, sem sumir.
+        if (!pronto) GUI.color = new Color(0.55f, 0.60f, 0.65f, 1f);
+        GUI.DrawTexture(new Rect(caixa.x + 6f, caixa.y + 10f, 48f, 48f),
+            imagem, ScaleMode.ScaleToFit);
+        GUI.color = Color.white;
+
+        float textoX = caixa.x + 58f;
+        float textoW = caixa.width - 62f;
+
+        GUIStyle stTituloPoder = new GUIStyle(estiloHeaderTexto);
+        stTituloPoder.fontSize = 11;
+        stTituloPoder.alignment = TextAnchor.MiddleLeft;
+        stTituloPoder.normal.textColor = new Color(0.70f, 0.90f, 1f);
+        GUI.Label(new Rect(textoX, caixa.y + 8f, textoW, 16f),
+            titulo, stTituloPoder);
+
+        GUIStyle stNomePoder = new GUIStyle(estiloHeaderTexto);
+        stNomePoder.fontSize = 13;
+        stNomePoder.alignment = TextAnchor.MiddleLeft;
+        stNomePoder.normal.textColor = pronto
+            ? Color.green : new Color(0.75f, 0.80f, 0.85f);
+        while (stNomePoder.fontSize > 9 &&
+               stNomePoder.CalcSize(new GUIContent(nomePoder)).x > textoW)
+            stNomePoder.fontSize--;
+        GUI.Label(new Rect(textoX, caixa.y + 25f, textoW, 20f),
+            nomePoder, stNomePoder);
+
+        GUIStyle stCdPoder = new GUIStyle(estiloHeaderTexto);
+        stCdPoder.fontSize = 12;
+        stCdPoder.alignment = TextAnchor.MiddleLeft;
+        stCdPoder.normal.textColor = pronto
+            ? Color.green : new Color(0.85f, 0.70f, 0.35f);
+        GUI.Label(new Rect(textoX, caixa.y + 46f, textoW, 18f),
+            "(" + cooldown + ")", stCdPoder);
+
+        GUI.color = corAnt;
     }
 
     // Borda + barrinha de recarga dentro da caixa do poder (mesmo layout).
