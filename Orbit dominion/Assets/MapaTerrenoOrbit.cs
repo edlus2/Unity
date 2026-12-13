@@ -362,7 +362,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
         switch (qualidade)
         {
             case 0: // Baixa: sombra leve, alcance curto
-                sol.shadowResolution = LightShadowResolution.Low;
                 sol.shadowCustomResolution = 1024;
                 sol.shadowRadius = 2f;
                 QualitySettings.shadowResolution = ShadowResolution.Low;
@@ -371,7 +370,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 QualitySettings.shadowNearPlaneOffset = 2f;
                 break;
             case 2: // Alta: sombra nítida até longe
-                sol.shadowResolution = LightShadowResolution.High;
                 sol.shadowCustomResolution = 4096;
                 sol.shadowRadius = 4f;
                 QualitySettings.shadowResolution = ShadowResolution.High;
@@ -380,7 +378,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 QualitySettings.shadowNearPlaneOffset = 3f;
                 break;
             default: // Média
-                sol.shadowResolution = LightShadowResolution.Medium;
                 sol.shadowCustomResolution = 2048;
                 sol.shadowRadius = 3f;
                 QualitySettings.shadowResolution = ShadowResolution.Medium;
