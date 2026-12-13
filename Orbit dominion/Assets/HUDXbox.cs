@@ -189,7 +189,7 @@ public class HUDXbox : MonoBehaviour
     // o ícone do Inspector, senão null (quadrado colorido de sempre).
     private Texture2D ObterRetratoLider(int liderId)
     {
-        Texture2D retrato = ObterImagemResources("Retratos/Lider_" + liderId);
+        Texture2D retrato = ObterImagemResources("Modelos3D/Retratos/Lider_" + liderId);
         if (retrato != null) return retrato;
         return (iconesPersonagens != null && liderId >= 0 &&
                 liderId < iconesPersonagens.Length)
@@ -200,7 +200,7 @@ public class HUDXbox : MonoBehaviour
     // ícone do Inspector, senão null (emblema de sempre).
     private Texture2D ObterRetratoTropa(int tropaId)
     {
-        Texture2D retrato = ObterImagemResources("Retratos/Tropa_" + tropaId);
+        Texture2D retrato = ObterImagemResources("Modelos3D/Retratos/Tropa_" + tropaId);
         if (retrato != null) return retrato;
         return (iconesSoldados != null && tropaId >= 0 &&
                 tropaId < iconesSoldados.Length)
@@ -212,7 +212,7 @@ public class HUDXbox : MonoBehaviour
     // Inspector de sempre.
     private Texture2D TexturaBotaoVoltar()
     {
-        Texture2D textura = ObterImagemResources("Botoes/Botao_Voltar");
+        Texture2D textura = ObterImagemResources("Modelos3D/Botoes/Botao_Voltar");
         return textura != null ? textura : texBotaoVoltarModo;
     }
 
@@ -1795,7 +1795,7 @@ public class HUDXbox : MonoBehaviour
         bool clicou = GUI.Button(area, GUIContent.none, GUIStyle.none);
 
         Texture2D texturaResources =
-            ObterImagemResources("Botoes/" + nomeArquivo);
+            ObterImagemResources("Modelos3D/Botoes/" + nomeArquivo);
 
         Color corAnterior = GUI.color;
         if (texturaResources != null)
