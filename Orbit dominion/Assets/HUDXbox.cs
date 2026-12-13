@@ -46,7 +46,7 @@ public class HUDXbox : MonoBehaviour
     // catálogo). Sem o arquivo lá, vale o ícone destes campos e, sem
     // ele também, o quadrado colorido de sempre. Skins não mudam.
     public Texture2D[] iconesPersonagens = new Texture2D[10];
-    public Texture2D[] iconesSoldados = new Texture2D[10];
+    public Texture2D[] iconesSoldados = new Texture2D[11];
     public Texture2D[] iconesSkins = new Texture2D[10];
 
     private int abaBolsa = 0; // 0 = Personagem, 1 = Soldados, 2 = Skins

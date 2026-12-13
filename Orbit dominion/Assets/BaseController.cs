@@ -59,7 +59,7 @@ public class BaseController : MonoBehaviour
 
     [Header("Prefabs de Unidades e Defensores")]
     public GameObject prefabTropa;
-    public GameObject[] prefabsSoldados3D = new GameObject[10];
+    public GameObject[] prefabsSoldados3D = new GameObject[11];
     public GameObject prefabProjetil;
     public List<GuardaNeutro> defensoresVivos = new List<GuardaNeutro>();
 

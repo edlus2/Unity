@@ -176,7 +176,7 @@ public class TropaController : MonoBehaviour
     {
         direcao.y = 0f;
         if (direcao.sqrMagnitude <= 0.01f) return;
-        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 10);
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, ArquivosModeloPorTipo.Length - 1);
         bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
         float grausPorSegundo = tipo == 5 ? 640f : (pesado ? 340f : 520f);
         transform.rotation = GirarSuave(transform.rotation,
@@ -312,7 +312,7 @@ public class TropaController : MonoBehaviour
             // Morte dos tipos grandes explode maior (com o grave novo);
             // os demais mantêm a explosão comum, um pouco mais presente
             // nos tipos pesados. Só som: dano/vida não mudam.
-            int tipoSom = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 10);
+            int tipoSom = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, ArquivosModeloPorTipo.Length - 1);
             if (tipoSom == 4 || tipoSom == 8 || tipoSom == 9)
                 SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 0.42f);
             else if (tipoSom == 2 || tipoSom == 3 || tipoSom == 7)
@@ -397,7 +397,7 @@ public class TropaController : MonoBehaviour
     // preenche tipoTropa/corFaccao/visualExterno antes disso.
     public void AplicarVisual()
     {
-        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 10);
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, ArquivosModeloPorTipo.Length - 1);
 
         // Sombra de contato vale para qualquer visual (FBX plugado, forma
         // por código e até prefab do Inspector): é filha da raiz, não do
@@ -461,7 +461,7 @@ public class TropaController : MonoBehaviour
     public static GameObject CriarVisualTropa(
         Transform pai, int tipo, Color corFaccao, Vector3 compensacaoEscala)
     {
-        int tipoSeguro = Mathf.Clamp(tipo, 0, 10);
+        int tipoSeguro = Mathf.Clamp(tipo, 0, ArquivosModeloPorTipo.Length - 1);
         GameObject visual = new GameObject("Visual_Tropa");
         visual.transform.SetParent(pai, false);
         visual.transform.localScale = compensacaoEscala;
@@ -474,7 +474,7 @@ public class TropaController : MonoBehaviour
                 tamanhoAlvo = AlturaAlvoPorTipo[tipoSeguro],
                 usarAltura = true,
                 ancoragem = ModeloOrbit.Ancoragem.Base,
-                giroYGraus = ModeloOrbit.AjusteGiro.TropaPorTipo[tipoSeguro],
+                giroYGraus = ModeloOrbit.AjusteGiro.GiroTropa(tipoSeguro),
                 aplicarTint = true,
                 corTint = corFaccao,
                 forcaTint = 0.35f
@@ -524,7 +524,7 @@ public class TropaController : MonoBehaviour
         intensidadeAndar = Mathf.MoveTowards(intensidadeAndar, alvoIntensidade,
             dt * (alvoIntensidade > intensidadeAndar ? 5f : 3.5f));
 
-        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 10);
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, ArquivosModeloPorTipo.Length - 1);
         bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
         bool corredor = tipo == 5;
 
@@ -987,6 +987,23 @@ public class TropaController : MonoBehaviour
                     new Vector3(0.16f, 0.42f, 0.16f), escuro);
                 Parte(raiz, "Chamine_Dir", PrimitiveType.Cylinder, new Vector3(0.34f, 2.05f, -0.42f),
                     new Vector3(0.16f, 0.42f, 0.16f), escuro);
+                break;
+
+            case 10: // Rover Blindado: veículo baixo de 6 rodas e canhão
+                Parte(raiz, "Casco", PrimitiveType.Cube, new Vector3(0f, 0.42f, 0f),
+                    new Vector3(0.85f, 0.42f, 1.35f), corpo);
+                Parte(raiz, "Cabine", PrimitiveType.Cube, new Vector3(0f, 0.74f, -0.08f),
+                    new Vector3(0.62f, 0.30f, 0.72f), corpo * 0.9f);
+                Parte(raiz, "ParaBrisa_Faccao", PrimitiveType.Cube, new Vector3(0f, 0.76f, 0.30f),
+                    new Vector3(0.54f, 0.20f, 0.06f), faccao, true);
+                Parte(raiz, "Canhao", PrimitiveType.Cylinder, new Vector3(0f, 0.92f, 0.42f),
+                    new Vector3(0.11f, 0.42f, 0.11f), new Vector3(90f, 0f, 0f), escuro);
+                foreach (float ladoX in new[] { -0.48f, 0.48f })
+                    foreach (float rodaZ in new[] { -0.48f, 0f, 0.48f })
+                        Parte(raiz, "Roda", PrimitiveType.Cylinder,
+                            new Vector3(ladoX, 0.24f, rodaZ),
+                            new Vector3(0.24f, 0.10f, 0.24f),
+                            new Vector3(0f, 0f, 90f), escuro);
                 break;
 
             default: // 0 Soldado Recruta: o clássico de capacete e rifle

@@ -56,11 +56,19 @@ public static class ModeloOrbit
         public const float Decoracao = 0f;    // todas as Decoracao_*.fbx
 
         // Na ordem do catálogo: Soldado, Atirador, Tanque, Artilharia,
-        // Colosso, Corredor, Sniper, Walker, Orbital, Titã.
+        // Colosso, Corredor, Sniper, Walker, Orbital, Titã, Rover.
         public static readonly float[] TropaPorTipo =
         {
-            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
+
+        // Acesso protegido: tipo novo sem entrada na tabela gira 0
+        // em vez de estourar o array (foi o bug do Rover, id 10).
+        public static float GiroTropa(int tipo)
+        {
+            return (tipo >= 0 && tipo < TropaPorTipo.Length)
+                ? TropaPorTipo[tipo] : 0f;
+        }
 
         // Modelos de voo e de chão por personagem (Voo_0..Voo_9 e
         // Chao_0..Chao_9), na ordem do catálogo de líderes do

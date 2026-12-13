@@ -297,7 +297,8 @@ public static class SonsOrbit
     // acontece uma vez (pré-gerada em IniciarMusica), nunca por tiro.
     public static void TocarTiroTropa(int tipoTropa, float volume = 0.34f)
     {
-        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, 10);
+        int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0,
+            Mathf.Min(DuracaoTiroPorTipo.Length, clipsTiroTropa.Length) - 1);
 
         // Trava por tipo: um esquadrão inteiro do mesmo tipo não empilha
         // o mesmo timbre até virar chiado; tipos diferentes soam juntos.
