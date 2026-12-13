@@ -328,23 +328,26 @@ public class TropaController : MonoBehaviour
     //
     // Cada um dos 10 tipos do catálogo tem forma e cor próprias, com peças na
     // cor da facção. Se o Edlu subir o FBX do tipo em
-    // Assets/Resources/Modelos3D/ (Tropa_Soldado.fbx, Tropa_Tanque.fbx...),
+    // Assets/Resources/Modelos3D/Soldados/ (Tropa_0_SoldadoRecruta.fbx,
+    // Tropa_2_TanqueBlindado.fbx...; nomes antigos também valem),
     // o modelo dele entra no lugar, alinhado e na altura certa sozinho.
     // ========================================================================
 
+    // Nome novo com número e nome da tropa; o carregador do
+    // ModeloOrbit também acha o nome antigo (Tropa_Soldado, Chao_0...).
     private static readonly string[] ArquivosModeloPorTipo =
     {
-        "Modelos3D/Tropa_Soldado",    // 0 Soldado Recruta
-        "Modelos3D/Tropa_Atirador",   // 1 Atirador Preciso
-        "Modelos3D/Tropa_Tanque",     // 2 Tanque Blindado
-        "Modelos3D/Tropa_Artilharia", // 3 Artilharia Pesada
-        "Modelos3D/Tropa_Colosso",    // 4 Colosso de Cerco
-        "Modelos3D/Tropa_Corredor",   // 5 Corredor Mutante
-        "Modelos3D/Tropa_Sniper",     // 6 Sniper Alienígena
-        "Modelos3D/Tropa_Walker",     // 7 Walker de Plasma
-        "Modelos3D/Tropa_Orbital",    // 8 Canhão Orbital
-        "Modelos3D/Tropa_Tita",       // 9 Titã Destruidor
-        "Modelos3D/Chao_0"            // 10 Rover Blindado (carro reaproveitado)
+        "Modelos3D/Tropa_0_SoldadoRecruta",    // 0 (era Tropa_Soldado)
+        "Modelos3D/Tropa_1_AtiradorPreciso",   // 1 (era Tropa_Atirador)
+        "Modelos3D/Tropa_2_TanqueBlindado",    // 2 (era Tropa_Tanque)
+        "Modelos3D/Tropa_3_ArtilhariaPesada",  // 3 (era Tropa_Artilharia)
+        "Modelos3D/Tropa_4_ColossoDeCerco",    // 4 (era Tropa_Colosso)
+        "Modelos3D/Tropa_5_CorredorMutante",   // 5 (era Tropa_Corredor)
+        "Modelos3D/Tropa_6_SniperAlienigena",  // 6 (era Tropa_Sniper)
+        "Modelos3D/Tropa_7_WalkerDePlasma",    // 7 (era Tropa_Walker)
+        "Modelos3D/Tropa_8_CanhaoOrbital",     // 8 (era Tropa_Orbital)
+        "Modelos3D/Tropa_9_TitaDestruidor",    // 9 (era Tropa_Tita)
+        "Modelos3D/Tropa_10_RoverBlindado"     // 10 Rover (era Chao_0)
     };
 
     private static readonly float[] AlturaAlvoPorTipo =

@@ -16,10 +16,12 @@ public class LiderController : MonoBehaviour
     public GameObject modeloNaveZumbi;       // Arraste o filho Zumbi_Nave aqui no Inspector
     public GameObject modeloCorpoTerrestre; // Opcional: arraste o visual de chão aqui se separar em filho
     [Tooltip("Modelo 3D da nave do líder (FBX). Se ficar vazio, o jogo procura " +
-             "Assets/Resources/Modelos3D/NaveLider.fbx automaticamente. " +
-             "O modelo próprio do personagem (Modelos3D/Voo_<id>.fbx) tem " +
+             "Assets/Resources/Modelos3D/Naves/Nave_Padrao.fbx (antiga " +
+             "NaveLider.fbx) automaticamente. " +
+             "O modelo próprio do personagem (Naves/Nave_<id>_<Nome>.fbx, " +
+             "antigo Voo_<id>.fbx) tem " +
              "prioridade sobre este campo; no chão todos viram a navinha " +
-             "de ET (Modelos3D/Chao_ET.fbx).")]
+             "de ET (Naves/Chao_NavinhaET.fbx, antigo Chao_ET.fbx).")]
     public GameObject modeloNaveLider;
     private GameObject visualModeloNave;   // visual de voo (Voo_<id> ou NaveLider)
     private GameObject visualModeloChao;   // visual pousado (navinha ET), se houver
@@ -97,8 +99,9 @@ public class LiderController : MonoBehaviour
     // é só ligar/desligar o suporte certo ao decolar/pousar (ver
     // AtualizarVisibilidadeVisualNave) — movimento, mira e regras não
     // mudam. Prioridades (arquivos em Assets/Resources/Modelos3D/):
-    //   voo:  Voo_<id>.fbx > campo do Inspector > NaveLider.fbx
-    //   chão: Chao_ET.fbx (navinha de ET, todos) > Chao_<id>.fbx
+    //   voo:  Nave_<id>_<Nome>.fbx (antigo Voo_<id>) > Inspector >
+    //         Nave_Padrao.fbx (antiga NaveLider)
+    //   chão: Chao_NavinhaET.fbx (antigo Chao_ET, todos) > Chao_<id>.fbx
     //         (reserva) > continua a nave pousada como sempre foi
     // Sem modelo nenhum, devolve null e o visual primitivo continua
     // valendo. O alinhamento (suporte vazio alinhado ao mundo, escala
@@ -149,13 +152,16 @@ public class LiderController : MonoBehaviour
             forcaTint = 0.55f
         };
 
-        string caminhoProprio = (liderId >= 0)
-            ? "Modelos3D/Voo_" + liderId : null;
-        if (caminhoProprio != null && ModeloOrbit.ExisteModelo(caminhoProprio))
+        // Nome novo (Nave_<id>_<Nome>); o antigo Voo_<id> continua
+        // achado pelo alias do carregador do ModeloOrbit.
+        string caminhoProprio =
+            ModeloOrbit.CaminhoModeloVooProprioLider(liderId);
+        if (caminhoProprio != null)
             return ModeloOrbit.Plugar(pai, caminhoProprio, opcoes);
         if (modeloDoInspector != null)
             return ModeloOrbit.PlugarPrefab(pai, modeloDoInspector, opcoes);
-        return ModeloOrbit.Plugar(pai, "Modelos3D/NaveLider", opcoes);
+        return ModeloOrbit.Plugar(
+            pai, "Modelos3D/" + ModeloOrbit.NomeNavePadrao, opcoes);
     }
 
     // Modelo de chão: a navinha de ET (Chao_ET.fbx), igual para
@@ -177,7 +183,8 @@ public class LiderController : MonoBehaviour
             tamanhoAlvo = 2.8f,
             usarAltura = false,
             ancoragem = ModeloOrbit.Ancoragem.Base,
-            giroYGraus = caminho.EndsWith("Chao_ET")
+            giroYGraus = (caminho.EndsWith(ModeloOrbit.NomeChaoET) ||
+                          caminho.EndsWith("Chao_ET"))
                 ? ModeloOrbit.AjusteGiro.ChaoET
                 : ModeloOrbit.AjusteGiro.GiroChao(liderId),
             deslocamentoY = -(alturaChaoLider - 0.05f),

@@ -96,6 +96,108 @@ public static class ModeloOrbit
         }
     }
 
+    // ------------------------------------------- nomes novos dos arquivos
+    // Renomeação pedida pelo Edlu: o nome do arquivo carrega o número e
+    // o nome do personagem/tropa, para identificar fácil na pasta
+    // (Nave_0_VanguardaEstelar, Tropa_2_TanqueBlindado...). Sem acento,
+    // sem espaço. O carregador procura PRIMEIRO o nome novo e depois o
+    // antigo (Voo_0, Chao_0, Tropa_Tanque...), nas subpastas certas e na
+    // raiz de Modelos3D/: nada quebra antes, durante ou depois de ele
+    // renomear os arquivos no Unity. Os ids do catálogo NÃO mudam, só
+    // os nomes de arquivo — saves intactos. Tabela completa no LEIA-ME.
+    public static readonly string[] NomesNavePorLider =
+    {
+        "Nave_0_VanguardaEstelar",   // 0 Vanguarda Estelar (era Voo_0)
+        "Nave_1_BatedoraET",         // 1 Nave Batedora ET (era Voo_1)
+        "Nave_2_MutanteAladoZumbi",  // 2 Mutante Alado Zumbi (era Voo_2)
+        "Nave_3_ComandanteGrey",     // 3 Comandante Grey (era Voo_3)
+        "Nave_4_ColossoInfectado",   // 4 Colosso Infectado (era Voo_4)
+        "Nave_5_InterceptorCiborgue",// 5 Interceptor Ciborgue (era Voo_5)
+        "Nave_6_RainhaEnxame",       // 6 Rainha Enxame (era Voo_6)
+        "Nave_7_ArcontePlasmatico",  // 7 Arconte Plasmático (era Voo_7)
+        "Nave_8_TitaMecanicoX9",     // 8 Titã Mecânico X-9 (era Voo_8)
+        "Nave_9_ImperadorGalactico"  // 9 Imperador Galáctico (era Voo_9)
+    };
+
+    public const string NomeNavePadrao = "Nave_Padrao";      // era NaveLider
+    public const string NomeChaoET = "Chao_NavinhaET";       // era Chao_ET
+
+    public static readonly string[] NomesTropaPorTipo =
+    {
+        "Tropa_0_SoldadoRecruta",    // 0 Soldado Recruta (era Tropa_Soldado)
+        "Tropa_1_AtiradorPreciso",   // 1 Atirador Preciso (era Tropa_Atirador)
+        "Tropa_2_TanqueBlindado",    // 2 Tanque Blindado (era Tropa_Tanque)
+        "Tropa_3_ArtilhariaPesada",  // 3 Artilharia Pesada (era Tropa_Artilharia)
+        "Tropa_4_ColossoDeCerco",    // 4 Colosso de Cerco (era Tropa_Colosso)
+        "Tropa_5_CorredorMutante",   // 5 Corredor Mutante (era Tropa_Corredor)
+        "Tropa_6_SniperAlienigena",  // 6 Sniper Alienígena (era Tropa_Sniper)
+        "Tropa_7_WalkerDePlasma",    // 7 Walker de Plasma (era Tropa_Walker)
+        "Tropa_8_CanhaoOrbital",     // 8 Canhão Orbital (era Tropa_Orbital)
+        "Tropa_9_TitaDestruidor",    // 9 Titã Destruidor (era Tropa_Tita)
+        "Tropa_10_RoverBlindado"     // 10 Rover Blindado (era Chao_0)
+    };
+
+    private static readonly string[] NomesAntigosTropaPorTipo =
+    {
+        "Tropa_Soldado", "Tropa_Atirador", "Tropa_Tanque",
+        "Tropa_Artilharia", "Tropa_Colosso", "Tropa_Corredor",
+        "Tropa_Sniper", "Tropa_Walker", "Tropa_Orbital", "Tropa_Tita",
+        "Chao_0"
+    };
+
+    // Retratos (Modelos3D/Retratos/): Lider_<id>_<Nome> e o mesmo nome
+    // do modelo da tropa; antigos Lider_<id> e Tropa_<id> continuam
+    // valendo como reserva.
+    public static string NomeArquivoRetratoLider(int liderId)
+    {
+        if (liderId < 0 || liderId >= NomesNavePorLider.Length) return null;
+        return "Lider_" + NomesNavePorLider[liderId].Substring(5);
+    }
+
+    public static string NomeArquivoRetratoTropa(int tipo)
+    {
+        if (tipo < 0 || tipo >= NomesTropaPorTipo.Length) return null;
+        return NomesTropaPorTipo[tipo];
+    }
+
+    // Imagem de poder por personagem (Modelos3D/Poderes/):
+    // Poder_<id>_<Nome>_1/_2; antigos Poder_<id>_1/_2 e gerais
+    // Poder_1/Poder_2 continuam valendo.
+    public static string NomeArquivoPoderLider(int liderId, int numeroPoder)
+    {
+        if (liderId < 0 || liderId >= NomesNavePorLider.Length) return null;
+        return "Poder_" + NomesNavePorLider[liderId].Substring(5) +
+               "_" + numeroPoder;
+    }
+
+    // Nome alternativo (novo <-> antigo) de um modelo, ou null.
+    private static Dictionary<string, string> aliasesNomes;
+
+    public static string NomeAlternativoModelo(string nomeModelo)
+    {
+        if (string.IsNullOrEmpty(nomeModelo)) return null;
+        if (aliasesNomes == null)
+        {
+            aliasesNomes = new Dictionary<string, string>();
+            for (int i = 0; i < NomesNavePorLider.Length; i++)
+            {
+                aliasesNomes[NomesNavePorLider[i]] = "Voo_" + i;
+                aliasesNomes["Voo_" + i] = NomesNavePorLider[i];
+            }
+            for (int i = 0; i < NomesTropaPorTipo.Length; i++)
+            {
+                aliasesNomes[NomesTropaPorTipo[i]] = NomesAntigosTropaPorTipo[i];
+                aliasesNomes[NomesAntigosTropaPorTipo[i]] = NomesTropaPorTipo[i];
+            }
+            aliasesNomes[NomeNavePadrao] = "NaveLider";
+            aliasesNomes["NaveLider"] = NomeNavePadrao;
+            aliasesNomes[NomeChaoET] = "Chao_ET";
+            aliasesNomes["Chao_ET"] = NomeChaoET;
+        }
+        return aliasesNomes.TryGetValue(nomeModelo, out string alternativo)
+            ? alternativo : null;
+    }
+
     // ------------------------------------------------- modelos do líder
     // Voando, cada personagem tem o modelo próprio em
     // Assets/Resources/Modelos3D/: Voo_<id>.fbx, com o id do catálogo
@@ -109,22 +211,28 @@ public static class ModeloOrbit
     // (quem chama recebe null aqui e mantém o visual de voo no chão).
     // Vale para o jogador e para o comandante inimigo (id -1), que no
     // chão também vira a navinha de ET, tingida de vermelho.
+    // Modelo de voo próprio do personagem (nome novo; o antigo Voo_<id>
+    // continua achado pelo alias do carregador), ou null.
+    public static string CaminhoModeloVooProprioLider(int liderId)
+    {
+        if (liderId < 0 || liderId >= NomesNavePorLider.Length) return null;
+        string proprio = "Modelos3D/" + NomesNavePorLider[liderId];
+        return ExisteModelo(proprio) ? proprio : null;
+    }
+
     public static string CaminhoModeloVooLider(int liderId)
     {
-        if (liderId >= 0)
-        {
-            string proprio = "Modelos3D/Voo_" + liderId;
-            if (ExisteModelo(proprio)) return proprio;
-        }
-        return ExisteModelo("Modelos3D/NaveLider")
-            ? "Modelos3D/NaveLider" : null;
+        string proprio = CaminhoModeloVooProprioLider(liderId);
+        if (proprio != null) return proprio;
+        return ExisteModelo("Modelos3D/" + NomeNavePadrao)
+            ? "Modelos3D/" + NomeNavePadrao : null;
     }
 
     public static string CaminhoModeloChaoLider(int liderId)
     {
         // Navinha de ET para todos (jogador e inimigo).
-        if (ExisteModelo("Modelos3D/Chao_ET"))
-            return "Modelos3D/Chao_ET";
+        if (ExisteModelo("Modelos3D/" + NomeChaoET))
+            return "Modelos3D/" + NomeChaoET;
         // Reserva: carro do personagem, enquanto o Chao_ET não chega.
         if (liderId >= 0)
         {
@@ -141,8 +249,9 @@ public static class ModeloOrbit
 
     // ------------------------------------------------- organização nova
     // Os FBX ficam organizados em subpastas dentro de Modelos3D/:
-    //   Naves/      NaveLider, Voo_0..9, Chao_ET (e Chao_0..9 reserva)
-    //   Soldados/   Tropa_* (comprados com energia na partida)
+    //   Naves/      Nave_Padrao, Nave_0..9_<Nome>, Chao_NavinhaET
+    //               (nomes antigos NaveLider/Voo_*/Chao_ET valem)
+    //   Soldados/   Tropa_<id>_<Nome> (comprados com energia)
     //   Bases/      Base_Central, Base_Casinha
     //   Decoracoes/ Decoracao_*
     //   Skins/      reservada para as skins futuras
@@ -155,10 +264,11 @@ public static class ModeloOrbit
         // Chao_0 virou tropa (Rover Blindado) e mora em Soldados/;
         // os demais Chao_* continuam reserva de nave em Naves/.
         if (nomeModelo == "Chao_0") return "Soldados";
-        if (nomeModelo.StartsWith("Voo_") ||
+        if (nomeModelo.StartsWith("Tropa_")) return "Soldados";
+        if (nomeModelo.StartsWith("Nave_") ||
+            nomeModelo.StartsWith("Voo_") ||
             nomeModelo.StartsWith("Chao_") ||
             nomeModelo == "NaveLider") return "Naves";
-        if (nomeModelo.StartsWith("Tropa_")) return "Soldados";
         if (nomeModelo.StartsWith("Base_")) return "Bases";
         if (nomeModelo.StartsWith("Decoracao_")) return "Decoracoes";
         if (nomeModelo.StartsWith("Skin_")) return "Skins";
@@ -174,16 +284,28 @@ public static class ModeloOrbit
         int barra = caminhoResources.LastIndexOf('/');
         string nome = barra >= 0
             ? caminhoResources.Substring(barra + 1) : caminhoResources;
-        string subpasta = SubpastaDoModelo(nome);
-        if (subpasta != null)
+        // Nome novo primeiro, nome antigo depois (renomeação em
+        // andamento): cada candidato é procurado na subpasta dele
+        // (maiúsculas e minúsculas) e na raiz de Modelos3D/.
+        string[] candidatos = { nome, NomeAlternativoModelo(nome) };
+        foreach (string candidato in candidatos)
         {
-            prefab = Resources.Load<GameObject>(
-                "Modelos3D/" + subpasta + "/" + nome);
-            // As pastas bases/ e decoracoes/ foram criadas em
-            // minusculas: procura nelas tambem.
+            if (prefab != null || string.IsNullOrEmpty(candidato)) continue;
+            string subpasta = SubpastaDoModelo(candidato);
+            if (subpasta != null)
+            {
+                prefab = Resources.Load<GameObject>(
+                    "Modelos3D/" + subpasta + "/" + candidato);
+                // As pastas bases/ e decoracoes/ foram criadas em
+                // minusculas: procura nelas tambem.
+                if (prefab == null)
+                    prefab = Resources.Load<GameObject>(
+                        "Modelos3D/" + subpasta.ToLowerInvariant() + "/" +
+                        candidato);
+            }
             if (prefab == null)
                 prefab = Resources.Load<GameObject>(
-                    "Modelos3D/" + subpasta.ToLowerInvariant() + "/" + nome);
+                    "Modelos3D/" + candidato);
         }
         if (prefab == null)
             prefab = Resources.Load<GameObject>(caminhoResources);
@@ -406,11 +528,25 @@ public static class ModeloOrbit
                 textura = Resources.Load<Texture2D>(opcoes.caminhoTexturaCor);
                 if (textura == null && !string.IsNullOrEmpty(opcoes.nomeModelo))
                 {
-                    string subpasta = SubpastaDoModelo(opcoes.nomeModelo);
-                    if (subpasta != null)
+                    // Textura acompanha a renomeação: tenta o nome novo e
+                    // o antigo, em Texturas/ e em <Subpasta>/Texturas/.
+                    string[] nomesTextura =
+                    {
+                        opcoes.nomeModelo,
+                        NomeAlternativoModelo(opcoes.nomeModelo)
+                    };
+                    foreach (string nomeTextura in nomesTextura)
+                    {
+                        if (textura != null ||
+                            string.IsNullOrEmpty(nomeTextura)) continue;
                         textura = Resources.Load<Texture2D>(
-                            "Modelos3D/" + subpasta + "/Texturas/" +
-                            opcoes.nomeModelo + "_Color");
+                            "Modelos3D/Texturas/" + nomeTextura + "_Color");
+                        string subpasta = SubpastaDoModelo(nomeTextura);
+                        if (textura == null && subpasta != null)
+                            textura = Resources.Load<Texture2D>(
+                                "Modelos3D/" + subpasta + "/Texturas/" +
+                                nomeTextura + "_Color");
+                    }
                 }
                 cacheTexturas[opcoes.caminhoTexturaCor] = textura;
             }
@@ -480,14 +616,16 @@ public static class ModeloOrbit
             case "Decoracao_Tronco": cor = new Color(0.45f, 0.33f, 0.22f); return true;
             case "Base_Central":
             case "Base_Casinha": cor = new Color(0.55f, 0.62f, 0.70f); return true;
-            case "NaveLider": cor = new Color(0.75f, 0.80f, 0.88f); return true;
+            case "NaveLider":
+            case NomeNavePadrao: cor = new Color(0.75f, 0.80f, 0.88f); return true;
             default:
                 if (nomeModelo.StartsWith("Tropa_"))
                 {
                     cor = new Color(0.55f, 0.65f, 0.85f);
                     return true;
                 }
-                if (nomeModelo.StartsWith("Voo_") ||
+                if (nomeModelo.StartsWith("Nave_") ||
+                    nomeModelo.StartsWith("Voo_") ||
                     nomeModelo.StartsWith("Chao_"))
                 {
                     cor = new Color(0.75f, 0.80f, 0.88f);

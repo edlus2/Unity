@@ -189,7 +189,12 @@ public class HUDXbox : MonoBehaviour
     // o ícone do Inspector, senão null (quadrado colorido de sempre).
     private Texture2D ObterRetratoLider(int liderId)
     {
-        Texture2D retrato = ObterImagemResources("Modelos3D/Retratos/Lider_" + liderId);
+        // Nome novo Lider_<id>_<Nome>; antigo Lider_<id> como reserva.
+        string nomeNovo = ModeloOrbit.NomeArquivoRetratoLider(liderId);
+        Texture2D retrato = (nomeNovo != null)
+            ? ObterImagemResources("Modelos3D/Retratos/" + nomeNovo) : null;
+        if (retrato == null)
+            retrato = ObterImagemResources("Modelos3D/Retratos/Lider_" + liderId);
         if (retrato != null) return retrato;
         return (iconesPersonagens != null && liderId >= 0 &&
                 liderId < iconesPersonagens.Length)
@@ -200,7 +205,12 @@ public class HUDXbox : MonoBehaviour
     // ícone do Inspector, senão null (emblema de sempre).
     private Texture2D ObterRetratoTropa(int tropaId)
     {
-        Texture2D retrato = ObterImagemResources("Modelos3D/Retratos/Tropa_" + tropaId);
+        // Nome novo Tropa_<id>_<Nome>; antigo Tropa_<id> como reserva.
+        string nomeNovo = ModeloOrbit.NomeArquivoRetratoTropa(tropaId);
+        Texture2D retrato = (nomeNovo != null)
+            ? ObterImagemResources("Modelos3D/Retratos/" + nomeNovo) : null;
+        if (retrato == null)
+            retrato = ObterImagemResources("Modelos3D/Retratos/Tropa_" + tropaId);
         if (retrato != null) return retrato;
         return (iconesSoldados != null && tropaId >= 0 &&
                 tropaId < iconesSoldados.Length)
@@ -214,7 +224,13 @@ public class HUDXbox : MonoBehaviour
     // mudar código: é só colocar o arquivo com esse nome na pasta.
     private Texture2D ObterImagemPoder(int liderId, int numeroPoder)
     {
-        Texture2D imagem = ObterImagemResources(
+        // Nome novo Poder_<id>_<Nome>_<n>; antigo Poder_<id>_<n> depois.
+        string nomeNovo = ModeloOrbit.NomeArquivoPoderLider(
+            liderId, numeroPoder);
+        Texture2D imagem = (nomeNovo != null)
+            ? ObterImagemResources("Modelos3D/Poderes/" + nomeNovo) : null;
+        if (imagem != null) return imagem;
+        imagem = ObterImagemResources(
             "Modelos3D/Poderes/Poder_" + liderId + "_" + numeroPoder);
         if (imagem != null) return imagem;
         return ObterImagemResources("Modelos3D/Poderes/Poder_" + numeroPoder);

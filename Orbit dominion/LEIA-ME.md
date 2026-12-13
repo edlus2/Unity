@@ -7,11 +7,11 @@ Os modelos 3D ficam organizados assim dentro de
 
 ```
 Modelos3D/
-  Naves/       NaveLider.fbx, Voo_0.fbx ... Voo_9.fbx, Chao_ET.fbx
-               (naves da loja, a sua e a do inimigo; Chao_0..9 ficam
-               aqui como reserva até virarem tropas)
-  Soldados/    Tropa_Soldado.fbx, Tropa_Tanque.fbx ... e Chao_0.fbx
-               (os 11 tipos comprados com energia na partida)
+  Naves/       Nave_Padrao.fbx, Nave_0_VanguardaEstelar.fbx ...,
+               Chao_NavinhaET.fbx (naves da loja, a sua e a do
+               inimigo; nomes antigos NaveLider/Voo_*/Chao_ET valem)
+  Soldados/    Tropa_0_SoldadoRecruta.fbx, Tropa_2_TanqueBlindado.fbx
+               ... (os 11 tipos comprados com energia na partida)
   Bases/       Base_Central.fbx, Base_Casinha.fbx
   Decoracoes/  Decoracao_Arvore.fbx, Decoracao_Cacto.fbx ... (10)
   Skins/       vazia por enquanto, reservada para as skins futuras
@@ -61,6 +61,90 @@ Não apague: `BunkerBase3/` (reserva visual das bases), `Scenes/`,
 `Tiro_Modelo`, `Painel_Menu_Principal.prefab` (ainda citado na cena)
 e nenhum `.cs` — mesmo o `NewEmptyCSharpScript.cs`, que na verdade
 contém a classe `AjusteAlturaRelevo`.
+
+## Renomeação dos arquivos (número + nome do personagem)
+
+Para identificar fácil na pasta, os arquivos ganham número e nome:
+`Nave_0_VanguardaEstelar`, `Tropa_2_TanqueBlindado` etc. (sem acento,
+sem espaço). **Nada quebra durante a renomeação:** o código procura
+primeiro o nome novo e depois o antigo, na subpasta certa e na raiz de
+`Modelos3D/` — pode renomear aos poucos, na ordem que quiser. Renomeie
+**dentro do Unity, na janela Project** (clique no arquivo, F2 ou botão
+direito > Rename), para o `.meta` acompanhar sozinho. Os ids do
+catálogo e o save não mudam, só os nomes de arquivo.
+
+Ordem sugerida: 1) naves em `Naves/`, 2) tropas em `Soldados/`,
+3) retratos em `Retratos/`, 4) texturas em `Texturas/` (mesmo nome do
+modelo + `_Color.jpg`; a antiga também continua achada), 5) poderes
+em `Poderes/` (só os de personagem, quando existirem). Modelo novo já
+nasce com o nome novo.
+
+### Naves (`Modelos3D/Naves/`)
+
+| Nome antigo | Nome novo | Personagem |
+|---|---|---|
+| `Voo_0.fbx` | `Nave_0_VanguardaEstelar.fbx` | Vanguarda Estelar |
+| `Voo_1.fbx` | `Nave_1_BatedoraET.fbx` | Nave Batedora ET |
+| `Voo_2.fbx` | `Nave_2_MutanteAladoZumbi.fbx` | Mutante Alado Zumbi |
+| `Voo_3.fbx` | `Nave_3_ComandanteGrey.fbx` | Comandante Grey |
+| `Voo_4.fbx` | `Nave_4_ColossoInfectado.fbx` | Colosso Infectado |
+| `Voo_5.fbx` | `Nave_5_InterceptorCiborgue.fbx` | Interceptor Ciborgue |
+| `Voo_6.fbx` | `Nave_6_RainhaEnxame.fbx` | Rainha Enxame |
+| `Voo_7.fbx` | `Nave_7_ArcontePlasmatico.fbx` | Arconte Plasmático |
+| `Voo_8.fbx` | `Nave_8_TitaMecanicoX9.fbx` | Titã Mecânico X-9 |
+| `Voo_9.fbx` | `Nave_9_ImperadorGalactico.fbx` | Imperador Galáctico |
+| `NaveLider.fbx` | `Nave_Padrao.fbx` | nave padrão / inimigo |
+| `Chao_ET.fbx` | `Chao_NavinhaET.fbx` | navinha de ET (chão, todos) |
+
+Os carros `Chao_1..9.fbx` (reserva, se forem gerados) ficam com o
+nome atual por enquanto: quando virarem tropas, ganham nome próprio
+de tropa, como aconteceu com o Rover.
+
+### Tropas (`Modelos3D/Soldados/`)
+
+| Nome antigo | Nome novo | Tropa |
+|---|---|---|
+| `Tropa_Soldado.fbx` | `Tropa_0_SoldadoRecruta.fbx` | Soldado Recruta |
+| `Tropa_Atirador.fbx` | `Tropa_1_AtiradorPreciso.fbx` | Atirador Preciso |
+| `Tropa_Tanque.fbx` | `Tropa_2_TanqueBlindado.fbx` | Tanque Blindado |
+| `Tropa_Artilharia.fbx` | `Tropa_3_ArtilhariaPesada.fbx` | Artilharia Pesada |
+| `Tropa_Colosso.fbx` | `Tropa_4_ColossoDeCerco.fbx` | Colosso de Cerco |
+| `Tropa_Corredor.fbx` | `Tropa_5_CorredorMutante.fbx` | Corredor Mutante |
+| `Tropa_Sniper.fbx` | `Tropa_6_SniperAlienigena.fbx` | Sniper Alienígena |
+| `Tropa_Walker.fbx` | `Tropa_7_WalkerDePlasma.fbx` | Walker de Plasma |
+| `Tropa_Orbital.fbx` | `Tropa_8_CanhaoOrbital.fbx` | Canhão Orbital |
+| `Tropa_Tita.fbx` | `Tropa_9_TitaDestruidor.fbx` | Titã Destruidor |
+| `Chao_0.fbx` | `Tropa_10_RoverBlindado.fbx` | Rover Blindado |
+
+Bases (`Base_Central`, `Base_Casinha`) e decorações
+(`Decoracao_Arvore` etc.) já têm nome claro e não mudam.
+
+### Retratos, poderes e texturas
+
+- Retratos em `Modelos3D/Retratos/`: `Lider_0.png` ->
+  `Lider_0_VanguardaEstelar.png` (idem 1..9, mesmo nome da nave sem o
+  prefixo `Nave_`) e `Tropa_0.png` -> `Tropa_0_SoldadoRecruta.png`
+  (idem até `Tropa_10_RoverBlindado.png`, mesmo nome do modelo).
+- Poderes em `Modelos3D/Poderes/`: `Poder_0_1.png` ->
+  `Poder_0_VanguardaEstelar_1.png` (idem por personagem); as gerais
+  `Poder_1.png`/`Poder_2.png` ficam como estão.
+- Texturas em `Modelos3D/Texturas/`: mesmo nome novo do modelo +
+  `_Color.jpg` (ex.: `Voo_0_Color.jpg` ->
+  `Nave_0_VanguardaEstelar_Color.jpg`, `Chao_0_Color.jpg` ->
+  `Tropa_10_RoverBlindado_Color.jpg`).
+
+Em todos, o nome antigo continua funcionando como reserva — renomear
+é só para organizar, sem pressa e sem risco de quebrar o jogo.
+
+### Plano futuro: só máquinas, sem soldado-pessoa
+
+Decisão do Edlu: daqui para frente, nada de soldado-pessoa — os
+modelos de tropa serão **máquinas** (carros, caminhões, veículos),
+como o Rover Blindado já é. Os modelos atuais com boneco
+(Soldado, Atirador, Colosso, Corredor, Sniper...) serão substituídos
+aos poucos por máquinas com nome próprio de tropa, no mesmo padrão
+`Tropa_<id>_<Nome>` — sem rig, movimento por código. Ainda não
+implementado: é o plano para os próximos modelos gerados.
 
 ## Como jogar (resumo)
 
