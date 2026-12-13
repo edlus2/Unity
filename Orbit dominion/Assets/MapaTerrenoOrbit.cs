@@ -781,7 +781,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             float cx = (Hash(i, 17, semente + 555) - 0.5f) * (tamanhoMapa.x + 24f);
             float cz = (Hash(23, i, semente + 777) - 0.5f) * (tamanhoMapa.y + 24f);
-            float raio = 2.4f + Hash(i, 41, semente + 999) * 3.2f;
+            float sorteioRaio = Hash(i, 41, semente + 999);
+            float raio = indiceMapa == 2 ? 1.2f + Mathf.Pow(sorteioRaio, 1.6f) * 6.5f   // Lua: muitas pequenas, poucas grandes
+                       : indiceMapa == 3 ? 3.5f + sorteioRaio * 4.5f                    // Pântano: poças largas
+                       : 2.4f + sorteioRaio * 3.2f;
             Vector2 centro = new Vector2(cx, cz);
             if (trechos.Count > 0 && DistanciaAteEstrada(centro, trechos, out _, null) < meiaLargura + raio + 3.5f) continue;
             bool pertoCasinha = false;
@@ -864,6 +867,46 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     cor = Color.Lerp(cor, corPontaClara, Mathf.Clamp01((ponta - 0.74f) * 2.8f) * 0.42f);
                 cor *= 0.95f + grao * 0.10f;
 
+                // Identidade própria de cada bioma (Planície fica como está).
+                if (indiceMapa == 1)
+                {
+                    // Deserto: ondulações de duna com crista clara, terra
+                    // avermelhada nas manchas secas e brilho de areia.
+                    float faseDuna = mundoX * 0.55f + mundoZ * 0.22f + (warp - 0.5f) * 7f;
+                    float ondaDuna = Mathf.Sin(faseDuna * 1.35f + (meso - 0.5f) * 3.2f);
+                    cor *= 0.94f + 0.10f * Mathf.SmoothStep(-1f, 1f, ondaDuna);
+                    float crista = Mathf.Exp(-Mathf.Pow((ondaDuna - 0.92f) / 0.16f, 2f));
+                    cor = Color.Lerp(cor, new Color(0.92f, 0.76f, 0.52f), crista * 0.20f);
+                    cor = Color.Lerp(cor, new Color(0.62f, 0.38f, 0.24f),
+                                     Mathf.SmoothStep(0.60f, 0.85f, seco) * 0.35f);
+                    if (grao > 0.997f) cor *= 1.25f;
+                }
+                else if (indiceMapa == 2)
+                {
+                    // Lua: mares escuros (maria) e poeira clara depositada.
+                    cor = Color.Lerp(cor, new Color(0.30f, 0.32f, 0.40f),
+                                     Mathf.SmoothStep(0.58f, 0.82f, macro) * 0.55f);
+                    cor = Color.Lerp(cor, new Color(0.74f, 0.76f, 0.82f),
+                                     Mathf.SmoothStep(0.62f, 0.88f, sombraMancha) * 0.30f);
+                }
+                else if (indiceMapa == 3)
+                {
+                    // Pântano: lama úmida escura, algas verdes e terra encharcada.
+                    cor *= 1f - 0.25f * Mathf.SmoothStep(0.50f, 0.85f, sombraMancha);
+                    cor = Color.Lerp(cor, new Color(0.30f, 0.48f, 0.24f),
+                                     Mathf.SmoothStep(0.58f, 0.85f, meso) * 0.40f);
+                    cor = Color.Lerp(cor, new Color(0.24f, 0.18f, 0.11f),
+                                     Mathf.SmoothStep(0.60f, 0.86f, seco) * 0.45f);
+                }
+                else if (indiceMapa == 4)
+                {
+                    // Cratera: cinza vulcânica escura e depósitos de cinza clara.
+                    cor = Color.Lerp(cor, new Color(0.16f, 0.13f, 0.12f),
+                                     Mathf.SmoothStep(0.55f, 0.85f, macro) * 0.50f);
+                    cor = Color.Lerp(cor, new Color(0.55f, 0.48f, 0.42f),
+                                     Mathf.SmoothStep(0.62f, 0.88f, sombraMancha) * 0.35f);
+                }
+
                 // Manchas orgânicas de terra batida, borda irregular (warp) e
                 // transição suave, com franja de grama rala ao redor.
                 float campoTerra = macro + (warp - 0.5f) * 0.22f + (micro - 0.5f) * 0.06f;
@@ -920,6 +963,23 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                                      + 0.18f * Mathf.Exp(-Mathf.Pow((dn - 1.12f) / 0.18f, 2f)), 0.35f, 1.3f);
                         Color miolo = Color.Lerp(corCratera, corBordaCratera, Mathf.Clamp01(dn)) * luz;
                         miolo *= 0.92f + micro * 0.16f;
+                        if (indiceMapa == 3)
+                        {
+                            // Poça do pântano: água escura com brilho do céu.
+                            Color agua = Color.Lerp(new Color(0.10f, 0.18f, 0.16f),
+                                                    new Color(0.35f, 0.52f, 0.48f),
+                                                    Mathf.SmoothStep(0.2f, 0.9f, micro));
+                            float brilhoAgua = Mathf.Exp(-Mathf.Pow((dn - 0.45f) / 0.35f, 2f))
+                                             * Mathf.Max(0f, Mathf.Cos(angulo - 2.35f));
+                            miolo = Color.Lerp(agua, new Color(0.75f, 0.88f, 0.82f), brilhoAgua * 0.55f);
+                        }
+                        else if (indiceMapa == 4)
+                        {
+                            // Miolo de brasa nas crateras vulcânicas.
+                            float brasa = Mathf.SmoothStep(0.55f, 0.85f, micro)
+                                        * (1f - Mathf.SmoothStep(0.30f, 0.85f, dn));
+                            miolo = Color.Lerp(miolo, new Color(1f, 0.42f, 0.10f), brasa * 0.80f);
+                        }
                         float mascara = 1f - Mathf.SmoothStep(1.05f, 1.45f, dn);
                         float detritos = Mathf.SmoothStep(1.0f, 1.15f, dn) * (1f - Mathf.SmoothStep(1.25f, 1.7f, dn))
                                        * Mathf.SmoothStep(0.55f, 0.8f, micro);
@@ -996,7 +1056,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // Carimbos finais: pedras com sombra projetada e tufos de mato.
         float fatorCarimbos = qualidade >= 2 ? 1f : qualidade == 1 ? 0.75f : 0.5f;
         CarimbarPedrasETufos(pixels, texLargura, texAltura, larguraTotal, comprimentoTotal,
-                             semente, trechos, meiaLargura, casinhas, corTufo, corAglomerado, fatorCarimbos);
+                             semente, trechos, meiaLargura, casinhas, corTufo, corAglomerado, fatorCarimbos, indiceMapa);
+        if (indiceMapa == 4)
+            CarimbarFissurasLava(pixels, texLargura, texAltura, larguraTotal, comprimentoTotal,
+                                 semente, trechos, meiaLargura, casinhas, fatorCarimbos);
 
         textura.SetPixels(pixels);
         textura.Apply();
@@ -1123,11 +1186,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static void CarimbarPedrasETufos(
         Color[] pixels, int texLargura, int texAltura, float larguraTotal, float comprimentoTotal,
         int semente, List<Vector2[]> trechos, float meiaLargura, List<Vector3> casinhas,
-        Color corTufo, Color corAglomerado, float fator)
+        Color corTufo, Color corAglomerado, float fator, int indiceMapa)
     {
         float pixelsPorMetro = texLargura / larguraTotal;
         int qtdPedras = Mathf.RoundToInt(170f * fator);
-        int qtdTufos = Mathf.RoundToInt(750f * fator);
+        // Lua/Cratera não têm mato: tufos viram poeira/brasa bem mais raros.
+        int qtdTufos = Mathf.RoundToInt((indiceMapa == 2 || indiceMapa == 4 ? 160f : 750f) * fator);
 
         for (int i = 0; i < qtdPedras + qtdTufos; i++)
         {
@@ -1171,6 +1235,51 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     CarimbarElipse(pixels, texLargura, texAltura, pontaX, pontaY,
                                    Mathf.Max(1f, raioX * 0.16f), Mathf.Max(1f, raioY * 0.16f), corTufo, 0.65f);
                 }
+            }
+        }
+    }
+
+    // Fissuras de lava da Cratera: passeios aleatórios com núcleo claro e
+    // halo de brasa, longe das estradas e das casinhas.
+    private static void CarimbarFissurasLava(
+        Color[] pixels, int texLargura, int texAltura, float larguraTotal, float comprimentoTotal,
+        int semente, List<Vector2[]> trechos, float meiaLargura, List<Vector3> casinhas, float fator)
+    {
+        float pixelsPorMetro = texLargura / larguraTotal;
+        int qtd = Mathf.RoundToInt(26f * fator);
+        for (int i = 0; i < qtd; i++)
+        {
+            float mundoX = (Hash(i, 101, semente + 3131) - 0.5f) * (larguraTotal - 16f);
+            float mundoZ = (Hash(103, i, semente + 4141) - 0.5f) * (comprimentoTotal - 16f);
+            Vector2 ponto = new Vector2(mundoX, mundoZ);
+            if (trechos.Count > 0 && DistanciaAteEstrada(ponto, trechos, out _, null) < meiaLargura + 3f) continue;
+            bool pertoCasinha = false;
+            foreach (Vector3 casinha in casinhas)
+                if (Vector2.Distance(ponto, new Vector2(casinha.x, casinha.z)) < 13f) { pertoCasinha = true; break; }
+            if (pertoCasinha) continue;
+
+            float px = (mundoX / larguraTotal + 0.5f) * (texLargura - 1);
+            float py = (mundoZ / comprimentoTotal + 0.5f) * (texAltura - 1);
+            float angulo = Hash(i, 107, semente + 5151) * 6.283f;
+            for (int passo = 0; passo < 28; passo++)
+            {
+                angulo += (Hash(i * 31 + passo, 109, semente + 6161) - 0.5f) * 0.8f;
+                px += Mathf.Cos(angulo) * pixelsPorMetro * 1.6f;
+                py += Mathf.Sin(angulo) * pixelsPorMetro * 1.6f;
+                Vector2 pontoPasso = new Vector2(
+                    (px / (texLargura - 1) - 0.5f) * larguraTotal,
+                    (py / (texAltura - 1) - 0.5f) * comprimentoTotal);
+                if (trechos.Count > 0 && DistanciaAteEstrada(pontoPasso, trechos, out _, null) < meiaLargura + 1.2f) break;
+                bool entrouCasinha = false;
+                foreach (Vector3 casinha in casinhas)
+                    if (Vector2.Distance(pontoPasso, new Vector2(casinha.x, casinha.z)) < 11f) { entrouCasinha = true; break; }
+                if (entrouCasinha) break;
+                CarimbarElipse(pixels, texLargura, texAltura, px, py,
+                               Mathf.Max(1.6f, pixelsPorMetro * 0.30f), Mathf.Max(1.6f, pixelsPorMetro * 0.30f),
+                               new Color(1f, 0.43f, 0.10f), 0.55f);
+                CarimbarElipse(pixels, texLargura, texAltura, px, py,
+                               Mathf.Max(0.9f, pixelsPorMetro * 0.13f), Mathf.Max(0.9f, pixelsPorMetro * 0.13f),
+                               new Color(1f, 0.75f, 0.28f), 0.90f);
             }
         }
     }
@@ -1373,8 +1482,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // mato ralo no meio.
                     float trilho = Mathf.Exp(-Mathf.Pow((u - 0.30f) / 0.065f, 2f)) +
                                    Mathf.Exp(-Mathf.Pow((u - 0.70f) / 0.065f, 2f));
-                    cor = Color.Lerp(cor, corTerraEscura, Mathf.Clamp01(trilho) * 0.60f);
-                    cor = Color.Lerp(cor, corTerra, Mathf.Clamp01(1f - trilho) * 0.30f);
+                    cor = Color.Lerp(cor, corTerraEscura * 0.82f, Mathf.Clamp01(trilho) * 0.78f);
+                    cor = Color.Lerp(cor, corTerra * 1.10f, Mathf.Clamp01(1f - trilho) * 0.38f);
+                    // Bordas da estrada de terra mais marcadas (leitura de longe).
+                    float bordaTerra = Mathf.Exp(-Mathf.Pow((Mathf.Min(u, 1f - u) - 0.045f) / 0.030f, 2f));
+                    cor = Color.Lerp(cor, corTerraEscura * 0.75f, bordaTerra * 0.55f);
                     float centroMato = Mathf.Exp(-Mathf.Pow((u - 0.5f) / 0.05f, 2f))
                                      * Mathf.SmoothStep(0.55f, 0.8f, meso);
                     cor = Color.Lerp(cor, corTufo * 0.8f, centroMato * 0.45f);
