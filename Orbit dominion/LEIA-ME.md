@@ -1,5 +1,66 @@
 # Orbit Dominion — LEIA-ME das melhorias
 
+## Organização das pastas (nova)
+
+Os modelos 3D ficam organizados assim dentro de
+`Assets/Resources/Modelos3D/`:
+
+```
+Modelos3D/
+  Naves/       NaveLider.fbx, Voo_0.fbx ... Voo_9.fbx, Chao_ET.fbx
+               (naves da loja, a sua e a do inimigo; Chao_0..9 ficam
+               aqui como reserva até virarem tropas)
+  Soldados/    Tropa_Soldado.fbx, Tropa_Tanque.fbx ... (os 10 tipos
+               comprados com energia na partida)
+  Bases/       Base_Central.fbx, Base_Casinha.fbx
+  Decoracoes/  Decoracao_Arvore.fbx, Decoracao_Cacto.fbx ... (10)
+  Skins/       vazia por enquanto, reservada para as skins futuras
+  Botoes/      imagens dos botões do menu (não mover)
+  Retratos/    retratos de líderes e tropas (não mover)
+  Poderes/     imagens dos poderes (não mover)
+  Texturas/    texturas soltas <Modelo>_Color.jpg (não mover;
+               se um dia mover para dentro da subpasta do modelo,
+               o jogo também acha em <Subpasta>/Texturas/)
+```
+
+**Nada quebra durante a mudança:** o código procura cada modelo
+primeiro na subpasta nova e, se não achar, no lugar antigo (raiz de
+`Modelos3D/`). Pode mover aos poucos, pelo Unity (arrastando dentro
+do Project, para o .meta ir junto) ou pelo GitHub Desktop.
+
+### O que mover (arquivo -> pasta)
+
+- Para `Naves/`: `NaveLider.fbx`, `Voo_0.fbx`, `Chao_0.fbx` (e os
+  próximos `Voo_1..9.fbx` e o `Chao_ET.fbx` já nascem lá).
+- Para `Soldados/`: os 10 `Tropa_*.fbx`.
+- Para `Bases/`: `Base_Central.fbx`, `Base_Casinha.fbx`.
+- Para `Decoracoes/`: os 10 `Decoracao_*.fbx`.
+- Criar `Skins/` vazia (o GitHub não guarda pasta vazia: ela aparece
+  quando a primeira skin entrar, ou coloque um `LEIA-ME.txt` dentro).
+- `Botoes/`, `Retratos/`, `Poderes/` e `Texturas/` ficam onde estão.
+
+### O que pode apagar do Assets (legado, com segurança)
+
+- `Assets/TutorialInfo/` — tutorial padrão do Unity, não é do jogo.
+- `Assets/_Recovery/` — cena de recuperação antiga (0.unity).
+- `Assets/Resources/Modelos3D/COLOQUE_A_NAVE_AQUI.txt.meta` — meta
+  órfão, o .txt nem existe mais.
+- `Assets/Modelos3D/Cratera.meta`, `Deserto.meta`, `Lua.meta`,
+  `Pantano.meta`, `Planicie.meta` — metas órfãos sem as pastas.
+- `Assets/Modelos3D/` (fora de Resources) só tem o `alien.fbx` de
+  teste da vitrine antiga e um material; se a vitrine não usa mais,
+  pode apagar a pasta inteira — confira no Unity antes (se algo ficar
+  rosa/quebrado, desfaça pelo GitHub Desktop).
+- `Assets/New Terrain.asset` e `New Terrain 1.asset` — terrenos
+  soltos antigos; os mapas são gerados por código. Apague só depois
+  de abrir o jogo e confirmar que nenhum mapa usa esses arquivos.
+
+Não apague: `BunkerBase3/` (reserva visual das bases), `Scenes/`,
+`Settings/`, `Materiais_Mapas/`, os prefabs `Tropa_Modelo`/
+`Tiro_Modelo`, `Painel_Menu_Principal.prefab` (ainda citado na cena)
+e nenhum `.cs` — mesmo o `NewEmptyCSharpScript.cs`, que na verdade
+contém a classe `AjusteAlturaRelevo`.
+
 ## Como jogar (resumo)
 
 Domine tudo: vá dominando as casinhas (postos) destruindo cada uma até a

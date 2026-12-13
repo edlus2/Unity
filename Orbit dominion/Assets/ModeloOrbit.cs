@@ -139,12 +139,44 @@ public static class ModeloOrbit
     private static readonly Dictionary<string, GameObject> cacheModelos =
         new Dictionary<string, GameObject>();
 
+    // ------------------------------------------------- organização nova
+    // Os FBX ficam organizados em subpastas dentro de Modelos3D/:
+    //   Naves/      NaveLider, Voo_0..9, Chao_ET (e Chao_0..9 reserva)
+    //   Soldados/   Tropa_* (comprados com energia na partida)
+    //   Bases/      Base_Central, Base_Casinha
+    //   Decoracoes/ Decoracao_*
+    //   Skins/      reservada para as skins futuras
+    // O carregador procura PRIMEIRO na subpasta nova e, se não achar,
+    // no lugar antigo (raiz de Modelos3D/). Assim nada quebra enquanto
+    // os arquivos são movidos, e depois de mover tudo continua igual.
+    public static string SubpastaDoModelo(string nomeModelo)
+    {
+        if (string.IsNullOrEmpty(nomeModelo)) return null;
+        if (nomeModelo.StartsWith("Voo_") ||
+            nomeModelo.StartsWith("Chao_") ||
+            nomeModelo == "NaveLider") return "Naves";
+        if (nomeModelo.StartsWith("Tropa_")) return "Soldados";
+        if (nomeModelo.StartsWith("Base_")) return "Bases";
+        if (nomeModelo.StartsWith("Decoracao_")) return "Decoracoes";
+        if (nomeModelo.StartsWith("Skin_")) return "Skins";
+        return null;
+    }
+
     public static GameObject CarregarModelo(string caminhoResources)
     {
         if (string.IsNullOrEmpty(caminhoResources)) return null;
         if (cacheModelos.TryGetValue(caminhoResources, out GameObject emCache))
             return emCache;
-        GameObject prefab = Resources.Load<GameObject>(caminhoResources);
+        GameObject prefab = null;
+        int barra = caminhoResources.LastIndexOf('/');
+        string nome = barra >= 0
+            ? caminhoResources.Substring(barra + 1) : caminhoResources;
+        string subpasta = SubpastaDoModelo(nome);
+        if (subpasta != null)
+            prefab = Resources.Load<GameObject>(
+                "Modelos3D/" + subpasta + "/" + nome);
+        if (prefab == null)
+            prefab = Resources.Load<GameObject>(caminhoResources);
         cacheModelos[caminhoResources] = prefab;
         return prefab;
     }
@@ -362,6 +394,14 @@ public static class ModeloOrbit
             if (!cacheTexturas.TryGetValue(opcoes.caminhoTexturaCor, out textura))
             {
                 textura = Resources.Load<Texture2D>(opcoes.caminhoTexturaCor);
+                if (textura == null && !string.IsNullOrEmpty(opcoes.nomeModelo))
+                {
+                    string subpasta = SubpastaDoModelo(opcoes.nomeModelo);
+                    if (subpasta != null)
+                        textura = Resources.Load<Texture2D>(
+                            "Modelos3D/" + subpasta + "/Texturas/" +
+                            opcoes.nomeModelo + "_Color");
+                }
                 cacheTexturas[opcoes.caminhoTexturaCor] = textura;
             }
         }
