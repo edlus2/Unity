@@ -98,7 +98,10 @@ public static class SonsOrbit
     private static readonly float[] ultimoTiroTropa =
         { -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f, -10f };
     private static AudioClip clipMusica;
+    private static AudioClip clipMusicaBatalha;
     private static AudioClip clipMusicaIntensa;
+    // Tema tocando agora na fonte principal: false = menu, true = batalha.
+    private static bool temaBatalhaAtual = false;
     // 0 = música normal, 1 = camada de ataque totalmente dentro.
     private static float intensidadeAtaque = 0f;
     private static System.Random rng = new System.Random(12345);
@@ -157,6 +160,7 @@ public static class SonsOrbit
     {
         GarantirObjeto();
         if (clipMusica == null) clipMusica = GerarMusica();
+        if (clipMusicaBatalha == null) clipMusicaBatalha = GerarMusicaBatalha();
         if (clipMusicaIntensa == null) clipMusicaIntensa = GerarMusicaIntensa();
         // Pré-gera os clipes de batalha fora do combate (menu/início da
         // partida): o primeiro tiro/explosão/alerta não paga a síntese.
@@ -168,10 +172,31 @@ public static class SonsOrbit
         intensidadeAtaque = 0f;
         if (fonteMusicaIntensa.isPlaying) fonteMusicaIntensa.Stop();
 
-        if (fonteMusica.clip != clipMusica)
-            fonteMusica.clip = clipMusica;
+        // Tema conforme o momento: batalha durante a partida, menu fora
+        // dela. IniciarMusica é chamada tanto no menu quanto no início da
+        // partida, então ela mesma decide; o driver (abaixo) cobre as
+        // trocas que não passam por aqui (voltar ao lobby, fim de partida).
+        bool batalha = GameManager.Instance != null
+            && GameManager.Instance.JogoEstaAtivo();
+        TrocarTemaMusica(batalha, true);
         AplicarVolumesMusica();
         if (!fonteMusica.isPlaying)
+            fonteMusica.Play();
+    }
+
+    // Troca o tema da fonte principal (menu <-> batalha). Os dois loops
+    // têm o mesmo tamanho (16 s), então a camada de tensão continua
+    // sincronizada por amostra sobre o tema de batalha.
+    private static void TrocarTemaMusica(bool batalha, bool reiniciar)
+    {
+        AudioClip alvo = batalha ? clipMusicaBatalha : clipMusica;
+        if (alvo == null) return;
+        if (fonteMusica.clip == alvo && temaBatalhaAtual == batalha)
+            return;
+        temaBatalhaAtual = batalha;
+        bool estavaTocando = fonteMusica.isPlaying;
+        fonteMusica.clip = alvo;
+        if (reiniciar || estavaTocando)
             fonteMusica.Play();
     }
 
@@ -197,6 +222,18 @@ public static class SonsOrbit
     public static void AtualizarIntensidadeMusica()
     {
         if (fonteMusica == null || fonteMusicaIntensa == null) return;
+
+        // Tema de batalha só durante a partida; ao voltar ao lobby ou na
+        // tela de fim (jogoEmAndamento desligado), volta o tema do menu.
+        bool emBatalha = GameManager.Instance != null
+            && GameManager.Instance.JogoEstaAtivo();
+        if (emBatalha != temaBatalhaAtual)
+        {
+            if (clipMusica == null) clipMusica = GerarMusica();
+            if (clipMusicaBatalha == null)
+                clipMusicaBatalha = GerarMusicaBatalha();
+            TrocarTemaMusica(emBatalha, false);
+        }
 
         bool sobAtaque = false;
         if (GameManager.Instance != null && GameManager.Instance.JogoEstaAtivo())
@@ -799,8 +836,121 @@ public static class SonsOrbit
         return clip;
     }
 
+    // Progressão do tema de batalha (Dm-Bb-F-A): mais tensa que a do
+    // menu (Am-F-C-G) e com o acorde de A maior puxando de volta ao Dm,
+    // que é o que dá a sensação de urgência sem parar.
+    private static readonly float[][] AcordesBatalha =
+    {
+        new[] { 73.42f, 146.83f, 174.61f, 220.00f },
+        new[] { 58.27f, 116.54f, 146.83f, 174.61f },
+        new[] { 87.31f, 174.61f, 220.00f, 261.63f },
+        new[] { 55.00f, 110.00f, 138.59f, 164.81f }
+    };
+
+    // Tema de batalha: diferente do menu de propósito — baixo ostinato
+    // em colcheias, bateria marcada o tempo todo, arpejo menor e um
+    // motivo curto e repetido (riff) em vez da melodia espaçada do menu.
+    // Mesmo loop de 16 s e mesma grade (compasso de 4 s, batida de 0,5 s)
+    // para a camada de tensão encaixar sincronizada por cima.
+    private static AudioClip GerarMusicaBatalha()
+    {
+        float duracao = 16f;
+        int amostras = (int)(TaxaAmostragem * duracao);
+        float[] dados = new float[amostras];
+
+        // Riff por compasso (notas de 0,25 s; 0 = silêncio): gesto curto
+        // que se repete e sobe no último compasso, antes de voltar.
+        float[][] riff =
+        {
+            new[] { 293.66f, 0f, 293.66f, 349.23f, 0f, 293.66f, 440f, 0f,
+                    293.66f, 0f, 293.66f, 349.23f, 523.25f, 0f, 440f, 0f },
+            new[] { 233.08f, 0f, 233.08f, 293.66f, 0f, 233.08f, 349.23f, 0f,
+                    233.08f, 0f, 233.08f, 293.66f, 466.16f, 0f, 349.23f, 0f },
+            new[] { 349.23f, 0f, 349.23f, 440f, 0f, 349.23f, 523.25f, 0f,
+                    349.23f, 0f, 440f, 0f, 698.46f, 0f, 523.25f, 0f },
+            new[] { 220f, 0f, 220f, 277.18f, 0f, 220f, 329.63f, 0f,
+                    220f, 277.18f, 329.63f, 440f, 554.37f, 0f, 659.25f, 0f }
+        };
+        // Baixo por colcheia: fundamental martelada com oitava/quinta.
+        float[] padraoBaixo = { 1f, 1f, 1f, 2f, 1f, 1f, 1.5f, 2f,
+                                1f, 1f, 1f, 2f, 1f, 1.5f, 2f, 2f };
+
+        for (int i = 0; i < amostras; i++)
+        {
+            float tempo = i / (float)TaxaAmostragem;
+            int compasso = Mathf.Min(3, (int)(tempo / 4f));
+            float[] acorde = AcordesBatalha[compasso];
+            float valor = 0f;
+
+            int passoColcheia = (int)(tempo / 0.25f);
+            float tColcheia = tempo - passoColcheia * 0.25f;
+
+            // Baixo ostinato seco (o motor do tema).
+            float freqBaixo = acorde[0] * 2f
+                * padraoBaixo[passoColcheia % padraoBaixo.Length];
+            float envelopeBaixo = Mathf.Exp(-tColcheia * 10f);
+            valor += (Mathf.Sin(2f * Mathf.PI * freqBaixo * tempo) * 0.85f
+                + Mathf.Sin(4f * Mathf.PI * freqBaixo * tempo) * 0.15f)
+                * 0.22f * envelopeBaixo;
+            // Fundamental grave sustentada por baixo.
+            valor += Mathf.Sin(2f * Mathf.PI * acorde[0] * tempo) * 0.10f;
+
+            // Acorde tenso bem ao fundo (sem o brilho do menu).
+            float tempoCompasso = tempo - compasso * 4f;
+            float envelopeAcorde = Mathf.Sin(
+                Mathf.PI * Mathf.Clamp01(tempoCompasso / 4f));
+            for (int n = 1; n < acorde.Length; n++)
+                valor += Mathf.Sin(2f * Mathf.PI * acorde[n] * tempo)
+                    * 0.030f * envelopeAcorde;
+
+            // Riff principal, com timbre mais áspero que a melodia do menu.
+            float freqRiff = riff[compasso][passoColcheia % 16];
+            if (freqRiff > 0f)
+            {
+                float envelopeRiff = Mathf.Exp(-tColcheia * 7f);
+                valor += (Mathf.Sin(2f * Mathf.PI * freqRiff * tempo) * 0.72f
+                    + Mathf.Sin(4f * Mathf.PI * freqRiff * tempo) * 0.28f)
+                    * 0.11f * envelopeRiff;
+            }
+
+            // Bateria marcada: bumbo em toda batida, caixa nos
+            // contratempos e chimbal nas colcheias.
+            float tempoBatida = tempo % 0.5f;
+            if (tempoBatida < 0.12f)
+            {
+                valor += Mathf.Sin(2f * Mathf.PI
+                        * Mathf.Lerp(140f, 52f, tempoBatida / 0.12f)
+                        * tempoBatida)
+                    * 0.26f * (1f - tempoBatida / 0.12f);
+            }
+            int passoBatida = (int)(tempo / 0.5f);
+            if (passoBatida % 4 == 2 && tempoBatida < 0.11f)
+            {
+                float ruidoCaixa = (float)(rng.NextDouble() * 2.0 - 1.0);
+                valor += ruidoCaixa * 0.11f * (1f - tempoBatida / 0.11f);
+                valor += Mathf.Sin(2f * Mathf.PI * 195f * tempoBatida)
+                    * 0.05f * (1f - tempoBatida / 0.11f);
+            }
+            if (tColcheia < 0.04f)
+            {
+                float forcaChimbal = passoColcheia % 2 == 0 ? 0.030f : 0.050f;
+                valor += (float)(rng.NextDouble() * 2.0 - 1.0)
+                    * forcaChimbal * (1f - tColcheia / 0.04f);
+            }
+
+            float fade = Mathf.Clamp01(
+                Mathf.Min(tempo, duracao - tempo) / 0.25f);
+            dados[i] = Suavizar(valor) * 0.92f * fade;
+        }
+
+        AudioClip clip = AudioClip.Create("musica_orbit_batalha", amostras,
+            1, TaxaAmostragem, false);
+        clip.SetData(dados, 0);
+        return clip;
+    }
+
     // Camada de tensão (base do jogador sob ataque): mesmo loop de 16 s,
-    // mesma progressão e mesma grade de batidas da música principal, só
+    // mesma progressão e mesma grade de batidas do tema de batalha, só
     // com o que falta para dar urgência — baixo ostinato em colcheias,
     // bateria marcada (bumbo/caixa/chimbal) e arpejo rápido do acorde.
     // Entra e sai pelo volume (fade no driver), sincronizada por amostra.
@@ -819,7 +969,7 @@ public static class SonsOrbit
         {
             float tempo = i / (float)TaxaAmostragem;
             int compasso = Mathf.Min(3, (int)(tempo / 4f));
-            float[] acorde = AcordesMusica[compasso];
+            float[] acorde = AcordesBatalha[compasso];
             float valor = 0f;
 
             // Baixo ostinato: nota curta e seca a cada colcheia.

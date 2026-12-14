@@ -351,6 +351,16 @@ de áudio: tiro, tiro pesado, explosão, alerta, captura, contagem,
 renascer, poder, dano, compra, vitória, derrota, cliques e música de
 fundo em loop. Volumes na tela de Opções.
 
+- **Clique em todos os botões** (14/12/2026): todo botão do jogo toca o
+  mesmo som de clique das configurações ao ser apertado (mouse ou
+  controle) — lobby, modos, Bolsa, Loja, Progresso, Conquistas, Opções,
+  Como Jogar, pausa, fim de partida e botões da batalha.
+- **Dois temas de música** (14/12/2026): o menu tem o tema calmo de
+  sempre e a batalha ganhou um tema próprio, mais tenso e ritmado
+  (baixo ostinato, bateria marcada e riff). Ao voltar ao lobby ou na
+  tela de fim, volta o tema do menu. A camada de tensão de base sob
+  ataque continua entrando por cima do tema de batalha.
+
 ## Lote visual de 13/12/2026 (só visual, sem modo/opção novo)
 
 - **Mapas**: céu com gradiente e sol por bioma (Lua escura, Cratera

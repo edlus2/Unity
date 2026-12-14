@@ -708,7 +708,10 @@ public class HUDXbox : MonoBehaviour
                     return;
                 Vector2 dirFim = LerDirecaoMenu();
                 if (dirFim.x != 0f || dirFim.y != 0f)
+                {
                     focoFim = 1 - focoFim;
+                    SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.30f);
+                }
 
                 if (ConfirmarPressionado())
                 {
@@ -740,10 +743,14 @@ public class HUDXbox : MonoBehaviour
         {
             Vector2 dir = LerDirecaoMenu();
             if (dir.x != 0f || dir.y != 0f)
+            {
                 focoPausa = 1 - focoPausa;
+                SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.30f);
+            }
 
             if (ConfirmarPressionado())
             {
+                SonsOrbit.Tocar(SonsOrbit.Som.Confirmar, 0.45f);
                 if (focoPausa == 0)
                     AlternarPausa();
                 else
@@ -2193,6 +2200,33 @@ public class HUDXbox : MonoBehaviour
     // Botão do lobby: TODOS do mesmo jeito, inclusive o JOGAR.
     // Vale o botão antigo do kit de sempre, sem nenhum fundo
     // pintado por cima/misturado: PNG sem texto de
+    // Todo botão do jogo passa por aqui: ao clicar (mouse/toque), toca o
+    // mesmo som de clique das configurações (Som.Clique). Antes só as
+    // configurações e a navegação por controle faziam som; o clique do
+    // mouse nos botões era mudo. O volume/mudo das opções já é respeitado
+    // dentro de SonsOrbit.Tocar, e a trava de repetição dele evita som
+    // dobrado quando o clique também dispara outro som (ex.: opções).
+    private bool BotaoComSom(Rect area, GUIContent conteudo, GUIStyle estilo)
+    {
+        bool clicou = GUI.Button(area, conteudo, estilo);
+        if (clicou) SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.6f);
+        return clicou;
+    }
+
+    private bool BotaoComSom(Rect area, string texto, GUIStyle estilo)
+    {
+        bool clicou = GUI.Button(area, texto, estilo);
+        if (clicou) SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.6f);
+        return clicou;
+    }
+
+    private bool BotaoComSom(Rect area, string texto)
+    {
+        bool clicou = GUI.Button(area, texto);
+        if (clicou) SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.6f);
+        return clicou;
+    }
+
     // Modelos3D/Botoes/<nomeArquivo> (Botao_Play, Botao_Bag,
     // Botao_Shop etc.) com o texto do código por cima > arte antiga
     // do Inspector (já vem com texto, nada é escrito por cima) >
@@ -2207,7 +2241,7 @@ public class HUDXbox : MonoBehaviour
             indiceBotaoLobby = indiceBotao;
 
         bool selecionado = (indiceBotaoLobby == indiceBotao);
-        bool clicou = GUI.Button(area, GUIContent.none, GUIStyle.none);
+        bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
 
         Texture2D texturaResources =
             ObterImagemResources("Modelos3D/Botoes/" + nomeArquivo);
@@ -2295,7 +2329,7 @@ public class HUDXbox : MonoBehaviour
         if (hover && MouseMexeu() && indiceFocoModo >= 0)
             focoEscolherModo = indiceFocoModo;
 
-        bool clicou = GUI.Button(area, GUIContent.none, GUIStyle.none);
+        bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
 
         Color corAnt = GUI.color;
         if (textura != null)
@@ -2358,7 +2392,7 @@ public class HUDXbox : MonoBehaviour
             : area;
 
         // Captura clique sem desenhar visual de botão padrão que borra o texto
-        bool clicouCard = GUI.Button(r, GUIContent.none, GUIStyle.none);
+        bool clicouCard = BotaoComSom(r, GUIContent.none, GUIStyle.none);
 
         Color corAnt = GUI.color;
         bool destaque = selecionado || hover;
@@ -2796,7 +2830,7 @@ public class HUDXbox : MonoBehaviour
         if (hover && MouseMexeu()) focoBatalhaLivre = indiceFoco;
 
         bool focado = (focoBatalhaLivre == indiceFoco);
-        bool clicou = GUI.Button(area, GUIContent.none, GUIStyle.none);
+        bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
 
         Color corAnt = GUI.color;
         GUI.color = (hover || focado)
@@ -2826,7 +2860,7 @@ public class HUDXbox : MonoBehaviour
     private bool DesenharBotaoIniciarDestaque(Rect area, string texto, bool focado)
     {
         bool hover = area.Contains(Event.current.mousePosition);
-        bool clicou = GUI.Button(area, GUIContent.none, GUIStyle.none);
+        bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
 
         Color corAnt = GUI.color;
         if (texBotaoIniciarBatalha != null)
@@ -3552,7 +3586,7 @@ public class HUDXbox : MonoBehaviour
                 "Ação • Estratégia em Tempo Real • Conquista de Bases", estiloCardNormal);
 
             Rect btnIniciar = new Rect((w - 320f) / 2f, moldura.y + 225f, 320f, 68f);
-            if (GUI.Button(btnIniciar, "►  INICIAR JOGO  ◄", estiloBotaoGrande))
+            if (BotaoComSom(btnIniciar, "►  INICIAR JOGO  ◄", estiloBotaoGrande))
             {
                 perfil.CarregarPerfil();
                 telaAtual = TelaMenu.Lobby;
@@ -3708,7 +3742,7 @@ public class HUDXbox : MonoBehaviour
                 bool selM = (mapaLivreSelecionado == m);
                 bool focadoM = (focoBatalhaLivre == m);
 
-                if (GUI.Button(rMapa, GUIContent.none, GUIStyle.none))
+                if (BotaoComSom(rMapa, GUIContent.none, GUIStyle.none))
                 {
                     mapaLivreSelecionado = m;
                     focoBatalhaLivre = m;
@@ -3751,7 +3785,7 @@ public class HUDXbox : MonoBehaviour
                 bool selD = (difSelecionada == d);
                 bool focadoD = (focoBatalhaLivre == 5 + d);
 
-                if (GUI.Button(rDif, GUIContent.none, GUIStyle.none))
+                if (BotaoComSom(rDif, GUIContent.none, GUIStyle.none))
                 {
                     difSelecionada = d;
                     focoBatalhaLivre = 5 + d;
@@ -3857,7 +3891,7 @@ public class HUDXbox : MonoBehaviour
                     rectSlotTooltip = rSlot;
                 }
 
-                if (GUI.Button(rSlot, GUIContent.none, GUIStyle.none))
+                if (BotaoComSom(rSlot, GUIContent.none, GUIStyle.none))
                 {
                     focoBatalhaLivre = 10 + s;
                     slotAbertoParaTroca = abertoS ? -1 : s;
@@ -3960,7 +3994,7 @@ public class HUDXbox : MonoBehaviour
                     bool focadoCard = (focoGavetaTropa == i);
 
                     if (!jaEquipada &&
-                        GUI.Button(rCardTropa, GUIContent.none, GUIStyle.none))
+                        BotaoComSom(rCardTropa, GUIContent.none, GUIStyle.none))
                     {
                         perfil.EquiparTropaNoSlot(slotAbertoParaTroca, tr.id);
                         slotAbertoParaTroca = -1;
@@ -4017,7 +4051,7 @@ public class HUDXbox : MonoBehaviour
                 bool hoverN = rNivel.Contains(Event.current.mousePosition);
 
                 GUI.enabled = nivelLiberado;
-                if (GUI.Button(rNivel, GUIContent.none, GUIStyle.none) && nivelLiberado)
+                if (BotaoComSom(rNivel, GUIContent.none, GUIStyle.none) && nivelLiberado)
                 {
                     difSelecionada = n;
                     faseSelecionada = perfil.faseCampanhaDesbloqueada[difSelecionada];
@@ -4096,7 +4130,7 @@ public class HUDXbox : MonoBehaviour
                     faseSelecionada = f;
 
                 GUI.enabled = liberada;
-                if (GUI.Button(rFase, GUIContent.none, GUIStyle.none) && liberada)
+                if (BotaoComSom(rFase, GUIContent.none, GUIStyle.none) && liberada)
                     faseSelecionada = f;
                 GUI.enabled = true;
 
@@ -4238,7 +4272,7 @@ public class HUDXbox : MonoBehaviour
 
                 bool selM = (mapaSobSelecionado == m);
 
-                if (GUI.Button(rMapaSob, GUIContent.none, GUIStyle.none))
+                if (BotaoComSom(rMapaSob, GUIContent.none, GUIStyle.none))
                     mapaSobSelecionado = m;
 
                 Color cTema = coresCerco[m];
@@ -4599,7 +4633,7 @@ public class HUDXbox : MonoBehaviour
             if (hover && MouseMexeu()) focoOpcoes = i;
             bool focado = (focoOpcoes == i);
 
-            if (GUI.Button(linha, GUIContent.none, GUIStyle.none))
+            if (BotaoComSom(linha, GUIContent.none, GUIStyle.none))
             {
                 focoOpcoes = i;
                 AjustarOpcao(i, 1);
@@ -4701,7 +4735,7 @@ public class HUDXbox : MonoBehaviour
             Rect btnCat = new Rect(colEsq.x + 14f, colEsq.y + 44f + c * 52f, colEsq.width - 28f, 44f);
             bool hoverCat = btnCat.Contains(Event.current.mousePosition);
 
-            if (GUI.Button(btnCat, GUIContent.none, GUIStyle.none))
+            if (BotaoComSom(btnCat, GUIContent.none, GUIStyle.none))
             {
                 abaBolsa = c;
                 focoGradeIndex = 0;
@@ -4808,7 +4842,7 @@ public class HUDXbox : MonoBehaviour
                 rectHoverBolsaTela = rMini;
             }
 
-            if (GUI.Button(rMini, GUIContent.none, GUIStyle.none))
+            if (BotaoComSom(rMini, GUIContent.none, GUIStyle.none))
             {
                 slotBolsaSelecionado = s;
                 abaBolsa = 1;
@@ -5001,7 +5035,7 @@ public class HUDXbox : MonoBehaviour
             bool desabilitarClique = ativoOuOcupado;
             GUI.enabled = !desabilitarClique;
 
-            bool clicouItem = GUI.Button(rectImagem, GUIContent.none, GUIStyle.none);
+            bool clicouItem = BotaoComSom(rectImagem, GUIContent.none, GUIStyle.none);
 
             GUI.color = ativoOuOcupado
                 ? new Color(0.06f, 0.14f, 0.12f, 0.94f)
@@ -5046,7 +5080,7 @@ public class HUDXbox : MonoBehaviour
                 : new Color(0.20f, 0.85f, 1f, 0.80f);
             DesenharBordaRetangulo(rectImagem, corBorda, 2f);
 
-            bool clicouBadge = GUI.Button(rectStatus, GUIContent.none, GUIStyle.none);
+            bool clicouBadge = BotaoComSom(rectStatus, GUIContent.none, GUIStyle.none);
             GUI.color = ativoOuOcupado
                 ? ((abaBolsa == 1) ? new Color(0.14f, 0.16f, 0.20f, 0.92f) : new Color(0.10f, 0.34f, 0.20f, 0.95f))
                 : new Color(0.12f, 0.34f, 0.50f, 0.95f);
@@ -5120,7 +5154,7 @@ public class HUDXbox : MonoBehaviour
                     rectHoverBolsaTela = rSlot;
                 }
 
-                if (GUI.Button(rSlot, GUIContent.none, GUIStyle.none))
+                if (BotaoComSom(rSlot, GUIContent.none, GUIStyle.none))
                     slotBolsaSelecionado = s;
 
                 GUI.color = sel
@@ -5212,7 +5246,7 @@ public class HUDXbox : MonoBehaviour
             bool hoverCat = btnCat.Contains(Event.current.mousePosition);
 
             GUI.enabled = !confirmandoCompra;
-            if (GUI.Button(btnCat, GUIContent.none, GUIStyle.none) && !confirmandoCompra)
+            if (BotaoComSom(btnCat, GUIContent.none, GUIStyle.none) && !confirmandoCompra)
             {
                 abaLoja = c;
                 focoGradeIndex = 0;
@@ -5477,7 +5511,7 @@ public class HUDXbox : MonoBehaviour
 
             GUI.enabled = !jaComprado && !confirmandoCompra;
 
-            bool clicouItem = GUI.Button(rectImagem, GUIContent.none, GUIStyle.none);
+            bool clicouItem = BotaoComSom(rectImagem, GUIContent.none, GUIStyle.none);
 
             GUI.color = jaComprado
                 ? new Color(0.06f, 0.08f, 0.11f, 0.92f)
@@ -5520,7 +5554,7 @@ public class HUDXbox : MonoBehaviour
             DesenharBordaRetangulo(rectImagem, corBordaCard, 2f);
 
             // Plaquinha de Preço / Comprado
-            bool clicouValor = GUI.Button(rectValor, GUIContent.none, GUIStyle.none);
+            bool clicouValor = BotaoComSom(rectValor, GUIContent.none, GUIStyle.none);
             bool podePagar = perfil.moedas >= precos[i];
 
             GUI.color = jaComprado
@@ -5728,7 +5762,7 @@ public class HUDXbox : MonoBehaviour
             }
         }
 
-        if (GUI.Button(new Rect(w - 250f, 15f, 230f, 32f), "PAUSA [ESC / Start]"))
+        if (BotaoComSom(new Rect(w - 250f, 15f, 230f, 32f), "PAUSA [ESC / Start]"))
             AlternarPausa();
 
         DesenharMinimapa(w - 250f, 52f, 230f, 155f, lider);
@@ -5745,7 +5779,7 @@ public class HUDXbox : MonoBehaviour
             bool selecionada = tropaAtual.StartsWith((i + 1).ToString());
             Rect areaCard = new Rect(inicioX + i * (largCard + 8f), posY, largCard, altCard);
 
-            if (GUI.Button(areaCard, GUIContent.none, GUIStyle.none))
+            if (BotaoComSom(areaCard, GUIContent.none, GUIStyle.none))
             {
                 if (baseJog != null)
                     baseJog.EncomendarConstrucaoTropa(tSlot);
