@@ -533,6 +533,14 @@ coloque na mesma pasta `Poder_<id>_1.png` e `Poder_<id>_2.png`
 a do personagem equipado e, se não tiver, usa a geral. Imagem
 quadrada, sem texto dentro (o código escreve nome e recarga).
 
+## Criar soldados no controle (14/12/2026)
+
+No Xbox faltava botão para gerar soldado (só tinha teclado/clique).
+Agora, na batalha: **D-pad ←/→ troca o card selecionado** e
+**D-pad ↑ cria o soldado selecionado** (mesma fila/energia de sempre,
+com som de compra — ou som de "não deu" se faltar energia/fila cheia).
+Teclado continua igual: teclas 4–8 criam direto, TAB/Z e clique também.
+
 ## Layout das telas (14/12/2026)
 Bolsa, Loja, Progresso, Conquistas, Opções, Como Jogar e as telas dos
 modos usam o mesmo fundo claro do hangar do lobby (Fundo_Lobby) e

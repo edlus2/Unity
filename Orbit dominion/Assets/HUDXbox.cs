@@ -4687,9 +4687,9 @@ public class HUDXbox : MonoBehaviour
             "VOAR E POUSAR [ESPAÇO / A]: voando você atira em naves e carrega até 5 soldados " +
             "[F / RB]; pousado você atira no chão e nas casinhas. Tiro de voo não acerta o chão, " +
             "e tiro do chão não acerta nave voando.\n\n" +
-            "SOLDADOS: compre nos cards de baixo (teclas 4–8 ou clique), embarque na sua base " +
-            "central e solte no campo. Ordens: [1] Avançar, [2] Seguir, [3] Defender; [Q / LB] " +
-            "seleciona os soldados perto de você.\n\n" +
+            "SOLDADOS: [D-pad ←→] troca o card e [D-pad ↑] cria o soldado (teclado: 4–8/clique). " +
+            "Embarque na base central e solte no campo. Ordens: [1] Avançar, [2] Seguir, " +
+            "[3] Defender; [Q / LB] seleciona os de perto.\n\n" +
             "PODERES: [R / B] tiro triplo e [T / Y] poder especial do personagem. Evolua uma " +
             "casinha sua com [E] perto dela. Cure-se voando sobre sua base central.\n\n" +
             "Se você morrer, renasce na sua base após a contagem de 5 segundos — o comandante " +
@@ -5846,11 +5846,19 @@ public class HUDXbox : MonoBehaviour
             GUI.Label(new Rect(textoX, areaCard.y + 45f, textoW, 17f),
                 tempoCardBatalha, stTempoBatalha);
 
+            // Rodapé do card: no selecionado, o botão do controle que
+            // cria o soldado; nos outros, a tecla que cria direto.
             GUIStyle stTeclaBatalha = EstiloTextoBatalha(10,
-                new Color(0.65f, 0.88f, 1f), false);
+                selecionada ? Color.yellow : new Color(0.65f, 0.88f, 1f),
+                selecionada);
+            string rodapeCardBatalha = selecionada
+                ? "[D-Pad ↑] Criar"
+                : "[Tecla " + (i + 4) + "]";
+            EncolherFonteParaCaber(stTeclaBatalha, rodapeCardBatalha,
+                areaCard.width - 8f, 8);
             GUI.Label(new Rect(areaCard.x + 4f, areaCard.y + 62f,
                 areaCard.width - 8f, 17f),
-                "[Tecla " + (i + 4) + "]", stTeclaBatalha);
+                rodapeCardBatalha, stTeclaBatalha);
 
             if (selecionada)
             {
@@ -5867,7 +5875,7 @@ public class HUDXbox : MonoBehaviour
             }
         }
 
-        GUI.Label(new Rect(20f, posY - 24f, 760f, 22f), "Clique nos Cards (até 5 na fila) ou [Z] para construir | [F / RB] Embarcar na Base (até 5) e Soltar no Chão");
+        GUI.Label(new Rect(20f, posY - 24f, 760f, 22f), "[D-Pad ←→] Trocar card · [D-Pad ↑] Criar soldado (até 5 na fila) | [F / RB] Embarcar na Base e Soltar");
 
         string cd1 = lider.ObterCooldownPoder1();
         string cd2 = lider.ObterCooldownPoder2();
@@ -5910,7 +5918,7 @@ public class HUDXbox : MonoBehaviour
                 "• Poder 2 (Especial do Líder):  Botão [Y]  /  Tecla [T]\n" +
                 "• Selecionar Tropas no Voo:  Botão [LB]  /  Tecla [Q]   |   Ordens: [1] [2] [3]\n" +
                 "• Embarcar/Soltar Soldados (até 5): [RB] / [F] (No modo Onda ficam parados onde soltar)\n" +
-                "• Fila de Construção (5 Vagas): Clique nos Cards ou [TAB] + [Z]   |   Evoluir Base: [E]";
+                "• Criar Soldados (fila de 5): [D-Pad ←→] trocar card · [D-Pad ↑] criar · [TAB]+[Z]/clique";
 
             GUIStyle stGuiaPausa = new GUIStyle(estiloHeaderTexto);
             stGuiaPausa.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);

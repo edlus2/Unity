@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class LiderController : MonoBehaviour
 {
@@ -625,6 +626,31 @@ public class LiderController : MonoBehaviour
         else if (Input.mouseScrollDelta.y > 0.1f)
             indiceTropaSelecionada = (indiceTropaSelecionada + 4) % 5;
 
+        // Controle (Xbox): D-pad ←/→ troca o card selecionado e
+        // D-pad ↑ cria o soldado selecionado. Era o buraco no Xbox:
+        // criar tropa só tinha teclado (4–8/Z) e clique no card.
+        // Input System (mesmo do zoom LT/RT da câmera, funciona no
+        // UWP): wasPressedThisFrame dispara uma vez por toque, sem
+        // repetir enquanto segurar. No legado o D-pad é eixo sem
+        // nome definido no projeto, por isso não vai por GetAxis.
+        Gamepad controle = Gamepad.current;
+        if (controle != null)
+        {
+            if (controle.dpad.right.wasPressedThisFrame)
+            {
+                indiceTropaSelecionada = (indiceTropaSelecionada + 1) % 5;
+                SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.30f);
+            }
+            else if (controle.dpad.left.wasPressedThisFrame)
+            {
+                indiceTropaSelecionada = (indiceTropaSelecionada + 4) % 5;
+                SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.30f);
+            }
+
+            if (controle.dpad.up.wasPressedThisFrame)
+                ComprarTropaAtual();
+        }
+
         if (Input.GetKeyDown(KeyCode.Alpha4)) { indiceTropaSelecionada = 0; ComprarTropaAtual(); }
         if (Input.GetKeyDown(KeyCode.Alpha5)) { indiceTropaSelecionada = 1; ComprarTropaAtual(); }
         if (Input.GetKeyDown(KeyCode.Alpha6)) { indiceTropaSelecionada = 2; ComprarTropaAtual(); }
@@ -656,8 +682,14 @@ public class LiderController : MonoBehaviour
         if (tropaEscolhida == null) return;
 
         BaseController baseCentralJog = ObterBaseCentralJogador();
-        if (baseCentralJog != null)
-            baseCentralJog.EncomendarConstrucaoTropa(tropaEscolhida);
+        if (baseCentralJog == null) return;
+
+        // Mesmo caminho de sempre (energia/fila/tempo validados na
+        // base), agora com retorno sonoro: na TV, sem clique, não dá
+        // para saber se a encomenda entrou ou se faltou energia/fila.
+        bool encomendou = baseCentralJog.EncomendarConstrucaoTropa(tropaEscolhida);
+        SonsOrbit.Tocar(encomendou ? SonsOrbit.Som.Compra : SonsOrbit.Som.Voltar,
+            encomendou ? 0.6f : 0.4f);
     }
 
     private BaseController ObterBaseCentralJogador()
