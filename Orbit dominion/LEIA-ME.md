@@ -522,3 +522,10 @@ coloque na mesma pasta `Poder_<id>_1.png` e `Poder_<id>_2.png`
 8 Titã Mecânico X-9, 9 Imperador Galáctico). O jogo procura primeiro
 a do personagem equipado e, se não tiver, usa a geral. Imagem
 quadrada, sem texto dentro (o código escreve nome e recarga).
+
+## Layout das telas (14/12/2026)
+Bolsa, Loja, Progresso, Conquistas, Opções, Como Jogar e as telas dos
+modos usam o mesmo fundo claro do hangar do lobby (Fundo_Lobby) e
+painéis de vidro claro, com botões todos iguais e borda ciano só no
+mouse/foco do controle — sem amarelo permanente. Pausa e fim de
+partida usam os mesmos botões do menu. Nada de regra/preço mudou.
