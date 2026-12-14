@@ -36,6 +36,13 @@ public class InimigoIA : MonoBehaviour
     private bool estavaVoando = true;
     private float velocidadeVerticalSuave = 0f;
     private float inclinacaoCurvaSuave = 0f;
+    private MeshRenderer mrRaizCache;
+
+    void OnEnable() { RegistroOrbit.Inimigo = this; }
+    void OnDisable()
+    {
+        if (RegistroOrbit.Inimigo == this) RegistroOrbit.Inimigo = null;
+    }
 
     void Start()
     {
@@ -98,9 +105,12 @@ public class InimigoIA : MonoBehaviour
         if (visualModeloNave != null && visualModeloNave.activeSelf != mostrarVoo)
             visualModeloNave.SetActive(mostrarVoo);
 
-        MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
-        if (mrRaiz != null && visualModeloNave != null)
-            mrRaiz.enabled = false;
+        if (visualModeloNave != null)
+        {
+            if (mrRaizCache == null) mrRaizCache = GetComponent<MeshRenderer>();
+            if (mrRaizCache != null && mrRaizCache.enabled)
+                mrRaizCache.enabled = false;
+        }
     }
 
     private void DefinirVisivel(bool visivel)
@@ -261,7 +271,7 @@ public class InimigoIA : MonoBehaviour
 
     private void ExecutarMovimentoECombate()
     {
-        LiderController liderJog = FindFirstObjectByType<LiderController>();
+        LiderController liderJog = RegistroOrbit.Lider;
         float distLiderJog = (liderJog != null)
             ? Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z))
             : 999f;
@@ -359,26 +369,35 @@ public class InimigoIA : MonoBehaviour
         Transform maisPerto = null;
         float menorDist = raio;
 
-        foreach (GuardaNeutro g in FindObjectsByType<GuardaNeutro>(FindObjectsSortMode.None))
+        // Registro pronto + distância ao quadrado (roda por quadro
+        // enquanto o comandante está perto da base objetivo).
+        float menorDist2 = menorDist * menorDist;
+        float meuX = transform.position.x;
+        float meuZ = transform.position.z;
+        foreach (GuardaNeutro g in RegistroOrbit.Guardas)
         {
             if (g == null) continue;
-            float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(g.transform.position.x, g.transform.position.z));
-            if (d < menorDist)
+            float dx = g.transform.position.x - meuX;
+            float dz = g.transform.position.z - meuZ;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < menorDist2)
             {
-                menorDist = d;
+                menorDist2 = d2;
                 maisPerto = g.transform;
             }
         }
 
         if (maisPerto != null) return maisPerto;
 
-        foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t.dono != BaseController.Dono.Jogador || t.sendoCarregada) continue;
-            float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
-            if (d < menorDist)
+            float dx = t.transform.position.x - meuX;
+            float dz = t.transform.position.z - meuZ;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < menorDist2)
             {
-                menorDist = d;
+                menorDist2 = d2;
                 maisPerto = t.transform;
             }
         }

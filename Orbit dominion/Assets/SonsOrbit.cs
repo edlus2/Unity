@@ -21,7 +21,15 @@ public static class OpcoesOrbit
         carregado = true;
         volumeMusica = Mathf.Clamp01(PlayerPrefs.GetFloat("Orbit_Opcao_VolMusica", 0.55f));
         volumeEfeitos = Mathf.Clamp01(PlayerPrefs.GetFloat("Orbit_Opcao_VolEfeitos", 0.85f));
-        qualidadeGrafica = Mathf.Clamp(PlayerPrefs.GetInt("Orbit_Opcao_Qualidade", 1), 0, 2);
+        // Padrão de qualidade: Média no PC; no console (Xbox/UWP) nasce
+        // na Baixa, que é bem mais leve para o Xbox One (textura do chão
+        // menor, sem nuvens, menos partículas, sombra menor). Só vale
+        // enquanto o jogador nunca mexeu na opção — se ele escolher
+        // Média/Alta nas Opções, a escolha fica salva e manda. Nenhuma
+        // opção nova de menu: é a mesma Qualidade gráfica de sempre.
+        int qualidadePadrao = EhConsole() ? 0 : 1;
+        qualidadeGrafica = Mathf.Clamp(
+            PlayerPrefs.GetInt("Orbit_Opcao_Qualidade", qualidadePadrao), 0, 2);
         reduzirTremida = PlayerPrefs.GetInt("Orbit_Opcao_ReduzirTremida", 0) == 1;
         reduzirClaroes = PlayerPrefs.GetInt("Orbit_Opcao_ReduzirClaroes", 0) == 1;
         textoMaior = PlayerPrefs.GetInt("Orbit_Opcao_TextoMaior", 0) == 1;
@@ -43,13 +51,78 @@ public static class OpcoesOrbit
         SonsOrbit.AtualizarVolumes();
     }
 
+    // Console de verdade (Xbox One/Series via UWP ou GameCore, PS,
+    // Switch): nesses aparelhos o padrão nasce mais leve (ver acima).
+    private static bool EhConsole()
+    {
+        switch (Application.platform)
+        {
+            case RuntimePlatform.WSAPlayerX86:
+            case RuntimePlatform.WSAPlayerX64:
+            case RuntimePlatform.WSAPlayerARM:
+            case RuntimePlatform.XboxOne:
+            case RuntimePlatform.GameCoreXboxOne:
+            case RuntimePlatform.GameCoreXboxSeries:
+            case RuntimePlatform.PS4:
+            case RuntimePlatform.PS5:
+            case RuntimePlatform.Switch:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private static void AplicarQualidade()
     {
         // Mapeia Baixa/Média/Alta para os níveis que existirem no projeto, sem estourar.
         int totalNiveis = QualitySettings.names != null ? QualitySettings.names.Length : 1;
-        if (totalNiveis <= 0) return;
-        int nivel = Mathf.RoundToInt(qualidadeGrafica / 2f * (totalNiveis - 1));
-        QualitySettings.SetQualityLevel(Mathf.Clamp(nivel, 0, totalNiveis - 1), true);
+        if (totalNiveis > 0)
+        {
+            int nivel = Mathf.RoundToInt(qualidadeGrafica / 2f * (totalNiveis - 1));
+            QualitySettings.SetQualityLevel(Mathf.Clamp(nivel, 0, totalNiveis - 1), true);
+        }
+        AplicarQualidadeUrp();
+    }
+
+    // No URP quem manda na sombra/MSAA/escala de render é o asset do
+    // pipeline, não o QualitySettings (os ajustes de sombra do
+    // MapaTerrenoOrbit são só um pedido que o URP pode ignorar). Sem
+    // isto, trocar Baixa/Média/Alta nas Opções quase não mudava o custo
+    // de sombra no Xbox. Aqui a mesma opção passa a valer de verdade:
+    // Baixa = sombra 1024 até 95 m, sem MSAA; Média = 2048 até 145 m,
+    // MSAA 2x; Alta = 4096 até 195 m, MSAA 4x (os mesmos números que o
+    // ConfigurarSombras já pedia). A escala de render fica em 1 sempre
+    // (resolução cheia, sem borrar a imagem) e o HDR não é mexido.
+    // Só ajusta o asset em memória nesta sessão; nada é gravado no
+    // projeto. Se um dia o pipeline deixar de ser URP, não faz nada.
+    private static void AplicarQualidadeUrp()
+    {
+        var pipeline = UnityEngine.Rendering.GraphicsSettings
+            .currentRenderPipeline
+            as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+        if (pipeline == null) return;
+
+        switch (Mathf.Clamp(qualidadeGrafica, 0, 2))
+        {
+            case 0: // Baixa
+                pipeline.mainLightShadowmapResolution = 1024;
+                pipeline.shadowDistance = 95f;
+                pipeline.shadowCascadeCount = 2;
+                pipeline.msaaSampleCount = 1;
+                break;
+            case 2: // Alta
+                pipeline.mainLightShadowmapResolution = 4096;
+                pipeline.shadowDistance = 195f;
+                pipeline.shadowCascadeCount = 4;
+                pipeline.msaaSampleCount = 4;
+                break;
+            default: // Média
+                pipeline.mainLightShadowmapResolution = 2048;
+                pipeline.shadowDistance = 145f;
+                pipeline.shadowCascadeCount = 2;
+                pipeline.msaaSampleCount = 2;
+                break;
+        }
     }
 
     // Fator aplicado aos tamanhos de fonte do HUD quando "texto maior" está ligado.

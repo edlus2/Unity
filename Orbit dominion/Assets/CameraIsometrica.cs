@@ -17,6 +17,7 @@ public class CameraIsometrica : MonoBehaviour
     public float zoomAtual = 1f;
 
     private Vector3 velocidadeSuave;
+    private HUDXbox hudCache;
     private float tremidaRestante = 0f;
     private float tremidaForca = 0f;
 
@@ -43,7 +44,8 @@ public class CameraIsometrica : MonoBehaviour
         // Se estiver nos menus (antes da batalha iniciar), foca no Líder equipado como vitrine 3D!
         if (GameManager.Instance != null && !GameManager.Instance.JogoEstaAtivo() && !GameManager.Instance.PartidaJaTerminou())
         {
-            HUDXbox hud = FindFirstObjectByType<HUDXbox>();
+            if (hudCache == null) hudCache = FindFirstObjectByType<HUDXbox>();
+            HUDXbox hud = hudCache;
             if (hud != null && (hud.telaAtual == HUDXbox.TelaMenu.EscolherModo || hud.telaAtual == HUDXbox.TelaMenu.PrepBatalhaLivre || hud.telaAtual == HUDXbox.TelaMenu.Bolsa))
             {
                 Vector3 posVitrine = alvo.position + new Vector3(0f, 4.2f, -6.5f);

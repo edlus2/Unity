@@ -571,28 +571,36 @@ public class MapaTerrenoOrbit : MonoBehaviour
         return trechos;
     }
 
+    // Chamada por pixel na textura do chão (milhões de vezes na entrada
+    // da partida): compara distância ao quadrado e só tira a raiz uma
+    // vez no fim. Resultado idêntico ao de antes.
     private static float DistanciaAteEstrada(Vector2 ponto, List<Vector2[]> trechos, out float alturaEstradaAlvo, float[,] alturasBrutas)
     {
-        float menor = float.MaxValue;
+        float menor2 = float.MaxValue;
         alturaEstradaAlvo = 0f;
         foreach (Vector2[] trecho in trechos)
         {
             Vector2 a = trecho[0], b = trecho[1];
-            Vector2 ab = b - a;
-            float comprimento2 = ab.sqrMagnitude;
+            float abx = b.x - a.x;
+            float aby = b.y - a.y;
+            float comprimento2 = abx * abx + aby * aby;
             float t = comprimento2 > 0.001f
-                ? Mathf.Clamp01(Vector2.Dot(ponto - a, ab) / comprimento2)
+                ? Mathf.Clamp01(((ponto.x - a.x) * abx + (ponto.y - a.y) * aby) / comprimento2)
                 : 0f;
-            Vector2 projecao = a + ab * t;
-            float d = Vector2.Distance(ponto, projecao);
-            if (d < menor)
+            float projX = a.x + abx * t;
+            float projY = a.y + aby * t;
+            float dx = ponto.x - projX;
+            float dy = ponto.y - projY;
+            float d2 = dx * dx + dy * dy;
+            if (d2 < menor2)
             {
-                menor = d;
+                menor2 = d2;
                 if (alturasBrutas != null)
-                    alturaEstradaAlvo = AmostrarGrade(alturasBrutas, projecao);
+                    alturaEstradaAlvo = AmostrarGrade(alturasBrutas,
+                        new Vector2(projX, projY));
             }
         }
-        return menor;
+        return Mathf.Sqrt(menor2);
     }
 
     private static float AmostrarGrade(float[,] grade, Vector2 pontoMundo)
@@ -838,13 +846,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float altura = alturasPx[py * texLargura + px];
                 float uCampo = px / (float)(texLargura - 1) * (campoLargura - 1);
 
-                float macro = AmostrarCampo(campoMacro, campoLargura, campoAltura, uCampo, vCampo);
-                float meso = AmostrarCampo(campoMeso, campoLargura, campoAltura, uCampo, vCampo);
-                float micro = AmostrarCampo(campoMicro, campoLargura, campoAltura, uCampo, vCampo);
-                float seco = AmostrarCampo(campoSeco, campoLargura, campoAltura, uCampo, vCampo);
-                float sombraMancha = AmostrarCampo(campoSombra, campoLargura, campoAltura, uCampo, vCampo);
-                float warp = AmostrarCampo(campoWarp, campoLargura, campoAltura, uCampo, vCampo);
-                float estrias = AmostrarCampo(campoEstrias, campoLargura, campoAltura, uCampo, vCampo);
+                // Os 7 campos têm o mesmo tamanho e a mesma coordenada:
+                // índices e pesos da interpolação são calculados uma vez
+                // só por pixel (antes eram 7x, com Floor/Clamp repetidos).
+                int campoX0 = Mathf.Clamp(Mathf.FloorToInt(uCampo), 0, campoLargura - 2);
+                int campoY0 = Mathf.Clamp(Mathf.FloorToInt(vCampo), 0, campoAltura - 2);
+                float campoFx = Mathf.Clamp01(uCampo - campoX0);
+                float campoFy = Mathf.Clamp01(vCampo - campoY0);
+                float campoSx = campoFx * campoFx * (3f - 2f * campoFx);
+                float campoSy = campoFy * campoFy * (3f - 2f * campoFy);
+                float macro = AmostrarCampoPre(campoMacro, campoLargura, campoX0, campoY0, campoSx, campoSy);
+                float meso = AmostrarCampoPre(campoMeso, campoLargura, campoX0, campoY0, campoSx, campoSy);
+                float micro = AmostrarCampoPre(campoMicro, campoLargura, campoX0, campoY0, campoSx, campoSy);
+                float seco = AmostrarCampoPre(campoSeco, campoLargura, campoX0, campoY0, campoSx, campoSy);
+                float sombraMancha = AmostrarCampoPre(campoSombra, campoLargura, campoX0, campoY0, campoSx, campoSy);
+                float warp = AmostrarCampoPre(campoWarp, campoLargura, campoX0, campoY0, campoSx, campoSy);
+                float estrias = AmostrarCampoPre(campoEstrias, campoLargura, campoX0, campoY0, campoSx, campoSy);
                 float grao = Hash(px, py, semente + 4242);
                 float pesoCodigo = 0f; // onde a pintura por código manda (terra/cratera/etc.)
 
@@ -992,7 +1009,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // Pracinha de terra ao redor das casinhas, com anel de trilha.
                 foreach (Vector3 casinha in casinhas)
                 {
-                    float dist = Vector2.Distance(ponto, new Vector2(casinha.x, casinha.z));
+                    float dxCasinha = ponto.x - casinha.x;
+                    if (dxCasinha > 11.5f || dxCasinha < -11.5f) continue;
+                    float dzCasinha = ponto.y - casinha.z;
+                    if (dzCasinha > 11.5f || dzCasinha < -11.5f) continue;
+                    float dist = Mathf.Sqrt(dxCasinha * dxCasinha +
+                                            dzCasinha * dzCasinha);
                     if (dist < 11.5f)
                     {
                         float peso = 1f - Mathf.SmoothStep(8.8f, 11.5f, dist);
@@ -1062,7 +1084,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                  semente, trechos, meiaLargura, casinhas, fatorCarimbos);
 
         textura.SetPixels(pixels);
-        textura.Apply();
+        // makeNoLongerReadable: libera a cópia da CPU (a textura do chão
+        // é grande e nunca é lida de volta) — mesma imagem na tela.
+        textura.Apply(false, true);
 
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
@@ -1163,6 +1187,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (normalizar > 0f)
             for (int i = 0; i < campo.Length; i++) campo[i] /= normalizar;
         return campo;
+    }
+
+    // Mesma amostragem, com índices/pesos já calculados (ver textura do
+    // chão, onde 7 campos compartilham a coordenada do pixel).
+    private static float AmostrarCampoPre(float[] campo, int largura,
+        int x0, int y0, float sx, float sy)
+    {
+        float a = campo[y0 * largura + x0];
+        float b = campo[y0 * largura + x0 + 1];
+        float c = campo[(y0 + 1) * largura + x0];
+        float d = campo[(y0 + 1) * largura + x0 + 1];
+        return Mathf.Lerp(Mathf.Lerp(a, b, sx), Mathf.Lerp(c, d, sx), sy);
     }
 
     // Amostragem bilinear de um campo (coordenadas em pixels do campo).
@@ -1469,12 +1505,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     float remendo = Mathf.SmoothStep(0.66f, 0.72f, RuidoFbm(u * 4f, v * 4f, 111 + indiceMapa, 2));
                     cor = Color.Lerp(cor, corEstrada * 0.78f, remendo * 0.35f);
 
-                    // Faixas brancas gastas: erosão por ruído fino.
-                    float desgaste = Mathf.Clamp01((RuidoFbm(u * 90f, v * 90f, 313 + indiceMapa, 2) - 0.16f) * 2.4f);
+                    // Faixas brancas gastas: erosão por ruído fino (o
+                    // ruído só é calculado onde a faixa existe).
                     bool faixaBorda = (u > 0.055f && u < 0.105f) || (u > 0.895f && u < 0.945f);
                     bool tracejado = u > 0.478f && u < 0.522f && v > 0.06f && v < 0.40f;
                     if (faixaBorda || tracejado)
+                    {
+                        float desgaste = Mathf.Clamp01((RuidoFbm(u * 90f, v * 90f, 313 + indiceMapa, 2) - 0.16f) * 2.4f);
                         cor = Color.Lerp(cor, faixa, 0.92f * desgaste);
+                    }
                 }
                 else
                 {
@@ -1496,8 +1535,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
                 // Terra invadindo as bordas (máscara irregular) + poeira.
                 float distanciaBorda = Mathf.Min(u, 1f - u);
-                float invasao = 1f - Mathf.SmoothStep(0f, 0.055f,
-                    distanciaBorda + (RuidoFbm(u * 24f, v * 24f, 414 + indiceMapa, 2) - 0.5f) * 0.07f);
+                // Longe da borda a invasão é sempre 0: nem calcula o ruído.
+                float invasao = distanciaBorda >= 0.09f ? 0f
+                    : 1f - Mathf.SmoothStep(0f, 0.055f,
+                        distanciaBorda + (RuidoFbm(u * 24f, v * 24f, 414 + indiceMapa, 2) - 0.5f) * 0.07f);
                 if (invasao > 0f)
                 {
                     Color terra = Color.Lerp(corTerraEscura, corTerra, meso) * (0.88f + micro * 0.24f);
@@ -1551,7 +1592,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
 
         textura.SetPixels(pixels);
-        textura.Apply();
+        textura.Apply(false, true);
 
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");

@@ -1,7 +1,48 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+
+// Registro das unidades vivas da partida (otimização Xbox One):
+// tropas/guardas/líderes se registram no OnEnable e saem no OnDisable,
+// então quem precisa varrer as unidades (mira das tropas, impacto dos
+// projéteis, relevo no LateUpdate, radar) lê esta lista pronta em vez
+// de chamar FindObjectsByType/FindFirstObjectByType a cada quadro —
+// cada busca dessas varre a cena inteira e aloca um array novo, e com
+// dezenas de tropas + projéteis por quadro isso pesava no Xbox.
+// A semântica é a mesma da busca antiga: só entra quem está ativo na
+// hierarquia (OnEnable/OnDisable acompanham o SetActive), e quem chama
+// continua conferindo dono/sendoCarregada/estaMorto como antes.
+public static class RegistroOrbit
+{
+    public static readonly List<TropaController> Tropas =
+        new List<TropaController>(64);
+    public static readonly List<GuardaNeutro> Guardas =
+        new List<GuardaNeutro>(16);
+    public static LiderController Lider;
+    public static InimigoIA Inimigo;
+
+    public static void Registrar(TropaController t)
+    {
+        if (t != null && !Tropas.Contains(t)) Tropas.Add(t);
+    }
+
+    public static void Remover(TropaController t)
+    {
+        Tropas.Remove(t);
+    }
+
+    public static void Registrar(GuardaNeutro g)
+    {
+        if (g != null && !Guardas.Contains(g)) Guardas.Add(g);
+    }
+
+    public static void Remover(GuardaNeutro g)
+    {
+        Guardas.Remove(g);
+    }
+}
 
 public class GameManager : MonoBehaviour
 {
@@ -339,7 +380,14 @@ public class GameManager : MonoBehaviour
             {
                 tempoPreparoRestante -= Time.deltaTime;
 
-                if (tempoPreparoRestante <= 0f || Input.GetKeyDown(KeyCode.Return))
+                // [View] no controle (ou Enter) inicia a onda ja;
+                // com a pausa aberta (timeScale 0) nao dispara.
+                Gamepad controlePreparo = Gamepad.current;
+                bool iniciarJa = Input.GetKeyDown(KeyCode.Return)
+                    || (controlePreparo != null
+                        && controlePreparo.selectButton.wasPressedThisFrame);
+                if (tempoPreparoRestante <= 0f
+                    || (iniciarJa && Time.timeScale > 0f))
                 {
                     emFaseDePreparo = false;
                     ondaAtual++;
@@ -394,7 +442,7 @@ public class GameManager : MonoBehaviour
         if (!jogoEmAndamento) return;
         if (!MapaTerrenoOrbit.TerrenoAtivo && terrainExclusivoAtivo == null) return;
 
-        foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t.sendoCarregada) continue;
             Vector3 p = t.transform.position;
@@ -402,7 +450,7 @@ public class GameManager : MonoBehaviour
             t.transform.position = p;
         }
 
-        foreach (GuardaNeutro g in FindObjectsByType<GuardaNeutro>(FindObjectsSortMode.None))
+        foreach (GuardaNeutro g in RegistroOrbit.Guardas)
         {
             if (g == null) continue;
             Vector3 p = g.transform.position;
@@ -413,7 +461,7 @@ public class GameManager : MonoBehaviour
         // Líderes: o movimento já mira a altura do relevo; aqui só impede
         // afundar no morro. O mínimo é o mesmo voando ou pousado para a
         // decolagem subir suave (sem teleportar para a altura de voo).
-        LiderController liderJog = FindFirstObjectByType<LiderController>();
+        LiderController liderJog = RegistroOrbit.Lider;
         if (liderJog != null && !liderJog.estaMorto && liderJog.gameObject.activeInHierarchy)
         {
             Vector3 p = liderJog.transform.position;
@@ -425,7 +473,7 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
+        InimigoIA liderIni = RegistroOrbit.Inimigo;
         if (liderIni != null && !liderIni.estaMorto && liderIni.gameObject.activeInHierarchy)
         {
             Vector3 p = liderIni.transform.position;
@@ -441,16 +489,20 @@ public class GameManager : MonoBehaviour
     private int ContarInimigosVivosNaArena()
     {
         int vivos = 0;
-        foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t != null && t.dono == BaseController.Dono.Inimigo) vivos++;
         }
         return vivos;
     }
 
+    // Sem alocar array novo a cada chamada (o HUD chama por OnGUI).
+    private static readonly string[] NomesDificuldade =
+        { "Fácil", "Normal", "Avançado" };
+
     public string ObterTituloModoAtual()
     {
-        string[] nomesDif = { "Fácil", "Normal", "Avançado" };
+        string[] nomesDif = NomesDificuldade;
         if (modoSelecionado == ModoJogo.CampanhaFases)
         {
             string tagChefe = (faseCampanhaAtual == 5) ? " [MINI-CHEFE]" : (faseCampanhaAtual == 10 ? " [CHEFE FINAL]" : "");
@@ -462,7 +514,7 @@ public class GameManager : MonoBehaviour
             {
                 int segPrep = Mathf.CeilToInt(tempoPreparoRestante);
                 int proxOnda = ondaAtual + 1;
-                return "PREPARO ONDA " + proxOnda + "/" + totalOndasSobrevivencia + " (" + segPrep + "s) — POSICIONE SEUS SOLDADOS! [Enter: Iniciar Já]";
+                return "PREPARO ONDA " + proxOnda + "/" + totalOndasSobrevivencia + " (" + segPrep + "s) — POSICIONE SEUS SOLDADOS! [View/Enter: Iniciar Já]";
             }
             int vivos = ContarInimigosVivosNaArena();
             return "ONDA (Mapa " + (mapaSobrevivenciaAtual + 1) + ") — ONDA " + ondaAtual + "/" + totalOndasSobrevivencia + " (Inimigos: " + vivos + ")";
@@ -634,11 +686,19 @@ public class GameManager : MonoBehaviour
 
     private void LimparUnidadesEProjeteisDaArena()
     {
-        foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        // De trás para frente: o Destroy tira a unidade do registro
+        // (OnDisable) e a lista encolhe durante a varredura.
+        for (int i = RegistroOrbit.Tropas.Count - 1; i >= 0; i--)
+        {
+            TropaController t = RegistroOrbit.Tropas[i];
             if (t != null) Destroy(t.gameObject);
+        }
 
-        foreach (GuardaNeutro g in FindObjectsByType<GuardaNeutro>(FindObjectsSortMode.None))
+        for (int i = RegistroOrbit.Guardas.Count - 1; i >= 0; i--)
+        {
+            GuardaNeutro g = RegistroOrbit.Guardas[i];
             if (g != null) Destroy(g.gameObject);
+        }
 
         foreach (Projetil p in FindObjectsByType<Projetil>(FindObjectsSortMode.None))
             if (p != null) Destroy(p.gameObject);

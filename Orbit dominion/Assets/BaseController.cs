@@ -254,7 +254,7 @@ public class BaseController : MonoBehaviour
 
         if (dono == Dono.Jogador)
         {
-            LiderController liderJog = FindFirstObjectByType<LiderController>();
+            LiderController liderJog = RegistroOrbit.Lider;
             if (liderJog != null && !liderJog.estaMorto && liderJog.vidaAtual < liderJog.vidaMaxima)
             {
                 float dist = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
@@ -271,7 +271,7 @@ public class BaseController : MonoBehaviour
         }
         else if (dono == Dono.Inimigo)
         {
-            InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
+            InimigoIA liderIni = RegistroOrbit.Inimigo;
             if (liderIni != null && !liderIni.estaMorto && liderIni.gameObject.activeInHierarchy && liderIni.vidaAtual < liderIni.vidaMaxima)
             {
                 float dist = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
@@ -420,7 +420,7 @@ public class BaseController : MonoBehaviour
         float menorDist = raioAtual;
         Transform alvoAlvo = null;
 
-        foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t.dono == dono || t.sendoCarregada) continue;
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
@@ -433,7 +433,7 @@ public class BaseController : MonoBehaviour
 
         if (alvoAlvo == null)
         {
-            foreach (GuardaNeutro g in FindObjectsByType<GuardaNeutro>(FindObjectsSortMode.None))
+            foreach (GuardaNeutro g in RegistroOrbit.Guardas)
             {
                 if (g == null) continue;
                 float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(g.transform.position.x, g.transform.position.z));
@@ -459,7 +459,7 @@ public class BaseController : MonoBehaviour
         {
             if (dono == Dono.Inimigo)
             {
-                LiderController liderJog = FindFirstObjectByType<LiderController>();
+                LiderController liderJog = RegistroOrbit.Lider;
                 if (liderJog != null && !liderJog.estaVoando)
                 {
                     float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
@@ -472,7 +472,7 @@ public class BaseController : MonoBehaviour
             }
             else if (dono == Dono.Jogador)
             {
-                InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
+                InimigoIA liderIni = RegistroOrbit.Inimigo;
                 if (liderIni != null && liderIni.gameObject.activeInHierarchy && liderIni.transform.position.y <= 2.5f)
                 {
                     float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
@@ -1279,8 +1279,9 @@ public class LuzSinalizacaoBaseOrbit : MonoBehaviour
             fase += Time.deltaTime * 2.6f;
             brilho = 0.45f + 0.85f * (0.5f + 0.5f * Mathf.Sin(fase));
         }
-        renderizador.sharedMaterial = ModeloOrbit.MaterialEmissivo(
-            corDono, brilho);
+        Material matLuz = ModeloOrbit.MaterialEmissivo(corDono, brilho);
+        if (renderizador.sharedMaterial != matLuz)
+            renderizador.sharedMaterial = matLuz;
     }
 }
 
@@ -1361,8 +1362,11 @@ public class LuzTopoBaseOrbit : MonoBehaviour
                 pulsoEscala = 1f + 0.13f * Mathf.Sin(fase);
         }
         if (renderizador != null)
-            renderizador.sharedMaterial = ModeloOrbit.MaterialEmissivo(
-                corDono, brilho);
+        {
+            Material matTopo = ModeloOrbit.MaterialEmissivo(corDono, brilho);
+            if (renderizador.sharedMaterial != matTopo)
+                renderizador.sharedMaterial = matTopo;
+        }
         transform.localScale = Vector3.one * (escalaBase * pulsoEscala);
 
         if (luzReal != null)
@@ -1432,8 +1436,9 @@ public class LuzesPousoBaseOrbit : MonoBehaviour
             float onda = 0.5f + 0.5f * Mathf.Sin(
                 fase - i * (Mathf.PI * 2f / luzes.Length));
             float brilho = 0.45f + 0.95f * onda * onda;
-            luzes[i].sharedMaterial = ModeloOrbit.MaterialEmissivo(
-                corDono, brilho);
+            Material matPouso = ModeloOrbit.MaterialEmissivo(corDono, brilho);
+            if (luzes[i].sharedMaterial != matPouso)
+                luzes[i].sharedMaterial = matPouso;
         }
     }
 }

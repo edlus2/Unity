@@ -157,7 +157,7 @@ public class Projetil : MonoBehaviour
         {
             if (dono == BaseController.Dono.Jogador)
             {
-                InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
+                InimigoIA liderIni = RegistroOrbit.Inimigo;
                 if (liderIni != null && liderIni.gameObject.activeInHierarchy)
                 {
                     bool iniVoando = liderIni.estaVoando && !liderIni.estaMorto;
@@ -175,7 +175,7 @@ public class Projetil : MonoBehaviour
             }
             else if (dono == BaseController.Dono.Inimigo)
             {
-                LiderController liderJog = FindFirstObjectByType<LiderController>();
+                LiderController liderJog = RegistroOrbit.Lider;
                 if (liderJog != null && !liderJog.estaMorto && liderJog.estaVoando)
                 {
                     float dist = Vector2.Distance(posProj2D, new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
@@ -195,12 +195,14 @@ public class Projetil : MonoBehaviour
         //    líderes que também estejam no solo. Passa por baixo de naves voando!
         // =========================================================================
 
-        // Tropas adversárias no chão
-        foreach (TropaController tropa in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        // Tropas adversárias no chão (registro pronto, distância ao
+        // quadrado: isto roda a cada quadro para cada projétil vivo)
+        foreach (TropaController tropa in RegistroOrbit.Tropas)
         {
             if (tropa == null || tropa.dono == dono || tropa.sendoCarregada) continue;
-            float dist = Vector2.Distance(posProj2D, new Vector2(tropa.transform.position.x, tropa.transform.position.z));
-            if (dist <= 1.1f)
+            float dx = tropa.transform.position.x - posProj2D.x;
+            float dz = tropa.transform.position.z - posProj2D.y;
+            if (dx * dx + dz * dz <= 1.1f * 1.1f)
             {
                 tropa.ReceberDano(dano);
                 Impacto();
@@ -211,11 +213,12 @@ public class Projetil : MonoBehaviour
         // Guardas Neutros nas bases neutras
         if (dono != BaseController.Dono.Neutro)
         {
-            foreach (GuardaNeutro guarda in FindObjectsByType<GuardaNeutro>(FindObjectsSortMode.None))
+            foreach (GuardaNeutro guarda in RegistroOrbit.Guardas)
             {
                 if (guarda == null) continue;
-                float dist = Vector2.Distance(posProj2D, new Vector2(guarda.transform.position.x, guarda.transform.position.z));
-                if (dist <= 1.25f)
+                float dx = guarda.transform.position.x - posProj2D.x;
+                float dz = guarda.transform.position.z - posProj2D.y;
+                if (dx * dx + dz * dz <= 1.25f * 1.25f)
                 {
                     guarda.SendMessage("ReceberDano", dano, SendMessageOptions.DontRequireReceiver);
                     Impacto();
@@ -227,7 +230,7 @@ public class Projetil : MonoBehaviour
         // Líderes (apenas se estiverem pousados no solo!)
         if (dono == BaseController.Dono.Jogador)
         {
-            InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
+            InimigoIA liderIni = RegistroOrbit.Inimigo;
             if (liderIni != null && liderIni.gameObject.activeInHierarchy)
             {
                 bool iniNoChao = !liderIni.estaVoando && !liderIni.estaMorto;
@@ -245,7 +248,7 @@ public class Projetil : MonoBehaviour
         }
         else
         {
-            LiderController liderJog = FindFirstObjectByType<LiderController>();
+            LiderController liderJog = RegistroOrbit.Lider;
             if (liderJog != null && !liderJog.estaMorto && !liderJog.estaVoando)
             {
                 float dist = Vector2.Distance(posProj2D, new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));

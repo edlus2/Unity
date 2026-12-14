@@ -28,6 +28,9 @@ public class GuardaNeutro : MonoBehaviour
     private Quaternion rumoDesejado = Quaternion.identity;
     private bool rumoDefinido = false;
 
+    void OnEnable() { RegistroOrbit.Registrar(this); }
+    void OnDisable() { RegistroOrbit.Remover(this); }
+
     void Start()
     {
         vidaAtual = vidaMaxima;
@@ -154,7 +157,7 @@ public class GuardaNeutro : MonoBehaviour
         Transform melhorAlvo = null;
         float menorDist = alcance;
 
-        foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t.dono == BaseController.Dono.Neutro || t.sendoCarregada) continue;
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
@@ -167,7 +170,7 @@ public class GuardaNeutro : MonoBehaviour
 
         if (melhorAlvo != null) return melhorAlvo;
 
-        LiderController liderJog = FindFirstObjectByType<LiderController>();
+        LiderController liderJog = RegistroOrbit.Lider;
         if (liderJog != null && !liderJog.estaMorto && !liderJog.estaVoando)
         {
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
@@ -178,7 +181,7 @@ public class GuardaNeutro : MonoBehaviour
             }
         }
 
-        InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
+        InimigoIA liderIni = RegistroOrbit.Inimigo;
         if (liderIni != null && liderIni.gameObject.activeInHierarchy && !liderIni.estaVoando && !liderIni.estaMorto)
         {
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));

@@ -53,6 +53,14 @@ public class BarraVida3D : MonoBehaviour
     private float tempoSeguraDano = 0f;   // faixa amarela espera antes de descer
     private float pulsoDano = 0f;         // 1 no impacto, decai até 0
     private int ultimoFrameVisual = -1;   // AtualizarBarra + LateUpdate no mesmo frame
+    // Último estado "assentado" já aplicado (sem pulso/dano recente):
+    // enquanto nada muda, o LateUpdate não reaplica escalas/cores das
+    // 11 peças da barra a cada quadro.
+    private bool assentadoAplicado = false;
+    private float assentadoPct = -1f;
+    private Color assentadoCorFaccao = Color.clear;
+    private bool assentadoContraste = false;
+    private float assentadoLargura = -1f;
 
     private LiderController liderJog;
     private InimigoIA liderIni;
@@ -344,6 +352,33 @@ public class BarraVida3D : MonoBehaviour
             vidaBaixa = reduzir
                 ? 0.55f
                 : 0.50f + 0.50f * Mathf.Sin(Time.time * 6f);
+        }
+
+        // Assentada (vida parada, sem pulso nem faixa de dano descendo):
+        // se este estado exato já foi aplicado, não há o que redesenhar.
+        // A posição/rotação da barra continua acompanhando a unidade no
+        // LateUpdate; só as peças internas param de ser reaplicadas.
+        bool assentado = !imediato && pulso <= 0.001f && vidaBaixa <= 0.001f &&
+            Mathf.Abs(pct - pctAlvo) < 0.0005f &&
+            Mathf.Abs(pctDano - pct) < 0.0005f;
+        if (assentado)
+        {
+            Color corFaccaoAgora = CorFaccaoAtual();
+            if (assentadoAplicado &&
+                Mathf.Abs(assentadoPct - pct) < 0.0005f &&
+                assentadoCorFaccao == corFaccaoAgora &&
+                assentadoContraste == contraste &&
+                Mathf.Abs(assentadoLargura - larguraBarra) < 0.0005f)
+                return;
+            assentadoAplicado = true;
+            assentadoPct = pct;
+            assentadoCorFaccao = corFaccaoAgora;
+            assentadoContraste = contraste;
+            assentadoLargura = larguraBarra;
+        }
+        else
+        {
+            assentadoAplicado = false;
         }
 
         float larg = larguraBarra * (1f + 0.05f * pulso);

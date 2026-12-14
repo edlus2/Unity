@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class HUDXbox : MonoBehaviour
 {
@@ -132,11 +133,11 @@ public class HUDXbox : MonoBehaviour
 
     // Controle de foco para Controle Xbox / Teclado em todas as telas
     private int indiceBotaoLobby = 0;       // 0 = JOGAR, 1 = BOLSA, 2 = LOJA, 3..6 demais
-    private int focoEscolherModo = 0;       // 0..2 = Modos, 3 = Abrir Bolsa
-    private int focoBatalhaLivre = 0;       // 0..4 = Mapas, 5..7 = Dif, 8 = Líder, 9 = Skin, 10..14 = Slots, 15 = Iniciar
+    private int focoEscolherModo = 0;       // 0..2 = Modos, 3 = Abrir Bolsa, 4 = Voltar
+    private int focoBatalhaLivre = 0;       // 0..4 = Mapas, 5..7 = Dif, 8 = Líder, 9 = Skin, 10..14 = Slots, 15 = Iniciar, 16 = Bolsa, 17 = Voltar
     private int focoGavetaTropa = 0;        // Índice dentro da gaveta aberta
     private int focoTorreNivel = 0;         // 0..2 = Fácil, Normal, Avançado
-    private int focoSobrevivencia = 0;      // 0..4 = Mapas
+    private int focoSobrevivencia = 0;      // 0..4 = Mapas, 5 = Comandante, 6 = Skin, 7 = Bolsa, 8 = Iniciar, 9 = Voltar
     private int focoGradeIndex = 0;         // Índice do item focado na grade (Bolsa/Loja)
     private bool focoNaBarraSlotsBolsa = false; // Alterna foco entre grade e slots na aba Soldados
     private int focoPopupCompra = 0;        // 0 = SIM, 1 = NÃO
@@ -307,8 +308,9 @@ public class HUDXbox : MonoBehaviour
     private void AjustarFonteParaCaber(GUIStyle estilo, string texto,
         float larguraMaxima, int fonteMinima)
     {
+        conteudoMedirTexto.text = texto;
         while (estilo.fontSize > fonteMinima &&
-               estilo.CalcSize(new GUIContent(texto)).x > larguraMaxima)
+               estilo.CalcSize(conteudoMedirTexto).x > larguraMaxima)
             estilo.fontSize--;
     }
 
@@ -330,7 +332,28 @@ public class HUDXbox : MonoBehaviour
 
     // Retrato da tropa: Resources/Retratos/Tropa_<id>.png, senão o
     // ícone do Inspector, senão null (emblema de sempre).
+    // Cache por id dos retratos/imagens mais pedidos no HUD de batalha
+    // (null também fica em cache: sem arquivo, não procura de novo).
+    private readonly Texture2D[] cacheRetratoTropa = new Texture2D[16];
+    private readonly bool[] cacheRetratoTropaPronto = new bool[16];
+    private readonly Texture2D[] cacheImagemPoder = new Texture2D[32];
+    private readonly bool[] cacheImagemPoderPronto = new bool[32];
+
     private Texture2D ObterRetratoTropa(int tropaId)
+    {
+        if (tropaId >= 0 && tropaId < cacheRetratoTropa.Length &&
+            cacheRetratoTropaPronto[tropaId])
+            return cacheRetratoTropa[tropaId];
+        Texture2D resultado = ObterRetratoTropaSemCache(tropaId);
+        if (tropaId >= 0 && tropaId < cacheRetratoTropa.Length)
+        {
+            cacheRetratoTropa[tropaId] = resultado;
+            cacheRetratoTropaPronto[tropaId] = true;
+        }
+        return resultado;
+    }
+
+    private Texture2D ObterRetratoTropaSemCache(int tropaId)
     {
         // Nome novo Tropa_<id>_<Nome>; antigo Tropa_<id> como reserva.
         string nomeNovo = ModeloOrbit.NomeArquivoRetratoTropa(tropaId);
@@ -350,6 +373,21 @@ public class HUDXbox : MonoBehaviour
     // Assim cada personagem pode ganhar imagem própria depois, sem
     // mudar código: é só colocar o arquivo com esse nome na pasta.
     private Texture2D ObterImagemPoder(int liderId, int numeroPoder)
+    {
+        int chavePoder = liderId * 2 + (numeroPoder - 1);
+        if (chavePoder >= 0 && chavePoder < cacheImagemPoder.Length &&
+            cacheImagemPoderPronto[chavePoder])
+            return cacheImagemPoder[chavePoder];
+        Texture2D resultado = ObterImagemPoderSemCache(liderId, numeroPoder);
+        if (chavePoder >= 0 && chavePoder < cacheImagemPoder.Length)
+        {
+            cacheImagemPoder[chavePoder] = resultado;
+            cacheImagemPoderPronto[chavePoder] = true;
+        }
+        return resultado;
+    }
+
+    private Texture2D ObterImagemPoderSemCache(int liderId, int numeroPoder)
     {
         // Nome novo Poder_<id>_<Nome>_<n>; antigo Poder_<id>_<n> depois.
         string nomeNovo = ModeloOrbit.NomeArquivoPoderLider(
@@ -646,6 +684,26 @@ public class HUDXbox : MonoBehaviour
 
     private Vector2 LerDirecaoMenu()
     {
+        // D-pad do controle: os eixos legados Horizontal/Vertical sao
+        // o analogico esquerdo (e WASD/setas), nao o D-pad — sem isto
+        // o D-pad nao navegava em menu nenhum. Um passo por toque
+        // (wasPressedThisFrame, sem repetir segurando); o analogico
+        // mantem a repeticao de 0,20 s de sempre abaixo.
+        Gamepad controleMenu = Gamepad.current;
+        if (controleMenu != null)
+        {
+            Vector2 dirDpad = Vector2.zero;
+            if (controleMenu.dpad.up.wasPressedThisFrame) dirDpad = Vector2.up;
+            else if (controleMenu.dpad.down.wasPressedThisFrame) dirDpad = Vector2.down;
+            else if (controleMenu.dpad.left.wasPressedThisFrame) dirDpad = Vector2.left;
+            else if (controleMenu.dpad.right.wasPressedThisFrame) dirDpad = Vector2.right;
+            if (dirDpad != Vector2.zero)
+            {
+                tempoProximoNav = Time.unscaledTime + 0.20f;
+                return dirDpad;
+            }
+        }
+
         float x = Input.GetAxisRaw("Horizontal");
         float y = Input.GetAxisRaw("Vertical");
 
@@ -670,24 +728,36 @@ public class HUDXbox : MonoBehaviour
         return new Vector2(Mathf.Sign(x) * (x != 0f ? 1f : 0f), Mathf.Sign(y) * (y != 0f ? 1f : 0f));
     }
 
+    // A/B/LB/RB pelo legado (JoystickButton*) E pelo InputSystem
+    // (buttonSouth/East, left/rightShoulder): e o mesmo botao fisico,
+    // o OU so garante o funcionamento se um dos caminhos nao mapear
+    // no UWP. Retorna bool, entao nao dispara a acao duas vezes.
     private bool ConfirmarPressionado()
     {
-        return Input.GetKeyDown(KeyCode.JoystickButton0) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+        Gamepad c = Gamepad.current;
+        return Input.GetKeyDown(KeyCode.JoystickButton0) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
+            || (c != null && c.buttonSouth.wasPressedThisFrame);
     }
 
     private bool VoltarPressionado()
     {
-        return Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.Escape);
+        Gamepad c = Gamepad.current;
+        return Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.Escape)
+            || (c != null && c.buttonEast.wasPressedThisFrame);
     }
 
     private bool AbaAnteriorPressionada()
     {
-        return Input.GetKeyDown(KeyCode.JoystickButton4) || Input.GetKeyDown(KeyCode.Q);
+        Gamepad c = Gamepad.current;
+        return Input.GetKeyDown(KeyCode.JoystickButton4) || Input.GetKeyDown(KeyCode.Q)
+            || (c != null && c.leftShoulder.wasPressedThisFrame);
     }
 
     private bool ProximaAbaPressionada()
     {
-        return Input.GetKeyDown(KeyCode.JoystickButton5) || Input.GetKeyDown(KeyCode.E);
+        Gamepad c = Gamepad.current;
+        return Input.GetKeyDown(KeyCode.JoystickButton5) || Input.GetKeyDown(KeyCode.E)
+            || (c != null && c.rightShoulder.wasPressedThisFrame);
     }
 
     void Update()
@@ -733,7 +803,9 @@ public class HUDXbox : MonoBehaviour
             return;
         }
 
-        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton7))
+        Gamepad controlePausa = Gamepad.current;
+        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton7)
+            || (controlePausa != null && controlePausa.startButton.wasPressedThisFrame))
         {
             AlternarPausa();
             return;
@@ -741,6 +813,16 @@ public class HUDXbox : MonoBehaviour
 
         if (jogoPausado)
         {
+            // [B] volta direto ao jogo (padrao de videogame); o
+            // LiderController ignora esse toque ao despausar, entao
+            // nao vaza como Poder 1.
+            if (VoltarPressionado())
+            {
+                SonsOrbit.Tocar(SonsOrbit.Som.Voltar, 0.45f);
+                AlternarPausa();
+                return;
+            }
+
             Vector2 dir = LerDirecaoMenu();
             if (dir.x != 0f || dir.y != 0f)
             {
@@ -859,8 +941,9 @@ public class HUDXbox : MonoBehaviour
                 return;
             }
 
-            if (dir.y > 0f) focoEscolherModo = 3;
+            if (dir.y > 0f) focoEscolherModo = (focoEscolherModo == 4) ? 1 : 3;
             else if (dir.y < 0f && focoEscolherModo == 3) focoEscolherModo = 0;
+            else if (dir.y < 0f && focoEscolherModo < 3) focoEscolherModo = 4;
             else if (dir.x > 0f && focoEscolherModo < 3) focoEscolherModo = (focoEscolherModo + 1) % 3;
             else if (dir.x < 0f && focoEscolherModo < 3) focoEscolherModo = (focoEscolherModo + 2) % 3;
 
@@ -891,6 +974,10 @@ public class HUDXbox : MonoBehaviour
                     focoGradeIndex = 0;
                     focoNaBarraSlotsBolsa = false;
                     telaAtual = TelaMenu.Bolsa;
+                }
+                else if (focoEscolherModo == 4)
+                {
+                    telaAtual = TelaMenu.Lobby;
                 }
             }
             return;
@@ -944,14 +1031,18 @@ public class HUDXbox : MonoBehaviour
                 else if (focoBatalhaLivre == 4) focoBatalhaLivre = 5;
                 else if (focoBatalhaLivre >= 5 && focoBatalhaLivre <= 7) focoBatalhaLivre = 10;
                 else if (focoBatalhaLivre == 8) focoBatalhaLivre = 9;
-                else if (focoBatalhaLivre == 9) focoBatalhaLivre = 14;
+                else if (focoBatalhaLivre == 9) focoBatalhaLivre = 16;
+                else if (focoBatalhaLivre == 16) focoBatalhaLivre = 14;
                 else if (focoBatalhaLivre >= 10 && focoBatalhaLivre <= 14) focoBatalhaLivre = 15;
             }
             else if (dir.y > 0f)
             {
                 if (focoBatalhaLivre == 15) focoBatalhaLivre = 12;
+                else if (focoBatalhaLivre == 17) focoBatalhaLivre = 10;
+                else if (focoBatalhaLivre == 16) focoBatalhaLivre = 9;
                 else if (focoBatalhaLivre >= 10 && focoBatalhaLivre <= 12) focoBatalhaLivre = 5;
-                else if (focoBatalhaLivre >= 13 && focoBatalhaLivre <= 14) focoBatalhaLivre = 9;
+                else if (focoBatalhaLivre == 13) focoBatalhaLivre = 9;
+                else if (focoBatalhaLivre == 14) focoBatalhaLivre = 16;
                 else if (focoBatalhaLivre >= 5 && focoBatalhaLivre <= 7) focoBatalhaLivre = 4;
                 else if (focoBatalhaLivre > 0 && focoBatalhaLivre <= 4) focoBatalhaLivre--;
                 else if (focoBatalhaLivre == 9) focoBatalhaLivre = 8;
@@ -961,15 +1052,29 @@ public class HUDXbox : MonoBehaviour
                 if (focoBatalhaLivre >= 0 && focoBatalhaLivre <= 4) focoBatalhaLivre = 8;
                 else if (focoBatalhaLivre == 5 || focoBatalhaLivre == 6) focoBatalhaLivre++;
                 else if (focoBatalhaLivre == 7) focoBatalhaLivre = 9;
+                else if (focoBatalhaLivre == 17) focoBatalhaLivre = 15;
                 else if (focoBatalhaLivre >= 10 && focoBatalhaLivre < 14) focoBatalhaLivre++;
             }
             else if (dir.x < 0f)
             {
                 if (focoBatalhaLivre == 8) focoBatalhaLivre = 0;
                 else if (focoBatalhaLivre == 9) focoBatalhaLivre = 7;
+                else if (focoBatalhaLivre == 16) focoBatalhaLivre = 7;
+                else if (focoBatalhaLivre == 15) focoBatalhaLivre = 17;
                 else if (focoBatalhaLivre == 6 || focoBatalhaLivre == 7) focoBatalhaLivre--;
                 else if (focoBatalhaLivre > 10 && focoBatalhaLivre <= 14) focoBatalhaLivre--;
             }
+
+            // [LB]/[RB] (teclado Q/E) voltam/avancam personagem ou
+            // skin quando o foco esta neles: o [A] so avancava.
+            if (focoBatalhaLivre == 8 && AbaAnteriorPressionada())
+                TrocarAnteriorLiderDesbloqueado(perfil);
+            else if (focoBatalhaLivre == 8 && ProximaAbaPressionada())
+                TrocarProximoLiderDesbloqueado(perfil);
+            else if (focoBatalhaLivre == 9 && AbaAnteriorPressionada())
+                TrocarAnteriorSkinDesbloqueada(perfil);
+            else if (focoBatalhaLivre == 9 && ProximaAbaPressionada())
+                TrocarProximaSkinDesbloqueada(perfil);
 
             if (confirmar)
             {
@@ -989,6 +1094,17 @@ public class HUDXbox : MonoBehaviour
                 else if (focoBatalhaLivre == 15)
                 {
                     GameManager.Instance.IniciarModoBatalhaLivre(mapaLivreSelecionado, difSelecionada);
+                }
+                else if (focoBatalhaLivre == 16)
+                {
+                    abaBolsa = 0;
+                    focoGradeIndex = 0;
+                    focoNaBarraSlotsBolsa = false;
+                    telaAtual = TelaMenu.Bolsa;
+                }
+                else if (focoBatalhaLivre == 17)
+                {
+                    telaAtual = TelaMenu.EscolherModo;
                 }
             }
             return;
@@ -1069,20 +1185,80 @@ public class HUDXbox : MonoBehaviour
                 return;
             }
 
-            if (dir.y < 0f)
+            // Foco: 0..4 Mapas | 5 Comandante | 6 Skin | 7 Bolsa |
+            // 8 Iniciar | 9 Voltar. Antes so os mapas tinham foco e
+            // trocar comandante/skin/abrir a bolsa era so no clique.
+            // mapaSobSelecionado (desenhado) e mapaSobrevSelecionado
+            // (iniciado) andam juntos: antes o direcional mudava o
+            // mapa que iniciava sem mudar o destaque na tela.
+            if (focoSobrevivencia <= 4)
             {
-                focoSobrevivencia = (focoSobrevivencia + 1) % 5;
-                mapaSobrevSelecionado = focoSobrevivencia;
+                if (dir.y < 0f)
+                    focoSobrevivencia = (focoSobrevivencia + 1) % 5;
+                else if (dir.y > 0f)
+                    focoSobrevivencia = (focoSobrevivencia + 4) % 5;
+                else if (dir.x > 0f)
+                    focoSobrevivencia = 5;
+                if (focoSobrevivencia <= 4)
+                {
+                    mapaSobrevSelecionado = focoSobrevivencia;
+                    mapaSobSelecionado = focoSobrevivencia;
+                }
             }
-            else if (dir.y > 0f)
+            else if (focoSobrevivencia == 5)
             {
-                focoSobrevivencia = (focoSobrevivencia + 4) % 5;
-                mapaSobrevSelecionado = focoSobrevivencia;
+                if (dir.y < 0f) focoSobrevivencia = 6;
+                else if (dir.x < 0f) focoSobrevivencia = mapaSobrevSelecionado;
             }
+            else if (focoSobrevivencia == 6)
+            {
+                if (dir.y > 0f) focoSobrevivencia = 5;
+                else if (dir.y < 0f) focoSobrevivencia = 7;
+                else if (dir.x < 0f) focoSobrevivencia = mapaSobrevSelecionado;
+            }
+            else if (focoSobrevivencia == 7)
+            {
+                if (dir.y > 0f) focoSobrevivencia = 6;
+                else if (dir.y < 0f) focoSobrevivencia = 8;
+                else if (dir.x < 0f) focoSobrevivencia = mapaSobrevSelecionado;
+            }
+            else if (focoSobrevivencia == 8)
+            {
+                if (dir.y > 0f) focoSobrevivencia = 7;
+                else if (dir.x < 0f) focoSobrevivencia = 9;
+            }
+            else if (focoSobrevivencia == 9)
+            {
+                if (dir.y > 0f) focoSobrevivencia = 4;
+                else if (dir.x > 0f) focoSobrevivencia = 8;
+            }
+
+            if (focoSobrevivencia == 5 && AbaAnteriorPressionada())
+                TrocarAnteriorLiderDesbloqueado(perfil);
+            else if (focoSobrevivencia == 5 && ProximaAbaPressionada())
+                TrocarProximoLiderDesbloqueado(perfil);
+            else if (focoSobrevivencia == 6 && AbaAnteriorPressionada())
+                TrocarAnteriorSkinDesbloqueada(perfil);
+            else if (focoSobrevivencia == 6 && ProximaAbaPressionada())
+                TrocarProximaSkinDesbloqueada(perfil);
 
             if (confirmar)
             {
-                GameManager.Instance.IniciarModoSobrevivencia(mapaSobrevSelecionado);
+                if (focoSobrevivencia <= 4 || focoSobrevivencia == 8)
+                    GameManager.Instance.IniciarModoSobrevivencia(mapaSobrevSelecionado);
+                else if (focoSobrevivencia == 5)
+                    TrocarProximoLiderDesbloqueado(perfil);
+                else if (focoSobrevivencia == 6)
+                    TrocarProximaSkinDesbloqueada(perfil);
+                else if (focoSobrevivencia == 7)
+                {
+                    abaBolsa = 1;
+                    focoGradeIndex = 0;
+                    focoNaBarraSlotsBolsa = false;
+                    telaAtual = TelaMenu.Bolsa;
+                }
+                else if (focoSobrevivencia == 9)
+                    telaAtual = TelaMenu.EscolherModo;
             }
             return;
         }
@@ -1119,6 +1295,8 @@ public class HUDXbox : MonoBehaviour
                 if (dir.x > 0f) slotBolsaSelecionado = (slotBolsaSelecionado + 1) % 5;
                 else if (dir.x < 0f) slotBolsaSelecionado = (slotBolsaSelecionado + 4) % 5;
                 else if (dir.y > 0f) focoNaBarraSlotsBolsa = false;
+                // [A] confirma o slot escolhido e volta para a grade.
+                if (confirmar) focoNaBarraSlotsBolsa = false;
                 return;
             }
 
@@ -1406,6 +1584,9 @@ public class HUDXbox : MonoBehaviour
     {
         if (estilosCriados) return;
         estilosCriados = true;
+        // Estilos recriados (texto maior/alto contraste): o estilo de
+        // batalha reaproveitado nasce de novo a partir do header novo.
+        estiloTextoBatalhaCache = null;
 
         texBranca = new Texture2D(1, 1);
         texBranca.SetPixel(0, 0, Color.white);
@@ -1931,10 +2112,17 @@ public class HUDXbox : MonoBehaviour
     // caixinhas baixas (foto do teste: "PODER 1" e "5. Colosso"
     // cortados). Respeita a opção de texto maior; quem chama encolhe a
     // fonte com EncolherFonteParaCaber para caber na largura.
+    // Um único estilo reaproveitado: quem chama desenha o texto na hora
+    // e só depois pede o próximo, então reconfigurar o mesmo objeto não
+    // muda nada na tela — só para de alocar GUIStyle a cada texto.
+    private GUIStyle estiloTextoBatalhaCache;
+
     private GUIStyle EstiloTextoBatalha(int tamanhoBase, Color cor,
         bool negrito = true)
     {
-        GUIStyle estilo = new GUIStyle(estiloHeaderTexto);
+        if (estiloTextoBatalhaCache == null)
+            estiloTextoBatalhaCache = new GUIStyle(estiloHeaderTexto);
+        GUIStyle estilo = estiloTextoBatalhaCache;
         estilo.fontSize = Mathf.RoundToInt(tamanhoBase * OpcoesOrbit.FatorTexto);
         estilo.fontStyle = negrito ? FontStyle.Bold : FontStyle.Normal;
         estilo.alignment = TextAnchor.MiddleLeft;
@@ -1946,11 +2134,14 @@ public class HUDXbox : MonoBehaviour
         return estilo;
     }
 
+    private static readonly GUIContent conteudoMedirTexto = new GUIContent();
+
     private static void EncolherFonteParaCaber(GUIStyle estilo, string texto,
         float larguraMax, int tamanhoMinimo)
     {
+        conteudoMedirTexto.text = texto;
         while (estilo.fontSize > tamanhoMinimo &&
-               estilo.CalcSize(new GUIContent(texto)).x > larguraMax)
+               estilo.CalcSize(conteudoMedirTexto).x > larguraMax)
             estilo.fontSize--;
     }
 
@@ -2824,12 +3015,12 @@ public class HUDXbox : MonoBehaviour
         return algumAtivo ? texturaVitrine3D : null;
     }
 
-    private bool DesenharBotaoSeletorLateral(Rect area, string titulo, string subtitulo, int indiceFoco)
+    private bool DesenharBotaoSeletorLateral(Rect area, string titulo, string subtitulo, int indiceFoco, bool focadoForcado = false)
     {
         bool hover = area.Contains(Event.current.mousePosition);
-        if (hover && MouseMexeu()) focoBatalhaLivre = indiceFoco;
+        if (hover && MouseMexeu() && indiceFoco >= 0) focoBatalhaLivre = indiceFoco;
 
-        bool focado = (focoBatalhaLivre == indiceFoco);
+        bool focado = focadoForcado || (indiceFoco >= 0 && focoBatalhaLivre == indiceFoco);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
 
         Color corAnt = GUI.color;
@@ -3561,7 +3752,7 @@ public class HUDXbox : MonoBehaviour
             ? new Color(0.92f, 0.98f, 1f)
             : new Color(0.80f, 0.90f, 1f);
         string textoDica =
-            "[A] Confirmar   •   Direcional / Setas: Navegar   •   Mouse: Clicar";
+            "[A] Confirmar   •   D-Pad / Analógico / Setas: Navegar   •   Mouse: Clicar";
         AjustarFonteParaCaber(stDica, textoDica, area.width - 56f, 10);
         DesenharLabelLobby(new Rect(area.x + 24f, area.yMax - 42f,
             area.width - 48f, 30f), textoDica, stDica);
@@ -3634,7 +3825,7 @@ public class HUDXbox : MonoBehaviour
         if (telaAtual == TelaMenu.EscolherModo)
         {
             slotAbertoParaTroca = -1;
-            DesenharTextoComSombra(new Rect(0f, 62f, w, 36f), "ESCOLHA O MODO DE JOGO — [A] Confirmar | [B] Voltar", estiloPainelTransparente);
+            DesenharTextoComSombra(new Rect(0f, 62f, w, 36f), "ESCOLHA O MODO DE JOGO — [D-Pad/Analógico] Navegar | [A] Confirmar | [B] Voltar", estiloPainelTransparente);
 
             Rect btnBolsaAtalho = new Rect((w - 360f) / 2f, 98f, 360f, 44f);
             if (DesenharBotaoCustomizado(btnBolsaAtalho, texBotaoTrocarBolsa, "Trocar Personagem / Skin na Bolsa", focoEscolherModo == 3, 3))
@@ -3713,7 +3904,7 @@ public class HUDXbox : MonoBehaviour
 
         else if (telaAtual == TelaMenu.PrepBatalhaLivre)
         {
-            DesenharTextoComSombra(new Rect(0f, 58f, w, 32f), "LIVRE — [A] Selecionar/Trocar | [B] Voltar", estiloPainelTransparente);
+            DesenharTextoComSombra(new Rect(0f, 58f, w, 32f), "LIVRE — [D-Pad/Analógico] Navegar | [A] Selecionar/Trocar | [LB/RB] Personagem/Skin ◄► | [B] Voltar", estiloPainelTransparente);
 
             float painelY = 96f;
             float painelH = 380f; // Área central e laterais (um pouco menor para os cards da esquadra em pé caberem embaixo)
@@ -3913,6 +4104,7 @@ public class HUDXbox : MonoBehaviour
             float rodapeY = slotsY + slotsH + 8f;
             Rect btnVoltarBL = new Rect(margemX, rodapeY, 240f, 46f);
             bool hoverVoltarBL = btnVoltarBL.Contains(Event.current.mousePosition);
+            if (hoverVoltarBL && MouseMexeu()) focoBatalhaLivre = 17;
             if (DesenharBotaoCustomizado(btnVoltarBL, TexturaBotaoVoltar(), "◄ VOLTAR [B]", hoverVoltarBL || focoBatalhaLivre == 17, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
@@ -4024,7 +4216,7 @@ public class HUDXbox : MonoBehaviour
 
         else if (telaAtual == TelaMenu.PrepCampanha)
         {
-            DesenharTextoComSombra(new Rect(0f, 58f, w, 34f), "LABIRINTO — [LB / RB] Nível | [Direcional] Fase | [A] Jogar | [B] Voltar", estiloPainelTransparente);
+            DesenharTextoComSombra(new Rect(0f, 58f, w, 34f), "LABIRINTO — [LB / RB] Nível | [D-Pad/Analógico] Fase | [A] Jogar | [B] Voltar", estiloPainelTransparente);
 
             float janW = 940f;
             float janH = 515f;
@@ -4217,7 +4409,7 @@ public class HUDXbox : MonoBehaviour
 
         else if (telaAtual == TelaMenu.PrepSobrevivencia)
         {
-            DesenharTextoComSombra(new Rect(0f, 58f, w, 34f), "MODO ONDA — [Direcional] Mapa | [A] Iniciar Cerco | [B] Voltar", estiloPainelTransparente);
+            DesenharTextoComSombra(new Rect(0f, 58f, w, 34f), "MODO ONDA — [D-Pad/Analógico] Navegar | [A] Selecionar/Iniciar | [LB/RB] Comandante/Skin ◄► | [B] Voltar", estiloPainelTransparente);
 
             float painelY = 102f;
             float painelH = 445f;
@@ -4268,12 +4460,21 @@ public class HUDXbox : MonoBehaviour
             {
                 Rect rMapaSob = new Rect(painelEsq.x + 14f, painelEsq.y + 48f + m * 64f, painelEsq.width - 28f, 54f);
                 bool hoverM = rMapaSob.Contains(Event.current.mousePosition);
-                if (hoverM && MouseMexeu()) mapaSobSelecionado = m;
+                if (hoverM && MouseMexeu())
+                {
+                    mapaSobSelecionado = m;
+                    mapaSobrevSelecionado = m;
+                    focoSobrevivencia = m;
+                }
 
                 bool selM = (mapaSobSelecionado == m);
 
                 if (BotaoComSom(rMapaSob, GUIContent.none, GUIStyle.none))
+                {
                     mapaSobSelecionado = m;
+                    mapaSobrevSelecionado = m;
+                    focoSobrevivencia = m;
+                }
 
                 Color cTema = coresCerco[m];
                 GUI.color = selM
@@ -4332,11 +4533,13 @@ public class HUDXbox : MonoBehaviour
             DadosSkin skinSob = perfil.ObterSkinEquipada();
 
             Rect rBtnLiderSob = new Rect(painelDir.x + 14f, painelDir.y + 48f, painelDir.width - 28f, 52f);
-            if (DesenharBotaoSeletorLateral(rBtnLiderSob, "◄ Trocar Comandante ►", liderSob.nome, -1))
+            if (rBtnLiderSob.Contains(Event.current.mousePosition) && MouseMexeu()) focoSobrevivencia = 5;
+            if (DesenharBotaoSeletorLateral(rBtnLiderSob, "◄ Trocar Comandante ►", liderSob.nome, -1, focoSobrevivencia == 5))
                 TrocarProximoLiderDesbloqueado(perfil);
 
             Rect rBtnSkinSob = new Rect(painelDir.x + 14f, painelDir.y + 108f, painelDir.width - 28f, 52f);
-            if (DesenharBotaoSeletorLateral(rBtnSkinSob, "◄ Trocar Skin ►", skinSob.nome, -1))
+            if (rBtnSkinSob.Contains(Event.current.mousePosition) && MouseMexeu()) focoSobrevivencia = 6;
+            if (DesenharBotaoSeletorLateral(rBtnSkinSob, "◄ Trocar Skin ►", skinSob.nome, -1, focoSobrevivencia == 6))
                 TrocarProximaSkinDesbloqueada(perfil);
 
             // Lista compacta dos 5 soldados equipados para o cerco
@@ -4391,7 +4594,8 @@ public class HUDXbox : MonoBehaviour
             }
 
             Rect rBtnBolsaSob = new Rect(painelDir.x + 14f, painelDir.yMax - 64f, painelDir.width - 28f, 50f);
-            if (DesenharBotaoSeletorLateral(rBtnBolsaSob, "EDITAR ESQUADRA NA BOLSA", "Trocar soldados antes do cerco", -1))
+            if (rBtnBolsaSob.Contains(Event.current.mousePosition) && MouseMexeu()) focoSobrevivencia = 7;
+            if (DesenharBotaoSeletorLateral(rBtnBolsaSob, "EDITAR ESQUADRA NA BOLSA", "Trocar soldados antes do cerco", -1, focoSobrevivencia == 7))
             {
                 abaBolsa = 1;
                 focoGradeIndex = 0;
@@ -4405,12 +4609,14 @@ public class HUDXbox : MonoBehaviour
             float rodapeY = painelY + painelH + 18f;
             Rect btnVoltarSob = new Rect(margemX, rodapeY, 240f, 46f);
             bool hoverVoltarSob = btnVoltarSob.Contains(Event.current.mousePosition);
-            if (DesenharBotaoCustomizado(btnVoltarSob, TexturaBotaoVoltar(), "◄ VOLTAR [B]", hoverVoltarSob, -1))
+            if (hoverVoltarSob && MouseMexeu()) focoSobrevivencia = 9;
+            if (DesenharBotaoCustomizado(btnVoltarSob, TexturaBotaoVoltar(), "◄ VOLTAR [B]", hoverVoltarSob || focoSobrevivencia == 9, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
             Rect btnIniciarSob = new Rect((w - 380f) / 2f, rodapeY - 2f, 380f, 50f);
             bool hoverIniciarSob = btnIniciarSob.Contains(Event.current.mousePosition);
-            if (DesenharBotaoIniciarDestaque(btnIniciarSob, "INICIAR MODO ONDA! [A]", hoverIniciarSob))
+            if (hoverIniciarSob && MouseMexeu()) focoSobrevivencia = 8;
+            if (DesenharBotaoIniciarDestaque(btnIniciarSob, "INICIAR MODO ONDA! [A]", hoverIniciarSob || focoSobrevivencia == 8))
                 GameManager.Instance.IniciarModoSobrevivencia(mapaSobSelecionado);
 
             if (slotTipSob >= 0)
@@ -4663,7 +4869,7 @@ public class HUDXbox : MonoBehaviour
         estiloDica.fontStyle = FontStyle.Normal;
         estiloDica.normal.textColor = new Color(0.80f, 0.88f, 0.95f);
         GUI.Label(new Rect(painel.x + 30f, linhaY + 8f, painel.width - 60f, 30f),
-            "[Direcional] escolher   •   [◄ ►] ajustar   •   [A] alternar   •   [B] voltar (salva sozinho)",
+            "[D-Pad/Analógico] escolher   •   [◄ ►] ajustar   •   [A] alternar   •   [B] voltar (salva sozinho)",
             estiloDica);
     }
 
@@ -4688,10 +4894,14 @@ public class HUDXbox : MonoBehaviour
             "[F / RB]; pousado você atira no chão e nas casinhas. Tiro de voo não acerta o chão, " +
             "e tiro do chão não acerta nave voando.\n\n" +
             "SOLDADOS: [D-pad ←→] troca o card e [D-pad ↑] cria o soldado (teclado: 4–8/clique). " +
-            "Embarque na base central e solte no campo. Ordens: [1] Avançar, [2] Seguir, " +
-            "[3] Defender; [Q / LB] seleciona os de perto.\n\n" +
+            "Embarque na base central e solte no campo [F / RB]. Ordens: [D-pad ↓] alterna " +
+            "Avançar/Seguir/Defender (teclado: [1] [2] [3]); [Q / LB] seleciona os de perto.\n\n" +
             "PODERES: [R / B] tiro triplo e [T / Y] poder especial do personagem. Evolua uma " +
-            "casinha sua com [E] perto dela. Cure-se voando sobre sua base central.\n\n" +
+            "casinha sua com [L3 / E] perto dela. Zoom da câmera: [LT] aproxima, [RT] afasta. " +
+            "Pausa: [Start / ESC] ([B] continua). No preparo do modo Onda, [View / Enter] " +
+            "inicia a onda já. Cure-se voando sobre sua base central.\n\n" +
+            "MENUS: [D-pad ou analógico esquerdo] navega, [A] confirma, [B] volta, " +
+            "[LB / RB] troca de aba na Bolsa/Loja e o nível no Labirinto.\n\n" +
             "Se você morrer, renasce na sua base após a contagem de 5 segundos — o comandante " +
             "inimigo também. Fique de olho no alerta de base sob ataque e no radar (canto " +
             "superior direito): a seta vermelha na borda aponta para a base em perigo.";
@@ -4710,7 +4920,7 @@ public class HUDXbox : MonoBehaviour
         stTopoGuia.fontSize = 13;
         stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
         GUI.Label(new Rect(janela.x + 275f, janela.y + 10f, 710f, 28f),
-            "[LB / RB] Trocar Aba  •  [Direcional] Navegar  •  [A] Equipar  •  [B] Voltar", stTopoGuia);
+            "[LB / RB] Trocar Aba  •  [D-Pad/Analógico] Navegar  •  [A] Equipar  •  [B] Voltar", stTopoGuia);
 
         Rect btnFecharX = new Rect(janela.xMax - 44f, janela.y + 8f, 34f, 30f);
         if (DesenharBotaoCustomizado(btnFecharX, null, "X", btnFecharX.Contains(Event.current.mousePosition), -1))
@@ -5220,7 +5430,7 @@ public class HUDXbox : MonoBehaviour
         stTopoGuia.fontSize = 13;
         stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
         GUI.Label(new Rect(janela.x + 275f, janela.y + 10f, 710f, 28f),
-            "[LB / RB] Trocar Aba  •  [Direcional] Navegar  •  [A] Comprar  •  [B] Voltar", stTopoGuia);
+            "[LB / RB] Trocar Aba  •  [D-Pad/Analógico] Navegar  •  [A] Comprar  •  [B] Voltar", stTopoGuia);
 
         Rect btnFecharX = new Rect(janela.xMax - 44f, janela.y + 8f, 34f, 30f);
         if (!confirmandoCompra && DesenharBotaoCustomizado(btnFecharX, null, "X", btnFecharX.Contains(Event.current.mousePosition), -1))
@@ -5679,9 +5889,39 @@ public class HUDXbox : MonoBehaviour
         }
     }
 
+    private void TrocarAnteriorLiderDesbloqueado(PerfilManager perfil)
+    {
+        int total = perfil.catalogoLideres.Count;
+        for (int i = 1; i <= total; i++)
+        {
+            int cand = ((perfil.liderEquipadoId - i) % total + total) % total;
+            if (perfil.PossuiLider(cand))
+            {
+                perfil.EquiparLider(cand);
+                GameManager.Instance.AtualizarVisualVitrineLider();
+                return;
+            }
+        }
+    }
+
+    private void TrocarAnteriorSkinDesbloqueada(PerfilManager perfil)
+    {
+        int total = perfil.catalogoSkins.Count;
+        for (int i = 1; i <= total; i++)
+        {
+            int cand = ((perfil.skinEquipadaId - i) % total + total) % total;
+            if (perfil.PossuiSkin(cand))
+            {
+                perfil.EquiparSkin(cand);
+                GameManager.Instance.AtualizarVisualVitrineLider();
+                return;
+            }
+        }
+    }
+
     private void DesenharHUDBatalha(float w, float h, PerfilManager perfil)
     {
-        LiderController lider = FindFirstObjectByType<LiderController>();
+        LiderController lider = RegistroOrbit.Lider;
         if (lider == null) return;
 
         DadosLider liderEq = perfil.ObterLiderEquipado();
@@ -5707,7 +5947,7 @@ public class HUDXbox : MonoBehaviour
         {
             int proxOnda = GameManager.Instance.ondaAtual + 1;
             GUI.Box(new Rect((w - 700f) / 2f, statusY, 700f, 46f),
-                "PREPARO PARA A ONDA " + proxOnda + " (" + Mathf.CeilToInt(GameManager.Instance.tempoPreparoRestante) + "s) — Aperte [Enter] para iniciar agora!\nCompre soldados, embarque na Base [F / RB] e solte onde quiser que eles fiquem parados defendendo!",
+                "PREPARO PARA A ONDA " + proxOnda + " (" + Mathf.CeilToInt(GameManager.Instance.tempoPreparoRestante) + "s) — Aperte [View / Enter] para iniciar agora!\nCrie soldados [D-Pad ↑], embarque na Base [F / RB] e solte onde quiser que eles fiquem parados defendendo!",
                 estiloCardSelecionado);
             statusY += 54f;
         }
@@ -5779,7 +6019,7 @@ public class HUDXbox : MonoBehaviour
             bool selecionada = tropaAtual.StartsWith((i + 1).ToString());
             Rect areaCard = new Rect(inicioX + i * (largCard + 8f), posY, largCard, altCard);
 
-            if (BotaoComSom(areaCard, GUIContent.none, GUIStyle.none))
+            if (!jogoPausado && BotaoComSom(areaCard, GUIContent.none, GUIStyle.none))
             {
                 if (baseJog != null)
                     baseJog.EncomendarConstrucaoTropa(tSlot);
@@ -5875,6 +6115,8 @@ public class HUDXbox : MonoBehaviour
             }
         }
 
+        GUI.Label(new Rect(20f, posY - 46f, 760f, 22f),
+            "Ordem das tropas: " + lider.ObterOrdemAtualTexto() + "  ([D-Pad ↓] alterna · [1][2][3])  |  Evoluir base perto dela: [L3] / [E]  |  Zoom: [LT]/[RT]");
         GUI.Label(new Rect(20f, posY - 24f, 760f, 22f), "[D-Pad ←→] Trocar card · [D-Pad ↑] Criar soldado (até 5 na fila) | [F / RB] Embarcar na Base e Soltar");
 
         string cd1 = lider.ObterCooldownPoder1();
@@ -5916,9 +6158,15 @@ public class HUDXbox : MonoBehaviour
                 "• Voar / Pousar:  Botão [A]  /  ESPAÇO (Atirar voando só acerta naves no ar)\n" +
                 "• Poder 1 (Tiro Triplo):  Botão [B]  /  Tecla [R]\n" +
                 "• Poder 2 (Especial do Líder):  Botão [Y]  /  Tecla [T]\n" +
-                "• Selecionar Tropas no Voo:  Botão [LB]  /  Tecla [Q]   |   Ordens: [1] [2] [3]\n" +
+                "• Atirar parado na mira: Botão [X]  /  Tecla [J]\n" +
+                "• Selecionar Tropas no Voo:  Botão [LB]  /  Tecla [Q]\n" +
+                "• Ordens (Avançar/Seguir/Defender): [D-Pad ↓] alterna  /  Teclas [1] [2] [3]\n" +
                 "• Embarcar/Soltar Soldados (até 5): [RB] / [F] (No modo Onda ficam parados onde soltar)\n" +
-                "• Criar Soldados (fila de 5): [D-Pad ←→] trocar card · [D-Pad ↑] criar · [TAB]+[Z]/clique";
+                "• Criar Soldados (fila de 5): [D-Pad ←→] trocar card · [D-Pad ↑] criar · [TAB]+[Z]/clique\n" +
+                "• Evoluir base perto dela: [L3] (clique analógico esquerdo)  /  Tecla [E]\n" +
+                "• Zoom da câmera: [LT] aproxima · [RT] afasta  /  Scroll do mouse\n" +
+                "• Preparo do modo Onda: [View] inicia a onda já  /  Tecla [Enter]\n" +
+                "• Pausa: [Start]  /  [ESC]   |   Continuar: [A] ou [B]   |   Menus: [A] confirma, [B] volta";
 
             GUIStyle stGuiaPausa = new GUIStyle(estiloHeaderTexto);
             stGuiaPausa.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
@@ -5930,12 +6178,12 @@ public class HUDXbox : MonoBehaviour
 
             Rect btnContinuar = new Rect(caixaPausa.x + 85f, caixaPausa.y + 360f, 200f, 46f);
             if (btnContinuar.Contains(Event.current.mousePosition) && MouseMexeu()) focoPausa = 0;
-            if (DesenharBotaoCustomizado(btnContinuar, null, "CONTINUAR JOGO", focoPausa == 0, -1))
+            if (DesenharBotaoCustomizado(btnContinuar, null, "CONTINUAR [A/B]", focoPausa == 0, -1))
                 AlternarPausa();
 
             Rect btnSair = new Rect(caixaPausa.x + 355f, caixaPausa.y + 360f, 200f, 46f);
             if (btnSair.Contains(Event.current.mousePosition) && MouseMexeu()) focoPausa = 1;
-            if (DesenharBotaoCustomizado(btnSair, TexturaBotaoVoltar(), "SAIR PARA O LOBBY", focoPausa == 1, -1))
+            if (DesenharBotaoCustomizado(btnSair, TexturaBotaoVoltar(), "SAIR PARA O LOBBY [A]", focoPausa == 1, -1))
             {
                 Time.timeScale = 1f;
                 jogoPausado = false;
@@ -6071,9 +6319,6 @@ public class HUDXbox : MonoBehaviour
     private GUIStyle estiloDistanciaAlertaCache;
     private GUIStyle estiloRadarMiniCache;
     // Tropas/inimigo do radar buscados no máximo 4x por segundo.
-    private TropaController[] tropasRadarCache;
-    private InimigoIA inimigoRadarCache;
-    private float proximaAtualizacaoRadar = 0f;
     // Entrada suave do banner quando um alerta novo aparece.
     private BaseController ultimaBaseAlerta;
     private float alertaBaseDesde = -10f;
@@ -6471,17 +6716,10 @@ public class HUDXbox : MonoBehaviour
             }
         }
 
-        // Tropas e líder inimigo em cache: busca cara só 4x por segundo.
-        if (tropasRadarCache == null || Time.unscaledTime >= proximaAtualizacaoRadar)
+        // Tropas e líder inimigo direto do RegistroOrbit: lista pronta,
+        // sem busca na cena nem array novo a cada atualização do radar.
         {
-            tropasRadarCache = FindObjectsByType<TropaController>(FindObjectsSortMode.None);
-            inimigoRadarCache = FindFirstObjectByType<InimigoIA>();
-            proximaAtualizacaoRadar = Time.unscaledTime + 0.25f;
-        }
-
-        if (tropasRadarCache != null)
-        {
-            foreach (TropaController t in tropasRadarCache)
+            foreach (TropaController t in RegistroOrbit.Tropas)
             {
                 if (t == null || !t.gameObject.activeInHierarchy) continue;
                 Vector2 p = MundoParaMinimapa(t.transform.position, mapX, mapY, mapW, mapH, mundo);
@@ -6496,7 +6734,7 @@ public class HUDXbox : MonoBehaviour
             }
         }
 
-        InimigoIA inimigo = inimigoRadarCache;
+        InimigoIA inimigo = RegistroOrbit.Inimigo;
         if (inimigo != null && inimigo.gameObject.activeInHierarchy && !inimigo.estaMorto)
         {
             Vector2 pIni = MundoParaMinimapa(inimigo.transform.position, mapX, mapY, mapW, mapH, mundo);

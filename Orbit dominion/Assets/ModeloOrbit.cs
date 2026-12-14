@@ -437,22 +437,15 @@ public static class ModeloOrbit
         if (pai == null) return Vector3.one * escalaMundo;
         Quaternion inversaPai = Quaternion.Inverse(pai.rotation);
         Vector3 perda = pai.lossyScale;
-        float[] resultado = new float[3];
-        for (int i = 0; i < 3; i++)
-        {
-            Vector3 eixoMundo = rotacaoMundo * Eixo(i);
-            Vector3 eixoNoPai = inversaPai * eixoMundo;
-            float efetiva = Vector3.Scale(perda, eixoNoPai).magnitude;
-            resultado[i] = escalaMundo / Mathf.Max(efetiva, 0.0001f);
-        }
-        return new Vector3(resultado[0], resultado[1], resultado[2]);
-    }
-
-    private static Vector3 Eixo(int i)
-    {
-        if (i == 0) return Vector3.right;
-        if (i == 1) return Vector3.up;
-        return Vector3.forward;
+        // Sem array temporário: a barra de vida chama isto a cada quadro
+        // para cada unidade (alocação por quadro vira coleta de lixo).
+        Vector3 eixoX = inversaPai * (rotacaoMundo * Vector3.right);
+        Vector3 eixoY = inversaPai * (rotacaoMundo * Vector3.up);
+        Vector3 eixoZ = inversaPai * (rotacaoMundo * Vector3.forward);
+        return new Vector3(
+            escalaMundo / Mathf.Max(Vector3.Scale(perda, eixoX).magnitude, 0.0001f),
+            escalaMundo / Mathf.Max(Vector3.Scale(perda, eixoY).magnitude, 0.0001f),
+            escalaMundo / Mathf.Max(Vector3.Scale(perda, eixoZ).magnitude, 0.0001f));
     }
 
     // Mede o modelo já alinhado ao mundo, escala para o tamanho alvo e

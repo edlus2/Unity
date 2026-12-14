@@ -547,3 +547,41 @@ modos usam o mesmo fundo claro do hangar do lobby (Fundo_Lobby) e
 painéis de vidro claro, com botões todos iguais e borda ciano só no
 mouse/foco do controle — sem amarelo permanente. Pausa e fim de
 partida usam os mesmos botões do menu. Nada de regra/preço mudou.
+
+## Auditoria de controle Xbox (14/12/2026)
+
+Conferidas todas as ações do jogo no controle. O que faltava e foi
+corrigido: **D-pad não navegava nos menus** (só o analógico esquerdo;
+os eixos legados Horizontal/Vertical não são o D-pad) — agora D-pad e
+analógico navegam, um passo por toque no D-pad. **Ordens das tropas**
+eram só teclado 1/2/3 — agora **D-pad ↓ alterna
+Avançar/Seguir/Defender** (nome escrito no HUD, som e anel na cor da
+ordem). **Evoluir base** era só tecla E — agora **L3** (clique do
+analógico esquerdo) perto da base. **Iniciar a onda já no preparo**
+era só Enter — agora **View**. Na tela do modo **Onda**, trocar
+comandante/skin e abrir a Bolsa eram só no clique — agora têm foco
+(→ entra no painel direito, ↑↓ navega, A confirma, LB/RB volta/avança
+comandante/skin; o mesmo LB/RB vale no Livre). No **Livre**, os botões
+"Abrir Bolsa Completa" e "Voltar" e, em Escolher Modo, o "Voltar ao
+Lobby" não eram alcançáveis pelo foco — agora são. No preparo do
+Onda o direcional mudava o mapa que iniciava sem mudar o destaque na
+tela — corrigido. Na **pausa**, B continua o jogo, e nenhum botão da
+batalha responde com a pausa aberta (antes A/B vazavam como
+pousar/poder e o D-pad criava soldado pausado); o toque que inicia a
+partida/despausa também não vaza mais para a batalha. A/B/LB/RB/Start
+e os botões da batalha agora são lidos pelo legado **e** pelo
+InputSystem (mesmo botão físico), como reserva no UWP. Textos de Como
+Jogar, pausa, HUD de batalha e dicas das telas atualizados. Teclado e
+mouse continuam iguais. Ao soltar o analógico direito no Xbox, a nave
+mantém a última mira (antes voltava para a posição parada do mouse).
+
+Mapa final — menus: D-pad/analógico esquerdo navega, A confirma,
+B volta, LB/RB troca aba (Bolsa/Loja), nível (Labirinto) e
+personagem/skin ◄► (preparos). Batalha: analógico esquerdo move,
+analógico direito mira e atira, X atira na mira, A voa/pousa,
+B poder 1, Y poder 2, LB seleciona tropas próximas, RB
+pega/solta tropa, D-pad ←→ troca card, D-pad ↑ cria soldado,
+D-pad ↓ alterna ordem, L3 evolui base, LT/RT zoom, View inicia a
+onda já no preparo, Start pausa (A/B continua, foco + A sai).
+Fim de partida: direcional troca, A confirma, B volta ao lobby.
+Tela inicial: A inicia.

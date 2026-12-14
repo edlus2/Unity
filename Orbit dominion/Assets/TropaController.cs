@@ -45,6 +45,9 @@ public class TropaController : MonoBehaviour
     private bool sombraVisivel = true;
     private float diametroSombra = 1f;
 
+    void OnEnable() { RegistroOrbit.Registrar(this); }
+    void OnDisable() { RegistroOrbit.Remover(this); }
+
     void Start()
     {
         vidaAtual = vidaMaxima;
@@ -114,7 +117,7 @@ public class TropaController : MonoBehaviour
         // 3. Ordem Seguir
         if (ordemAtual == OrdemTropa.Seguir && dono == BaseController.Dono.Jogador)
         {
-            LiderController lider = FindFirstObjectByType<LiderController>();
+            LiderController lider = RegistroOrbit.Lider;
             if (lider != null)
             {
                 Vector3 destino = new Vector3(lider.transform.position.x, transform.position.y, lider.transform.position.z);
@@ -197,31 +200,42 @@ public class TropaController : MonoBehaviour
         return Quaternion.RotateTowards(atual, alvo, passo);
     }
 
+    // Roda a cada quadro para cada tropa: lê o RegistroOrbit (sem
+    // FindObjectsByType) e compara distância ao quadrado (sem raiz
+    // quadrada por candidato). Mesma regra de alvo de sempre: tropa
+    // adversária mais perto no alcance, senão guarda, senão o líder
+    // adversário pousado.
     private Transform BuscarAlvoNoAlcance()
     {
         Transform melhor = null;
-        float menorDist = alcanceAtaque;
+        float menorDist2 = alcanceAtaque * alcanceAtaque;
+        float meuX = transform.position.x;
+        float meuZ = transform.position.z;
 
-        foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t.dono == dono || t.sendoCarregada) continue;
-            float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
-            if (d <= menorDist)
+            float dx = t.transform.position.x - meuX;
+            float dz = t.transform.position.z - meuZ;
+            float d2 = dx * dx + dz * dz;
+            if (d2 <= menorDist2)
             {
-                menorDist = d;
+                menorDist2 = d2;
                 melhor = t.transform;
             }
         }
 
         if (melhor != null) return melhor;
 
-        foreach (GuardaNeutro g in FindObjectsByType<GuardaNeutro>(FindObjectsSortMode.None))
+        foreach (GuardaNeutro g in RegistroOrbit.Guardas)
         {
             if (g == null) continue;
-            float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(g.transform.position.x, g.transform.position.z));
-            if (d <= menorDist)
+            float dx = g.transform.position.x - meuX;
+            float dz = g.transform.position.z - meuZ;
+            float d2 = dx * dx + dz * dz;
+            if (d2 <= menorDist2)
             {
-                menorDist = d;
+                menorDist2 = d2;
                 melhor = g.transform;
             }
         }
@@ -230,20 +244,22 @@ public class TropaController : MonoBehaviour
 
         if (dono == BaseController.Dono.Inimigo)
         {
-            LiderController liderJog = FindFirstObjectByType<LiderController>();
+            LiderController liderJog = RegistroOrbit.Lider;
             if (liderJog != null && !liderJog.estaMorto && !liderJog.estaVoando)
             {
-                float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
-                if (d <= menorDist) melhor = liderJog.transform;
+                float dx = liderJog.transform.position.x - meuX;
+                float dz = liderJog.transform.position.z - meuZ;
+                if (dx * dx + dz * dz <= menorDist2) melhor = liderJog.transform;
             }
         }
         else if (dono == BaseController.Dono.Jogador)
         {
-            InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
+            InimigoIA liderIni = RegistroOrbit.Inimigo;
             if (liderIni != null && !liderIni.estaMorto && liderIni.gameObject.activeInHierarchy && !liderIni.estaVoando)
             {
-                float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
-                if (d <= menorDist) melhor = liderIni.transform;
+                float dx = liderIni.transform.position.x - meuX;
+                float dz = liderIni.transform.position.z - meuZ;
+                if (dx * dx + dz * dz <= menorDist2) melhor = liderIni.transform;
             }
         }
 

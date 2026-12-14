@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -73,7 +72,21 @@ public class LiderController : MonoBehaviour
     private int indiceTropaSelecionada = 0;
     private List<TropaController> tropasSelecionadas = new List<TropaController>();
 
+    // Ordem atual das tropas (0 Avancar, 1 Seguir, 2 Defender):
+    // [D-pad baixo] alterna, teclas 1/2/3 escolhem direto.
+    private int indiceOrdemAtual = 0;
+
+    // O toque que inicia a partida / despausa ([A] nos menus e na
+    // pausa) nao pode vazar para a batalha no mesmo quadro (pousar,
+    // poder, criar soldado). Ao ativar/despausar, ignora a entrada
+    // por 0,35 s (tempo real).
+    private bool jogoAtivoAnterior = false;
+    private bool pausadoAnterior = false;
+    private float ignorarEntradaAte = 0f;
+
     private Vector3 direcaoMiraAtual = Vector3.right;
+    private Vector3 ultimaPosMouseMira;
+    private bool mouseMiraInicializado = false;
 
     // Transição voar/pousar e inclinação suaves (só visual: a mira e o
     // tiro usam direcaoMiraAtual/posição, nunca o pitch/roll da raiz).
@@ -83,6 +96,12 @@ public class LiderController : MonoBehaviour
     private Vector3 direcaoMiraAnterior = Vector3.right;
     private float velocidadeViradaSuave = 0f;  // graus/s da mira, suavizado
     private bool transicaoVooAtiva = false;
+
+    void OnEnable() { RegistroOrbit.Lider = this; }
+    void OnDisable()
+    {
+        if (RegistroOrbit.Lider == this) RegistroOrbit.Lider = null;
+    }
 
     void Start()
     {
@@ -254,9 +273,9 @@ public class LiderController : MonoBehaviour
         }
         else
         {
-            MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
-            if (mrRaiz != null)
-                mrRaiz.enabled = !mostrarNaveZumbi && !mostrarModelo && !estaMorto;
+            if (mrRaizCache == null) mrRaizCache = GetComponent<MeshRenderer>();
+            if (mrRaizCache != null)
+                mrRaizCache.enabled = !mostrarNaveZumbi && !mostrarModelo && !estaMorto;
         }
     }
 
@@ -264,7 +283,32 @@ public class LiderController : MonoBehaviour
     {
         AtualizarVisibilidadeVisualNave();
 
-        if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo()) return;
+        if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo())
+        {
+            jogoAtivoAnterior = false;
+            return;
+        }
+
+        if (!jogoAtivoAnterior)
+        {
+            jogoAtivoAnterior = true;
+            ignorarEntradaAte = Time.unscaledTime + 0.35f;
+        }
+
+        // Pausado (timeScale 0): nenhum botao da batalha responde.
+        // Sem isto, [A]/[B] da tela de pausa vazavam como
+        // pousar/poder e o D-pad criava soldado com o jogo pausado.
+        if (Time.timeScale <= 0f)
+        {
+            pausadoAnterior = true;
+            return;
+        }
+        if (pausadoAnterior)
+        {
+            pausadoAnterior = false;
+            ignorarEntradaAte = Time.unscaledTime + 0.35f;
+        }
+        if (Time.unscaledTime < ignorarEntradaAte) return;
 
         if (timerInvulneravel > 0f) timerInvulneravel -= Time.deltaTime;
 
@@ -297,7 +341,9 @@ public class LiderController : MonoBehaviour
 
     private void ProcessarMovimentoEVoo()
     {
-        if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.JoystickButton0))
+        Gamepad controleVoo = Gamepad.current;
+        if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.JoystickButton0)
+            || (controleVoo != null && controleVoo.buttonSouth.wasPressedThisFrame))
         {
             // Só pousa se não estiver carregando tropas na nave
             if (tropasCarregadas.Count == 0)
@@ -324,6 +370,19 @@ public class LiderController : MonoBehaviour
         {
             moveX = Input.GetAxis("Horizontal");
             moveZ = Input.GetAxis("Vertical");
+        }
+
+        // Reserva: analogico esquerdo pelo InputSystem, se o eixo
+        // legado nao responder (mesmo stick, zona morta de 0,18).
+        if (Mathf.Abs(moveX) < 0.01f && Mathf.Abs(moveZ) < 0.01f
+            && Gamepad.current != null)
+        {
+            Vector2 stickEsq = Gamepad.current.leftStick.ReadValue();
+            if (stickEsq.magnitude > 0.18f)
+            {
+                moveX = stickEsq.x;
+                moveZ = stickEsq.y;
+            }
         }
 
         Vector3 direcaoMov = new Vector3(moveX, 0f, moveZ);
@@ -368,41 +427,37 @@ public class LiderController : MonoBehaviour
         transform.position = novaPos;
     }
 
+    // Leitura direta do Input System (mesmo caminho do D-pad e do zoom
+    // da câmera). Antes era reflection (Type.GetType + GetProperty +
+    // Invoke) a cada quadro, que aloca e é bem lenta no IL2CPP do Xbox.
     private Vector2 LerSegundoAnalogicoExclusivo()
     {
-        try
+        Gamepad controle = Gamepad.current;
+        if (controle != null)
         {
-            Type gamepadType = Type.GetType("UnityEngine.InputSystem.Gamepad, Unity.InputSystem");
-            if (gamepadType != null)
-            {
-                PropertyInfo currentProp = gamepadType.GetProperty("current", BindingFlags.Public | BindingFlags.Static);
-                object gamepadObj = currentProp?.GetValue(null);
-                if (gamepadObj != null)
-                {
-                    PropertyInfo rightStickProp = gamepadType.GetProperty("rightStick");
-                    object rightStickObj = rightStickProp?.GetValue(gamepadObj);
-                    if (rightStickObj != null)
-                    {
-                        MethodInfo readValueMethod = rightStickObj.GetType().GetMethod("ReadValue", Type.EmptyTypes);
-                        if (readValueMethod != null)
-                        {
-                            Vector2 val = (Vector2)readValueMethod.Invoke(rightStickObj, null);
-                            if (val.magnitude > 0.25f)
-                                return val;
-                        }
-                    }
-                }
-            }
+            Vector2 val = controle.rightStick.ReadValue();
+            if (val.magnitude > 0.25f)
+                return val;
         }
-        catch { }
 
         return Vector2.zero;
     }
 
+    private Camera camMira;
+    private MeshRenderer mrRaizCache;
+
+    private bool MouseMexeuParaMira()
+    {
+        return mouseMiraInicializado
+            && (Input.mousePosition - ultimaPosMouseMira).sqrMagnitude > 4f;
+    }
+
     private Vector3 ObterDirecaoPeloMouse()
     {
-        Camera cam = Camera.main;
-        if (cam == null) cam = FindFirstObjectByType<Camera>();
+        // Camera.main faz busca por tag a cada acesso: guarda em cache.
+        if (camMira == null) camMira = Camera.main;
+        if (camMira == null) camMira = FindFirstObjectByType<Camera>();
+        Camera cam = camMira;
         if (cam == null) return direcaoMiraAtual;
 
         Ray raio = cam.ScreenPointToRay(Input.mousePosition);
@@ -424,16 +479,24 @@ public class LiderController : MonoBehaviour
         bool atirandoComStickDireito = (stickDireito.magnitude > 0.25f);
 
         bool clicandoMouse = Input.GetMouseButton(0);
-        bool apertandoTeclaTiro = Input.GetKey(KeyCode.J) || Input.GetKey(KeyCode.JoystickButton2);
+        Gamepad controleTiro = Gamepad.current;
+        bool apertandoTeclaTiro = Input.GetKey(KeyCode.J) || Input.GetKey(KeyCode.JoystickButton2)
+            || (controleTiro != null && controleTiro.buttonWest.isPressed);
 
         if (atirandoComStickDireito)
         {
             direcaoMiraAtual = new Vector3(stickDireito.x, 0f, stickDireito.y).normalized;
         }
-        else
+        else if (Gamepad.current == null || MouseMexeuParaMira())
         {
+            // Sem controle, ou mouse mexendo de verdade: mira do
+            // mouse. No Xbox (sem mouse), soltar o analogico direito
+            // mantem a ultima mira em vez de a nave virar sozinha
+            // para a posicao parada do mouse na tela.
             direcaoMiraAtual = ObterDirecaoPeloMouse();
         }
+        ultimaPosMouseMira = Input.mousePosition;
+        mouseMiraInicializado = true;
 
         if (direcaoMiraAtual.sqrMagnitude > 0.01f)
         {
@@ -513,14 +576,16 @@ public class LiderController : MonoBehaviour
         }
 
         // Poder 1 (Tecla R ou Botão B do Controle)
-        if ((Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.JoystickButton1)) && timerPoder1 <= 0f)
+        if ((Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.JoystickButton1)
+            || (controleTiro != null && controleTiro.buttonEast.wasPressedThisFrame)) && timerPoder1 <= 0f)
         {
             timerPoder1 = cooldownPoder1;
             UsarPoder1TiroTriplo();
         }
 
         // Poder 2 (Tecla T ou Botão Y do Controle)
-        if ((Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.JoystickButton3)) && timerPoder2 <= 0f)
+        if ((Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.JoystickButton3)
+            || (controleTiro != null && controleTiro.buttonNorth.wasPressedThisFrame)) && timerPoder2 <= 0f)
         {
             timerPoder2 = cooldownPoder2;
             UsarPoder2Especial();
@@ -594,7 +659,7 @@ public class LiderController : MonoBehaviour
             vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + vidaMaxima * 0.25f);
             OndaVisual.CriarOnda(transform.position, new Color(0.3f, 1f, 0.2f), 9f, 0.6f);
 
-            foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+            foreach (TropaController t in RegistroOrbit.Tropas)
             {
                 if (t == null) continue;
                 float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
@@ -649,6 +714,20 @@ public class LiderController : MonoBehaviour
 
             if (controle.dpad.up.wasPressedThisFrame)
                 ComprarTropaAtual();
+
+            // D-pad baixo: alterna a ordem das tropas
+            // (Avancar -> Seguir -> Defender). Era so teclado 1/2/3.
+            if (controle.dpad.down.wasPressedThisFrame)
+            {
+                indiceOrdemAtual = (indiceOrdemAtual + 1) % 3;
+                DarOrdemTropas((TropaController.OrdemTropa)indiceOrdemAtual);
+            }
+
+            // L3 (clique do analogico esquerdo): evoluir a base
+            // perto. Era so a tecla E. View fica para iniciar a
+            // onda ja no preparo (GameManager), sem conflito.
+            if (controle.leftStickButton.wasPressedThisFrame)
+                EvoluirBaseProxima();
         }
 
         if (Input.GetKeyDown(KeyCode.Alpha4)) { indiceTropaSelecionada = 0; ComprarTropaAtual(); }
@@ -660,10 +739,12 @@ public class LiderController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Z))
             ComprarTropaAtual();
 
-        if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton5))
+        if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton5)
+            || (controle != null && controle.rightShoulder.wasPressedThisFrame))
             PegarOuSoltarTropa();
 
-        if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.JoystickButton4))
+        if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.JoystickButton4)
+            || (controle != null && controle.leftShoulder.wasPressedThisFrame))
             SelecionarTropasProximas();
 
         if (Input.GetKeyDown(KeyCode.Alpha1)) DarOrdemTropas(TropaController.OrdemTropa.Avancar);
@@ -733,7 +814,7 @@ public class LiderController : MonoBehaviour
 
         float menorDist = 5.5f;
         TropaController maisProxima = null;
-        foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t.dono != BaseController.Dono.Jogador || t.sendoCarregada) continue;
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
@@ -814,7 +895,7 @@ public class LiderController : MonoBehaviour
         tropasSelecionadas.Clear();
         OndaVisual.CriarOnda(new Vector3(transform.position.x, 0.3f, transform.position.z), Color.cyan, 9f, 0.4f);
 
-        foreach (TropaController t in FindObjectsByType<TropaController>(FindObjectsSortMode.None))
+        foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t.dono != BaseController.Dono.Jogador) continue;
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
@@ -825,6 +906,7 @@ public class LiderController : MonoBehaviour
 
     private void DarOrdemTropas(TropaController.OrdemTropa novaOrdem)
     {
+        indiceOrdemAtual = (int)novaOrdem;
         tropasSelecionadas.RemoveAll(t => t == null);
         if (tropasSelecionadas.Count == 0)
             SelecionarTropasProximas();
@@ -833,6 +915,22 @@ public class LiderController : MonoBehaviour
         {
             if (t != null) t.ordemAtual = novaOrdem;
         }
+
+        // Retorno na TV: som + anel na cor da ordem (o nome fica
+        // escrito no HUD de batalha, ObterOrdemAtualTexto).
+        SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.55f);
+        Color corOrdem = novaOrdem == TropaController.OrdemTropa.Avancar
+            ? new Color(1f, 0.45f, 0.25f)
+            : (novaOrdem == TropaController.OrdemTropa.Seguir
+                ? Color.cyan : Color.green);
+        OndaVisual.CriarOnda(transform.position, corOrdem, 5.5f, 0.35f);
+    }
+
+    public string ObterOrdemAtualTexto()
+    {
+        if (indiceOrdemAtual == 1) return "SEGUIR";
+        if (indiceOrdemAtual == 2) return "DEFENDER";
+        return "AVANÇAR";
     }
 
     private void EvoluirBaseProxima()
@@ -844,10 +942,17 @@ public class LiderController : MonoBehaviour
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(b.transform.position.x, b.transform.position.z));
             if (d <= 6.5f)
             {
-                b.EvoluirBase();
+                // Sem energia ou ja no nivel maximo: som de negado,
+                // para no controle nao parecer que o botao falhou.
+                if (b.nivelBase >= 3
+                    || GameManager.Instance.recursosJogador < 150 * b.nivelBase)
+                    SonsOrbit.Tocar(SonsOrbit.Som.Voltar, 0.45f);
+                else
+                    b.EvoluirBase();
                 return;
             }
         }
+        SonsOrbit.Tocar(SonsOrbit.Som.Voltar, 0.45f);
     }
 
     public void ReceberDano(float quantia)
@@ -912,15 +1017,55 @@ public class LiderController : MonoBehaviour
         OndaVisual.CriarOnda(transform.position, Color.green, 7f, 0.5f);
     }
 
+    // Strings lidas pelo HUD a cada OnGUI: em cache, só remontam quando
+    // o valor exibido muda (card trocado / décimo de segundo do poder).
+    private string nomeTropaAtualCache;
+    private int indiceNomeTropaCache = -1;
+    private string nomeCurtoCache;
+
     public string ObterNomeTropaAtual()
     {
         if (PerfilManager.Instance == null) return "1.Soldado";
         DadosTropaCatalogo t = PerfilManager.Instance.ObterTropaNoSlot(indiceTropaSelecionada);
-        return (indiceTropaSelecionada + 1) + "." + t.nomeCurto;
+        if (nomeTropaAtualCache == null ||
+            indiceNomeTropaCache != indiceTropaSelecionada ||
+            nomeCurtoCache != t.nomeCurto)
+        {
+            indiceNomeTropaCache = indiceTropaSelecionada;
+            nomeCurtoCache = t.nomeCurto;
+            nomeTropaAtualCache = (indiceTropaSelecionada + 1) + "." + t.nomeCurto;
+        }
+        return nomeTropaAtualCache;
     }
 
-    public string ObterCooldownPoder1() => (timerPoder1 <= 0f) ? "PRONTO" : (timerPoder1.ToString("F1") + "s");
-    public string ObterCooldownPoder2() => (timerPoder2 <= 0f) ? "PRONTO" : (timerPoder2.ToString("F1") + "s");
+    private string cooldownPoder1Cache;
+    private int decimosPoder1Cache = -1;
+    private string cooldownPoder2Cache;
+    private int decimosPoder2Cache = -1;
+
+    public string ObterCooldownPoder1()
+    {
+        if (timerPoder1 <= 0f) return "PRONTO";
+        int decimos = Mathf.CeilToInt(timerPoder1 * 10f);
+        if (decimos != decimosPoder1Cache)
+        {
+            decimosPoder1Cache = decimos;
+            cooldownPoder1Cache = timerPoder1.ToString("F1") + "s";
+        }
+        return cooldownPoder1Cache;
+    }
+
+    public string ObterCooldownPoder2()
+    {
+        if (timerPoder2 <= 0f) return "PRONTO";
+        int decimos = Mathf.CeilToInt(timerPoder2 * 10f);
+        if (decimos != decimosPoder2Cache)
+        {
+            decimosPoder2Cache = decimos;
+            cooldownPoder2Cache = timerPoder2.ToString("F1") + "s";
+        }
+        return cooldownPoder2Cache;
+    }
 
     // 0 = pronto, 1 = acabou de usar (para a barrinha do HUD de batalha).
     public float FracaoCooldownPoder1 =>
