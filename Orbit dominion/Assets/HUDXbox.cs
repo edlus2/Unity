@@ -248,6 +248,15 @@ public class HUDXbox : MonoBehaviour
             Sprite sprite = Resources.Load<Sprite>(caminho);
             if (sprite != null) textura = sprite.texture;
         }
+        if (textura != null)
+        {
+            // Qualidade: filtragem trilinear + anisotrópica nas
+            // imagens carregadas (logo, ícones, fundos, retratos)
+            // para não serrilhar/borrar ao escalar na tela.
+            textura.filterMode = FilterMode.Trilinear;
+            textura.anisoLevel = 8;
+            textura.mipMapBias = -0.25f;
+        }
         cacheImagensResources[caminho] = textura;
         return textura;
     }
@@ -4170,7 +4179,7 @@ public class HUDXbox : MonoBehaviour
         float altLogo = 92f;
         if (logoLobby != null && logoLobby.width > 0)
         {
-            float largLogo = Mathf.Min(colW + 40f, 440f);
+            float largLogo = Mathf.Min(colW + 40f, 440f) * 0.78f; // logo ~22% menor (pedido do Edlu)
             altLogo = largLogo * logoLobby.height / logoLobby.width;
             Rect areaLogo = new Rect(colX - 6f, 26f, largLogo, altLogo);
             GUI.color = new Color(0f, 0f, 0f, 0.50f);
@@ -4189,12 +4198,12 @@ public class HUDXbox : MonoBehaviour
         else
         {
             GUIStyle stLogo = CriarEstiloLobby(estiloHeaderTexto);
-            stLogo.fontSize = 44;
+            stLogo.fontSize = 35;
             stLogo.alignment = TextAnchor.MiddleLeft;
             stLogo.normal.textColor = Color.white;
-            DesenharLabelLobby(new Rect(colX, 26f, colW + 80f, 60f),
+            DesenharLabelLobby(new Rect(colX, 26f, colW + 80f, 48f),
                 "ORBIT DOMINION", stLogo);
-            altLogo = 60f;
+            altLogo = 48f;
         }
 
         // ---- Cápsulas de status no topo direito ----
@@ -4203,7 +4212,7 @@ public class HUDXbox : MonoBehaviour
 
         // ---- Coluna de botões à esquerda ----
         float topoConteudo = 26f + altLogo + 30f;
-        float baseConteudo = h - 64f;
+        float baseConteudo = h - 36f; // sem rodapé, botões respiram até embaixo
         // Todos os 7 botões com a MESMA altura (JOGAR não é maior).
         float vao = 14f;
         float altBotao = Mathf.Max(44f,
@@ -4272,20 +4281,9 @@ public class HUDXbox : MonoBehaviour
             largVitrine, h * 0.56f);
         DesenharVitrineGrandeLobby(vitrine, perfil, liderEq, skinEq);
 
-        // ---- Rodapé com dica de controles ----
-        GUIStyle stRodape = CriarEstiloLobby(estiloHeaderTexto);
-        stRodape.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
-        stRodape.alignment = TextAnchor.MiddleCenter;
-        stRodape.normal.textColor = new Color(0.85f, 0.94f, 1f);
-        string textoRodape =
-            "[A] Confirmar   •   Direcional / Setas: Navegar   •   Mouse: Clicar";
-        AjustarFonteParaCaber(stRodape, textoRodape, w - 200f, 10);
-        GUI.color = new Color(0.02f, 0.06f, 0.12f, 0.55f);
-        GUI.DrawTexture(new Rect(w * 0.30f, h - 46f, w * 0.40f, 34f),
-            texBranca);
-        GUI.color = Color.white;
-        DesenharLabelLobby(new Rect(100f, h - 46f, w - 200f, 34f),
-            textoRodape, stRodape);
+        // Sem rodapé de dica de controles no lobby (pedido do Edlu:
+        // deixar limpo, sem nada embaixo). Os prompts dentro da
+        // partida continuam como estavam.
         GUI.color = corAnt;
     }
 

@@ -742,3 +742,12 @@ borda ciano, futuras apagadas).
 jogo para aparecerem (a ausência fica em cache). Para mudar o
 ritmo de subida, mexer só na tabela `XpNecessarioPatentes` em
 `Assets/ProgressoOrbit.cs`.
+
+## Lobby limpo, logo menor e qualidade (2026-12-15)
+- Rodapé de dica de controles removido do lobby (sem nada embaixo;
+  prompts da partida intactos).
+- Logo do topo do lobby ~22% menor.
+- Qualidade por código: imagens carregadas com filtragem trilinear
+  + anisotrópica; Média/Alta ganham anisotrópica forçada, LOD mais
+  longe, textura em resolução cheia, sombras suaves e escala de
+  render 1,1 (Média) / 1,25 (Alta). Baixa intacta (Xbox nasce Baixa).

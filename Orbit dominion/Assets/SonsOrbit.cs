@@ -82,6 +82,30 @@ public static class OpcoesOrbit
             int nivel = Mathf.RoundToInt(qualidadeGrafica / 2f * (totalNiveis - 1));
             QualitySettings.SetQualityLevel(Mathf.Clamp(nivel, 0, totalNiveis - 1), true);
         }
+        // Qualidade por codigo (sem opcao nova): anisotropica forcada
+        // e LOD mais longe em Media/Alta; Baixa fica como estava
+        // (Xbox nasce Baixa, sem custo novo). Escala de render no URP:
+        // Baixa 1, Media 1.1, Alta 1.25; sombras suaves em Media/Alta.
+        switch (Mathf.Clamp(qualidadeGrafica, 0, 2))
+        {
+            case 0:
+                QualitySettings.anisotropicFiltering =
+                    AnisotropicFiltering.PerTexture;
+                QualitySettings.lodBias = 1f;
+                break;
+            case 2:
+                QualitySettings.anisotropicFiltering =
+                    AnisotropicFiltering.ForceEnable;
+                QualitySettings.lodBias = 2f;
+                QualitySettings.globalTextureMipmapLimit = 0;
+                break;
+            default:
+                QualitySettings.anisotropicFiltering =
+                    AnisotropicFiltering.ForceEnable;
+                QualitySettings.lodBias = 1.5f;
+                QualitySettings.globalTextureMipmapLimit = 0;
+                break;
+        }
         AplicarQualidadeUrp();
     }
 
@@ -110,18 +134,26 @@ public static class OpcoesOrbit
                 pipeline.shadowDistance = 95f;
                 pipeline.shadowCascadeCount = 2;
                 pipeline.msaaSampleCount = 1;
+                pipeline.renderScale = 1f;
+                pipeline.supportsSoftShadows = false;
                 break;
             case 2: // Alta
                 pipeline.mainLightShadowmapResolution = 4096;
                 pipeline.shadowDistance = 195f;
                 pipeline.shadowCascadeCount = 4;
                 pipeline.msaaSampleCount = 4;
+                pipeline.renderScale = 1.25f;
+                pipeline.supportsSoftShadows = true;
+                pipeline.additionalLightsShadowmapResolution = 2048;
                 break;
             default: // Média
                 pipeline.mainLightShadowmapResolution = 2048;
                 pipeline.shadowDistance = 145f;
                 pipeline.shadowCascadeCount = 2;
                 pipeline.msaaSampleCount = 2;
+                pipeline.renderScale = 1.1f;
+                pipeline.supportsSoftShadows = true;
+                pipeline.additionalLightsShadowmapResolution = 1024;
                 break;
         }
     }
