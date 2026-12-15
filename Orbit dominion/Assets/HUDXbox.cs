@@ -1828,7 +1828,8 @@ public class HUDXbox : MonoBehaviour
                 // Véu leve só para leitura (mais forte no alto
                 // contraste, dentro do próprio método), sem apagar
                 // a arte nova.
-                DesenharVeuAnimadoMenus(w, h, 0.35f);
+                DesenharVeuAnimadoMenus(w, h,
+                    telaAtual == TelaMenu.Lobby ? 0.12f : 0.35f);
                 DesenharBrilhosHangar(w, h);
             }
             else if (imagemFundoMenus != null && telaAtual != TelaMenu.Titulo)
@@ -2797,9 +2798,19 @@ public class HUDXbox : MonoBehaviour
 
         if (texturaResources != null)
         {
+            // Vidro escuro translúcido atrás da arte do botão, como na
+            // referência; borda ciano discreta em todos e acesa só no
+            // foco/hover (nada de destaque permanente).
+            GUI.color = (selecionado || hover)
+                ? new Color(0.05f, 0.22f, 0.32f, 0.82f)
+                : new Color(0.03f, 0.10f, 0.18f, 0.72f);
+            GUI.DrawTexture(area, texBranca);
             GUI.color = tintaAcesa;
             GUI.DrawTexture(area, texturaResources, ScaleMode.StretchToFill);
             GUI.color = Color.white;
+            DesenharBordaRetangulo(area,
+                new Color(0.25f, 0.85f, 1f,
+                    (selecionado || hover) ? 0.95f : 0.35f), 1.5f);
             DesenharBordaFoco(area, selecionado || hover);
             DesenharTextoBotaoMenu(area, texto, selecionado || hover, true);
         }
@@ -3923,16 +3934,48 @@ public class HUDXbox : MonoBehaviour
         DadosSkin skinEq = perfil.ObterSkinEquipada();
         Color corAnt = GUI.color;
 
-        // ---- Barra fina do topo (logo/título + status) ----
-        Rect barra = new Rect(40f, 16f, w - 80f, 58f);
-        DesenharTopoLobby(barra, perfil);
+        // ---- Logo metálica grande no topo esquerdo (referência) ----
+        float margem = 56f;
+        float colX = margem;
+        float colW = Mathf.Clamp(w * 0.27f, 310f, 400f);
+        Texture2D logoLobby = ObterImagemLobby("Logo_OrbitDominion");
+        float altLogo = 92f;
+        if (logoLobby != null && logoLobby.width > 0)
+        {
+            float largLogo = Mathf.Min(colW + 40f, 440f);
+            altLogo = largLogo * logoLobby.height / logoLobby.width;
+            Rect areaLogo = new Rect(colX - 6f, 26f, largLogo, altLogo);
+            GUI.color = new Color(0f, 0f, 0f, 0.50f);
+            GUI.DrawTexture(new Rect(areaLogo.x + 3f, areaLogo.y + 3f,
+                areaLogo.width, areaLogo.height), logoLobby,
+                ScaleMode.StretchToFill, true);
+            GUI.color = Color.white;
+            GUI.DrawTexture(areaLogo, logoLobby,
+                ScaleMode.StretchToFill, true);
+            // Linha de brilho ciano sob a logo, como na referência.
+            GUI.color = new Color(0.25f, 0.85f, 1f, 0.75f);
+            GUI.DrawTexture(new Rect(colX, 26f + altLogo + 6f,
+                largLogo * 0.92f, 2f), texBranca);
+            GUI.color = Color.white;
+        }
+        else
+        {
+            GUIStyle stLogo = CriarEstiloLobby(estiloHeaderTexto);
+            stLogo.fontSize = 44;
+            stLogo.alignment = TextAnchor.MiddleLeft;
+            stLogo.normal.textColor = Color.white;
+            DesenharLabelLobby(new Rect(colX, 26f, colW + 80f, 60f),
+                "ORBIT DOMINION", stLogo);
+            altLogo = 60f;
+        }
+
+        // ---- Cápsulas de status no topo direito ----
+        DesenharStatusLobby(new Rect(w * 0.42f, 34f,
+            w - margem - w * 0.42f, 58f), perfil);
 
         // ---- Coluna de botões à esquerda ----
-        float margem = 40f;
-        float colX = margem;
-        float colW = Mathf.Clamp(w * 0.26f, 300f, 380f);
-        float topoConteudo = barra.yMax + 24f;
-        float baseConteudo = h - 36f;
+        float topoConteudo = 26f + altLogo + 30f;
+        float baseConteudo = h - 64f;
         // Todos os 7 botões com a MESMA altura (JOGAR não é maior).
         float vao = 14f;
         float altBotao = Mathf.Max(44f,
@@ -3991,10 +4034,30 @@ public class HUDXbox : MonoBehaviour
                 "Botao_ComoJogar", null, "COMO JOGAR", 6))
             telaAtual = TelaMenu.ComoJogar;
 
-        // ---- Vitrine grande da nave equipada ----
-        Rect vitrine = new Rect(colX + colW + 28f, topoConteudo,
-            w - (colX + colW + 28f) - margem, baseConteudo - topoConteudo);
+        // ---- Vitrine da nave sobre a plataforma do fundo ----
+        // A plataforma holográfica pintada no Fundo_Lobby fica em
+        // ~76% da largura e ~75% da altura: a nave gira logo acima
+        // dela, sem painel de vidro por cima do hangar.
+        float cxNave = w * 0.76f;
+        float largVitrine = Mathf.Min(w * 0.44f, 760f);
+        Rect vitrine = new Rect(cxNave - largVitrine / 2f, h * 0.20f,
+            largVitrine, h * 0.56f);
         DesenharVitrineGrandeLobby(vitrine, perfil, liderEq, skinEq);
+
+        // ---- Rodapé com dica de controles ----
+        GUIStyle stRodape = CriarEstiloLobby(estiloHeaderTexto);
+        stRodape.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
+        stRodape.alignment = TextAnchor.MiddleCenter;
+        stRodape.normal.textColor = new Color(0.85f, 0.94f, 1f);
+        string textoRodape =
+            "[A] Confirmar   •   Direcional / Setas: Navegar   •   Mouse: Clicar";
+        AjustarFonteParaCaber(stRodape, textoRodape, w - 200f, 10);
+        GUI.color = new Color(0.02f, 0.06f, 0.12f, 0.55f);
+        GUI.DrawTexture(new Rect(w * 0.30f, h - 46f, w * 0.40f, 34f),
+            texBranca);
+        GUI.color = Color.white;
+        DesenharLabelLobby(new Rect(100f, h - 46f, w - 200f, 34f),
+            textoRodape, stRodape);
         GUI.color = corAnt;
     }
 
@@ -4009,30 +4072,30 @@ public class HUDXbox : MonoBehaviour
         bool reduzir = OpcoesOrbit.reduzirClaroes;
         float t = Time.unscaledTime;
 
-        GUI.color = OpcoesOrbit.altoContraste
-            ? new Color(0.04f, 0.09f, 0.16f, 0.96f)
-            : new Color(0.12f, 0.24f, 0.38f, 0.52f);
-        GUI.DrawTexture(area, texBranca);
-        DesenharBordaRetangulo(area,
-            new Color(0.25f, 0.85f, 1f,
-                OpcoesOrbit.altoContraste ? 0.80f : 0.45f), 1.5f);
-        GUI.color = new Color(0.25f, 0.85f, 1f, 0.70f);
-        GUI.DrawTexture(new Rect(area.x, area.y, area.width, 3f), texBranca);
-        GUI.color = Color.white;
+        // Sem painel: a nave fica direto no hangar, sobre a
+        // plataforma pintada no fundo (referência). No alto
+        // contraste, um véu escuro leve atrás só para leitura.
+        if (OpcoesOrbit.altoContraste)
+        {
+            GUI.color = new Color(0.04f, 0.09f, 0.16f, 0.55f);
+            GUI.DrawTexture(area, texBranca);
+            GUI.color = Color.white;
+        }
 
         // Nome da nave/personagem equipado no topo do painel, com a
         // mesma sombra dos outros textos do lobby e fonte que
         // encolhe para caber (nome longo/texto maior não cortam).
         GUIStyle stNomeNave = CriarEstiloLobby(estiloHeaderTexto);
-        stNomeNave.fontSize = Mathf.RoundToInt(28f * OpcoesOrbit.FatorTexto);
+        stNomeNave.fontSize = Mathf.RoundToInt(36f * OpcoesOrbit.FatorTexto);
         stNomeNave.alignment = TextAnchor.MiddleCenter;
         stNomeNave.normal.textColor = OpcoesOrbit.altoContraste
-            ? new Color(1f, 0.98f, 0.85f) : Color.white;
-        AjustarFonteParaCaber(stNomeNave, liderEq.nome,
+            ? new Color(1f, 0.98f, 0.85f)
+            : new Color(0.55f, 0.90f, 1f);
+        AjustarFonteParaCaber(stNomeNave, liderEq.nome.ToUpper(),
             area.width - 56f, 14);
         DesenharLabelLobby(
             new Rect(area.x + 24f, area.y + 12f, area.width - 48f, 42f),
-            liderEq.nome, stNomeNave);
+            liderEq.nome.ToUpper(), stNomeNave);
 
         GUIStyle stSubNave = CriarEstiloLobby(estiloHeaderTexto);
         stSubNave.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
@@ -4050,7 +4113,7 @@ public class HUDXbox : MonoBehaviour
 
         // Área da nave: quase o painel inteiro.
         Rect areaNave = new Rect(area.x + 20f, area.y + 84f,
-            area.width - 40f, area.height - 84f - 52f);
+            area.width - 40f, area.height - 84f);
         float cx = areaNave.center.x;
         float basePlataforma = areaNave.yMax - areaNave.height * 0.10f;
 
@@ -4095,19 +4158,6 @@ public class HUDXbox : MonoBehaviour
                 texRetrato, ScaleMode.ScaleToFit);
         }
 
-        // Rodapé com a dica de navegação (sombra igual à do resto do
-        // lobby; encolhe para caber com texto maior).
-        GUIStyle stDica = CriarEstiloLobby(estiloHeaderTexto);
-        stDica.fontSize = Mathf.RoundToInt(13f * OpcoesOrbit.FatorTexto);
-        stDica.alignment = TextAnchor.MiddleCenter;
-        stDica.normal.textColor = OpcoesOrbit.altoContraste
-            ? new Color(0.92f, 0.98f, 1f)
-            : new Color(0.80f, 0.90f, 1f);
-        string textoDica =
-            "[A] Confirmar   •   D-Pad / Analógico / Setas: Navegar   •   Mouse: Clicar";
-        AjustarFonteParaCaber(stDica, textoDica, area.width - 56f, 10);
-        DesenharLabelLobby(new Rect(area.x + 24f, area.yMax - 42f,
-            area.width - 48f, 30f), textoDica, stDica);
         GUI.color = corAnt;
     }
 

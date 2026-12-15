@@ -610,3 +610,23 @@ existirem (pode adicionar aos poucos). Enquanto a pasta estiver
 vazia, a tela usa como reserva o retrato aleatório de personagem
 sobre o fundo claro do lobby. Se adicionar imagens com o jogo
 aberto, reinicie o jogo para elas entrarem no sorteio.
+
+## Lobby novo (referência do Edlu, 14/12/2026)
+
+Layout inicial refeito a partir da imagem de referência dele: fundo
+novo de hangar claro com janelão para o espaço/planeta à direita e
+plataforma holográfica circular no chão (pintura, sem texto/logo/
+botões/nave dentro da imagem), logo metálica grande no topo
+esquerdo, cápsulas de status no topo direito (moedas/patente/nível/
+conquistas com ícone), coluna de 7 botões de vidro escuro
+translúcido com borda ciano e ícone à esquerda (destaque só no
+foco/hover, nada permanente), nave equipada girando grande sobre a
+plataforma, sem painel de vidro, nome do personagem em ciano
+maiúsculo + skin acima da nave e dica de controles no rodapé.
+Navegação/controle iguais; os 3 modos continuam só após JOGAR.
+
+**Para trocar o fundo:** extraia o ZIP dentro de
+`Orbit dominion/Assets/Resources/Modelos3D/` — ele substitui
+`Lobby/Fundo_Lobby.jpg` (1920x1080). O código já carrega esse nome;
+sem a imagem nova, o lobby usa o fundo anterior com o layout novo
+(a nave pode não cair exatamente sobre uma plataforma).
