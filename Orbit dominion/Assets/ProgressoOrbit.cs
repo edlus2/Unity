@@ -123,68 +123,143 @@ public static class ProgressoOrbit
         PlayerPrefs.Save();
     }
 
-    // ---- Patente (a partir do XP) ----
-    private static readonly string[] NomesPatentes =
+    // ---- Patentes (a partir do XP acumulado) ----
+    // Sistema pedido pelo Edlu (imagem de referência): 5 categorias
+    // (Recruta, Elite, Tenente, Capitão, General), cada uma com
+    // níveis 1 a 5 = 25 patentes. O XP é o MESMO de sempre
+    // (PlayerPrefs "Orbit_Prog_XP": +10 por posto dominado, +100 por
+    // vitória, +30 por derrota) — save intacto, ninguém perde XP;
+    // só a leitura muda: cada patente pede o XP acumulado da tabela
+    // abaixo (XP total desde o começo, não por patente).
+    //
+    //   Recruta :     0,    50,   120,   220,   350
+    //   Elite   :   520,   730,   990,  1300,  1670
+    //   Tenente :  2100,  2600,  3180,  3850,  4620
+    //   Capitão :  5500,  6500,  7650,  8950, 10400
+    //   General : 12000, 13800, 15800, 18000, 20500
+    //
+    // As primeiras sobem rápido (primeiras partidas) e as últimas
+    // são de longo prazo. Para ajustar o ritmo, mexa só nesta tabela.
+    public const int TotalPatentes = 25;
+
+    private static readonly string[] CategoriasPatentes =
     {
-        "Recruta", "Soldado", "Cabo", "Sargento", "Tenente", "Capitão",
-        "Major", "Coronel", "General", "Marechal", "Lenda"
+        "Recruta", "Elite", "Tenente", "Capitão", "General"
     };
 
-    public static int NivelPatente
+    // Mesmas categorias sem acento, para o nome do arquivo do ícone:
+    // Resources/Modelos3D/Patentes/Patente_<Categoria>_<nivel>.png
+    // (ex.: Patente_Elite_3, Patente_Capitao_5). Sem o arquivo, o HUD
+    // usa o símbolo/ícone atual (fallback), sem erro.
+    private static readonly string[] CategoriasPatentesArquivo =
+    {
+        "Recruta", "Elite", "Tenente", "Capitao", "General"
+    };
+
+    private static readonly int[] XpNecessarioPatentes =
+    {
+        0, 50, 120, 220, 350,
+        520, 730, 990, 1300, 1670,
+        2100, 2600, 3180, 3850, 4620,
+        5500, 6500, 7650, 8950, 10400,
+        12000, 13800, 15800, 18000, 20500
+    };
+
+    // Índice da patente atual: 0 = Recruta Nv. 1 ... 24 = General Nv. 5.
+    public static int IndicePatente
     {
         get
         {
             GarantirCarregado();
-            int nivel = 0;
-            int necessario = 100;
-            int restante = xp;
-            while (nivel < NomesPatentes.Length - 1 && restante >= necessario)
-            {
-                restante -= necessario;
-                nivel++;
-                necessario = 100 * (nivel + 1);
-            }
-            return nivel;
+            int indice = 0;
+            while (indice < TotalPatentes - 1 &&
+                   xp >= XpNecessarioPatentes[indice + 1])
+                indice++;
+            return indice;
         }
     }
 
-    public static string NomePatente => NomesPatentes[NivelPatente];
+    // Compatibilidade: quem já lia NivelPatente continua lendo o
+    // índice 0..24 (antes era 0..10 na escala antiga de 11 nomes).
+    public static int NivelPatente => IndicePatente;
 
+    public static string CategoriaPatenteIndice(int indice)
+    {
+        indice = Mathf.Clamp(indice, 0, TotalPatentes - 1);
+        return CategoriasPatentes[indice / 5];
+    }
+
+    // Nível dentro da categoria: 1 a 5.
+    public static int NivelPatenteIndice(int indice)
+    {
+        indice = Mathf.Clamp(indice, 0, TotalPatentes - 1);
+        return indice % 5 + 1;
+    }
+
+    // Nome completo, ex.: "Elite Nv. 3".
+    public static string NomePatenteIndice(int indice)
+    {
+        return CategoriaPatenteIndice(indice) + " Nv. " +
+            NivelPatenteIndice(indice);
+    }
+
+    public static string NomePatente => NomePatenteIndice(IndicePatente);
+
+    public static string CategoriaPatente =>
+        CategoriaPatenteIndice(IndicePatente);
+
+    // Nível 1..5 dentro da categoria atual.
+    public static int NivelDentroDaCategoria =>
+        NivelPatenteIndice(IndicePatente);
+
+    // Nome do arquivo do ícone (sem pasta/extensão), ex.:
+    // "Patente_Elite_3". O HUD carrega de Modelos3D/Patentes/.
+    public static string ArquivoIconePatenteIndice(int indice)
+    {
+        indice = Mathf.Clamp(indice, 0, TotalPatentes - 1);
+        return "Patente_" + CategoriasPatentesArquivo[indice / 5] +
+            "_" + (indice % 5 + 1);
+    }
+
+    public static string ArquivoIconePatenteAtual =>
+        ArquivoIconePatenteIndice(IndicePatente);
+
+    // XP acumulado que a patente do índice pede.
+    public static int XpNecessarioPatenteIndice(int indice)
+    {
+        indice = Mathf.Clamp(indice, 0, TotalPatentes - 1);
+        return XpNecessarioPatentes[indice];
+    }
+
+    public static bool PatenteMaxima => IndicePatente >= TotalPatentes - 1;
+
+    public static string NomeProximaPatente =>
+        PatenteMaxima ? "" : NomePatenteIndice(IndicePatente + 1);
+
+    // Fração 0..1 do caminho da patente atual até a próxima.
     public static float ProgressoPatente
     {
         get
         {
             GarantirCarregado();
-            int nivel = 0;
-            int necessario = 100;
-            int restante = xp;
-            while (nivel < NomesPatentes.Length - 1 && restante >= necessario)
-            {
-                restante -= necessario;
-                nivel++;
-                necessario = 100 * (nivel + 1);
-            }
-            if (nivel >= NomesPatentes.Length - 1) return 1f;
-            return necessario > 0 ? Mathf.Clamp01(restante / (float)necessario) : 1f;
+            int indice = IndicePatente;
+            if (indice >= TotalPatentes - 1) return 1f;
+            int inicio = XpNecessarioPatentes[indice];
+            int fim = XpNecessarioPatentes[indice + 1];
+            if (fim <= inicio) return 1f;
+            return Mathf.Clamp01((xp - inicio) / (float)(fim - inicio));
         }
     }
 
+    // XP que falta para a próxima patente (0 na máxima).
     public static int XpParaProximaPatente
     {
         get
         {
             GarantirCarregado();
-            int nivel = 0;
-            int necessario = 100;
-            int restante = xp;
-            while (nivel < NomesPatentes.Length - 1 && restante >= necessario)
-            {
-                restante -= necessario;
-                nivel++;
-                necessario = 100 * (nivel + 1);
-            }
-            if (nivel >= NomesPatentes.Length - 1) return 0;
-            return necessario - restante;
+            int indice = IndicePatente;
+            if (indice >= TotalPatentes - 1) return 0;
+            return Mathf.Max(0, XpNecessarioPatentes[indice + 1] - xp);
         }
     }
 
