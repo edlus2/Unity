@@ -585,3 +585,28 @@ D-pad ↓ alterna ordem, L3 evolui base, LT/RT zoom, View inicia a
 onda já no preparo, Start pausa (A/B continua, foco + A sai).
 Fim de partida: direcional troca, A confirma, B volta ao lobby.
 Tela inicial: A inicia.
+
+## Tela de carregamento (14/12/2026)
+
+Ao **iniciar a partida** (Livre, Labirinto, Onda e Próxima Fase) e ao
+**sair dela de volta ao lobby** (pela pausa ou pelo fim de partida),
+aparece a tela de carregamento: imagem de nave aleatória ao fundo,
+barra embaixo e dica aleatória abaixo da barra (troca a cada ~2,5 s
+se demorar). A barra mede o trabalho real — a geração do mapa e da
+textura do chão agora roda em etapas atrás da tela, sem congelar a
+interface (era o travamento no começo da partida no Xbox); na saída,
+mede a desmontagem da partida/restauração do lobby, com um tempo
+mínimo curto (~0,6 s) só para a tela não piscar. Durante o
+carregamento nenhum botão responde; o controle libera quando termina.
+
+**Artes das naves (você cria e adiciona depois):** coloque as 10
+imagens em `Orbit dominion/Assets/Resources/Modelos3D/Carregamento/`
+com os nomes exatos `Carregamento_0` até `Carregamento_9` (um por
+personagem, na ordem do catálogo), em **.jpg ou .png**, tamanho
+sugerido **1920x1080**, **sem texto dentro da imagem** (título, barra
+e dicas são escritos pelo código por cima). É só jogar os arquivos na
+pasta e subir pelo GitHub Desktop — o jogo sorteia entre as que
+existirem (pode adicionar aos poucos). Enquanto a pasta estiver
+vazia, a tela usa como reserva o retrato aleatório de personagem
+sobre o fundo claro do lobby. Se adicionar imagens com o jogo
+aberto, reinicie o jogo para elas entrarem no sorteio.

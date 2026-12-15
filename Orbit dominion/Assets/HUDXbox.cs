@@ -159,6 +159,41 @@ public class HUDXbox : MonoBehaviour
     private int[] confeteCor;
     private float[] confeteGiro;
 
+    // Tela de carregamento (iniciar partida e voltar ao lobby): arte
+    // de nave aleatória ao fundo, barra embaixo medindo o progresso
+    // real da geração/desmontagem (GameManager.ProgressoCarregamento,
+    // suavizada só no desenho, nunca acima do real) e dica aleatória
+    // abaixo da barra, trocando a cada ~2,5 s se demorar.
+    // Arte: primeiro as imagens próprias do Edlu em
+    // Resources/Modelos3D/Carregamento/Carregamento_0..9 (.jpg ou
+    // .png, sorteio entre as que existirem); enquanto a pasta estiver
+    // vazia, vale o retrato aleatório de personagem
+    // (Modelos3D/Retratos/Lider_*) sobre o fundo claro do lobby.
+    private int sorteioCarregamentoVisto = -1;
+    private Texture2D arteCarregamento;
+    private bool arteCarregamentoTelaCheia; // arte própria 1920x1080
+    private string nomeNaveCarregamento = "";
+    private int dicaCarregamentoIndice;
+    private float proximaTrocaDicaCarregamento;
+    private float progressoExibidoCarregamento;
+
+    // Dicas reais do jogo (mesmas informações do Como Jogar).
+    private static readonly string[] DicasCarregamento =
+    {
+        "Domine as casinhas: destrua uma até a vida zerar e ela muda de dono, rendendo energia e soldados para você.",
+        "No controle, [D-pad ←→] troca o card do soldado e [D-pad ↑] cria o soldado selecionado.",
+        "[D-pad ↓] alterna a ordem das tropas: Avançar, Seguir ou Defender. O nome da ordem aparece no HUD.",
+        "[A] voa e pousa: voando você atira em naves; pousado, atira no chão e nas casinhas.",
+        "[RB] pega e solta até 5 soldados de uma vez. Embarque na base central e solte direto no campo.",
+        "[B] é o tiro triplo e [Y] é o poder especial do seu personagem. Guarde o especial para a base inimiga.",
+        "Perto de uma casinha sua, [L3] evolui a base: ela rende mais energia e fica mais forte.",
+        "Zoom da câmera: [LT] aproxima e [RT] afasta. [Start] pausa a partida e [B] continua.",
+        "No preparo do modo Onda, [View] inicia a onda já, sem esperar a contagem terminar.",
+        "Se você morrer, renasce na sua base após 5 segundos. Cure-se voando sobre a sua base central.",
+        "Fique de olho no radar: a seta vermelha na borda da tela aponta para a sua base sob ataque.",
+        "[LB] seleciona os soldados perto de você, para dar ordens só para eles."
+    };
+
     void Start()
     {
         InicializarBrilhosLobby();
@@ -766,6 +801,16 @@ public class HUDXbox : MonoBehaviour
         if (GameManager.Instance == null) return;
 
         PerfilManager perfil = GarantirPerfil();
+
+        // Tela de carregamento (entrando na partida ou voltando ao
+        // lobby): nenhum botão responde — nem menu, nem pausa, nem
+        // fim de partida — até o GameManager liberar.
+        if (GameManager.Instance.Carregando)
+        {
+            AtualizarTelaCarregamento(perfil);
+            return;
+        }
+
         AtualizarRotacaoVitrine();
 
         if (!GameManager.Instance.JogoEstaAtivo() && !jogoPausado)
@@ -1721,6 +1766,11 @@ public class HUDXbox : MonoBehaviour
 
     public void AlternarPausa()
     {
+        // Sem pausa durante o carregamento (entrando ou saindo): o
+        // relógio já está em 0 e quem libera é o fim da geração.
+        if (GameManager.Instance != null && GameManager.Instance.Carregando)
+            return;
+
         // Sem pausa na tela de fim / câmera lenta do golpe final: mexer
         // no timeScale aqui quebraria o efeito e o congelamento do fim.
         if (GameManager.Instance != null && GameManager.Instance.PartidaJaTerminou())
@@ -1750,6 +1800,16 @@ public class HUDXbox : MonoBehaviour
 
         Matrix4x4 matrizAnterior = GUI.matrix;
         GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(escala, escala, 1f));
+
+        // Tela de carregamento por cima de tudo (menu, fim de partida,
+        // pausa e batalha): enquanto gera/desmonta, é só ela.
+        if (GameManager.Instance.Carregando)
+        {
+            DesenharTelaCarregamento(w, h, perfil);
+            ultimaPosMouse = Input.mousePosition;
+            GUI.matrix = matrizAnterior;
+            return;
+        }
 
         if (!GameManager.Instance.JogoEstaAtivo() && !GameManager.Instance.PartidaJaTerminou() && !jogoPausado)
         {
@@ -1935,6 +1995,298 @@ public class HUDXbox : MonoBehaviour
         DesenharHUDBatalha(w, h, perfil);
         ultimaPosMouse = Input.mousePosition;
         GUI.matrix = matrizAnterior;
+    }
+
+    // Sorteia a arte e a dica uma única vez por carregamento (o
+    // GameManager muda SorteioCarregamento a cada entrada/saída).
+    private void PrepararTelaCarregamento(PerfilManager perfil)
+    {
+        if (GameManager.Instance == null) return;
+        if (sorteioCarregamentoVisto ==
+            GameManager.Instance.SorteioCarregamento)
+            return;
+        sorteioCarregamentoVisto =
+            GameManager.Instance.SorteioCarregamento;
+
+        progressoExibidoCarregamento = 0f;
+        dicaCarregamentoIndice =
+            Random.Range(0, DicasCarregamento.Length);
+        proximaTrocaDicaCarregamento = Time.unscaledTime + 2.5f;
+
+        arteCarregamento = null;
+        arteCarregamentoTelaCheia = false;
+        nomeNaveCarregamento = "";
+
+        // 1) Arte própria do Edlu: Modelos3D/Carregamento/
+        //    Carregamento_0..9 (.jpg ou .png — o Resources.Load sem
+        //    extensão resolve os dois). Sorteio entre as que existirem;
+        //    a ausência também fica em cache, então sondar os 10
+        //    caminhos a cada carregamento é barato. (Se ele adicionar
+        //    as imagens com o jogo aberto, vale reiniciar o jogo.)
+        List<int> artesExistentes = new List<int>(10);
+        for (int i = 0; i < 10; i++)
+        {
+            if (ObterImagemResources(
+                    "Modelos3D/Carregamento/Carregamento_" + i) != null)
+                artesExistentes.Add(i);
+        }
+        if (artesExistentes.Count > 0)
+        {
+            int idArte = artesExistentes[
+                Random.Range(0, artesExistentes.Count)];
+            arteCarregamento = ObterImagemResources(
+                "Modelos3D/Carregamento/Carregamento_" + idArte);
+            arteCarregamentoTelaCheia = true;
+            nomeNaveCarregamento = NomeLiderCarregamento(perfil, idArte);
+            return;
+        }
+
+        // 2) Reserva enquanto a pasta estiver vazia: retrato aleatório
+        //    de personagem sobre o fundo claro do lobby. Se o sorteado
+        //    não tiver retrato, tenta os seguintes antes de desistir.
+        int idRetrato = Random.Range(0, 10);
+        for (int k = 0; k < 10 && arteCarregamento == null; k++)
+        {
+            int id = (idRetrato + k) % 10;
+            arteCarregamento = ObterRetratoLider(id);
+            if (arteCarregamento != null)
+                nomeNaveCarregamento =
+                    NomeLiderCarregamento(perfil, id);
+        }
+    }
+
+    private string NomeLiderCarregamento(PerfilManager perfil, int liderId)
+    {
+        if (perfil == null || perfil.catalogoLideres == null) return "";
+        foreach (DadosLider lider in perfil.catalogoLideres)
+            if (lider != null && lider.id == liderId)
+                return lider.nome;
+        return "";
+    }
+
+    // Barra suavizada em direção ao progresso real (nunca acima dele
+    // nem andando para trás) e rotação das dicas em tempo real, pois
+    // o relógio do jogo fica em 0 durante o carregamento.
+    private void AtualizarTelaCarregamento(PerfilManager perfil)
+    {
+        PrepararTelaCarregamento(perfil);
+
+        float progressoReal =
+            GameManager.Instance.ProgressoCarregamento;
+        if (progressoReal >= 0.999f)
+        {
+            progressoExibidoCarregamento = 1f;
+        }
+        else
+        {
+            float suavizacao =
+                1f - Mathf.Exp(-7f * Time.unscaledDeltaTime);
+            progressoExibidoCarregamento +=
+                (progressoReal - progressoExibidoCarregamento) *
+                suavizacao;
+            if (progressoExibidoCarregamento > progressoReal)
+                progressoExibidoCarregamento = progressoReal;
+        }
+
+        if (Time.unscaledTime >= proximaTrocaDicaCarregamento)
+        {
+            int novaDica = Random.Range(0, DicasCarregamento.Length - 1);
+            if (novaDica >= dicaCarregamentoIndice) novaDica++;
+            dicaCarregamentoIndice = novaDica;
+            proximaTrocaDicaCarregamento = Time.unscaledTime + 2.5f;
+        }
+    }
+
+    // Tela de carregamento no padrão visual atual: fundo claro/vidro,
+    // borda ciano, sem amarelo permanente. Arte da nave ao fundo, véu
+    // claro para leitura, título discreto no topo e, embaixo, a barra
+    // (vidro claro, preenchimento ciano) com a dica logo abaixo dela.
+    private void DesenharTelaCarregamento(float w, float h,
+        PerfilManager perfil)
+    {
+        PrepararTelaCarregamento(perfil);
+        Color corAnterior = GUI.color;
+        Color corCiano = new Color(0.18f, 0.85f, 1f);
+
+        // Fundo: arte própria em tela cheia, ou fundo claro do lobby
+        // (Fundo_Lobby; sem ele, a arte dos menus; sem ela também, um
+        // gradiente claro de hangar) com o retrato por cima.
+        if (arteCarregamento != null && arteCarregamentoTelaCheia)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(0f, 0f, w, h), arteCarregamento,
+                ScaleMode.ScaleAndCrop);
+        }
+        else
+        {
+            Texture2D fundoLobby = ObterImagemLobby("Fundo_Lobby");
+            if (fundoLobby != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(0f, 0f, w, h), fundoLobby,
+                    ScaleMode.ScaleAndCrop);
+            }
+            else if (imagemFundoMenus != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(0f, 0f, w, h),
+                    imagemFundoMenus, ScaleMode.ScaleAndCrop);
+            }
+            else
+            {
+                DesenharGradienteVertical(new Rect(0f, 0f, w, h),
+                    new Color(0.80f, 0.88f, 0.95f, 1f),
+                    new Color(0.60f, 0.72f, 0.85f, 1f), 16);
+            }
+            DesenharBrilhosHangar(w, h);
+        }
+
+        // Véu claro: quase nada no topo (a nave aparece) e mais forte
+        // embaixo, para a barra e a dica lerem sobre qualquer arte.
+        float veuBase = arteCarregamentoTelaCheia ? 0.55f : 0.38f;
+        if (OpcoesOrbit.altoContraste) veuBase *= 0.6f;
+        DesenharGradienteVertical(new Rect(0f, 0f, w, h),
+            new Color(0.86f, 0.92f, 0.98f, 0.06f),
+            new Color(0.86f, 0.92f, 0.98f, veuBase), 16);
+
+        float alturaPainelBarra = 150f;
+        Rect painelBarra = new Rect(
+            (w - Mathf.Min(920f, w - 80f)) / 2f,
+            h - alturaPainelBarra - 22f,
+            Mathf.Min(920f, w - 80f), alturaPainelBarra);
+
+        // Retrato da nave (reserva) grande entre o título e a barra,
+        // com brilho ciano suave atrás.
+        if (arteCarregamento != null && !arteCarregamentoTelaCheia)
+        {
+            Rect areaNave = new Rect(w * 0.10f, 96f, w * 0.80f,
+                Mathf.Max(120f, painelBarra.y - 112f));
+            if (texBrilhoCircular != null)
+            {
+                float pulso = OpcoesOrbit.reduzirClaroes
+                    ? 0.20f
+                    : 0.22f + 0.06f *
+                      Mathf.Sin(Time.unscaledTime * 1.8f);
+                GUI.color = new Color(corCiano.r, corCiano.g,
+                    corCiano.b, pulso);
+                float tamBrilho = Mathf.Min(areaNave.width,
+                    areaNave.height) * 1.15f;
+                GUI.DrawTexture(new Rect(
+                    areaNave.center.x - tamBrilho / 2f,
+                    areaNave.center.y - tamBrilho / 2f,
+                    tamBrilho, tamBrilho), texBrilhoCircular);
+            }
+            GUI.color = Color.white;
+            GUI.DrawTexture(areaNave, arteCarregamento,
+                ScaleMode.ScaleToFit, true);
+        }
+
+        // Título discreto no topo, em cápsula de vidro.
+        Rect capsulaTitulo = new Rect((w - 560f) / 2f, 20f, 560f, 64f);
+        DesenharPainelVidroEscuro(capsulaTitulo, corCiano);
+
+        GUIStyle estiloTituloCarga = CriarEstiloLobby(estiloHeaderTexto);
+        estiloTituloCarga.fontSize =
+            Mathf.RoundToInt(23f * OpcoesOrbit.FatorTexto);
+        estiloTituloCarga.alignment = TextAnchor.MiddleCenter;
+        estiloTituloCarga.normal.textColor = Color.white;
+        DesenharLabelLobby(
+            new Rect(capsulaTitulo.x + 12f, capsulaTitulo.y + 4f,
+                capsulaTitulo.width - 24f, 32f),
+            GameManager.Instance.CarregandoParaLobby
+                ? "VOLTANDO AO LOBBY"
+                : "CARREGANDO A PARTIDA",
+            estiloTituloCarga);
+
+        GUIStyle estiloSubtituloCarga =
+            CriarEstiloLobby(estiloHeaderTexto);
+        estiloSubtituloCarga.fontSize =
+            Mathf.RoundToInt(13f * OpcoesOrbit.FatorTexto);
+        estiloSubtituloCarga.fontStyle = FontStyle.Normal;
+        estiloSubtituloCarga.alignment = TextAnchor.MiddleCenter;
+        estiloSubtituloCarga.normal.textColor =
+            new Color(0.62f, 0.92f, 1f);
+        string subtitulo = GameManager.Instance.DescricaoCarregamento;
+        if (!string.IsNullOrEmpty(nomeNaveCarregamento))
+            subtitulo += "  •  " + nomeNaveCarregamento;
+        DesenharLabelLobby(
+            new Rect(capsulaTitulo.x + 12f, capsulaTitulo.y + 36f,
+                capsulaTitulo.width - 24f, 22f),
+            subtitulo, estiloSubtituloCarga);
+
+        // Painel da barra + dica, embaixo.
+        DesenharPainelVidroEscuro(painelBarra, corCiano);
+        float margemPainel = 24f;
+        float larguraUtil = painelBarra.width - margemPainel * 2f;
+
+        // Etapa atual à esquerda, porcentagem à direita.
+        GUIStyle estiloEtapa = new GUIStyle(estiloHeaderTexto);
+        estiloEtapa.fontSize =
+            Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
+        estiloEtapa.fontStyle = FontStyle.Normal;
+        estiloEtapa.alignment = TextAnchor.MiddleLeft;
+        estiloEtapa.normal.textColor = new Color(0.80f, 0.94f, 1f);
+        GUI.Label(new Rect(painelBarra.x + margemPainel,
+                painelBarra.y + 10f, larguraUtil - 80f, 24f),
+            GameManager.Instance.EtapaCarregamento, estiloEtapa);
+
+        GUIStyle estiloPorcentagem = new GUIStyle(estiloHeaderTexto);
+        estiloPorcentagem.fontSize =
+            Mathf.RoundToInt(17f * OpcoesOrbit.FatorTexto);
+        estiloPorcentagem.alignment = TextAnchor.MiddleRight;
+        estiloPorcentagem.normal.textColor = Color.white;
+        GUI.Label(new Rect(painelBarra.x + margemPainel,
+                painelBarra.y + 8f, larguraUtil, 26f),
+            Mathf.RoundToInt(progressoExibidoCarregamento * 100f) + "%",
+            estiloPorcentagem);
+
+        // Barra: trilho de vidro claro, preenchimento ciano com brilho
+        // no topo e borda ciano discreta (sem amarelo permanente).
+        Rect barra = new Rect(painelBarra.x + margemPainel,
+            painelBarra.y + 40f, larguraUtil, 22f);
+        GUI.color = new Color(1f, 1f, 1f, 0.14f);
+        GUI.DrawTexture(barra, texBranca);
+        float larguraPreenchida =
+            (barra.width - 4f) * progressoExibidoCarregamento;
+        if (larguraPreenchida > 0.5f)
+        {
+            GUI.color = corCiano;
+            GUI.DrawTexture(new Rect(barra.x + 2f, barra.y + 2f,
+                larguraPreenchida, barra.height - 4f), texBranca);
+            GUI.color = new Color(1f, 1f, 1f, 0.25f);
+            GUI.DrawTexture(new Rect(barra.x + 2f, barra.y + 2f,
+                larguraPreenchida, (barra.height - 4f) * 0.45f),
+                texBranca);
+        }
+        GUI.color = Color.white;
+        DesenharBordaRetangulo(barra,
+            new Color(corCiano.r, corCiano.g, corCiano.b, 0.55f), 1.5f);
+
+        // Dica aleatória abaixo da barra, com entrada/saída suave ao
+        // trocar (tempo real; sem movimento se reduzir clarões).
+        float alphaDica = 1f;
+        if (!OpcoesOrbit.reduzirClaroes)
+        {
+            float restante = proximaTrocaDicaCarregamento -
+                             Time.unscaledTime;
+            alphaDica = Mathf.Clamp01(
+                Mathf.Min(restante, 2.5f - restante) / 0.35f);
+        }
+        GUIStyle estiloDica = new GUIStyle(estiloHeaderTexto);
+        estiloDica.fontSize =
+            Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
+        estiloDica.fontStyle = FontStyle.Normal;
+        estiloDica.alignment = TextAnchor.UpperCenter;
+        estiloDica.wordWrap = true;
+        estiloDica.normal.textColor =
+            new Color(0.90f, 0.97f, 1f, alphaDica);
+        GUI.Label(new Rect(painelBarra.x + margemPainel,
+                barra.yMax + 12f, larguraUtil,
+                painelBarra.yMax - barra.yMax - 20f),
+            "DICA: " + DicasCarregamento[dicaCarregamentoIndice],
+            estiloDica);
+
+        GUI.color = corAnterior;
     }
 
     // Vinheta breve durante a câmera lenta do golpe final: bordas

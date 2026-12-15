@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -41,6 +42,14 @@ using UnityEngine;
 //   Inspector do GameManager, a sua configuração manda.
 // - Nuvens andam com o vento do bioma (nunca na Lua; qualidade Baixa =
 //   sem nuvens) e a água das lagoas/poças brilha e ondula (AguaOrbit).
+// - Geração em etapas (tela de carregamento): GerarRotina faz o mesmo
+//   mapa de sempre, mas fatiado em trechos com yield entre eles (relevo,
+//   textura do chão em faixas de linhas, estradas, decorações em lotes),
+//   reportando o progresso real (0..1 + nome da etapa) para a barra do
+//   HUD. O resultado é idêntico ao da geração síncrona antiga — mesma
+//   semente, mesma ordem de sorteios, mesmos pixels. Gerar() continua
+//   existindo como versão síncrona (botão "Regenerar mapa" do Inspector),
+//   executando a mesma rotina de uma vez.
 // ============================================================================
 public class MapaTerrenoOrbit : MonoBehaviour
 {
@@ -96,13 +105,69 @@ public class MapaTerrenoOrbit : MonoBehaviour
         gradeAlturas = null;
     }
 
-    // Gera o mapa inteiro e devolve o objeto raiz (para o GameManager limpar depois).
+    // Orçamento de tempo de cada trecho da geração fatiada: passou
+    // disso, a rotina devolve o quadro (yield) para a tela de
+    // carregamento desenhar e a interface não congelar. 12 ms deixa
+    // folga para o desenho do quadro mesmo no Xbox One; num PC rápido
+    // os trechos rendem mais linhas por quadro e o mapa nasce em
+    // poucos quadros, sem espera artificial.
+    private const float OrcamentoTrechoSegundos = 0.012f;
+
+    private static bool TrechoEstourou(float inicioTrecho)
+    {
+        return Time.realtimeSinceStartup - inicioTrecho >
+               OrcamentoTrechoSegundos;
+    }
+
+    // Reembala o progresso de uma sub-etapa (0..1 dela) na faixa
+    // [inicio, fim] do progresso geral, mantendo o nome da etapa.
+    private static System.Action<float, string> FaixaProgresso(
+        System.Action<float, string> aoProgredir, float inicio, float fim)
+    {
+        if (aoProgredir == null) return null;
+        return (fracao, etapa) => aoProgredir(
+            Mathf.Lerp(inicio, fim, Mathf.Clamp01(fracao)), etapa);
+    }
+
+    // Gera o mapa inteiro de uma vez (síncrono) e devolve o objeto
+    // raiz. É a mesma rotina fatiada executada sem parar nos yields —
+    // usada pelo botão "Regenerar mapa" do Inspector. Na entrada da
+    // partida o GameManager usa GerarRotina, com a tela de
+    // carregamento por cima.
     public static GameObject Gerar(
         int indiceMapa, string nomeMapa, Vector2 tamanhoMapa,
         float alturaMorros, int semente, int quantidadeDecoracoes, float larguraEstrada,
         bool gerarDecoracoes, GameObject[] modelosExclusivos, Vector2 escalaMinMaxObjetos,
         Color corTonalidade, List<Vector3> posicoesCasinhas)
     {
+        GameObject raiz = null;
+        IEnumerator rotina = GerarRotina(
+            indiceMapa, nomeMapa, tamanhoMapa, alturaMorros, semente,
+            quantidadeDecoracoes, larguraEstrada, gerarDecoracoes,
+            modelosExclusivos, escalaMinMaxObjetos, corTonalidade,
+            posicoesCasinhas, null, gerado => raiz = gerado);
+        // As sub-rotinas são achatadas (yield do Current delas, sempre
+        // null), então andar na rotina aqui executa tudo de uma vez.
+        while (rotina.MoveNext()) { }
+        return raiz;
+    }
+
+    // Gera o mapa em etapas com yield entre os trechos pesados, para a
+    // tela de carregamento continuar viva (antes era tudo num quadro
+    // só e a entrada na partida travava, principalmente no Xbox).
+    // aoProgredir recebe a fração real concluída (0..1) e o nome da
+    // etapa; aoConcluir recebe o objeto raiz no fim. Tudo roda na
+    // main thread (corrotina), então Texture2D/SetPixels/Apply e a
+    // criação de objetos continuam seguros — só o cálculo é fatiado.
+    public static IEnumerator GerarRotina(
+        int indiceMapa, string nomeMapa, Vector2 tamanhoMapa,
+        float alturaMorros, int semente, int quantidadeDecoracoes, float larguraEstrada,
+        bool gerarDecoracoes, GameObject[] modelosExclusivos, Vector2 escalaMinMaxObjetos,
+        Color corTonalidade, List<Vector3> posicoesCasinhas,
+        System.Action<float, string> aoProgredir,
+        System.Action<GameObject> aoConcluir)
+    {
+        aoProgredir?.Invoke(0f, "Preparando o terreno...");
         Limpar();
 
         GameObject raiz = new GameObject("MapaEditavel_" + nomeMapa);
@@ -122,34 +187,58 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // Estrada = rede ligando as casinhas (cada uma à vizinha mais próxima,
         // garantindo que todas fiquem conectadas).
         List<Vector2[]> trechosEstrada = MontarTrechosEstrada(posicoesCasinhas);
+        aoProgredir?.Invoke(0.02f, "Esculpindo os morros...");
+        yield return null;
 
-        // 1) Relevo com morros
+        // 1) Relevo com morros + textura do chão (a parte mais pesada:
+        //    fica com a maior fatia da barra, 0,02 até 0,62).
         GameObject grupoRelevo = CriarGrupo(raiz.transform, "01_Relevo");
-        GerarRelevo(grupoRelevo.transform, indiceMapa, tamanhoMapa, alturaMorros, semente,
-                    larguraEstrada, corTonalidade, posicoesCasinhas, trechosEstrada);
+        IEnumerator rotinaRelevo = GerarRelevoRotina(
+            grupoRelevo.transform, indiceMapa, tamanhoMapa, alturaMorros, semente,
+            larguraEstrada, corTonalidade, posicoesCasinhas, trechosEstrada,
+            FaixaProgresso(aoProgredir, 0.02f, 0.62f));
+        while (rotinaRelevo.MoveNext())
+            yield return rotinaRelevo.Current;
 
-        // 2) Estradas sobre o relevo
+        // 2) Estradas sobre o relevo (textura do asfalto + fitas/postes)
         GameObject grupoEstradas = CriarGrupo(raiz.transform, "02_Estradas");
-        GerarEstradas(grupoEstradas.transform, indiceMapa, larguraEstrada, trechosEstrada);
+        IEnumerator rotinaEstradas = GerarEstradasRotina(
+            grupoEstradas.transform, indiceMapa, larguraEstrada, trechosEstrada,
+            FaixaProgresso(aoProgredir, 0.62f, 0.74f));
+        while (rotinaEstradas.MoveNext())
+            yield return rotinaEstradas.Current;
 
-        // 3) Marcadores das casinhas
+        // 3) Marcadores das casinhas (leve, um trecho só)
+        aoProgredir?.Invoke(0.74f, "Marcando as casinhas...");
         GameObject grupoCasinhas = CriarGrupo(raiz.transform, "03_Casinhas");
         GerarMarcadoresCasinhas(grupoCasinhas.transform, posicoesCasinhas);
+        aoProgredir?.Invoke(0.76f, "Espalhando as decorações...");
+        yield return null;
 
-        // 4) Decorações do bioma (ou modelos exclusivos, se o mapa tiver)
+        // 4) Decorações do bioma (ou modelos exclusivos, se o mapa tiver),
+        //    em lotes: cada modelo plugado pode custar um quadro.
         if (gerarDecoracoes && quantidadeDecoracoes > 0)
         {
             GameObject grupoDecoracoes = CriarGrupo(raiz.transform, "04_Decoracoes");
-            GerarDecoracoes(grupoDecoracoes.transform, indiceMapa, tamanhoMapa, semente,
-                            quantidadeDecoracoes, larguraEstrada, modelosExclusivos,
-                            escalaMinMaxObjetos, posicoesCasinhas, trechosEstrada);
+            IEnumerator rotinaDecoracoes = GerarDecoracoesRotina(
+                grupoDecoracoes.transform, indiceMapa, tamanhoMapa, semente,
+                quantidadeDecoracoes, larguraEstrada, modelosExclusivos,
+                escalaMinMaxObjetos, posicoesCasinhas, trechosEstrada,
+                FaixaProgresso(aoProgredir, 0.76f, 0.97f));
+            while (rotinaDecoracoes.MoveNext())
+                yield return rotinaDecoracoes.Current;
+        }
+        else
+        {
+            aoProgredir?.Invoke(0.97f, "Soltando as nuvens...");
         }
 
         // 5) Céu: nuvens 3D se movendo devagar (menos na Lua/Cratera)
         GameObject grupoCeu = CriarGrupo(raiz.transform, "05_Ceu");
         GerarNuvens(grupoCeu.transform, indiceMapa, tamanhoMapa, semente);
 
-        return raiz;
+        aoProgredir?.Invoke(1f, "Mapa pronto!");
+        aoConcluir?.Invoke(raiz);
     }
 
     // ------------------------------------------------------------- clima do bioma
@@ -615,10 +704,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ relevo
-    private static void GerarRelevo(
+    // Progresso desta etapa (0..1): alturas brutas 0–0,15, aplainar
+    // 0,15–0,30, malha 0,30–0,35 e textura do chão 0,35–1 (a pintura
+    // por pixel é de longe a parte mais pesada da entrada na partida).
+    private static IEnumerator GerarRelevoRotina(
         Transform pai, int indiceMapa, Vector2 tamanhoMapa, float alturaMorros, int semente,
-        float larguraEstrada, Color corTonalidade, List<Vector3> casinhas, List<Vector2[]> trechos)
+        float larguraEstrada, Color corTonalidade, List<Vector3> casinhas, List<Vector2[]> trechos,
+        System.Action<float, string> aoProgredir)
     {
+        float inicioTrecho = Time.realtimeSinceStartup;
         float margem = 26f;
         float larguraTotal = tamanhoMapa.x + margem * 2f;
         float comprimentoTotal = tamanhoMapa.y + margem * 2f;
@@ -649,7 +743,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
                 alturas[x, z] = altura;
             }
+
+            if ((z & 15) == 0 && TrechoEstourou(inicioTrecho))
+            {
+                aoProgredir?.Invoke(0.15f * z / gradeComprimento,
+                    "Esculpindo os morros...");
+                yield return null;
+                inicioTrecho = Time.realtimeSinceStartup;
+            }
         }
+        aoProgredir?.Invoke(0.15f, "Aplainando perto das casinhas...");
 
         // Aplaina perto das casinhas e ao longo das estradas (para dar para lutar/dominar).
         float[,] alturasBrutas = (float[,])alturas.Clone();
@@ -688,9 +791,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
                 alturas[x, z] = altura;
             }
+
+            if ((z & 15) == 0 && TrechoEstourou(inicioTrecho))
+            {
+                aoProgredir?.Invoke(
+                    0.15f + 0.15f * z / gradeComprimento,
+                    "Aplainando perto das casinhas...");
+                yield return null;
+                inicioTrecho = Time.realtimeSinceStartup;
+            }
         }
 
         gradeAlturas = alturas;
+        aoProgredir?.Invoke(0.30f, "Montando o terreno...");
 
         // Malha do terreno
         Vector3[] vertices = new Vector3[gradeLargura * gradeComprimento];
@@ -735,9 +848,21 @@ public class MapaTerrenoOrbit : MonoBehaviour
         MeshFilter filtro = objetoTerreno.AddComponent<MeshFilter>();
         filtro.sharedMesh = malha;
         MeshRenderer renderizador = objetoTerreno.AddComponent<MeshRenderer>();
-        renderizador.sharedMaterial = CriarMaterialTerreno(indiceMapa, tamanhoMapa, larguraEstrada,
-                                                           corTonalidade, trechos, semente, casinhas);
         objetoTerreno.AddComponent<MeshCollider>().sharedMesh = malha;
+
+        // Textura do chão em faixas de linhas (sub-rotina achatada);
+        // o material só entra no renderizador quando fica pronto —
+        // durante o carregamento ninguém vê o terreno sem textura.
+        aoProgredir?.Invoke(0.35f, "Pintando o chão do bioma...");
+        Material materialTerreno = null;
+        IEnumerator rotinaMaterial = CriarMaterialTerrenoRotina(
+            indiceMapa, tamanhoMapa, larguraEstrada,
+            corTonalidade, trechos, semente, casinhas,
+            FaixaProgresso(aoProgredir, 0.35f, 1f),
+            material => materialTerreno = material);
+        while (rotinaMaterial.MoveNext())
+            yield return rotinaMaterial.Current;
+        renderizador.sharedMaterial = materialTerreno;
     }
 
     // Textura pintada por código, segunda passada de realismo (referência do
@@ -747,11 +872,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // campos de meia resolução (grades por oitava, amostragem bilinear) para
     // a geração não travar a entrada na partida; o detalhe fino (folhagem,
     // grão, pedrinhas) é hash por pixel/célula, barato. O asfalto com faixas
-    // vai na fita da estrada (GerarEstradas), para ficar nítido de perto.
-    private static Material CriarMaterialTerreno(
+    // vai na fita da estrada (GerarEstradasRotina), para ficar nítido de perto.
+    // Rotina fatiada (tela de carregamento): o cálculo de cores roda em
+    // faixas de linhas com yield entre elas; SetPixels/Apply continuam
+    // num passo só, na main thread, no fim. Progresso desta etapa:
+    // preparo/textura externa 0–0,05, campos de ruído 0,05–0,30,
+    // alturas por pixel 0,30–0,38, pintura 0,38–0,92, carimbos
+    // 0,92–0,96 e envio da textura 0,96–1.
+    private static IEnumerator CriarMaterialTerrenoRotina(
         int indiceMapa, Vector2 tamanhoMapa, float larguraEstrada,
-        Color corTonalidade, List<Vector2[]> trechos, int semente, List<Vector3> casinhas)
+        Color corTonalidade, List<Vector2[]> trechos, int semente, List<Vector3> casinhas,
+        System.Action<float, string> aoProgredir,
+        System.Action<Material> aoConcluir)
     {
+        float inicioTrecho = Time.realtimeSinceStartup;
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
         int texLargura = qualidade >= 2 ? 2048 : qualidade == 1 ? 1536 : 1024;
         int texAltura = qualidade >= 2 ? 1536 : qualidade == 1 ? 1152 : 768;
@@ -801,19 +935,47 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (!pertoCasinha) crateras.Add(new Vector3(cx, cz, raio));
         }
 
-        // Campos de ruído pré-calculados em meia resolução.
+        aoProgredir?.Invoke(0.05f, "Misturando as cores do bioma...");
+        yield return null;
+        inicioTrecho = Time.realtimeSinceStartup;
+
+        // Campos de ruído pré-calculados em meia resolução, um por vez
+        // e fatiados por linhas (mesmos parâmetros e sementes de
+        // sempre, na mesma ordem: macro, meso, micro, seco, sombra,
+        // warp e estrias — o último é ruído esticado num eixo, para
+        // as marcas arrastadas/trilhas da terra).
         int campoLargura = texLargura / 2;
         int campoAltura = texAltura / 2;
-        float[] campoMacro = GerarCampoRuido(0.018f, 0.018f, semente + 913, 4, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
-        float[] campoMeso = GerarCampoRuido(0.07f, 0.07f, semente + 77, 4, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
-        float[] campoMicro = GerarCampoRuido(0.35f, 0.35f, semente + 31, 3, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
-        float[] campoSeco = GerarCampoRuido(0.025f, 0.025f, semente + 1777, 3, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
-        float[] campoSombra = GerarCampoRuido(0.05f, 0.05f, semente + 1444, 3, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
-        float[] campoWarp = GerarCampoRuido(0.03f, 0.03f, semente + 1321, 3, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
-        // Estrias da terra: ruído esticado num eixo (marcas arrastadas/trilhas).
-        float[] campoEstrias = GerarCampoRuido(0.10f, 0.85f, semente + 1888, 2, campoLargura, campoAltura, larguraTotal, comprimentoTotal);
+        float[] escalasXCampo = { 0.018f, 0.07f, 0.35f, 0.025f, 0.05f, 0.03f, 0.10f };
+        float[] escalasZCampo = { 0.018f, 0.07f, 0.35f, 0.025f, 0.05f, 0.03f, 0.85f };
+        int[] sementesCampo = { 913, 77, 31, 1777, 1444, 1321, 1888 };
+        int[] oitavasCampo = { 4, 4, 3, 3, 3, 3, 2 };
+        float[][] campos = new float[7][];
+        for (int c = 0; c < campos.Length; c++)
+        {
+            int indiceCampo = c;
+            IEnumerator rotinaCampo = GerarCampoRuidoRotina(
+                escalasXCampo[c], escalasZCampo[c], semente + sementesCampo[c],
+                oitavasCampo[c], campoLargura, campoAltura,
+                larguraTotal, comprimentoTotal,
+                FaixaProgresso(aoProgredir,
+                    0.05f + 0.25f * c / campos.Length,
+                    0.05f + 0.25f * (c + 1) / campos.Length),
+                campo => campos[indiceCampo] = campo);
+            while (rotinaCampo.MoveNext())
+                yield return rotinaCampo.Current;
+        }
+        float[] campoMacro = campos[0];
+        float[] campoMeso = campos[1];
+        float[] campoMicro = campos[2];
+        float[] campoSeco = campos[3];
+        float[] campoSombra = campos[4];
+        float[] campoWarp = campos[5];
+        float[] campoEstrias = campos[6];
 
         // Alturas primeiro (uma amostragem por pixel; inclinação sai dos vizinhos).
+        aoProgredir?.Invoke(0.30f, "Medindo a altura do chão...");
+        inicioTrecho = Time.realtimeSinceStartup;
         float[] alturasPx = new float[texLargura * texAltura];
         for (int py = 0; py < texAltura; py++)
         {
@@ -822,6 +984,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 float mundoX = -larguraTotal * 0.5f + (px / (float)(texLargura - 1)) * larguraTotal;
                 alturasPx[py * texLargura + px] = AlturaSolo(new Vector3(mundoX, 0f, mundoZ));
+            }
+
+            if ((py & 31) == 0 && TrechoEstourou(inicioTrecho))
+            {
+                aoProgredir?.Invoke(0.30f + 0.08f * py / texAltura,
+                    "Medindo a altura do chão...");
+                yield return null;
+                inicioTrecho = Time.realtimeSinceStartup;
             }
         }
         float passoPx = larguraTotal / texLargura;
@@ -834,6 +1004,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
             ? Color.Lerp(Color.white, new Color(corTonalidade.r / maiorCanal, corTonalidade.g / maiorCanal, corTonalidade.b / maiorCanal), 0.38f)
             : Color.white;
 
+        // Pintura pixel a pixel em faixas de linhas: a cada trecho de
+        // ~12 ms devolve o quadro para a tela de carregamento. É o
+        // mesmo cálculo de sempre, na mesma ordem — só fatiado.
+        aoProgredir?.Invoke(0.38f, "Pintando o chão do bioma...");
+        inicioTrecho = Time.realtimeSinceStartup;
         Color[] pixels = new Color[texLargura * texAltura];
         for (int py = 0; py < texAltura; py++)
         {
@@ -1073,16 +1248,35 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
                 pixels[py * texLargura + px] = cor * matiz;
             }
+
+            if ((py & 7) == 0 && TrechoEstourou(inicioTrecho))
+            {
+                aoProgredir?.Invoke(0.38f + 0.54f * py / texAltura,
+                    "Pintando o chão do bioma...");
+                yield return null;
+                inicioTrecho = Time.realtimeSinceStartup;
+            }
         }
 
-        // Carimbos finais: pedras com sombra projetada e tufos de mato.
+        // Carimbos finais: pedras com sombra projetada e tufos de mato
+        // (também fatiados), e as fissuras de lava da Cratera.
+        aoProgredir?.Invoke(0.92f, "Espalhando pedras e mato...");
         float fatorCarimbos = qualidade >= 2 ? 1f : qualidade == 1 ? 0.75f : 0.5f;
-        CarimbarPedrasETufos(pixels, texLargura, texAltura, larguraTotal, comprimentoTotal,
-                             semente, trechos, meiaLargura, casinhas, corTufo, corAglomerado, fatorCarimbos, indiceMapa);
+        IEnumerator rotinaCarimbos = CarimbarPedrasETufosRotina(
+            pixels, texLargura, texAltura, larguraTotal, comprimentoTotal,
+            semente, trechos, meiaLargura, casinhas, corTufo, corAglomerado,
+            fatorCarimbos, indiceMapa);
+        while (rotinaCarimbos.MoveNext())
+            yield return rotinaCarimbos.Current;
         if (indiceMapa == 4)
             CarimbarFissurasLava(pixels, texLargura, texAltura, larguraTotal, comprimentoTotal,
                                  semente, trechos, meiaLargura, casinhas, fatorCarimbos);
 
+        // Envio da textura num passo só (main thread, como sempre):
+        // SetPixels + Apply com mipmaps. Não dá para fatiar sem mudar
+        // a textura final, então a barra espera aqui um instante.
+        aoProgredir?.Invoke(0.96f, "Assentando a textura do chão...");
+        yield return null;
         textura.SetPixels(pixels);
         // makeNoLongerReadable: libera a cópia da CPU (a textura do chão
         // é grande e nunca é lida de volta) — mesma imagem na tela.
@@ -1094,7 +1288,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.mainTexture = textura;
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.06f);
         if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.06f);
-        return material;
+        aoProgredir?.Invoke(1f, "Chão pronto!");
+        aoConcluir?.Invoke(material);
     }
 
     // Nome do bioma nos arquivos de textura externa do chão.
@@ -1155,9 +1350,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
     // Campo de ruído fbm pré-calculado: cada oitava nasce numa grade pequena
     // de hashes e é somada com amostragem bilinear (rápido e suave).
-    private static float[] GerarCampoRuido(float escalaX, float escalaZ, int semente, int oitavas,
-                                           int largura, int altura, float larguraTotal, float comprimentoTotal)
+    // Fatiado por linhas de cada oitava para a tela de carregamento;
+    // o campo final é idêntico ao da versão síncrona.
+    private static IEnumerator GerarCampoRuidoRotina(
+        float escalaX, float escalaZ, int semente, int oitavas,
+        int largura, int altura, float larguraTotal, float comprimentoTotal,
+        System.Action<float, string> aoProgredir,
+        System.Action<float[]> aoConcluir)
     {
+        float inicioTrecho = Time.realtimeSinceStartup;
         float[] campo = new float[largura * altura];
         float amplitude = 0.55f;
         float frequencia = 1f;
@@ -1179,6 +1380,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     float uGrade = px / (float)(largura - 1) * (gradeLargura - 1);
                     campo[py * largura + px] += AmostrarCampo(grade, gradeLargura, gradeAltura, uGrade, vGrade) * amplitude;
                 }
+
+                if ((py & 31) == 0 && TrechoEstourou(inicioTrecho))
+                {
+                    aoProgredir?.Invoke(
+                        (o + (float)py / altura) / oitavas,
+                        "Misturando as cores do bioma...");
+                    yield return null;
+                    inicioTrecho = Time.realtimeSinceStartup;
+                }
             }
             normalizar += amplitude;
             amplitude *= 0.5f;
@@ -1186,7 +1396,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
         if (normalizar > 0f)
             for (int i = 0; i < campo.Length; i++) campo[i] /= normalizar;
-        return campo;
+        aoProgredir?.Invoke(1f, "Misturando as cores do bioma...");
+        aoConcluir?.Invoke(campo);
     }
 
     // Mesma amostragem, com índices/pesos já calculados (ver textura do
@@ -1219,11 +1430,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
     // Pedras (sombra projetada + brilho) e tufos de mato carimbados na
     // textura, longe das estradas e das casinhas. Posições determinísticas.
-    private static void CarimbarPedrasETufos(
+    private static IEnumerator CarimbarPedrasETufosRotina(
         Color[] pixels, int texLargura, int texAltura, float larguraTotal, float comprimentoTotal,
         int semente, List<Vector2[]> trechos, float meiaLargura, List<Vector3> casinhas,
         Color corTufo, Color corAglomerado, float fator, int indiceMapa)
     {
+        float inicioTrecho = Time.realtimeSinceStartup;
         float pixelsPorMetro = texLargura / larguraTotal;
         int qtdPedras = Mathf.RoundToInt(170f * fator);
         // Lua/Cratera não têm mato: tufos viram poeira/brasa bem mais raros.
@@ -1231,6 +1443,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         for (int i = 0; i < qtdPedras + qtdTufos; i++)
         {
+            // Fatiado para a tela de carregamento (checagem no topo,
+            // antes dos continue, para nunca pular o respiro).
+            if ((i & 47) == 0 && i > 0 && TrechoEstourou(inicioTrecho))
+            {
+                yield return null;
+                inicioTrecho = Time.realtimeSinceStartup;
+            }
+
             bool pedra = i < qtdPedras;
             float mundoX = (Hash(i, 71, semente + 5151) - 0.5f) * (larguraTotal - 8f);
             float mundoZ = (Hash(73, i, semente + 6161) - 0.5f) * (comprimentoTotal - 8f);
@@ -1442,8 +1662,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // falhas, poeira e terra invadindo as bordas irregulares. Deserto/Pântano
     // viram estrada de terra com trilhos de pneu e faixa central de mato ralo.
     // 512x512 na qualidade Média/Alta, 256x256 na Baixa.
-    private static Material CriarMaterialEstrada(int indiceMapa)
+    // Fatiada por linhas para a tela de carregamento (progresso:
+    // pintura 0–0,9, rachaduras/envio 0,9–1).
+    private static IEnumerator CriarMaterialEstradaRotina(
+        int indiceMapa,
+        System.Action<float, string> aoProgredir,
+        System.Action<Material> aoConcluir)
     {
+        float inicioTrecho = Time.realtimeSinceStartup;
         PaletaBioma(indiceMapa, out _, out _, out _, out Color corEstrada, out _);
         CoresDetalheBioma(indiceMapa, out Color corTerra, out Color corTerraEscura,
                           out _, out _, out Color corTufo, out _);
@@ -1466,7 +1692,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             materialExterno.mainTexture = texturaExternaEstrada;
             if (materialExterno.HasProperty("_Smoothness")) materialExterno.SetFloat("_Smoothness", 0.08f);
             if (materialExterno.HasProperty("_Glossiness")) materialExterno.SetFloat("_Glossiness", 0.08f);
-            return materialExterno;
+            aoProgredir?.Invoke(1f, "Estradas prontas!");
+            aoConcluir?.Invoke(materialExterno);
+            yield break;
         }
 
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
@@ -1551,7 +1779,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
                 pixels[py * largura + px] = cor;
             }
+
+            if ((py & 15) == 0 && TrechoEstourou(inicioTrecho))
+            {
+                aoProgredir?.Invoke(0.9f * py / altura,
+                    "Asfaltando as estradas...");
+                yield return null;
+                inicioTrecho = Time.realtimeSinceStartup;
+            }
         }
+        aoProgredir?.Invoke(0.9f, "Asfaltando as estradas...");
 
         // Rachaduras do asfalto: passeios aleatórios finos com ramificações,
         // carimbados por cima (com volta no eixo v para repetir sem emenda).
@@ -1600,7 +1837,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.mainTexture = textura;
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.08f);
         if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.08f);
-        return material;
+        aoProgredir?.Invoke(1f, "Estradas prontas!");
+        aoConcluir?.Invoke(material);
     }
 
     // Aleatório determinístico simples (LCG) para as rachaduras.
@@ -1621,9 +1859,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ estradas (faixas no chão)
-    private static void GerarEstradas(Transform pai, int indiceMapa, float larguraEstrada, List<Vector2[]> trechos)
+    // Progresso desta etapa: textura da estrada 0–0,7, fitas e postes
+    // de cada trecho 0,7–1 (um respiro por trecho).
+    private static IEnumerator GerarEstradasRotina(
+        Transform pai, int indiceMapa, float larguraEstrada, List<Vector2[]> trechos,
+        System.Action<float, string> aoProgredir)
     {
-        Material matEstrada = CriarMaterialEstrada(indiceMapa);
+        aoProgredir?.Invoke(0f, "Asfaltando as estradas...");
+        Material matEstrada = null;
+        IEnumerator rotinaMaterial = CriarMaterialEstradaRotina(
+            indiceMapa, FaixaProgresso(aoProgredir, 0f, 0.7f),
+            material => matEstrada = material);
+        while (rotinaMaterial.MoveNext())
+            yield return rotinaMaterial.Current;
 
         int numero = 1;
         foreach (Vector2[] trecho in trechos)
@@ -1699,7 +1947,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
             }
 
             numero++;
+            aoProgredir?.Invoke(
+                0.7f + 0.3f * (numero - 1) / Mathf.Max(1, trechos.Count),
+                "Ligando as casinhas...");
+            yield return null;
         }
+        aoProgredir?.Invoke(1f, "Estradas prontas!");
     }
 
     private static void GerarMarcadoresCasinhas(Transform pai, List<Vector3> casinhas)
@@ -1791,11 +2044,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
     }
 
-    private static void GerarDecoracoes(
+    // Decorações em lotes para a tela de carregamento: a sequência de
+    // sorteios do rng é exatamente a de sempre (o yield não sorteia
+    // nada), então o mapa final é o mesmo — só nasce ao longo de
+    // vários quadros. Progresso = colocadas / quantidade.
+    private static IEnumerator GerarDecoracoesRotina(
         Transform pai, int indiceMapa, Vector2 tamanhoMapa, int semente,
         int quantidade, float larguraEstrada, GameObject[] modelosExclusivos,
-        Vector2 escalaMinMax, List<Vector3> casinhas, List<Vector2[]> trechos)
+        Vector2 escalaMinMax, List<Vector3> casinhas, List<Vector2[]> trechos,
+        System.Action<float, string> aoProgredir)
     {
+        float inicioTrecho = Time.realtimeSinceStartup;
         System.Random rng = new System.Random(semente * 31 + indiceMapa * 101);
         float limX = tamanhoMapa.x * 0.5f - 4f;
         float limZ = tamanhoMapa.y * 0.5f - 4f;
@@ -1805,6 +2064,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
         int tentativas = 0;
         while (colocados < quantidade && tentativas < quantidade * 30)
         {
+            // Respiro por orçamento de tempo, no topo do laço para os
+            // continue de posição inválida não pularem a checagem.
+            if ((tentativas & 7) == 0 && tentativas > 0 &&
+                TrechoEstourou(inicioTrecho))
+            {
+                aoProgredir?.Invoke(
+                    quantidade > 0 ? (float)colocados / quantidade : 1f,
+                    "Espalhando as decorações...");
+                yield return null;
+                inicioTrecho = Time.realtimeSinceStartup;
+            }
+
             tentativas++;
             float x = (float)(rng.NextDouble() * 2.0 - 1.0) * limX;
             float z = (float)(rng.NextDouble() * 2.0 - 1.0) * limZ;
@@ -1853,6 +2124,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             }
             colocados++;
         }
+        aoProgredir?.Invoke(1f, "Decorações prontas!");
     }
 
     private static void CriarDecoracaoBioma(Transform pai, int indiceMapa, int numero, Vector3 posicao, float rotacaoY, System.Random rng)

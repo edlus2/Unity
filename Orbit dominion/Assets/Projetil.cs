@@ -1,5 +1,20 @@
+using System;
 using UnityEngine;
 
+// ============================================================================
+// Projetil — tiro reusado (pool), sem Instantiate/Destroy no tiroteio.
+//
+// Quem atira pede um projétil pronto com ObterEsfera/ObterPrefab (objeto
+// inativo, já resetado), configura dono/dano/direção/cor (direto nos
+// campos ou via Lancar) e ativa com Ativar() (o Lancar já ativa).
+// Ao acertar ou acabar o tempo de vida, o projétil volta para a pilha do
+// PoolOrbit em vez de ser destruído. Dano, velocidade, tempo de vida,
+// cores e tamanhos são exatamente os de antes — inclusive a velocidade
+// do prefab (22) diferente da esfera por código (24) e a da torre (32,
+// aplicada por quem atira a cada disparo): os padrões de cada origem são
+// capturados na criação e restaurados a cada reuso, então um tiro de
+// torre a 32 nunca vaza para o próximo tiro do líder no mesmo objeto.
+// ============================================================================
 public class Projetil : MonoBehaviour
 {
     public BaseController.Dono dono = BaseController.Dono.Jogador;
@@ -9,15 +24,212 @@ public class Projetil : MonoBehaviour
     public float tempoVida = 3f;
     public bool tiroAereo = false; // true = voando (só acerta naves no ar) | false = solo (acerta chão e bases)
 
+    // Pilhas do pool: esfera por código (tropa/guarda/inimigo e reserva
+    // do líder/torre sem prefab) e prefab (líder/torres). Tetos altos o
+    // bastante para o tiroteio inteiro reusar, sem crescer sem fim.
+    public const long ChavePoolEsfera = -101;
+    public const int PreaquecerEsfera = 20;
+    public const int MaximoPoolEsfera = 96;
+    public const int PreaquecerPrefab = 10;
+    public const int MaximoPoolPrefab = 48;
+
+    public static long ChavePoolPrefab(GameObject prefab)
+    {
+        // Deslocamento grande: nunca colide com as chaves negativas dos
+        // tipos por código, e cada prefab tem a sua pilha.
+        return 4000000000L + prefab.GetInstanceID();
+    }
+
     private Color corProjetil = Color.cyan;
     private bool corDefinida = false;
     private Transform brilhoProjetil;
+    private MeshRenderer renderizadorBrilho;
     private float escalaBrilhoBase = 2.1f;
     private float fasePulso = 0f;
 
+    // Estado do pool/reuso.
+    private long chavePool = 0;      // 0 = fora do pool (objeto da cena)
+    private int maximoPool = 0;
+    private bool emUso = false;      // voando agora (ativo e configurado)
+    private int quadroAtivacao = -1; // quadro do tiro (não anda nele)
+    private float tempoRestante = 0f;
+    // Padrões da origem (prefab ou esfera), capturados na criação.
+    private bool padroesCapturados = false;
+    private float velocidadePadrao = 24f;
+    private float danoPadrao = 15f;
+    private float tempoVidaPadrao = 3f;
+    private Vector3 escalaPadrao = Vector3.one;
+    // Componentes em cache (nada de GetComponent por tiro/quadro).
+    private MeshRenderer renderizadorPrincipal;
+    private Rigidbody corpoRigido;
+    private Collider[] colisores;
+    private TrailRenderer[] rastros;
+    private ParticleSystem[] sistemasFilhos;
+
+    void Awake()
+    {
+        renderizadorPrincipal = GetComponentInChildren<MeshRenderer>(true);
+        corpoRigido = GetComponent<Rigidbody>();
+        colisores = GetComponentsInChildren<Collider>(true);
+        rastros = GetComponentsInChildren<TrailRenderer>(true);
+        sistemasFilhos = GetComponentsInChildren<ParticleSystem>(true);
+        Transform brilhoExistente = transform.Find("Brilho_Projetil");
+        if (brilhoExistente != null)
+        {
+            brilhoProjetil = brilhoExistente;
+            renderizadorBrilho = brilhoExistente.GetComponent<MeshRenderer>();
+        }
+    }
+
+    // Compatibilidade: projétil colocado na cena ou instanciado fora do
+    // pool continua funcionando como antes (ativa sozinho no Start).
+    // No pool, o Ativar() de quem atirou roda antes e o Start não faz nada.
     void Start()
     {
-        Destroy(gameObject, tempoVida);
+        if (emUso) return;
+        CapturarPadroes();
+        AtivarInterno(false);
+    }
+
+    private void CapturarPadroes()
+    {
+        if (padroesCapturados) return;
+        padroesCapturados = true;
+        velocidadePadrao = velocidade;
+        danoPadrao = dano;
+        tempoVidaPadrao = tempoVida;
+        escalaPadrao = transform.localScale;
+    }
+
+    // ------------------------------------------------------------- fábricas
+    // Fábricas do pool: devolvem o objeto INATIVO e pronto para configurar.
+    public static GameObject CriarEsferaParaPool()
+    {
+        GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        esfera.name = "Projetil_Esfera";
+        Destroy(esfera.GetComponent<Collider>());
+        esfera.transform.localScale = Vector3.one * 0.35f;
+        Projetil p = esfera.AddComponent<Projetil>();
+        p.chavePool = ChavePoolEsfera;
+        p.maximoPool = MaximoPoolEsfera;
+        p.CapturarPadroes();
+        // Halo já criado no pré-aquecimento (a cor/escala certas são
+        // aplicadas no Ativar de cada tiro).
+        p.GarantirBrilho();
+        esfera.SetActive(false);
+        return esfera;
+    }
+
+    public static GameObject CriarPrefabParaPool(GameObject prefab)
+    {
+        GameObject obj = Instantiate(prefab);
+        Projetil p = obj.GetComponent<Projetil>();
+        if (p == null) p = obj.AddComponent<Projetil>();
+        p.chavePool = ChavePoolPrefab(prefab);
+        p.maximoPool = MaximoPoolPrefab;
+        p.CapturarPadroes();
+        obj.SetActive(false);
+        return obj;
+    }
+
+    private static readonly Func<GameObject> fabricaEsfera =
+        CriarEsferaParaPool;
+    private static GameObject prefabEmCache;
+    private static Func<GameObject> fabricaPrefabEmCache;
+
+    // Pede um projétil-esfera inativo e resetado, na posição/rotação/
+    // escala do tiro. Quem chama configura e ativa (Lancar ou Ativar).
+    public static Projetil ObterEsfera(Vector3 posicao, Quaternion rotacao,
+                                       float escala)
+    {
+        GameObject obj = PoolOrbit.Obter(ChavePoolEsfera, fabricaEsfera);
+        Projetil p = obj.GetComponent<Projetil>();
+        p.PrepararParaReuso(posicao, rotacao, Vector3.one * escala);
+        return p;
+    }
+
+    // Idem para o projétil de prefab (escala é a do próprio prefab).
+    public static Projetil ObterPrefab(GameObject prefab, Vector3 posicao,
+                                       Quaternion rotacao)
+    {
+        if (prefabEmCache != prefab)
+        {
+            prefabEmCache = prefab;
+            GameObject capturado = prefab;
+            fabricaPrefabEmCache = () => CriarPrefabParaPool(capturado);
+        }
+        GameObject obj = PoolOrbit.Obter(ChavePoolPrefab(prefab),
+                                         fabricaPrefabEmCache);
+        Projetil p = obj.GetComponent<Projetil>();
+        p.PrepararParaReuso(posicao, rotacao, p.escalaPadrao);
+        return p;
+    }
+
+    // Reset completo antes de cada tiro: nenhum campo do tiro anterior
+    // (dono, dano, velocidade, cor, tempo, escala, física, rastro) vaza
+    // para o próximo. O objeto continua inativo até o Ativar().
+    private void PrepararParaReuso(Vector3 posicao, Quaternion rotacao,
+                                   Vector3 escala)
+    {
+        emUso = false;
+        dono = BaseController.Dono.Jogador;
+        dano = danoPadrao;
+        velocidade = velocidadePadrao;
+        direcao = Vector3.forward;
+        tempoVida = tempoVidaPadrao;
+        tempoRestante = tempoVidaPadrao;
+        tiroAereo = false;
+        corProjetil = Color.cyan;
+        corDefinida = false;
+        fasePulso = 0f;
+
+        transform.position = posicao;
+        transform.rotation = rotacao;
+        transform.localScale = escala;
+
+        if (corpoRigido != null)
+        {
+            corpoRigido.linearVelocity = Vector3.zero;
+            corpoRigido.angularVelocity = Vector3.zero;
+        }
+        if (colisores != null)
+            for (int i = 0; i < colisores.Length; i++)
+                if (colisores[i] != null) colisores[i].enabled = true;
+        if (renderizadorPrincipal != null)
+            renderizadorPrincipal.enabled = true;
+        LimparRastrosEParticulas();
+    }
+
+    private void LimparRastrosEParticulas()
+    {
+        if (rastros != null)
+            for (int i = 0; i < rastros.Length; i++)
+                if (rastros[i] != null) rastros[i].Clear();
+        if (sistemasFilhos != null)
+            for (int i = 0; i < sistemasFilhos.Length; i++)
+                if (sistemasFilhos[i] != null)
+                    sistemasFilhos[i].Stop(true,
+                        ParticleSystemStopBehavior.StopEmittingAndClear);
+    }
+
+    // Liga o projétil já configurado: cor (da facção se não veio cor
+    // própria), halo, tempo de vida e ativação. É o antigo Start(),
+    // rodando a cada tiro reusado.
+    public void Ativar()
+    {
+        AtivarInterno(true);
+    }
+
+    private void AtivarInterno(bool aguardarQuadro)
+    {
+        if (emUso) return;
+        emUso = true;
+        // Objeto reusado ativado no meio do quadro poderia andar um
+        // quadro antes do Instantiate antigo (que só tinha Update no
+        // quadro seguinte): a guarda mantém o tempo do tiro igual.
+        quadroAtivacao = aguardarQuadro ? Time.frameCount : -1;
+        tempoRestante = tempoVida;
+        fasePulso = 0f;
         if (!corDefinida)
         {
             corProjetil = dono == BaseController.Dono.Jogador ? Color.cyan
@@ -25,12 +237,32 @@ public class Projetil : MonoBehaviour
                         : new Color(1f, 0.8f, 0.15f);
         }
         AplicarVisualBrilho();
+        gameObject.SetActive(true);
+        LimparRastrosEParticulas();
+        if (sistemasFilhos != null)
+            for (int i = 0; i < sistemasFilhos.Length; i++)
+                if (sistemasFilhos[i] != null) sistemasFilhos[i].Play();
+    }
+
+    // Fim do tiro (impacto ou tempo de vida): volta para a pilha em vez
+    // de Destroy. Fora do pool (objeto da cena), destrói como antes.
+    private void DevolverAoPool()
+    {
+        if (!emUso) return;
+        emUso = false;
+        LimparRastrosEParticulas();
+        if (chavePool == 0)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        PoolOrbit.Devolver(chavePool, gameObject, maximoPool);
     }
 
     // Núcleo emissivo + halo transparente pulsante ao redor do tiro.
     private void AplicarVisualBrilho()
     {
-        MeshRenderer mr = GetComponentInChildren<MeshRenderer>();
+        MeshRenderer mr = renderizadorPrincipal;
         if (mr != null && mr.transform == transform)
         {
             mr.material = ModeloOrbit.MaterialEmissivo(corProjetil, 1.7f);
@@ -38,35 +270,64 @@ public class Projetil : MonoBehaviour
         else if (mr != null)
         {
             // Prefab com modelo próprio: mantém a malha, só tinge suave.
+            // (Antes de criar o halo, para o halo não entrar na captura
+            // de cores originais do tingimento.)
             ModeloOrbit.Tingir(gameObject, corProjetil, 0.45f);
         }
 
-        if (transform.Find("Brilho_Projetil") == null)
+        GarantirBrilho();
+        if (brilhoProjetil != null)
         {
-            GameObject brilho = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            brilho.name = "Brilho_Projetil";
-            Destroy(brilho.GetComponent<Collider>());
-            brilho.transform.SetParent(transform, false);
-            brilho.transform.localPosition = Vector3.zero;
-            // Halo com ~0,78 m no mundo, qualquer que seja a escala do tiro.
+            brilhoProjetil.localPosition = Vector3.zero;
+            brilhoProjetil.localRotation = Quaternion.identity;
+            // Halo com ~0,78 m no mundo, qualquer que seja a escala do
+            // tiro (recalculado a cada reuso: a mesma esfera serve para
+            // tropa 0,28, guarda 0,30, inimigo 0,35, torre 0,55...).
             float escalaRaiz = Mathf.Max(0.01f, Mathf.Abs(transform.lossyScale.x));
             escalaBrilhoBase = 0.78f / escalaRaiz;
-            brilho.transform.localScale = Vector3.one * escalaBrilhoBase;
-            MeshRenderer mrBrilho = brilho.GetComponent<MeshRenderer>();
-            mrBrilho.sharedMaterial = ModeloOrbit.MaterialTransparente(
-                new Color(corProjetil.r, corProjetil.g, corProjetil.b, 0.28f));
-            mrBrilho.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mrBrilho.receiveShadows = false;
-            brilhoProjetil = brilho.transform;
+            brilhoProjetil.localScale = Vector3.one * escalaBrilhoBase;
+            if (renderizadorBrilho != null)
+            {
+                renderizadorBrilho.sharedMaterial =
+                    ModeloOrbit.MaterialTransparente(
+                        new Color(corProjetil.r, corProjetil.g,
+                                  corProjetil.b, 0.28f));
+                renderizadorBrilho.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderizadorBrilho.receiveShadows = false;
+                renderizadorBrilho.enabled = true;
+            }
         }
     }
 
-    // Acerto: faíscas + flashzinho no ponto do impacto, depois some.
+    private void GarantirBrilho()
+    {
+        if (brilhoProjetil != null) return;
+        GameObject brilho = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        brilho.name = "Brilho_Projetil";
+        Destroy(brilho.GetComponent<Collider>());
+        brilho.transform.SetParent(transform, false);
+        brilho.transform.localPosition = Vector3.zero;
+        float escalaRaiz = Mathf.Max(0.01f, Mathf.Abs(transform.lossyScale.x));
+        escalaBrilhoBase = 0.78f / escalaRaiz;
+        brilho.transform.localScale = Vector3.one * escalaBrilhoBase;
+        renderizadorBrilho = brilho.GetComponent<MeshRenderer>();
+        renderizadorBrilho.sharedMaterial = ModeloOrbit.MaterialTransparente(
+            new Color(corProjetil.r, corProjetil.g, corProjetil.b, 0.28f));
+        renderizadorBrilho.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderizadorBrilho.receiveShadows = false;
+        brilhoProjetil = brilho.transform;
+    }
+
+    // Acerto: faíscas + flashzinho no ponto do impacto, depois volta
+    // para a pilha (antes: Destroy).
     private void Impacto()
     {
+        if (!emUso) return;
         EfeitosOrbit.Faiscas(transform.position, corProjetil, 10);
         EfeitosOrbit.FlashImpacto(transform.position, corProjetil, 0.85f);
-        Destroy(gameObject);
+        DevolverAoPool();
     }
 
     public void Lancar(Vector3 dir, float danoProj, BaseController.Dono donoProj)
@@ -75,6 +336,7 @@ public class Projetil : MonoBehaviour
         dano = danoProj;
         dono = donoProj;
         tiroAereo = (transform.position.y - MapaTerrenoOrbit.AlturaSolo(transform.position) > 2.5f);
+        Ativar();
     }
 
     public void Lancar(Vector3 dir, BaseController.Dono donoProj, float danoProj)
@@ -83,6 +345,7 @@ public class Projetil : MonoBehaviour
         dano = danoProj;
         dono = donoProj;
         tiroAereo = (transform.position.y - MapaTerrenoOrbit.AlturaSolo(transform.position) > 2.5f);
+        Ativar();
     }
 
     public void Lancar(Vector3 dir, float danoProj, BaseController.Dono donoProj, Color corProj)
@@ -92,6 +355,7 @@ public class Projetil : MonoBehaviour
         dono = donoProj;
         tiroAereo = (transform.position.y - MapaTerrenoOrbit.AlturaSolo(transform.position) > 2.5f);
         AplicarCor(corProj);
+        Ativar();
     }
 
     public void Lancar(Vector3 dir, BaseController.Dono donoProj, float danoProj, Color corProj)
@@ -101,6 +365,7 @@ public class Projetil : MonoBehaviour
         dono = donoProj;
         tiroAereo = (transform.position.y - MapaTerrenoOrbit.AlturaSolo(transform.position) > 2.5f);
         AplicarCor(corProj);
+        Ativar();
     }
 
     public void Lancar(Vector3 dir, float velProj, float danoProj, BaseController.Dono donoProj)
@@ -110,13 +375,14 @@ public class Projetil : MonoBehaviour
         dano = danoProj;
         dono = donoProj;
         tiroAereo = (transform.position.y - MapaTerrenoOrbit.AlturaSolo(transform.position) > 2.5f);
+        Ativar();
     }
 
     private void AplicarCor(Color cor)
     {
         corProjetil = cor;
         corDefinida = true;
-        MeshRenderer mr = GetComponentInChildren<MeshRenderer>();
+        MeshRenderer mr = renderizadorPrincipal;
         if (mr != null && mr.transform == transform)
             mr.material = ModeloOrbit.MaterialEmissivo(cor, 1.7f);
         else if (mr != null)
@@ -125,6 +391,7 @@ public class Projetil : MonoBehaviour
 
     void Update()
     {
+        if (!emUso || Time.frameCount <= quadroAtivacao) return;
         if (brilhoProjetil != null)
         {
             fasePulso += Time.deltaTime * 22f;
@@ -143,6 +410,15 @@ public class Projetil : MonoBehaviour
         }
 
         VerificarImpactoPorProximidade();
+
+        // Tempo de vida contado aqui (antes era Destroy(gameObject,
+        // tempoVida) no Start): acabou, volta para a pilha sem efeito,
+        // igual ao sumiço silencioso de antes.
+        if (emUso)
+        {
+            tempoRestante -= Time.deltaTime;
+            if (tempoRestante <= 0f) DevolverAoPool();
+        }
     }
 
     private void VerificarImpactoPorProximidade()
@@ -166,7 +442,7 @@ public class Projetil : MonoBehaviour
                         float dist = Vector2.Distance(posProj2D, new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
                         if (dist <= 1.6f)
                         {
-                            liderIni.SendMessage("ReceberDano", dano, SendMessageOptions.DontRequireReceiver);
+                            liderIni.ReceberDano(dano);
                             Impacto();
                             return;
                         }
@@ -220,7 +496,7 @@ public class Projetil : MonoBehaviour
                 float dz = guarda.transform.position.z - posProj2D.y;
                 if (dx * dx + dz * dz <= 1.25f * 1.25f)
                 {
-                    guarda.SendMessage("ReceberDano", dano, SendMessageOptions.DontRequireReceiver);
+                    guarda.ReceberDano(dano);
                     Impacto();
                     return;
                 }
@@ -239,7 +515,7 @@ public class Projetil : MonoBehaviour
                     float dist = Vector2.Distance(posProj2D, new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
                     if (dist <= 1.6f)
                     {
-                        liderIni.SendMessage("ReceberDano", dano, SendMessageOptions.DontRequireReceiver);
+                        liderIni.ReceberDano(dano);
                         Impacto();
                         return;
                     }

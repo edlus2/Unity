@@ -499,35 +499,21 @@ public class BaseController : MonoBehaviour
             ? SonsOrbit.Som.TiroTorreCentral : SonsOrbit.Som.TiroTorre,
             ehBaseCentral ? 0.42f : 0.30f);
 
-        if (prefabProjetil != null)
-        {
-            GameObject proj = Instantiate(prefabProjetil, origem, Quaternion.LookRotation(dir));
-            Projetil p = proj.GetComponent<Projetil>();
-            if (p != null)
-            {
-                p.dono = dono;
-                p.dano = danoProj;
-                p.velocidade = 32f;
-                p.direcao = dir;
-                p.tiroAereo = false;
-            }
-        }
-        else
-        {
-            GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(esfera.GetComponent<Collider>());
-            esfera.transform.position = origem;
-            esfera.transform.localScale = Vector3.one * (ehBaseCentral ? 0.55f : 0.35f);
-            MeshRenderer mr = esfera.GetComponent<MeshRenderer>();
-            if (mr != null) mr.material.color = corRaio;
-
-            Projetil p = esfera.AddComponent<Projetil>();
-            p.dono = dono;
-            p.dano = danoProj;
-            p.velocidade = 32f;
-            p.direcao = dir;
-            p.tiroAereo = false;
-        }
+        // Projétil reusado do pool (antes Instantiate/CreatePrimitive +
+        // Destroy a cada disparo da torre). Velocidade 32 aplicada a
+        // cada tiro, como antes; ao reusar, o pool restaura o padrão da
+        // origem antes de configurar, então não vaza para outro atirador.
+        Projetil p = prefabProjetil != null
+            ? Projetil.ObterPrefab(prefabProjetil, origem,
+                                   Quaternion.LookRotation(dir))
+            : Projetil.ObterEsfera(origem, Quaternion.LookRotation(dir),
+                                   ehBaseCentral ? 0.55f : 0.35f);
+        p.dono = dono;
+        p.dano = danoProj;
+        p.velocidade = 32f;
+        p.direcao = dir;
+        p.tiroAereo = false;
+        p.Ativar();
     }
 
     public void ReceberDano(float quantia, Dono atacante)
@@ -1195,35 +1181,70 @@ public class FeixeCuraBase : MonoBehaviour
 {
     private Transform alvoNave;
     private float velocidade = 18f;
+    private bool emUso = false;
+    private int quadroNascimento = -1;
+
+    // Bolinha de cura reusada do pool: nasce a cada 0,18 s enquanto o
+    // líder se cura na base; antes era CreatePrimitive + Destroy.
+    public const long ChavePool = -105;
+    public const int Preaquecer = 4;
+    public const int MaximoPool = 12;
+
+    public static GameObject CriarParaPool()
+    {
+        GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        esfera.name = "Efeito_FeixeCura";
+        Destroy(esfera.GetComponent<Collider>());
+        esfera.transform.localScale = Vector3.one * 0.34f;
+        MeshRenderer mr = esfera.GetComponent<MeshRenderer>();
+        if (mr != null)
+            mr.material.color = new Color(0.15f, 1f, 0.35f);
+        esfera.AddComponent<FeixeCuraBase>();
+        esfera.SetActive(false);
+        return esfera;
+    }
+
+    private static readonly System.Func<GameObject> fabrica = CriarParaPool;
 
     public static void Criar(Vector3 origemBase, Transform alvo)
     {
         if (alvo == null) return;
-        GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(esfera.GetComponent<Collider>());
-        esfera.transform.position = origemBase + new Vector3(Random.Range(-0.9f, 0.9f), 0f, Random.Range(-0.9f, 0.9f));
-        esfera.transform.localScale = Vector3.one * 0.34f;
-
-        MeshRenderer mr = esfera.GetComponent<MeshRenderer>();
-        if (mr != null)
-            mr.material.color = new Color(0.15f, 1f, 0.35f);
-
-        FeixeCuraBase feixe = esfera.AddComponent<FeixeCuraBase>();
+        GameObject obj = PoolOrbit.Obter(ChavePool, fabrica);
+        FeixeCuraBase feixe = obj.GetComponent<FeixeCuraBase>();
+        // Reset completo do reuso: alvo, velocidade, posição, escala e
+        // rotação (a cor/material já nascem certos na fábrica e nunca
+        // mudam durante a vida da bolinha).
         feixe.alvoNave = alvo;
+        feixe.velocidade = 18f;
+        feixe.emUso = true;
+        feixe.quadroNascimento = Time.frameCount;
+        obj.transform.position = origemBase + new Vector3(Random.Range(-0.9f, 0.9f), 0f, Random.Range(-0.9f, 0.9f));
+        obj.transform.rotation = Quaternion.identity;
+        obj.transform.localScale = Vector3.one * 0.34f;
+        obj.SetActive(true);
+    }
+
+    private void DevolverAoPool()
+    {
+        if (!emUso) return;
+        emUso = false;
+        alvoNave = null;
+        PoolOrbit.Devolver(ChavePool, gameObject, MaximoPool);
     }
 
     void Update()
     {
+        if (!emUso || Time.frameCount <= quadroNascimento) return;
         if (alvoNave == null)
         {
-            Destroy(gameObject);
+            DevolverAoPool();
             return;
         }
 
         transform.position = Vector3.MoveTowards(transform.position, alvoNave.position, velocidade * Time.deltaTime);
         if (Vector3.Distance(transform.position, alvoNave.position) <= 0.6f)
         {
-            Destroy(gameObject);
+            DevolverAoPool();
         }
     }
 }

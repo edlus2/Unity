@@ -602,33 +602,20 @@ public class LiderController : MonoBehaviour
         EfeitosOrbit.Faiscas(origem, estaVoando ? Color.cyan : Color.yellow, 4);
         SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.30f);
 
-        if (prefabProjetil != null)
-        {
-            GameObject proj = Instantiate(prefabProjetil, origem, Quaternion.LookRotation(dirPlana));
-            Projetil p = proj.GetComponent<Projetil>();
-            if (p != null)
-            {
-                p.dono = BaseController.Dono.Jogador;
-                p.dano = danoProj;
-                p.direcao = dirPlana;
-                p.tiroAereo = estaVoando;
-            }
-        }
-        else
-        {
-            GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(esfera.GetComponent<Collider>());
-            esfera.transform.position = origem;
-            esfera.transform.localScale = Vector3.one * 0.35f;
-            MeshRenderer mr = esfera.GetComponent<MeshRenderer>();
-            if (mr != null) mr.material.color = estaVoando ? Color.cyan : Color.yellow;
-
-            Projetil p = esfera.AddComponent<Projetil>();
-            p.dono = BaseController.Dono.Jogador;
-            p.dano = danoProj;
-            p.direcao = dirPlana;
-            p.tiroAereo = estaVoando;
-        }
+        // Projétil reusado do pool (antes Instantiate/CreatePrimitive +
+        // Destroy a cada tiro): pega inativo e resetado, configura e
+        // ativa. Mesma velocidade do prefab/esfera, dano e cor de antes
+        // (a cor final sempre foi a da facção, aplicada no Ativar).
+        Projetil p = prefabProjetil != null
+            ? Projetil.ObterPrefab(prefabProjetil, origem,
+                                   Quaternion.LookRotation(dirPlana))
+            : Projetil.ObterEsfera(origem,
+                                   Quaternion.LookRotation(dirPlana), 0.35f);
+        p.dono = BaseController.Dono.Jogador;
+        p.dano = danoProj;
+        p.direcao = dirPlana;
+        p.tiroAereo = estaVoando;
+        p.Ativar();
     }
 
     private void UsarPoder1TiroTriplo()

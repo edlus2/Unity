@@ -413,12 +413,8 @@ public class InimigoIA : MonoBehaviour
         Vector3 origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
         EfeitosOrbit.Faiscas(origem, new Color(1f, 0.40f, 0.20f), 4);
 
-        GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(esfera.GetComponent<Collider>());
-        esfera.transform.position = origem;
-        esfera.transform.localScale = Vector3.one * 0.35f;
-
-        Projetil p = esfera.AddComponent<Projetil>();
+        // Projétil reusado do pool (antes CreatePrimitive + Destroy).
+        Projetil p = Projetil.ObterEsfera(origem, Quaternion.identity, 0.35f);
         p.Lancar(dirPlana, danoTiro, BaseController.Dono.Inimigo, new Color(1f, 0.25f, 0.2f));
         p.tiroAereo = aereo;
     }

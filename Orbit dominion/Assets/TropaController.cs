@@ -304,15 +304,12 @@ public class TropaController : MonoBehaviour
         EfeitosOrbit.Faiscas(origem + dir * 0.75f,
             dono == BaseController.Dono.Jogador ? Color.cyan : new Color(1f, 0.45f, 0.20f), 5);
 
-        GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(esfera.GetComponent<Collider>());
-        esfera.transform.position = origem;
-        esfera.transform.localScale = Vector3.one * 0.28f;
-
         Color cor = (dono == BaseController.Dono.Jogador) ? Color.cyan : new Color(1f, 0.35f, 0.2f);
         // Timbre de tiro próprio de cada tipo do catálogo (0..9).
         SonsOrbit.TocarTiroTropa(tipoTropa, 0.34f);
-        Projetil p = esfera.AddComponent<Projetil>();
+        // Projétil reusado do pool (antes CreatePrimitive + Destroy por
+        // tiro). O Lancar configura e já ativa.
+        Projetil p = Projetil.ObterEsfera(origem, Quaternion.identity, 0.28f);
         p.Lancar(dir, dano, dono, cor);
         p.tiroAereo = false;
     }

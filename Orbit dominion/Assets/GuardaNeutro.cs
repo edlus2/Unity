@@ -210,14 +210,10 @@ public class GuardaNeutro : MonoBehaviour
         tempoDesdeTiro = 0f;
         EfeitosOrbit.Faiscas(origem + dirTiro * 0.7f, new Color(1f, 0.8f, 0.2f), 5);
 
-        GameObject esfera = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(esfera.GetComponent<Collider>());
-        esfera.transform.position = origem;
-        esfera.transform.localScale = Vector3.one * 0.3f;
-
         // Mesmo timbre por tipo das tropas (guarda é Soldado/Atirador).
         SonsOrbit.TocarTiroTropa(tipoVisual, 0.30f);
-        Projetil p = esfera.AddComponent<Projetil>();
+        // Projétil reusado do pool (antes CreatePrimitive + Destroy).
+        Projetil p = Projetil.ObterEsfera(origem, Quaternion.identity, 0.3f);
         p.Lancar(dirTiro, dano, BaseController.Dono.Neutro, new Color(1f, 0.8f, 0.1f));
         p.tiroAereo = false;
     }

@@ -28,6 +28,153 @@ public static class EfeitosOrbit
     private const int MaxDestrocosVivos = 56;
     private static int destrocosVivos = 0;
 
+    // Pool de reuso (PoolOrbit): os efeitos temporários voltam para a
+    // pilha em vez de Destroy, e o próximo efeito reusa o mesmo objeto
+    // com reset completo. Tetos da pilha = tetos de vivos de cima, então
+    // a memória fica limitada ao que a batalha já podia ter vivo.
+    // Quantidades, cores, durações e os cortes de qualidade/reduzir
+    // clarões continuam exatamente os mesmos.
+    public const long ChavePoolParticulas = -102;
+    public const int PreaquecerParticulas = 14;
+    public const int MaximoPoolParticulas = MaxSistemasTemporarios;
+    public const long ChavePoolExpansao = -103;
+    public const int PreaquecerExpansao = 10;
+    public const int MaximoPoolExpansao = MaxExpansoesVivas;
+    public const long ChavePoolDestroco = -104;
+    public const int PreaquecerDestroco = 14;
+    public const int MaximoPoolDestroco = MaxDestrocosVivos;
+
+    // Fábricas do pool: objeto INATIVO, pronto para configurar.
+    public static GameObject CriarParticulasParaPool()
+    {
+        GameObject obj = new GameObject("Efeito_Particulas");
+        ParticleSystem ps = obj.AddComponent<ParticleSystem>();
+        // Nasce tocando (playOnAwake): para e limpa já na fábrica para
+        // não emitir nada ao ser ativado antes da configuração.
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        ParticleSystem.MainModule main = ps.main;
+        main.playOnAwake = false;
+        obj.AddComponent<EfeitoAutoDestruir>();
+        obj.SetActive(false);
+        return obj;
+    }
+
+    public static GameObject CriarExpansaoParaPool()
+    {
+        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        obj.name = "Efeito_Expansao";
+        UnityEngine.Object.Destroy(obj.GetComponent<Collider>());
+        // Guarda a malha da esfera: o mesmo objeto reusado vira anel/
+        // disco trocando a malha, e precisa voltar a ser esfera depois.
+        if (malhaEsferaExpansao == null)
+            malhaEsferaExpansao =
+                obj.GetComponent<MeshFilter>().sharedMesh;
+        MeshRenderer mr = obj.GetComponent<MeshRenderer>();
+        mr.sharedMaterial = ModeloOrbit.MaterialTransparente(Color.white);
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+        obj.AddComponent<EfeitoExpansao>();
+        obj.SetActive(false);
+        return obj;
+    }
+
+    public static GameObject CriarDestrocoParaPool()
+    {
+        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        obj.name = "Efeito_Destroco";
+        UnityEngine.Object.Destroy(obj.GetComponent<Collider>());
+        MeshRenderer mr = obj.GetComponent<MeshRenderer>();
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+        obj.AddComponent<DestrocoOrbit>();
+        obj.SetActive(false);
+        return obj;
+    }
+
+    private static Mesh malhaEsferaExpansao;
+
+    private static Mesh MalhaEsferaExpansao()
+    {
+        if (malhaEsferaExpansao == null)
+        {
+            GameObject temp =
+                GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            malhaEsferaExpansao =
+                temp.GetComponent<MeshFilter>().sharedMesh;
+            UnityEngine.Object.Destroy(temp);
+        }
+        return malhaEsferaExpansao;
+    }
+
+    // Expansão reusada do pool, inativa e com rotação zerada; quem
+    // chama põe malha/posição/escala/campos e ativa no fim.
+    private static EfeitoExpansao ObterExpansao()
+    {
+        GameObject obj = PoolOrbit.Obter(ChavePoolExpansao, fabricaExpansao);
+        obj.transform.rotation = Quaternion.identity;
+        return obj.GetComponent<EfeitoExpansao>();
+    }
+
+    private static readonly Func<GameObject> fabricaParticulas =
+        CriarParticulasParaPool;
+    private static readonly Func<GameObject> fabricaExpansao =
+        CriarExpansaoParaPool;
+    private static readonly Func<GameObject> fabricaDestroco =
+        CriarDestrocoParaPool;
+
+    // Devolução ao pool descontando do teto de vivos (uma vez só, mesmo
+    // se o objeto for destruído por fora depois — ver OnDestroy deles).
+    internal static void DevolverParticulas(EfeitoAutoDestruir auto)
+    {
+        if (auto.contado)
+        {
+            auto.contado = false;
+            sistemasTemporariosVivos =
+                Mathf.Max(0, sistemasTemporariosVivos - 1);
+        }
+        if (auto.particulas != null)
+            auto.particulas.Stop(true,
+                ParticleSystemStopBehavior.StopEmittingAndClear);
+        PoolOrbit.Devolver(ChavePoolParticulas, auto.gameObject,
+                           MaximoPoolParticulas);
+    }
+
+    internal static void DescontarParticulas(EfeitoAutoDestruir auto)
+    {
+        if (!auto.contado) return;
+        auto.contado = false;
+        sistemasTemporariosVivos =
+            Mathf.Max(0, sistemasTemporariosVivos - 1);
+    }
+
+    internal static void DevolverExpansao(EfeitoExpansao expansao)
+    {
+        DescontarExpansao(expansao);
+        PoolOrbit.Devolver(ChavePoolExpansao, expansao.gameObject,
+                           MaximoPoolExpansao);
+    }
+
+    internal static void DescontarExpansao(EfeitoExpansao expansao)
+    {
+        if (!expansao.contado) return;
+        expansao.contado = false;
+        expansoesVivas = Mathf.Max(0, expansoesVivas - 1);
+    }
+
+    internal static void DevolverDestroco(DestrocoOrbit destroco)
+    {
+        DescontarDestroco(destroco);
+        PoolOrbit.Devolver(ChavePoolDestroco, destroco.gameObject,
+                           MaximoPoolDestroco);
+    }
+
+    internal static void DescontarDestroco(DestrocoOrbit destroco)
+    {
+        if (!destroco.contado) return;
+        destroco.contado = false;
+        destrocosVivos = Mathf.Max(0, destrocosVivos - 1);
+    }
+
     private static bool QualidadeBaixa
     {
         get
@@ -218,9 +365,11 @@ public static class EfeitosOrbit
         {
             if (destrocosVivos >= MaxDestrocosVivos) return;
 
-            GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            obj.name = "Efeito_Destroco";
-            UnityEngine.Object.Destroy(obj.GetComponent<Collider>());
+            // Cubinho reusado do pool (antes CreatePrimitive + Destroy
+            // por destroço): configura tudo de novo e ativa no fim.
+            GameObject obj = PoolOrbit.Obter(ChavePoolDestroco,
+                                             fabricaDestroco);
+            DestrocoOrbit destroco = obj.GetComponent<DestrocoOrbit>();
             obj.transform.position = posicao +
                 UnityEngine.Random.insideUnitSphere * 0.30f * escala;
             float tamanho = UnityEngine.Random.Range(0.11f, 0.28f) *
@@ -231,19 +380,16 @@ public static class EfeitosOrbit
                 tamanho * UnityEngine.Random.Range(0.7f, 1.3f));
             obj.transform.rotation = UnityEngine.Random.rotation;
 
-            MeshRenderer mr = obj.GetComponent<MeshRenderer>();
             // 1 em cada 4 sai incandescente; o resto é metal/carvão escuro.
-            mr.sharedMaterial = i % 4 == 3
+            destroco.renderizador.sharedMaterial = i % 4 == 3
                 ? ModeloOrbit.MaterialEmissivo(chama, 0.7f)
                 : ModeloOrbit.MaterialCor(i % 2 == 0
                     ? new Color(0.16f, 0.14f, 0.13f)
                     : new Color(0.34f, 0.27f, 0.22f));
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
+            destroco.renderizador.enabled = true;
 
             float angulo = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             float velHorizontal = UnityEngine.Random.Range(1.4f, 4.2f) * raizEscala;
-            DestrocoOrbit destroco = obj.AddComponent<DestrocoOrbit>();
             destroco.velocidade = new Vector3(
                 Mathf.Cos(angulo) * velHorizontal,
                 UnityEngine.Random.Range(3.2f, 6.8f) * raizEscala,
@@ -252,8 +398,8 @@ public static class EfeitosOrbit
             destroco.velocidadeRotacao = UnityEngine.Random.Range(240f, 720f);
             destroco.tempoVida = UnityEngine.Random.Range(1.0f, 1.55f);
             destrocosVivos++;
-            destroco.aoDestruir = () => destrocosVivos =
-                Mathf.Max(0, destrocosVivos - 1);
+            destroco.Reiniciar();
+            obj.SetActive(true);
         }
     }
 
@@ -370,31 +516,27 @@ public static class EfeitosOrbit
     {
         if (expansoesVivas >= MaxExpansoesVivas) return false;
 
-        GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        obj.name = "Efeito_ExpansaoEsfera";
-        UnityEngine.Object.Destroy(obj.GetComponent<Collider>());
+        EfeitoExpansao expansao = ObterExpansao();
+        GameObject obj = expansao.gameObject;
+        expansao.filtro.sharedMesh = MalhaEsferaExpansao();
         obj.transform.position = posicao;
         obj.transform.localScale = new Vector3(
             tamanhoInicial, tamanhoInicial * escalaY, tamanhoInicial);
 
-        MeshRenderer mr = obj.GetComponent<MeshRenderer>();
-        mr.sharedMaterial = ModeloOrbit.MaterialTransparente(
-            new Color(cor.r, cor.g, cor.b, alfa));
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        mr.receiveShadows = false;
-
-        EfeitoExpansao expansao = obj.AddComponent<EfeitoExpansao>();
+        // Reset de TODOS os campos (o objeto pode ter sido anel/disco
+        // na vida anterior: soHorizontal/atraso/etc. não podem vazar).
         expansao.tamanhoFinal = tamanhoFinal;
         expansao.duracao = duracao;
         expansao.alfaInicial = alfa;
         expansao.corBase = cor;
+        expansao.soHorizontal = false;
         expansao.escalaY = escalaY;
-        expansao.expoenteAlfa = expoenteAlfa;
         expansao.atraso = atraso;
+        expansao.expoenteAlfa = expoenteAlfa;
         expansao.suavizacaoCubica = true;
         expansoesVivas++;
-        expansao.aoDestruir = () => expansoesVivas =
-            Mathf.Max(0, expansoesVivas - 1);
+        expansao.Reiniciar();
+        obj.SetActive(true);
         return true;
     }
 
@@ -443,29 +585,24 @@ public static class EfeitosOrbit
         if (expansoesVivas >= MaxExpansoesVivas) return false;
 
         float y = MapaTerrenoOrbit.AlturaSolo(posicao) + alturaSobreSolo;
-        GameObject obj = new GameObject("Efeito_AnelChao");
+        EfeitoExpansao expansao = ObterExpansao();
+        GameObject obj = expansao.gameObject;
+        expansao.filtro.sharedMesh = fino ? MalhaAnelFino() : MalhaAnel();
         obj.transform.position = new Vector3(posicao.x, y, posicao.z);
         obj.transform.localScale = Vector3.one * 0.6f;
 
-        MeshFilter filtro = obj.AddComponent<MeshFilter>();
-        filtro.sharedMesh = fino ? MalhaAnelFino() : MalhaAnel();
-        MeshRenderer mr = obj.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = ModeloOrbit.MaterialTransparente(
-            new Color(cor.r, cor.g, cor.b, alfa));
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        mr.receiveShadows = false;
-
-        EfeitoExpansao expansao = obj.AddComponent<EfeitoExpansao>();
         expansao.tamanhoFinal = raioFinal * 2f;
         expansao.duracao = duracao;
         expansao.alfaInicial = alfa;
         expansao.corBase = cor;
         expansao.soHorizontal = true;
+        expansao.escalaY = 1f;
         expansao.atraso = atraso;
         expansao.expoenteAlfa = 0.65f; // segura o brilho e some no fim
+        expansao.suavizacaoCubica = false;
         expansoesVivas++;
-        expansao.aoDestruir = () => expansoesVivas =
-            Mathf.Max(0, expansoesVivas - 1);
+        expansao.Reiniciar();
+        obj.SetActive(true);
         return true;
     }
 
@@ -476,28 +613,24 @@ public static class EfeitosOrbit
         if (expansoesVivas >= MaxExpansoesVivas) return false;
 
         float y = MapaTerrenoOrbit.AlturaSolo(posicao) + 0.16f;
-        GameObject obj = new GameObject("Efeito_DiscoChao");
+        EfeitoExpansao expansao = ObterExpansao();
+        GameObject obj = expansao.gameObject;
+        expansao.filtro.sharedMesh = MalhaDisco();
         obj.transform.position = new Vector3(posicao.x, y, posicao.z);
         obj.transform.localScale = Vector3.one * 0.6f;
 
-        MeshFilter filtro = obj.AddComponent<MeshFilter>();
-        filtro.sharedMesh = MalhaDisco();
-        MeshRenderer mr = obj.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = ModeloOrbit.MaterialTransparente(
-            new Color(cor.r, cor.g, cor.b, alfa));
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        mr.receiveShadows = false;
-
-        EfeitoExpansao expansao = obj.AddComponent<EfeitoExpansao>();
         expansao.tamanhoFinal = raioFinal * 2f;
         expansao.duracao = duracao;
         expansao.alfaInicial = alfa;
         expansao.corBase = cor;
         expansao.soHorizontal = true;
+        expansao.escalaY = 1f;
+        expansao.atraso = 0f;
         expansao.expoenteAlfa = 1.3f;
+        expansao.suavizacaoCubica = false;
         expansoesVivas++;
-        expansao.aoDestruir = () => expansoesVivas =
-            Mathf.Max(0, expansoesVivas - 1);
+        expansao.Reiniciar();
+        obj.SetActive(true);
         return true;
     }
 
@@ -603,37 +736,58 @@ public static class EfeitosOrbit
     }
 
     // ------------------------------------------------------------- partículas base
-    private class ConfigBurst
+    // Struct (não classe): montar a configuração não aloca na pilha de
+    // objetos a cada faísca/explosão. Quem chama sempre preenche
+    // quantidade/duracaoVida/velocidade/tamanho/cores/gravidade/raio;
+    // os campos opcionais nascem 0/false e o CriarBurst traduz 0 para o
+    // padrão antigo (crescer/achatar = 1, comprimentoEsticar = 1,8).
+    private struct ConfigBurst
     {
-        public int quantidade = 16;
-        public float duracaoVida = 0.6f;
-        public float velocidade = 4f;
-        public float tamanho = 0.35f;
-        public Color corInicio = Color.white;
-        public Color? corMeio = null;         // cor do meio da vida (gradiente)
-        public Color corFim = new Color(1f, 1f, 1f, 0f);
-        public float gravidade = 0f;          // positivo cai, negativo sobe
-        public float raioEmissao = 0.3f;
-        public float achatarVertical = 1f;    // <1 espalha mais na horizontal
-        public float crescer = 1f;            // tamanho final / inicial
-        public bool hemisferio = false;       // emite só para cima (arco)
-        public bool esticar = false;          // risco alinhado à velocidade
-        public float comprimentoEsticar = 1.8f;
-        public float rotacaoGrausPorSeg = 0f; // giro aleatório +/- este valor
-        public float arrasto = 0f;            // 0..1, freia a partícula
+        public int quantidade;
+        public float duracaoVida;
+        public float velocidade;
+        public float tamanho;
+        public Color corInicio;
+        public Color? corMeio;         // cor do meio da vida (gradiente)
+        public Color corFim;
+        public float gravidade;        // positivo cai, negativo sobe
+        public float raioEmissao;
+        public float achatarVertical;  // <1 espalha mais na horizontal
+        public float crescer;          // tamanho final / inicial
+        public bool hemisferio;        // emite só para cima (arco)
+        public bool esticar;           // risco alinhado à velocidade
+        public float comprimentoEsticar;
+        public float rotacaoGrausPorSeg; // giro aleatório +/- este valor
+        public float arrasto;          // 0..1, freia a partícula
     }
 
     private static void CriarBurst(Vector3 posicao, ConfigBurst cfg)
     {
         if (sistemasTemporariosVivos >= MaxSistemasTemporarios) return;
 
-        GameObject obj = new GameObject("Efeito_Particulas");
+        // Padrões dos campos opcionais (struct nasce zerada).
+        if (cfg.crescer <= 0f) cfg.crescer = 1f;
+        if (cfg.achatarVertical <= 0f) cfg.achatarVertical = 1f;
+        if (cfg.comprimentoEsticar <= 0f) cfg.comprimentoEsticar = 1.8f;
+
+        // Sistema reusado do pool (antes: GameObject + ParticleSystem
+        // novos a cada burst, Destroy no fim). Ativa antes de
+        // configurar: o ConfigurarSistema para/limpa o sistema antes de
+        // mexer em duração/loop (lição do erro no Console) e o Play só
+        // vem com tudo pronto, no mesmo quadro — nada pisca errado.
+        GameObject obj = PoolOrbit.Obter(ChavePoolParticulas,
+                                         fabricaParticulas);
+        EfeitoAutoDestruir auto = obj.GetComponent<EfeitoAutoDestruir>();
+        ParticleSystem ps = auto.particulas;
         obj.transform.position = posicao;
-        ParticleSystem ps = obj.AddComponent<ParticleSystem>();
+        obj.transform.rotation = Quaternion.identity;
+        obj.transform.localScale = Vector3.one;
+        obj.SetActive(true);
+
         ConfigurarSistema(ps, cfg.corInicio, cfg.corFim, cfg.duracaoVida,
                           cfg.tamanho, cfg.gravidade, cfg.crescer,
                           cfg.corMeio, null,
-                          cfg.rotacaoGrausPorSeg, cfg.arrasto);
+                          cfg.rotacaoGrausPorSeg, cfg.arrasto, auto);
         ParticleSystem.MainModule main = ps.main;
         main.loop = false;
         main.duration = 0.12f;
@@ -641,45 +795,49 @@ public static class EfeitosOrbit
         main.maxParticles = Mathf.Max(8, cfg.quantidade * 2);
 
         ParticleSystem.EmissionModule emissao = ps.emission;
+        emissao.enabled = true;
         emissao.rateOverTime = 0f;
-        emissao.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)cfg.quantidade) });
+        auto.bursts[0] = new ParticleSystem.Burst(0f, (short)cfg.quantidade);
+        emissao.SetBursts(auto.bursts);
 
         ParticleSystem.ShapeModule forma = ps.shape;
+        forma.enabled = true;
         forma.shapeType = cfg.hemisferio
             ? ParticleSystemShapeType.Hemisphere
             : ParticleSystemShapeType.Sphere;
         forma.radius = cfg.raioEmissao;
         forma.scale = new Vector3(1f, cfg.achatarVertical, 1f);
+        forma.rotation = Vector3.zero;
 
-        if (cfg.esticar)
+        if (cfg.esticar && auto.renderizadorParticulas != null)
         {
-            ParticleSystemRenderer renderizador =
-                ps.GetComponent<ParticleSystemRenderer>();
-            if (renderizador != null)
-            {
-                renderizador.renderMode = ParticleSystemRenderMode.Stretch;
-                renderizador.lengthScale = cfg.comprimentoEsticar;
-                renderizador.velocityScale = 0.10f;
-            }
+            auto.renderizadorParticulas.renderMode =
+                ParticleSystemRenderMode.Stretch;
+            auto.renderizadorParticulas.lengthScale =
+                cfg.comprimentoEsticar;
+            auto.renderizadorParticulas.velocityScale = 0.10f;
         }
 
         sistemasTemporariosVivos++;
-        float tempoTotal = 0.15f + cfg.duracaoVida + 0.1f;
-        EfeitoAutoDestruir auto = obj.AddComponent<EfeitoAutoDestruir>();
-        auto.tempoRestante = tempoTotal;
-        auto.aoDestruir = () => sistemasTemporariosVivos =
-            Mathf.Max(0, sistemasTemporariosVivos - 1);
+        auto.contado = true;
+        auto.quadroNascimento = Time.frameCount;
+        auto.tempoRestante = 0.15f + cfg.duracaoVida + 0.1f;
         ps.Play();
     }
 
     // Configuração comum dos sistemas (burst e contínuos).
     // corMeio/curvaTamanho/rotacao/arrasto são opcionais (gradiente de
     // 3 cores, tamanho ao longo da vida, giro e freio da partícula).
+    // cache: nos bursts reusados do pool, gradiente/curva/arrays e o
+    // renderizador vêm do próprio objeto (EfeitoAutoDestruir), sem
+    // alocar Gradient/AnimationCurve/arrays novos a cada efeito. Nos
+    // sistemas contínuos (rastro/fumaça, criados uma vez) vem null.
     internal static void ConfigurarSistema(
         ParticleSystem ps, Color corInicio, Color corFim,
         float duracaoVida, float tamanho, float gravidade, float crescer = 1f,
         Color? corMeio = null, AnimationCurve curvaTamanho = null,
-        float rotacaoGrausPorSeg = 0f, float arrasto = 0f)
+        float rotacaoGrausPorSeg = 0f, float arrasto = 0f,
+        EfeitoAutoDestruir cache = null)
     {
         // AddComponent<ParticleSystem> já nasce tocando (playOnAwake padrão):
         // sem parar antes, mudar duration/loop gera o erro
@@ -697,84 +855,126 @@ public static class EfeitosOrbit
 
         // Cor ao longo da vida: início -> (meio) -> sumir. Com cor do meio,
         // o alfa dela manda no meio da vida (ex.: chama que esfria).
+        // Sem cor do meio, a chave do meio é a mistura exata das pontas
+        // (mesma reta de cor de antes) e o alfa segura até 0,55.
         ParticleSystem.ColorOverLifetimeModule corVida = ps.colorOverLifetime;
         corVida.enabled = true;
-        Gradient gradiente = new Gradient();
+        Gradient gradiente = cache != null ? cache.gradiente : new Gradient();
+        GradientColorKey[] chavesCor = cache != null
+            ? cache.chavesCor : new GradientColorKey[3];
+        GradientAlphaKey[] chavesAlfa = cache != null
+            ? cache.chavesAlfa : new GradientAlphaKey[3];
+        Color meioCor;
+        float meioTempo;
+        float meioAlfa;
         if (corMeio.HasValue)
         {
-            Color meio = corMeio.Value;
-            gradiente.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(new Color(corInicio.r, corInicio.g, corInicio.b), 0f),
-                    new GradientColorKey(new Color(meio.r, meio.g, meio.b), 0.45f),
-                    new GradientColorKey(new Color(corFim.r, corFim.g, corFim.b), 1f)
-                },
-                new[]
-                {
-                    new GradientAlphaKey(corInicio.a, 0f),
-                    new GradientAlphaKey(meio.a, 0.45f),
-                    new GradientAlphaKey(corFim.a, 1f)
-                });
+            meioCor = corMeio.Value;
+            meioTempo = 0.45f;
+            meioAlfa = meioCor.a;
         }
         else
         {
-            gradiente.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(new Color(corInicio.r, corInicio.g, corInicio.b), 0f),
-                    new GradientColorKey(new Color(corFim.r, corFim.g, corFim.b), 1f)
-                },
-                new[]
-                {
-                    new GradientAlphaKey(corInicio.a, 0f),
-                    new GradientAlphaKey(corInicio.a, 0.55f),
-                    new GradientAlphaKey(corFim.a, 1f)
-                });
+            meioCor = Color.Lerp(corInicio, corFim, 0.5f);
+            meioTempo = 0.5f;
+            meioAlfa = corInicio.a;
         }
+        chavesCor[0] = new GradientColorKey(
+            new Color(corInicio.r, corInicio.g, corInicio.b), 0f);
+        chavesCor[1] = new GradientColorKey(
+            new Color(meioCor.r, meioCor.g, meioCor.b), meioTempo);
+        chavesCor[2] = new GradientColorKey(
+            new Color(corFim.r, corFim.g, corFim.b), 1f);
+        chavesAlfa[0] = new GradientAlphaKey(corInicio.a, 0f);
+        chavesAlfa[1] = new GradientAlphaKey(meioAlfa,
+                                            corMeio.HasValue ? 0.45f : 0.55f);
+        chavesAlfa[2] = new GradientAlphaKey(corFim.a, 1f);
+        gradiente.SetKeys(chavesCor, chavesAlfa);
         corVida.color = new ParticleSystem.MinMaxGradient(gradiente);
 
+        // Tamanho ao longo da vida: DESLIGA quando não usa — no reuso, o
+        // módulo ligado pela vida anterior (ex.: fumaça que crescia)
+        // não pode vazar para faísca que não cresce.
+        ParticleSystem.SizeOverLifetimeModule tamanhoVida =
+            ps.sizeOverLifetime;
         if (curvaTamanho != null || Mathf.Abs(crescer - 1f) > 0.01f)
         {
-            ParticleSystem.SizeOverLifetimeModule tamanhoVida = ps.sizeOverLifetime;
             tamanhoVida.enabled = true;
-            AnimationCurve curva = curvaTamanho ?? new AnimationCurve(
-                new Keyframe(0f, 1f), new Keyframe(1f, crescer));
+            AnimationCurve curva = curvaTamanho;
+            if (curva == null && cache != null)
+            {
+                curva = cache.curvaCrescer;
+                if (curva.length == 0)
+                {
+                    curva.AddKey(0f, 1f);
+                    curva.AddKey(1f, crescer);
+                }
+                else
+                {
+                    curva.MoveKey(0, new Keyframe(0f, 1f));
+                    curva.MoveKey(1, new Keyframe(1f, crescer));
+                }
+            }
+            if (curva == null)
+                curva = new AnimationCurve(
+                    new Keyframe(0f, 1f), new Keyframe(1f, crescer));
             tamanhoVida.size = new ParticleSystem.MinMaxCurve(1f, curva);
+        }
+        else
+        {
+            tamanhoVida.enabled = false;
         }
 
         // Giro aleatório da partícula (fumaça/chama rolando). O módulo
-        // trabalha em radianos por segundo.
+        // trabalha em radianos por segundo. Sem giro: desliga o módulo
+        // e zera a rotação inicial (reset do reuso).
+        ParticleSystem.RotationOverLifetimeModule rotacao =
+            ps.rotationOverLifetime;
         if (rotacaoGrausPorSeg > 0.01f)
         {
             main.startRotation = new ParticleSystem.MinMaxCurve(
                 0f, Mathf.PI * 2f);
-            ParticleSystem.RotationOverLifetimeModule rotacao =
-                ps.rotationOverLifetime;
             rotacao.enabled = true;
             float rad = rotacaoGrausPorSeg * Mathf.Deg2Rad;
             rotacao.z = new ParticleSystem.MinMaxCurve(-rad, rad);
         }
+        else
+        {
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f);
+            rotacao.enabled = false;
+        }
 
         // Arrasto: freia a partícula ao longo da vida sem limitar a
         // velocidade inicial (limite bem alto, só o dampen atua).
+        // Sem arrasto: desliga (reset do reuso).
+        ParticleSystem.LimitVelocityOverLifetimeModule limite =
+            ps.limitVelocityOverLifetime;
         if (arrasto > 0.01f)
         {
-            ParticleSystem.LimitVelocityOverLifetimeModule limite =
-                ps.limitVelocityOverLifetime;
             limite.enabled = true;
             limite.space = ParticleSystemSimulationSpace.World;
             limite.limit = new ParticleSystem.MinMaxCurve(60f);
             limite.dampen = Mathf.Clamp01(arrasto);
         }
+        else
+        {
+            limite.enabled = false;
+        }
 
-        ParticleSystemRenderer renderizador = ps.GetComponent<ParticleSystemRenderer>();
+        ParticleSystemRenderer renderizador = cache != null
+            ? cache.renderizadorParticulas
+            : ps.GetComponent<ParticleSystemRenderer>();
         if (renderizador != null)
         {
             renderizador.material = MaterialParticula();
             renderizador.renderMode = ParticleSystemRenderMode.Billboard;
+            // Reset do modo esticado da vida anterior (quem estica
+            // reaplica logo depois, no CriarBurst).
+            renderizador.lengthScale = 1f;
+            renderizador.velocityScale = 0f;
             renderizador.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderizador.receiveShadows = false;
+            renderizador.enabled = true;
         }
     }
 
@@ -822,7 +1022,8 @@ public static class EfeitosOrbit
 // Expande e some (flash, onda de choque, anéis e disco de captura).
 // Campos novos são opcionais: atraso (eco), escalaY (esfera achatada),
 // expoenteAlfa (<1 segura o brilho, >1 some depressa), suavizacaoCubica
-// (arranca rápido, como onda) e aoDestruir (contador de limite).
+// (arranca rápido, como onda). Objeto reusado do pool: ao
+// terminar volta para a pilha em vez de Destroy.
 public class EfeitoExpansao : MonoBehaviour
 {
     public float tamanhoFinal = 3f;
@@ -834,29 +1035,62 @@ public class EfeitoExpansao : MonoBehaviour
     public float atraso = 0f;
     public float expoenteAlfa = 1f;
     public bool suavizacaoCubica = false;
-    public Action aoDestruir;
 
+    // Reuso (pool): filtro/renderizador em cache, material próprio
+    // criado uma vez e contador de teto descontado uma vez só.
+    internal MeshFilter filtro;
+    internal bool contado = false;
+    private int quadroNascimento = -1;
     private float tempo = 0f;
     private float tamanhoInicial;
     private MeshRenderer renderizador;
     private Material materialProprio;
-    private bool avisouDestruicao = false;
 
-    void Start()
+    void Awake()
     {
-        tamanhoInicial = transform.localScale.x;
+        filtro = GetComponent<MeshFilter>();
         renderizador = GetComponent<MeshRenderer>();
-        if (renderizador != null)
+        if (renderizador != null && renderizador.sharedMaterial != null)
         {
-            // Material próprio: o alfa muda a cada quadro sem sujar o cache.
+            // Material próprio: o alfa muda a cada quadro sem sujar o
+            // cache compartilhado. Criado uma vez e reusado a vida toda
+            // do objeto (a cor/alfa de cada efeito é aplicada no
+            // Reiniciar e a cada quadro do Update).
             materialProprio = new Material(renderizador.sharedMaterial);
             renderizador.material = materialProprio;
-            if (atraso > 0f) renderizador.enabled = false;
+        }
+    }
+
+    // Prepara uma nova vida (campos já configurados por quem chamou):
+    // relógio zerado, tamanho inicial da escala atual, cor/alfa
+    // aplicados e visibilidade conforme o atraso.
+    internal void Reiniciar()
+    {
+        tempo = 0f;
+        quadroNascimento = Time.frameCount;
+        tamanhoInicial = transform.localScale.x;
+        contado = true;
+        if (renderizador != null)
+        {
+            if (materialProprio == null &&
+                renderizador.sharedMaterial != null)
+            {
+                materialProprio =
+                    new Material(renderizador.sharedMaterial);
+                renderizador.material = materialProprio;
+            }
+            if (materialProprio != null)
+                materialProprio.color = new Color(
+                    corBase.r, corBase.g, corBase.b, alfaInicial);
+            renderizador.enabled = atraso <= 0f;
         }
     }
 
     void Update()
     {
+        // Não expande no quadro em que nasceu (igual ao objeto novo de
+        // antes, cujo Update só rodava no quadro seguinte).
+        if (Time.frameCount <= quadroNascimento) return;
         tempo += Time.deltaTime;
         if (tempo < atraso) return;
         if (renderizador != null && !renderizador.enabled)
@@ -880,34 +1114,56 @@ public class EfeitoExpansao : MonoBehaviour
         }
 
         if (t >= 1f)
-            Destroy(gameObject);
+            EfeitosOrbit.DevolverExpansao(this);
     }
 
     void OnDestroy()
     {
-        if (!avisouDestruicao)
-        {
-            avisouDestruicao = true;
-            if (aoDestruir != null) aoDestruir();
-        }
+        // Destruído de verdade (teto do pool/cena): desconta do limite
+        // se ainda estava contado e libera o material próprio.
+        EfeitosOrbit.DescontarExpansao(this);
         if (materialProprio != null) Destroy(materialProprio);
     }
 }
 
-// Destrói o objeto de efeito depois do tempo (e avisa o contador de limite).
+// Fim da vida do burst de partículas: devolve o sistema ao pool
+// (antes: Destroy) e desconta do contador de limite. Também guarda os
+// caches reusados a cada configuração do sistema (gradiente, curva,
+// arrays de chaves/burst e renderizador), para o reuso não alocar.
 public class EfeitoAutoDestruir : MonoBehaviour
 {
     public float tempoRestante = 1f;
-    public Action aoDestruir;
+    internal bool contado = false;
+    internal int quadroNascimento = -1;
+    internal ParticleSystem particulas;
+    internal ParticleSystemRenderer renderizadorParticulas;
+    internal readonly Gradient gradiente = new Gradient();
+    internal readonly GradientColorKey[] chavesCor =
+        new GradientColorKey[3];
+    internal readonly GradientAlphaKey[] chavesAlfa =
+        new GradientAlphaKey[3];
+    internal readonly AnimationCurve curvaCrescer = new AnimationCurve();
+    internal readonly ParticleSystem.Burst[] bursts =
+        new ParticleSystem.Burst[1];
+
+    void Awake()
+    {
+        particulas = GetComponent<ParticleSystem>();
+        renderizadorParticulas =
+            GetComponent<ParticleSystemRenderer>();
+    }
 
     void Update()
     {
+        if (!contado || Time.frameCount <= quadroNascimento) return;
         tempoRestante -= Time.deltaTime;
         if (tempoRestante <= 0f)
-        {
-            if (aoDestruir != null) aoDestruir();
-            Destroy(gameObject);
-        }
+            EfeitosOrbit.DevolverParticulas(this);
+    }
+
+    void OnDestroy()
+    {
+        EfeitosOrbit.DescontarParticulas(this);
     }
 }
 
@@ -919,24 +1175,36 @@ public class DestrocoOrbit : MonoBehaviour
     public Vector3 eixoRotacao = Vector3.up;
     public float velocidadeRotacao = 360f; // graus por segundo
     public float tempoVida = 1.2f;
-    public Action aoDestruir;
 
+    internal MeshRenderer renderizador;
+    internal bool contado = false;
+    private int quadroNascimento = -1;
     private float tempo = 0f;
     private Vector3 escalaInicial;
-    private bool avisouDestruicao = false;
 
-    void Start()
+    void Awake()
     {
+        renderizador = GetComponent<MeshRenderer>();
+    }
+
+    // Nova vida do destroço reusado: relógio zerado e escala inicial da
+    // escala configurada (o encolhimento do fim parte dela).
+    internal void Reiniciar()
+    {
+        tempo = 0f;
+        quadroNascimento = Time.frameCount;
         escalaInicial = transform.localScale;
+        contado = true;
     }
 
     void Update()
     {
+        if (Time.frameCount <= quadroNascimento) return;
         float dt = Time.deltaTime;
         tempo += dt;
         if (tempo >= tempoVida)
         {
-            Destroy(gameObject);
+            EfeitosOrbit.DevolverDestroco(this);
             return;
         }
 
@@ -976,9 +1244,7 @@ public class DestrocoOrbit : MonoBehaviour
 
     void OnDestroy()
     {
-        if (avisouDestruicao) return;
-        avisouDestruicao = true;
-        if (aoDestruir != null) aoDestruir();
+        EfeitosOrbit.DescontarDestroco(this);
     }
 }
 

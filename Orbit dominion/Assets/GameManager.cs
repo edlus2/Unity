@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -188,6 +189,39 @@ public class GameManager : MonoBehaviour
     // durante a câmera lenta. O HUD usa isto para o confete/entrada.
     public float SegundosDesdePainelFim => Time.unscaledTime - instantePainelFim;
 
+    // Tela de carregamento ao INICIAR a partida (todos os modos e a
+    // Próxima Fase) e ao SAIR dela de volta ao lobby (pausa e fim de
+    // partida incluídos): a geração do mapa/textura do chão, que
+    // antes travava a entrada num quadro só (principalmente no Xbox),
+    // agora roda fatiada em corrotina atrás da tela do HUD; na saída,
+    // a desmontagem da partida/restauração do lobby vai em etapas do
+    // mesmo jeito. Enquanto Carregando estiver ligado:
+    // jogoEmAndamento fica desligado (nenhuma unidade/HUD de batalha
+    // responde), o relógio fica em 0, pausa/sair/iniciar de novo são
+    // bloqueados e o controle só é liberado quando o trabalho
+    // termina de verdade.
+    public bool Carregando { get; private set; }
+    // true quando o carregamento é a volta ao lobby (título da tela).
+    public bool CarregandoParaLobby { get; private set; }
+    // Fração real já gerada (0..1), nunca anda para trás.
+    public float ProgressoCarregamento { get; private set; }
+    // Nome da etapa atual ("Pintando o chão do bioma..." etc.).
+    public string EtapaCarregamento { get; private set; } = "";
+    // Entrada: "Modo Livre — Mapa 1" / "Modo Labirinto — Fase 3/10" /
+    // "Modo Onda — Mapa 2". Saída: "Voltando ao lobby".
+    public string DescricaoCarregamento { get; private set; } = "";
+    // Muda a cada carregamento: o HUD usa para sortear uma nave/dica
+    // novas uma única vez por tela (não a cada quadro).
+    public int SorteioCarregamento { get; private set; }
+
+    private void DefinirProgressoCarregamento(float fracao, string etapa)
+    {
+        ProgressoCarregamento = Mathf.Max(ProgressoCarregamento,
+            Mathf.Clamp01(fracao));
+        if (!string.IsNullOrEmpty(etapa))
+            EtapaCarregamento = etapa;
+    }
+
     private Terrain terrainExclusivoAtivo;
 
     public BaseController BaseSobAtaqueAtual =>
@@ -372,6 +406,10 @@ public class GameManager : MonoBehaviour
         if (cameraLentaAtiva)
             AtualizarCameraLentaGolpeFinal();
 
+        // Gerando o mapa atrás da tela de carregamento: nada de renda,
+        // preparo de onda ou fim de partida até liberar o controle.
+        if (Carregando) return;
+
         if (!jogoEmAndamento) return;
 
         if (modoSelecionado == ModoJogo.Sobrevivencia)
@@ -524,6 +562,9 @@ public class GameManager : MonoBehaviour
 
     public void IniciarModoBatalhaLivre(int mapaIndex, int dificuldade)
     {
+        // Já gerando uma partida: ignora (clique/toque repetido não
+        // reinicia a geração nem troca o modo no meio dela).
+        if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
         modoSelecionado = ModoJogo.BatalhaLivre;
         mapaBatalhaLivreAtual = mapaIndex;
@@ -539,6 +580,7 @@ public class GameManager : MonoBehaviour
 
     public void IniciarModoCampanha(int nivelDificuldade, int fase)
     {
+        if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
         modoSelecionado = ModoJogo.CampanhaFases;
         dificuldadeAtual = nivelDificuldade;
@@ -559,6 +601,7 @@ public class GameManager : MonoBehaviour
 
     public void IniciarModoSobrevivencia(int mapaIndex)
     {
+        if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
         modoSelecionado = ModoJogo.Sobrevivencia;
         mapaSobrevivenciaAtual = mapaIndex;
@@ -574,10 +617,57 @@ public class GameManager : MonoBehaviour
         IniciarPartidaComPerfil();
     }
 
+    // Ponto único de entrada de partida (Livre, Labirinto, Onda e
+    // Próxima Fase passam por aqui): liga a tela de carregamento na
+    // hora e gera a partida em etapas na corrotina abaixo. O HUD lê
+    // Carregando/ProgressoCarregamento/EtapaCarregamento e
+    // desenha a nave aleatória, a barra e a dica.
     private void IniciarPartidaComPerfil()
     {
+        if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
+
+        Carregando = true;
+        CarregandoParaLobby = false;
+        ProgressoCarregamento = 0f;
+        EtapaCarregamento = "Preparando a partida...";
+        DescricaoCarregamento =
+            modoSelecionado == ModoJogo.CampanhaFases
+                ? "Modo Labirinto — Fase " + faseCampanhaAtual + "/10"
+                : modoSelecionado == ModoJogo.Sobrevivencia
+                    ? "Modo Onda — Mapa " + (mapaSobrevivenciaAtual + 1)
+                    : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
+        SorteioCarregamento++;
+
+        // Congelado e sem partida ativa durante a geração: nenhuma
+        // unidade, renda, preparo de onda ou HUD de batalha responde
+        // até a rotina liberar no fim.
+        jogoEmAndamento = false;
+        partidaFinalizada = false;
+        Time.timeScale = 0f;
+
+        StartCoroutine(RotinaIniciarPartidaComPerfil());
+    }
+
+    // A mesma montagem de partida de sempre, fatiada com yield entre
+    // as etapas (progresso real entre parênteses): limpar a arena
+    // (0,04), perfil/materiais (0,06), mapa inteiro — relevo, textura
+    // do chão, estradas, decorações — (0,06–0,88, via
+    // ConfigurarMapaPorModoRotina), bases/defensores (0,93),
+    // comandantes (0,97) e liberação do controle (1).
+    private IEnumerator RotinaIniciarPartidaComPerfil()
+    {
+        // Dois quadros de respiro antes do primeiro trecho pesado:
+        // garante que a tela de carregamento já desenhou (o clique que
+        // iniciou pode ter vindo do OnGUI, com o menu ainda na tela).
+        yield return null;
+        yield return null;
+
         LimparUnidadesEProjeteisDaArena();
+        DefinirProgressoCarregamento(0.04f, "Limpando a arena...");
+        // Um quadro para os Destroy acima acontecerem de verdade
+        // antes de montar a partida nova por cima.
+        yield return null;
 
         baseSobAtaque = null;
         alertaBaseAteQuando = 0f;
@@ -604,8 +694,16 @@ public class GameManager : MonoBehaviour
         Material matJog = matETs;
         Material matIni = matZumbis;
 
-        ConfigurarMapaPorModo();
+        DefinirProgressoCarregamento(0.06f, "Preparando o mapa...");
+        IEnumerator rotinaMapa = ConfigurarMapaPorModoRotina();
+        while (rotinaMapa.MoveNext())
+            yield return rotinaMapa.Current;
 
+        // Bases de volta ao estado inicial + defensores dos postos
+        // neutros (plugar os modelos pode custar: respiro por base se
+        // o trecho passar do orçamento, igual à geração do mapa).
+        DefinirProgressoCarregamento(0.88f, "Chamando os defensores...");
+        float inicioTrecho = Time.realtimeSinceStartup;
         foreach (BaseController b in todasAsBases)
         {
             if (b == null || !b.gameObject.activeInHierarchy) continue;
@@ -624,7 +722,15 @@ public class GameManager : MonoBehaviour
             {
                 b.CriarDefensoresNeutros(4);
             }
+
+            if (Time.realtimeSinceStartup - inicioTrecho > 0.012f)
+            {
+                yield return null;
+                inicioTrecho = Time.realtimeSinceStartup;
+            }
         }
+        DefinirProgressoCarregamento(0.93f, "Posicionando os comandantes...");
+        yield return null;
 
         float distBaseSpawn = (tamanhoMundoMapa.x * 0.5f) * 0.72f;
 
@@ -644,6 +750,8 @@ public class GameManager : MonoBehaviour
             liderJog.tropasCarregadas.Clear();
             liderJog.AplicarDadosDoPerfil(liderEq, skinEq, matJog);
         }
+        DefinirProgressoCarregamento(0.97f, "Posicionando os comandantes...");
+        yield return null;
 
         InimigoIA liderIni = FindFirstObjectByType<InimigoIA>();
         if (liderIni != null)
@@ -677,9 +785,17 @@ public class GameManager : MonoBehaviour
             }
         }
 
+        // Barra cheia por um quadro e só então libera: relógio,
+        // partida ativa e fim do carregamento no mesmo instante, para
+        // o HUD trocar da tela de carregamento direto para a batalha
+        // (sem piscar menu/HUD de batalha antes da hora).
+        DefinirProgressoCarregamento(1f, "Pronto!");
+        yield return null;
+
         Time.timeScale = 1f;
         jogoEmAndamento = true;
         partidaFinalizada = false;
+        Carregando = false;
         SonsOrbit.IniciarMusica();
         SonsOrbit.Tocar(SonsOrbit.Som.Confirmar, 0.7f);
     }
@@ -719,7 +835,12 @@ public class GameManager : MonoBehaviour
         terrainExclusivoAtivo = null;
     }
 
-    private void ConfigurarMapaPorModo()
+    // Monta o mapa do modo em etapas atrás da tela de carregamento
+    // (progresso geral da partida): preparo/clima/posições das bases
+    // até 0,10, geração do terreno (ou dos modelos exclusivos) de
+    // 0,10 a 0,84 e assentamento/orientação/paredes até 0,88. A
+    // montagem é a mesma de sempre, na mesma ordem — só fatiada.
+    private IEnumerator ConfigurarMapaPorModoRotina()
     {
         GarantirConfiguracoesDos5Mapas();
 
@@ -949,6 +1070,10 @@ public class GameManager : MonoBehaviour
         listaBases.RemoveAll(b => b == null || !b.gameObject.activeInHierarchy);
         todasAsBases = listaBases.ToArray();
 
+        DefinirProgressoCarregamento(0.10f,
+            "Preparando " + cfg.nomeMapa + "...");
+        yield return null;
+
         // 5. Terreno editável: morros esculpidos + estradas ligando as
         //    casinhas + decorações do bioma, tudo organizado na Hierarchy
         //    (MapaEditavel_* > 01_Relevo / 02_Estradas / 03_Casinhas / 04_Decoracoes).
@@ -968,18 +1093,32 @@ public class GameManager : MonoBehaviour
             // Grupo manual ligado = Edlu montou o cenário na mão: sem decoração automática.
             bool gerarDecoracoes = cfg.grupoCenarioManualNaCena == null;
 
-            GameObject mapaGerado = MapaTerrenoOrbit.Gerar(
+            // Geração fatiada atrás da tela de carregamento: o
+            // progresso do mapa (0..1) entra na faixa 0,10–0,84 da
+            // barra geral, com o nome da etapa vindo da geração.
+            IEnumerator rotinaTerreno = MapaTerrenoOrbit.GerarRotina(
                 idxMapa, cfg.nomeMapa, tamanhoMundoMapa,
                 alturaMorros, semente, qtdDecoracoes, larguraEstrada,
                 gerarDecoracoes, cfg.modelosExclusivos, cfg.escalaMinMaxObjetos,
-                Color.white, posicoesCasinhas);
-            if (mapaGerado != null)
-                elementosMapaGerado.Add(mapaGerado);
+                Color.white, posicoesCasinhas,
+                (fracaoMapa, etapaMapa) => DefinirProgressoCarregamento(
+                    0.10f + 0.74f * fracaoMapa, etapaMapa),
+                mapaGerado =>
+                {
+                    if (mapaGerado != null)
+                        elementosMapaGerado.Add(mapaGerado);
+                });
+            while (rotinaTerreno.MoveNext())
+                yield return rotinaTerreno.Current;
         }
         else if (cfg.modelosExclusivos != null && cfg.modelosExclusivos.Length > 0)
         {
-            // Sem terreno gerado, mas com modelos exclusivos: espalha os modelos.
-            GerarCenarioProcedural(idxMapa, cfg);
+            // Sem terreno gerado, mas com modelos exclusivos: espalha
+            // os modelos em lotes, na mesma faixa da barra.
+            IEnumerator rotinaCenario =
+                GerarCenarioProceduralRotina(idxMapa, cfg);
+            while (rotinaCenario.MoveNext())
+                yield return rotinaCenario.Current;
         }
 
         // 6. Casinhas assentadas no relevo (gerado ou Terrain exclusivo)
@@ -1049,6 +1188,9 @@ public class GameManager : MonoBehaviour
         CriarParedeLimite("Limite_Sul", new Vector3(0f, AlturaSoloAtual(new Vector3(0f, 0f, -metadeZ)) + 2f, -metadeZ - 1f), new Vector3(tamanhoMundoMapa.x + 4f, 4f, 2f), cfg.materialParedesLimite);
         CriarParedeLimite("Limite_Leste", new Vector3(metadeX + 1f, AlturaSoloAtual(new Vector3(metadeX, 0f, 0f)) + 2f, 0f), new Vector3(2f, 4f, tamanhoMundoMapa.y + 4f), cfg.materialParedesLimite);
         CriarParedeLimite("Limite_Oeste", new Vector3(-metadeX - 1f, AlturaSoloAtual(new Vector3(-metadeX, 0f, 0f)) + 2f, 0f), new Vector3(2f, 4f, tamanhoMundoMapa.y + 4f), cfg.materialParedesLimite);
+
+        DefinirProgressoCarregamento(0.88f, "Ajustando as bases no relevo...");
+        yield return null;
     }
 
     private void CriarParedeLimite(string nome, Vector3 posicao, Vector3 escala, Material matParede)
@@ -1072,17 +1214,29 @@ public class GameManager : MonoBehaviour
 
     // Espalha os modelos exclusivos do mapa (só quando o terreno gerado está
     // desligado — com ele ligado, os modelos entram como decoração do mapa).
-    // Os 35 cubos placeholder antigos foram removidos.
-    private void GerarCenarioProcedural(int idxMapa, ConfiguracaoMapaIndividual cfg)
+    // Os 35 cubos placeholder antigos foram removidos. Em lotes atrás da
+    // tela de carregamento (faixa 0,10–0,84 da barra, como o terreno).
+    private IEnumerator GerarCenarioProceduralRotina(int idxMapa, ConfiguracaoMapaIndividual cfg)
     {
-        if (cfg.modelosExclusivos == null || cfg.modelosExclusivos.Length == 0) return;
+        if (cfg.modelosExclusivos == null || cfg.modelosExclusivos.Length == 0)
+            yield break;
         int quantidadeElementos = cfg.quantidadeObjetos > 0 ? cfg.quantidadeObjetos : 35;
+        float inicioTrecho = Time.realtimeSinceStartup;
 
         float limX = (tamanhoMundoMapa.x * 0.5f) - 10f;
         float limZ = (tamanhoMundoMapa.y * 0.5f) - 10f;
 
         for (int i = 0; i < quantidadeElementos; i++)
         {
+            if (i > 0 && Time.realtimeSinceStartup - inicioTrecho > 0.012f)
+            {
+                DefinirProgressoCarregamento(
+                    0.10f + 0.74f * i / quantidadeElementos,
+                    "Espalhando os modelos do mapa...");
+                yield return null;
+                inicioTrecho = Time.realtimeSinceStartup;
+            }
+
             Vector3 pos = Vector3.zero;
             bool posicaoValida = false;
 
@@ -1122,6 +1276,7 @@ public class GameManager : MonoBehaviour
                 });
             elementosMapaGerado.Add(grupo);
         }
+        DefinirProgressoCarregamento(0.84f, "Modelos do mapa prontos!");
     }
 
     private void LancarOndaSobrevivencia()
@@ -1175,23 +1330,78 @@ public class GameManager : MonoBehaviour
             "\nRecorde de ondas: " + Mathf.Max(PerfilManager.Instance.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda));
     }
 
+    // Sair da partida (pausa, fim de partida ou ReiniciarJogo) também
+    // passa pela tela de carregamento: a desmontagem vai em etapas
+    // reais com yield entre elas e a barra mede esse trabalho. Como
+    // desmontar é leve, há um tempo mínimo curto (~0,6 s) só para a
+    // tela não piscar — a barra espera parada em 0,90 nesse respiro,
+    // sem fingir progresso.
     public void VoltarAoLobby()
     {
+        // Já carregando (entrando ou saindo): ignora, para não
+        // desmontar por cima de uma geração em andamento.
+        if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
-        LimparUnidadesEProjeteisDaArena();
+
+        Carregando = true;
+        CarregandoParaLobby = true;
+        ProgressoCarregamento = 0f;
+        EtapaCarregamento = "Encerrando a partida...";
+        DescricaoCarregamento = "Voltando ao lobby";
+        SorteioCarregamento++;
+
         jogoEmAndamento = false;
         partidaFinalizada = false;
         Time.timeScale = 0f;
+
+        StartCoroutine(RotinaVoltarAoLobby());
+    }
+
+    private IEnumerator RotinaVoltarAoLobby()
+    {
+        float inicioSaida = Time.unscaledTime;
+
+        // Dois quadros para a tela de carregamento desenhar antes de
+        // começar a desmontar (o clique pode ter vindo do OnGUI).
+        yield return null;
+        yield return null;
+
+        // 1) Tropas, guardas, projéteis, bases extras/portais, paredes
+        //    e o mapa gerado inteiro (LimparUnidades... já destrói o
+        //    terreno via MapaTerrenoOrbit.Limpar).
+        DefinirProgressoCarregamento(0.15f, "Recolhendo as tropas...");
+        LimparUnidadesEProjeteisDaArena();
+        DefinirProgressoCarregamento(0.45f, "Desmontando o mapa...");
+        // Um quadro para os Destroy acontecerem de verdade.
+        yield return null;
+
+        // 2) Céu/clima de volta ao padrão do lobby e flash de tela limpo.
         MapaTerrenoOrbit.RestaurarClimaPadrao();
         EfeitosOrbit.LimparFlashTela();
+        DefinirProgressoCarregamento(0.70f, "Restaurando o céu do hangar...");
+        yield return null;
 
-        // Chão plano de volta para o fundo do lobby/vitrine.
+        // 3) Chão plano de volta para o fundo do lobby/vitrine e o HUD
+        //    de volta ao lobby (a vitrine repluga a nave equipada aqui).
         if (chaoPlaneOriginal == null) chaoPlaneOriginal = GameObject.Find("Plane");
         if (chaoPlaneOriginal != null) chaoPlaneOriginal.SetActive(true);
 
         HUDXbox hud = GetComponent<HUDXbox>();
         if (hud == null) hud = FindFirstObjectByType<HUDXbox>();
         if (hud != null) hud.ForcarLobby();
+        DefinirProgressoCarregamento(0.90f, "Preparando o lobby...");
+        yield return null;
+
+        // Tempo mínimo curto anti-piscada (o trabalho real já acabou;
+        // a barra fica parada em 0,90 durante este respiro).
+        while (Time.unscaledTime - inicioSaida < 0.6f)
+            yield return null;
+
+        DefinirProgressoCarregamento(1f, "Pronto!");
+        yield return null;
+
+        Carregando = false;
+        CarregandoParaLobby = false;
     }
 
     public void ReiniciarJogo() => VoltarAoLobby();
