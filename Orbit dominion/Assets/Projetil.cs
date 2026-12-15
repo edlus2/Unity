@@ -37,7 +37,7 @@ public class Projetil : MonoBehaviour
     {
         // Deslocamento grande: nunca colide com as chaves negativas dos
         // tipos por código, e cada prefab tem a sua pilha.
-        return 4000000000L + prefab.GetInstanceID();
+        return 4000000000L + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(prefab);
     }
 
     private Color corProjetil = Color.cyan;
