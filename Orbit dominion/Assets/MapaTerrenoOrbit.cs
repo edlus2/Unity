@@ -213,7 +213,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             yield return rotinaEstradas.Current;
 
         // 3) Marcadores das casinhas (leve, um trecho só)
-        aoProgredir?.Invoke(0.74f, "Marcando as casinhas...");
+        aoProgredir?.Invoke(0.74f, "Marcando os postos avançados...");
         GameObject grupoCasinhas = CriarGrupo(raiz.transform, "03_Casinhas");
         GerarMarcadoresCasinhas(grupoCasinhas.transform, posicoesCasinhas);
         aoProgredir?.Invoke(0.76f, "Espalhando as decorações...");
@@ -756,7 +756,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 inicioTrecho = Time.realtimeSinceStartup;
             }
         }
-        aoProgredir?.Invoke(0.15f, "Aplainando perto das casinhas...");
+        aoProgredir?.Invoke(0.15f, "Aplainando perto dos postos avançados...");
 
         // Aplaina perto das casinhas e ao longo das estradas (para dar para lutar/dominar).
         float[,] alturasBrutas = (float[,])alturas.Clone();
@@ -800,7 +800,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 aoProgredir?.Invoke(
                     0.15f + 0.15f * z / gradeComprimento,
-                    "Aplainando perto das casinhas...");
+                    "Aplainando perto dos postos avançados...");
                 yield return null;
                 inicioTrecho = Time.realtimeSinceStartup;
             }
@@ -1953,7 +1953,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             numero++;
             aoProgredir?.Invoke(
                 0.7f + 0.3f * (numero - 1) / Mathf.Max(1, trechos.Count),
-                "Ligando as casinhas...");
+                "Ligando os postos avançados...");
             yield return null;
         }
         aoProgredir?.Invoke(1f, "Estradas prontas!");

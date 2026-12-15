@@ -450,6 +450,43 @@ public static class EfeitosOrbit
         });
     }
 
+    // Feixe de embarque/desembarque: coluna de partículas subindo do
+    // soldado até a nave (embarcar, ciano) ou descendo da nave ao chão
+    // (desembarcar, verde), com anel no chão. Usa o pool de partículas
+    // de sempre; quantidade cai na Baixa (Qtd) e o brilho amortece com
+    // "reduzir clarões".
+    public static void FeixeEmbarque(Vector3 posicaoSoldado, bool subindo)
+    {
+        OpcoesOrbit.GarantirCarregado();
+        float brilho = 0.45f + 0.55f * OpcoesOrbit.FatorClaroes;
+        Color cor = subindo
+            ? new Color(0.30f, 0.90f, 1f)
+            : new Color(0.35f, 1f, 0.55f);
+        float ySolo = MapaTerrenoOrbit.AlturaSolo(posicaoSoldado);
+        Vector3 origem = new Vector3(posicaoSoldado.x,
+            subindo ? ySolo + 0.3f : posicaoSoldado.y + 1.6f,
+            posicaoSoldado.z);
+
+        CriarBurst(origem, new ConfigBurst
+        {
+            quantidade = Qtd(26),
+            duracaoVida = 0.55f,
+            velocidade = subindo ? 3.2f : 1.2f,
+            tamanho = 0.16f,
+            corInicio = new Color(1f, 1f, 1f, 0.95f * brilho),
+            corMeio = new Color(cor.r, cor.g, cor.b, 0.90f * brilho),
+            corFim = new Color(cor.r, cor.g, cor.b, 0f),
+            // Gravidade negativa sobe (embarque); positiva desce.
+            gravidade = subindo ? -1.6f : 1.1f,
+            raioEmissao = 0.45f,
+            hemisferio = subindo,
+            esticar = true,
+            comprimentoEsticar = 2.6f
+        });
+        CriarAnelChao(posicaoSoldado, cor, 2.2f, 0.45f,
+                      0.65f * brilho, 0f, true, 0.10f);
+    }
+
     // Poeira ao pousar/decolar (e em explosões grandes).
     public static void Poeira(Vector3 posicaoSolo, float escala = 1f)
     {

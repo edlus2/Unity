@@ -23,8 +23,8 @@ public class BaseController : MonoBehaviour
     public float curaLiderPorSegundo = 45f;
     private float cronometroFeixeLider = 0f;
 
-    [Header("Cura no Posto (casinha sua, estilo AirMech)")]
-    [Tooltip("Vida por segundo que a casinha dominada devolve a nave " +
+    [Header("Cura no Posto (posto avançado seu, estilo AirMech)")]
+    [Tooltip("Vida por segundo que o posto avançado dominado devolve a nave " +
              "pousada/pairando sobre ela. Menor que a da base central.")]
     public float curaPostoPorSegundo = 18f;
     [Tooltip("Vida por segundo para cada tropa carregada na nave " +

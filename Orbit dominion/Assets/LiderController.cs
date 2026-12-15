@@ -902,6 +902,7 @@ public class LiderController : MonoBehaviour
     {
         if (tropa == null || tropasCarregadas.Count >= MAX_TROPAS_CARREGADAS) return;
 
+        EfeitosOrbit.FeixeEmbarque(tropa.transform.position, true);
         tropa.sendoCarregada = true;
         tropa.transform.SetParent(transform);
         tropasCarregadas.Add(tropa);
@@ -948,6 +949,7 @@ public class LiderController : MonoBehaviour
             posPouso.y = MapaTerrenoOrbit.AlturaSolo(posPouso) + 0.5f;
             t.transform.position = posPouso;
             t.sendoCarregada = false;
+            EfeitosOrbit.FeixeEmbarque(posPouso, false);
 
             if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia)
                 t.ordemAtual = TropaController.OrdemTropa.Defender;

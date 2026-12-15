@@ -82,7 +82,7 @@ public class GameManager : MonoBehaviour
         public GameObject grupoCenarioManualNaCena;
 
         [Header("Terreno Gerado Editável (morros + estradas + decorações)")]
-        [Tooltip("Ligado: o mapa nasce com relevo de morros, estradas ligando as casinhas e decorações do bioma. " +
+        [Tooltip("Ligado: o mapa nasce com relevo de morros, estradas ligando os postos avançados e decorações do bioma. " +
                  "Desligado: volta ao chão plano antigo com a textura do materialChao.")]
         public bool usarTerrenoGerado = true;
         [Tooltip("Altura máxima dos morros. -1 = altura padrão do bioma. 0 = plano (só estradas).")]
@@ -91,7 +91,7 @@ public class GameManager : MonoBehaviour
         public int sementeMapa = 0;
         [Tooltip("Quantidade de decorações (árvores, pedras, cristais...). Some se houver grupoCenarioManualNaCena.")]
         public int quantidadeDecoracoes = 90;
-        [Tooltip("Largura da estrada que liga as casinhas.")]
+        [Tooltip("Largura da estrada que liga os postos avançados.")]
         public float larguraEstrada = 5f;
 
         [Header("Iluminação e Clima do Mapa")]
@@ -1459,7 +1459,7 @@ public class GameManager : MonoBehaviour
                 ? "Modo Labirinto — Fase " + faseCampanhaAtual + "/10" +
                   (proximaFaseDisponivel ? "\nPróxima fase liberada: " + (faseCampanhaAtual + 1) : "\nVocê fechou este nível do Labirinto!")
                 : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
-            detalhe += "\nCasinhas dominadas (total): " + ProgressoOrbit.basesDominadas;
+            detalhe += "\nPostos avançados dominados (total): " + ProgressoOrbit.basesDominadas;
 
             FinalizarPartida("VITÓRIA!" + textoExtraBrinde, true, moedasGanhas, detalhe);
         }
@@ -1475,7 +1475,7 @@ public class GameManager : MonoBehaviour
                 ? "Modo Onda — Mapa " + (mapaSobrevivenciaAtual + 1) + "  •  Resistiu até a onda " + ondaAtual + "/" + totalOndasSobrevivencia +
                   "\nRecorde de ondas: " + Mathf.Max(PerfilManager.Instance.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda)
                 : modoSelecionado == ModoJogo.CampanhaFases
-                    ? "Modo Labirinto — Fase " + faseCampanhaAtual + "/10\nDomine as casinhas antes de atacar a base central."
+                    ? "Modo Labirinto — Fase " + faseCampanhaAtual + "/10\nDomine os postos avançados antes de atacar a base central."
                     : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
 
             FinalizarPartida(

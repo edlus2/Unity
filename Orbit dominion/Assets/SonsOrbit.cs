@@ -48,6 +48,7 @@ public static class OpcoesOrbit
         PlayerPrefs.SetInt("Orbit_Opcao_AltoContraste", altoContraste ? 1 : 0);
         PlayerPrefs.Save();
         AplicarQualidade();
+        PosProcessamentoOrbit.Aplicar();
         SonsOrbit.AtualizarVolumes();
     }
 

@@ -186,20 +186,20 @@ public class HUDXbox : MonoBehaviour
     // Dicas reais do jogo (mesmas informações do Como Jogar).
     private static readonly string[] DicasCarregamento =
     {
-        "Domine as casinhas: destrua uma até a vida zerar e ela muda de dono, rendendo energia e soldados para você.",
+        "Domine os postos avançados: destrua um até a vida zerar e ele muda de dono, rendendo energia e soldados para você.",
         "No controle, [D-pad ←→] troca o card do soldado e [D-pad ↑] cria o soldado selecionado.",
         "[D-pad ↓] alterna a ordem das tropas: Avançar, Seguir ou Defender. O nome da ordem aparece no HUD.",
-        "[A] voa e pousa: voando você atira em naves; pousado, atira no chão e nas casinhas.",
+        "[A] voa e pousa: voando você atira em naves; pousado, atira no chão e nos postos avançados.",
         "[RB] pega e solta até 5 soldados de uma vez. Embarque na base central e solte direto no campo.",
         "[B] é o tiro triplo e [Y] é o poder especial do seu personagem. Guarde o especial para a base inimiga.",
-        "Perto de uma casinha sua, [L3] evolui a base: ela rende mais energia e fica mais forte.",
+        "Perto de um posto avançado seu, [L3] evolui a base: ela rende mais energia e fica mais forte.",
         "Zoom da câmera: [LT] aproxima e [RT] afasta. [Start] pausa a partida e [B] continua.",
         "No preparo do modo Onda, [View] inicia a onda já, sem esperar a contagem terminar.",
         "Se você morrer, renasce na sua base após 5 segundos. Cure-se voando sobre a sua base central.",
         "Fique de olho no radar: a seta vermelha na borda da tela aponta para a sua base sob ataque.",
         "[LB] seleciona os soldados perto de você, para dar ordens só para eles.",
         "[R3] repete a última encomenda de soldado; segurar [R3] cancela a última da fila e devolve a energia.",
-        "Sua base central solta soldadinhos automáticos que marcham para as casinhas. Cure-se sobre uma casinha sua, sem apanhar por 3 segundos."
+        "Sua base central solta soldadinhos automáticos que marcham para os postos avançados. Cure-se sobre um posto avançado seu, sem apanhar por 3 segundos."
     };
 
     void Start()
@@ -803,8 +803,66 @@ public class HUDXbox : MonoBehaviour
             || (c != null && c.rightShoulder.wasPressedThisFrame);
     }
 
+    // ---- Prompts híbridos: último dispositivo usado manda nos textos ----
+    // true = controle (botões Xbox), false = teclado/mouse (teclas PC).
+    // Nasce em controle se houver um ligado (Xbox/PC com controle) e
+    // troca sozinho ao primeiro toque do outro lado.
+    private bool ultimoFoiControle = true;
+    private Vector3 posMouseDispositivo = Vector3.zero;
+    private bool posMouseDispositivoValida = false;
+
+    private string Btn(string controle, string pc)
+    {
+        return ultimoFoiControle ? controle : pc;
+    }
+
+    private void AtualizarDispositivo()
+    {
+        Gamepad c = Gamepad.current;
+        if (c != null)
+        {
+            bool tocou = c.buttonSouth.wasPressedThisFrame
+                || c.buttonEast.wasPressedThisFrame
+                || c.buttonNorth.wasPressedThisFrame
+                || c.buttonWest.wasPressedThisFrame
+                || c.leftShoulder.wasPressedThisFrame
+                || c.rightShoulder.wasPressedThisFrame
+                || c.leftStickButton.wasPressedThisFrame
+                || c.rightStickButton.wasPressedThisFrame
+                || c.startButton.wasPressedThisFrame
+                || c.selectButton.wasPressedThisFrame
+                || c.dpad.up.wasPressedThisFrame
+                || c.dpad.down.wasPressedThisFrame
+                || c.dpad.left.wasPressedThisFrame
+                || c.dpad.right.wasPressedThisFrame
+                || c.leftStick.ReadValue().sqrMagnitude > 0.12f
+                || c.rightStick.ReadValue().sqrMagnitude > 0.12f
+                || c.leftTrigger.ReadValue() > 0.35f
+                || c.rightTrigger.ReadValue() > 0.35f;
+            if (tocou) ultimoFoiControle = true;
+        }
+
+        Keyboard teclado = Keyboard.current;
+        Mouse mouse = Mouse.current;
+        bool pcTocou = (teclado != null && teclado.anyKey.wasPressedThisFrame)
+            || (mouse != null && (mouse.leftButton.wasPressedThisFrame
+                || mouse.rightButton.wasPressedThisFrame
+                || mouse.middleButton.wasPressedThisFrame
+                || Mathf.Abs(mouse.scroll.ReadValue().y) > 0.01f));
+        Vector3 posMouse = Input.mousePosition;
+        if (posMouseDispositivoValida
+            && (posMouse - posMouseDispositivo).sqrMagnitude > 9f)
+            pcTocou = true;
+        posMouseDispositivo = posMouse;
+        posMouseDispositivoValida = true;
+        if (pcTocou) ultimoFoiControle = false;
+        if (c == null && !pcTocou) ultimoFoiControle = false;
+    }
+
     void Update()
     {
+        AtualizarDispositivo();
+        PosProcessamentoOrbit.Aplicar();
         if (TelaInicialAnimada.telaInicialAberta) return;
         if (GameManager.Instance == null) return;
 
@@ -4235,7 +4293,7 @@ public class HUDXbox : MonoBehaviour
         if (telaAtual == TelaMenu.EscolherModo)
         {
             slotAbertoParaTroca = -1;
-            DesenharTextoComSombra(new Rect(0f, 62f, w, 36f), "ESCOLHA O MODO DE JOGO — [D-Pad/Analógico] Navegar | [A] Confirmar | [B] Voltar", estiloPainelTransparente);
+            DesenharTextoComSombra(new Rect(0f, 62f, w, 36f), Btn("ESCOLHA O MODO DE JOGO — [D-Pad/Analógico] Navegar | [A] Confirmar | [B] Voltar", "ESCOLHA O MODO DE JOGO — Clique ou [WASD/Setas] Navegar | [Enter] Confirmar | [ESC] Voltar"), estiloPainelTransparente);
 
             Rect btnBolsaAtalho = new Rect((w - 360f) / 2f, 98f, 360f, 44f);
             if (DesenharBotaoCustomizado(btnBolsaAtalho, texBotaoTrocarBolsa, "Trocar Personagem / Skin na Bolsa", focoEscolherModo == 3, 3))
@@ -4314,7 +4372,7 @@ public class HUDXbox : MonoBehaviour
 
         else if (telaAtual == TelaMenu.PrepBatalhaLivre)
         {
-            DesenharTextoComSombra(new Rect(0f, 58f, w, 32f), "LIVRE — [D-Pad/Analógico] Navegar | [A] Selecionar/Trocar | [LB/RB] Personagem/Skin ◄► | [B] Voltar", estiloPainelTransparente);
+            DesenharTextoComSombra(new Rect(0f, 58f, w, 32f), Btn("LIVRE — [D-Pad/Analógico] Navegar | [A] Selecionar/Trocar | [LB/RB] Personagem/Skin ◄► | [B] Voltar", "LIVRE — Clique ou [WASD/Setas] Navegar | [Enter] Selecionar | [Q/E] Personagem/Skin | [ESC] Voltar"), estiloPainelTransparente);
 
             float painelY = 96f;
             float painelH = 380f; // Área central e laterais (um pouco menor para os cards da esquadra em pé caberem embaixo)
@@ -4626,7 +4684,7 @@ public class HUDXbox : MonoBehaviour
 
         else if (telaAtual == TelaMenu.PrepCampanha)
         {
-            DesenharTextoComSombra(new Rect(0f, 58f, w, 34f), "LABIRINTO — [LB / RB] Nível | [D-Pad/Analógico] Fase | [A] Jogar | [B] Voltar", estiloPainelTransparente);
+            DesenharTextoComSombra(new Rect(0f, 58f, w, 34f), Btn("LABIRINTO — [LB / RB] Nível | [D-Pad/Analógico] Fase | [A] Jogar | [B] Voltar", "LABIRINTO — [Q/E] Nível | Clique/[Setas] Fase | [Enter] Jogar | [ESC] Voltar"), estiloPainelTransparente);
 
             float janW = 940f;
             float janH = 515f;
@@ -4819,7 +4877,7 @@ public class HUDXbox : MonoBehaviour
 
         else if (telaAtual == TelaMenu.PrepSobrevivencia)
         {
-            DesenharTextoComSombra(new Rect(0f, 58f, w, 34f), "MODO ONDA — [D-Pad/Analógico] Navegar | [A] Selecionar/Iniciar | [LB/RB] Comandante/Skin ◄► | [B] Voltar", estiloPainelTransparente);
+            DesenharTextoComSombra(new Rect(0f, 58f, w, 34f), Btn("MODO ONDA — [D-Pad/Analógico] Navegar | [A] Selecionar/Iniciar | [LB/RB] Comandante/Skin ◄► | [B] Voltar", "MODO ONDA — Clique ou [WASD/Setas] Navegar | [Enter] Selecionar/Iniciar | [Q/E] Comandante/Skin | [ESC] Voltar"), estiloPainelTransparente);
 
             float painelY = 102f;
             float painelH = 445f;
@@ -5123,7 +5181,7 @@ public class HUDXbox : MonoBehaviour
             "Modo Labirinto — fases vencidas: " + ProgressoOrbit.fasesLabirintoVencidas +
                 "    Fases liberadas: " + perfil.TotalFasesLabirintoLiberadas() + "/30",
             "Modo Onda — recorde: " + recordeOndas + " ondas",
-            "Casinhas dominadas: " + ProgressoOrbit.basesDominadas,
+            "Postos avançados dominados: " + ProgressoOrbit.basesDominadas,
             "Moedas ganhas no total: " + ProgressoOrbit.moedasGanhasTotal +
                 "    Moedas atuais: " + perfil.moedas,
             "Personagens: " + perfil.QuantidadeLideresComprados() + "/" + perfil.catalogoLideres.Count +
@@ -5279,7 +5337,8 @@ public class HUDXbox : MonoBehaviour
         estiloDica.fontStyle = FontStyle.Normal;
         estiloDica.normal.textColor = new Color(0.80f, 0.88f, 0.95f);
         GUI.Label(new Rect(painel.x + 30f, linhaY + 8f, painel.width - 60f, 30f),
-            "[D-Pad/Analógico] escolher   •   [◄ ►] ajustar   •   [A] alternar   •   [B] voltar (salva sozinho)",
+            Btn("[D-Pad/Analógico] escolher   •   [◄ ►] ajustar   •   [A] alternar   •   [B] voltar (salva sozinho)",
+                "[W/S] escolher   •   [A/D] ajustar   •   [Enter] alternar   •   [ESC] voltar (salva sozinho)"),
             estiloDica);
     }
 
@@ -5294,32 +5353,32 @@ public class HUDXbox : MonoBehaviour
         estiloTexto.normal.textColor = new Color(0.93f, 0.97f, 1f);
 
         string texto =
-            "OBJETIVO: domine tudo! Vá dominando as casinhas (postos) e destrua a base central " +
-            "do outro lado antes que ele destrua a sua. Para dominar uma casinha, destrua ela " +
-            "até a vida zerar — ela muda de dono e passa a render energia e soldados para você.\n\n" +
+            "OBJETIVO: domine tudo! Vá dominando os postos avançados e destrua a base central " +
+            "do outro lado antes que ele destrua a sua. Para dominar um posto avançado, destrua ele " +
+            "até a vida zerar — ele muda de dono e passa a render energia e soldados para você.\n\n" +
             "MODOS:  LIVRE (5 mapas, escolha a dificuldade)  •  LABIRINTO (fases que liberam a " +
             "próxima, mini-chefe na 5 e chefe final na 10)  •  ONDA (defenda sua base das ondas " +
             "e bata seu recorde).\n\n" +
             "VOAR E POUSAR [ESPAÇO / A]: voando você atira em naves e carrega até 5 soldados " +
-            "[F / RB]; pousado você atira no chão e nas casinhas. Tiro de voo não acerta o chão, " +
+            "[F / RB]; pousado você atira no chão e nos postos avançados. Tiro de voo não acerta o chão, " +
             "e tiro do chão não acerta nave voando.\n\n" +
             "SOLDADOS: [D-pad ←→] troca o card e [D-pad ↑] cria o soldado (teclado: 4–8/clique). " +
             "[R3] repete a última encomenda e segurar [R3] cancela a última da fila devolvendo " +
             "a energia (teclado: [V] repete, [Backspace] cancela). Embarque na base central e " +
             "solte no campo [F / RB]. Ordens: [D-pad ↓] alterna " +
             "Avançar/Seguir/Defender (teclado: [1] [2] [3]); [Q / LB] seleciona os de perto.\n\n" +
-            "PODERES: [R / B] tiro triplo e [T / Y] poder especial do personagem. Evolua uma " +
-            "casinha sua com [L3 / E] perto dela. Zoom da câmera: [LT] aproxima, [RT] afasta. " +
+            "PODERES: [R / B] tiro triplo e [T / Y] poder especial do personagem. Evolua um " +
+            "posto avançado seu com [L3 / E] perto dele. Zoom da câmera: [LT] aproxima, [RT] afasta. " +
             "Pausa: [Start / ESC] ([B] continua). No preparo do modo Onda, [View / Enter] " +
-            "inicia a onda já. Cure-se sobre sua base central (rápido) ou sobre uma casinha sua " +
+            "inicia a onda já. Cure-se sobre sua base central (rápido) ou sobre um posto avançado seu " +
             "(devagar, e cura também os soldados embarcados) — a cura só começa após 3 segundos " +
             "sem sofrer dano. Nos modos Livre e Labirinto, cada base central solta soldadinhos " +
-            "automáticos de tempos em tempos, que marcham sozinhos para as casinhas.\n\n" +
+            "automáticos de tempos em tempos, que marcham sozinhos para os postos avançados.\n\n" +
             "MENUS: [D-pad ou analógico esquerdo] navega, [A] confirma, [B] volta, " +
             "[LB / RB] troca de aba na Bolsa/Loja e o nível no Labirinto.\n\n" +
             "Se você morrer, renasce na sua base após a contagem de 5 segundos — o comandante " +
             "inimigo também. Fique de olho no alerta de base sob ataque e no radar (canto " +
-            "superior direito): a seta vermelha na borda aponta para a base em perigo.";
+            "inferior esquerdo): a seta vermelha na borda aponta para a base em perigo.";
 
         GUI.Label(new Rect(painel.x + 44f, painel.y + 26f, painel.width - 88f, painel.height - 52f),
             texto, estiloTexto);
@@ -5335,7 +5394,8 @@ public class HUDXbox : MonoBehaviour
         stTopoGuia.fontSize = 13;
         stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
         GUI.Label(new Rect(janela.x + 275f, janela.y + 10f, 710f, 28f),
-            "[LB / RB] Trocar Aba  •  [D-Pad/Analógico] Navegar  •  [A] Equipar  •  [B] Voltar", stTopoGuia);
+            Btn("[LB / RB] Trocar Aba  •  [D-Pad/Analógico] Navegar  •  [A] Equipar  •  [B] Voltar",
+                "[Q/E] Trocar Aba  •  Clique/[Setas] Navegar  •  [Enter] Equipar  •  [ESC] Voltar"), stTopoGuia);
 
         Rect btnFecharX = new Rect(janela.xMax - 44f, janela.y + 8f, 34f, 30f);
         if (DesenharBotaoCustomizado(btnFecharX, null, "X", btnFecharX.Contains(Event.current.mousePosition), -1))
@@ -5845,7 +5905,8 @@ public class HUDXbox : MonoBehaviour
         stTopoGuia.fontSize = 13;
         stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
         GUI.Label(new Rect(janela.x + 275f, janela.y + 10f, 710f, 28f),
-            "[LB / RB] Trocar Aba  •  [D-Pad/Analógico] Navegar  •  [A] Comprar  •  [B] Voltar", stTopoGuia);
+            Btn("[LB / RB] Trocar Aba  •  [D-Pad/Analógico] Navegar  •  [A] Comprar  •  [B] Voltar",
+                "[Q/E] Trocar Aba  •  Clique/[Setas] Navegar  •  [Enter] Comprar  •  [ESC] Voltar"), stTopoGuia);
 
         Rect btnFecharX = new Rect(janela.xMax - 44f, janela.y + 8f, 34f, 30f);
         if (!confirmandoCompra && DesenharBotaoCustomizado(btnFecharX, null, "X", btnFecharX.Contains(Event.current.mousePosition), -1))
@@ -6423,26 +6484,53 @@ public class HUDXbox : MonoBehaviour
                 ? inimigoTopo.vidaAtual / inimigoTopo.vidaMaxima : 0f,
             false);
 
+        // Tropas embarcadas: 5 vagas com retrato logo abaixo do cartão
+        // do jogador (quem está dentro da nave, sem texto longo no topo).
+        {
+            int embarcadas = lider.tropasCarregadas != null
+                ? lider.tropasCarregadas.Count : 0;
+            GUIStyle stEmb = EstiloTextoBatalha(11,
+                new Color(0.75f, 0.94f, 1f, 0.95f), false);
+            GUI.Label(new Rect(12f, 72f, 220f, 16f),
+                "EMBARCADAS " + embarcadas + "/5"
+                + (embarcadas > 0
+                    ? "  (-" + (embarcadas * 8) + "% vel.)" : ""), stEmb);
+            for (int i = 0; i < 5; i++)
+            {
+                Rect vaga = new Rect(12f + i * 38f, 88f, 34f, 34f);
+                Color corAntVaga = GUI.color;
+                GUI.color = i < embarcadas
+                    ? new Color(0.06f, 0.20f, 0.28f, 0.92f)
+                    : new Color(0.04f, 0.07f, 0.12f, 0.55f);
+                GUI.DrawTexture(vaga, texBranca);
+                GUI.color = corAntVaga;
+                if (i < embarcadas && lider.tropasCarregadas[i] != null)
+                {
+                    Texture2D retratoEmb = ObterRetratoTropa(
+                        lider.tropasCarregadas[i].tipoTropa);
+                    if (retratoEmb != null)
+                        GUI.DrawTexture(new Rect(vaga.x + 2f, vaga.y + 2f,
+                            vaga.width - 4f, vaga.height - 4f),
+                            retratoEmb, ScaleMode.ScaleToFit);
+                }
+                DesenharBordaRetangulo(vaga, i < embarcadas
+                    ? new Color(0.30f, 0.90f, 1f, 0.90f)
+                    : new Color(0.30f, 0.55f, 0.75f, 0.35f), 1.5f);
+            }
+        }
+
         float statusY = 82f;
 
         if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia && GameManager.Instance.emFaseDePreparo)
         {
             int proxOnda = GameManager.Instance.ondaAtual + 1;
-            GUI.Box(new Rect((w - 700f) / 2f, statusY, 700f, 46f),
-                "PREPARO PARA A ONDA " + proxOnda + " (" + Mathf.CeilToInt(GameManager.Instance.tempoPreparoRestante) + "s) — Aperte [View / Enter] para iniciar agora!\nCrie soldados [D-Pad ↑], embarque na Base [F / RB] e solte onde quiser que eles fiquem parados defendendo!",
+            GUI.Box(new Rect((w - 520f) / 2f, statusY, 520f, 34f),
+                "PREPARO — ONDA " + proxOnda + " em " + Mathf.CeilToInt(GameManager.Instance.tempoPreparoRestante)
+                + "s   " + Btn("[View] iniciar já", "[Enter] iniciar já"),
                 estiloCardSelecionado);
-            statusY += 54f;
+            statusY += 42f;
         }
 
-        if (lider.tropasCarregadas != null && lider.tropasCarregadas.Count > 0)
-        {
-            int qtdCarga = lider.tropasCarregadas.Count;
-            int reducaoVel = qtdCarga * 8;
-            GUI.Box(new Rect((w - 560f) / 2f, statusY, 560f, 34f),
-                "NAVE CARREGANDO: " + qtdCarga + "/5 SOLDADOS (-" + reducaoVel + "% Velocidade) — Aperte [F / RB] no campo para posicionar!",
-                estiloCardSelecionado);
-            statusY += 38f;
-        }
 
         BaseController baseJog = null;
         if (GameManager.Instance.todasAsBases != null)
@@ -6461,14 +6549,15 @@ public class HUDXbox : MonoBehaviour
         {
             if (baseJog.tropasProntasNaBase.Count > 0)
             {
-                GUI.Box(new Rect((w - 620f) / 2f, statusY, 620f, 36f),
-                    "★ PRONTOS NA BASE: " + baseJog.tropasProntasNaBase.Count + "/5 — Voe sobre a Base e aperte [F / RB] (1 toque por soldado)!",
+                GUI.Box(new Rect((w - 380f) / 2f, statusY, 380f, 32f),
+                    "★ PRONTOS " + baseJog.tropasProntasNaBase.Count + "/5 — "
+                    + Btn("[RB] embarcar", "[F] embarcar"),
                     estiloPoderPronto);
-                statusY += 40f;
+                statusY += 38f;
             }
         }
 
-        if (BotaoComSom(new Rect(w - 162f, 76f, 150f, 30f), "PAUSA [Start]"))
+        if (BotaoComSom(new Rect(w - 162f, 76f, 150f, 30f), Btn("PAUSA [Start]", "PAUSA [ESC]")))
             AlternarPausa();
 
         // Fila de construção vertical à esquerda (estilo referência).
@@ -6581,8 +6670,8 @@ public class HUDXbox : MonoBehaviour
                 selecionada ? Color.yellow : new Color(0.65f, 0.88f, 1f),
                 selecionada);
             string rodapeCardBatalha = selecionada
-                ? "[D-Pad ↑] Criar"
-                : "[Tecla " + (i + 4) + "]";
+                ? Btn("[D-Pad ↑] Criar", "[Z] Criar")
+                : Btn("[D-Pad ←→]", "[Tecla " + (i + 4) + "]");
             EncolherFonteParaCaber(stTeclaBatalha, rodapeCardBatalha,
                 areaCard.width - 8f, 8);
             GUI.Label(new Rect(areaCard.x + 4f, areaCard.y + 62f,
@@ -6604,9 +6693,16 @@ public class HUDXbox : MonoBehaviour
             }
         }
 
-        GUI.Label(new Rect(240f, posY - 46f, w - 252f, 22f),
-            "Ordem das tropas: " + lider.ObterOrdemAtualTexto() + "  ([D-Pad ↓] alterna · [1][2][3])  |  Evoluir base perto dela: [L3] / [E]  |  Zoom: [LT]/[RT]");
-        GUI.Label(new Rect(240f, posY - 24f, w - 252f, 22f), "[D-Pad ←→] Trocar card · [D-Pad ↑] Criar · [R3] Repetir · segurar [R3] Cancelar | [F / RB] Embarcar/Soltar");
+        // Rodapé curto (detalhe completo na pausa e no Como Jogar):
+        // ordem atual + 4 ações em chips, conforme o dispositivo.
+        GUIStyle stDicaBatalha = EstiloTextoBatalha(12,
+            new Color(0.82f, 0.93f, 1f, 0.92f), false);
+        stDicaBatalha.alignment = TextAnchor.MiddleRight;
+        GUI.Label(new Rect(240f, posY - 24f, w - 252f, 20f),
+            lider.ObterOrdemAtualTexto() + "  "
+            + Btn("[D-Pad ↓] ordem · [D-Pad ↑] criar · [RB] embarcar/soltar · [R3] repetir",
+                  "[1/2/3] ordem · [Z] criar · [F] embarcar/soltar · [V] repetir"),
+            stDicaBatalha);
 
         string cd1 = lider.ObterCooldownPoder1();
         string cd2 = lider.ObterCooldownPoder2();
@@ -6616,9 +6712,9 @@ public class HUDXbox : MonoBehaviour
         Rect caixaPoder1 = new Rect(w - 208f, posY, 96f, altCard);
         Rect caixaPoder2 = new Rect(w - 108f, posY, 96f, altCard);
         DesenharCaixaPoder(caixaPoder1, perfil.liderEquipadoId, 1,
-            "PODER 1 [R / B]", "TIRO TRIPLO", cd1);
+            Btn("PODER 1 [B]", "PODER 1 [R]"), "TIRO TRIPLO", cd1);
         DesenharCaixaPoder(caixaPoder2, perfil.liderEquipadoId, 2,
-            "PODER 2 [T / Y]", "ESPECIAL", cd2);
+            Btn("PODER 2 [Y]", "PODER 2 [T]"), "ESPECIAL", cd2);
 
         // Acabamento dos poderes: borda (dourada quando pronto) e barrinha
         // de recarga no rodapé da própria caixa.
@@ -7137,13 +7233,15 @@ public class HUDXbox : MonoBehaviour
                 ? Mathf.Clamp01(baseEmPerigo.vidaAtual / baseEmPerigo.vidaMaxima)
                 : 1f;
 
-            string nomeBase = baseEmPerigo.ehBaseCentral ? "SUA BASE CENTRAL" : "UMA CASINHA SUA";
-            Rect banner = new Rect((w - 560f) / 2f,
-                176f - (1f - entradaSuave) * 14f, 560f, 38f);
+            string nomeBase = baseEmPerigo.ehBaseCentral ? "BASE CENTRAL" : "POSTO AVANÇADO";
+            // Compacto no canto direito (abaixo do cartão inimigo e da
+            // pausa), semitransparente: não tapa o centro do combate.
+            Rect banner = new Rect(w - 352f,
+                114f - (1f - entradaSuave) * 10f, 340f, 32f);
             Color corAnt = GUI.color;
 
             // Fundo em degradê + faixas laterais pulsantes.
-            GUI.color = new Color(0.30f, 0.04f, 0.04f, 0.88f * entradaSuave);
+            GUI.color = new Color(0.30f, 0.04f, 0.04f, 0.62f * entradaSuave);
             GUI.DrawTexture(banner, texBranca);
             GUI.color = new Color(0.55f, 0.10f, 0.08f, 0.35f * entradaSuave);
             GUI.DrawTexture(new Rect(banner.x, banner.y, banner.width, banner.height * 0.5f), texBranca);
@@ -7171,27 +7269,16 @@ public class HUDXbox : MonoBehaviour
 
             // Texto principal com sombra (área menor: a direita é da distância).
             GUIStyle estiloAlerta = ObterEstiloCache(ref estiloAlertaCache);
-            estiloAlerta.fontSize = Mathf.RoundToInt(18f * OpcoesOrbit.FatorTexto);
+            estiloAlerta.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
             Rect areaTexto = new Rect(banner.x + 8f, banner.y + 1f,
-                banner.width - 100f, banner.height - 8f);
+                banner.width - 16f, banner.height - 8f);
             estiloAlerta.normal.textColor = new Color(0f, 0f, 0f, 0.75f * entradaSuave);
             GUI.Label(new Rect(areaTexto.x + 1.5f, areaTexto.y + 1.5f,
                 areaTexto.width, areaTexto.height),
-                "⚠ " + nomeBase + " ESTÁ SOB ATAQUE! ⚠", estiloAlerta);
+                "⚠ " + nomeBase + " SOB ATAQUE · " + textoDistancia, estiloAlerta);
             estiloAlerta.normal.textColor = new Color(1f, 0.42f, 0.36f, pulso * entradaSuave);
-            GUI.Label(areaTexto, "⚠ " + nomeBase + " ESTÁ SOB ATAQUE! ⚠", estiloAlerta);
+            GUI.Label(areaTexto, "⚠ " + nomeBase + " SOB ATAQUE · " + textoDistancia, estiloAlerta);
 
-            // Pílula com a distância até a base em perigo.
-            Rect pilulaDistancia = new Rect(banner.xMax - 88f, banner.y + 5f, 76f, 24f);
-            GUI.color = new Color(0.10f, 0.02f, 0.02f, 0.85f * entradaSuave);
-            GUI.DrawTexture(pilulaDistancia, texBranca);
-            GUI.color = corAnt;
-            DesenharBordaRetangulo(pilulaDistancia,
-                new Color(1f, 0.45f, 0.38f, 0.80f * entradaSuave), 1.5f);
-            GUIStyle estiloDistancia = ObterEstiloCache(ref estiloDistanciaAlertaCache);
-            estiloDistancia.fontSize = Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
-            estiloDistancia.normal.textColor = new Color(1f, 0.95f, 0.90f, entradaSuave);
-            GUI.Label(pilulaDistancia, textoDistancia, estiloDistancia);
 
             // Barrinha de vida da base no rodapé do próprio banner.
             Rect trilhoVida = new Rect(banner.x + 10f, banner.yMax - 6f,

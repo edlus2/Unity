@@ -687,3 +687,25 @@ atacar, capturar, curar e evoluir continuam funcionando. Grupo de
 cenário manual montado na cena não entra no registro (só decoração
 gerada e bases). Rampas/pontes ficam para depois, como o Edlu
 pediu — o relevo não foi mexido.
+
+## Lista de sugestões aplicada (15/12/2026)
+
+- HUD de batalha com menos texto: rodapé virou uma linha curta
+  (ordem atual + 4 ações); explicação completa continua na pausa
+  e no Como Jogar. Avisos de preparo/prontos encurtados.
+- Alerta de ataque compacto no canto direito, semitransparente,
+  com distância e barrinha de vida; som, seta de borda e pulso
+  no minimapa continuam.
+- "Casinha" virou "Posto Avançado" em todos os textos visíveis
+  (nomes internos de código/arquivo, ex.: Base_Casinha, ficam).
+- Pós-processamento URP por código (PosProcessamentoOrbit.cs):
+  bloom leve só nos brilhos fortes + saturação/contraste suaves.
+  Baixa = sem bloom; Média/Alta = bloom leve; reduzir clarões
+  amortece. Interface não é afetada.
+- Prompts híbridos: o jogo detecta o último dispositivo usado
+  (controle x teclado/mouse) e troca os textos de botão nas
+  dicas do HUD e dos menus principais.
+- Tropas embarcadas: 5 vagas com retrato abaixo do cartão do
+  jogador mostram quem está dentro da nave (e o custo de vel.).
+- Feixe de luz ao embarcar (ciano, subindo) e desembarcar
+  (verde, descendo), usando o pool de partículas.

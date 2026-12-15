@@ -12,7 +12,7 @@ public class GuardaNeutro : MonoBehaviour
     private float cronometroTiro = 0f;
     private BarraVida3D barraVida;
 
-    [Header("Visual (preenchido ao nascer na casinha)")]
+    [Header("Visual (preenchido ao nascer no posto avançado)")]
     public int tipoVisual = 0;
     public Color corFaccao = new Color(1f, 0.85f, 0.1f);
     private Transform visualGuarda;
