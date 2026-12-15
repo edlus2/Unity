@@ -668,3 +668,19 @@ no rodapé direito com custo, tempo e quantidade viva em campo
 (xN), poderes ao lado; minimapa no rodapé esquerdo com o tempo da
 partida e barrinha azul/vermelha proporcional à vida das
 fortalezas acima dele. Alertas, pausa e controles iguais.
+
+## Obstáculos sólidos (15/12/2026)
+
+Unidade terrestre não atravessa mais modelo 3D: decorações grandes
+(árvore e pinheiro pelo tronco, pedra, cacto, osso, cristal, ruína,
+tronco caído, antena e modelos exclusivos do mapa) e as bases
+(central e casinhas, inclusive portais do Onda) bloqueiam tropas,
+creeps, guardas e a nave pousada — elas deslizam/contornam ao
+redor. Nave voando passa por cima. Arbusto, cogumelo, flor, lagoa,
+craterinha e poço de lava continuam atravessáveis de propósito
+(são baixos/rasos). O raio de bloqueio da base é menor que o
+alcance de ataque mais curto e que o raio de cura/evolução, então
+atacar, capturar, curar e evoluir continuam funcionando. Grupo de
+cenário manual montado na cena não entra no registro (só decoração
+gerada e bases). Rampas/pontes ficam para depois, como o Edlu
+pediu — o relevo não foi mexido.

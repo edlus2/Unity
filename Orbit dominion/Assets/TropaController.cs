@@ -22,6 +22,14 @@ public class TropaController : MonoBehaviour
     public float cadenciaAtaque = 1.0f;
 
     private float cronometroAtaque = 0f;
+    // Anti-travamento entre obstáculos: se marchando quase não sai
+    // do lugar (ex.: vão estreito entre duas pedras, onde o desvio
+    // dos dois lados se cancela), dá um passo lateral temporário
+    // para sair do beco e retoma a marcha. Lado alterna a cada vez.
+    private float cronometroSemProgresso = 0f;
+    private float tempoPassoLateral = 0f;
+    private Vector3 direcaoPassoLateral = Vector3.right;
+    private bool ultimoPassoFoiParaDireita = false;
     private Vector3 posicaoDefesa;
     private bool defesaDefinida = false;
     private bool estavaSendoCarregada = false;
@@ -86,6 +94,12 @@ public class TropaController : MonoBehaviour
         if (sendoCarregada) return;
 
         AjustarAlturaNoRelevo();
+
+        // Modelo 3D é sólido: quem nasceu dentro da base (tropa
+        // pronta nasce no centro) ou foi solto sobre uma pedra sai
+        // deslizando, mesmo parado em Defender/atirando.
+        transform.position = ObstaculosOrbit.Resolver(
+            transform.position, RaioCorpo, Time.deltaTime);
 
         if (!defesaDefinida)
         {
@@ -164,15 +178,68 @@ public class TropaController : MonoBehaviour
         transform.position = p;
     }
 
+    // Raio do corpo para colisão com decoração/base: pesado ocupa
+    // mais chão. Mesmo raciocínio de "pesado" do VirarSuavePara.
+    private float RaioCorpo
+    {
+        get
+        {
+            int tipo = tipoTropa < 0 ? 0 : tipoTropa;
+            bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
+            return pesado ? 0.65f : 0.45f;
+        }
+    }
+
     private void MoverPara(Vector3 destino)
     {
         Vector3 dir = (new Vector3(destino.x, transform.position.y, destino.z) - transform.position);
         dir.y = 0f;
         if (dir.sqrMagnitude > 0.01f)
         {
-            VirarSuavePara(dir);
-            transform.position += dir.normalized * velocidade * Time.deltaTime;
+            // Contorna árvore/pedra/base em vez de atravessar: desvio
+            // tangencial ao se aproximar + empurrão para fora se
+            // encostar. Vale para tropa comprada e creep automático
+            // (os dois marcham por aqui).
+            Vector3 dirDesviando = ObstaculosOrbit.DirecaoDesviando(
+                transform.position, dir, RaioCorpo);
+            if (tempoPassoLateral > 0f)
+            {
+                tempoPassoLateral -= Time.deltaTime;
+                dirDesviando = direcaoPassoLateral;
+            }
+
+            Vector3 posicaoAntes = transform.position;
+            VirarSuavePara(dirDesviando);
+            transform.position += dirDesviando * velocidade * Time.deltaTime;
+            transform.position = ObstaculosOrbit.Resolver(
+                transform.position, RaioCorpo, Time.deltaTime);
             AjustarAlturaNoRelevo();
+
+            // Progresso real muito menor que o passo tentado por um
+            // tempo = presa entre obstáculos: passo lateral de 0,8 s
+            // perpendicular à marcha para sair do beco.
+            float passoTentado = velocidade * Time.deltaTime;
+            Vector3 deslocamento = transform.position - posicaoAntes;
+            deslocamento.y = 0f;
+            if (tempoPassoLateral <= 0f && passoTentado > 0.001f &&
+                deslocamento.magnitude < passoTentado * 0.25f)
+            {
+                cronometroSemProgresso += Time.deltaTime;
+                if (cronometroSemProgresso > 0.7f)
+                {
+                    cronometroSemProgresso = 0f;
+                    tempoPassoLateral = 0.8f;
+                    ultimoPassoFoiParaDireita = !ultimoPassoFoiParaDireita;
+                    Vector3 dirMarcha = dir.normalized;
+                    direcaoPassoLateral = ultimoPassoFoiParaDireita
+                        ? new Vector3(dirMarcha.z, 0f, -dirMarcha.x)
+                        : new Vector3(-dirMarcha.z, 0f, dirMarcha.x);
+                }
+            }
+            else
+            {
+                cronometroSemProgresso = 0f;
+            }
         }
     }
 

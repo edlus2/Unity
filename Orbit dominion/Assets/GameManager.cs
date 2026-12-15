@@ -1274,6 +1274,9 @@ public class GameManager : MonoBehaviour
                     manterTamanhoOriginal = true,
                     ancoragem = ModeloOrbit.Ancoragem.Base
                 });
+            // Sólido para unidade terrestre, como as decorações do
+            // terreno gerado (limpo junto com o mapa na saída).
+            ObstaculosOrbit.RegistrarDecoracao(posFinal, 1.2f * esc);
             elementosMapaGerado.Add(grupo);
         }
         DefinirProgressoCarregamento(0.84f, "Modelos do mapa prontos!");

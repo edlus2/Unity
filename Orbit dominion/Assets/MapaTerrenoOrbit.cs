@@ -103,6 +103,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
             Destroy(raizAtual);
         raizAtual = null;
         gradeAlturas = null;
+        // Os obstáculos sólidos são das decorações deste mapa: somem
+        // junto com o terreno, para a próxima partida não colidir
+        // com árvore invisível do mapa anterior.
+        ObstaculosOrbit.LimparDecoracoes();
     }
 
     // Orçamento de tempo de cada trecho da geração fatiada: passou
@@ -2044,6 +2048,29 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
     }
 
+    // Raio sólido de cada decoração para unidade terrestre (antes
+    // atravessavam o modelo). Árvore/pinheiro bloqueiam pelo tronco
+    // (a copa é alta, a unidade passa embaixo da borda dela); pedra,
+    // osso, cristal, ruína e tronco caído bloqueiam pelo corpo.
+    // Arbusto, cogumelo, flor, lagoa, craterinha e poço de lava são
+    // baixos/rasos: continuam atravessáveis de propósito (raio 0).
+    private static float RaioObstaculoDecoracao(TipoDecoracao tipo)
+    {
+        switch (tipo)
+        {
+            case TipoDecoracao.Arvore: return 0.55f;
+            case TipoDecoracao.Pinheiro: return 0.50f;
+            case TipoDecoracao.Pedra: return 1.00f;
+            case TipoDecoracao.Cacto: return 0.45f;
+            case TipoDecoracao.Osso: return 1.10f;
+            case TipoDecoracao.Cristal: return 0.80f;
+            case TipoDecoracao.Ruina: return 1.50f;
+            case TipoDecoracao.Tronco: return 0.90f;
+            case TipoDecoracao.Antena: return 0.35f;
+            default: return 0f;
+        }
+    }
+
     // Decorações em lotes para a tela de carregamento: a sequência de
     // sorteios do rng é exatamente a de sempre (o yield não sorteia
     // nada), então o mapa final é o mesmo — só nasce ao longo de
@@ -2117,6 +2144,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         manterTamanhoOriginal = true,
                         ancoragem = ModeloOrbit.Ancoragem.Base
                     });
+                // Modelo exclusivo também é sólido para unidade
+                // terrestre (raio genérico, tamanho dele é do Edlu).
+                ObstaculosOrbit.RegistrarDecoracao(posicao, 1.2f * escala);
             }
             else
             {
@@ -2171,6 +2201,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 else tipo = TipoDecoracao.Pedra;
                 break;
         }
+
+        // Sólida para unidade terrestre (vale para FBX e primitiva:
+        // o raio é do tipo, na mesma escala sorteada do modelo).
+        ObstaculosOrbit.RegistrarDecoracao(
+            posicao, RaioObstaculoDecoracao(tipo) * escala);
 
         // FBX plugável do Edlu tem prioridade sobre a primitiva composta.
         string arquivo = ArquivoDecoracao(tipo);

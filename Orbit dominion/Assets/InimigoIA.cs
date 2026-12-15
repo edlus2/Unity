@@ -366,6 +366,14 @@ public class InimigoIA : MonoBehaviour
             : new Vector2(180f, 126f);
         pos.x = Mathf.Clamp(pos.x, -tamanho.x * 0.5f + 2f, tamanho.x * 0.5f - 2f);
         pos.z = Mathf.Clamp(pos.z, -tamanho.y * 0.5f + 2f, tamanho.y * 0.5f - 2f);
+
+        // Mesma regra do jogador: pousado desliza ao redor de
+        // decoração/base, voando passa por cima. Ele pousa perto da
+        // base objetivo (a até 8,5 m), fora do raio de bloqueio
+        // dela, então continua atirando normalmente.
+        if (!estaVoando)
+            pos = ObstaculosOrbit.Resolver(pos, 0.85f, Time.deltaTime);
+
         transform.position = pos;
     }
 

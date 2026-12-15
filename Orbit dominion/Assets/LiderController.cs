@@ -439,6 +439,16 @@ public class LiderController : MonoBehaviour
 
         novaPos.x = Mathf.Clamp(novaPos.x, -limX, limX);
         novaPos.z = Mathf.Clamp(novaPos.z, -limZ, limZ);
+
+        // Pousado, a nave é unidade terrestre: desliza ao redor de
+        // árvore/pedra/base em vez de atravessar o modelo. Voando
+        // passa por cima de tudo. Como estaVoando vira false no
+        // início da descida, pousar sobre um obstáculo já empurra
+        // para o lado durante a descida, sem prender.
+        if (!estaVoando)
+            novaPos = ObstaculosOrbit.Resolver(
+                novaPos, 0.85f, Time.deltaTime);
+
         transform.position = novaPos;
     }
 

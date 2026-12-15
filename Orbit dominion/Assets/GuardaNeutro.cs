@@ -121,6 +121,14 @@ public class GuardaNeutro : MonoBehaviour
 
         AjustarAlturaNoRelevo();
 
+        // Guarda é estacionário, mas também não fica dentro de
+        // modelo: se o posto dele cair sobre uma decoração/base,
+        // desliza para fora (nasce a 3,68 m do centro da casinha,
+        // fora do raio de bloqueio dela, então no caso normal
+        // nada muda).
+        transform.position = ObstaculosOrbit.Resolver(
+            transform.position, 0.40f, dt);
+
         cronometroTiro += Time.deltaTime;
         if (cronometroTiro < cadenciaTiro) return;
 
