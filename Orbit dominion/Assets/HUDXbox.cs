@@ -7341,6 +7341,7 @@ public class HUDXbox : MonoBehaviour
                     estiloSeta.normal.textColor = new Color(1f, 0.32f, 0.27f, pulso * entradaSuave);
                     GUI.Label(new Rect(posSeta.x - 32f, posSeta.y - 42f, 64f, 52f), seta, estiloSeta);
 
+                    GUIStyle estiloDistancia = ObterEstiloCache(ref estiloDistanciaAlertaCache);
                     estiloDistancia.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
                     estiloDistancia.normal.textColor = new Color(1f, 0.95f, 0.90f, entradaSuave);
                     GUI.Label(new Rect(posSeta.x - 42f, posSeta.y + 8f, 84f, 26f),
@@ -7378,6 +7379,7 @@ public class HUDXbox : MonoBehaviour
                     GUI.color = corAnt;
                     DesenharBordaRetangulo(pilulaDistanciaBase,
                         new Color(1f, 0.30f, 0.25f, 0.80f * entradaSuave), 1.5f);
+                    GUIStyle estiloDistancia = ObterEstiloCache(ref estiloDistanciaAlertaCache);
                     estiloDistancia.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
                     estiloDistancia.normal.textColor = new Color(1f, 0.95f, 0.90f, entradaSuave);
                     GUI.Label(pilulaDistanciaBase, textoDistancia, estiloDistancia);
