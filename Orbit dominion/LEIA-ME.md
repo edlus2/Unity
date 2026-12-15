@@ -630,3 +630,27 @@ Navegação/controle iguais; os 3 modos continuam só após JOGAR.
 `Lobby/Fundo_Lobby.jpg` (1920x1080). O código já carrega esse nome;
 sem a imagem nova, o lobby usa o fundo anterior com o layout novo
 (a nave pode não cair exatamente sobre uma plataforma).
+
+## AirMech: repetir/cancelar, cura no posto e creeps (15/12/2026)
+
+Primeiros 3 itens do estudo do AirMech, a pedido do Edlu:
+
+- **Repetir/cancelar construção**: [R3] toque repete a última tropa
+  encomendada (vale também para encomenda por clique no card);
+  segurar [R3] por 0,6 s cancela a última da fila — ou a que está
+  construindo, se a fila estiver vazia — devolvendo a energia
+  inteira. Teclado: [V] repete (o [R] já é o Poder 1) e
+  [Backspace] cancela. Tropas já prontas na base não cancelam.
+- **Cura no posto**: casinha dominada cura a nave pousada/pairando
+  sobre ela a 18 de vida/s (base central continua 45/s) e cada
+  tropa embarcada a 12/s, com feixe verde. A cura só começa após
+  3 segundos sem sofrer dano, para não virar invencibilidade
+  trocando tiro em cima do posto. A IA inimiga usa a mesma regra
+  (ela já recuava para a central; agora um posto dela também cura).
+- **Creeps automáticos** (só Livre/Labirinto, fora do Onda): cada
+  base central solta um soldadinho a cada 12 s, sem custo, com
+  teto de 6 vivos por lado. É a tropa leve (tipo 0) com 80% de
+  vida/dano e cor da facção clareada; marcha sozinho para a
+  casinha mais próxima, não entra na fila, não obedece ordens nem
+  embarca. Isso substitui o spawn antigo, em que toda base
+  dominada soltava tropa a cada 8 s sem teto nenhum.

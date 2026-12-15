@@ -76,6 +76,17 @@ public class LiderController : MonoBehaviour
     // [D-pad baixo] alterna, teclas 1/2/3 escolhem direto.
     private int indiceOrdemAtual = 0;
 
+    // [R3] toque repete a ultima encomenda; segurar 0,6 s cancela a
+    // ultima da fila (energia devolvida). Teclado: [V] repete (o [R]
+    // ja e o Poder 1) e [Backspace] cancela.
+    private float tempoSegurandoR3 = 0f;
+    private bool r3JaCancelou = false;
+
+    // Instante do ultimo dano sofrido: a cura no posto/base so
+    // comeca depois de alguns segundos sem apanhar (BaseController).
+    private float instanteUltimoDano = -999f;
+    public float SegundosSemDano => Time.time - instanteUltimoDano;
+
     // O toque que inicia a partida / despausa ([A] nos menus e na
     // pausa) nao pode vazar para a batalha no mesmo quadro (pousar,
     // poder, criar soldado). Ao ativar/despausar, ignora a entrada
@@ -301,6 +312,10 @@ public class LiderController : MonoBehaviour
         if (Time.timeScale <= 0f)
         {
             pausadoAnterior = true;
+            // Gesto do [R3] nao atravessa a pausa (soltar pausado
+            // nao pode repetir/cancelar ao despausar).
+            tempoSegurandoR3 = 0f;
+            r3JaCancelou = false;
             return;
         }
         if (pausadoAnterior)
@@ -715,7 +730,32 @@ public class LiderController : MonoBehaviour
             // onda ja no preparo (GameManager), sem conflito.
             if (controle.leftStickButton.wasPressedThisFrame)
                 EvoluirBaseProxima();
+
+            // [R3] toque curto repete a ultima tropa encomendada;
+            // segurar 0,6 s cancela a ultima da fila e devolve a
+            // energia. Um disparo por gesto, sem repetir segurando.
+            if (controle.rightStickButton.isPressed)
+            {
+                tempoSegurandoR3 += Time.deltaTime;
+                if (tempoSegurandoR3 >= 0.6f && !r3JaCancelou)
+                {
+                    r3JaCancelou = true;
+                    CancelarUltimaConstrucao();
+                }
+            }
+            else
+            {
+                if (tempoSegurandoR3 > 0f && !r3JaCancelou)
+                    RepetirUltimaConstrucao();
+                tempoSegurandoR3 = 0f;
+                r3JaCancelou = false;
+            }
         }
+
+        if (Input.GetKeyDown(KeyCode.V))
+            RepetirUltimaConstrucao();
+        if (Input.GetKeyDown(KeyCode.Backspace))
+            CancelarUltimaConstrucao();
 
         if (Input.GetKeyDown(KeyCode.Alpha4)) { indiceTropaSelecionada = 0; ComprarTropaAtual(); }
         if (Input.GetKeyDown(KeyCode.Alpha5)) { indiceTropaSelecionada = 1; ComprarTropaAtual(); }
@@ -758,6 +798,36 @@ public class LiderController : MonoBehaviour
         bool encomendou = baseCentralJog.EncomendarConstrucaoTropa(tropaEscolhida);
         SonsOrbit.Tocar(encomendou ? SonsOrbit.Som.Compra : SonsOrbit.Som.Voltar,
             encomendou ? 0.6f : 0.4f);
+    }
+
+    // [R3] toque / [V]: encomenda de novo a ultima tropa pedida
+    // (vale tambem para encomenda feita clicando no card, pois quem
+    // guarda a ultima e a propria base). Sem ultima ou sem
+    // energia/fila: som de negado.
+    public void RepetirUltimaConstrucao()
+    {
+        BaseController baseCentralJog = ObterBaseCentralJogador();
+        bool encomendou = baseCentralJog != null
+            && baseCentralJog.ultimaTropaEncomendada != null
+            && baseCentralJog.EncomendarConstrucaoTropa(
+                baseCentralJog.ultimaTropaEncomendada);
+        SonsOrbit.Tocar(encomendou ? SonsOrbit.Som.Compra : SonsOrbit.Som.Voltar,
+            encomendou ? 0.6f : 0.4f);
+    }
+
+    // Segurar [R3] 0,6 s / [Backspace]: cancela a ultima encomenda
+    // da fila (ou a que esta construindo, se a fila estiver vazia)
+    // devolvendo a energia inteira. Fila vazia: som de negado.
+    public void CancelarUltimaConstrucao()
+    {
+        BaseController baseCentralJog = ObterBaseCentralJogador();
+        bool cancelou = baseCentralJog != null
+            && baseCentralJog.CancelarUltimaConstrucao();
+        SonsOrbit.Tocar(cancelou ? SonsOrbit.Som.Confirmar : SonsOrbit.Som.Voltar,
+            cancelou ? 0.55f : 0.4f);
+        if (cancelou)
+            OndaVisual.CriarOnda(baseCentralJog.transform.position
+                + Vector3.up, Color.cyan, 4f, 0.35f);
     }
 
     private BaseController ObterBaseCentralJogador()
@@ -803,7 +873,7 @@ public class LiderController : MonoBehaviour
         TropaController maisProxima = null;
         foreach (TropaController t in RegistroOrbit.Tropas)
         {
-            if (t == null || t.dono != BaseController.Dono.Jogador || t.sendoCarregada) continue;
+            if (t == null || t.dono != BaseController.Dono.Jogador || t.sendoCarregada || t.ehCreepAutomatico) continue;
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
             if (d < menorDist)
             {
@@ -884,7 +954,7 @@ public class LiderController : MonoBehaviour
 
         foreach (TropaController t in RegistroOrbit.Tropas)
         {
-            if (t == null || t.dono != BaseController.Dono.Jogador) continue;
+            if (t == null || t.dono != BaseController.Dono.Jogador || t.ehCreepAutomatico) continue;
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
             if (d <= 9f)
                 tropasSelecionadas.Add(t);
@@ -947,6 +1017,7 @@ public class LiderController : MonoBehaviour
         if (estaMorto || timerInvulneravel > 0f) return;
 
         vidaAtual -= quantia;
+        instanteUltimoDano = Time.time;
         SonsOrbit.Tocar(SonsOrbit.Som.Dano, 0.45f);
         EfeitosOrbit.FlashImpacto(transform.position, new Color(1f, 0.35f, 0.25f), 1.5f);
         EfeitosOrbit.FlashTelaDano(quantia >= 30f ? 1f : 0.65f);

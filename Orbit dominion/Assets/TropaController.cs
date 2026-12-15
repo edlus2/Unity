@@ -8,6 +8,10 @@ public class TropaController : MonoBehaviour
     public BaseController.Dono dono = BaseController.Dono.Jogador;
     public OrdemTropa ordemAtual = OrdemTropa.Avancar;
     public bool sendoCarregada = false;
+    // Soldadinho automatico da base central (estilo AirMech): nasce
+    // sem custo, marcha sozinho para a casinha mais proxima e nao
+    // obedece as ordens do jogador nem entra na fila de construcao.
+    public bool ehCreepAutomatico = false;
 
     [Header("Atributos de Combate")]
     public float vidaMaxima = 100f;

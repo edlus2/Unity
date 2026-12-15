@@ -29,6 +29,11 @@ public class InimigoIA : MonoBehaviour
     public float tempoRestanteRenascimento = 0f;
     private float timerInvulneravel = 0f;
 
+    // Instante do ultimo dano: a cura no posto/base so comeca
+    // depois de alguns segundos sem apanhar (BaseController).
+    private float instanteUltimoDano = -999f;
+    public float SegundosSemDano => Time.time - instanteUltimoDano;
+
     private float cronometroTiro = 0f;
     private float cronometroCompra = 0f;
     private BaseController baseObjetivoAtual = null;
@@ -424,6 +429,7 @@ public class InimigoIA : MonoBehaviour
         if (estaMorto || timerInvulneravel > 0f) return;
 
         vidaAtual -= quantia;
+        instanteUltimoDano = Time.time;
         EfeitosOrbit.FlashImpacto(transform.position, new Color(1f, 0.45f, 0.25f), 1.5f);
         if (vidaAtual <= 0f)
         {

@@ -191,7 +191,9 @@ public class HUDXbox : MonoBehaviour
         "No preparo do modo Onda, [View] inicia a onda já, sem esperar a contagem terminar.",
         "Se você morrer, renasce na sua base após 5 segundos. Cure-se voando sobre a sua base central.",
         "Fique de olho no radar: a seta vermelha na borda da tela aponta para a sua base sob ataque.",
-        "[LB] seleciona os soldados perto de você, para dar ordens só para eles."
+        "[LB] seleciona os soldados perto de você, para dar ordens só para eles.",
+        "[R3] repete a última encomenda de soldado; segurar [R3] cancela a última da fila e devolve a energia.",
+        "Sua base central solta soldadinhos automáticos que marcham para as casinhas. Cure-se sobre uma casinha sua, sem apanhar por 3 segundos."
     };
 
     void Start()
@@ -5296,12 +5298,17 @@ public class HUDXbox : MonoBehaviour
             "[F / RB]; pousado você atira no chão e nas casinhas. Tiro de voo não acerta o chão, " +
             "e tiro do chão não acerta nave voando.\n\n" +
             "SOLDADOS: [D-pad ←→] troca o card e [D-pad ↑] cria o soldado (teclado: 4–8/clique). " +
-            "Embarque na base central e solte no campo [F / RB]. Ordens: [D-pad ↓] alterna " +
+            "[R3] repete a última encomenda e segurar [R3] cancela a última da fila devolvendo " +
+            "a energia (teclado: [V] repete, [Backspace] cancela). Embarque na base central e " +
+            "solte no campo [F / RB]. Ordens: [D-pad ↓] alterna " +
             "Avançar/Seguir/Defender (teclado: [1] [2] [3]); [Q / LB] seleciona os de perto.\n\n" +
             "PODERES: [R / B] tiro triplo e [T / Y] poder especial do personagem. Evolua uma " +
             "casinha sua com [L3 / E] perto dela. Zoom da câmera: [LT] aproxima, [RT] afasta. " +
             "Pausa: [Start / ESC] ([B] continua). No preparo do modo Onda, [View / Enter] " +
-            "inicia a onda já. Cure-se voando sobre sua base central.\n\n" +
+            "inicia a onda já. Cure-se sobre sua base central (rápido) ou sobre uma casinha sua " +
+            "(devagar, e cura também os soldados embarcados) — a cura só começa após 3 segundos " +
+            "sem sofrer dano. Nos modos Livre e Labirinto, cada base central solta soldadinhos " +
+            "automáticos de tempos em tempos, que marcham sozinhos para as casinhas.\n\n" +
             "MENUS: [D-pad ou analógico esquerdo] navega, [A] confirma, [B] volta, " +
             "[LB / RB] troca de aba na Bolsa/Loja e o nível no Labirinto.\n\n" +
             "Se você morrer, renasce na sua base após a contagem de 5 segundos — o comandante " +
@@ -6519,7 +6526,7 @@ public class HUDXbox : MonoBehaviour
 
         GUI.Label(new Rect(20f, posY - 46f, 760f, 22f),
             "Ordem das tropas: " + lider.ObterOrdemAtualTexto() + "  ([D-Pad ↓] alterna · [1][2][3])  |  Evoluir base perto dela: [L3] / [E]  |  Zoom: [LT]/[RT]");
-        GUI.Label(new Rect(20f, posY - 24f, 760f, 22f), "[D-Pad ←→] Trocar card · [D-Pad ↑] Criar soldado (até 5 na fila) | [F / RB] Embarcar na Base e Soltar");
+        GUI.Label(new Rect(20f, posY - 24f, 760f, 22f), "[D-Pad ←→] Trocar card · [D-Pad ↑] Criar · [R3] Repetir · segurar [R3] Cancelar | [F / RB] Embarcar/Soltar");
 
         string cd1 = lider.ObterCooldownPoder1();
         string cd2 = lider.ObterCooldownPoder2();
@@ -6565,6 +6572,7 @@ public class HUDXbox : MonoBehaviour
                 "• Ordens (Avançar/Seguir/Defender): [D-Pad ↓] alterna  /  Teclas [1] [2] [3]\n" +
                 "• Embarcar/Soltar Soldados (até 5): [RB] / [F] (No modo Onda ficam parados onde soltar)\n" +
                 "• Criar Soldados (fila de 5): [D-Pad ←→] trocar card · [D-Pad ↑] criar · [TAB]+[Z]/clique\n" +
+                "• Repetir encomenda: [R3] toque / [V]  ·  Cancelar última da fila: segurar [R3] / [Backspace]\n" +
                 "• Evoluir base perto dela: [L3] (clique analógico esquerdo)  /  Tecla [E]\n" +
                 "• Zoom da câmera: [LT] aproxima · [RT] afasta  /  Scroll do mouse\n" +
                 "• Preparo do modo Onda: [View] inicia a onda já  /  Tecla [Enter]\n" +

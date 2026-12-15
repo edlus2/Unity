@@ -23,6 +23,17 @@ public class BaseController : MonoBehaviour
     public float curaLiderPorSegundo = 45f;
     private float cronometroFeixeLider = 0f;
 
+    [Header("Cura no Posto (casinha sua, estilo AirMech)")]
+    [Tooltip("Vida por segundo que a casinha dominada devolve a nave " +
+             "pousada/pairando sobre ela. Menor que a da base central.")]
+    public float curaPostoPorSegundo = 18f;
+    [Tooltip("Vida por segundo para cada tropa carregada na nave " +
+             "enquanto ela se cura sobre um posto/base sua.")]
+    public float curaTropaCarregadaPorSegundo = 12f;
+    [Tooltip("Segundos sem sofrer dano para a cura comecar: impede " +
+             "ficar invencivel trocando tiro em cima do posto.")]
+    public float segundosSemDanoParaCurarLider = 3f;
+
     [Header("Defesa Anti-Rush (Torre / Raio)")]
     public float alcanceTorre = 15f;
     public float cadenciaTorre = 1.1f;
@@ -73,8 +84,21 @@ public class BaseController : MonoBehaviour
     public List<DadosTropaCatalogo> filaEsperaConstrucao = new List<DadosTropaCatalogo>();
     public List<DadosTropaCatalogo> tropasProntasNaBase = new List<DadosTropaCatalogo>();
 
-    private float cronometroSpawn = 0f;
+    // Legado do spawn automatico antigo (toda base, sem teto):
+    // mantido so para a cena nao perder o valor serializado. Quem
+    // manda agora e intervaloCreep/maxCreepsVivosPorLado abaixo.
     public float intervaloSpawn = 8f;
+
+    // Ultima tropa encomendada nesta base (para o [R3]/[V] repetir).
+    // Guardada aqui porque a encomenda tambem vem do clique no card.
+    public DadosTropaCatalogo ultimaTropaEncomendada;
+
+    [Header("Creeps Automaticos (so base central, Livre/Labirinto)")]
+    [Tooltip("Segundos entre um soldadinho automatico e outro.")]
+    public float intervaloCreep = 12f;
+    [Tooltip("Teto de creeps vivos por lado (desempenho no Xbox).")]
+    public int maxCreepsVivosPorLado = 6;
+    private float cronometroCreep = 0f;
 
     void Start()
     {
@@ -141,8 +165,10 @@ public class BaseController : MonoBehaviour
             }
         }
 
-        // 2. Estação de Cura do Líder com luz verde
-        if (ehBaseCentral && dono != Dono.Neutro)
+        // 2. Estacao de cura: base central (forte) e casinha dominada
+        // (mais fraca), com feixe verde. So comeca apos alguns
+        // segundos sem dano, para nao virar invencibilidade.
+        if (dono != Dono.Neutro)
         {
             CurarLiderEmCimaDaBase();
         }
@@ -184,18 +210,24 @@ public class BaseController : MonoBehaviour
             AtirarEmInimigoProximo();
         }
 
-        // 5. Bloqueio de spawn automático no Modo Sobrevivência
+        // 5. Creeps automaticos (estilo AirMech): so a base central
+        // de cada lado solta soldadinhos, sem custo, que marcham
+        // sozinhos para a casinha mais proxima. Antes TODA base
+        // dominada soltava uma tropa a cada 8 s sem teto nenhum
+        // (risco de desempenho no Xbox e enxame sem controle).
+        // No modo Onda nao entra: la o desafio sao as ondas e a
+        // defesa montada pelo jogador.
         if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia)
             return;
 
-        // 6. Spawn automático apenas nos modos Batalha Livre e Torre
-        if (dono != Dono.Neutro)
+        if (ehBaseCentral && dono != Dono.Neutro)
         {
-            cronometroSpawn += Time.deltaTime;
-            if (cronometroSpawn >= intervaloSpawn)
+            cronometroCreep += Time.deltaTime;
+            if (cronometroCreep >= intervaloCreep)
             {
-                cronometroSpawn = 0f;
-                SpawnarUnidadePorTipo(0);
+                cronometroCreep = 0f;
+                if (ContarCreepsVivosDoLado() < maxCreepsVivosPorLado)
+                    SpawnarCreepAutomatico();
             }
         }
     }
@@ -228,6 +260,36 @@ public class BaseController : MonoBehaviour
         else
             filaEsperaConstrucao.Add(dadosTropa);
 
+        ultimaTropaEncomendada = dadosTropa;
+        return true;
+    }
+
+    // Cancela a ultima encomenda (segurar [R3] / [Backspace]):
+    // primeiro a ultima da fila de espera; se a fila estiver vazia,
+    // a que esta construindo. Devolve a energia inteira nos dois
+    // casos. Tropas ja prontas na base nao sao cancelaveis.
+    public bool CancelarUltimaConstrucao()
+    {
+        DadosTropaCatalogo cancelada = null;
+
+        if (filaEsperaConstrucao.Count > 0)
+        {
+            int ultimo = filaEsperaConstrucao.Count - 1;
+            cancelada = filaEsperaConstrucao[ultimo];
+            filaEsperaConstrucao.RemoveAt(ultimo);
+        }
+        else if (construindoTropa && tropaEmConstrucao != null)
+        {
+            cancelada = tropaEmConstrucao;
+            construindoTropa = false;
+            tropaEmConstrucao = null;
+            tempoConstrucaoRestante = 0f;
+        }
+
+        if (cancelada == null) return false;
+
+        if (GameManager.Instance != null)
+            GameManager.Instance.recursosJogador += cancelada.custoEnergiaPartida;
         return true;
     }
 
@@ -251,41 +313,102 @@ public class BaseController : MonoBehaviour
     private void CurarLiderEmCimaDaBase()
     {
         cronometroFeixeLider += Time.deltaTime;
+        float taxa = ehBaseCentral ? curaLiderPorSegundo : curaPostoPorSegundo;
 
         if (dono == Dono.Jogador)
         {
             LiderController liderJog = RegistroOrbit.Lider;
-            if (liderJog != null && !liderJog.estaMorto && liderJog.vidaAtual < liderJog.vidaMaxima)
+            if (liderJog == null || liderJog.estaMorto) return;
+            if (liderJog.SegundosSemDano < segundosSemDanoParaCurarLider) return;
+
+            float dist = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
+            if (dist > raioCuraLider) return;
+
+            bool curouAlgo = false;
+            if (liderJog.vidaAtual < liderJog.vidaMaxima)
             {
-                float dist = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
-                if (dist <= raioCuraLider)
+                liderJog.vidaAtual = Mathf.Min(liderJog.vidaMaxima, liderJog.vidaAtual + taxa * Time.deltaTime);
+                curouAlgo = true;
+            }
+
+            // Tropas embarcadas tambem se recuperam sobre o posto.
+            foreach (TropaController t in liderJog.tropasCarregadas)
+            {
+                if (t != null && t.vidaAtual < t.vidaMaxima)
                 {
-                    liderJog.vidaAtual = Mathf.Min(liderJog.vidaMaxima, liderJog.vidaAtual + curaLiderPorSegundo * Time.deltaTime);
-                    if (cronometroFeixeLider >= 0.18f)
-                    {
-                        cronometroFeixeLider = 0f;
-                        FeixeCuraBase.Criar(transform.position + Vector3.up * 1.2f, liderJog.transform);
-                    }
+                    t.vidaAtual = Mathf.Min(t.vidaMaxima,
+                        t.vidaAtual + curaTropaCarregadaPorSegundo * Time.deltaTime);
+                    curouAlgo = true;
                 }
+            }
+
+            if (curouAlgo && cronometroFeixeLider >= 0.18f)
+            {
+                cronometroFeixeLider = 0f;
+                FeixeCuraBase.Criar(transform.position + Vector3.up * 1.2f, liderJog.transform);
             }
         }
         else if (dono == Dono.Inimigo)
         {
+            // A IA usa a mesma regra (ela ja recua para a central ao
+            // ficar fraca; agora um posto dela no caminho tambem cura,
+            // na taxa menor). Sem tropas carregadas: a IA nao embarca.
             InimigoIA liderIni = RegistroOrbit.Inimigo;
-            if (liderIni != null && !liderIni.estaMorto && liderIni.gameObject.activeInHierarchy && liderIni.vidaAtual < liderIni.vidaMaxima)
+            if (liderIni == null || liderIni.estaMorto || !liderIni.gameObject.activeInHierarchy) return;
+            if (liderIni.SegundosSemDano < segundosSemDanoParaCurarLider) return;
+            if (liderIni.vidaAtual >= liderIni.vidaMaxima) return;
+
+            float dist = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
+            if (dist > raioCuraLider) return;
+
+            liderIni.vidaAtual = Mathf.Min(liderIni.vidaMaxima, liderIni.vidaAtual + taxa * Time.deltaTime);
+            if (cronometroFeixeLider >= 0.18f)
             {
-                float dist = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
-                if (dist <= raioCuraLider)
-                {
-                    liderIni.vidaAtual = Mathf.Min(liderIni.vidaMaxima, liderIni.vidaAtual + curaLiderPorSegundo * Time.deltaTime);
-                    if (cronometroFeixeLider >= 0.18f)
-                    {
-                        cronometroFeixeLider = 0f;
-                        FeixeCuraBase.Criar(transform.position + Vector3.up * 1.2f, liderIni.transform);
-                    }
-                }
+                cronometroFeixeLider = 0f;
+                FeixeCuraBase.Criar(transform.position + Vector3.up * 1.2f, liderIni.transform);
             }
         }
+    }
+
+    private int ContarCreepsVivosDoLado()
+    {
+        int total = 0;
+        foreach (TropaController t in RegistroOrbit.Tropas)
+        {
+            if (t != null && t.ehCreepAutomatico && t.dono == dono)
+                total++;
+        }
+        return total;
+    }
+
+    // Soldadinho automatico da base central: tropa leve do catalogo
+    // (tipo 0) um pouco mais fraca que a comprada, cor da faccao
+    // clareada para distinguir, ordem Avancar fixa (marcha para a
+    // casinha neutra/inimiga mais proxima pelo comportamento que a
+    // tropa ja tem). Nao custa energia, nao entra na fila e nao
+    // obedece as ordens nem o embarque do jogador.
+    private void SpawnarCreepAutomatico()
+    {
+        DadosTropaCatalogo dados = null;
+        if (PerfilManager.Instance != null && PerfilManager.Instance.catalogoTropas.Count > 0)
+            dados = PerfilManager.Instance.catalogoTropas[0];
+
+        Vector3 offset = new Vector3(Random.Range(-1.8f, 1.8f), 0.5f, Random.Range(-1.8f, 1.8f));
+        GameObject obj = CriarObjetoTropa(dados, transform.position + offset);
+        if (obj == null) return;
+
+        TropaController tc = obj.GetComponent<TropaController>();
+        if (tc == null) return;
+
+        tc.ehCreepAutomatico = true;
+        tc.ordemAtual = TropaController.OrdemTropa.Avancar;
+        tc.vidaMaxima *= 0.8f;
+        tc.vidaAtual = tc.vidaMaxima;
+        tc.dano *= 0.8f;
+        tc.corFaccao = Color.Lerp(tc.corFaccao, Color.white, 0.35f);
+        obj.name = "CreepAutomatico_" + dono;
+        OndaVisual.CriarOnda(transform.position + Vector3.up * 0.5f,
+            tc.corFaccao, 3.5f, 0.3f);
     }
 
     public void CriarDefensoresNeutros(int quantidade = 4)
