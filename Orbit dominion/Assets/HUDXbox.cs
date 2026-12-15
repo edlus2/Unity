@@ -261,6 +261,81 @@ public class HUDXbox : MonoBehaviour
         return ObterImagemResources("Modelos3D/Lobby/" + nome);
     }
 
+    // Kit de ícones novo (opcional): PNGs em
+    // Resources/Modelos3D/Icones/ (Icone_Moeda, Icone_Energia,
+    // Icone_Vida, Icone_Escudo, Icone_Ataque, Icone_Tempo,
+    // Icone_Conquista, Icone_Opcoes, Icone_Bolsa, Icone_Loja,
+    // Icone_Jogar, Icone_Nave), carregados sem extensão e com o
+    // mesmo cache preguiçoso (a ausência também fica em cache).
+    // Null quando o arquivo não foi extraído: quem chamou mantém o
+    // desenho/símbolo atual (fallback), sem erro. Como o cache
+    // guarda a ausência, depois de extrair o kit é preciso
+    // reiniciar o jogo para os ícones aparecerem.
+    private Texture2D ObterIconeKit(string nome)
+    {
+        return ObterImagemResources("Modelos3D/Icones/" + nome);
+    }
+
+    // Ícones das patentes (sistema de 25: Recruta/Elite/Tenente/
+    // Capitão/General, Nv. 1 a 5): PNGs em
+    // Resources/Modelos3D/Patentes/Patente_<Categoria>_<nivel>
+    // (categoria sem acento, ex.: Patente_Elite_3, Patente_Capitao_5),
+    // mesmo cache preguiçoso. Null sem o arquivo: quem chamou usa o
+    // ícone/símbolo atual (fallback). Depois de extrair os ícones é
+    // preciso reiniciar o jogo para aparecerem (ausência em cache).
+    private Texture2D ObterIconePatente(int indice)
+    {
+        return ObterImagemResources("Modelos3D/Patentes/" +
+            ProgressoOrbit.ArquivoIconePatenteIndice(indice));
+    }
+
+    private Texture2D ObterIconePatenteAtual()
+    {
+        return ObterIconePatente(ProgressoOrbit.IndicePatente);
+    }
+
+    // Desenha o ícone do kit cabendo na área (proporção mantida).
+    // Devolve false se o arquivo não existir, para o chamador usar
+    // o fallback de sempre.
+    private bool DesenharIconeKit(Rect area, string nome)
+    {
+        Texture2D icone = ObterIconeKit(nome);
+        if (icone == null) return false;
+        Color corAnt = GUI.color;
+        GUI.color = Color.white;
+        GUI.DrawTexture(area, icone, ScaleMode.ScaleToFit, true);
+        GUI.color = corAnt;
+        return true;
+    }
+
+    // Linha "ícone + texto" centrada na área (tempo de criação dos
+    // cards). Sem o ícone do kit, desenha só o texto de sempre.
+    private void DesenharTextoComIconeKit(Rect area, string nomeIcone,
+        string texto, string textoComIcone, GUIStyle estilo)
+    {
+        Texture2D icone = ObterIconeKit(nomeIcone);
+        if (icone == null)
+        {
+            GUI.Label(area, texto, estilo);
+            return;
+        }
+        float tamIcone = Mathf.Min(area.height, 16f);
+        conteudoMedirTexto.text = textoComIcone;
+        float largTexto = estilo.CalcSize(conteudoMedirTexto).x;
+        float inicioX = area.center.x - (tamIcone + 4f + largTexto) * 0.5f;
+        Color corAnt = GUI.color;
+        GUI.color = Color.white;
+        GUI.DrawTexture(new Rect(inicioX,
+            area.center.y - tamIcone * 0.5f, tamIcone, tamIcone),
+            icone, ScaleMode.ScaleToFit, true);
+        GUI.color = corAnt;
+        TextAnchor alinhamentoAnt = estilo.alignment;
+        estilo.alignment = TextAnchor.MiddleLeft;
+        GUI.Label(new Rect(inicioX + tamIcone + 4f, area.y,
+            largTexto + 2f, area.height), textoComIcone, estilo);
+        estilo.alignment = alinhamentoAnt;
+    }
+
     // Fonte opcional do lobby (FonteLobby.ttf/.otf na pasta do kit),
     // carregada uma única vez. Só é aceita se tiver os acentos que o
     // lobby usa; sem ela (ou sem acento), vale a fonte padrão.
@@ -2572,7 +2647,16 @@ public class HUDXbox : MonoBehaviour
         float textoW = 44f;
         float inicioX = area.center.x - (iconeW + 4f + textoW) * 0.5f;
 
-        if (texRaioEnergia != null)
+        // Ícone de energia do kit novo; sem ele, o raio por código.
+        Texture2D iconeEnergia = ObterIconeKit("Icone_Energia");
+        if (iconeEnergia != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(inicioX,
+                area.center.y - iconeH * 0.5f, iconeW, iconeH),
+                iconeEnergia, ScaleMode.ScaleToFit, true);
+        }
+        else if (texRaioEnergia != null)
         {
             GUI.color = Color.white;
             GUI.DrawTexture(new Rect(inicioX,
@@ -2658,10 +2742,13 @@ public class HUDXbox : MonoBehaviour
         stTempo.fontSize = Mathf.Max(9, Mathf.RoundToInt(11f * k));
         stTempo.fontStyle = FontStyle.Normal;
         stTempo.normal.textColor = new Color(0.70f, 0.90f, 1f);
-        GUI.Label(new Rect(area.x + 4f, area.y + 115f * k,
-            area.width - 8f, 17f * k),
-            "Tempo: " + tSlot.tempoConstrucao.ToString("0.0",
-                CultureInfo.InvariantCulture) + "s", stTempo);
+        string tempoCardEmPe = tSlot.tempoConstrucao.ToString("0.0",
+            CultureInfo.InvariantCulture) + "s";
+        DesenharTextoComIconeKit(
+            new Rect(area.x + 4f, area.y + 115f * k,
+                area.width - 8f, 17f * k),
+            "Icone_Tempo", "Tempo: " + tempoCardEmPe,
+            "Tempo: " + tempoCardEmPe, stTempo);
 
         DesenharBordaRetangulo(area, dourado ? Color.yellow
             : (focado ? new Color(0.25f, 0.92f, 1f, 0.95f)
@@ -2856,6 +2943,17 @@ public class HUDXbox : MonoBehaviour
         Texture2D texturaResources =
             ObterImagemResources("Modelos3D/Botoes/" + nomeArquivo);
 
+        // Ícone do kit novo para este botão (substitui o ícone da
+        // arte antiga à esquerda, quando o arquivo existir).
+        string nomeIconeBotao =
+            nomeArquivo == "Botao_Play" ? "Icone_Jogar" :
+            nomeArquivo == "Botao_Bag" ? "Icone_Bolsa" :
+            nomeArquivo == "Botao_Shop" ? "Icone_Loja" :
+            nomeArquivo == "Botao_Conquistas" ? "Icone_Conquista" :
+            nomeArquivo == "Botao_Opcoes" ? "Icone_Opcoes" : null;
+        Texture2D iconeBotao = nomeIconeBotao != null
+            ? ObterIconeKit(nomeIconeBotao) : null;
+
         Color corAnterior = GUI.color;
         Color tintaAcesa = (selecionado || hover)
             ? new Color(1.20f, 1.20f, 1.20f, 1f) : Color.white;
@@ -2874,6 +2972,27 @@ public class HUDXbox : MonoBehaviour
             GUI.color = tintaAcesa;
             GUI.DrawTexture(area, texturaResources, ScaleMode.StretchToFill);
             GUI.color = Color.white;
+            if (iconeBotao != null)
+            {
+                // Cobre o ícone antigo (faixa esquerda da arte, até
+                // ~21% da largura) com o vidro do botão e desenha o
+                // ícone novo centrado nela.
+                Rect faixaIcone = new Rect(area.x + 3f, area.y + 3f,
+                    area.width * 0.21f - 3f, area.height - 6f);
+                GUI.color = (selecionado || hover)
+                    ? new Color(0.05f, 0.22f, 0.32f, 0.92f)
+                    : new Color(0.03f, 0.10f, 0.18f, 0.88f);
+                GUI.DrawTexture(faixaIcone, texBranca);
+                float tamIconeBotao = Mathf.Min(faixaIcone.width,
+                    faixaIcone.height) * 0.82f;
+                GUI.color = tintaAcesa;
+                GUI.DrawTexture(new Rect(
+                    faixaIcone.center.x - tamIconeBotao * 0.5f,
+                    faixaIcone.center.y - tamIconeBotao * 0.5f,
+                    tamIconeBotao, tamIconeBotao),
+                    iconeBotao, ScaleMode.ScaleToFit, true);
+                GUI.color = Color.white;
+            }
             DesenharBordaRetangulo(area,
                 new Color(0.25f, 0.85f, 1f,
                     (selecionado || hover) ? 0.95f : 0.35f), 1.5f);
@@ -2897,8 +3016,21 @@ public class HUDXbox : MonoBehaviour
             DesenharBordaRetangulo(area,
                 new Color(0.20f, 0.85f, 1f,
                     (selecionado || hover) ? 0.95f : 0.45f), 2f);
+            if (iconeBotao != null)
+            {
+                float tamIconeBotao = Mathf.Min(area.width * 0.21f,
+                    area.height) * 0.82f;
+                GUI.color = tintaAcesa;
+                GUI.DrawTexture(new Rect(
+                    area.x + area.width * 0.105f - tamIconeBotao * 0.5f,
+                    area.center.y - tamIconeBotao * 0.5f,
+                    tamIconeBotao, tamIconeBotao),
+                    iconeBotao, ScaleMode.ScaleToFit, true);
+                GUI.color = Color.white;
+            }
             DesenharBordaFoco(area, selecionado || hover);
-            DesenharTextoBotaoMenu(area, texto, selecionado || hover, false);
+            DesenharTextoBotaoMenu(area, texto, selecionado || hover,
+                iconeBotao != null);
         }
 
         // Hover do mouse sem ser o foco do controle: borda acesa fina
@@ -3512,6 +3644,32 @@ public class HUDXbox : MonoBehaviour
         return clicou;
     }
 
+    // Rótulo de atributo do tooltip: ícone do kit + nome, ou o
+    // símbolo de texto de sempre quando o ícone não existir.
+    private void DesenharRotuloAtributo(Rect rTip, float yLinha,
+        float hLinha, string nomeIcone, string rotuloSimbolo,
+        GUIStyle estilo)
+    {
+        Texture2D icone = ObterIconeKit(nomeIcone);
+        if (icone == null)
+        {
+            GUI.Label(new Rect(rTip.x + 12f, yLinha, 130f, hLinha),
+                rotuloSimbolo, estilo);
+            return;
+        }
+        float tamIcone = Mathf.Min(hLinha - 2f, 16f);
+        Color corAnt = GUI.color;
+        GUI.color = Color.white;
+        GUI.DrawTexture(new Rect(rTip.x + 12f,
+            yLinha + (hLinha - tamIcone) * 0.5f, tamIcone, tamIcone),
+            icone, ScaleMode.ScaleToFit, true);
+        GUI.color = corAnt;
+        string nomeAtributo = rotuloSimbolo.Substring(
+            rotuloSimbolo.IndexOf(' ') + 1);
+        GUI.Label(new Rect(rTip.x + 12f + tamIcone + 5f, yLinha,
+            130f - tamIcone - 5f, hLinha), nomeAtributo, estilo);
+    }
+
     private void DesenharTooltipAtributosTropa(Rect rectSlot, DadosTropaCatalogo tropa, float larguraTela)
     {
         if (tropa == null) return;
@@ -3559,22 +3717,22 @@ public class HUDXbox : MonoBehaviour
         float yLinha = rTip.y + 32f;
         float hLinha = 20f;
 
-        GUI.Label(new Rect(rTip.x + 12f, yLinha, 130f, hLinha), "⚡ Energia:", stLinhaEsq);
+        DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Energia", "⚡ Energia:", stLinhaEsq);
         stLinhaDir.normal.textColor = new Color(1f, 0.85f, 0.25f);
         GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), energia + " (" + tropa.tempoConstrucao.ToString("F0") + "s)", stLinhaDir);
 
         yLinha += hLinha;
-        GUI.Label(new Rect(rTip.x + 12f, yLinha, 130f, hLinha), "♥ Vida:", stLinhaEsq);
+        DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Vida", "♥ Vida:", stLinhaEsq);
         stLinhaDir.normal.textColor = new Color(0.30f, 0.95f, 0.50f);
         GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), vida.ToString(), stLinhaDir);
 
         yLinha += hLinha;
-        GUI.Label(new Rect(rTip.x + 12f, yLinha, 130f, hLinha), "⚔ Ataque:", stLinhaEsq);
+        DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Ataque", "⚔ Ataque:", stLinhaEsq);
         stLinhaDir.normal.textColor = new Color(1f, 0.42f, 0.35f);
         GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), ataque.ToString(), stLinhaDir);
 
         yLinha += hLinha;
-        GUI.Label(new Rect(rTip.x + 12f, yLinha, 130f, hLinha), "🛡 Defesa:", stLinhaEsq);
+        DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Escudo", "🛡 Defesa:", stLinhaEsq);
         stLinhaDir.normal.textColor = new Color(0.40f, 0.80f, 1f);
         GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), defesa.ToString(), stLinhaDir);
 
@@ -3803,22 +3961,26 @@ public class HUDXbox : MonoBehaviour
     // "...", para nunca invadir o logo nem sair da barra.
     private void DesenharStatusLobby(Rect area, PerfilManager perfil)
     {
-        string[] rotulos = { "MOEDAS:", "PATENTE:", "NÍVEL", "CONQUISTAS:" };
+        string[] rotulos = { "MOEDAS:", "PATENTE:", "XP:", "CONQUISTAS:" };
         string[] valores =
         {
             perfil.moedas.ToString("N0",
                 CultureInfo.GetCultureInfo("pt-BR")),
             ProgressoOrbit.NomePatente,
-            (ProgressoOrbit.NivelPatente + 1).ToString(),
+            ProgressoOrbit.xp.ToString("N0",
+                CultureInfo.GetCultureInfo("pt-BR")),
             ProgressoOrbit.TotalConquistasDesbloqueadas + "/" +
                 ProgressoOrbit.Conquistas.Count
         };
         Texture2D[] icones =
         {
-            ObterImagemLobby("Icone_Moeda"),
-            ObterImagemLobby("Icone_Patente"),
+            ObterIconeKit("Icone_Moeda") ??
+                ObterImagemLobby("Icone_Moeda"),
+            ObterIconePatenteAtual() ??
+                ObterImagemLobby("Icone_Patente"),
             ObterImagemLobby("Icone_Nivel"),
-            ObterImagemLobby("Icone_Conquista")
+            ObterIconeKit("Icone_Conquista") ??
+                ObterImagemLobby("Icone_Conquista")
         };
         Color[] coresValor =
         {
@@ -5154,69 +5316,180 @@ public class HUDXbox : MonoBehaviour
         ProgressoOrbit.GarantirCarregado();
         Rect painel = PainelTelaNova(w, h, "PROGRESSO E RECORDES", new Color(0.18f, 0.85f, 1f));
 
+        int indicePatente = ProgressoOrbit.IndicePatente;
+        Texture2D iconePatente = ObterIconePatenteAtual();
+
+        // Cabeçalho: ícone pequeno + patente atual (ex.: Elite Nv. 3)
+        // + XP acumulado. Sem o ícone, símbolo ★ de sempre.
+        float cabX = painel.x + 30f;
+        if (iconePatente != null)
+        {
+            Color corAntCab = GUI.color;
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(cabX, painel.y + 8f, 36f, 36f),
+                iconePatente, ScaleMode.ScaleToFit, true);
+            GUI.color = corAntCab;
+            cabX += 44f;
+        }
         GUIStyle estiloGrande = new GUIStyle(estiloHeaderTexto);
         estiloGrande.fontSize = Mathf.RoundToInt(24f * OpcoesOrbit.FatorTexto);
         estiloGrande.normal.textColor = Color.white;
-        GUI.Label(new Rect(painel.x + 30f, painel.y + 16f, painel.width - 60f, 36f),
-            "PATENTE: " + ProgressoOrbit.NomePatente + "   •   XP: " + ProgressoOrbit.xp, estiloGrande);
+        estiloGrande.alignment = TextAnchor.MiddleLeft;
+        GUI.Label(new Rect(cabX, painel.y + 12f,
+                painel.xMax - 30f - cabX, 36f),
+            (iconePatente != null ? "" : "★ ") +
+            "PATENTE: " + ProgressoOrbit.NomePatente +
+            "   •   XP: " + ProgressoOrbit.xp, estiloGrande);
 
-        DesenharBarraProgresso(new Rect(painel.x + 60f, painel.y + 58f, painel.width - 120f, 16f),
+        // Barra até a próxima patente + quanto falta (ou máxima).
+        DesenharBarraProgresso(new Rect(painel.x + 60f, painel.y + 50f, painel.width - 120f, 14f),
             ProgressoOrbit.ProgressoPatente, new Color(0.25f, 0.90f, 1f));
 
         GUIStyle estiloLinha = new GUIStyle(estiloHeaderTexto);
-        estiloLinha.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
+        estiloLinha.fontSize = Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
         estiloLinha.fontStyle = FontStyle.Normal;
         estiloLinha.alignment = TextAnchor.MiddleLeft;
         estiloLinha.normal.textColor = new Color(0.92f, 0.96f, 1f);
 
+        GUIStyle estiloCentro = new GUIStyle(estiloLinha);
+        estiloCentro.alignment = TextAnchor.MiddleCenter;
+        estiloCentro.normal.textColor = new Color(0.65f, 0.95f, 1f);
+        GUI.Label(new Rect(painel.x + 60f, painel.y + 66f,
+                painel.width - 120f, 22f),
+            ProgressoOrbit.PatenteMaxima
+                ? "Patente máxima alcançada: General Nv. 5!"
+                : "Faltam " + ProgressoOrbit.XpParaProximaPatente +
+                    " XP para " + ProgressoOrbit.NomeProximaPatente,
+            estiloCentro);
+
+        // Grade das 25 patentes (5 categorias x Nv. 1..5): alcançadas
+        // acesas, atual com borda ciano forte, futuras apagadas.
+        // Ícone de Modelos3D/Patentes/ quando existir; sem ele, ★/☆.
+        float gradeY = painel.y + 92f;
+        GUIStyle estiloSub = new GUIStyle(estiloHeaderTexto);
+        estiloSub.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
+        estiloSub.alignment = TextAnchor.MiddleLeft;
+        estiloSub.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        GUI.Label(new Rect(painel.x + 30f, gradeY, painel.width - 60f, 24f),
+            "PATENTES (" + (indicePatente + 1) + "/" +
+            ProgressoOrbit.TotalPatentes + ")", estiloSub);
+        gradeY += 27f;
+
+        float gradeX = painel.x + 30f;
+        float largCelula = (painel.width - 60f - 4f * 6f) / 5f;
+        float altCelula = 38f;
+        GUIStyle estiloCelula = new GUIStyle(estiloLinha);
+        estiloCelula.fontSize = Mathf.RoundToInt(13f * OpcoesOrbit.FatorTexto);
+        GUIStyle estiloCelulaXp = new GUIStyle(estiloLinha);
+        estiloCelulaXp.fontSize = Mathf.RoundToInt(11f * OpcoesOrbit.FatorTexto);
+        estiloCelulaXp.fontStyle = FontStyle.Normal;
+
+        for (int i = 0; i < ProgressoOrbit.TotalPatentes; i++)
+        {
+            int coluna = i % 5;
+            int linhaGrade = i / 5;
+            Rect celula = new Rect(
+                gradeX + coluna * (largCelula + 6f),
+                gradeY + linhaGrade * (altCelula + 4f),
+                largCelula, altCelula);
+            bool alcancada = i <= indicePatente;
+            bool atual = i == indicePatente;
+
+            Color corAntCel = GUI.color;
+            GUI.color = atual
+                ? new Color(0.08f, 0.30f, 0.42f, 0.97f)
+                : alcancada
+                    ? new Color(0.06f, 0.20f, 0.28f, 0.92f)
+                    : new Color(0.04f, 0.07f, 0.12f, 0.70f);
+            GUI.DrawTexture(celula, texBranca);
+            GUI.color = corAntCel;
+            DesenharBordaRetangulo(celula,
+                atual ? new Color(0.30f, 0.95f, 1f, 0.98f)
+                : alcancada ? new Color(0.35f, 0.90f, 0.65f, 0.75f)
+                : new Color(0.45f, 0.60f, 0.75f, 0.30f),
+                atual ? 2f : 1f);
+
+            Texture2D iconeCelula = ObterIconePatente(i);
+            float textoCelX = celula.x + 8f;
+            if (iconeCelula != null)
+            {
+                Color corAntIcone = GUI.color;
+                GUI.color = alcancada
+                    ? Color.white
+                    : new Color(0.45f, 0.50f, 0.58f, 0.55f);
+                GUI.DrawTexture(new Rect(celula.x + 5f, celula.y + 3f,
+                    32f, 32f), iconeCelula, ScaleMode.ScaleToFit, true);
+                GUI.color = corAntIcone;
+                textoCelX = celula.x + 43f;
+            }
+            estiloCelula.normal.textColor = alcancada
+                ? Color.white
+                : new Color(0.62f, 0.70f, 0.80f, 0.85f);
+            GUI.Label(new Rect(textoCelX, celula.y + 2f,
+                    celula.xMax - textoCelX - 4f, 20f),
+                (iconeCelula != null ? "" : (alcancada ? "★ " : "☆ ")) +
+                ProgressoOrbit.NomePatenteIndice(i), estiloCelula);
+            estiloCelulaXp.normal.textColor = alcancada
+                ? new Color(0.65f, 0.95f, 0.80f)
+                : new Color(0.55f, 0.65f, 0.78f, 0.85f);
+            GUI.Label(new Rect(textoCelX, celula.y + 20f,
+                    celula.xMax - textoCelX - 4f, 17f),
+                ProgressoOrbit.XpNecessarioPatenteIndice(i) + " XP" +
+                (atual ? "  • atual" : ""), estiloCelulaXp);
+        }
+        float linhaY = gradeY + 5f * (altCelula + 4f) + 6f;
+
+        // Recordes em duas colunas compactas (mesmos dados de antes).
         int recordeOndas = Mathf.Max(perfil.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda);
         string[] linhas =
         {
-            "Partidas jogadas: " + ProgressoOrbit.partidas +
-                "    Vitórias: " + ProgressoOrbit.vitorias +
-                "    Derrotas: " + ProgressoOrbit.derrotas,
-            "Sequência atual: " + ProgressoOrbit.sequenciaVitorias +
-                "    Maior sequência: " + ProgressoOrbit.maiorSequencia,
-            "Modo Livre — vitórias: " + ProgressoOrbit.vitoriasLivre,
-            "Modo Labirinto — fases vencidas: " + ProgressoOrbit.fasesLabirintoVencidas +
-                "    Fases liberadas: " + perfil.TotalFasesLabirintoLiberadas() + "/30",
-            "Modo Onda — recorde: " + recordeOndas + " ondas",
+            "Partidas: " + ProgressoOrbit.partidas +
+                "   Vitórias: " + ProgressoOrbit.vitorias +
+                "   Derrotas: " + ProgressoOrbit.derrotas,
+            "Sequência: " + ProgressoOrbit.sequenciaVitorias +
+                "   Maior: " + ProgressoOrbit.maiorSequencia,
+            "Livre — vitórias: " + ProgressoOrbit.vitoriasLivre,
+            "Labirinto — fases vencidas: " + ProgressoOrbit.fasesLabirintoVencidas +
+                "   Liberadas: " + perfil.TotalFasesLabirintoLiberadas() + "/30",
+            "Onda — recorde: " + recordeOndas + " ondas",
             "Postos avançados dominados: " + ProgressoOrbit.basesDominadas,
-            "Moedas ganhas no total: " + ProgressoOrbit.moedasGanhasTotal +
-                "    Moedas atuais: " + perfil.moedas,
+            "Moedas ganhas: " + ProgressoOrbit.moedasGanhasTotal +
+                "   Atuais: " + perfil.moedas,
             "Personagens: " + perfil.QuantidadeLideresComprados() + "/" + perfil.catalogoLideres.Count +
-                "    Soldados: " + perfil.QuantidadeTropasCompradas() + "/" + perfil.catalogoTropas.Count +
-                "    Skins: " + perfil.QuantidadeSkinsCompradas() + "/" + perfil.catalogoSkins.Count,
-            "Conquistas: " + ProgressoOrbit.TotalConquistasDesbloqueadas + "/" + ProgressoOrbit.Conquistas.Count +
-                (ProgressoOrbit.XpParaProximaPatente > 0
-                    ? "    Faltam " + ProgressoOrbit.XpParaProximaPatente + " XP para a próxima patente"
-                    : "    Patente máxima alcançada!")
+                "   Soldados: " + perfil.QuantidadeTropasCompradas() + "/" + perfil.catalogoTropas.Count +
+                "   Skins: " + perfil.QuantidadeSkinsCompradas() + "/" + perfil.catalogoSkins.Count,
+            "Conquistas: " + ProgressoOrbit.TotalConquistasDesbloqueadas + "/" + ProgressoOrbit.Conquistas.Count
         };
 
-        float linhaY = painel.y + 92f;
-        foreach (string linha in linhas)
+        float largColuna = (painel.width - 120f) / 2f;
+        for (int i = 0; i < linhas.Length; i++)
         {
-            GUI.Label(new Rect(painel.x + 60f, linhaY, painel.width - 120f, 30f), "•  " + linha, estiloLinha);
-            linhaY += 33f;
+            int coluna = i % 2;
+            int linha = i / 2;
+            GUI.Label(new Rect(painel.x + 60f + coluna * largColuna,
+                    linhaY + linha * 24f, largColuna - 12f, 24f),
+                "•  " + linhas[i], estiloLinha);
         }
+        linhaY += 5f * 24f + 2f;
 
-        // Próximas conquistas (as mais perto de completar)
-        GUIStyle estiloSub = new GUIStyle(estiloHeaderTexto);
-        estiloSub.fontSize = Mathf.RoundToInt(17f * OpcoesOrbit.FatorTexto);
-        estiloSub.normal.textColor = new Color(0.55f, 0.95f, 1f);
-        GUI.Label(new Rect(painel.x + 30f, linhaY + 6f, painel.width - 60f, 30f),
-            "PRÓXIMAS CONQUISTAS", estiloSub);
-        linhaY += 42f;
-
-        foreach (ProgressoOrbit.Conquista c in ProgressoOrbit.ConquistasQuaseProntas(3))
+        // Próximas conquistas (as mais perto de completar), se couber
+        // acima do botão Voltar; em janela baixa, a grade e os
+        // recordes têm prioridade e esta parte simplesmente some.
+        if (linhaY + 86f < painel.yMax)
         {
-            GUI.Label(new Rect(painel.x + 60f, linhaY, 430f, 26f),
-                c.nome + " — " + c.descricao, estiloLinha);
-            DesenharBarraProgresso(new Rect(painel.x + 510f, linhaY + 4f, 240f, 14f),
-                c.meta > 0 ? c.Progresso / (float)c.meta : 0f, new Color(0.25f, 0.90f, 0.45f));
-            GUI.Label(new Rect(painel.x + 760f, linhaY, 90f, 26f),
-                c.Progresso + "/" + c.meta, estiloLinha);
-            linhaY += 32f;
+            GUI.Label(new Rect(painel.x + 30f, linhaY, painel.width - 60f, 26f),
+                "PRÓXIMAS CONQUISTAS", estiloSub);
+            linhaY += 30f;
+            foreach (ProgressoOrbit.Conquista c in ProgressoOrbit.ConquistasQuaseProntas(2))
+            {
+                GUI.Label(new Rect(painel.x + 60f, linhaY, 430f, 24f),
+                    c.nome + " — " + c.descricao, estiloLinha);
+                DesenharBarraProgresso(new Rect(painel.x + 510f, linhaY + 4f, 240f, 14f),
+                    c.meta > 0 ? c.Progresso / (float)c.meta : 0f, new Color(0.25f, 0.90f, 0.45f));
+                GUI.Label(new Rect(painel.x + 760f, linhaY, 90f, 24f),
+                    c.Progresso + "/" + c.meta, estiloLinha);
+                linhaY += 28f;
+            }
         }
     }
 
@@ -5874,7 +6147,28 @@ public class HUDXbox : MonoBehaviour
 
                 stCabSlot.alignment = TextAnchor.MiddleRight;
                 stCabSlot.normal.textColor = new Color(0.75f, 0.96f, 1f);
-                GUI.Label(new Rect(rSlot.x + 6f, rSlot.y + 1f, rSlot.width - 12f, 15f), "⚡" + tSlot.custoEnergiaPartida, stCabSlot);
+                Rect areaCustoSlot = new Rect(rSlot.x + 6f, rSlot.y + 1f,
+                    rSlot.width - 12f, 15f);
+                Texture2D iconeEnergiaSlot = ObterIconeKit("Icone_Energia");
+                if (iconeEnergiaSlot != null)
+                {
+                    string custoSlot = tSlot.custoEnergiaPartida.ToString();
+                    float largCustoSlot = stCabSlot.CalcSize(
+                        new GUIContent(custoSlot)).x;
+                    GUI.Label(areaCustoSlot, custoSlot, stCabSlot);
+                    Color corAntSlot = GUI.color;
+                    GUI.color = Color.white;
+                    GUI.DrawTexture(new Rect(
+                        areaCustoSlot.xMax - largCustoSlot - 16f,
+                        areaCustoSlot.y + 1f, 13f, 13f),
+                        iconeEnergiaSlot, ScaleMode.ScaleToFit, true);
+                    GUI.color = corAntSlot;
+                }
+                else
+                {
+                    GUI.Label(areaCustoSlot,
+                        "⚡" + tSlot.custoEnergiaPartida, stCabSlot);
+                }
 
                 // Faixa inferior com nome curto
                 GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.84f);
@@ -6051,6 +6345,9 @@ public class HUDXbox : MonoBehaviour
         stMoedas.fontSize = 15;
         stMoedas.normal.textColor = new Color(1f, 0.88f, 0.30f);
         GUI.Label(boxMoedas, "SALDO DISPONÍVEL\n" + perfil.moedas + " MOEDAS", stMoedas);
+        // Ícone de moeda do kit à esquerda do saldo (se existir).
+        DesenharIconeKit(new Rect(boxMoedas.x + 10f,
+            boxMoedas.center.y - 15f, 30f, 30f), "Icone_Moeda");
 
         GUI.enabled = !confirmandoCompra;
         Rect btnVoltarLoja = new Rect(colEsq.x + 14f, colEsq.yMax - 62f, colEsq.width - 28f, 46f);
@@ -6447,8 +6744,15 @@ public class HUDXbox : MonoBehaviour
         GUIStyle stEnergiaTopo = EstiloTextoBatalha(20,
             new Color(1f, 0.88f, 0.35f));
         stEnergiaTopo.alignment = TextAnchor.MiddleCenter;
-        GUI.Label(new Rect(placaEnergia.x, placaEnergia.y + 2f,
-                placaEnergia.width, 26f),
+        // Ícone de energia do kit à esquerda do número (se existir,
+        // o número centra no espaço restante; sem ele, como antes).
+        bool temIconeEnergiaTopo = DesenharIconeKit(
+            new Rect(placaEnergia.x + 9f, placaEnergia.y + 5f, 21f, 21f),
+            "Icone_Energia");
+        GUI.Label(new Rect(
+                placaEnergia.x + (temIconeEnergiaTopo ? 26f : 0f),
+                placaEnergia.y + 2f,
+                placaEnergia.width - (temIconeEnergiaTopo ? 26f : 0f), 26f),
             GameManager.Instance.recursosJogador.ToString(
                 CultureInfo.InvariantCulture), stEnergiaTopo);
         GUIStyle stRendaTopo = EstiloTextoBatalha(12,
@@ -6467,12 +6771,13 @@ public class HUDXbox : MonoBehaviour
 
         // Cartões dos cantos superiores.
         ProgressoOrbit.GarantirCarregado();
+        Texture2D iconePatenteBatalha = ObterIconePatenteAtual();
         DesenharCartaoComandante(new Rect(12f, 8f, 282f, 62f),
             ObterRetratoLider(liderEq.id), liderEq.nome,
-            ProgressoOrbit.NomePatente + " · Nível " +
-                (ProgressoOrbit.NivelPatente + 1),
+            (iconePatenteBatalha != null ? "" : "★ ") +
+                ProgressoOrbit.NomePatente,
             lider.vidaMaxima > 0f ? lider.vidaAtual / lider.vidaMaxima : 0f,
-            true);
+            true, iconePatenteBatalha);
         InimigoIA inimigoTopo = RegistroOrbit.Inimigo;
         DesenharCartaoComandante(new Rect(w - 294f, 8f, 282f, 62f),
             null,
@@ -6484,8 +6789,9 @@ public class HUDXbox : MonoBehaviour
                 ? inimigoTopo.vidaAtual / inimigoTopo.vidaMaxima : 0f,
             false);
 
-        // Tropas embarcadas: 5 vagas com retrato logo abaixo do cartão
-        // do jogador (quem está dentro da nave, sem texto longo no topo).
+        // Tropas embarcadas: só um contador discreto abaixo do cartão
+        // do jogador (a fileira de 5 quadrados com retrato foi removida
+        // a pedido do Edlu — não ficou boa e encavalava na fila).
         {
             int embarcadas = lider.tropasCarregadas != null
                 ? lider.tropasCarregadas.Count : 0;
@@ -6495,28 +6801,6 @@ public class HUDXbox : MonoBehaviour
                 "EMBARCADAS " + embarcadas + "/5"
                 + (embarcadas > 0
                     ? "  (-" + (embarcadas * 8) + "% vel.)" : ""), stEmb);
-            for (int i = 0; i < 5; i++)
-            {
-                Rect vaga = new Rect(12f + i * 38f, 88f, 34f, 34f);
-                Color corAntVaga = GUI.color;
-                GUI.color = i < embarcadas
-                    ? new Color(0.06f, 0.20f, 0.28f, 0.92f)
-                    : new Color(0.04f, 0.07f, 0.12f, 0.55f);
-                GUI.DrawTexture(vaga, texBranca);
-                GUI.color = corAntVaga;
-                if (i < embarcadas && lider.tropasCarregadas[i] != null)
-                {
-                    Texture2D retratoEmb = ObterRetratoTropa(
-                        lider.tropasCarregadas[i].tipoTropa);
-                    if (retratoEmb != null)
-                        GUI.DrawTexture(new Rect(vaga.x + 2f, vaga.y + 2f,
-                            vaga.width - 4f, vaga.height - 4f),
-                            retratoEmb, ScaleMode.ScaleToFit);
-                }
-                DesenharBordaRetangulo(vaga, i < embarcadas
-                    ? new Color(0.30f, 0.90f, 1f, 0.90f)
-                    : new Color(0.30f, 0.55f, 0.75f, 0.35f), 1.5f);
-            }
         }
 
         float statusY = 82f;
@@ -6644,8 +6928,13 @@ public class HUDXbox : MonoBehaviour
             GUIStyle stTempoBatalha = EstiloTextoBatalha(11,
                 new Color(0.70f, 0.90f, 1f), false);
             EncolherFonteParaCaber(stTempoBatalha, tempoCardBatalha, textoW, 8);
-            GUI.Label(new Rect(textoX, areaCard.y + 45f, textoW, 17f),
-                tempoCardBatalha, stTempoBatalha);
+            // Com o ícone de tempo, só os segundos (card estreito).
+            DesenharTextoComIconeKit(
+                new Rect(textoX, areaCard.y + 45f, textoW, 17f),
+                "Icone_Tempo", tempoCardBatalha,
+                tSlot.tempoConstrucao.ToString("0.0",
+                    CultureInfo.InvariantCulture) + "s",
+                stTempoBatalha);
 
             // Quantidade viva dessa tropa em campo (canto do retrato).
             int qtdViva = 0;
@@ -6817,7 +7106,8 @@ public class HUDXbox : MonoBehaviour
     // Cartão do comandante num canto superior: retrato (ou sigla),
     // nome, patente/nível e barra de vida da nave.
     private void DesenharCartaoComandante(Rect area, Texture2D retrato,
-        string nome, string detalhe, float fracaoVida, bool doJogador)
+        string nome, string detalhe, float fracaoVida, bool doJogador,
+        Texture2D iconeDetalhe = null)
     {
         DesenharPainelVidroEscuro(area, doJogador
             ? new Color(0.25f, 0.75f, 1f)
@@ -6829,7 +7119,7 @@ public class HUDXbox : MonoBehaviour
         {
             GUI.DrawTexture(areaRetrato, retrato, ScaleMode.ScaleToFit);
         }
-        else
+        else if (!DesenharIconeKit(areaRetrato, "Icone_Nave"))
         {
             GUIStyle stSigla = EstiloTextoBatalha(18,
                 new Color(1f, 0.65f, 0.60f));
@@ -6846,9 +7136,24 @@ public class HUDXbox : MonoBehaviour
         GUIStyle stDetalhe = EstiloTextoBatalha(11,
             new Color(0.75f, 0.90f, 1f), false);
         stDetalhe.alignment = stNome.alignment;
-        EncolherFonteParaCaber(stDetalhe, detalhe, textoW, 8);
-        GUI.Label(new Rect(textoX, area.y + 23f, textoW, 17f),
-            detalhe, stDetalhe);
+        // Ícone pequeno da patente antes do nome dela (jogador);
+        // sem o arquivo, o detalhe já traz o símbolo ★ (fallback).
+        float deslocaDetalhe = 0f;
+        if (iconeDetalhe != null)
+        {
+            float tamIconeDetalhe = 17f;
+            Color corAntIcone = GUI.color;
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(textoX, area.y + 23f,
+                tamIconeDetalhe, tamIconeDetalhe), iconeDetalhe,
+                ScaleMode.ScaleToFit, true);
+            GUI.color = corAntIcone;
+            deslocaDetalhe = tamIconeDetalhe + 4f;
+        }
+        EncolherFonteParaCaber(stDetalhe, detalhe,
+            textoW - deslocaDetalhe, 8);
+        GUI.Label(new Rect(textoX + deslocaDetalhe, area.y + 23f,
+            textoW - deslocaDetalhe, 17f), detalhe, stDetalhe);
         Rect barraVida = new Rect(textoX, area.y + 43f, textoW, 11f);
         Color corAnt = GUI.color;
         GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.90f);
@@ -6874,7 +7179,7 @@ public class HUDXbox : MonoBehaviour
     private void DesenharFilaConstrucao(BaseController baseJog)
     {
         float x = 12f;
-        float y = 94f;
+        float y = 114f;
         float tam = 56f;
         GUIStyle stFilaTitulo = EstiloTextoBatalha(10,
             new Color(0.75f, 0.92f, 1f, 0.90f));

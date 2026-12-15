@@ -705,7 +705,40 @@ pediu — o relevo não foi mexido.
 - Prompts híbridos: o jogo detecta o último dispositivo usado
   (controle x teclado/mouse) e troca os textos de botão nas
   dicas do HUD e dos menus principais.
-- Tropas embarcadas: 5 vagas com retrato abaixo do cartão do
-  jogador mostram quem está dentro da nave (e o custo de vel.).
+- Tropas embarcadas: só um contador discreto "EMBARCADAS n/5"
+  abaixo do cartão do jogador (a fileira de quadrados foi
+  removida a pedido do Edlu).
 - Feixe de luz ao embarcar (ciano, subindo) e desembarcar
   (verde, descendo), usando o pool de partículas.
+
+## Sistema de patentes (15/12/2026)
+
+25 patentes, como na imagem do Edlu: 5 categorias (Recruta, Elite,
+Tenente, Capitão, General), cada uma com níveis 1 a 5. Sobe pelo XP
+acumulado que já existia (`Orbit_Prog_XP`: +10 por posto dominado,
++100 por vitória, +30 por derrota) — save intacto, ninguém perde XP.
+XP acumulado que cada patente pede:
+
+| Categoria | Nv. 1 | Nv. 2 | Nv. 3 | Nv. 4 | Nv. 5 |
+|---|---|---|---|---|---|
+| Recruta | 0 | 50 | 120 | 220 | 350 |
+| Elite | 520 | 730 | 990 | 1300 | 1670 |
+| Tenente | 2100 | 2600 | 3180 | 3850 | 4620 |
+| Capitão | 5500 | 6500 | 7650 | 8950 | 10400 |
+| General | 12000 | 13800 | 15800 | 18000 | 20500 |
+
+Ícone pequeno + nome (ex.: "Elite Nv. 3") na cápsula do lobby (a
+cápsula ao lado virou XP acumulado), no cartão do jogador na
+batalha e na tela Progresso, que também mostra a barra até a
+próxima patente e a grade das 25 (alcançadas acesas, atual com
+borda ciano, futuras apagadas).
+
+Ícones (opcionais): PNGs em `Modelos3D/Patentes/` com nome
+`Patente_<Categoria>_<nivel>.png`, categoria sem acento:
+`Patente_Recruta_1` … `Patente_Recruta_5`, `Patente_Elite_1` …,
+`Patente_Tenente_1` …, `Patente_Capitao_1` …, `Patente_General_1`
+… `Patente_General_5`. Sem o arquivo, vale o ícone/símbolo atual
+(fallback), sem erro. Depois de extrair os ícones, reiniciar o
+jogo para aparecerem (a ausência fica em cache). Para mudar o
+ritmo de subida, mexer só na tabela `XpNecessarioPatentes` em
+`Assets/ProgressoOrbit.cs`.
