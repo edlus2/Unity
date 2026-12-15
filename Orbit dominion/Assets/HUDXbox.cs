@@ -6771,8 +6771,10 @@ public class HUDXbox : MonoBehaviour
             1f);
     }
 
-    // Fila de construção vertical à esquerda: 5 vagas (1 construindo
-    // com tempo restante + até 4 esperando), ícone da tropa em cada.
+    // Fila de construção vertical à esquerda: 5 vagas no total.
+    // Prontas primeiro (retrato na cor cheia, ficam até embarcar),
+    // depois a que está construindo (retrato cinza/apagado +
+    // segundos restantes + barrinha) e as esperando (cinza).
     private void DesenharFilaConstrucao(BaseController baseJog)
     {
         float x = 12f;
@@ -6785,43 +6787,75 @@ public class HUDXbox : MonoBehaviour
         {
             Rect vaga = new Rect(x, y + i * (tam + 6f), tam, tam);
             DadosTropaCatalogo dados = null;
+            bool pronta = false;
             bool construindo = false;
             if (baseJog != null)
             {
-                if (i == 0 && baseJog.construindoTropa)
+                int qtdProntas = baseJog.tropasProntasNaBase.Count;
+                if (i < qtdProntas)
+                {
+                    dados = baseJog.tropasProntasNaBase[i];
+                    pronta = dados != null;
+                }
+                else if (i == qtdProntas && baseJog.construindoTropa)
                 {
                     dados = baseJog.tropaEmConstrucao;
                     construindo = dados != null;
                 }
                 else
                 {
-                    int idxFila = i - (baseJog.construindoTropa ? 1 : 0);
-                    if (idxFila >= 0 && idxFila < baseJog.filaEsperaConstrucao.Count)
+                    int idxFila = i - qtdProntas -
+                        (baseJog.construindoTropa ? 1 : 0);
+                    if (idxFila >= 0 &&
+                        idxFila < baseJog.filaEsperaConstrucao.Count)
                         dados = baseJog.filaEsperaConstrucao[idxFila];
                 }
             }
             Color corAnt = GUI.color;
-            GUI.color = dados != null
-                ? new Color(0.05f, 0.12f, 0.20f, 0.94f)
-                : new Color(0.03f, 0.06f, 0.10f, 0.55f);
+            GUI.color = pronta
+                ? new Color(0.04f, 0.16f, 0.14f, 0.96f)
+                : dados != null
+                    ? new Color(0.05f, 0.12f, 0.20f, 0.94f)
+                    : new Color(0.03f, 0.06f, 0.10f, 0.55f);
             GUI.DrawTexture(vaga, texBranca);
             GUI.color = corAnt;
-            DesenharBordaRetangulo(vaga, construindo
-                ? new Color(0.30f, 0.95f, 1f, 0.95f)
-                : new Color(0.30f, 0.70f, 0.90f, dados != null ? 0.60f : 0.25f),
-                construindo ? 2f : 1.2f);
+            DesenharBordaRetangulo(vaga, pronta
+                ? new Color(0.35f, 1f, 0.65f, 0.95f)
+                : construindo
+                    ? new Color(0.30f, 0.95f, 1f, 0.95f)
+                    : new Color(0.30f, 0.70f, 0.90f,
+                        dados != null ? 0.60f : 0.25f),
+                pronta || construindo ? 2f : 1.2f);
             if (dados == null) continue;
             Texture2D retrato = ObterRetratoTropa(dados.id);
             if (retrato != null)
+            {
+                // Construindo/esperando: retrato cinza e apagado.
+                // Pronta: cor normal cheia, até embarcar.
+                if (!pronta)
+                    GUI.color = new Color(0.42f, 0.45f, 0.48f, 0.80f);
                 GUI.DrawTexture(new Rect(vaga.x + 4f, vaga.y + 4f,
                     tam - 8f, tam - 22f), retrato, ScaleMode.ScaleToFit);
+                GUI.color = corAnt;
+                if (!pronta)
+                {
+                    GUI.color = new Color(0.02f, 0.04f, 0.06f, 0.35f);
+                    GUI.DrawTexture(new Rect(vaga.x + 4f, vaga.y + 4f,
+                        tam - 8f, tam - 22f), texBranca);
+                    GUI.color = corAnt;
+                }
+            }
             GUIStyle stVaga = EstiloTextoBatalha(12,
-                construindo ? Color.yellow : Color.white);
+                pronta ? new Color(0.45f, 1f, 0.65f)
+                : construindo ? new Color(0.65f, 0.97f, 1f)
+                : new Color(0.75f, 0.80f, 0.85f));
             stVaga.alignment = TextAnchor.MiddleCenter;
-            string textoVaga = construindo
-                ? baseJog.tempoConstrucaoRestante.ToString("0.0",
-                    CultureInfo.InvariantCulture) + "s"
-                : dados.nomeCurto;
+            string textoVaga = pronta
+                ? "PRONTA"
+                : construindo
+                    ? baseJog.tempoConstrucaoRestante.ToString("0.0",
+                        CultureInfo.InvariantCulture) + "s"
+                    : dados.nomeCurto;
             EncolherFonteParaCaber(stVaga, textoVaga, tam - 4f, 8);
             GUI.Label(new Rect(vaga.x + 2f, vaga.yMax - 19f, tam - 4f, 17f),
                 textoVaga, stVaga);
@@ -6830,13 +6864,20 @@ public class HUDXbox : MonoBehaviour
                 float progresso = 1f - Mathf.Clamp01(
                     baseJog.tempoConstrucaoRestante /
                     baseJog.tempoConstrucaoTotal);
-                GUI.color = new Color(0.30f, 0.95f, 1f, 0.90f);
+                GUI.color = new Color(0.30f, 0.95f, 1f, 0.95f);
                 GUI.DrawTexture(new Rect(vaga.x + 2f, vaga.yMax - 4f,
-                    (tam - 4f) * progresso, 3f), texBranca);
+                    (tam - 4f) * progresso, 3.5f), texBranca);
+                GUI.color = corAnt;
+            }
+            if (pronta)
+            {
+                GUI.color = new Color(0.35f, 1f, 0.65f, 0.95f);
+                GUI.DrawTexture(new Rect(vaga.x + 2f, vaga.yMax - 4f,
+                    tam - 4f, 3.5f), texBranca);
                 GUI.color = corAnt;
             }
         }
-        if (baseJog != null && baseJog.tropasProntasNaBase.Count > 0)
+        if (baseJog != null)
         {
             GUIStyle stProntos = EstiloTextoBatalha(11,
                 new Color(0.45f, 1f, 0.65f));

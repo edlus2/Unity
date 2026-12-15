@@ -663,7 +663,10 @@ fortalezas no topo (azul a sua, vermelha a inimiga) com placa
 central de energia + renda por segundo; cartões do jogador
 (retrato, nome, patente/nível, vida da nave) e do inimigo nos
 cantos superiores; fila de construção vertical à esquerda (5
-vagas, tempo restante na que está construindo); cards do baralho
+vagas: prontas primeiro com retrato na cor cheia e "PRONTA" até
+embarcar, construindo/esperando com retrato cinza apagado,
+segundos restantes e barrinha na que está construindo, e
+"Prontos: n/5" embaixo); cards do baralho
 no rodapé direito com custo, tempo e quantidade viva em campo
 (xN), poderes ao lado; minimapa no rodapé esquerdo com o tempo da
 partida e barrinha azul/vermelha proporcional à vida das
