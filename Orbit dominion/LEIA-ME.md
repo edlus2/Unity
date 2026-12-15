@@ -654,3 +654,17 @@ Primeiros 3 itens do estudo do AirMech, a pedido do Edlu:
   casinha mais próxima, não entra na fila, não obedece ordens nem
   embarca. Isso substitui o spawn antigo, em que toda base
   dominada soltava tropa a cada 8 s sem teto nenhum.
+
+## HUD de batalha estilo AirMech (15/12/2026)
+
+Layout da partida reorganizado a partir da imagem de referência que
+o Edlu mandou, só com dados reais do jogo: barras de vida das duas
+fortalezas no topo (azul a sua, vermelha a inimiga) com placa
+central de energia + renda por segundo; cartões do jogador
+(retrato, nome, patente/nível, vida da nave) e do inimigo nos
+cantos superiores; fila de construção vertical à esquerda (5
+vagas, tempo restante na que está construindo); cards do baralho
+no rodapé direito com custo, tempo e quantidade viva em campo
+(xN), poderes ao lado; minimapa no rodapé esquerdo com o tempo da
+partida e barrinha azul/vermelha proporcional à vida das
+fortalezas acima dele. Alertas, pausa e controles iguais.

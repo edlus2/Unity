@@ -90,6 +90,12 @@ public class HUDXbox : MonoBehaviour
     private Texture2D texRaioEnergia; // raio desenhado por código (cards da esquadra)
     private bool estilosCriados = false;
 
+    // Cronômetro da partida para a barra acima do minimapa (estilo
+    // AirMech): zera a cada entrada/saída (SorteioCarregamento muda)
+    // e usa Time.time, então a pausa não conta.
+    private int sorteioCronometroPartida = -1;
+    private float inicioCronometroPartida = 0f;
+
     // Cache das imagens de Resources (botões e retratos), inclusive
     // dos arquivos que ainda não existem, para não procurar de novo
     // a cada quadro do OnGUI.
@@ -6335,22 +6341,89 @@ public class HUDXbox : MonoBehaviour
 
         DadosLider liderEq = perfil.ObterLiderEquipado();
 
-        Rect caixaTitulo = new Rect(20f, 15f, Mathf.Min(760f, w - 290f), 40f);
-        GUI.Box(caixaTitulo,
-            GameManager.Instance.ObterTituloModoAtual() + "  |  " + liderEq.nome + "  |  ENERGIA: " + GameManager.Instance.recursosJogador,
-            estiloTitulo);
-        // Acabamento: borda dourada + faixa luminosa (mesma caixa de sempre).
-        DesenharBordaRetangulo(caixaTitulo,
-            OpcoesOrbit.altoContraste
-                ? new Color(1f, 0.95f, 0.40f, 0.95f)
-                : new Color(1f, 0.85f, 0.25f, 0.55f), 2f);
-        Color corAntTitulo = GUI.color;
-        GUI.color = new Color(0.30f, 0.85f, 1f, 0.80f);
-        GUI.DrawTexture(new Rect(caixaTitulo.x, caixaTitulo.y + caixaTitulo.height - 3f,
-            caixaTitulo.width, 3f), texBranca);
-        GUI.color = corAntTitulo;
+        // ===== HUD de batalha no estilo da referência (AirMech) =====
+        // Topo: barras de vida das fortalezas (azul sua, vermelha a
+        // inimiga) com placa central de energia + renda/s; cartões
+        // do jogador e do inimigo nos cantos. Só dados reais do jogo.
+        BaseController baseCentralJogTopo = null;
+        BaseController baseCentralIniTopo = null;
+        int rendaPorSegundo = 0;
+        if (GameManager.Instance.todasAsBases != null)
+        {
+            foreach (BaseController b in GameManager.Instance.todasAsBases)
+            {
+                if (b == null) continue;
+                if (b.ehBaseCentral && b.dono == BaseController.Dono.Jogador)
+                    baseCentralJogTopo = b;
+                if (b.ehBaseCentral && b.dono == BaseController.Dono.Inimigo)
+                    baseCentralIniTopo = b;
+                if (b.dono == BaseController.Dono.Jogador)
+                    rendaPorSegundo += (b.ehBaseCentral ? 18 : 10) * b.nivelBase;
+            }
+        }
+        bool modoOndaTopo =
+            GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia;
+        if (modoOndaTopo)
+            rendaPorSegundo = GameManager.Instance.emFaseDePreparo ? 0 : 14;
 
-        float statusY = 65f;
+        float centroTopo = w * 0.5f;
+        float largPlacaEnergia = 150f;
+        float largBarraFortaleza = Mathf.Max(120f,
+            centroTopo - largPlacaEnergia * 0.5f - 306f);
+        DesenharBarraFortaleza(
+            new Rect(centroTopo - largPlacaEnergia * 0.5f - 8f - largBarraFortaleza,
+                12f, largBarraFortaleza, 20f),
+            baseCentralJogTopo, true);
+        DesenharBarraFortaleza(
+            new Rect(centroTopo + largPlacaEnergia * 0.5f + 8f,
+                12f, largBarraFortaleza, 20f),
+            baseCentralIniTopo, false);
+
+        // Placa central: energia atual grande + renda por segundo.
+        Rect placaEnergia = new Rect(centroTopo - largPlacaEnergia * 0.5f,
+            6f, largPlacaEnergia, 46f);
+        DesenharPainelVidroEscuro(placaEnergia, new Color(0.30f, 0.90f, 1f));
+        GUIStyle stEnergiaTopo = EstiloTextoBatalha(20,
+            new Color(1f, 0.88f, 0.35f));
+        stEnergiaTopo.alignment = TextAnchor.MiddleCenter;
+        GUI.Label(new Rect(placaEnergia.x, placaEnergia.y + 2f,
+                placaEnergia.width, 26f),
+            GameManager.Instance.recursosJogador.ToString(
+                CultureInfo.InvariantCulture), stEnergiaTopo);
+        GUIStyle stRendaTopo = EstiloTextoBatalha(12,
+            new Color(0.55f, 0.95f, 0.75f));
+        stRendaTopo.alignment = TextAnchor.MiddleCenter;
+        GUI.Label(new Rect(placaEnergia.x, placaEnergia.y + 27f,
+                placaEnergia.width, 17f),
+            "+" + rendaPorSegundo + "/s  ENERGIA", stRendaTopo);
+
+        // Título do modo discreto abaixo da placa central.
+        GUIStyle stModoTopo = EstiloTextoBatalha(11,
+            new Color(0.80f, 0.92f, 1f, 0.90f), false);
+        stModoTopo.alignment = TextAnchor.MiddleCenter;
+        GUI.Label(new Rect(centroTopo - 220f, 54f, 440f, 18f),
+            GameManager.Instance.ObterTituloModoAtual(), stModoTopo);
+
+        // Cartões dos cantos superiores.
+        ProgressoOrbit.GarantirCarregado();
+        DesenharCartaoComandante(new Rect(12f, 8f, 282f, 62f),
+            ObterRetratoLider(liderEq.id), liderEq.nome,
+            ProgressoOrbit.NomePatente + " · Nível " +
+                (ProgressoOrbit.NivelPatente + 1),
+            lider.vidaMaxima > 0f ? lider.vidaAtual / lider.vidaMaxima : 0f,
+            true);
+        InimigoIA inimigoTopo = RegistroOrbit.Inimigo;
+        DesenharCartaoComandante(new Rect(w - 294f, 8f, 282f, 62f),
+            null,
+            modoOndaTopo ? "Ondas Inimigas" : "Comandante Inimigo",
+            modoOndaTopo
+                ? "Onda " + Mathf.Max(1, GameManager.Instance.ondaAtual)
+                : "Base central inimiga",
+            (inimigoTopo != null && inimigoTopo.vidaMaxima > 0f)
+                ? inimigoTopo.vidaAtual / inimigoTopo.vidaMaxima : 0f,
+            false);
+
+        float statusY = 82f;
 
         if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia && GameManager.Instance.emFaseDePreparo)
         {
@@ -6365,7 +6438,7 @@ public class HUDXbox : MonoBehaviour
         {
             int qtdCarga = lider.tropasCarregadas.Count;
             int reducaoVel = qtdCarga * 8;
-            GUI.Box(new Rect(20f, statusY, 560f, 34f),
+            GUI.Box(new Rect((w - 560f) / 2f, statusY, 560f, 34f),
                 "NAVE CARREGANDO: " + qtdCarga + "/5 SOLDADOS (-" + reducaoVel + "% Velocidade) — Aperte [F / RB] no campo para posicionar!",
                 estiloCardSelecionado);
             statusY += 38f;
@@ -6386,40 +6459,30 @@ public class HUDXbox : MonoBehaviour
 
         if (baseJog != null)
         {
-            int emProducaoOuFila = (baseJog.construindoTropa ? 1 : 0) + baseJog.filaEsperaConstrucao.Count;
-            if (emProducaoOuFila > 0)
-            {
-                string nomeAtual = (baseJog.construindoTropa && baseJog.tropaEmConstrucao != null)
-                    ? (baseJog.tropaEmConstrucao.nomeCurto + " (" + baseJog.tempoConstrucaoRestante.ToString("F1") + "s)")
-                    : "Aguardando vaga";
-
-                string infoFila = (baseJog.filaEsperaConstrucao.Count > 0)
-                    ? (" | Na Espera: " + baseJog.filaEsperaConstrucao.Count + "/4")
-                    : "";
-
-                GUI.Box(new Rect(20f, statusY, 560f, 34f),
-                    "FÁBRICA [" + emProducaoOuFila + "/5 Vagas]: " + nomeAtual + infoFila,
-                    estiloCardSelecionado);
-                statusY += 38f;
-            }
-
             if (baseJog.tropasProntasNaBase.Count > 0)
             {
-                GUI.Box(new Rect(20f, statusY, 620f, 36f),
+                GUI.Box(new Rect((w - 620f) / 2f, statusY, 620f, 36f),
                     "★ PRONTOS NA BASE: " + baseJog.tropasProntasNaBase.Count + "/5 — Voe sobre a Base e aperte [F / RB] (1 toque por soldado)!",
                     estiloPoderPronto);
+                statusY += 40f;
             }
         }
 
-        if (BotaoComSom(new Rect(w - 250f, 15f, 230f, 32f), "PAUSA [ESC / Start]"))
+        if (BotaoComSom(new Rect(w - 162f, 76f, 150f, 30f), "PAUSA [Start]"))
             AlternarPausa();
 
-        DesenharMinimapa(w - 250f, 52f, 230f, 155f, lider);
+        // Fila de construção vertical à esquerda (estilo referência).
+        DesenharFilaConstrucao(baseJog);
+
+        // Minimapa no rodapé esquerdo, com tempo da partida acima.
+        DesenharTempoPartida(new Rect(12f, h - 196f, 216f, 26f),
+            baseCentralJogTopo, baseCentralIniTopo);
+        DesenharMinimapa(12f, h - 166f, 216f, 154f, lider);
 
         string tropaAtual = lider.ObterNomeTropaAtual();
-        float inicioX = 20f;
-        float posY = h - 102f;
-        float largCard = 122f;
+        float largCard = 104f;
+        float inicioX = w - 12f - 5f * largCard - 4f * 6f - 2f * 98f - 12f;
+        float posY = h - 96f;
         float altCard = 82f;
 
         for (int i = 0; i < 5; i++)
@@ -6495,6 +6558,23 @@ public class HUDXbox : MonoBehaviour
             GUI.Label(new Rect(textoX, areaCard.y + 45f, textoW, 17f),
                 tempoCardBatalha, stTempoBatalha);
 
+            // Quantidade viva dessa tropa em campo (canto do retrato).
+            int qtdViva = 0;
+            foreach (TropaController tc in RegistroOrbit.Tropas)
+            {
+                if (tc != null && tc.dono == BaseController.Dono.Jogador
+                    && tc.tipoTropa == tSlot.id && !tc.ehCreepAutomatico)
+                    qtdViva++;
+            }
+            GUIStyle stQtd = EstiloTextoBatalha(12, Color.white);
+            stQtd.alignment = TextAnchor.MiddleCenter;
+            Rect areaQtd = new Rect(areaCard.x + 3f, areaCard.y + 40f, 26f, 18f);
+            Color corAntQtd = GUI.color;
+            GUI.color = new Color(0.02f, 0.05f, 0.09f, 0.88f);
+            GUI.DrawTexture(areaQtd, texBranca);
+            GUI.color = corAntQtd;
+            GUI.Label(areaQtd, "x" + qtdViva, stQtd);
+
             // Rodapé do card: no selecionado, o botão do controle que
             // cria o soldado; nos outros, a tecla que cria direto.
             GUIStyle stTeclaBatalha = EstiloTextoBatalha(10,
@@ -6524,17 +6604,17 @@ public class HUDXbox : MonoBehaviour
             }
         }
 
-        GUI.Label(new Rect(20f, posY - 46f, 760f, 22f),
+        GUI.Label(new Rect(240f, posY - 46f, w - 252f, 22f),
             "Ordem das tropas: " + lider.ObterOrdemAtualTexto() + "  ([D-Pad ↓] alterna · [1][2][3])  |  Evoluir base perto dela: [L3] / [E]  |  Zoom: [LT]/[RT]");
-        GUI.Label(new Rect(20f, posY - 24f, 760f, 22f), "[D-Pad ←→] Trocar card · [D-Pad ↑] Criar · [R3] Repetir · segurar [R3] Cancelar | [F / RB] Embarcar/Soltar");
+        GUI.Label(new Rect(240f, posY - 24f, w - 252f, 22f), "[D-Pad ←→] Trocar card · [D-Pad ↑] Criar · [R3] Repetir · segurar [R3] Cancelar | [F / RB] Embarcar/Soltar");
 
         string cd1 = lider.ObterCooldownPoder1();
         string cd2 = lider.ObterCooldownPoder2();
 
         DesenharAlertasBatalha(w, h, lider);
 
-        Rect caixaPoder1 = new Rect(w - 340f, posY, 150f, altCard);
-        Rect caixaPoder2 = new Rect(w - 175f, posY, 155f, altCard);
+        Rect caixaPoder1 = new Rect(w - 208f, posY, 96f, altCard);
+        Rect caixaPoder2 = new Rect(w - 108f, posY, 96f, altCard);
         DesenharCaixaPoder(caixaPoder1, perfil.liderEquipadoId, 1,
             "PODER 1 [R / B]", "TIRO TRIPLO", cd1);
         DesenharCaixaPoder(caixaPoder2, perfil.liderEquipadoId, 2,
@@ -6602,6 +6682,211 @@ public class HUDXbox : MonoBehaviour
         }
     }
 
+    // Barra de vida de uma fortaleza (topo, estilo referência):
+    // azul a sua (enche da direita para a esquerda, rumo ao centro),
+    // vermelha a inimiga. Sem base central (Onda), barra vazia.
+    private void DesenharBarraFortaleza(Rect area, BaseController baseCentral,
+        bool doJogador)
+    {
+        float fracao = (baseCentral != null && baseCentral.vidaMaxima > 0f)
+            ? Mathf.Clamp01(baseCentral.vidaAtual / baseCentral.vidaMaxima)
+            : 0f;
+        Color corAnt = GUI.color;
+        GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.88f);
+        GUI.DrawTexture(area, texBranca);
+        float largCheia = (area.width - 4f) * fracao;
+        GUI.color = doJogador
+            ? new Color(0.15f, 0.55f, 1f, 0.95f)
+            : new Color(0.92f, 0.22f, 0.20f, 0.95f);
+        float xCheia = doJogador
+            ? area.x + area.width - 2f - largCheia
+            : area.x + 2f;
+        GUI.DrawTexture(new Rect(xCheia, area.y + 2f, largCheia,
+            area.height - 4f), texBranca);
+        GUI.color = corAnt;
+        DesenharBordaRetangulo(area,
+            OpcoesOrbit.altoContraste
+                ? new Color(1f, 1f, 1f, 0.90f)
+                : new Color(0.75f, 0.90f, 1f, 0.55f), 1.5f);
+        if (baseCentral != null)
+        {
+            GUIStyle stVida = EstiloTextoBatalha(11, Color.white);
+            stVida.alignment = TextAnchor.MiddleCenter;
+            GUI.Label(area,
+                Mathf.CeilToInt(Mathf.Max(0f, baseCentral.vidaAtual)) + "/" +
+                Mathf.CeilToInt(baseCentral.vidaMaxima), stVida);
+        }
+    }
+
+    // Cartão do comandante num canto superior: retrato (ou sigla),
+    // nome, patente/nível e barra de vida da nave.
+    private void DesenharCartaoComandante(Rect area, Texture2D retrato,
+        string nome, string detalhe, float fracaoVida, bool doJogador)
+    {
+        DesenharPainelVidroEscuro(area, doJogador
+            ? new Color(0.25f, 0.75f, 1f)
+            : new Color(1f, 0.40f, 0.35f));
+        Rect areaRetrato = new Rect(
+            doJogador ? area.x + 6f : area.xMax - 56f,
+            area.y + 6f, 50f, 50f);
+        if (retrato != null)
+        {
+            GUI.DrawTexture(areaRetrato, retrato, ScaleMode.ScaleToFit);
+        }
+        else
+        {
+            GUIStyle stSigla = EstiloTextoBatalha(18,
+                new Color(1f, 0.65f, 0.60f));
+            stSigla.alignment = TextAnchor.MiddleCenter;
+            GUI.Label(areaRetrato, doJogador ? "★" : "✖", stSigla);
+        }
+        float textoX = doJogador ? area.x + 62f : area.x + 10f;
+        float textoW = area.width - 72f;
+        GUIStyle stNome = EstiloTextoBatalha(14, Color.white);
+        stNome.alignment = doJogador
+            ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
+        EncolherFonteParaCaber(stNome, nome, textoW, 9);
+        GUI.Label(new Rect(textoX, area.y + 4f, textoW, 20f), nome, stNome);
+        GUIStyle stDetalhe = EstiloTextoBatalha(11,
+            new Color(0.75f, 0.90f, 1f), false);
+        stDetalhe.alignment = stNome.alignment;
+        EncolherFonteParaCaber(stDetalhe, detalhe, textoW, 8);
+        GUI.Label(new Rect(textoX, area.y + 23f, textoW, 17f),
+            detalhe, stDetalhe);
+        Rect barraVida = new Rect(textoX, area.y + 43f, textoW, 11f);
+        Color corAnt = GUI.color;
+        GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.90f);
+        GUI.DrawTexture(barraVida, texBranca);
+        GUI.color = fracaoVida > 0.30f
+            ? new Color(0.25f, 0.90f, 0.45f, 0.95f)
+            : new Color(0.95f, 0.30f, 0.25f, 0.95f);
+        float largVida = (barraVida.width - 2f) * Mathf.Clamp01(fracaoVida);
+        GUI.DrawTexture(new Rect(
+            doJogador ? barraVida.x + 1f
+                      : barraVida.xMax - 1f - largVida,
+            barraVida.y + 1f, largVida, barraVida.height - 2f), texBranca);
+        GUI.color = corAnt;
+        DesenharBordaRetangulo(barraVida,
+            new Color(1f, 1f, 1f, OpcoesOrbit.altoContraste ? 0.85f : 0.40f),
+            1f);
+    }
+
+    // Fila de construção vertical à esquerda: 5 vagas (1 construindo
+    // com tempo restante + até 4 esperando), ícone da tropa em cada.
+    private void DesenharFilaConstrucao(BaseController baseJog)
+    {
+        float x = 12f;
+        float y = 94f;
+        float tam = 56f;
+        GUIStyle stFilaTitulo = EstiloTextoBatalha(10,
+            new Color(0.75f, 0.92f, 1f, 0.90f));
+        GUI.Label(new Rect(x, y - 18f, 120f, 16f), "CONSTRUÇÃO", stFilaTitulo);
+        for (int i = 0; i < 5; i++)
+        {
+            Rect vaga = new Rect(x, y + i * (tam + 6f), tam, tam);
+            DadosTropaCatalogo dados = null;
+            bool construindo = false;
+            if (baseJog != null)
+            {
+                if (i == 0 && baseJog.construindoTropa)
+                {
+                    dados = baseJog.tropaEmConstrucao;
+                    construindo = dados != null;
+                }
+                else
+                {
+                    int idxFila = i - (baseJog.construindoTropa ? 1 : 0);
+                    if (idxFila >= 0 && idxFila < baseJog.filaEsperaConstrucao.Count)
+                        dados = baseJog.filaEsperaConstrucao[idxFila];
+                }
+            }
+            Color corAnt = GUI.color;
+            GUI.color = dados != null
+                ? new Color(0.05f, 0.12f, 0.20f, 0.94f)
+                : new Color(0.03f, 0.06f, 0.10f, 0.55f);
+            GUI.DrawTexture(vaga, texBranca);
+            GUI.color = corAnt;
+            DesenharBordaRetangulo(vaga, construindo
+                ? new Color(0.30f, 0.95f, 1f, 0.95f)
+                : new Color(0.30f, 0.70f, 0.90f, dados != null ? 0.60f : 0.25f),
+                construindo ? 2f : 1.2f);
+            if (dados == null) continue;
+            Texture2D retrato = ObterRetratoTropa(dados.id);
+            if (retrato != null)
+                GUI.DrawTexture(new Rect(vaga.x + 4f, vaga.y + 4f,
+                    tam - 8f, tam - 22f), retrato, ScaleMode.ScaleToFit);
+            GUIStyle stVaga = EstiloTextoBatalha(12,
+                construindo ? Color.yellow : Color.white);
+            stVaga.alignment = TextAnchor.MiddleCenter;
+            string textoVaga = construindo
+                ? baseJog.tempoConstrucaoRestante.ToString("0.0",
+                    CultureInfo.InvariantCulture) + "s"
+                : dados.nomeCurto;
+            EncolherFonteParaCaber(stVaga, textoVaga, tam - 4f, 8);
+            GUI.Label(new Rect(vaga.x + 2f, vaga.yMax - 19f, tam - 4f, 17f),
+                textoVaga, stVaga);
+            if (construindo && baseJog.tempoConstrucaoTotal > 0f)
+            {
+                float progresso = 1f - Mathf.Clamp01(
+                    baseJog.tempoConstrucaoRestante /
+                    baseJog.tempoConstrucaoTotal);
+                GUI.color = new Color(0.30f, 0.95f, 1f, 0.90f);
+                GUI.DrawTexture(new Rect(vaga.x + 2f, vaga.yMax - 4f,
+                    (tam - 4f) * progresso, 3f), texBranca);
+                GUI.color = corAnt;
+            }
+        }
+        if (baseJog != null && baseJog.tropasProntasNaBase.Count > 0)
+        {
+            GUIStyle stProntos = EstiloTextoBatalha(11,
+                new Color(0.45f, 1f, 0.65f));
+            GUI.Label(new Rect(x, y + 5f * (tam + 6f) + 2f, 150f, 18f),
+                "Prontos: " + baseJog.tropasProntasNaBase.Count + "/5",
+                stProntos);
+        }
+    }
+
+    // Tempo da partida acima do minimapa, com barrinha azul/vermelha
+    // proporcional à vida das duas fortalezas (como na referência).
+    private void DesenharTempoPartida(Rect area,
+        BaseController baseJog, BaseController baseIni)
+    {
+        if (sorteioCronometroPartida !=
+            GameManager.Instance.SorteioCarregamento)
+        {
+            sorteioCronometroPartida =
+                GameManager.Instance.SorteioCarregamento;
+            inicioCronometroPartida = Time.time;
+        }
+        float decorrido = Mathf.Max(0f, Time.time - inicioCronometroPartida);
+        int minutos = Mathf.FloorToInt(decorrido / 60f);
+        int segundos = Mathf.FloorToInt(decorrido % 60f);
+        Color corAnt = GUI.color;
+        GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.88f);
+        GUI.DrawTexture(area, texBranca);
+        float fracJog = (baseJog != null && baseJog.vidaMaxima > 0f)
+            ? Mathf.Clamp01(baseJog.vidaAtual / baseJog.vidaMaxima) : 0f;
+        float fracIni = (baseIni != null && baseIni.vidaMaxima > 0f)
+            ? Mathf.Clamp01(baseIni.vidaAtual / baseIni.vidaMaxima) : 0f;
+        float soma = fracJog + fracIni;
+        float propJog = soma > 0.01f ? fracJog / soma : 0.5f;
+        GUI.color = new Color(0.15f, 0.55f, 1f, 0.95f);
+        GUI.DrawTexture(new Rect(area.x + 2f, area.yMax - 7f,
+            (area.width - 4f) * propJog, 5f), texBranca);
+        GUI.color = new Color(0.92f, 0.22f, 0.20f, 0.95f);
+        GUI.DrawTexture(new Rect(
+            area.x + 2f + (area.width - 4f) * propJog, area.yMax - 7f,
+            (area.width - 4f) * (1f - propJog), 5f), texBranca);
+        GUI.color = corAnt;
+        DesenharBordaRetangulo(area,
+            new Color(0.75f, 0.90f, 1f, 0.45f), 1.2f);
+        GUIStyle stTempo = EstiloTextoBatalha(14, Color.white);
+        stTempo.alignment = TextAnchor.MiddleCenter;
+        GUI.Label(new Rect(area.x, area.y, area.width, area.height - 7f),
+            minutos.ToString("0", CultureInfo.InvariantCulture) + ":" +
+            segundos.ToString("00", CultureInfo.InvariantCulture), stTempo);
+    }
+
     // Caixa de poder com imagem: imagem do poder à esquerda e, à
     // direita, nome, tecla e recarga. Sem imagem, caixa de sempre.
     // A imagem vem de Modelos3D/Poderes/ (ver ObterImagemPoder):
@@ -6632,31 +6917,40 @@ public class HUDXbox : MonoBehaviour
         GUI.DrawTexture(caixa, texBranca);
         GUI.color = Color.white;
 
+        // Caixa estreita (rodapé direito): imagem em cima, textos
+        // centrados embaixo. Caixa larga: imagem à esquerda.
+        bool estreita = caixa.width < 120f;
         // Em recarga a imagem apaga um pouco, sem sumir.
         if (!pronto) GUI.color = new Color(0.55f, 0.60f, 0.65f, 1f);
-        GUI.DrawTexture(new Rect(caixa.x + 6f, caixa.y + 10f, 48f, 48f),
+        GUI.DrawTexture(estreita
+            ? new Rect(caixa.x + (caixa.width - 34f) * 0.5f, caixa.y + 3f, 34f, 34f)
+            : new Rect(caixa.x + 6f, caixa.y + 10f, 48f, 48f),
             imagem, ScaleMode.ScaleToFit);
         GUI.color = Color.white;
 
-        float textoX = caixa.x + 58f;
-        float textoW = caixa.width - 62f;
+        float textoX = estreita ? caixa.x + 3f : caixa.x + 58f;
+        float textoW = estreita ? caixa.width - 6f : caixa.width - 62f;
+        float textoY = estreita ? caixa.y + 36f : caixa.y;
 
         GUIStyle stTituloPoder = EstiloTextoBatalha(11,
             new Color(0.70f, 0.90f, 1f));
         EncolherFonteParaCaber(stTituloPoder, titulo, textoW, 8);
-        GUI.Label(new Rect(textoX, caixa.y + 5f, textoW, 19f),
+        if (estreita) stTituloPoder.alignment = TextAnchor.MiddleCenter;
+        GUI.Label(new Rect(textoX, textoY + (estreita ? 0f : 5f), textoW, 16f),
             titulo, stTituloPoder);
 
         GUIStyle stNomePoder = EstiloTextoBatalha(13,
             pronto ? Color.green : new Color(0.75f, 0.80f, 0.85f));
         EncolherFonteParaCaber(stNomePoder, nomePoder, textoW, 8);
-        GUI.Label(new Rect(textoX, caixa.y + 24f, textoW, 21f),
+        if (estreita) stNomePoder.alignment = TextAnchor.MiddleCenter;
+        GUI.Label(new Rect(textoX, textoY + (estreita ? 14f : 24f), textoW, 18f),
             nomePoder, stNomePoder);
 
         GUIStyle stCdPoder = EstiloTextoBatalha(12,
             pronto ? Color.green : new Color(0.85f, 0.70f, 0.35f));
         EncolherFonteParaCaber(stCdPoder, "(" + cooldown + ")", textoW, 8);
-        GUI.Label(new Rect(textoX, caixa.y + 45f, textoW, 19f),
+        if (estreita) stCdPoder.alignment = TextAnchor.MiddleCenter;
+        GUI.Label(new Rect(textoX, textoY + (estreita ? 30f : 45f), textoW, 16f),
             "(" + cooldown + ")", stCdPoder);
 
         GUI.color = corAnt;
@@ -6804,7 +7098,7 @@ public class HUDXbox : MonoBehaviour
 
             string nomeBase = baseEmPerigo.ehBaseCentral ? "SUA BASE CENTRAL" : "UMA CASINHA SUA";
             Rect banner = new Rect((w - 560f) / 2f,
-                58f - (1f - entradaSuave) * 14f, 560f, 38f);
+                176f - (1f - entradaSuave) * 14f, 560f, 38f);
             Color corAnt = GUI.color;
 
             // Fundo em degradê + faixas laterais pulsantes.
