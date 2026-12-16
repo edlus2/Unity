@@ -751,3 +751,16 @@ ritmo de subida, mexer só na tabela `XpNecessarioPatentes` em
   + anisotrópica; Média/Alta ganham anisotrópica forçada, LOD mais
   longe, textura em resolução cheia, sombras suaves e escala de
   render 1,1 (Média) / 1,25 (Alta). Baixa intacta (Xbox nasce Baixa).
+
+## Tela de modos nova (2026-12-15)
+- Estilo da referencia do Edlu: placa central "MODOS DE JOGO" com
+  "ORBIT DOMINION" pequeno acima, 3 cards de vidro escuro com
+  moldura ciano e cantoneiras, arte no topo, nome, subtitulo,
+  descricao, "Dificuldade:" com estrelas (Livre 2, Labirinto 3,
+  Onda 5) e botao dentro do card.
+- Prompts dentro dos botoes: "[A] SELECIONAR" / "[Enter] SELECIONAR"
+  e "[B] VOLTAR" / "[ESC] VOLTAR" (trocam pelo ultimo dispositivo).
+  Sem linha de instrucoes solta e sem a barra de informacoes do topo
+  nessa tela; VOLTAR embaixo, centralizado. Fundo do hangar
+  escurecido atras dos cards. Atalho da Bolsa discreto no canto
+  superior direito.
