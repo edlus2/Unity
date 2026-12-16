@@ -764,3 +764,22 @@ ritmo de subida, mexer só na tabela `XpNecessarioPatentes` em
   nessa tela; VOLTAR embaixo, centralizado. Fundo do hangar
   escurecido atras dos cards. Atalho da Bolsa discreto no canto
   superior direito.
+
+## Lobby novo + nomes dos modos (2026-12-15)
+- Modos renomeados nos textos visíveis: LIVRE, CAMPANHA (antes
+  Labirinto) e SOBREVIVÊNCIA (antes Onda). Lógica e save intactos
+  (chaves internas continuam as mesmas). "Onda/ondas" continua
+  valendo para as hordas dentro da Sobrevivência.
+- Tela de modos sem o botão "Trocar Personagem / Skin na Bolsa"
+  do canto (troca continua na Bolsa e nas telas de preparo).
+- Lobby no estilo da referência: barra superior escura com logo
+  pequena, navegação no topo (INÍCIO, BOLSA, LOJA, PROGRESSO,
+  CONQUISTAS; OPÇÕES/COMO JOGAR como ícones à direita), patente
+  com ícone+nome+barrinha de XP, moedas e conquistas; nave
+  equipada grande à direita sobre a plataforma; cartão embaixo à
+  esquerda com personagem, skin, classe, barras
+  VELOCIDADE/ESCUDO/POTÊNCIA (valores reais do personagem) e
+  PERSONALIZAR NA BOLSA; JOGAR grande embaixo à direita com
+  "PARTIDA RÁPIDA", levando à tela de modos. Foco só no item
+  focado, sem destaque permanente. Fundo continua o
+  Fundo_Lobby.jpg que o Edlu extrai em Modelos3D/Lobby/.

@@ -93,7 +93,7 @@ public class BaseController : MonoBehaviour
     // Guardada aqui porque a encomenda tambem vem do clique no card.
     public DadosTropaCatalogo ultimaTropaEncomendada;
 
-    [Header("Creeps Automaticos (so base central, Livre/Labirinto)")]
+    [Header("Creeps Automaticos (so base central, Livre/Campanha)")]
     [Tooltip("Segundos entre um soldadinho automatico e outro.")]
     public float intervaloCreep = 12f;
     [Tooltip("Teto de creeps vivos por lado (desempenho no Xbox).")]
@@ -106,7 +106,7 @@ public class BaseController : MonoBehaviour
         AtualizarStatusPorNivel();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
         // Fumaça contínua quando a base está quase caindo (< 30% de vida).
-        // Clone (portal do modo Onda): o componente e o emissor vêm junto
+        // Clone (portal do modo Sobrevivência): o componente e o emissor vêm junto
         // na cópia, mas a função de percentual de vida não; sem limpar, o
         // GarantirFumacaDano veria o componente e não religaria a fumaça
         // nesta base. Limpa a cópia e cria uma ligada a esta vida.
@@ -215,7 +215,7 @@ public class BaseController : MonoBehaviour
         // sozinhos para a casinha mais proxima. Antes TODA base
         // dominada soltava uma tropa a cada 8 s sem teto nenhum
         // (risco de desempenho no Xbox e enxame sem controle).
-        // No modo Onda nao entra: la o desafio sao as ondas e a
+        // No modo Sobrevivência nao entra: la o desafio sao as ondas e a
         // defesa montada pelo jogador.
         if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia)
             return;
@@ -723,7 +723,7 @@ public class BaseController : MonoBehaviour
     {
         if (visualBunkerInstanciado)
         {
-            // Base clonada (portal do modo Onda): as referências copiadas
+            // Base clonada (portal do modo Sobrevivência): as referências copiadas
             // apontam para o visual da base original. Reaponta para o
             // visual que veio junto no clone.
             if (visualCasinha != null && !visualCasinha.transform.IsChildOf(transform))
@@ -1067,7 +1067,7 @@ public class BaseController : MonoBehaviour
     // chama depois de posicionar as bases de cada partida: central
     // olha para a central oposta e posto olha para o centro do mapa.
     // Orientação absoluta (não acumula giro entre partidas nem no
-    // clone do modo Onda) e só visual: anel no chão e barra de vida
+    // clone do modo Sobrevivência) e só visual: anel no chão e barra de vida
     // não giram, e trocar de dono não muda a frente.
     public void OrientarFrentePara(Vector3 alvoMundo)
     {

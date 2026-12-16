@@ -207,8 +207,8 @@ public class GameManager : MonoBehaviour
     public float ProgressoCarregamento { get; private set; }
     // Nome da etapa atual ("Pintando o chão do bioma..." etc.).
     public string EtapaCarregamento { get; private set; } = "";
-    // Entrada: "Modo Livre — Mapa 1" / "Modo Labirinto — Fase 3/10" /
-    // "Modo Onda — Mapa 2". Saída: "Voltando ao lobby".
+    // Entrada: "Modo Livre — Mapa 1" / "Modo Campanha — Fase 3/10" /
+    // "Modo Sobrevivência — Mapa 2". Saída: "Voltando ao lobby".
     public string DescricaoCarregamento { get; private set; } = "";
     // Muda a cada carregamento: o HUD usa para sortear uma nave/dica
     // novas uma única vez por tela (não a cada quadro).
@@ -239,8 +239,8 @@ public class GameManager : MonoBehaviour
 
     public string NomeModoAtual()
     {
-        if (modoSelecionado == ModoJogo.CampanhaFases) return "Labirinto";
-        if (modoSelecionado == ModoJogo.Sobrevivencia) return "Onda";
+        if (modoSelecionado == ModoJogo.CampanhaFases) return "Campanha";
+        if (modoSelecionado == ModoJogo.Sobrevivencia) return "Sobrevivência";
         return "Livre";
     }
 
@@ -544,7 +544,7 @@ public class GameManager : MonoBehaviour
         if (modoSelecionado == ModoJogo.CampanhaFases)
         {
             string tagChefe = (faseCampanhaAtual == 5) ? " [MINI-CHEFE]" : (faseCampanhaAtual == 10 ? " [CHEFE FINAL]" : "");
-            return "LABIRINTO (" + nomesDif[dificuldadeAtual] + ") — FASE " + faseCampanhaAtual + "/10" + tagChefe;
+            return "CAMPANHA (" + nomesDif[dificuldadeAtual] + ") — FASE " + faseCampanhaAtual + "/10" + tagChefe;
         }
         if (modoSelecionado == ModoJogo.Sobrevivencia)
         {
@@ -555,7 +555,7 @@ public class GameManager : MonoBehaviour
                 return "PREPARO ONDA " + proxOnda + "/" + totalOndasSobrevivencia + " (" + segPrep + "s) — POSICIONE SEUS SOLDADOS! [View/Enter: Iniciar Já]";
             }
             int vivos = ContarInimigosVivosNaArena();
-            return "ONDA (Mapa " + (mapaSobrevivenciaAtual + 1) + ") — ONDA " + ondaAtual + "/" + totalOndasSobrevivencia + " (Inimigos: " + vivos + ")";
+            return "SOBREVIVÊNCIA (Mapa " + (mapaSobrevivenciaAtual + 1) + ") — ONDA " + ondaAtual + "/" + totalOndasSobrevivencia + " (Inimigos: " + vivos + ")";
         }
         return "LIVRE — Mapa " + (mapaBatalhaLivreAtual + 1) + " (" + nomesDif[dificuldadeAtual] + ")";
     }
@@ -633,9 +633,9 @@ public class GameManager : MonoBehaviour
         EtapaCarregamento = "Preparando a partida...";
         DescricaoCarregamento =
             modoSelecionado == ModoJogo.CampanhaFases
-                ? "Modo Labirinto — Fase " + faseCampanhaAtual + "/10"
+                ? "Modo Campanha — Fase " + faseCampanhaAtual + "/10"
                 : modoSelecionado == ModoJogo.Sobrevivencia
-                    ? "Modo Onda — Mapa " + (mapaSobrevivenciaAtual + 1)
+                    ? "Modo Sobrevivência — Mapa " + (mapaSobrevivenciaAtual + 1)
                     : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
         SorteioCarregamento++;
 
@@ -1329,7 +1329,7 @@ public class GameManager : MonoBehaviour
         FinalizarPartida(
             "ONDA CONCLUÍDA!\nVocê resistiu a todas as " + totalOndasSobrevivencia + " ondas!",
             true, moedasGanhas,
-            "Modo Onda — Mapa " + (mapaSobrevivenciaAtual + 1) + "  •  Ondas vencidas: " + ondaAtual + "/" + totalOndasSobrevivencia +
+            "Modo Sobrevivência — Mapa " + (mapaSobrevivenciaAtual + 1) + "  •  Ondas vencidas: " + ondaAtual + "/" + totalOndasSobrevivencia +
             "\nRecorde de ondas: " + Mathf.Max(PerfilManager.Instance.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda));
     }
 
@@ -1456,8 +1456,8 @@ public class GameManager : MonoBehaviour
             proximaFaseDisponivel = (modoSelecionado == ModoJogo.CampanhaFases && faseCampanhaAtual < 10);
 
             string detalhe = modoSelecionado == ModoJogo.CampanhaFases
-                ? "Modo Labirinto — Fase " + faseCampanhaAtual + "/10" +
-                  (proximaFaseDisponivel ? "\nPróxima fase liberada: " + (faseCampanhaAtual + 1) : "\nVocê fechou este nível do Labirinto!")
+                ? "Modo Campanha — Fase " + faseCampanhaAtual + "/10" +
+                  (proximaFaseDisponivel ? "\nPróxima fase liberada: " + (faseCampanhaAtual + 1) : "\nVocê fechou este nível da Campanha!")
                 : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
             detalhe += "\nPostos avançados dominados (total): " + ProgressoOrbit.basesDominadas;
 
@@ -1472,10 +1472,10 @@ public class GameManager : MonoBehaviour
             PerfilManager.Instance.AdicionarMoedas(moedasConsolacao);
 
             string detalhe = modoSelecionado == ModoJogo.Sobrevivencia
-                ? "Modo Onda — Mapa " + (mapaSobrevivenciaAtual + 1) + "  •  Resistiu até a onda " + ondaAtual + "/" + totalOndasSobrevivencia +
+                ? "Modo Sobrevivência — Mapa " + (mapaSobrevivenciaAtual + 1) + "  •  Resistiu até a onda " + ondaAtual + "/" + totalOndasSobrevivencia +
                   "\nRecorde de ondas: " + Mathf.Max(PerfilManager.Instance.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda)
                 : modoSelecionado == ModoJogo.CampanhaFases
-                    ? "Modo Labirinto — Fase " + faseCampanhaAtual + "/10\nDomine os postos avançados antes de atacar a base central."
+                    ? "Modo Campanha — Fase " + faseCampanhaAtual + "/10\nDomine os postos avançados antes de atacar a base central."
                     : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
 
             FinalizarPartida(

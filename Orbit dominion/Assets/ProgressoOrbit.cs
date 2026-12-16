@@ -10,7 +10,7 @@ public static class ProgressoOrbit
     public static int derrotas = 0;
     public static int vitoriasLivre = 0;
     public static int fasesLabirintoVencidas = 0;   // total de vitórias de fase (com repetições)
-    public static int melhorOnda = 0;               // recorde do modo Onda
+    public static int melhorOnda = 0;               // recorde do modo Sobrevivência
     public static int basesDominadas = 0;           // casinhas capturadas pelo jogador
     public static int moedasGanhasTotal = 0;
     public static int sequenciaVitorias = 0;
@@ -58,10 +58,10 @@ public static class ProgressoOrbit
             Nova("imparavel", "Imparável", "Vença 5 partidas seguidas", 5, 200, () => maiorSequencia),
             Nova("dominador", "Dominador", "Domine 10 postos avançados", 10, 100, () => basesDominadas),
             Nova("senhor_das_bases", "Senhor das Bases", "Domine 50 postos avançados", 50, 300, () => basesDominadas),
-            Nova("explorador_labirinto", "Explorador do Labirinto", "Vença 5 fases do Labirinto", 5, 150, () => fasesLabirintoVencidas),
-            Nova("mestre_labirinto", "Mestre do Labirinto", "Vença 20 fases do Labirinto", 20, 400, () => fasesLabirintoVencidas),
-            Nova("sobrevivente", "Sobrevivente", "Chegue à onda 5 no modo Onda", 5, 100, () => melhorOnda),
-            Nova("muralha_viva", "Muralha Viva", "Chegue à onda 10 no modo Onda", 10, 300, () => melhorOnda),
+            Nova("explorador_labirinto", "Explorador da Campanha", "Vença 5 fases da Campanha", 5, 150, () => fasesLabirintoVencidas),
+            Nova("mestre_labirinto", "Mestre da Campanha", "Vença 20 fases da Campanha", 20, 400, () => fasesLabirintoVencidas),
+            Nova("sobrevivente", "Sobrevivente", "Chegue à onda 5 no modo Sobrevivência", 5, 100, () => melhorOnda),
+            Nova("muralha_viva", "Muralha Viva", "Chegue à onda 10 no modo Sobrevivência", 10, 300, () => melhorOnda),
             Nova("batalha_livre_5", "Dono do Campo", "Vença 5 partidas no modo Livre", 5, 120, () => vitoriasLivre),
             Nova("magnata", "Magnata", "Ganhe 5000 moedas no total", 5000, 250, () => moedasGanhasTotal),
             Nova("colecionador", "Colecionador", "Tenha 5 personagens", 5, 200,
