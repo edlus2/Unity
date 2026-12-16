@@ -90,7 +90,7 @@ public static class OpcoesOrbit
         {
             case 0:
                 QualitySettings.anisotropicFiltering =
-                    AnisotropicFiltering.PerTexture;
+                    AnisotropicFiltering.Enable;
                 QualitySettings.lodBias = 1f;
                 break;
             case 2:
@@ -135,7 +135,6 @@ public static class OpcoesOrbit
                 pipeline.shadowCascadeCount = 2;
                 pipeline.msaaSampleCount = 1;
                 pipeline.renderScale = 1f;
-                pipeline.supportsSoftShadows = false;
                 break;
             case 2: // Alta
                 pipeline.mainLightShadowmapResolution = 4096;
@@ -143,7 +142,6 @@ public static class OpcoesOrbit
                 pipeline.shadowCascadeCount = 4;
                 pipeline.msaaSampleCount = 4;
                 pipeline.renderScale = 1.25f;
-                pipeline.supportsSoftShadows = true;
                 pipeline.additionalLightsShadowmapResolution = 2048;
                 break;
             default: // Média
@@ -152,7 +150,6 @@ public static class OpcoesOrbit
                 pipeline.shadowCascadeCount = 2;
                 pipeline.msaaSampleCount = 2;
                 pipeline.renderScale = 1.1f;
-                pipeline.supportsSoftShadows = true;
                 pipeline.additionalLightsShadowmapResolution = 1024;
                 break;
         }
