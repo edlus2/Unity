@@ -783,3 +783,21 @@ ritmo de subida, mexer só na tabela `XpNecessarioPatentes` em
   "PARTIDA RÁPIDA", levando à tela de modos. Foco só no item
   focado, sem destaque permanente. Fundo continua o
   Fundo_Lobby.jpg que o Edlu extrai em Modelos3D/Lobby/.
+
+## Abas deslizantes da barra superior (2026-12-16)
+- INÍCIO, BOLSA, LOJA, PROGRESSO e CONQUISTAS viraram abas com a
+  barra superior fixa nas 5: passar o mouse sobre o item (trava
+  curta de ~0,12 s), clicar ou apertar LB/RB no controle desliza
+  o conteúdo para o lado (~0,35 s, direção conforme o lado; nas
+  pontas gira circular: CONQUISTAS -> INÍCIO continua deslizando
+  para a esquerda). [B]/VOLTAR/X voltam deslizando para o INÍCIO
+  e PERSONALIZAR NA BOLSA desliza para a Bolsa.
+- Durante o deslize nenhum botão responde; ao chegar, o foco da
+  aba nova nasce resetado (grade no primeiro item, rolagem no
+  topo) e o D-pad navega dentro da aba. "Reduzir tremida" ligado
+  troca direto, sem deslize.
+- LB/RB agora são das abas do topo: a categoria interna da
+  Bolsa/Loja (Personagem/Soldados/Skins) troca no [Y] do controle
+  ou [Q/E] do teclado. OPÇÕES/COMO JOGAR (ícones) e JOGAR (modos)
+  continuam abrindo suas telas sem deslizar. O fundo do hangar e
+  a barra ficam parados; quem arrasta é o conteúdo.

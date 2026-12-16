@@ -151,6 +151,20 @@ public class HUDXbox : MonoBehaviour
     private int focoOpcoes = 0;             // linha focada na tela de Opções
     private int focoFim = 0;                // 0 = Próxima Fase (se houver), 1 = Lobby
 
+    // Abas deslizantes da barra superior (INÍCIO, BOLSA, LOJA,
+    // PROGRESSO, CONQUISTAS): trocar de aba desliza o conteúdo
+    // para o lado (~0,35 s) em vez de apagar e aparecer. A barra
+    // fica fixa; quem desliza é o conteúdo embaixo dela.
+    private TelaMenu abaSaindo = TelaMenu.Lobby;
+    private TelaMenu abaEntrando = TelaMenu.Lobby;
+    private float inicioTransicaoAba = -10f;
+    private int direcaoTransicaoAba = 1;    // +1 avança, -1 volta
+    private const float DuracaoTransicaoAba = 0.35f;
+    private float travaHoverAbaAte = 0f;
+    private int hoverAbaCandidata = -1;
+    private float hoverAbaDesde = 0f;
+    private bool mouseMoveuDesdeTrocaAba = false;
+
     private float tempoProximoNav = 0f;
     private Vector3 ultimaPosMouse;
 
@@ -776,7 +790,8 @@ public class HUDXbox : MonoBehaviour
         // antes de comprar); nas outras telas, a nave do personagem
         // equipado. Ao sair da loja a chave muda e a vitrine volta
         // sozinha para a nave equipada, sem vazar modelo tingido.
-        if (vitrineVisivel && PerfilManager.Instance != null)
+        if (vitrineVisivel && !TransicaoAbaAtiva()
+            && PerfilManager.Instance != null)
         {
             if (telaAtual == TelaMenu.Loja)
                 GarantirModeloVitrineLoja(PerfilManager.Instance);
@@ -885,6 +900,131 @@ public class HUDXbox : MonoBehaviour
         Gamepad c = Gamepad.current;
         return Input.GetKeyDown(KeyCode.JoystickButton5) || Input.GetKeyDown(KeyCode.E)
             || (c != null && c.rightShoulder.wasPressedThisFrame);
+    }
+
+    // Só os ombros (LB/RB), sem Q/E: nas 5 abas da barra superior
+    // eles trocam de aba deslizando. Q/E continuam nas categorias
+    // internas da Bolsa/Loja e nas telas de preparo.
+    private bool OmbroAnteriorPressionado()
+    {
+        Gamepad c = Gamepad.current;
+        return Input.GetKeyDown(KeyCode.JoystickButton4)
+            || (c != null && c.leftShoulder.wasPressedThisFrame);
+    }
+
+    private bool OmbroProximoPressionado()
+    {
+        Gamepad c = Gamepad.current;
+        return Input.GetKeyDown(KeyCode.JoystickButton5)
+            || (c != null && c.rightShoulder.wasPressedThisFrame);
+    }
+
+    // Categoria interna da Bolsa/Loja (Personagem/Soldados/Skins):
+    // [Y] no controle avança (gira as 3), [Q/E] no teclado.
+    private bool CategoriaAnteriorPressionada()
+    {
+        return Input.GetKeyDown(KeyCode.Q);
+    }
+
+    private bool CategoriaProximaPressionada()
+    {
+        Gamepad c = Gamepad.current;
+        return Input.GetKeyDown(KeyCode.JoystickButton3)
+            || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Tab)
+            || (c != null && c.buttonNorth.wasPressedThisFrame);
+    }
+
+    // ---- Carrossel de abas da barra superior ----
+    private static bool EhAbaCarrossel(TelaMenu tela)
+    {
+        return tela == TelaMenu.Lobby || tela == TelaMenu.Bolsa
+            || tela == TelaMenu.Loja || tela == TelaMenu.Progresso
+            || tela == TelaMenu.Conquistas;
+    }
+
+    private static int IndiceAbaCarrossel(TelaMenu tela)
+    {
+        switch (tela)
+        {
+            case TelaMenu.Lobby: return 0;
+            case TelaMenu.Bolsa: return 1;
+            case TelaMenu.Loja: return 2;
+            case TelaMenu.Progresso: return 3;
+            case TelaMenu.Conquistas: return 4;
+            default: return -1;
+        }
+    }
+
+    private static TelaMenu TelaDaAbaCarrossel(int indice)
+    {
+        switch (((indice % 5) + 5) % 5)
+        {
+            case 1: return TelaMenu.Bolsa;
+            case 2: return TelaMenu.Loja;
+            case 3: return TelaMenu.Progresso;
+            case 4: return TelaMenu.Conquistas;
+            default: return TelaMenu.Lobby;
+        }
+    }
+
+    private bool TransicaoAbaAtiva()
+    {
+        return Time.unscaledTime - inicioTransicaoAba
+            < DuracaoTransicaoAba;
+    }
+
+    private void ResetarFocoAba(TelaMenu destino)
+    {
+        // Sublinhado/foco da barra acompanha a aba ativa.
+        int[] navIndices = { 7, 1, 2, 3, 4 };
+        int idx = IndiceAbaCarrossel(destino);
+        if (idx >= 0) indiceBotaoLobby = navIndices[idx];
+        focoGradeIndex = 0;
+        focoNaBarraSlotsBolsa = false;
+        scrollPos = Vector2.zero;
+        slotAbertoParaTroca = -1;
+        if (destino == TelaMenu.Loja) confirmandoCompra = false;
+    }
+
+    // Troca de aba deslizando. direcaoForcada != 0 manda no sentido
+    // (volta circular: CONQUISTAS -> INÍCIO desliza para a esquerda,
+    // como quem continua avançando). Fora do carrossel, troca seca.
+    private bool TrocarAbaDeslizante(TelaMenu destino,
+        int direcaoForcada = 0)
+    {
+        if (destino == telaAtual) return false;
+        if (!EhAbaCarrossel(destino) || !EhAbaCarrossel(telaAtual))
+        {
+            telaAtual = destino;
+            return true;
+        }
+        if (TransicaoAbaAtiva()) return false;
+
+        abaSaindo = telaAtual;
+        abaEntrando = destino;
+        direcaoTransicaoAba = direcaoForcada != 0
+            ? (direcaoForcada > 0 ? 1 : -1)
+            : (IndiceAbaCarrossel(destino)
+                > IndiceAbaCarrossel(telaAtual) ? 1 : -1);
+        telaAtual = destino;
+        ResetarFocoAba(destino);
+        mouseMoveuDesdeTrocaAba = false;
+        hoverAbaCandidata = -1;
+        travaHoverAbaAte = Time.unscaledTime + DuracaoTransicaoAba + 0.10f;
+        // "Reduzir tremida" ligado: sem deslize, troca direta.
+        inicioTransicaoAba = OpcoesOrbit.reduzirTremida
+            ? Time.unscaledTime - DuracaoTransicaoAba
+            : Time.unscaledTime;
+        SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.35f);
+        return true;
+    }
+
+    private void TrocarAbaVizinha(int delta)
+    {
+        int atual = IndiceAbaCarrossel(telaAtual);
+        if (atual < 0) return;
+        TrocarAbaDeslizante(
+            TelaDaAbaCarrossel(atual + delta), delta);
     }
 
     // ---- Prompts híbridos: último dispositivo usado manda nos textos ----
@@ -1045,6 +1185,37 @@ public class HUDXbox : MonoBehaviour
         Vector2 dir = LerDirecaoMenu();
         bool confirmar = ConfirmarPressionado();
         bool voltar = VoltarPressionado();
+
+        // Abas deslizantes: durante o deslize nenhum botão responde
+        // (trava anti-troca-repetida); LB/RB trocam para a aba
+        // vizinha (circular) e [B] volta deslizando para o INÍCIO.
+        if (EhAbaCarrossel(telaAtual))
+        {
+            if (TransicaoAbaAtiva()) return;
+            if (!confirmandoCompra)
+            {
+                if (OmbroProximoPressionado())
+                {
+                    TrocarAbaVizinha(1);
+                    return;
+                }
+                if (OmbroAnteriorPressionado())
+                {
+                    TrocarAbaVizinha(-1);
+                    return;
+                }
+                if (telaAtual != TelaMenu.Lobby
+                    && (voltar || (confirmar
+                        && (telaAtual == TelaMenu.Progresso
+                            || telaAtual == TelaMenu.Conquistas))))
+                {
+                    SonsOrbit.Tocar(SonsOrbit.Som.Voltar, 0.45f);
+                    TrocarAbaDeslizante(TelaMenu.Lobby);
+                    return;
+                }
+            }
+        }
+
         if (confirmar) SonsOrbit.Tocar(SonsOrbit.Som.Confirmar, 0.45f);
         else if (voltar) SonsOrbit.Tocar(SonsOrbit.Som.Voltar, 0.45f);
         else if (dir.x != 0f || dir.y != 0f) SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.30f);
@@ -1088,30 +1259,23 @@ public class HUDXbox : MonoBehaviour
                 else if (indiceBotaoLobby == 1)
                 {
                     abaBolsa = 0;
-                    focoGradeIndex = 0;
-                    focoNaBarraSlotsBolsa = false;
-                    scrollPos = Vector2.zero;
-                    telaAtual = TelaMenu.Bolsa;
+                    TrocarAbaDeslizante(TelaMenu.Bolsa);
                 }
                 else if (indiceBotaoLobby == 2)
                 {
                     abaLoja = 0;
-                    focoGradeIndex = 0;
-                    confirmandoCompra = false;
-                    scrollPos = Vector2.zero;
-                    telaAtual = TelaMenu.Loja;
+                    TrocarAbaDeslizante(TelaMenu.Loja);
                 }
-                else if (indiceBotaoLobby == 3) telaAtual = TelaMenu.Progresso;
-                else if (indiceBotaoLobby == 4) telaAtual = TelaMenu.Conquistas;
+                else if (indiceBotaoLobby == 3)
+                    TrocarAbaDeslizante(TelaMenu.Progresso);
+                else if (indiceBotaoLobby == 4)
+                    TrocarAbaDeslizante(TelaMenu.Conquistas);
                 else if (indiceBotaoLobby == 5) { focoOpcoes = 0; telaAtual = TelaMenu.Opcoes; }
                 else if (indiceBotaoLobby == 6) telaAtual = TelaMenu.ComoJogar;
                 else if (indiceBotaoLobby == 8)
                 {
                     abaBolsa = 0;
-                    focoGradeIndex = 0;
-                    focoNaBarraSlotsBolsa = false;
-                    scrollPos = Vector2.zero;
-                    telaAtual = TelaMenu.Bolsa;
+                    TrocarAbaDeslizante(TelaMenu.Bolsa);
                 }
                 // 7 = INÍCIO: já está no lobby.
             }
@@ -1474,7 +1638,7 @@ public class HUDXbox : MonoBehaviour
                 return;
             }
 
-            if (AbaAnteriorPressionada())
+            if (CategoriaAnteriorPressionada())
             {
                 abaBolsa = (abaBolsa + 2) % 3;
                 focoGradeIndex = 0;
@@ -1482,7 +1646,7 @@ public class HUDXbox : MonoBehaviour
                 scrollPos = Vector2.zero;
                 return;
             }
-            if (ProximaAbaPressionada())
+            if (CategoriaProximaPressionada())
             {
                 abaBolsa = (abaBolsa + 1) % 3;
                 focoGradeIndex = 0;
@@ -1574,14 +1738,14 @@ public class HUDXbox : MonoBehaviour
                 return;
             }
 
-            if (AbaAnteriorPressionada())
+            if (CategoriaAnteriorPressionada())
             {
                 abaLoja = (abaLoja + 2) % 3;
                 focoGradeIndex = 0;
                 scrollPos = Vector2.zero;
                 return;
             }
-            if (ProximaAbaPressionada())
+            if (CategoriaProximaPressionada())
             {
                 abaLoja = (abaLoja + 1) % 3;
                 focoGradeIndex = 0;
@@ -4206,25 +4370,28 @@ public class HUDXbox : MonoBehaviour
     // 8 PERSONALIZAR. Foco visível só no focado, sem destaque
     // permanente (INÍCIO só sublinha quando focado).
     // =============================================================
-    private bool DesenharItemNavTopo(Rect area, string texto, int indice)
+    private bool DesenharItemNavTopo(Rect area, string texto, int indice,
+        bool ativa = false)
     {
         bool hover = area.Contains(Event.current.mousePosition);
-        if (hover && MouseMexeu()) indiceBotaoLobby = indice;
+        if (hover && MouseMexeu() && !TransicaoAbaAtiva())
+            indiceBotaoLobby = indice;
         bool focado = indiceBotaoLobby == indice;
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
 
         GUIStyle st = CriarEstiloLobby(estiloHeaderTexto);
         st.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
         st.alignment = TextAnchor.MiddleCenter;
-        st.normal.textColor = focado || hover ? Color.white
+        st.normal.textColor = focado || hover || ativa ? Color.white
             : new Color(0.78f, 0.86f, 0.94f);
         AjustarFonteParaCaber(st, texto, area.width - 8f, 10);
         DesenharLabelLobby(area, texto, st);
 
-        if (focado || hover)
+        if (focado || hover || ativa)
         {
             Color corAnt = GUI.color;
-            GUI.color = new Color(0.25f, 0.90f, 1f, 0.95f);
+            GUI.color = new Color(0.25f, 0.90f, 1f,
+                ativa && !focado && !hover ? 0.55f : 0.95f);
             GUI.DrawTexture(new Rect(area.x + 8f, area.yMax - 3f,
                 area.width - 16f, 3f), texBranca);
             GUI.color = corAnt;
@@ -4236,7 +4403,8 @@ public class HUDXbox : MonoBehaviour
         Texture2D icone, int indice)
     {
         bool hover = area.Contains(Event.current.mousePosition);
-        if (hover && MouseMexeu()) indiceBotaoLobby = indice;
+        if (hover && MouseMexeu() && !TransicaoAbaAtiva())
+            indiceBotaoLobby = indice;
         bool focado = indiceBotaoLobby == indice;
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
 
@@ -4300,14 +4468,12 @@ public class HUDXbox : MonoBehaviour
         GUI.color = corAnt;
     }
 
-    private void DesenharLobbyNovo(float w, float h, PerfilManager perfil)
+    // Barra superior fixa das 5 abas (não desliza; o conteúdo em
+    //baixo dela é que arrasta para o lado na troca).
+    private void DesenharBarraSuperiorAbas(float w, PerfilManager perfil)
     {
-        slotAbertoParaTroca = -1;
-        DadosLider liderEq = perfil.ObterLiderEquipado();
-        DadosSkin skinEq = perfil.ObterSkinEquipada();
         Color corAnt = GUI.color;
         float margem = 40f;
-
         // ---- Barra superior escura ----
         float altBarra = 64f;
         Rect barra = new Rect(0f, 0f, w, altBarra);
@@ -4349,46 +4515,57 @@ public class HUDXbox : MonoBehaviour
             xNav = margem + 256f;
         }
 
-        // Navegação no topo.
+        // Navegação no topo: passar o mouse (com trava curta) ou
+        // clicar desliza para a aba; LB/RB fazem o mesmo no
+        // controle (ProcessarNavegacaoMenus).
         string[] navTextos = { "INÍCIO", "BOLSA", "LOJA",
             "PROGRESSO", "CONQUISTAS" };
         int[] navIndices = { 7, 1, 2, 3, 4 };
+        int abaAtiva = IndiceAbaCarrossel(telaAtual);
+        if (MouseMexeu()) mouseMoveuDesdeTrocaAba = true;
+        int hoverAgora = -1;
         float largNav = Mathf.Clamp((w * 0.62f - xNav) / 5f, 86f, 150f);
         for (int i = 0; i < navTextos.Length; i++)
         {
             Rect areaNav = new Rect(xNav + i * largNav, 0f,
                 largNav, altBarra);
-            if (DesenharItemNavTopo(areaNav, navTextos[i], navIndices[i]))
-            {
-                if (navIndices[i] == 1)
-                {
-                    abaBolsa = 0; focoGradeIndex = 0;
-                    focoNaBarraSlotsBolsa = false;
-                    scrollPos = Vector2.zero;
-                    telaAtual = TelaMenu.Bolsa;
-                }
-                else if (navIndices[i] == 2)
-                {
-                    abaLoja = 0; focoGradeIndex = 0;
-                    confirmandoCompra = false;
-                    scrollPos = Vector2.zero;
-                    telaAtual = TelaMenu.Loja;
-                }
-                else if (navIndices[i] == 3) telaAtual = TelaMenu.Progresso;
-                else if (navIndices[i] == 4) telaAtual = TelaMenu.Conquistas;
-                // INÍCIO: já está no lobby, não faz nada.
-            }
+            if (areaNav.Contains(Event.current.mousePosition))
+                hoverAgora = i;
+            if (DesenharItemNavTopo(areaNav, navTextos[i],
+                    navIndices[i], i == abaAtiva))
+                TrocarAbaDeslizante(TelaDaAbaCarrossel(i));
+        }
+
+        // Hover troca de aba depois de ~0,12 s parado sobre o item,
+        // só se o mouse mexeu desde a última troca (senão o mouse
+        // parado sobre a barra faria a tela ir e voltar sozinha).
+        if (hoverAgora < 0 || hoverAgora == abaAtiva
+            || !mouseMoveuDesdeTrocaAba || TransicaoAbaAtiva()
+            || Time.unscaledTime < travaHoverAbaAte)
+        {
+            hoverAbaCandidata = -1;
+        }
+        else if (hoverAbaCandidata != hoverAgora)
+        {
+            hoverAbaCandidata = hoverAgora;
+            hoverAbaDesde = Time.unscaledTime;
+        }
+        else if (Time.unscaledTime - hoverAbaDesde >= 0.12f)
+        {
+            TrocarAbaDeslizante(TelaDaAbaCarrossel(hoverAgora));
         }
 
         // Direita da barra: patente + moedas/conquistas + ícones.
         float xDir = w - margem;
         Rect areaComo = new Rect(xDir - 44f, 10f, 44f, 44f);
         if (DesenharIconeNavTopo(areaComo, "?",
-                ObterIconeKit("Icone_Tempo"), 6))
+                ObterIconeKit("Icone_Tempo"), 6)
+            && !TransicaoAbaAtiva())
             telaAtual = TelaMenu.ComoJogar;
         Rect areaOpcoes = new Rect(xDir - 96f, 10f, 44f, 44f);
         if (DesenharIconeNavTopo(areaOpcoes, "⚙",
-                ObterIconeKit("Icone_Opcoes"), 5))
+                ObterIconeKit("Icone_Opcoes"), 5)
+            && !TransicaoAbaAtiva())
         {
             focoOpcoes = 0;
             telaAtual = TelaMenu.Opcoes;
@@ -4454,6 +4631,19 @@ public class HUDXbox : MonoBehaviour
             barraXp.width * ProgressoOrbit.ProgressoPatente,
             barraXp.height), texBranca);
         GUI.color = Color.white;
+        GUI.color = corAnt;
+    }
+
+
+    private void DesenharLobbyNovo(float w, float h, PerfilManager perfil)
+    {
+        slotAbertoParaTroca = -1;
+        DadosLider liderEq = perfil.ObterLiderEquipado();
+        DadosSkin skinEq = perfil.ObterSkinEquipada();
+        Color corAnt = GUI.color;
+        float margem = 40f;
+
+        float altBarra = 64f; // barra desenhada por cima, fixa
 
         // ---- Nave equipada grande à direita sobre a plataforma ----
         float cxNave = w * 0.70f;
@@ -4516,10 +4706,8 @@ public class HUDXbox : MonoBehaviour
         if (DesenharBotaoMenu(btnPersonalizar, "Botao_Bag", null,
                 "PERSONALIZAR NA BOLSA", 8))
         {
-            abaBolsa = 0; focoGradeIndex = 0;
-            focoNaBarraSlotsBolsa = false;
-            scrollPos = Vector2.zero;
-            telaAtual = TelaMenu.Bolsa;
+            abaBolsa = 0;
+            TrocarAbaDeslizante(TelaMenu.Bolsa);
         }
 
         // ---- JOGAR grande embaixo à direita ----
@@ -4647,6 +4835,76 @@ public class HUDXbox : MonoBehaviour
         GUI.color = corAnt;
     }
 
+    private void DesenharConteudoAba(TelaMenu tela, float w, float h,
+        PerfilManager perfil)
+    {
+        switch (tela)
+        {
+            case TelaMenu.Bolsa:
+                DesenharTelaBolsaEstiloGrade(w, h, perfil);
+                break;
+            case TelaMenu.Loja:
+                DesenharTelaLojaEstiloGrade(w, h, perfil);
+                break;
+            case TelaMenu.Progresso:
+                DesenharTelaProgresso(w, h, perfil);
+                break;
+            case TelaMenu.Conquistas:
+                DesenharTelaConquistas(w, h, perfil);
+                break;
+            default:
+                DesenharLobbyNovo(w, h, perfil);
+                break;
+        }
+    }
+
+    // As 5 abas com a barra fixa por cima e o conteúdo deslizando:
+    // durante a transição desenha a aba saindo e a entrando lado a
+    // lado (só nesses ~0,35 s são 2 telas; fora isso, 1). O fundo
+    // do hangar e a barra ficam parados; quem arrasta é o conteúdo.
+    private void DesenharAbasDeslizantes(float w, float h,
+        PerfilManager perfil)
+    {
+        Matrix4x4 matrizBase = GUI.matrix;
+        if (TransicaoAbaAtiva())
+        {
+            // Clique/arrasto durante o deslize não acerta botão
+            // nenhum das duas telas (estão deslocadas).
+            EventType tipo = Event.current.type;
+            if (tipo == EventType.MouseDown || tipo == EventType.MouseUp
+                || tipo == EventType.MouseDrag
+                || tipo == EventType.ScrollWheel)
+                Event.current.Use();
+
+            float progresso = Mathf.Clamp01(
+                (Time.unscaledTime - inicioTransicaoAba)
+                / DuracaoTransicaoAba);
+            float suave = progresso * progresso
+                * (3f - 2f * progresso);
+            float deslocSaindo = -direcaoTransicaoAba * w * suave;
+            float deslocEntrando = direcaoTransicaoAba * w
+                * (1f - suave);
+
+            GUI.matrix = matrizBase * Matrix4x4.TRS(
+                new Vector3(deslocSaindo, 0f, 0f),
+                Quaternion.identity, Vector3.one);
+            DesenharConteudoAba(abaSaindo, w, h, perfil);
+
+            GUI.matrix = matrizBase * Matrix4x4.TRS(
+                new Vector3(deslocEntrando, 0f, 0f),
+                Quaternion.identity, Vector3.one);
+            DesenharConteudoAba(abaEntrando, w, h, perfil);
+
+            GUI.matrix = matrizBase;
+        }
+        else
+        {
+            DesenharConteudoAba(telaAtual, w, h, perfil);
+        }
+
+        DesenharBarraSuperiorAbas(w, perfil);
+    }
+
     private void DesenharMenusPrincipais(float w, float h, PerfilManager perfil)
     {
         if (telaAtual == TelaMenu.Titulo)
@@ -4683,10 +4941,11 @@ public class HUDXbox : MonoBehaviour
             return;
         }
 
-        // Lobby novo tem barra e layout próprios (conceito aprovado).
-        if (telaAtual == TelaMenu.Lobby)
+        // INÍCIO/BOLSA/LOJA/PROGRESSO/CONQUISTAS: abas deslizantes
+        // com a barra superior fixa.
+        if (EhAbaCarrossel(telaAtual))
         {
-            DesenharLobbyNovo(w, h, perfil);
+            DesenharAbasDeslizantes(w, h, perfil);
             return;
         }
 
@@ -5575,15 +5834,26 @@ public class HUDXbox : MonoBehaviour
 
     private Rect PainelTelaNova(float w, float h, string titulo, Color corTema)
     {
-        DesenharTextoComSombra(new Rect(0f, 62f, w, 36f),
-            titulo + " — [B] Voltar ao Lobby", estiloPainelTransparente);
-        Rect painel = new Rect((w - 880f) / 2f, 104f, 880f, h - 166f);
+        // Nas abas deslizantes a barra superior fixa ocupa o topo:
+        // título e painel descem para baixo dela e o VOLTAR desliza
+        // de volta para o INÍCIO. Opções/Como Jogar (fora do
+        // carrossel) mantêm o layout de sempre.
+        bool naAba = EhAbaCarrossel(telaAtual);
+        float tituloY = naAba ? 70f : 62f;
+        float painelY = naAba ? 112f : 104f;
+        DesenharTextoComSombra(new Rect(0f, tituloY, w, 36f),
+            titulo + " — [B] Voltar ao Início", estiloPainelTransparente);
+        Rect painel = new Rect((w - 880f) / 2f, painelY, 880f,
+            h - painelY - 62f);
         DesenharPainelVidroEscuro(painel, corTema);
 
         Rect btnVoltar = new Rect((w - 260f) / 2f, h - 54f, 260f, 46f);
         if (DesenharBotaoCustomizado(btnVoltar, TexturaBotaoVoltar(), "◄ VOLTAR [B]",
                 btnVoltar.Contains(Event.current.mousePosition), -1))
-            telaAtual = TelaMenu.Lobby;
+        {
+            if (naAba) TrocarAbaDeslizante(TelaMenu.Lobby);
+            else telaAtual = TelaMenu.Lobby;
+        }
         return painel;
     }
 
@@ -5924,7 +6194,7 @@ public class HUDXbox : MonoBehaviour
             "sem sofrer dano. Nos modos Livre e Campanha, cada base central solta soldadinhos " +
             "automáticos de tempos em tempos, que marcham sozinhos para os postos avançados.\n\n" +
             "MENUS: [D-pad ou analógico esquerdo] navega, [A] confirma, [B] volta, " +
-            "[LB / RB] troca de aba na Bolsa/Loja e o nível na Campanha.\n\n" +
+            "[LB / RB] desliza entre as abas do topo (Início, Bolsa, Loja, Progresso, Conquistas) e troca o nível na Campanha; na Bolsa/Loja, [Y] troca a categoria.\n\n" +
             "Se você morrer, renasce na sua base após a contagem de 5 segundos — o comandante " +
             "inimigo também. Fique de olho no alerta de base sob ataque e no radar (canto " +
             "inferior esquerdo): a seta vermelha na borda aponta para a base em perigo.";
@@ -5943,13 +6213,13 @@ public class HUDXbox : MonoBehaviour
         stTopoGuia.fontSize = 13;
         stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
         GUI.Label(new Rect(janela.x + 275f, janela.y + 10f, 710f, 28f),
-            Btn("[LB / RB] Trocar Aba  •  [D-Pad/Analógico] Navegar  •  [A] Equipar  •  [B] Voltar",
-                "[Q/E] Trocar Aba  •  Clique/[Setas] Navegar  •  [Enter] Equipar  •  [ESC] Voltar"), stTopoGuia);
+            Btn("[LB/RB] Abas  •  [Y] Categoria  •  [D-Pad] Navegar  •  [A] Equipar  •  [B] Início",
+                "[Q/E] Categoria  •  Clique/[Setas] Navegar  •  [Enter] Equipar  •  [ESC] Início"), stTopoGuia);
 
         Rect btnFecharX = new Rect(janela.xMax - 44f, janela.y + 8f, 34f, 30f);
         if (DesenharBotaoCustomizado(btnFecharX, null, "X", btnFecharX.Contains(Event.current.mousePosition), -1))
         {
-            telaAtual = TelaMenu.Lobby;
+            TrocarAbaDeslizante(TelaMenu.Lobby);
             return;
         }
 
@@ -6108,7 +6378,7 @@ public class HUDXbox : MonoBehaviour
         Rect btnVoltarBolsa = new Rect(colEsq.x + 14f, colEsq.yMax - 60f, colEsq.width - 28f, 46f);
         if (DesenharBotaoCustomizado(btnVoltarBolsa, TexturaBotaoVoltar(), "◄ VOLTAR [B]", btnVoltarBolsa.Contains(Event.current.mousePosition), -1))
         {
-            telaAtual = TelaMenu.Lobby;
+            TrocarAbaDeslizante(TelaMenu.Lobby);
             return;
         }
 
@@ -6475,13 +6745,13 @@ public class HUDXbox : MonoBehaviour
         stTopoGuia.fontSize = 13;
         stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
         GUI.Label(new Rect(janela.x + 275f, janela.y + 10f, 710f, 28f),
-            Btn("[LB / RB] Trocar Aba  •  [D-Pad/Analógico] Navegar  •  [A] Comprar  •  [B] Voltar",
-                "[Q/E] Trocar Aba  •  Clique/[Setas] Navegar  •  [Enter] Comprar  •  [ESC] Voltar"), stTopoGuia);
+            Btn("[LB/RB] Abas  •  [Y] Categoria  •  [D-Pad] Navegar  •  [A] Comprar  •  [B] Início",
+                "[Q/E] Categoria  •  Clique/[Setas] Navegar  •  [Enter] Comprar  •  [ESC] Início"), stTopoGuia);
 
         Rect btnFecharX = new Rect(janela.xMax - 44f, janela.y + 8f, 34f, 30f);
         if (!confirmandoCompra && DesenharBotaoCustomizado(btnFecharX, null, "X", btnFecharX.Contains(Event.current.mousePosition), -1))
         {
-            telaAtual = TelaMenu.Lobby;
+            TrocarAbaDeslizante(TelaMenu.Lobby);
             return;
         }
 
@@ -6629,7 +6899,7 @@ public class HUDXbox : MonoBehaviour
         Rect btnVoltarLoja = new Rect(colEsq.x + 14f, colEsq.yMax - 62f, colEsq.width - 28f, 46f);
         if (DesenharBotaoCustomizado(btnVoltarLoja, TexturaBotaoVoltar(), "◄ VOLTAR [B]", !confirmandoCompra && btnVoltarLoja.Contains(Event.current.mousePosition), -1))
         {
-            telaAtual = TelaMenu.Lobby;
+            TrocarAbaDeslizante(TelaMenu.Lobby);
             return;
         }
         GUI.enabled = true;
