@@ -132,7 +132,7 @@ public class FactionColorChanger : MonoBehaviour
         foreach (var r in renderers)
         {
             // .materials cria instâncias, assim não alteramos o asset compartilhado
-            foreach (var m in r.materials)
+            foreach (var m in (Application.isPlaying ? r.materials : r.sharedMaterials))
             {
                 if (m == null || !seen.Add(m)) continue;
 
