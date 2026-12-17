@@ -302,7 +302,8 @@ public class HUDXbox : MonoBehaviour
     // Kit de botões desenhados (opcional): PNGs sem texto em
     // Resources/Modelos3D/Botoes/ (Aba_Normal, Aba_Focada,
     // BotaoJogar_Normal, BotaoJogar_Focado, BotaoPadrao_Normal,
-    // BotaoPadrao_Focado, Painel_Normal, Painel_Focado), mesmo
+    // BotaoPadrao_Focado, Painel_Normal, Painel_Focado,
+    // BotaoVoltar_Normal, BotaoVoltar_Focado), mesmo
     // cache preguiçoso. Null quando o arquivo não foi extraído:
     // quem chamou mantém o desenho atual por código (fallback),
     // sem erro. Depois de extrair o kit é preciso reiniciar o
@@ -3325,6 +3326,65 @@ public class HUDXbox : MonoBehaviour
         return clicou;
     }
 
+    // Botão VOLTAR desenhado (BotaoVoltar_Normal/Focado, peça
+    // pintada 960x256): placa escura ciano com círculo vermelho
+    // vazio à esquerda; o código escreve B (controle) ou ESC
+    // (PC) dentro do círculo e VOLTAR na placa, trocando pelo
+    // último dispositivo. Sem os PNGs, cai no botão de sempre.
+    private bool DesenharBotaoVoltarDesenhado(Rect area, bool focado,
+        int indiceFocoModo)
+    {
+        bool hover = area.Contains(Event.current.mousePosition);
+        Texture2D texVoltar = (hover || focado)
+            ? (ObterBotaoDesenhado("BotaoVoltar_Focado") ??
+               ObterBotaoDesenhado("BotaoVoltar_Normal"))
+            : ObterBotaoDesenhado("BotaoVoltar_Normal");
+        if (texVoltar == null)
+            return DesenharBotaoCustomizado(area, TexturaBotaoVoltar(),
+                Btn("[B] VOLTAR", "[ESC] VOLTAR"), focado, indiceFocoModo);
+
+        if (hover && MouseMexeu() && indiceFocoModo >= 0)
+            focoEscolherModo = indiceFocoModo;
+        bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
+
+        Color corAnt = GUI.color;
+        GUI.color = Color.white;
+        GUI.DrawTexture(area, texVoltar, ScaleMode.StretchToFill, true);
+
+        // Letra dentro do círculo vermelho (centro a ~14,2% da
+        // largura da peça; ESC menor para caber).
+        GUIStyle estiloCirculo = new GUIStyle();
+        estiloCirculo.font = estiloHeaderTexto.font;
+        estiloCirculo.fontStyle = FontStyle.Bold;
+        estiloCirculo.alignment = TextAnchor.MiddleCenter;
+        estiloCirculo.fontSize = Mathf.RoundToInt(
+            area.height * (ultimoFoiControle ? 0.42f : 0.28f)
+            * OpcoesOrbit.FatorTexto);
+        estiloCirculo.normal.textColor = Color.white;
+        Rect areaCirculo = new Rect(area.x, area.y,
+            area.width * 0.284f, area.height);
+        GUI.Label(areaCirculo, Btn("B", "ESC"), estiloCirculo);
+
+        // VOLTAR centrado na placa, à direita do círculo.
+        GUIStyle estiloVoltar = new GUIStyle();
+        estiloVoltar.font = estiloHeaderTexto.font;
+        estiloVoltar.fontStyle = FontStyle.Bold;
+        estiloVoltar.alignment = TextAnchor.MiddleCenter;
+        estiloVoltar.fontSize = Mathf.RoundToInt(
+            17f * OpcoesOrbit.FatorTexto);
+        Rect areaTextoVoltar = new Rect(area.x + area.width * 0.28f,
+            area.y, area.width * 0.68f, area.height);
+        estiloVoltar.normal.textColor = new Color(0f, 0f, 0f, 0.90f);
+        GUI.Label(new Rect(areaTextoVoltar.x + 1f,
+            areaTextoVoltar.y + 1f, areaTextoVoltar.width,
+            areaTextoVoltar.height), "VOLTAR", estiloVoltar);
+        estiloVoltar.normal.textColor = (hover || focado)
+            ? new Color(0.85f, 1f, 1f) : Color.white;
+        GUI.Label(areaTextoVoltar, "VOLTAR", estiloVoltar);
+        GUI.color = corAnt;
+        return clicou;
+    }
+
     // Cantoneiras em L nos 4 cantos: aproxima a moldura chanfrada
     // sci-fi da referencia usando so retangulos (codigo, nao pintura).
     private void DesenharCantoneiras(Rect r, Color cor, float comp, float esp)
@@ -4520,20 +4580,20 @@ public class HUDXbox : MonoBehaviour
         GUI.DrawTexture(new Rect(0f, altBarra - 2f, w, 2f), texBranca);
         GUI.color = Color.white;
 
-        // Logo chamativa à esquerda: ícone desenhado
-        // (Modelos3D/Botoes/Logo_Icone.png) maior que a barra,
-        // com ORBIT / DOMINION ao lado em duas linhas. Sem o
-        // ícone, cai no logo antigo ou no nome em texto.
+        // Logo à esquerda: só o ícone desenhado
+        // (Modelos3D/Botoes/Logo_Icone.png), maior que a barra,
+        // sem o nome ORBIT DOMINION ao lado (pedido do Edlu).
+        // Sem o ícone, cai no logo antigo ou no nome em texto.
         float xNav = margem;
         Texture2D logoIcone = ObterBotaoDesenhado("Logo_Icone");
         Texture2D logoLobby = ObterImagemLobby("Logo_OrbitDominion");
         if (logoIcone != null && logoIcone.width > 0
             && logoIcone.height > 0)
         {
-            float altIcone = altBarra + 14f;
+            float altIcone = altBarra + 26f;
             float largIcone = altIcone * logoIcone.width
                 / logoIcone.height;
-            Rect areaIcone = new Rect(margem - 10f,
+            Rect areaIcone = new Rect(margem - 14f,
                 (altBarra - altIcone) * 0.5f, largIcone, altIcone);
             // Brilho ciano atrás do emblema.
             GUI.color = new Color(0.10f, 0.75f, 1f, 0.35f);
@@ -4544,24 +4604,7 @@ public class HUDXbox : MonoBehaviour
             GUI.color = Color.white;
             GUI.DrawTexture(areaIcone, logoIcone,
                 ScaleMode.StretchToFill, true);
-            float xTextoLogo = margem - 10f + largIcone + 10f;
-            GUIStyle stOrbit = CriarEstiloLobby(estiloHeaderTexto);
-            stOrbit.fontSize = Mathf.RoundToInt(
-                24f * OpcoesOrbit.FatorTexto);
-            stOrbit.fontStyle = FontStyle.Bold;
-            stOrbit.alignment = TextAnchor.LowerLeft;
-            stOrbit.normal.textColor = Color.white;
-            DesenharLabelLobby(new Rect(xTextoLogo, 2f, 190f, 32f),
-                "ORBIT", stOrbit);
-            GUIStyle stDominion = CriarEstiloLobby(estiloHeaderTexto);
-            stDominion.fontSize = Mathf.RoundToInt(
-                20f * OpcoesOrbit.FatorTexto);
-            stDominion.fontStyle = FontStyle.Bold;
-            stDominion.alignment = TextAnchor.UpperLeft;
-            stDominion.normal.textColor = new Color(0.30f, 0.90f, 1f);
-            DesenharLabelLobby(new Rect(xTextoLogo, 34f, 190f, 28f),
-                "DOMINION", stDominion);
-            xNav = xTextoLogo + 168f;
+            xNav = margem - 14f + largIcone + 26f;
         }
         else if (logoLobby != null && logoLobby.width > 0)
         {
@@ -5082,13 +5125,27 @@ public class HUDXbox : MonoBehaviour
 
             // Placa central do titulo: ORBIT DOMINION pequeno acima
             // e MODOS DE JOGO grande dentro da placa.
-            float largPlaca = 540f;
-            Rect placa = new Rect((w - largPlaca) / 2f, 34f, largPlaca, 62f);
-            GUI.color = new Color(0.03f, 0.09f, 0.16f, 0.92f);
-            GUI.DrawTexture(placa, texBranca);
-            GUI.color = Color.white;
-            DesenharBordaRetangulo(placa, new Color(0.30f, 0.92f, 1f, 0.90f), 2f);
-            DesenharCantoneiras(placa, new Color(0.30f, 0.92f, 1f, 1f), 22f, 3f);
+            float largPlaca = 560f;
+            Rect placa = new Rect((w - largPlaca) / 2f, 30f, largPlaca, 68f);
+            // Placa desenhada do kit atrás do título (BotaoPadrao);
+            // sem o PNG, fica a placa de vidro por código.
+            Texture2D texPlacaTitulo =
+                ObterBotaoDesenhado("BotaoPadrao_Normal");
+            if (texPlacaTitulo != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(placa.x - 8f, placa.y - 6f,
+                    placa.width + 16f, placa.height + 12f),
+                    texPlacaTitulo, ScaleMode.StretchToFill, true);
+            }
+            else
+            {
+                GUI.color = new Color(0.03f, 0.09f, 0.16f, 0.92f);
+                GUI.DrawTexture(placa, texBranca);
+                GUI.color = Color.white;
+                DesenharBordaRetangulo(placa, new Color(0.30f, 0.92f, 1f, 0.90f), 2f);
+                DesenharCantoneiras(placa, new Color(0.30f, 0.92f, 1f, 1f), 22f, 3f);
+            }
 
             GUIStyle estiloNomeJogo = new GUIStyle(estiloHeaderTexto);
             estiloNomeJogo.fontSize = Mathf.RoundToInt(13f * OpcoesOrbit.FatorTexto);
@@ -5154,10 +5211,9 @@ public class HUDXbox : MonoBehaviour
 
             // VOLTAR embaixo, centralizado, com o prompt na frente
             // dentro do botao ([B] controle / [ESC] teclado).
-            Rect btnVoltarLobby = new Rect((w - 280f) / 2f, h - 66f, 280f, 46f);
-            bool hoverVoltar = btnVoltarLobby.Contains(Event.current.mousePosition);
-            if (DesenharBotaoCustomizado(btnVoltarLobby, null,
-                Btn("[B] VOLTAR", "[ESC] VOLTAR"), hoverVoltar || focoEscolherModo == 3, 3))
+            Rect btnVoltarLobby = new Rect((w - 216f) / 2f, h - 72f, 216f, 58f);
+            if (DesenharBotaoVoltarDesenhado(btnVoltarLobby,
+                focoEscolherModo == 3, 3))
                 telaAtual = TelaMenu.Lobby;
         }
 
@@ -5926,27 +5982,34 @@ public class HUDXbox : MonoBehaviour
         GUI.color = corAnt;
     }
 
-    private Rect PainelTelaNova(float w, float h, string titulo, Color corTema)
+    private Rect PainelTelaNova(float w, float h, string titulo, Color corTema,
+        bool mostrarVoltar = true)
     {
         // Nas abas deslizantes a barra superior fixa ocupa o topo:
-        // título e painel descem para baixo dela e o VOLTAR desliza
-        // de volta para o INÍCIO. Opções/Como Jogar (fora do
-        // carrossel) mantêm o layout de sempre.
+        // título e painel descem para baixo dela. Progresso e
+        // Conquistas não têm botão Voltar (volta é LB/RB no
+        // controle ou mouse nas abas); Opções e Como Jogar, fora
+        // do carrossel, mantêm o VOLTAR desenhado embaixo.
         bool naAba = EhAbaCarrossel(telaAtual);
         float tituloY = naAba ? 70f : 62f;
         float painelY = naAba ? 112f : 104f;
         DesenharTextoComSombra(new Rect(0f, tituloY, w, 36f),
-            titulo + " — [B] Voltar ao Início", estiloPainelTransparente);
+            mostrarVoltar
+                ? titulo + Btn(" — [B] Voltar ao Início",
+                    " — [ESC] Voltar ao Início")
+                : titulo, estiloPainelTransparente);
         Rect painel = new Rect((w - 880f) / 2f, painelY, 880f,
-            h - painelY - 62f);
+            h - painelY - (mostrarVoltar ? 70f : 18f));
         DesenharPainelVidroEscuro(painel, corTema);
 
-        Rect btnVoltar = new Rect((w - 260f) / 2f, h - 54f, 260f, 46f);
-        if (DesenharBotaoCustomizado(btnVoltar, TexturaBotaoVoltar(), "◄ VOLTAR [B]",
-                btnVoltar.Contains(Event.current.mousePosition), -1))
+        if (mostrarVoltar)
         {
-            if (naAba) TrocarAbaDeslizante(TelaMenu.Lobby);
-            else telaAtual = TelaMenu.Lobby;
+            Rect btnVoltar = new Rect((w - 216f) / 2f, h - 64f, 216f, 58f);
+            if (DesenharBotaoVoltarDesenhado(btnVoltar, false, -1))
+            {
+                if (naAba) TrocarAbaDeslizante(TelaMenu.Lobby);
+                else telaAtual = TelaMenu.Lobby;
+            }
         }
         return painel;
     }
@@ -5954,7 +6017,7 @@ public class HUDXbox : MonoBehaviour
     private void DesenharTelaProgresso(float w, float h, PerfilManager perfil)
     {
         ProgressoOrbit.GarantirCarregado();
-        Rect painel = PainelTelaNova(w, h, "PROGRESSO E RECORDES", new Color(0.18f, 0.85f, 1f));
+        Rect painel = PainelTelaNova(w, h, "PROGRESSO E RECORDES", new Color(0.18f, 0.85f, 1f), false);
 
         int indicePatente = ProgressoOrbit.IndicePatente;
         Texture2D iconePatente = ObterIconePatenteAtual();
@@ -6113,7 +6176,7 @@ public class HUDXbox : MonoBehaviour
         linhaY += 5f * 24f + 2f;
 
         // Próximas conquistas (as mais perto de completar), se couber
-        // acima do botão Voltar; em janela baixa, a grade e os
+        // acima do rodapé; em janela baixa, a grade e os
         // recordes têm prioridade e esta parte simplesmente some.
         if (linhaY + 86f < painel.yMax)
         {
@@ -6138,7 +6201,7 @@ public class HUDXbox : MonoBehaviour
         ProgressoOrbit.GarantirCarregado();
         Rect painel = PainelTelaNova(w, h,
             "CONQUISTAS (" + ProgressoOrbit.TotalConquistasDesbloqueadas + "/" + ProgressoOrbit.Conquistas.Count + ")",
-            new Color(0.18f, 0.85f, 1f));
+            new Color(0.18f, 0.85f, 1f), false);
 
         GUIStyle estiloNome = new GUIStyle(estiloHeaderTexto);
         estiloNome.fontSize = Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
@@ -6317,7 +6380,7 @@ public class HUDXbox : MonoBehaviour
             return;
         }
 
-        // Coluna Esquerda (Categorias + Vitrine Equipamento Ativo + Voltar)
+        // Coluna Esquerda (Categorias + Vitrine Equipamento Ativo)
         Rect colEsq = new Rect(janela.x + 18f, janela.y + 18f, 256f, janela.height - 36f);
         DesenharPainelVidroEscuro(colEsq, new Color(0.16f, 0.65f, 0.90f));
 
@@ -6361,7 +6424,7 @@ public class HUDXbox : MonoBehaviour
         // =========================================================
         DadosLider liderEq = perfil.ObterLiderEquipado();
         DadosSkin skinEq = perfil.ObterSkinEquipada();
-        Rect boxPreview = new Rect(colEsq.x + 14f, colEsq.y + 206f, colEsq.width - 28f, colEsq.height - 280f);
+        Rect boxPreview = new Rect(colEsq.x + 14f, colEsq.y + 206f, colEsq.width - 28f, colEsq.height - 222f);
         GUI.color = new Color(0.09f, 0.18f, 0.29f, 0.95f);
         GUI.DrawTexture(boxPreview, texBranca);
         GUI.color = Color.white;
@@ -6468,13 +6531,8 @@ public class HUDXbox : MonoBehaviour
             DesenharBordaRetangulo(rMini, slotAlvo ? new Color(1f, 0.85f, 0.25f, 0.95f) : new Color(0.20f, 0.82f, 1f, 0.45f), slotAlvo ? 1.5f : 1f);
         }
 
-        // Botão Voltar
-        Rect btnVoltarBolsa = new Rect(colEsq.x + 14f, colEsq.yMax - 60f, colEsq.width - 28f, 46f);
-        if (DesenharBotaoCustomizado(btnVoltarBolsa, TexturaBotaoVoltar(), "◄ VOLTAR [B]", btnVoltarBolsa.Contains(Event.current.mousePosition), -1))
-        {
-            TrocarAbaDeslizante(TelaMenu.Lobby);
-            return;
-        }
+        // Sem botão Voltar na Bolsa: volta é LB/RB no controle
+        // ou mouse nas abas do topo (pedido do Edlu).
 
         // =========================================================
         // ÁREA DA GRADE DIREITA
@@ -6849,7 +6907,7 @@ public class HUDXbox : MonoBehaviour
             return;
         }
 
-        // Coluna Esquerda (Categorias + Saldo de Moedas + Voltar)
+        // Coluna Esquerda (Categorias + Saldo de Moedas)
         Rect colEsq = new Rect(janela.x + 18f, janela.y + 18f, 246f, janela.height - 36f);
         DesenharPainelVidroEscuro(colEsq, new Color(0.18f, 0.85f, 1f));
 
@@ -6893,7 +6951,7 @@ public class HUDXbox : MonoBehaviour
         // abas: o modelo gira igual ao da bolsa, para ver antes de
         // comprar. A caixa ocupa só o vão entre as abas e o saldo,
         // em qualquer altura de janela; se o vão ficar pequeno
-        // demais, ela some em vez de cobrir saldo ou VOLTAR.
+        // demais, ela some em vez de cobrir o saldo.
         Rect boxVitrineLoja = new Rect(colEsq.x + 14f, colEsq.y + 248f,
             colEsq.width - 28f, (colEsq.yMax - 140f) - (colEsq.y + 248f));
         if (boxVitrineLoja.height >= 110f)
@@ -6975,7 +7033,7 @@ public class HUDXbox : MonoBehaviour
         }
 
         // Caixa de Moedas em Destaque
-        Rect boxMoedas = new Rect(colEsq.x + 14f, colEsq.yMax - 128f, colEsq.width - 28f, 54f);
+        Rect boxMoedas = new Rect(colEsq.x + 14f, colEsq.yMax - 68f, colEsq.width - 28f, 54f);
         GUI.color = new Color(0.09f, 0.18f, 0.29f, 0.95f);
         GUI.DrawTexture(boxMoedas, texBranca);
         GUI.color = Color.white;
@@ -6989,14 +7047,8 @@ public class HUDXbox : MonoBehaviour
         DesenharIconeKit(new Rect(boxMoedas.x + 10f,
             boxMoedas.center.y - 15f, 30f, 30f), "Icone_Moeda");
 
-        GUI.enabled = !confirmandoCompra;
-        Rect btnVoltarLoja = new Rect(colEsq.x + 14f, colEsq.yMax - 62f, colEsq.width - 28f, 46f);
-        if (DesenharBotaoCustomizado(btnVoltarLoja, TexturaBotaoVoltar(), "◄ VOLTAR [B]", !confirmandoCompra && btnVoltarLoja.Contains(Event.current.mousePosition), -1))
-        {
-            TrocarAbaDeslizante(TelaMenu.Lobby);
-            return;
-        }
-        GUI.enabled = true;
+        // Sem botão Voltar na Loja: volta é LB/RB no controle
+        // ou mouse nas abas do topo (pedido do Edlu).
 
         // Grade de Produtos
         Rect areaGrade = new Rect(colEsq.xMax + 18f, janela.y + 46f, janela.width - colEsq.width - 54f, janela.height - 64f);
