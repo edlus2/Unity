@@ -1,8 +1,28 @@
 # Pasta Botoes
 
-Aqui ficam as imagens dos botões do menu (arquivos `.png`, sem texto dentro — o jogo escreve o nome por cima, com o ícone à esquerda).
+Aqui ficam as imagens dos botões do menu (arquivos `.png`, sem texto
+dentro — o jogo escreve o nome por cima).
 
-## Nomes certos dos arquivos
+## Kit desenhado do lobby (novo)
+
+Extrair o `OrbitDominion_BotoesDesenhados.zip` dentro de
+`Modelos3D/` (os arquivos caem nesta pasta `Botoes/`), fazer Push
+pelo GitHub Desktop e reiniciar o jogo (a ausência fica em cache).
+
+- `Aba_Normal.png` / `Aba_Focada.png` — abas da barra superior
+  (INÍCIO, BOLSA, LOJA, PROGRESSO, CONQUISTAS)
+- `BotaoJogar_Normal.png` / `BotaoJogar_Focado.png` — JOGAR grande
+  do lobby (o ícone e o texto são do código, por cima)
+- `BotaoPadrao_Normal.png` / `BotaoPadrao_Focado.png` — botão comum
+  das telas (guardado para as próximas telas)
+- `Painel_Normal.png` / `Painel_Focado.png` — painel/card de vidro
+  (guardado para as próximas telas)
+
+Sem esses arquivos o jogo usa o desenho atual por código (fallback),
+sem erro. Normal = vidro escuro; Focado = aceso no hover/foco do
+controle. Nenhum destaque permanente.
+
+## Botões com ícone (kit antigo, continua valendo)
 
 - `Botao_Play.png` — PLAY
 - `Botao_Bag.png` — BAG (bolsa)
@@ -15,4 +35,5 @@ Aqui ficam as imagens dos botões do menu (arquivos `.png`, sem texto dentro —
 
 Esses nomes já estão certos e não mudam.
 
-**Renomear:** sempre dentro do Unity, na janela Project, para o arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
+**Renomear:** sempre dentro do Unity, na janela Project, para o
+arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
