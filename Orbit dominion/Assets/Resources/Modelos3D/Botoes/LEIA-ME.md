@@ -17,6 +17,12 @@ pelo GitHub Desktop e reiniciar o jogo (a ausência fica em cache).
   das telas (guardado para as próximas telas)
 - `Painel_Normal.png` / `Painel_Focado.png` — painel/card de vidro
   (guardado para as próximas telas)
+- `Logo_Icone.png` — ícone da logo na barra superior (só o ícone,
+  sem o nome ao lado)
+- `BotaoVoltar_Normal.png` / `BotaoVoltar_Focado.png` — botão VOLTAR
+  desenhado e mais curto, círculo vermelho vazio à esquerda (o código
+  escreve B no controle ou ESC no PC dentro do círculo e VOLTAR na
+  placa); usado na tela de modos, Opções e Como Jogar
 
 Sem esses arquivos o jogo usa o desenho atual por código (fallback),
 sem erro. Normal = vidro escuro; Focado = aceso no hover/foco do
@@ -37,5 +43,3 @@ Esses nomes já estão certos e não mudam.
 
 **Renomear:** sempre dentro do Unity, na janela Project, para o
 arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
-
-- `Logo_Icone.png` — emblema da logo (fundo transparente), grande no canto esquerdo da barra do lobby.
