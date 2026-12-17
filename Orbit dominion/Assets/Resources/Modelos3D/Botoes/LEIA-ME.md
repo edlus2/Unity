@@ -22,7 +22,12 @@ pelo GitHub Desktop e reiniciar o jogo (a ausência fica em cache).
 - `BotaoVoltar_Normal.png` / `BotaoVoltar_Focado.png` — botão VOLTAR
   desenhado e mais curto, círculo vermelho vazio à esquerda (o código
   escreve B no controle ou ESC no PC dentro do círculo e VOLTAR na
-  placa); usado na tela de modos, Opções e Como Jogar
+  placa); usado na tela de modos, dentro dos modos (Livre, Campanha
+  e Sobrevivência), Opções e Como Jogar
+- `BotaoSelecionar_Normal.png` / `BotaoSelecionar_Focado.png` — botão
+  SELECIONAR desenhado, círculo verde vazio à esquerda (o código
+  escreve A no controle ou Enter no PC dentro do círculo e
+  SELECIONAR na placa); usado nos 3 cards da tela de modos
 
 Sem esses arquivos o jogo usa o desenho atual por código (fallback),
 sem erro. Normal = vidro escuro; Focado = aceso no hover/foco do
