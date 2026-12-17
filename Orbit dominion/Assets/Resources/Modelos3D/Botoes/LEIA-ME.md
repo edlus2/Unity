@@ -37,3 +37,5 @@ Esses nomes já estão certos e não mudam.
 
 **Renomear:** sempre dentro do Unity, na janela Project, para o
 arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
+
+- `Logo_Icone.png` — emblema da logo (fundo transparente), grande no canto esquerdo da barra do lobby.

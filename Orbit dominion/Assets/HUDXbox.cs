@@ -299,6 +299,19 @@ public class HUDXbox : MonoBehaviour
         return ObterImagemResources("Modelos3D/Icones/" + nome);
     }
 
+    // Kit de botões desenhados (opcional): PNGs sem texto em
+    // Resources/Modelos3D/Botoes/ (Aba_Normal, Aba_Focada,
+    // BotaoJogar_Normal, BotaoJogar_Focado, BotaoPadrao_Normal,
+    // BotaoPadrao_Focado, Painel_Normal, Painel_Focado), mesmo
+    // cache preguiçoso. Null quando o arquivo não foi extraído:
+    // quem chamou mantém o desenho atual por código (fallback),
+    // sem erro. Depois de extrair o kit é preciso reiniciar o
+    // jogo para as peças aparecerem (ausência em cache).
+    private Texture2D ObterBotaoDesenhado(string nome)
+    {
+        return ObterImagemResources("Modelos3D/Botoes/" + nome);
+    }
+
     // Ícones das patentes (sistema de 25: Recruta/Elite/Tenente/
     // Capitão/General, Nv. 1 a 5): PNGs em
     // Resources/Modelos3D/Patentes/Patente_<Categoria>_<nivel>
@@ -4379,6 +4392,29 @@ public class HUDXbox : MonoBehaviour
         bool focado = indiceBotaoLobby == indice;
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
 
+        // Placa desenhada da aba (kit Botoes/Aba_*), quando o PNG
+        // existir: normal no vidro escuro, focada acesa no foco/
+        // hover; a aba ativa sem foco ganha só um tom ciano leve
+        // (o sublinhado continua marcando onde está). Sem o kit,
+        // fica o texto direto na barra, como antes (fallback).
+        // Só o desenho muda: clique, hover, foco e o deslize das
+        // abas continuam exatamente os mesmos.
+        Texture2D placaAba = (focado || hover)
+            ? (ObterBotaoDesenhado("Aba_Focada") ??
+               ObterBotaoDesenhado("Aba_Normal"))
+            : ObterBotaoDesenhado("Aba_Normal");
+        if (placaAba != null)
+        {
+            Rect areaPlaca = new Rect(area.x + 3f, area.y + 8f,
+                area.width - 6f, area.height - 16f);
+            Color corAntPlaca = GUI.color;
+            GUI.color = ativa && !focado && !hover
+                ? new Color(0.80f, 0.97f, 1f, 1f) : Color.white;
+            GUI.DrawTexture(areaPlaca, placaAba,
+                ScaleMode.StretchToFill, true);
+            GUI.color = corAntPlaca;
+        }
+
         GUIStyle st = CriarEstiloLobby(estiloHeaderTexto);
         st.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
         st.alignment = TextAnchor.MiddleCenter;
@@ -4484,10 +4520,50 @@ public class HUDXbox : MonoBehaviour
         GUI.DrawTexture(new Rect(0f, altBarra - 2f, w, 2f), texBranca);
         GUI.color = Color.white;
 
-        // Logo pequena à esquerda (ou nome em texto).
+        // Logo chamativa à esquerda: ícone desenhado
+        // (Modelos3D/Botoes/Logo_Icone.png) maior que a barra,
+        // com ORBIT / DOMINION ao lado em duas linhas. Sem o
+        // ícone, cai no logo antigo ou no nome em texto.
         float xNav = margem;
+        Texture2D logoIcone = ObterBotaoDesenhado("Logo_Icone");
         Texture2D logoLobby = ObterImagemLobby("Logo_OrbitDominion");
-        if (logoLobby != null && logoLobby.width > 0)
+        if (logoIcone != null && logoIcone.width > 0
+            && logoIcone.height > 0)
+        {
+            float altIcone = altBarra + 14f;
+            float largIcone = altIcone * logoIcone.width
+                / logoIcone.height;
+            Rect areaIcone = new Rect(margem - 10f,
+                (altBarra - altIcone) * 0.5f, largIcone, altIcone);
+            // Brilho ciano atrás do emblema.
+            GUI.color = new Color(0.10f, 0.75f, 1f, 0.35f);
+            GUI.DrawTexture(new Rect(areaIcone.x - 3f,
+                areaIcone.y - 3f, areaIcone.width + 6f,
+                areaIcone.height + 6f), logoIcone,
+                ScaleMode.StretchToFill, true);
+            GUI.color = Color.white;
+            GUI.DrawTexture(areaIcone, logoIcone,
+                ScaleMode.StretchToFill, true);
+            float xTextoLogo = margem - 10f + largIcone + 10f;
+            GUIStyle stOrbit = CriarEstiloLobby(estiloHeaderTexto);
+            stOrbit.fontSize = Mathf.RoundToInt(
+                24f * OpcoesOrbit.FatorTexto);
+            stOrbit.fontStyle = FontStyle.Bold;
+            stOrbit.alignment = TextAnchor.LowerLeft;
+            stOrbit.normal.textColor = Color.white;
+            DesenharLabelLobby(new Rect(xTextoLogo, 2f, 190f, 32f),
+                "ORBIT", stOrbit);
+            GUIStyle stDominion = CriarEstiloLobby(estiloHeaderTexto);
+            stDominion.fontSize = Mathf.RoundToInt(
+                20f * OpcoesOrbit.FatorTexto);
+            stDominion.fontStyle = FontStyle.Bold;
+            stDominion.alignment = TextAnchor.UpperLeft;
+            stDominion.normal.textColor = new Color(0.30f, 0.90f, 1f);
+            DesenharLabelLobby(new Rect(xTextoLogo, 34f, 190f, 28f),
+                "DOMINION", stDominion);
+            xNav = xTextoLogo + 168f;
+        }
+        else if (logoLobby != null && logoLobby.width > 0)
         {
             float altLogo = altBarra - 14f;
             float largLogo = altLogo * logoLobby.width / logoLobby.height;
@@ -4720,15 +4796,33 @@ public class HUDXbox : MonoBehaviour
         bool focadoJogar = indiceBotaoLobby == 0;
         bool clicouJogar = BotaoComSom(btnJogar,
             GUIContent.none, GUIStyle.none);
-        GUI.color = focadoJogar || hoverJogar
-            ? new Color(0.08f, 0.30f, 0.45f, 0.95f)
-            : new Color(0.03f, 0.12f, 0.22f, 0.88f);
-        GUI.DrawTexture(btnJogar, texBranca);
-        GUI.color = Color.white;
-        DesenharBordaRetangulo(btnJogar, new Color(0.30f, 0.90f, 1f,
-            focadoJogar || hoverJogar ? 1f : 0.55f), 2f);
-        DesenharCantoneiras(btnJogar, new Color(0.35f, 0.95f, 1f,
-            focadoJogar || hoverJogar ? 1f : 0.65f), 24f, 3f);
+        // Placa desenhada do JOGAR (kit Botoes/BotaoJogar_*),
+        // quando o PNG existir: normal no vidro escuro, focada
+        // acesa no foco/hover, com ícone e texto do código por
+        // cima. Sem o kit, fica o retângulo desenhado por código,
+        // como antes (fallback). Clique e foco não mudam.
+        Texture2D placaJogar = (focadoJogar || hoverJogar)
+            ? (ObterBotaoDesenhado("BotaoJogar_Focado") ??
+               ObterBotaoDesenhado("BotaoJogar_Normal"))
+            : ObterBotaoDesenhado("BotaoJogar_Normal");
+        if (placaJogar != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(btnJogar, placaJogar,
+                ScaleMode.StretchToFill, true);
+        }
+        else
+        {
+            GUI.color = focadoJogar || hoverJogar
+                ? new Color(0.08f, 0.30f, 0.45f, 0.95f)
+                : new Color(0.03f, 0.12f, 0.22f, 0.88f);
+            GUI.DrawTexture(btnJogar, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(btnJogar, new Color(0.30f, 0.90f, 1f,
+                focadoJogar || hoverJogar ? 1f : 0.55f), 2f);
+            DesenharCantoneiras(btnJogar, new Color(0.35f, 0.95f, 1f,
+                focadoJogar || hoverJogar ? 1f : 0.65f), 24f, 3f);
+        }
         DesenharBordaFoco(btnJogar, focadoJogar || hoverJogar);
 
         Texture2D icJogar = ObterIconeKit("Icone_Jogar");
