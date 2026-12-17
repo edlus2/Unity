@@ -28,6 +28,14 @@ pelo GitHub Desktop e reiniciar o jogo (a ausência fica em cache).
   SELECIONAR desenhado, círculo verde vazio à esquerda (o código
   escreve A no controle ou Enter no PC dentro do círculo e
   SELECIONAR na placa); usado nos 3 cards da tela de modos
+- Botões com a escrita já pintada na imagem (o jogo só escolhe a
+  imagem pelo último dispositivo, sem escrever por cima e sem
+  achatar): `BotaoSelecionarA_Normal/Focado.png` (A SELECIONAR,
+  controle), `BotaoSelecionarEnter_Normal/Focado.png` (Enter
+  SELECIONAR, PC), `BotaoVoltarB_Normal/Focado.png` (B VOLTAR,
+  controle) e `BotaoVoltarESC_Normal/Focado.png` (ESC VOLTAR, PC).
+  São os usados de verdade; os de círculo vazio acima ficam de
+  reserva (fallback) se essas imagens faltarem
 
 Sem esses arquivos o jogo usa o desenho atual por código (fallback),
 sem erro. Normal = vidro escuro; Focado = aceso no hover/foco do

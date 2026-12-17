@@ -304,7 +304,8 @@ public class HUDXbox : MonoBehaviour
     // BotaoJogar_Normal, BotaoJogar_Focado, BotaoPadrao_Normal,
     // BotaoPadrao_Focado, Painel_Normal, Painel_Focado,
     // BotaoVoltar_Normal, BotaoVoltar_Focado,
-    // BotaoSelecionar_Normal, BotaoSelecionar_Focado), mesmo
+    // BotaoSelecionar_Normal, BotaoSelecionar_Focado e os pintados
+    // BotaoSelecionarA/Enter_Normal/Focado, BotaoVoltarB/ESC_Normal/Focado), mesmo
     // cache preguiçoso. Null quando o arquivo não foi extraído:
     // quem chamou mantém o desenho atual por código (fallback),
     // sem erro. Depois de extrair o kit é preciso reiniciar o
@@ -3327,6 +3328,18 @@ public class HUDXbox : MonoBehaviour
         return clicou;
     }
 
+    // Retângulo centrado na área com a proporção da textura
+    // (ScaleToFit manual): imagem pintada nunca achata.
+    private Rect RectProporcional(Rect area, Texture2D tex)
+    {
+        float escala = Mathf.Min(area.width / tex.width,
+            area.height / tex.height);
+        float w = tex.width * escala;
+        float h = tex.height * escala;
+        return new Rect(area.x + (area.width - w) / 2f,
+            area.y + (area.height - h) / 2f, w, h);
+    }
+
     // Botão VOLTAR desenhado (BotaoVoltar_Normal/Focado, peça
     // pintada 960x256): placa escura ciano com círculo vermelho
     // vazio à esquerda; o código escreve B (controle) ou ESC
@@ -3336,6 +3349,27 @@ public class HUDXbox : MonoBehaviour
         int indiceFocoModo)
     {
         bool hover = area.Contains(Event.current.mousePosition);
+        // Escrita já pintada na imagem (B no controle, ESC no PC):
+        // só desenha a peça certa, sem texto por cima e sem achatar.
+        string nomePintado = ultimoFoiControle
+            ? "BotaoVoltarB" : "BotaoVoltarESC";
+        Texture2D texPintado = (hover || focado)
+            ? (ObterBotaoDesenhado(nomePintado + "_Focado") ??
+               ObterBotaoDesenhado(nomePintado + "_Normal"))
+            : ObterBotaoDesenhado(nomePintado + "_Normal");
+        if (texPintado != null)
+        {
+            if (hover && MouseMexeu() && indiceFocoModo >= 0)
+                focoEscolherModo = indiceFocoModo;
+            bool clicouPintado = BotaoComSom(area, GUIContent.none,
+                GUIStyle.none);
+            Color corAntPintado = GUI.color;
+            GUI.color = Color.white;
+            GUI.DrawTexture(RectProporcional(area, texPintado),
+                texPintado, ScaleMode.StretchToFill, true);
+            GUI.color = corAntPintado;
+            return clicouPintado;
+        }
         Texture2D texVoltar = (hover || focado)
             ? (ObterBotaoDesenhado("BotaoVoltar_Focado") ??
                ObterBotaoDesenhado("BotaoVoltar_Normal"))
@@ -3350,7 +3384,7 @@ public class HUDXbox : MonoBehaviour
 
         Color corAnt = GUI.color;
         GUI.color = Color.white;
-        GUI.DrawTexture(area, texVoltar, ScaleMode.StretchToFill, true);
+        GUI.DrawTexture(RectProporcional(area, texVoltar), texVoltar, ScaleMode.StretchToFill, true);
 
         // Letra dentro do círculo vermelho (centro a ~14,2% da
         // largura da peça; ESC menor para caber).
@@ -3394,6 +3428,24 @@ public class HUDXbox : MonoBehaviour
     // Devolve false sem os PNGs, para o chamador usar o fallback.
     private bool DesenharBotaoSelecionarDesenhado(Rect area, bool focado)
     {
+        // Escrita já pintada na imagem (A no controle, Enter no
+        // PC): só desenha a peça certa, sem texto por cima e sem
+        // achatar. Só desenho: o clique é do card inteiro.
+        string nomePintado = ultimoFoiControle
+            ? "BotaoSelecionarA" : "BotaoSelecionarEnter";
+        Texture2D texPintado = focado
+            ? (ObterBotaoDesenhado(nomePintado + "_Focado") ??
+               ObterBotaoDesenhado(nomePintado + "_Normal"))
+            : ObterBotaoDesenhado(nomePintado + "_Normal");
+        if (texPintado != null)
+        {
+            Color corAntPintado = GUI.color;
+            GUI.color = Color.white;
+            GUI.DrawTexture(RectProporcional(area, texPintado),
+                texPintado, ScaleMode.StretchToFill, true);
+            GUI.color = corAntPintado;
+            return true;
+        }
         Texture2D texSel = focado
             ? (ObterBotaoDesenhado("BotaoSelecionar_Focado") ??
                ObterBotaoDesenhado("BotaoSelecionar_Normal"))
@@ -3402,7 +3454,7 @@ public class HUDXbox : MonoBehaviour
 
         Color corAnt = GUI.color;
         GUI.color = Color.white;
-        GUI.DrawTexture(area, texSel, ScaleMode.StretchToFill, true);
+        GUI.DrawTexture(RectProporcional(area, texSel), texSel, ScaleMode.StretchToFill, true);
 
         // Letra dentro do círculo verde (centro a ~13,8% da
         // largura da peça; Enter menor para caber).
@@ -3548,12 +3600,12 @@ public class HUDXbox : MonoBehaviour
         estiloDif.alignment = TextAnchor.MiddleCenter;
         estiloDif.richText = true;
         estiloDif.normal.textColor = new Color(0.92f, 0.96f, 1f);
-        GUI.Label(new Rect(r.x + 12f, r.yMax - 108f, r.width - 24f, 28f),
+        GUI.Label(new Rect(r.x + 12f, r.yMax - 122f, r.width - 24f, 28f),
             "Dificuldade:  " + estrelas, estiloDif);
 
         // 7. Botao SELECIONAR dentro do card, com o prompt na frente
         // ([A] no controle, [Enter] no teclado) — nada de dica solta.
-        Rect rodape = new Rect(r.x + 30f, r.yMax - 66f, r.width - 60f, 46f);
+        Rect rodape = new Rect(r.x + 25f, r.yMax - 84f, r.width - 50f, 72f);
         if (!DesenharBotaoSelecionarDesenhado(rodape, destaque))
         {
         GUI.color = destaque
@@ -5267,7 +5319,7 @@ public class HUDXbox : MonoBehaviour
 
             // VOLTAR embaixo, centralizado, com o prompt na frente
             // dentro do botao ([B] controle / [ESC] teclado).
-            Rect btnVoltarLobby = new Rect((w - 216f) / 2f, h - 72f, 216f, 58f);
+            Rect btnVoltarLobby = new Rect((w - 210f) / 2f, h - 76f, 210f, 68f);
             if (DesenharBotaoVoltarDesenhado(btnVoltarLobby,
                 focoEscolherModo == 3, 3))
                 telaAtual = TelaMenu.Lobby;
@@ -5473,7 +5525,7 @@ public class HUDXbox : MonoBehaviour
             // RODAPÉ: VOLTAR E INICIAR BATALHA LIVRE (LOGO ABAIXO DOS SLOTS)
             // =========================================================
             float rodapeY = slotsY + slotsH + 8f;
-            Rect btnVoltarBL = new Rect(margemX, rodapeY - 3f, 216f, 52f);
+            Rect btnVoltarBL = new Rect(margemX, rodapeY - 9f, 196f, 62f);
             bool hoverVoltarBL = btnVoltarBL.Contains(Event.current.mousePosition);
             if (hoverVoltarBL && MouseMexeu()) focoBatalhaLivre = 17;
             if (DesenharBotaoVoltarDesenhado(btnVoltarBL, hoverVoltarBL || focoBatalhaLivre == 17, -1))
@@ -5764,7 +5816,7 @@ public class HUDXbox : MonoBehaviour
 
             // 4. Rodapé Padronizado (Voltar e Jogar Fase)
             float rodapeY = janelaTorre.yMax - 62f;
-            Rect btnVoltarTorre = new Rect(janelaTorre.x + 24f, rodapeY - 3f, 216f, 52f);
+            Rect btnVoltarTorre = new Rect(janelaTorre.x + 24f, rodapeY - 9f, 196f, 62f);
             bool hoverVoltarTorre = btnVoltarTorre.Contains(Event.current.mousePosition);
             if (DesenharBotaoVoltarDesenhado(btnVoltarTorre, hoverVoltarTorre, -1))
                 telaAtual = TelaMenu.EscolherModo;
@@ -5978,7 +6030,7 @@ public class HUDXbox : MonoBehaviour
             // RODAPÉ PADRONIZADO: VOLTAR E INICIAR SOBREVIVÊNCIA
             // =========================================================
             float rodapeY = painelY + painelH + 18f;
-            Rect btnVoltarSob = new Rect(margemX, rodapeY - 3f, 216f, 52f);
+            Rect btnVoltarSob = new Rect(margemX, rodapeY - 9f, 196f, 62f);
             bool hoverVoltarSob = btnVoltarSob.Contains(Event.current.mousePosition);
             if (hoverVoltarSob && MouseMexeu()) focoSobrevivencia = 9;
             if (DesenharBotaoVoltarDesenhado(btnVoltarSob, hoverVoltarSob || focoSobrevivencia == 9, -1))
@@ -6060,7 +6112,7 @@ public class HUDXbox : MonoBehaviour
 
         if (mostrarVoltar)
         {
-            Rect btnVoltar = new Rect((w - 216f) / 2f, h - 64f, 216f, 58f);
+            Rect btnVoltar = new Rect((w - 210f) / 2f, h - 70f, 210f, 66f);
             if (DesenharBotaoVoltarDesenhado(btnVoltar, false, -1))
             {
                 if (naAba) TrocarAbaDeslizante(TelaMenu.Lobby);
