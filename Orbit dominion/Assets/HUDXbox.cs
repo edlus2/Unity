@@ -303,7 +303,8 @@ public class HUDXbox : MonoBehaviour
     // Resources/Modelos3D/Botoes/ (Aba_Normal, Aba_Focada,
     // BotaoJogar_Normal, BotaoJogar_Focado, BotaoPadrao_Normal,
     // BotaoPadrao_Focado, Painel_Normal, Painel_Focado,
-    // BotaoVoltar_Normal, BotaoVoltar_Focado), mesmo
+    // BotaoVoltar_Normal, BotaoVoltar_Focado,
+    // BotaoSelecionar_Normal, BotaoSelecionar_Focado), mesmo
     // cache preguiçoso. Null quando o arquivo não foi extraído:
     // quem chamou mantém o desenho atual por código (fallback),
     // sem erro. Depois de extrair o kit é preciso reiniciar o
@@ -3385,6 +3386,58 @@ public class HUDXbox : MonoBehaviour
         return clicou;
     }
 
+    // Botão SELECIONAR desenhado (BotaoSelecionar_Normal/Focado,
+    // peça pintada 960x256): placa escura ciano com círculo verde
+    // vazio à esquerda; o código escreve A (controle) ou Enter
+    // (PC) dentro do círculo e SELECIONAR na placa, trocando pelo
+    // último dispositivo. Só desenho: o clique é do card inteiro.
+    // Devolve false sem os PNGs, para o chamador usar o fallback.
+    private bool DesenharBotaoSelecionarDesenhado(Rect area, bool focado)
+    {
+        Texture2D texSel = focado
+            ? (ObterBotaoDesenhado("BotaoSelecionar_Focado") ??
+               ObterBotaoDesenhado("BotaoSelecionar_Normal"))
+            : ObterBotaoDesenhado("BotaoSelecionar_Normal");
+        if (texSel == null) return false;
+
+        Color corAnt = GUI.color;
+        GUI.color = Color.white;
+        GUI.DrawTexture(area, texSel, ScaleMode.StretchToFill, true);
+
+        // Letra dentro do círculo verde (centro a ~13,8% da
+        // largura da peça; Enter menor para caber).
+        GUIStyle estiloCirculo = new GUIStyle();
+        estiloCirculo.font = estiloHeaderTexto.font;
+        estiloCirculo.fontStyle = FontStyle.Bold;
+        estiloCirculo.alignment = TextAnchor.MiddleCenter;
+        estiloCirculo.fontSize = Mathf.RoundToInt(
+            area.height * (ultimoFoiControle ? 0.42f : 0.26f)
+            * OpcoesOrbit.FatorTexto);
+        estiloCirculo.normal.textColor = Color.white;
+        Rect areaCirculo = new Rect(area.x, area.y,
+            area.width * 0.276f, area.height);
+        GUI.Label(areaCirculo, Btn("A", "Enter"), estiloCirculo);
+
+        // SELECIONAR centrado na placa, à direita do círculo.
+        GUIStyle estiloSel = new GUIStyle();
+        estiloSel.font = estiloHeaderTexto.font;
+        estiloSel.fontStyle = FontStyle.Bold;
+        estiloSel.alignment = TextAnchor.MiddleCenter;
+        estiloSel.fontSize = Mathf.RoundToInt(
+            16f * OpcoesOrbit.FatorTexto);
+        Rect areaTextoSel = new Rect(area.x + area.width * 0.28f,
+            area.y, area.width * 0.68f, area.height);
+        estiloSel.normal.textColor = new Color(0f, 0f, 0f, 0.90f);
+        GUI.Label(new Rect(areaTextoSel.x + 1f,
+            areaTextoSel.y + 1f, areaTextoSel.width,
+            areaTextoSel.height), "SELECIONAR", estiloSel);
+        estiloSel.normal.textColor = focado
+            ? new Color(0.85f, 1f, 1f) : Color.white;
+        GUI.Label(areaTextoSel, "SELECIONAR", estiloSel);
+        GUI.color = corAnt;
+        return true;
+    }
+
     // Cantoneiras em L nos 4 cantos: aproxima a moldura chanfrada
     // sci-fi da referencia usando so retangulos (codigo, nao pintura).
     private void DesenharCantoneiras(Rect r, Color cor, float comp, float esp)
@@ -3501,6 +3554,8 @@ public class HUDXbox : MonoBehaviour
         // 7. Botao SELECIONAR dentro do card, com o prompt na frente
         // ([A] no controle, [Enter] no teclado) — nada de dica solta.
         Rect rodape = new Rect(r.x + 30f, r.yMax - 66f, r.width - 60f, 46f);
+        if (!DesenharBotaoSelecionarDesenhado(rodape, destaque))
+        {
         GUI.color = destaque
             ? new Color(0.10f, 0.34f, 0.48f, 0.97f)
             : new Color(0.05f, 0.14f, 0.24f, 0.95f);
@@ -3517,6 +3572,7 @@ public class HUDXbox : MonoBehaviour
         estiloRodape.alignment = TextAnchor.MiddleCenter;
         estiloRodape.normal.textColor = destaque ? Color.white : new Color(0.85f, 0.93f, 1f);
         GUI.Label(rodape, Btn("[A] SELECIONAR", "[Enter] SELECIONAR"), estiloRodape);
+        }
 
         // 8. Moldura do card: ciano forte no focado (com halo),
         // discreta nos outros; cantoneiras chanfradas por cima.
@@ -5417,10 +5473,10 @@ public class HUDXbox : MonoBehaviour
             // RODAPÉ: VOLTAR E INICIAR BATALHA LIVRE (LOGO ABAIXO DOS SLOTS)
             // =========================================================
             float rodapeY = slotsY + slotsH + 8f;
-            Rect btnVoltarBL = new Rect(margemX, rodapeY, 240f, 46f);
+            Rect btnVoltarBL = new Rect(margemX, rodapeY - 3f, 216f, 52f);
             bool hoverVoltarBL = btnVoltarBL.Contains(Event.current.mousePosition);
             if (hoverVoltarBL && MouseMexeu()) focoBatalhaLivre = 17;
-            if (DesenharBotaoCustomizado(btnVoltarBL, TexturaBotaoVoltar(), "◄ VOLTAR [B]", hoverVoltarBL || focoBatalhaLivre == 17, -1))
+            if (DesenharBotaoVoltarDesenhado(btnVoltarBL, hoverVoltarBL || focoBatalhaLivre == 17, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
             Rect btnIniciarBL = new Rect((w - 360f) / 2f, rodapeY - 2f, 360f, 50f);
@@ -5708,9 +5764,9 @@ public class HUDXbox : MonoBehaviour
 
             // 4. Rodapé Padronizado (Voltar e Jogar Fase)
             float rodapeY = janelaTorre.yMax - 62f;
-            Rect btnVoltarTorre = new Rect(janelaTorre.x + 24f, rodapeY, 240f, 46f);
+            Rect btnVoltarTorre = new Rect(janelaTorre.x + 24f, rodapeY - 3f, 216f, 52f);
             bool hoverVoltarTorre = btnVoltarTorre.Contains(Event.current.mousePosition);
-            if (DesenharBotaoCustomizado(btnVoltarTorre, TexturaBotaoVoltar(), "◄ VOLTAR [B]", hoverVoltarTorre, -1))
+            if (DesenharBotaoVoltarDesenhado(btnVoltarTorre, hoverVoltarTorre, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
             Rect btnJogarFase = new Rect(janelaTorre.xMax - 464f, rodapeY - 2f, 440f, 50f);
@@ -5922,10 +5978,10 @@ public class HUDXbox : MonoBehaviour
             // RODAPÉ PADRONIZADO: VOLTAR E INICIAR SOBREVIVÊNCIA
             // =========================================================
             float rodapeY = painelY + painelH + 18f;
-            Rect btnVoltarSob = new Rect(margemX, rodapeY, 240f, 46f);
+            Rect btnVoltarSob = new Rect(margemX, rodapeY - 3f, 216f, 52f);
             bool hoverVoltarSob = btnVoltarSob.Contains(Event.current.mousePosition);
             if (hoverVoltarSob && MouseMexeu()) focoSobrevivencia = 9;
-            if (DesenharBotaoCustomizado(btnVoltarSob, TexturaBotaoVoltar(), "◄ VOLTAR [B]", hoverVoltarSob || focoSobrevivencia == 9, -1))
+            if (DesenharBotaoVoltarDesenhado(btnVoltarSob, hoverVoltarSob || focoSobrevivencia == 9, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
             Rect btnIniciarSob = new Rect((w - 380f) / 2f, rodapeY - 2f, 380f, 50f);
