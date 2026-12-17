@@ -37,6 +37,12 @@ pelo GitHub Desktop e reiniciar o jogo (a ausência fica em cache).
   São os usados de verdade; os de círculo vazio acima ficam de
   reserva (fallback) se essas imagens faltarem
 
+- Peças da tela BOLSA (layout da referência): `CardBolsa_Normal.png` /
+  `CardBolsa_Focado.png` (card do inventário), `Cadeado.png` (slot
+  vazio/bloqueado) e `BotaoEquipar_Normal.png` /
+  `BotaoEquipar_Focado.png` (botão verde EQUIPAR/EQUIPADO dos
+  detalhes; o texto é do código, por cima).
+
 Sem esses arquivos o jogo usa o desenho atual por código (fallback),
 sem erro. Normal = vidro escuro; Focado = aceso no hover/foco do
 controle. Nenhum destaque permanente.

@@ -1685,23 +1685,24 @@ public class HUDXbox : MonoBehaviour
 
             if (totalItens > 0)
             {
+                // Grade da Bolsa: 4 colunas (layout da referência).
                 if (dir.x > 0f) focoGradeIndex = (focoGradeIndex + 1) % totalItens;
                 else if (dir.x < 0f) focoGradeIndex = (focoGradeIndex - 1 + totalItens) % totalItens;
                 else if (dir.y < 0f)
                 {
-                    if (focoGradeIndex + 5 < totalItens)
-                        focoGradeIndex += 5;
+                    if (focoGradeIndex + 4 < totalItens)
+                        focoGradeIndex += 4;
                     else if (abaBolsa == 1)
                         focoNaBarraSlotsBolsa = true;
                 }
-                else if (dir.y > 0f && focoGradeIndex - 5 >= 0)
+                else if (dir.y > 0f && focoGradeIndex - 4 >= 0)
                 {
-                    focoGradeIndex -= 5;
+                    focoGradeIndex -= 4;
                 }
 
                 // Ajusta rolagem automaticamente conforme linha focada
-                int linhaFocada = focoGradeIndex / 5;
-                scrollPos.y = Mathf.Max(0f, (linhaFocada - 1) * 177f);
+                int linhaFocada = focoGradeIndex / 4;
+                scrollPos.y = Mathf.Max(0f, (linhaFocada - 1) * 190f);
 
                 if (confirmar)
                 {
@@ -6468,40 +6469,230 @@ public class HUDXbox : MonoBehaviour
             texto, estiloTexto);
     }
 
+    // Raridade derivada do preço de loja (não existe campo de
+    // raridade no catálogo): 0 = COMUM, até 250 = RARA,
+    // até 650 = ÉPICA, acima = LENDÁRIA.
+    private string RaridadePorPreco(int preco)
+    {
+        if (preco <= 0) return "COMUM";
+        if (preco <= 250) return "RARA";
+        if (preco <= 650) return "ÉPICA";
+        return "LENDÁRIA";
+    }
+
+    private Color CorRaridade(string raridade)
+    {
+        if (raridade == "LENDÁRIA") return new Color(1f, 0.82f, 0.25f);
+        if (raridade == "ÉPICA") return new Color(0.78f, 0.45f, 1f);
+        if (raridade == "RARA") return new Color(0.30f, 0.80f, 1f);
+        return new Color(0.72f, 0.84f, 0.94f);
+    }
+
+    // Barra de atributo da coluna de detalhes: rótulo, 10 blocos
+    // segmentados e o valor real à direita (igual à referência).
+    private void DesenharBarraDetalheBolsa(Rect area, string rotulo,
+        float fracao, string valor)
+    {
+        GUIStyle st = CriarEstiloLobby(estiloHeaderTexto);
+        st.fontSize = Mathf.RoundToInt(12f * OpcoesOrbit.FatorTexto);
+        st.alignment = TextAnchor.MiddleLeft;
+        st.normal.textColor = new Color(0.82f, 0.92f, 1f);
+        DesenharLabelLobby(new Rect(area.x, area.y, 92f, area.height),
+            rotulo, st);
+
+        GUIStyle stVal = CriarEstiloLobby(estiloHeaderTexto);
+        stVal.fontSize = Mathf.RoundToInt(13f * OpcoesOrbit.FatorTexto);
+        stVal.alignment = TextAnchor.MiddleRight;
+        stVal.normal.textColor = Color.white;
+        DesenharLabelLobby(new Rect(area.xMax - 52f, area.y, 52f,
+            area.height), valor, stVal);
+
+        int blocos = 10;
+        float x0 = area.x + 96f;
+        float largTotal = area.width - 96f - 58f;
+        float largBloco = (largTotal - (blocos - 1) * 3f) / blocos;
+        int acesos = Mathf.Clamp(
+            Mathf.RoundToInt(Mathf.Clamp01(fracao) * blocos), 1, blocos);
+        Color corAnt = GUI.color;
+        for (int i = 0; i < blocos; i++)
+        {
+            GUI.color = i < acesos
+                ? new Color(0.35f, 0.85f, 1f, 0.95f)
+                : new Color(0.35f, 0.55f, 0.75f, 0.28f);
+            GUI.DrawTexture(new Rect(x0 + i * (largBloco + 3f),
+                area.y + area.height * 0.30f, largBloco,
+                area.height * 0.40f), texBranca);
+        }
+        GUI.color = corAnt;
+    }
+
+    // BOLSA no layout da referência do Edlu (foto de 17/12):
+    // painel grande; esquerda = categorias + EQUIPAMENTO ATIVO
+    // (vitrine 3D girando da nave equipada) + nome/skin/raridade
+    // + ESQUADRÃO ATIVO (5 miniaturas); centro = INVENTÁRIO
+    // [n/total] em grade 4 colunas com retrato/nome/EQUIPADO e
+    // cadeado nos slots vazios; direita = DETALHES DO ITEM com
+    // vitrine, classe·raridade, 4 barras com valores reais do
+    // catálogo (ESCUDOS é derivado da vida, não há campo),
+    // descrição, botão verde EQUIPADO/EQUIPAR e rodapé pequeno
+    // A SELECIONAR / B VOLTAR. Padrão visual do kit desenhado
+    // (CardBolsa/BotaoEquipar/Cadeado/BotaoPadrao em
+    // Modelos3D/Botoes/); sem os PNGs, desenho por código.
+    // O que é pintura na referência e NÃO vem daqui: os retratos
+    // pintados dos cards (usamos os retratos reais do jogo), a
+    // plataforma holográfica desenhada (a nossa é a vitrine 3D
+    // girando + anéis por código) e a fonte (a do jogo).
     private void DesenharTelaBolsaEstiloGrade(float w, float h, PerfilManager perfil)
     {
         Color corTemaBolsa = new Color(0.18f, 0.85f, 1f);
-        Rect janela = new Rect((w - 1060f) / 2f, 66f, 1060f, h - 84f);
+        float largJanela = Mathf.Min(w - 48f, 1460f);
+        Rect janela = new Rect((w - largJanela) / 2f, 66f,
+            largJanela, h - 84f);
         DesenharPainelVidroEscuro(janela, corTemaBolsa);
+        DesenharCantoneiras(janela,
+            new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
-        GUIStyle stTopoGuia = new GUIStyle(estiloHeaderTexto);
+        GUIStyle stTopoGuia = CriarEstiloLobby(estiloHeaderTexto);
         stTopoGuia.fontSize = 13;
         stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
-        GUI.Label(new Rect(janela.x + 275f, janela.y + 10f, 710f, 28f),
-            Btn("[LB/RB] Abas  •  [Y] Categoria  •  [D-Pad] Navegar  •  [A] Equipar  •  [B] Início",
-                "[Q/E] Categoria  •  Clique/[Setas] Navegar  •  [Enter] Equipar  •  [ESC] Início"), stTopoGuia);
+        GUI.Label(new Rect(janela.x + 330f, janela.y + 10f,
+            janela.width - 390f, 28f),
+            Btn("[Y] Categoria  •  [D-Pad] Navegar  •  [A] Equipar  •  [B] Voltar",
+                "[Q/E] Categoria  •  [Setas] Navegar  •  [Enter] Equipar  •  [ESC] Voltar"),
+            stTopoGuia);
 
-        Rect btnFecharX = new Rect(janela.xMax - 44f, janela.y + 8f, 34f, 30f);
-        if (DesenharBotaoCustomizado(btnFecharX, null, "X", btnFecharX.Contains(Event.current.mousePosition), -1))
+        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
+        if (DesenharBotaoCustomizado(btnFecharX, null, "X",
+            btnFecharX.Contains(Event.current.mousePosition), -1))
         {
             TrocarAbaDeslizante(TelaMenu.Lobby);
             return;
         }
 
-        // Coluna Esquerda (Categorias + Vitrine Equipamento Ativo)
-        Rect colEsq = new Rect(janela.x + 18f, janela.y + 18f, 256f, janela.height - 36f);
+        // ---------- dados da categoria atual (só itens possuídos) ----------
+        List<int> ids = new List<int>();
+        List<string> nomes = new List<string>();
+        List<bool> equipados = new List<bool>();
+        List<string> textoPlaquinha = new List<string>();
+        List<Color> coresEmblema = new List<Color>();
+        List<Texture2D> icones = new List<Texture2D>();
+        List<DadosTropaCatalogo> tropasRef = new List<DadosTropaCatalogo>();
+        int totalCatalogo = 0;
+
+        Color[] paletaPersonagens =
+        {
+            new Color(0.20f, 0.55f, 1.00f), new Color(0.25f, 0.90f, 0.35f),
+            new Color(0.58f, 0.20f, 0.88f), new Color(0.75f, 0.80f, 0.88f),
+            new Color(0.35f, 0.75f, 0.20f), new Color(0.10f, 0.85f, 0.90f),
+            new Color(0.90f, 0.25f, 0.65f), new Color(0.55f, 0.35f, 1.00f),
+            new Color(0.95f, 0.55f, 0.15f), new Color(0.95f, 0.80f, 0.15f)
+        };
+        Color[] paletaSoldados =
+        {
+            new Color(0.30f, 0.65f, 0.95f), new Color(0.35f, 0.90f, 0.55f),
+            new Color(0.55f, 0.60f, 0.70f), new Color(0.95f, 0.60f, 0.20f),
+            new Color(0.85f, 0.35f, 0.25f), new Color(0.45f, 0.95f, 0.30f),
+            new Color(0.25f, 0.90f, 0.85f), new Color(0.65f, 0.40f, 0.95f),
+            new Color(0.95f, 0.85f, 0.30f), new Color(0.95f, 0.30f, 0.55f),
+            new Color(0.40f, 0.75f, 0.85f)
+        };
+
+        if (abaBolsa == 0)
+        {
+            totalCatalogo = perfil.catalogoLideres.Count;
+            foreach (var l in perfil.catalogoLideres)
+            {
+                if (!perfil.PossuiLider(l.id)) continue;
+                bool eq = (perfil.liderEquipadoId == l.id);
+                ids.Add(l.id);
+                nomes.Add(l.nome);
+                equipados.Add(eq);
+                textoPlaquinha.Add(eq ? "EQUIPADO" : "");
+                coresEmblema.Add(paletaPersonagens[
+                    Mathf.Clamp(l.id, 0, paletaPersonagens.Length - 1)]);
+                icones.Add(ObterRetratoLider(l.id));
+                tropasRef.Add(null);
+            }
+        }
+        else if (abaBolsa == 1)
+        {
+            totalCatalogo = perfil.catalogoTropas.Count;
+            foreach (var tr in perfil.catalogoTropas)
+            {
+                if (!perfil.PossuiTropa(tr.id)) continue;
+                int slotJa = ObterSlotOndeTropaEstaEquipada(perfil, tr.id);
+                bool jaEquipado = (slotJa != -1);
+                ids.Add(tr.id);
+                nomes.Add(tr.nomeCurto);
+                equipados.Add(jaEquipado);
+                textoPlaquinha.Add(jaEquipado
+                    ? ("EQUIPADO · SLOT " + (slotJa + 1)) : "");
+                coresEmblema.Add(paletaSoldados[
+                    Mathf.Clamp(tr.id, 0, paletaSoldados.Length - 1)]);
+                icones.Add(ObterRetratoTropa(tr.id));
+                tropasRef.Add(tr);
+            }
+        }
+        else
+        {
+            totalCatalogo = perfil.catalogoSkins.Count;
+            foreach (var sk in perfil.catalogoSkins)
+            {
+                if (!perfil.PossuiSkin(sk.id)) continue;
+                bool eq = (perfil.skinEquipadaId == sk.id);
+                ids.Add(sk.id);
+                nomes.Add(sk.nome);
+                equipados.Add(eq);
+                textoPlaquinha.Add(eq ? "EQUIPADO" : "");
+                coresEmblema.Add(sk.corSkin);
+                icones.Add((iconesSkins != null && sk.id >= 0
+                    && sk.id < iconesSkins.Length) ? iconesSkins[sk.id] : null);
+                tropasRef.Add(null);
+            }
+        }
+
+        if (ids.Count > 0)
+            focoGradeIndex = Mathf.Clamp(focoGradeIndex, 0, ids.Count - 1);
+        else
+            focoGradeIndex = 0;
+
+        DadosLider liderEq = perfil.ObterLiderEquipado();
+        DadosSkin skinEq = perfil.ObterSkinEquipada();
+        DadosTropaCatalogo tropaHoverBolsa = null;
+        Rect rectHoverBolsaTela = Rect.zero;
+
+        // ---------- coluna esquerda ----------
+        Rect colEsq = new Rect(janela.x + 18f, janela.y + 44f,
+            300f, janela.height - 62f);
         DesenharPainelVidroEscuro(colEsq, new Color(0.16f, 0.65f, 0.90f));
+        DesenharCantoneiras(colEsq,
+            new Color(0.35f, 0.92f, 1f, 0.70f), 20f, 2.5f);
 
-        GUIStyle stTitCol = new GUIStyle(estiloHeaderTexto);
-        stTitCol.fontSize = 16;
-        stTitCol.normal.textColor = new Color(0.75f, 0.96f, 1f);
-        GUI.Label(new Rect(colEsq.x, colEsq.y + 10f, colEsq.width, 28f), "BOLSA DE EQUIPE", stTitCol);
+        GUIStyle stTitCol = CriarEstiloLobby(estiloHeaderTexto);
+        stTitCol.fontSize = 17;
+        stTitCol.alignment = TextAnchor.MiddleLeft;
+        stTitCol.normal.textColor = Color.white;
+        Texture2D icBolsa = ObterIconeKit("Icone_Bolsa");
+        float xTit = colEsq.x + 16f;
+        if (icBolsa != null)
+        {
+            GUI.DrawTexture(new Rect(xTit, colEsq.y + 10f, 24f, 24f),
+                icBolsa, ScaleMode.ScaleToFit, true);
+            xTit += 32f;
+        }
+        DesenharLabelLobby(new Rect(xTit, colEsq.y + 8f,
+            colEsq.width - (xTit - colEsq.x) - 10f, 28f),
+            "BOLSA DE EQUIPE", stTitCol);
 
-        string[] categorias = { "1. PERSONAGEM", "2. SOLDADOS", "3. SKINS" };
+        string[] categorias =
+        {
+            "1. NAVES / PERSONAGEM", "2. SOLDADOS", "3. SKINS / COSMÉTICOS"
+        };
         for (int c = 0; c < 3; c++)
         {
             bool selecionada = (abaBolsa == c);
-            Rect btnCat = new Rect(colEsq.x + 14f, colEsq.y + 44f + c * 52f, colEsq.width - 28f, 44f);
+            Rect btnCat = new Rect(colEsq.x + 14f,
+                colEsq.y + 46f + c * 54f, colEsq.width - 28f, 46f);
             bool hoverCat = btnCat.Contains(Event.current.mousePosition);
 
             if (BotaoComSom(btnCat, GUIContent.none, GUIStyle.none))
@@ -6512,487 +6703,707 @@ public class HUDXbox : MonoBehaviour
                 scrollPos = Vector2.zero;
             }
 
-            GUI.color = selecionada
-                ? new Color(0.12f, 0.42f, 0.58f, 0.96f)
-                : (hoverCat ? new Color(0.10f, 0.22f, 0.34f, 0.92f) : new Color(0.05f, 0.09f, 0.15f, 0.90f));
-            GUI.DrawTexture(btnCat, texBranca);
-            GUI.color = Color.white;
+            Texture2D placaCat = (selecionada || hoverCat)
+                ? (ObterBotaoDesenhado("BotaoPadrao_Focado")
+                    ?? ObterBotaoDesenhado("BotaoPadrao_Normal"))
+                : ObterBotaoDesenhado("BotaoPadrao_Normal");
+            if (placaCat != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(btnCat, placaCat,
+                    ScaleMode.StretchToFill, true);
+            }
+            else
+            {
+                GUI.color = selecionada
+                    ? new Color(0.12f, 0.42f, 0.58f, 0.96f)
+                    : (hoverCat ? new Color(0.10f, 0.22f, 0.34f, 0.92f)
+                        : new Color(0.05f, 0.09f, 0.15f, 0.90f));
+                GUI.DrawTexture(btnCat, texBranca);
+                GUI.color = Color.white;
+                DesenharBordaRetangulo(btnCat,
+                    selecionada ? corTemaBolsa
+                        : new Color(1f, 1f, 1f, 0.16f),
+                    selecionada ? 2f : 1f);
+            }
+            DesenharBordaFoco(btnCat, selecionada || hoverCat);
 
-            DesenharBordaRetangulo(btnCat, selecionada ? corTemaBolsa : new Color(1f, 1f, 1f, 0.16f), selecionada ? 2f : 1f);
-            DesenharBordaFoco(btnCat, selecionada);
-
-            GUIStyle stCat = new GUIStyle(estiloHeaderTexto);
-            stCat.fontSize = 13;
-            stCat.normal.textColor = selecionada ? Color.white : new Color(0.78f, 0.86f, 0.94f);
-            GUI.Label(btnCat, (selecionada ? "► " : "") + categorias[c], stCat);
+            GUIStyle stCat = CriarEstiloLobby(estiloHeaderTexto);
+            stCat.fontSize = 14;
+            stCat.normal.textColor = selecionada
+                ? Color.white : new Color(0.78f, 0.86f, 0.94f);
+            AjustarFonteParaCaber(stCat,
+                (selecionada ? "► " : "") + categorias[c],
+                btnCat.width - 24f, 10);
+            DesenharLabelLobby(btnCat,
+                (selecionada ? "► " : "") + categorias[c], stCat);
         }
 
-        // =========================================================
-        // PAINEL EQUIPAMENTO ATIVO: MODELO DO PERSONAGEM + SKIN + 5 TROPAS
-        // =========================================================
-        DadosLider liderEq = perfil.ObterLiderEquipado();
-        DadosSkin skinEq = perfil.ObterSkinEquipada();
-        Rect boxPreview = new Rect(colEsq.x + 14f, colEsq.y + 206f, colEsq.width - 28f, colEsq.height - 222f);
-        GUI.color = new Color(0.09f, 0.18f, 0.29f, 0.95f);
-        GUI.DrawTexture(boxPreview, texBranca);
+        // EQUIPAMENTO ATIVO: vitrine 3D girando da nave equipada
+        float yEq = colEsq.y + 46f + 3 * 54f + 8f;
+        GUIStyle stTitEq = CriarEstiloLobby(estiloHeaderTexto);
+        stTitEq.fontSize = 12;
+        stTitEq.normal.textColor = new Color(0.55f, 0.92f, 1f);
+        DesenharLabelLobby(new Rect(colEsq.x + 14f, yEq,
+            colEsq.width - 28f, 20f), "EQUIPAMENTO ATIVO", stTitEq);
+
+        // Rodapé da coluna: nome/skin/raridade + ESQUADRÃO ATIVO
+        float altRodapeEsq = 150f;
+        Rect areaVitrineEsq = new Rect(colEsq.x + 14f, yEq + 22f,
+            colEsq.width - 28f,
+            colEsq.yMax - altRodapeEsq - (yEq + 22f));
+        if (areaVitrineEsq.height > 60f)
+        {
+            float cxEq = areaVitrineEsq.center.x;
+            float basePlat = areaVitrineEsq.yMax
+                - areaVitrineEsq.height * 0.10f;
+            if (texBrilhoCircular != null)
+            {
+                float pulso = 0.35f + 0.12f
+                    * Mathf.Sin(Time.unscaledTime * 3f);
+                GUI.color = new Color(skinEq.corSkin.r,
+                    skinEq.corSkin.g, skinEq.corSkin.b, pulso);
+                float halo = Mathf.Min(areaVitrineEsq.width,
+                    areaVitrineEsq.height) * 1.05f;
+                GUI.DrawTexture(new Rect(cxEq - halo / 2f,
+                    areaVitrineEsq.center.y - halo / 2f, halo, halo),
+                    texBrilhoCircular);
+                float largPlat = areaVitrineEsq.width * 0.78f;
+                for (int anel = 0; anel < 3; anel++)
+                {
+                    float f = 1f - anel * 0.22f;
+                    float altAnel = largPlat * f * 0.16f;
+                    GUI.color = new Color(0.25f, 0.90f, 1f,
+                        0.55f - anel * 0.13f);
+                    GUI.DrawTexture(new Rect(cxEq - largPlat * f / 2f,
+                        basePlat - altAnel / 2f, largPlat * f, altAnel),
+                        texBrilhoCircular);
+                }
+                GUI.color = Color.white;
+            }
+
+            Texture texModelo3D = ObterTexturaVitrine3D();
+            Texture2D texLiderAtivo = ObterRetratoLider(liderEq.id);
+            if (texModelo3D != null)
+            {
+                GUI.DrawTexture(areaVitrineEsq, texModelo3D,
+                    ScaleMode.ScaleToFit, true);
+            }
+            else if (texLiderAtivo != null)
+            {
+                GUI.DrawTexture(areaVitrineEsq, texLiderAtivo,
+                    ScaleMode.ScaleToFit);
+            }
+            else
+            {
+                Rect rSilhueta = new Rect(cxEq - 32f,
+                    areaVitrineEsq.center.y - 44f, 64f, 88f);
+                GUI.color = new Color(skinEq.corSkin.r,
+                    skinEq.corSkin.g, skinEq.corSkin.b, 0.88f);
+                GUI.DrawTexture(rSilhueta, texBranca);
+                GUI.color = Color.white;
+                DesenharBordaRetangulo(rSilhueta, Color.white, 1.5f);
+            }
+        }
+
+        float infoY = colEsq.yMax - altRodapeEsq + 4f;
+        GUIStyle stNomeEq = CriarEstiloLobby(estiloHeaderTexto);
+        stNomeEq.fontSize = 16;
+        stNomeEq.normal.textColor = Color.white;
+        AjustarFonteParaCaber(stNomeEq, liderEq.nome,
+            colEsq.width - 28f, 11);
+        DesenharLabelLobby(new Rect(colEsq.x + 14f, infoY,
+            colEsq.width - 28f, 22f), liderEq.nome, stNomeEq);
+
+        GUIStyle stSkinEq = CriarEstiloLobby(estiloHeaderTexto);
+        stSkinEq.fontSize = 12;
+        stSkinEq.fontStyle = FontStyle.Normal;
+        stSkinEq.normal.textColor = new Color(0.72f, 0.88f, 1f);
+        DesenharLabelLobby(new Rect(colEsq.x + 14f, infoY + 22f,
+            colEsq.width - 28f, 18f), "Skin: " + skinEq.nome, stSkinEq);
+
+        string raridadeEq = RaridadePorPreco(liderEq.preco);
+        GUIStyle stRar = CriarEstiloLobby(estiloHeaderTexto);
+        stRar.fontSize = 11;
+        stRar.normal.textColor = CorRaridade(raridadeEq);
+        float largRar = stRar.CalcSize(new GUIContent(raridadeEq)).x + 22f;
+        Rect rRar = new Rect(colEsq.center.x - largRar / 2f,
+            infoY + 42f, largRar, 20f);
+        GUI.color = new Color(0.04f, 0.10f, 0.18f, 0.90f);
+        GUI.DrawTexture(rRar, texBranca);
         GUI.color = Color.white;
-        DesenharBordaRetangulo(boxPreview, new Color(0.25f, 0.88f, 0.55f, 0.70f), 1.5f);
+        DesenharBordaRetangulo(rRar, CorRaridade(raridadeEq), 1.2f);
+        DesenharLabelLobby(rRar, raridadeEq, stRar);
 
-        GUIStyle stTitEq = new GUIStyle(estiloHeaderTexto);
-        stTitEq.fontSize = 11;
-        stTitEq.normal.textColor = new Color(0.35f, 0.98f, 0.60f);
-        GUI.Label(new Rect(boxPreview.x + 6f, boxPreview.y + 6f, boxPreview.width - 12f, 20f), "EQUIPAMENTO ATIVO", stTitEq);
+        // ESQUADRÃO ATIVO: 5 miniaturas do baralho equipado
+        float yEsq = infoY + 70f;
+        GUIStyle stTitEsq = CriarEstiloLobby(estiloHeaderTexto);
+        stTitEsq.fontSize = 12;
+        stTitEsq.normal.textColor = new Color(0.55f, 0.92f, 1f);
+        DesenharLabelLobby(new Rect(colEsq.x + 14f, yEsq,
+            colEsq.width - 28f, 18f), "ESQUADRÃO ATIVO", stTitEsq);
 
-        // 1. Modelo 3D / Imagem do Personagem no centro superior do box
-        float areaModeloY = boxPreview.y + 24f;
-        float areaModeloH = boxPreview.height - 126f;
-        Rect rectModelo = new Rect(boxPreview.x + 12f, areaModeloY, boxPreview.width - 24f, areaModeloH);
-
-        if (texBrilhoCircular != null)
-        {
-            float pulso = 0.35f + 0.12f * Mathf.Sin(Time.unscaledTime * 3f);
-            GUI.color = new Color(skinEq.corSkin.r, skinEq.corSkin.g, skinEq.corSkin.b, pulso);
-            GUI.DrawTexture(new Rect(rectModelo.center.x - 62f, rectModelo.center.y - 62f, 124f, 124f), texBrilhoCircular);
-            GUI.color = Color.white;
-        }
-
-        Texture texModelo3D = ObterTexturaVitrine3D();
-        Texture2D texLiderAtivo = ObterRetratoLider(liderEq.id);
-
-        if (texModelo3D != null)
-        {
-            GUI.color = Color.white;
-            GUI.DrawTexture(rectModelo, texModelo3D, ScaleMode.ScaleToFit, true);
-        }
-        else if (texLiderAtivo != null)
-        {
-            GUI.DrawTexture(rectModelo, texLiderAtivo, ScaleMode.ScaleToFit);
-        }
-        else
-        {
-            Rect rSilhueta = new Rect(rectModelo.center.x - 32f, rectModelo.center.y - 44f, 64f, 88f);
-            GUI.color = new Color(skinEq.corSkin.r, skinEq.corSkin.g, skinEq.corSkin.b, 0.88f);
-            GUI.DrawTexture(rSilhueta, texBranca);
-            GUI.color = Color.white;
-            DesenharBordaRetangulo(rSilhueta, Color.white, 1.5f);
-        }
-        // 2. Nome do Personagem e da Skin logo abaixo do modelo
-        float infoY = boxPreview.yMax - 102f;
-        GUIStyle stNomeLiderPreview = new GUIStyle(estiloHeaderTexto);
-        stNomeLiderPreview.fontSize = 13;
-        stNomeLiderPreview.normal.textColor = Color.white;
-        GUI.Label(new Rect(boxPreview.x + 6f, infoY, boxPreview.width - 12f, 20f), liderEq.nome, stNomeLiderPreview);
-
-        GUIStyle stNomeSkinPreview = new GUIStyle(estiloHeaderTexto);
-        stNomeSkinPreview.fontSize = 11;
-        stNomeSkinPreview.fontStyle = FontStyle.Normal;
-        stNomeSkinPreview.normal.textColor = new Color(0.65f, 0.92f, 1f);
-        GUI.Label(new Rect(boxPreview.x + 6f, infoY + 19f, boxPreview.width - 12f, 18f), "Skin: " + skinEq.nome, stNomeSkinPreview);
-
-        // 3. 5 Quadradinhos com imagem das 5 tropas equipadas na base do box
-        float miniY = boxPreview.yMax - 54f;
-        float espacoMini = 4f;
-        float largMini = (boxPreview.width - 16f - espacoMini * 4f) / 5f;
-        float altMini = 44f;
-
-        DadosTropaCatalogo tropaHoverBolsa = null;
-        Rect rectHoverBolsaTela = Rect.zero;
-
+        float miniY = yEsq + 20f;
+        float espacoMini = 6f;
+        float largMini = (colEsq.width - 28f - espacoMini * 4f) / 5f;
+        float altMini = colEsq.yMax - 12f - miniY;
         for (int s = 0; s < 5; s++)
         {
             DadosTropaCatalogo tMini = perfil.ObterTropaNoSlot(s);
-            Rect rMini = new Rect(boxPreview.x + 8f + s * (largMini + espacoMini), miniY, largMini, altMini);
+            Rect rMini = new Rect(colEsq.x + 14f
+                + s * (largMini + espacoMini), miniY, largMini, altMini);
             bool hoverMini = rMini.Contains(Event.current.mousePosition);
-            bool slotAlvo = (slotBolsaSelecionado == s);
+            bool slotAlvo = (abaBolsa == 1 && slotBolsaSelecionado == s);
 
             if (hoverMini)
             {
                 tropaHoverBolsa = tMini;
                 rectHoverBolsaTela = rMini;
             }
-
             if (BotaoComSom(rMini, GUIContent.none, GUIStyle.none))
             {
                 slotBolsaSelecionado = s;
                 abaBolsa = 1;
+                focoNaBarraSlotsBolsa = true;
             }
 
-            GUI.color = slotAlvo ? new Color(0.24f, 0.22f, 0.08f, 0.96f) : new Color(0.06f, 0.10f, 0.16f, 0.95f);
+            GUI.color = slotAlvo
+                ? new Color(0.10f, 0.30f, 0.42f, 0.96f)
+                : new Color(0.06f, 0.10f, 0.16f, 0.95f);
             GUI.DrawTexture(rMini, texBranca);
             GUI.color = Color.white;
 
             Texture2D texMini = ObterRetratoTropa(tMini.id);
-
             if (texMini != null)
             {
-                GUI.DrawTexture(new Rect(rMini.x + 3f, rMini.y + 3f, rMini.width - 6f, rMini.height - 6f), texMini, ScaleMode.ScaleToFit);
+                GUI.DrawTexture(new Rect(rMini.x + 3f, rMini.y + 3f,
+                    rMini.width - 6f, rMini.height - 6f),
+                    texMini, ScaleMode.ScaleToFit);
             }
             else
             {
-                GUIStyle stSiglaMini = new GUIStyle(estiloHeaderTexto);
+                GUIStyle stSiglaMini = CriarEstiloLobby(estiloHeaderTexto);
                 stSiglaMini.fontSize = 11;
-                stSiglaMini.normal.textColor = new Color(0.75f, 0.95f, 1f);
-                string siglaM = string.IsNullOrEmpty(tMini.nomeCurto) ? "?" : tMini.nomeCurto.Substring(0, Mathf.Min(2, tMini.nomeCurto.Length)).ToUpper();
-                GUI.Label(rMini, siglaM, stSiglaMini);
+                stSiglaMini.normal.textColor =
+                    new Color(0.75f, 0.95f, 1f);
+                string siglaM = string.IsNullOrEmpty(tMini.nomeCurto)
+                    ? "?" : tMini.nomeCurto.Substring(0,
+                        Mathf.Min(2, tMini.nomeCurto.Length)).ToUpper();
+                DesenharLabelLobby(rMini, siglaM, stSiglaMini);
             }
-
-            DesenharBordaRetangulo(rMini, slotAlvo ? new Color(1f, 0.85f, 0.25f, 0.95f) : new Color(0.20f, 0.82f, 1f, 0.45f), slotAlvo ? 1.5f : 1f);
+            DesenharBordaRetangulo(rMini, slotAlvo
+                ? corTemaBolsa : new Color(0.20f, 0.82f, 1f, 0.45f),
+                slotAlvo ? 2f : 1f);
+            DesenharBordaFoco(rMini, hoverMini
+                || (focoNaBarraSlotsBolsa && slotAlvo));
         }
 
-        // Sem botão Voltar na Bolsa: volta é LB/RB no controle
-        // ou mouse nas abas do topo (pedido do Edlu).
+        // ---------- coluna direita: DETALHES DO ITEM ----------
+        Rect colDir = new Rect(janela.xMax - 18f - 324f,
+            janela.y + 44f, 324f, janela.height - 62f);
+        DesenharPainelVidroEscuro(colDir, new Color(0.16f, 0.65f, 0.90f));
+        DesenharCantoneiras(colDir,
+            new Color(0.35f, 0.92f, 1f, 0.70f), 20f, 2.5f);
 
-        // =========================================================
-        // ÁREA DA GRADE DIREITA
-        // =========================================================
-        float alturaBarraSlots = (abaBolsa == 1) ? 132f : 0f;
-        Rect areaGrade = new Rect(
-            colEsq.xMax + 18f,
-            janela.y + 46f,
-            janela.width - colEsq.width - 54f,
-            janela.height - 64f - alturaBarraSlots
-        );
-
-        GUI.color = new Color(0.10f, 0.19f, 0.30f, 0.92f);
-        GUI.DrawTexture(areaGrade, texBranca);
+        GUIStyle stTitDir = CriarEstiloLobby(estiloHeaderTexto);
+        stTitDir.fontSize = 15;
+        stTitDir.normal.textColor = Color.white;
+        DesenharLabelLobby(new Rect(colDir.x + 14f, colDir.y + 8f,
+            colDir.width - 28f, 26f), "DETALHES DO ITEM", stTitDir);
+        GUI.color = new Color(0.30f, 0.85f, 1f, 0.45f);
+        GUI.DrawTexture(new Rect(colDir.x + 14f, colDir.y + 38f,
+            colDir.width - 28f, 1.5f), texBranca);
         GUI.color = Color.white;
-        DesenharBordaRetangulo(areaGrade, new Color(0.18f, 0.85f, 1f, 0.55f), 1.5f);
 
-        List<int> ids = new List<int>();
-        List<string> nomes = new List<string>();
-        List<string> subInfo = new List<string>();
-        List<bool> bloqueadosOuEquipados = new List<bool>();
-        List<string> textoPlaquinha = new List<string>();
-        List<Color> coresEmblema = new List<Color>();
-        List<Texture2D> icones = new List<Texture2D>();
-        List<DadosTropaCatalogo> tropasRef = new List<DadosTropaCatalogo>();
+        // Dados do item focado (valores reais do catálogo;
+        // ESCUDOS derivado da vida — não há campo de escudo).
+        string detNome = "—";
+        string detClasseRaridade = "";
+        string detDescricao = "";
+        string detTextoBotao = "EQUIPAR";
+        bool detEquipado = false;
+        Texture2D detRetrato = null;
+        float[] detFracoes = new float[4];
+        string[] detValores = { "", "", "", "" };
 
-        // Mesma ordem do catálogo: Vanguarda, Batedora ET, Mutante Zumbi, Grey,
-        // Colosso, Ciborgue, Rainha Enxame, Arconte, Titã X-9, Imperador.
-        Color[] paletaPersonagens =
+        if (ids.Count > 0 && abaBolsa == 0)
         {
-            new Color(0.20f, 0.55f, 1.00f),
-            new Color(0.25f, 0.90f, 0.35f),
-            new Color(0.58f, 0.20f, 0.88f),
-            new Color(0.75f, 0.80f, 0.88f),
-            new Color(0.35f, 0.75f, 0.20f),
-            new Color(0.10f, 0.85f, 0.90f),
-            new Color(0.90f, 0.25f, 0.65f),
-            new Color(0.55f, 0.35f, 1.00f),
-            new Color(0.95f, 0.55f, 0.15f),
-            new Color(0.95f, 0.80f, 0.15f)
-        };
-
-        // Cor própria de cada soldado (emblema quando não há ícone PNG).
-        Color[] paletaSoldados =
-        {
-            new Color(0.30f, 0.65f, 0.95f), // Soldado
-            new Color(0.35f, 0.90f, 0.55f), // Atirador
-            new Color(0.55f, 0.60f, 0.70f), // Tanque
-            new Color(0.95f, 0.60f, 0.20f), // Artilharia
-            new Color(0.85f, 0.35f, 0.25f), // Colosso
-            new Color(0.45f, 0.95f, 0.30f), // Corredor Mutante
-            new Color(0.25f, 0.90f, 0.85f), // Sniper ET
-            new Color(0.65f, 0.40f, 0.95f), // Walker
-            new Color(0.95f, 0.85f, 0.30f), // Orbital
-            new Color(0.95f, 0.30f, 0.55f)  // Titã
-        };
-
-        if (abaBolsa == 0)
-        {
-            foreach (var l in perfil.catalogoLideres)
+            DadosLider l = null;
+            foreach (var cand in perfil.catalogoLideres)
+                if (cand.id == ids[focoGradeIndex]) l = cand;
+            if (l != null)
             {
-                if (!perfil.PossuiLider(l.id)) continue;
-                bool eq = (perfil.liderEquipadoId == l.id);
-                ids.Add(l.id);
-                nomes.Add(l.nome);
-                subInfo.Add("Vida: " + l.vidaMaxima);
-                bloqueadosOuEquipados.Add(eq);
-                textoPlaquinha.Add(eq ? "EQUIPADO" : "EQUIPAR");
-                coresEmblema.Add(paletaPersonagens[Mathf.Clamp(l.id, 0, paletaPersonagens.Length - 1)]);
-                icones.Add(ObterRetratoLider(l.id));
-                tropasRef.Add(null);
+                detNome = l.nome.ToUpper();
+                string classe = l.faccaoTag == "Inicial"
+                    ? "NAVE DE ASSALTO" : l.faccaoTag.ToUpper();
+                detClasseRaridade = classe + "  •  "
+                    + RaridadePorPreco(l.preco);
+                detDescricao = "Poder especial: " + l.descricaoPoder2
+                    + ". Skin atual: " + skinEq.nome + ".";
+                detEquipado = equipados[focoGradeIndex];
+                detTextoBotao = detEquipado ? "EQUIPADO" : "EQUIPAR";
+                detRetrato = ObterRetratoLider(l.id);
+                detFracoes[0] = l.vidaMaxima / 540f;
+                detValores[0] = Mathf.RoundToInt(l.vidaMaxima).ToString();
+                detFracoes[1] = l.velocidadeVoo / 18.5f;
+                detValores[1] = l.velocidadeVoo.ToString("0.#",
+                    CultureInfo.InvariantCulture);
+                detFracoes[2] = l.danoTiro / 48f;
+                detValores[2] = Mathf.RoundToInt(l.danoTiro).ToString();
+                float escudos = l.vidaMaxima * 0.6f;
+                detFracoes[3] = escudos / 324f;
+                detValores[3] = Mathf.RoundToInt(escudos).ToString();
             }
         }
-        else if (abaBolsa == 1)
+        else if (ids.Count > 0 && abaBolsa == 1)
         {
-            foreach (var tr in perfil.catalogoTropas)
+            DadosTropaCatalogo tr = tropasRef[focoGradeIndex];
+            if (tr != null)
             {
-                if (!perfil.PossuiTropa(tr.id)) continue;
-                int slotJa = ObterSlotOndeTropaEstaEquipada(perfil, tr.id);
-                bool jaEquipado = (slotJa != -1);
-
-                ids.Add(tr.id);
-                nomes.Add(tr.nomeCurto);
-                subInfo.Add("⚡" + tr.custoEnergiaPartida + " | " + tr.tempoConstrucao + "s");
-                bloqueadosOuEquipados.Add(jaEquipado);
-                textoPlaquinha.Add(jaEquipado ? ("SLOT " + (slotJa + 1)) : ("P/ SLOT " + (slotBolsaSelecionado + 1)));
-                coresEmblema.Add(paletaSoldados[Mathf.Clamp(tr.id, 0, paletaSoldados.Length - 1)]);
-                icones.Add(ObterRetratoTropa(tr.id));
-                tropasRef.Add(tr);
+                detNome = tr.nome.ToUpper();
+                detClasseRaridade = "TROPA  •  "
+                    + RaridadePorPreco(tr.precoLoja);
+                detDescricao = "Custa " + tr.custoEnergiaPartida
+                    + " de energia e leva "
+                    + tr.tempoConstrucao.ToString("0.#",
+                        CultureInfo.InvariantCulture)
+                    + "s para construir. Alcance "
+                    + tr.alcance.ToString("0.#",
+                        CultureInfo.InvariantCulture) + ".";
+                detEquipado = equipados[focoGradeIndex];
+                detTextoBotao = detEquipado
+                    ? textoPlaquinha[focoGradeIndex]
+                    : ("EQUIPAR NO SLOT " + (slotBolsaSelecionado + 1));
+                detRetrato = ObterRetratoTropa(tr.id);
+                detFracoes[0] = tr.vidaBase / 400f;
+                detValores[0] = Mathf.RoundToInt(tr.vidaBase).ToString();
+                detFracoes[1] = tr.velocidade / 7.2f;
+                detValores[1] = tr.velocidade.ToString("0.#",
+                    CultureInfo.InvariantCulture);
+                detFracoes[2] = tr.danoBase / 62f;
+                detValores[2] = Mathf.RoundToInt(tr.danoBase).ToString();
+                float escudos = tr.vidaBase * 0.5f;
+                detFracoes[3] = escudos / 200f;
+                detValores[3] = Mathf.RoundToInt(escudos).ToString();
             }
+        }
+        else if (ids.Count > 0)
+        {
+            DadosSkin sk = null;
+            foreach (var cand in perfil.catalogoSkins)
+                if (cand.id == ids[focoGradeIndex]) sk = cand;
+            if (sk != null)
+            {
+                detNome = sk.nome.ToUpper();
+                detClasseRaridade = "COSMÉTICO  •  "
+                    + RaridadePorPreco(sk.preco);
+                detDescricao = "Visual aplicado à nave equipada ("
+                    + liderEq.nome + "). As barras são as da nave.";
+                detEquipado = equipados[focoGradeIndex];
+                detTextoBotao = detEquipado ? "EQUIPADO" : "EQUIPAR";
+                detRetrato = icones[focoGradeIndex];
+                detFracoes[0] = liderEq.vidaMaxima / 540f;
+                detValores[0] =
+                    Mathf.RoundToInt(liderEq.vidaMaxima).ToString();
+                detFracoes[1] = liderEq.velocidadeVoo / 18.5f;
+                detValores[1] = liderEq.velocidadeVoo.ToString("0.#",
+                    CultureInfo.InvariantCulture);
+                detFracoes[2] = liderEq.danoTiro / 48f;
+                detValores[2] =
+                    Mathf.RoundToInt(liderEq.danoTiro).ToString();
+                float escudos = liderEq.vidaMaxima * 0.6f;
+                detFracoes[3] = escudos / 324f;
+                detValores[3] = Mathf.RoundToInt(escudos).ToString();
+            }
+        }
+
+        // Vitrine do item focado: nave equipada gira em 3D nas
+        // abas Naves/Skins; soldado mostra o retrato grande.
+        float altVitrineDir = Mathf.Clamp(colDir.height * 0.30f,
+            170f, 280f);
+        Rect areaVitrineDir = new Rect(colDir.x + 18f, colDir.y + 46f,
+            colDir.width - 36f, altVitrineDir);
+        {
+            float cxDir = areaVitrineDir.center.x;
+            float basePlat = areaVitrineDir.yMax
+                - areaVitrineDir.height * 0.10f;
+            if (texBrilhoCircular != null)
+            {
+                float pulso = 0.35f + 0.12f
+                    * Mathf.Sin(Time.unscaledTime * 3f);
+                GUI.color = new Color(0.25f, 0.85f, 1f, pulso);
+                float halo = Mathf.Min(areaVitrineDir.width,
+                    areaVitrineDir.height) * 1.05f;
+                GUI.DrawTexture(new Rect(cxDir - halo / 2f,
+                    areaVitrineDir.center.y - halo / 2f, halo, halo),
+                    texBrilhoCircular);
+                float largPlat = areaVitrineDir.width * 0.78f;
+                for (int anel = 0; anel < 3; anel++)
+                {
+                    float f = 1f - anel * 0.22f;
+                    float altAnel = largPlat * f * 0.16f;
+                    GUI.color = new Color(0.25f, 0.90f, 1f,
+                        0.55f - anel * 0.13f);
+                    GUI.DrawTexture(new Rect(cxDir - largPlat * f / 2f,
+                        basePlat - altAnel / 2f, largPlat * f, altAnel),
+                        texBrilhoCircular);
+                }
+                GUI.color = Color.white;
+            }
+
+            Texture texVitrineDir = (abaBolsa == 1)
+                ? null : ObterTexturaVitrine3D();
+            if (texVitrineDir != null)
+            {
+                GUI.DrawTexture(areaVitrineDir, texVitrineDir,
+                    ScaleMode.ScaleToFit, true);
+            }
+            else if (detRetrato != null)
+            {
+                GUI.DrawTexture(areaVitrineDir, detRetrato,
+                    ScaleMode.ScaleToFit);
+            }
+            else if (ids.Count > 0)
+            {
+                Color corEmb = coresEmblema[focoGradeIndex];
+                Rect rEmb = new Rect(cxDir - 46f,
+                    areaVitrineDir.center.y - 46f, 92f, 92f);
+                GUI.color = new Color(corEmb.r, corEmb.g, corEmb.b, 0.85f);
+                GUI.DrawTexture(rEmb, texBranca);
+                GUI.color = Color.white;
+                DesenharBordaRetangulo(rEmb, Color.white, 1.5f);
+            }
+        }
+
+        float yDet = areaVitrineDir.yMax + 10f;
+        GUIStyle stDetNome = CriarEstiloLobby(estiloHeaderTexto);
+        stDetNome.fontSize = 20;
+        stDetNome.normal.textColor = Color.white;
+        AjustarFonteParaCaber(stDetNome, detNome, colDir.width - 36f, 12);
+        DesenharLabelLobby(new Rect(colDir.x + 18f, yDet,
+            colDir.width - 36f, 28f), detNome, stDetNome);
+
+        GUIStyle stDetClasse = CriarEstiloLobby(estiloHeaderTexto);
+        stDetClasse.fontSize = 12;
+        stDetClasse.normal.textColor = new Color(0.55f, 0.92f, 1f);
+        float largClasse = stDetClasse.CalcSize(
+            new GUIContent(detClasseRaridade)).x + 26f;
+        Rect rClasse = new Rect(colDir.center.x - largClasse / 2f,
+            yDet + 30f, largClasse, 22f);
+        GUI.color = new Color(0.04f, 0.12f, 0.22f, 0.92f);
+        GUI.DrawTexture(rClasse, texBranca);
+        GUI.color = Color.white;
+        DesenharBordaRetangulo(rClasse,
+            new Color(0.30f, 0.85f, 1f, 0.70f), 1.2f);
+        DesenharLabelLobby(rClasse, detClasseRaridade, stDetClasse);
+
+        string[] rotulosBarras =
+            { "BLINDAGEM", "VELOCIDADE", "POTÊNCIA", "ESCUDOS" };
+        float yBarra = yDet + 66f;
+        for (int b = 0; b < 4; b++)
+        {
+            DesenharBarraDetalheBolsa(new Rect(colDir.x + 18f,
+                yBarra + b * 30f, colDir.width - 36f, 26f),
+                rotulosBarras[b], detFracoes[b], detValores[b]);
+        }
+
+        GUIStyle stDetDesc = CriarEstiloLobby(estiloHeaderTexto);
+        stDetDesc.fontSize = 13;
+        stDetDesc.fontStyle = FontStyle.Normal;
+        stDetDesc.alignment = TextAnchor.UpperLeft;
+        stDetDesc.wordWrap = true;
+        stDetDesc.normal.textColor = new Color(0.82f, 0.90f, 0.98f);
+        float yDesc = yBarra + 4 * 30f + 8f;
+        float altDesc = Mathf.Max(40f,
+            colDir.yMax - 118f - yDesc);
+        DesenharLabelLobby(new Rect(colDir.x + 18f, yDesc,
+            colDir.width - 36f, altDesc), detDescricao, stDetDesc);
+
+        // Botão verde EQUIPADO/EQUIPAR (clique equipa o focado;
+        // no controle é o [A] de sempre).
+        Rect btnEquipar = new Rect(colDir.x + 18f, colDir.yMax - 104f,
+            colDir.width - 36f, 52f);
+        bool hoverEquipar = btnEquipar.Contains(Event.current.mousePosition);
+        bool clicouEquipar = BotaoComSom(btnEquipar,
+            GUIContent.none, GUIStyle.none);
+        Texture2D placaEquipar = (hoverEquipar && !detEquipado)
+            ? (ObterBotaoDesenhado("BotaoEquipar_Focado")
+                ?? ObterBotaoDesenhado("BotaoEquipar_Normal"))
+            : ObterBotaoDesenhado("BotaoEquipar_Normal");
+        if (placaEquipar != null)
+        {
+            GUI.color = detEquipado
+                ? new Color(0.75f, 0.85f, 0.80f, 0.92f) : Color.white;
+            GUI.DrawTexture(btnEquipar, placaEquipar,
+                ScaleMode.StretchToFill, true);
+            GUI.color = Color.white;
         }
         else
         {
-            foreach (var sk in perfil.catalogoSkins)
-            {
-                if (!perfil.PossuiSkin(sk.id)) continue;
-                bool eq = (perfil.skinEquipadaId == sk.id);
-                ids.Add(sk.id);
-                nomes.Add(sk.nome);
-                subInfo.Add("Visual");
-                bloqueadosOuEquipados.Add(eq);
-                textoPlaquinha.Add(eq ? "SKIN ATIVA" : "USAR SKIN");
-                coresEmblema.Add(sk.corSkin);
-                icones.Add((iconesSkins != null && sk.id >= 0 && sk.id < iconesSkins.Length) ? iconesSkins[sk.id] : null);
-                tropasRef.Add(null);
-            }
+            GUI.color = detEquipado
+                ? new Color(0.08f, 0.42f, 0.24f, 0.95f)
+                : (hoverEquipar
+                    ? new Color(0.12f, 0.62f, 0.34f, 0.97f)
+                    : new Color(0.09f, 0.50f, 0.28f, 0.95f));
+            GUI.DrawTexture(btnEquipar, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(btnEquipar,
+                new Color(0.35f, 1f, 0.60f, 0.90f), 1.8f);
         }
+        DesenharBordaFoco(btnEquipar, hoverEquipar && !detEquipado);
+        GUIStyle stEquipar = CriarEstiloLobby(estiloHeaderTexto);
+        stEquipar.fontSize = 17;
+        stEquipar.normal.textColor = detEquipado
+            ? new Color(0.75f, 1f, 0.85f) : Color.white;
+        AjustarFonteParaCaber(stEquipar, detTextoBotao,
+            btnEquipar.width - 24f, 11);
+        DesenharLabelLobby(btnEquipar, detTextoBotao, stEquipar);
+        if (clicouEquipar && ids.Count > 0 && !detEquipado)
+            ExecutarAcaoItemBolsa(perfil, abaBolsa, focoGradeIndex);
 
-        int colunas = 5;
-        float tamQuadrado = 126f;
-        float altPlaquinha = 32f;
-        float espacoX = 16f;
-        float espacoY = 16f;
-        float alturaCelula = tamQuadrado + 5f + altPlaquinha;
+        // Rodapé pequeno: A SELECIONAR / B VOLTAR (sem Voltar grande)
+        float yRodape = colDir.yMax - 40f;
+        DesenharPromptPequenoBolsa(new Rect(colDir.x + 18f, yRodape,
+            150f, 28f), Btn("A", "Enter"),
+            new Color(0.15f, 0.75f, 0.35f), "SELECIONAR");
+        DesenharPromptPequenoBolsa(new Rect(colDir.xMax - 168f, yRodape,
+            150f, 28f), Btn("B", "ESC"),
+            new Color(0.85f, 0.22f, 0.22f), "VOLTAR");
 
-        int totalLinhas = Mathf.Max(1, Mathf.CeilToInt(ids.Count / (float)colunas));
-        float alturaConteudo = 20f + totalLinhas * (alturaCelula + espacoY);
+        // ---------- centro: INVENTÁRIO ----------
+        Rect colCentro = new Rect(colEsq.xMax + 16f, janela.y + 44f,
+            colDir.x - colEsq.xMax - 32f, janela.height - 62f);
+        DesenharPainelVidroEscuro(colCentro,
+            new Color(0.16f, 0.65f, 0.90f));
+        DesenharCantoneiras(colCentro,
+            new Color(0.35f, 0.92f, 1f, 0.70f), 20f, 2.5f);
 
-        Rect viewPortBolsa = new Rect(areaGrade.x + 12f, areaGrade.y + 12f, areaGrade.width - 24f, areaGrade.height - 24f);
-        scrollPos = GUI.BeginScrollView(
-            viewPortBolsa,
-            scrollPos,
-            new Rect(0f, 0f, areaGrade.width - 44f, alturaConteudo)
-        );
+        GUIStyle stTitInv = CriarEstiloLobby(estiloHeaderTexto);
+        stTitInv.fontSize = 15;
+        stTitInv.alignment = TextAnchor.MiddleLeft;
+        stTitInv.normal.textColor = Color.white;
+        DesenharLabelLobby(new Rect(colCentro.x + 16f, colCentro.y + 8f,
+            colCentro.width - 32f, 26f),
+            "INVENTÁRIO  [" + ids.Count + "/" + totalCatalogo + "]",
+            stTitInv);
+        GUI.color = new Color(0.30f, 0.85f, 1f, 0.45f);
+        GUI.DrawTexture(new Rect(colCentro.x + 16f, colCentro.y + 38f,
+            colCentro.width - 32f, 1.5f), texBranca);
+        GUI.color = Color.white;
 
-        for (int i = 0; i < ids.Count; i++)
+        // Grade 4 colunas; slots vazios até fechar 4 fileiras
+        // (16) ganham cadeado, igual à referência.
+        int colunas = 4;
+        float espaco = 14f;
+        float largCard = (colCentro.width - 32f
+            - (colunas - 1) * espaco) / colunas;
+        float altCard = largCard * 1.12f;
+        int totalSlots = Mathf.Max(16, ids.Count);
+        int totalLinhas = Mathf.CeilToInt(totalSlots / (float)colunas);
+        float alturaConteudo = totalLinhas * (altCard + espaco) + 8f;
+
+        Rect viewPortBolsa = new Rect(colCentro.x + 16f,
+            colCentro.y + 48f, colCentro.width - 32f,
+            colCentro.height - 62f);
+        scrollPos = GUI.BeginScrollView(viewPortBolsa, scrollPos,
+            new Rect(0f, 0f, viewPortBolsa.width - 16f,
+                alturaConteudo));
+
+        Texture2D texCardNormal = ObterBotaoDesenhado("CardBolsa_Normal");
+        Texture2D texCardFocado = ObterBotaoDesenhado("CardBolsa_Focado")
+            ?? texCardNormal;
+        Texture2D texCadeado = ObterBotaoDesenhado("Cadeado");
+
+        for (int i = 0; i < totalSlots; i++)
         {
             int col = i % colunas;
             int lin = i / colunas;
+            Rect rectCard = new Rect(col * (largCard + espaco),
+                lin * (altCard + espaco), largCard, altCard);
+            bool vazio = i >= ids.Count;
 
-            float x = 8f + col * (tamQuadrado + espacoX);
-            float y = 6f + lin * (alturaCelula + espacoY);
+            if (vazio)
+            {
+                if (texCardNormal != null)
+                {
+                    GUI.color = new Color(0.55f, 0.65f, 0.75f, 0.75f);
+                    GUI.DrawTexture(rectCard, texCardNormal,
+                        ScaleMode.StretchToFill, true);
+                    GUI.color = Color.white;
+                }
+                else
+                {
+                    GUI.color = new Color(0.05f, 0.09f, 0.15f, 0.90f);
+                    GUI.DrawTexture(rectCard, texBranca);
+                    GUI.color = Color.white;
+                    DesenharBordaRetangulo(rectCard,
+                        new Color(0.30f, 0.50f, 0.65f, 0.40f), 1.2f);
+                }
+                float ladoCad = Mathf.Min(largCard, altCard) * 0.42f;
+                Rect rCad = new Rect(rectCard.center.x - ladoCad / 2f,
+                    rectCard.center.y - ladoCad / 2f, ladoCad, ladoCad);
+                if (texCadeado != null)
+                {
+                    GUI.color = new Color(1f, 1f, 1f, 0.80f);
+                    GUI.DrawTexture(rCad, texCadeado,
+                        ScaleMode.ScaleToFit, true);
+                    GUI.color = Color.white;
+                }
+                else
+                {
+                    GUIStyle stCad = CriarEstiloLobby(estiloHeaderTexto);
+                    stCad.fontSize = 22;
+                    stCad.normal.textColor =
+                        new Color(0.55f, 0.68f, 0.80f);
+                    DesenharLabelLobby(rCad, "🔒", stCad);
+                }
+                continue;
+            }
 
-            bool ativoOuOcupado = bloqueadosOuEquipados[i];
-            Rect rectImagem = new Rect(x, y, tamQuadrado, tamQuadrado);
-            Rect rectStatus = new Rect(x + 4f, y + tamQuadrado + 5f, tamQuadrado - 8f, altPlaquinha);
-
-            bool hoverCard = rectImagem.Contains(Event.current.mousePosition) || rectStatus.Contains(Event.current.mousePosition);
+            bool hoverCard = rectCard.Contains(Event.current.mousePosition);
             if (hoverCard && MouseMexeu())
             {
                 focoGradeIndex = i;
                 focoNaBarraSlotsBolsa = false;
             }
-
             if (hoverCard && abaBolsa == 1 && tropasRef[i] != null)
             {
                 tropaHoverBolsa = tropasRef[i];
                 rectHoverBolsaTela = new Rect(
-                    viewPortBolsa.x + rectImagem.x - scrollPos.x,
-                    viewPortBolsa.y + rectImagem.y - scrollPos.y,
-                    rectImagem.width,
-                    rectImagem.height
-                );
+                    viewPortBolsa.x + rectCard.x - scrollPos.x,
+                    viewPortBolsa.y + rectCard.y - scrollPos.y,
+                    rectCard.width, rectCard.height);
             }
+            bool focadoCard = !focoNaBarraSlotsBolsa
+                && (focoGradeIndex == i || hoverCard);
 
-            bool desabilitarClique = ativoOuOcupado;
-            GUI.enabled = !desabilitarClique;
+            bool clicouCard = BotaoComSom(rectCard,
+                GUIContent.none, GUIStyle.none);
 
-            bool clicouItem = BotaoComSom(rectImagem, GUIContent.none, GUIStyle.none);
-
-            GUI.color = ativoOuOcupado
-                ? new Color(0.06f, 0.14f, 0.12f, 0.94f)
-                : (hoverCard ? new Color(0.12f, 0.24f, 0.36f, 0.96f) : new Color(0.07f, 0.11f, 0.18f, 0.94f));
-            GUI.DrawTexture(rectImagem, texBranca);
-            GUI.color = Color.white;
-
-            if (icones[i] != null)
+            Texture2D placaCard = focadoCard
+                ? texCardFocado : texCardNormal;
+            if (placaCard != null)
             {
-                GUI.color = (abaBolsa == 1 && ativoOuOcupado) ? new Color(0.55f, 0.55f, 0.58f, 0.85f) : Color.white;
-                GUI.DrawTexture(new Rect(rectImagem.x + 10f, rectImagem.y + 8f, rectImagem.width - 20f, rectImagem.height - 36f), icones[i], ScaleMode.ScaleToFit);
                 GUI.color = Color.white;
-
-                GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.82f);
-                GUI.DrawTexture(new Rect(rectImagem.x + 2f, rectImagem.yMax - 24f, rectImagem.width - 4f, 22f), texBranca);
-                GUI.color = Color.white;
-
-                GUIStyle stNomeIcon = new GUIStyle(estiloHeaderTexto);
-                stNomeIcon.fontSize = 11;
-                stNomeIcon.normal.textColor = Color.white;
-                GUI.Label(new Rect(rectImagem.x + 4f, rectImagem.yMax - 24f, rectImagem.width - 8f, 22f), nomes[i], stNomeIcon);
+                GUI.DrawTexture(rectCard, placaCard,
+                    ScaleMode.StretchToFill, true);
             }
             else
             {
-                Color corCard = (abaBolsa == 1 && ativoOuOcupado) ? new Color(0.32f, 0.34f, 0.38f, 0.85f) : coresEmblema[i];
-                GUI.color = new Color(corCard.r, corCard.g, corCard.b, 0.26f);
-                GUI.DrawTexture(new Rect(rectImagem.x + 10f, rectImagem.y + 10f, rectImagem.width - 20f, rectImagem.height - 48f), texBranca);
-
-                GUI.color = corCard;
-                GUI.DrawTexture(new Rect(rectImagem.x + 41f, rectImagem.y + 18f, 44f, 44f), texBranca);
+                GUI.color = focadoCard
+                    ? new Color(0.12f, 0.24f, 0.36f, 0.96f)
+                    : new Color(0.07f, 0.11f, 0.18f, 0.94f);
+                GUI.DrawTexture(rectCard, texBranca);
                 GUI.color = Color.white;
-
-                GUIStyle stCardTxt = new GUIStyle(estiloHeaderTexto);
-                stCardTxt.fontSize = 12;
-                stCardTxt.normal.textColor = (abaBolsa == 1 && ativoOuOcupado) ? new Color(0.60f, 0.64f, 0.68f) : Color.white;
-                GUI.Label(new Rect(rectImagem.x + 4f, rectImagem.y + 68f, rectImagem.width - 8f, 54f),
-                    nomes[i] + "\n" + subInfo[i], stCardTxt);
+                DesenharBordaRetangulo(rectCard, equipados[i]
+                    ? new Color(0.25f, 1f, 0.48f, 0.95f)
+                    : new Color(0.20f, 0.85f, 1f, 0.80f), 2f);
             }
+            if (equipados[i])
+                DesenharBordaRetangulo(new Rect(rectCard.x + 3f,
+                    rectCard.y + 3f, rectCard.width - 6f,
+                    rectCard.height - 6f),
+                    new Color(0.25f, 1f, 0.48f, 0.95f), 2f);
 
-            Color corBorda = ativoOuOcupado
-                ? ((abaBolsa == 1) ? new Color(0.45f, 0.48f, 0.52f, 0.85f) : new Color(0.25f, 1f, 0.48f, 0.95f))
-                : new Color(0.20f, 0.85f, 1f, 0.80f);
-            DesenharBordaRetangulo(rectImagem, corBorda, 2f);
-
-            bool clicouBadge = BotaoComSom(rectStatus, GUIContent.none, GUIStyle.none);
-            GUI.color = ativoOuOcupado
-                ? ((abaBolsa == 1) ? new Color(0.14f, 0.16f, 0.20f, 0.92f) : new Color(0.10f, 0.34f, 0.20f, 0.95f))
-                : new Color(0.12f, 0.34f, 0.50f, 0.95f);
-            GUI.DrawTexture(rectStatus, texBranca);
-            GUI.color = Color.white;
-            DesenharBordaRetangulo(rectStatus, corBorda, 1.5f);
-
-            GUIStyle stBadge = new GUIStyle(estiloHeaderTexto);
-            stBadge.fontSize = 12;
-            stBadge.normal.textColor = ativoOuOcupado
-                ? ((abaBolsa == 1) ? new Color(0.68f, 0.72f, 0.76f) : new Color(0.35f, 1f, 0.55f))
-                : new Color(1f, 0.92f, 0.45f);
-            GUI.Label(rectStatus, textoPlaquinha[i], stBadge);
-
-            GUI.enabled = true;
-
-            DesenharBordaFoco(rectImagem, !focoNaBarraSlotsBolsa && (focoGradeIndex == i || hoverCard));
-
-            if (!desabilitarClique && (clicouItem || clicouBadge))
+            // Retrato + faixa do nome embaixo
+            float altFaixaNome = 26f;
+            Rect areaRetrato = new Rect(rectCard.x + 10f,
+                rectCard.y + 10f, rectCard.width - 20f,
+                rectCard.height - altFaixaNome - 18f);
+            if (icones[i] != null)
             {
-                if (abaBolsa == 0)
-                {
-                    perfil.EquiparLider(ids[i]);
-                    GameManager.Instance.AtualizarVisualVitrineLider();
-                }
-                else if (abaBolsa == 1)
-                {
-                    perfil.EquiparTropaNoSlot(slotBolsaSelecionado, ids[i]);
-                }
-                else if (abaBolsa == 2)
-                {
-                    perfil.EquiparSkin(ids[i]);
-                    GameManager.Instance.AtualizarVisualVitrineLider();
-                }
+                GUI.DrawTexture(areaRetrato, icones[i],
+                    ScaleMode.ScaleToFit);
             }
+            else
+            {
+                Color corEmb = coresEmblema[i];
+                GUI.color = new Color(corEmb.r, corEmb.g, corEmb.b, 0.26f);
+                GUI.DrawTexture(areaRetrato, texBranca);
+                GUI.color = corEmb;
+                float ladoEmb = Mathf.Min(areaRetrato.width,
+                    areaRetrato.height) * 0.52f;
+                GUI.DrawTexture(new Rect(
+                    areaRetrato.center.x - ladoEmb / 2f,
+                    areaRetrato.center.y - ladoEmb / 2f,
+                    ladoEmb, ladoEmb), texBranca);
+                GUI.color = Color.white;
+            }
+
+            Rect faixaNome = new Rect(rectCard.x + 4f,
+                rectCard.yMax - altFaixaNome - 4f,
+                rectCard.width - 8f, altFaixaNome);
+            GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.85f);
+            GUI.DrawTexture(faixaNome, texBranca);
+            GUI.color = Color.white;
+            GUIStyle stNomeCard = CriarEstiloLobby(estiloHeaderTexto);
+            stNomeCard.fontSize = 12;
+            stNomeCard.normal.textColor = Color.white;
+            AjustarFonteParaCaber(stNomeCard, nomes[i],
+                faixaNome.width - 10f, 9);
+            DesenharLabelLobby(faixaNome, nomes[i], stNomeCard);
+
+            // Plaquinha EQUIPADO sobre a borda de baixo do card
+            if (!string.IsNullOrEmpty(textoPlaquinha[i]))
+            {
+                GUIStyle stPlaq = CriarEstiloLobby(estiloHeaderTexto);
+                stPlaq.fontSize = 11;
+                stPlaq.normal.textColor = new Color(0.35f, 1f, 0.55f);
+                float largPlaq = stPlaq.CalcSize(
+                    new GUIContent(textoPlaquinha[i])).x + 22f;
+                Rect rPlaq = new Rect(rectCard.center.x - largPlaq / 2f,
+                    rectCard.yMax - 11f, largPlaq, 22f);
+                GUI.color = new Color(0.05f, 0.22f, 0.13f, 0.97f);
+                GUI.DrawTexture(rPlaq, texBranca);
+                GUI.color = Color.white;
+                DesenharBordaRetangulo(rPlaq,
+                    new Color(0.25f, 1f, 0.48f, 0.95f), 1.5f);
+                DesenharLabelLobby(rPlaq, textoPlaquinha[i], stPlaq);
+            }
+
+            DesenharBordaFoco(rectCard, focadoCard);
+
+            if (clicouCard && !equipados[i])
+                ExecutarAcaoItemBolsa(perfil, abaBolsa, i);
         }
 
         GUI.EndScrollView();
 
-        // =========================================================
-        // BARRA INFERIOR DE SLOTS COM IMAGEM DOS SOLDADOS (ABA SOLDADOS)
-        // =========================================================
-        if (abaBolsa == 1)
-        {
-            Rect barraSlots = new Rect(areaGrade.x, areaGrade.yMax + 10f, areaGrade.width, 122f);
-            DesenharPainelVidroEscuro(barraSlots, new Color(0.18f, 0.85f, 1f));
-
-            GUIStyle stTitBar = new GUIStyle(estiloHeaderTexto);
-            stTitBar.fontSize = 12;
-            stTitBar.normal.textColor = new Color(0.75f, 0.96f, 1f);
-            GUI.Label(new Rect(barraSlots.x + 12f, barraSlots.y + 4f, barraSlots.width - 24f, 20f),
-                "SELECIONE O SLOT ABAIXO PARA SUBSTITUIR O SOLDADO:", stTitBar);
-
-            float largSlot = (barraSlots.width - 64f) / 5f;
-            for (int s = 0; s < 5; s++)
-            {
-                DadosTropaCatalogo tSlot = perfil.ObterTropaNoSlot(s);
-                bool sel = (slotBolsaSelecionado == s);
-                Rect rSlot = new Rect(barraSlots.x + 12f + s * (largSlot + 10f), barraSlots.y + 26f, largSlot, 88f);
-                bool hoverS = rSlot.Contains(Event.current.mousePosition);
-
-                if (hoverS && MouseMexeu())
-                {
-                    slotBolsaSelecionado = s;
-                    focoNaBarraSlotsBolsa = true;
-                }
-
-                if (hoverS)
-                {
-                    tropaHoverBolsa = tSlot;
-                    rectHoverBolsaTela = rSlot;
-                }
-
-                if (BotaoComSom(rSlot, GUIContent.none, GUIStyle.none))
-                    slotBolsaSelecionado = s;
-
-                GUI.color = sel
-                    ? new Color(0.26f, 0.22f, 0.08f, 0.96f)
-                    : (hoverS ? new Color(0.12f, 0.24f, 0.36f, 0.92f) : new Color(0.05f, 0.09f, 0.15f, 0.92f));
-                GUI.DrawTexture(rSlot, texBranca);
-                GUI.color = Color.white;
-
-                // Imagem do Soldado dentro do Slot
-                Texture2D texSlot = ObterRetratoTropa(tSlot.id);
-
-                Rect areaImgSlot = new Rect(rSlot.x + 8f, rSlot.y + 16f, rSlot.width - 16f, rSlot.height - 34f);
-                if (texSlot != null)
-                {
-                    GUI.DrawTexture(areaImgSlot, texSlot, ScaleMode.ScaleToFit);
-                }
-                else
-                {
-                    GUIStyle stSiglaS = new GUIStyle(estiloHeaderTexto);
-                    stSiglaS.fontSize = 16;
-                    stSiglaS.normal.textColor = new Color(0.75f, 0.96f, 1f);
-                    string siglaS = string.IsNullOrEmpty(tSlot.nomeCurto) ? "?" : tSlot.nomeCurto.Substring(0, Mathf.Min(2, tSlot.nomeCurto.Length)).ToUpper();
-                    GUI.Label(areaImgSlot, siglaS, stSiglaS);
-                }
-
-                // Cabeçalho do Slot (SLOT X e Energia)
-                GUIStyle stCabSlot = new GUIStyle(estiloHeaderTexto);
-                stCabSlot.fontSize = 10;
-                stCabSlot.alignment = TextAnchor.MiddleLeft;
-                stCabSlot.normal.textColor = sel ? new Color(1f, 0.92f, 0.45f) : new Color(0.70f, 0.88f, 1f);
-                GUI.Label(new Rect(rSlot.x + 6f, rSlot.y + 1f, rSlot.width - 12f, 15f), (sel ? "► SLOT " : "SLOT ") + (s + 1), stCabSlot);
-
-                stCabSlot.alignment = TextAnchor.MiddleRight;
-                stCabSlot.normal.textColor = new Color(0.75f, 0.96f, 1f);
-                Rect areaCustoSlot = new Rect(rSlot.x + 6f, rSlot.y + 1f,
-                    rSlot.width - 12f, 15f);
-                Texture2D iconeEnergiaSlot = ObterIconeKit("Icone_Energia");
-                if (iconeEnergiaSlot != null)
-                {
-                    string custoSlot = tSlot.custoEnergiaPartida.ToString();
-                    float largCustoSlot = stCabSlot.CalcSize(
-                        new GUIContent(custoSlot)).x;
-                    GUI.Label(areaCustoSlot, custoSlot, stCabSlot);
-                    Color corAntSlot = GUI.color;
-                    GUI.color = Color.white;
-                    GUI.DrawTexture(new Rect(
-                        areaCustoSlot.xMax - largCustoSlot - 16f,
-                        areaCustoSlot.y + 1f, 13f, 13f),
-                        iconeEnergiaSlot, ScaleMode.ScaleToFit, true);
-                    GUI.color = corAntSlot;
-                }
-                else
-                {
-                    GUI.Label(areaCustoSlot,
-                        "⚡" + tSlot.custoEnergiaPartida, stCabSlot);
-                }
-
-                // Faixa inferior com nome curto
-                GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.84f);
-                GUI.DrawTexture(new Rect(rSlot.x + 1f, rSlot.yMax - 18f, rSlot.width - 2f, 17f), texBranca);
-                GUI.color = Color.white;
-
-                GUIStyle stNomeS = new GUIStyle(estiloHeaderTexto);
-                stNomeS.fontSize = 10;
-                stNomeS.normal.textColor = sel ? new Color(1f, 0.92f, 0.45f) : Color.white;
-                GUI.Label(new Rect(rSlot.x + 4f, rSlot.yMax - 18f, rSlot.width - 8f, 17f), tSlot.nomeCurto, stNomeS);
-
-                DesenharBordaRetangulo(rSlot, sel ? new Color(1f, 0.82f, 0.22f) : new Color(1f, 1f, 1f, 0.18f), sel ? 2f : 1f);
-                DesenharBordaFoco(rSlot, (focoNaBarraSlotsBolsa && sel) || hoverS);
-            }
-        }
-
         if (tropaHoverBolsa != null)
-            DesenharTooltipAtributosTropa(rectHoverBolsaTela, tropaHoverBolsa, w);
+            DesenharTooltipAtributosTropa(rectHoverBolsaTela,
+                tropaHoverBolsa, w);
+    }
+
+    // Prompt pequeno do rodapé de detalhes: círculo colorido com
+    // a tecla/botão + texto (A SELECIONAR / B VOLTAR).
+    private void DesenharPromptPequenoBolsa(Rect area, string tecla,
+        Color corCirculo, string texto)
+    {
+        float lado = area.height;
+        Rect rCirc = new Rect(area.x, area.y, lado, lado);
+        if (texBrilhoCircular != null)
+        {
+            GUI.color = corCirculo;
+            GUI.DrawTexture(rCirc, texBrilhoCircular);
+            GUI.color = Color.white;
+        }
+        else
+        {
+            GUI.color = corCirculo;
+            GUI.DrawTexture(rCirc, texBranca);
+            GUI.color = Color.white;
+        }
+        GUIStyle stTecla = CriarEstiloLobby(estiloHeaderTexto);
+        stTecla.fontSize = tecla.Length > 1 ? 9 : 13;
+        stTecla.normal.textColor = Color.white;
+        DesenharLabelLobby(rCirc, tecla, stTecla);
+
+        GUIStyle stTexto = CriarEstiloLobby(estiloHeaderTexto);
+        stTexto.fontSize = 13;
+        stTexto.alignment = TextAnchor.MiddleLeft;
+        stTexto.normal.textColor = Color.white;
+        DesenharLabelLobby(new Rect(area.x + lado + 8f, area.y,
+            area.width - lado - 8f, area.height), texto, stTexto);
     }
 
     private void DesenharTelaLojaEstiloGrade(float w, float h, PerfilManager perfil)
