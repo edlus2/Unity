@@ -93,3 +93,15 @@ arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
   (MODO LIVRE), `Guia_Bandeira.png` (CAMPANHA), `Guia_Escudo.png`
   (SOBREVIVÊNCIA) e `Guia_Alerta.png` (RESTAURAÇÃO). Caixinhas de
   tecla são desenho por código.
+
+- Peças das telas dos MODOS (Livre, Campanha e Sobrevivência, layout
+  das referências): `CardModo_Normal.png` / `CardModo_Focado.png`
+  (linha de mapa, seletores de personagem/skin, recorde e linhas da
+  esquadra), `CardFase_Normal.png` / `CardFase_Focado.png` (card de
+  fase da Campanha) e `BotaoIniciar_Normal.png` /
+  `BotaoIniciar_Focado.png` (botão grande INICIAR/JOGAR FASE, verde
+  no nosso padrão; o texto e o [A]/[Enter] são do código, por cima).
+  As artes dos mapas ficam na pasta vizinha `Cenarios/`
+  (`Cenario_Planicie.png`, `Cenario_Deserto.png`,
+  `Cenario_BaseLunar.png`, `Cenario_Pantano.png` e
+  `Cenario_Cratera.png`), com LEIA-ME próprio lá dentro.

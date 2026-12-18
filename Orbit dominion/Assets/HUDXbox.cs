@@ -3671,6 +3671,78 @@ public class HUDXbox : MonoBehaviour
         GUI.color = corAnt;
     }
 
+    // Arte pintada do cenario de cada bioma (kit novo em
+    // Modelos3D/Cenarios/Cenario_<Bioma>.png); sem o arquivo usa a
+    // imagem de mapa da cena, se houver, e senao o desenho por codigo.
+    private Texture2D ObterCenarioBioma(int indice)
+    {
+        string[] nomes = { "Planicie", "Deserto", "BaseLunar",
+            "Pantano", "Cratera" };
+        int i = Mathf.Clamp(indice, 0, 4);
+        Texture2D arte = ObterImagemResources(
+            "Modelos3D/Cenarios/Cenario_" + nomes[i]);
+        if (arte != null) return arte;
+        if (imagensMapasBatalhaLivre != null &&
+            i < imagensMapasBatalhaLivre.Length)
+            return imagensMapasBatalhaLivre[i];
+        return null;
+    }
+
+    // Placa desenhada dos modos (CardModo/CardFase do kit); sem o PNG
+    // cai no vidro escuro por codigo. Foco/hover acende, sem dourado
+    // permanente.
+    private void DesenharPlacaModo(Rect area, bool focada, bool fase = false)
+    {
+        string baseNome = fase ? "CardFase" : "CardModo";
+        Texture2D placa = focada
+            ? (ObterBotaoDesenhado(baseNome + "_Focado") ??
+               ObterBotaoDesenhado(baseNome + "_Normal"))
+            : ObterBotaoDesenhado(baseNome + "_Normal");
+        Color corAnt = GUI.color;
+        if (placa != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(area, placa, ScaleMode.StretchToFill, true);
+        }
+        else
+        {
+            GUI.color = focada
+                ? new Color(0.10f, 0.30f, 0.44f, 0.96f)
+                : new Color(0.05f, 0.14f, 0.24f, 0.92f);
+            GUI.DrawTexture(area, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(area,
+                new Color(0.30f, 0.85f, 1f, focada ? 0.85f : 0.35f), 1.4f);
+        }
+        GUI.color = corAnt;
+    }
+
+    // Barra de titulo das telas de modo (layout das referencias):
+    // titulo a esquerda, guia de controles a direita, X pra voltar.
+    // Devolve true se clicou no X.
+    private bool DesenharTituloModo(float w, string titulo, string guia)
+    {
+        float margem = Mathf.Clamp(w * 0.016f, 14f, 28f);
+        Rect barra = new Rect(margem, 62f, w - margem * 2f, 46f);
+        DesenharPlacaModo(barra, false);
+        GUIStyle stTit = new GUIStyle(estiloHeaderTexto);
+        stTit.fontSize = 20;
+        stTit.alignment = TextAnchor.MiddleLeft;
+        stTit.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        GUI.Label(new Rect(barra.x + 18f, barra.y, barra.width * 0.44f,
+            barra.height), titulo, stTit);
+        GUIStyle stGuia = new GUIStyle(estiloHeaderTexto);
+        stGuia.fontSize = 12;
+        stGuia.fontStyle = FontStyle.Normal;
+        stGuia.alignment = TextAnchor.MiddleRight;
+        stGuia.normal.textColor = new Color(0.82f, 0.92f, 1f);
+        GUI.Label(new Rect(barra.x + barra.width * 0.44f, barra.y,
+            barra.width * 0.56f - 52f, barra.height), guia, stGuia);
+        Rect btnX = new Rect(barra.xMax - 44f, barra.y + 8f, 32f, 30f);
+        return DesenharBotaoCustomizado(btnX, null, "X",
+            btnX.Contains(Event.current.mousePosition), -1);
+    }
+
     private void DesenharPreviewCentralBatalhaLivre(Rect area, PerfilManager perfil, string nomeMapa, string nomeDif, Color corDif)
     {
         Color corAnt = GUI.color;
@@ -3680,9 +3752,7 @@ public class HUDXbox : MonoBehaviour
         GUI.DrawTexture(area, texBranca);
 
         // 2. Plano de fundo dinâmico do Mapa selecionado
-        Texture2D texMapa = (imagensMapasBatalhaLivre != null && mapaLivreSelecionado >= 0 && mapaLivreSelecionado < imagensMapasBatalhaLivre.Length)
-            ? imagensMapasBatalhaLivre[mapaLivreSelecionado]
-            : null;
+        Texture2D texMapa = ObterCenarioBioma(mapaLivreSelecionado);
 
         if (texMapa != null)
         {
@@ -3719,7 +3789,8 @@ public class HUDXbox : MonoBehaviour
         {
             float pulso = 0.45f + 0.15f * Mathf.Sin(Time.unscaledTime * 3f);
             GUI.color = new Color(corDif.r, corDif.g, corDif.b, pulso);
-            GUI.DrawTexture(new Rect(cx - 105f, cy - 105f, 210f, 210f), texBrilhoCircular);
+            float raioAura = Mathf.Min(area.width, area.height) * 0.34f;
+            GUI.DrawTexture(new Rect(cx - raioAura, cy - raioAura, raioAura * 2f, raioAura * 2f), texBrilhoCircular);
         }
 
         // Plataforma holográfica nos pés do personagem
@@ -3732,7 +3803,8 @@ public class HUDXbox : MonoBehaviour
         if (texModelo3D != null)
         {
             GUI.color = Color.white;
-            GUI.DrawTexture(new Rect(cx - 110f, cy - 115f, 220f, 210f), texModelo3D, ScaleMode.ScaleToFit, true);
+            float ladoNav = Mathf.Min(area.width * 0.52f, area.height * 0.66f);
+            GUI.DrawTexture(new Rect(cx - ladoNav / 2f, cy - ladoNav * 0.55f, ladoNav, ladoNav), texModelo3D, ScaleMode.ScaleToFit, true);
         }
         else if (texPersonagem != null)
         {
@@ -3759,7 +3831,7 @@ public class HUDXbox : MonoBehaviour
         GUI.Label(new Rect(area.x, area.y + 4f, area.width, 30f), "CENÁRIO: " + nomeMapa.ToUpper(), stTopoMapa);
 
         // 5. Faixa inferior com Dificuldade e Recompensa em Moedas
-        string[] bonusMoedas = { "+100 Moedas", "+200 Moedas", "+350 Moedas" };
+        string[] bonusMoedas = { "+120 Moedas", "+170 Moedas", "+220 Moedas" }; // recompensa real do GameManager
         GUI.color = new Color(0.02f, 0.05f, 0.09f, 0.86f);
         GUI.DrawTexture(new Rect(area.x + 2f, area.yMax - 40f, area.width - 4f, 38f), texBranca);
         GUI.color = Color.white;
@@ -3781,9 +3853,7 @@ public class HUDXbox : MonoBehaviour
         GUI.color = new Color(0.03f, 0.05f, 0.09f, 0.95f);
         GUI.DrawTexture(area, texBranca);
 
-        Texture2D texMapa = (imagensMapasBatalhaLivre != null && mapaSobSelecionado >= 0 && mapaSobSelecionado < imagensMapasBatalhaLivre.Length)
-            ? imagensMapasBatalhaLivre[mapaSobSelecionado]
-            : null;
+        Texture2D texMapa = ObterCenarioBioma(mapaSobSelecionado);
 
         if (texMapa != null)
         {
@@ -3805,7 +3875,8 @@ public class HUDXbox : MonoBehaviour
         {
             float pulso = 0.48f + 0.16f * Mathf.Sin(Time.unscaledTime * 3.5f);
             GUI.color = new Color(corCerco.r, corCerco.g, corCerco.b, pulso);
-            GUI.DrawTexture(new Rect(cx - 115f, cy - 115f, 230f, 230f), texBrilhoCircular);
+            float raioAura = Mathf.Min(area.width, area.height) * 0.34f;
+            GUI.DrawTexture(new Rect(cx - raioAura, cy - raioAura, raioAura * 2f, raioAura * 2f), texBrilhoCircular);
         }
 
         GUI.color = new Color(corCerco.r, corCerco.g, corCerco.b, 0.80f);
@@ -3817,7 +3888,8 @@ public class HUDXbox : MonoBehaviour
         if (texModelo3D != null)
         {
             GUI.color = Color.white;
-            GUI.DrawTexture(new Rect(cx - 120f, cy - 125f, 240f, 225f), texModelo3D, ScaleMode.ScaleToFit, true);
+            float ladoNav = Mathf.Min(area.width * 0.52f, area.height * 0.66f);
+            GUI.DrawTexture(new Rect(cx - ladoNav / 2f, cy - ladoNav * 0.55f, ladoNav, ladoNav), texModelo3D, ScaleMode.ScaleToFit, true);
         }
         else if (texPersonagem != null)
         {
@@ -3986,32 +4058,21 @@ public class HUDXbox : MonoBehaviour
     {
         bool hover = area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu() && indiceFoco >= 0) focoBatalhaLivre = indiceFoco;
-
         bool focado = focadoForcado || (indiceFoco >= 0 && focoBatalhaLivre == indiceFoco);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
-
-        Color corAnt = GUI.color;
-        GUI.color = (hover || focado)
-            ? new Color(0.12f, 0.28f, 0.42f, 0.95f)
-            : new Color(0.06f, 0.11f, 0.18f, 0.90f);
-        GUI.DrawTexture(area, texBranca);
-        GUI.color = Color.white;
-
-        DesenharBordaRetangulo(area, (hover || focado) ? new Color(0.25f, 0.92f, 1f, 0.90f) : new Color(1f, 1f, 1f, 0.20f), 1.5f);
-        DesenharBordaFoco(area, focado || hover);
-
+        DesenharPlacaModo(area, hover || focado);
         GUIStyle stTitulo = new GUIStyle(estiloHeaderTexto);
         stTitulo.fontSize = 13;
         stTitulo.normal.textColor = Color.white;
-        GUI.Label(new Rect(area.x, area.y + 5f, area.width, 22f), titulo, stTitulo);
-
+        GUI.Label(new Rect(area.x + 8f, area.y + area.height * 0.08f,
+            area.width - 16f, area.height * 0.42f), titulo, stTitulo);
         GUIStyle stSub = new GUIStyle(estiloHeaderTexto);
         stSub.fontSize = 11;
         stSub.fontStyle = FontStyle.Normal;
         stSub.normal.textColor = new Color(0.65f, 0.90f, 1f);
-        GUI.Label(new Rect(area.x, area.y + 25f, area.width, 22f), "(" + subtitulo + ")", stSub);
-
-        GUI.color = corAnt;
+        GUI.Label(new Rect(area.x + 8f, area.y + area.height * 0.52f,
+            area.width - 16f, area.height * 0.40f),
+            "(" + subtitulo + ")", stSub);
         return clicou;
     }
 
@@ -4019,33 +4080,39 @@ public class HUDXbox : MonoBehaviour
     {
         bool hover = area.Contains(Event.current.mousePosition);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
-
+        Texture2D placa = (hover || focado)
+            ? (ObterBotaoDesenhado("BotaoIniciar_Focado") ??
+               ObterBotaoDesenhado("BotaoIniciar_Normal"))
+            : ObterBotaoDesenhado("BotaoIniciar_Normal");
         Color corAnt = GUI.color;
-        if (texBotaoIniciarBatalha != null)
+        if (placa != null)
         {
-            GUI.color = (hover || focado) ? new Color(1.18f, 1.18f, 1.18f, 1f) : Color.white;
-            GUI.DrawTexture(area, texBotaoIniciarBatalha, ScaleMode.StretchToFill);
+            GUI.color = Color.white;
+            GUI.DrawTexture(area, placa, ScaleMode.StretchToFill, true);
+        }
+        else if (texBotaoIniciarBatalha != null)
+        {
+            GUI.color = (hover || focado)
+                ? new Color(1.18f, 1.18f, 1.18f, 1f) : Color.white;
+            GUI.DrawTexture(area, texBotaoIniciarBatalha,
+                ScaleMode.StretchToFill);
             GUI.color = Color.white;
         }
         else
         {
-            // Mesmo vidro dos outros botões: sem amarelo permanente,
-            // destaque só no foco/hover.
             GUI.color = (hover || focado)
-                ? new Color(0.16f, 0.34f, 0.50f, 0.96f)
-                : new Color(0.10f, 0.20f, 0.32f, 0.92f);
+                ? new Color(0.10f, 0.42f, 0.30f, 0.96f)
+                : new Color(0.07f, 0.30f, 0.24f, 0.94f);
             GUI.DrawTexture(area, texBranca);
             DesenharBordaRetangulo(area,
-                new Color(0.25f, 0.85f, 1f, (hover || focado) ? 0.95f : 0.45f), 2f);
+                new Color(0.30f, 0.95f, 0.60f,
+                    (hover || focado) ? 0.95f : 0.55f), 2f);
             GUI.color = Color.white;
         }
-
         GUIStyle stBtn = new GUIStyle(estiloHeaderTexto);
         stBtn.fontSize = 16;
         stBtn.normal.textColor = Color.white;
-        GUI.Label(area, texto, stBtn);
-
-        DesenharBordaFoco(area, focado || hover);
+        GUI.Label(area, Btn("[A]  ", "[Enter]  ") + texto, stBtn);
         GUI.color = corAnt;
         return clicou;
     }
@@ -5340,137 +5407,205 @@ public class HUDXbox : MonoBehaviour
 
         else if (telaAtual == TelaMenu.PrepBatalhaLivre)
         {
-            DesenharTextoComSombra(new Rect(0f, 58f, w, 32f), Btn("LIVRE — [D-Pad/Analógico] Navegar | [A] Selecionar/Trocar | [LB/RB] Personagem/Skin ◄► | [B] Voltar", "LIVRE — Clique ou [WASD/Setas] Navegar | [Enter] Selecionar | [Q/E] Personagem/Skin | [ESC] Voltar"), estiloPainelTransparente);
+            // Layout da referencia: titulo+guia, mapa/dificuldade a
+            // esquerda, cenario no centro, personagem/skin/status a
+            // direita, esquadra 5 slots embaixo, INICIAR grande e
+            // VOLTAR pintado. Tudo proporcional: nao corta em
+            // nenhuma resolucao (antes era fixo e estourava em 720p).
+            if (DesenharTituloModo(w, "MODO LIVRE — CONFIGURAR PARTIDA",
+                Btn("[D-Pad/Analógico] Navegar • [A] Selecionar • [LB/RB] Personagem/Skin • [B] Voltar",
+                    "[WASD/Setas] Navegar • [Enter] Selecionar • [Q/E] Personagem/Skin • [ESC] Voltar")))
+                telaAtual = TelaMenu.EscolherModo;
 
-            float painelY = 96f;
-            float painelH = 380f; // Área central e laterais (um pouco menor para os cards da esquadra em pé caberem embaixo)
-            float latLarg = 285f;
-            float margemX = 34f;
-
-            // =========================================================
-            // PAINEL ESQUERDO: 1. MAPA E DIFICULDADE
-            // =========================================================
-            Rect painelEsq = new Rect(margemX, painelY, latLarg, painelH);
-            DesenharPainelVidroEscuro(painelEsq, new Color(0.18f, 0.85f, 1f));
+            float margemX = Mathf.Clamp(w * 0.016f, 14f, 28f);
+            float painelY = 116f;
+            float rodapeH = 54f;
+            float slotsH = Mathf.Clamp(h * 0.235f, 128f, 188f);
+            float painelH = h - painelY - slotsH - rodapeH - 22f;
+            float latLarg = Mathf.Clamp(w * 0.215f, 236f, 320f);
 
             GUIStyle estiloSecao = new GUIStyle(estiloHeaderTexto);
             estiloSecao.fontSize = 15;
             estiloSecao.alignment = TextAnchor.MiddleCenter;
             estiloSecao.normal.textColor = new Color(0.75f, 0.96f, 1f);
-            GUI.Label(new Rect(painelEsq.x, painelEsq.y + 12f, painelEsq.width, 26f), "1. MAPA E DIFICULDADE", estiloSecao);
+
+            // ---------- esquerda: 1. selecao de mapa + dificuldade ----------
+            Rect painelEsq = new Rect(margemX, painelY, latLarg, painelH);
+            DesenharPainelVidroEscuro(painelEsq, new Color(0.18f, 0.85f, 1f));
+            DesenharCantoneiras(painelEsq, new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
+            GUI.Label(new Rect(painelEsq.x, painelEsq.y + 6f, painelEsq.width, 24f),
+                "1. SELEÇÃO DE MAPA", estiloSecao);
 
             string[] nomesMapas = { "Mapa 1: Planície", "Mapa 2: Deserto", "Mapa 3: Base Lunar", "Mapa 4: Pântano", "Mapa 5: Cratera" };
+            float areaMapasY = painelEsq.y + 34f;
+            float altDifBloco = Mathf.Clamp(painelH * 0.24f, 74f, 104f);
+            float altMapa = (painelEsq.yMax - altDifBloco - 8f - areaMapasY - 4f * 6f) / 5f;
             for (int m = 0; m < 5; m++)
             {
-                Rect rMapa = new Rect(painelEsq.x + 14f, painelEsq.y + 50f + m * 46f, painelEsq.width - 28f, 38f);
+                Rect rMapa = new Rect(painelEsq.x + 12f,
+                    areaMapasY + m * (altMapa + 6f),
+                    painelEsq.width - 24f, altMapa);
                 bool hoverM = rMapa.Contains(Event.current.mousePosition);
                 if (hoverM && MouseMexeu()) focoBatalhaLivre = m;
-
                 bool selM = (mapaLivreSelecionado == m);
                 bool focadoM = (focoBatalhaLivre == m);
-
                 if (BotaoComSom(rMapa, GUIContent.none, GUIStyle.none))
                 {
                     mapaLivreSelecionado = m;
                     focoBatalhaLivre = m;
                 }
-
-                GUI.color = selM
-                    ? new Color(0.12f, 0.42f, 0.58f, 0.95f)
-                    : (hoverM ? new Color(0.10f, 0.22f, 0.34f, 0.90f) : new Color(0.06f, 0.10f, 0.16f, 0.88f));
-                GUI.DrawTexture(rMapa, texBranca);
-                GUI.color = Color.white;
-
-                DesenharBordaRetangulo(rMapa, selM ? new Color(0.25f, 0.92f, 1f, 0.95f) : new Color(1f, 1f, 1f, 0.15f), 1.5f);
-                DesenharBordaFoco(rMapa, focadoM);
-
+                DesenharPlacaModo(rMapa, focadoM || hoverM);
+                Texture2D arteMapa = ObterCenarioBioma(m);
+                float textoMapaX = rMapa.x + 12f;
+                if (arteMapa != null)
+                {
+                    float largArte = Mathf.Min(74f, rMapa.width * 0.30f);
+                    GUI.DrawTexture(new Rect(rMapa.x + 4f, rMapa.y + 4f,
+                        largArte, rMapa.height - 8f), arteMapa,
+                        ScaleMode.ScaleAndCrop);
+                    textoMapaX = rMapa.x + 12f + largArte;
+                }
                 GUIStyle stItem = new GUIStyle(estiloHeaderTexto);
                 stItem.fontSize = 13;
-                stItem.normal.textColor = selM ? Color.white : new Color(0.78f, 0.85f, 0.92f);
-                GUI.Label(rMapa, (selM ? "► " : "") + nomesMapas[m], stItem);
+                stItem.alignment = TextAnchor.MiddleLeft;
+                stItem.normal.textColor = selM ? Color.white
+                    : new Color(0.78f, 0.85f, 0.92f);
+                GUI.Label(new Rect(textoMapaX, rMapa.y,
+                    rMapa.xMax - textoMapaX - 30f, rMapa.height),
+                    (selM ? "► " : "") + nomesMapas[m], stItem);
+                if (selM)
+                {
+                    GUIStyle stCheck = new GUIStyle(estiloHeaderTexto);
+                    stCheck.fontSize = 16;
+                    stCheck.normal.textColor = new Color(0.35f, 1f, 0.55f);
+                    GUI.Label(new Rect(rMapa.xMax - 32f, rMapa.y, 26f,
+                        rMapa.height), "✓", stCheck);
+                }
             }
 
-            GUI.color = new Color(1f, 1f, 1f, 0.15f);
-            GUI.DrawTexture(new Rect(painelEsq.x + 16f, painelEsq.y + 286f, painelEsq.width - 32f, 1f), texBranca);
-            GUI.color = Color.white;
-
-            string[] nomesDif = { "Fácil", "Normal", "Difícil" };
+            float difY = painelEsq.yMax - altDifBloco;
+            GUIStyle stDifTit = new GUIStyle(estiloSecao);
+            stDifTit.fontSize = 13;
+            GUI.Label(new Rect(painelEsq.x, difY, painelEsq.width, 20f),
+                "DIFICULDADE", stDifTit);
+            string[] nomesDif = { "FÁCIL", "NORMAL", "DIFÍCIL" };
             Color[] coresDif =
             {
                 new Color(0.22f, 0.90f, 0.48f),
-                new Color(0.20f, 0.85f, 1.00f),
-                new Color(1.00f, 0.32f, 0.28f)
+                new Color(0.95f, 0.78f, 0.25f),
+                new Color(1.00f, 0.35f, 0.30f)
             };
-
-            float largDif = (painelEsq.width - 36f) / 3f;
+            float largDif = (painelEsq.width - 24f - 8f) / 3f;
+            float altDif = Mathf.Clamp(altDifBloco - 46f, 26f, 40f);
             for (int d = 0; d < 3; d++)
             {
-                Rect rDif = new Rect(painelEsq.x + 14f + d * (largDif + 4f), painelEsq.y + 298f, largDif, 58f);
+                Rect rDif = new Rect(painelEsq.x + 12f + d * (largDif + 4f),
+                    difY + 22f, largDif, altDif);
                 bool hoverD = rDif.Contains(Event.current.mousePosition);
                 if (hoverD && MouseMexeu()) focoBatalhaLivre = 5 + d;
-
                 bool selD = (difSelecionada == d);
-                bool focadoD = (focoBatalhaLivre == 5 + d);
-
                 if (BotaoComSom(rDif, GUIContent.none, GUIStyle.none))
                 {
                     difSelecionada = d;
                     focoBatalhaLivre = 5 + d;
                 }
-
-                Color cDif = coresDif[d];
-                GUI.color = selD
-                    ? new Color(cDif.r * 0.38f, cDif.g * 0.38f, cDif.b * 0.38f, 0.96f)
-                    : (hoverD ? new Color(0.12f, 0.18f, 0.26f, 0.92f) : new Color(0.06f, 0.10f, 0.16f, 0.88f));
-                GUI.DrawTexture(rDif, texBranca);
-                GUI.color = Color.white;
-
-                DesenharBordaRetangulo(rDif, selD ? cDif : new Color(1f, 1f, 1f, 0.18f), selD ? 2f : 1f);
-                DesenharBordaFoco(rDif, focadoD);
-
+                DesenharPlacaModo(rDif, focoBatalhaLivre == 5 + d || hoverD);
+                if (selD)
+                    DesenharBordaRetangulo(rDif, coresDif[d], 2f);
                 GUIStyle stDif = new GUIStyle(estiloHeaderTexto);
-                stDif.fontSize = 13;
-                stDif.normal.textColor = selD ? Color.white : new Color(0.80f, 0.86f, 0.92f);
-                GUI.Label(rDif, (selD ? "► " : "") + nomesDif[d], stDif);
+                stDif.fontSize = 12;
+                stDif.normal.textColor = selD ? coresDif[d]
+                    : new Color(0.80f, 0.86f, 0.92f);
+                GUI.Label(rDif, (selD ? "✓ " : "") + nomesDif[d], stDif);
             }
+            GUIStyle stRecomp = new GUIStyle(estiloHeaderTexto);
+            stRecomp.fontSize = 12;
+            stRecomp.fontStyle = FontStyle.Normal;
+            stRecomp.normal.textColor = new Color(1f, 0.88f, 0.45f);
+            GUI.Label(new Rect(painelEsq.x, difY + 24f + altDif,
+                painelEsq.width, 20f),
+                "Recompensa: +" + (120 + difSelecionada * 50) + " MOEDAS",
+                stRecomp);
 
-            // =========================================================
-            // PAINEL CENTRAL AMPLIADO: MAPA DE FUNDO + PERSONAGEM NO MEIO
-            // =========================================================
-            float centroX = painelEsq.xMax + 22f;
-            float centroLarg = w - (margemX + latLarg + 22f) * 2f;
+            // ---------- centro: cenario ----------
+            float centroX = painelEsq.xMax + 14f;
+            float centroLarg = w - (margemX + latLarg + 14f) * 2f;
             Rect painelCentro = new Rect(centroX, painelY, centroLarg, painelH);
-            DesenharPreviewCentralBatalhaLivre(painelCentro, perfil, nomesMapas[mapaLivreSelecionado], nomesDif[difSelecionada], coresDif[difSelecionada]);
+            DesenharPreviewCentralBatalhaLivre(painelCentro, perfil,
+                nomesMapas[mapaLivreSelecionado],
+                nomesDif[difSelecionada], coresDif[difSelecionada]);
+            DesenharCantoneiras(painelCentro,
+                new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
 
-            // =========================================================
-            // PAINEL DIREITO: 2. PERSONAGEM E SKIN
-            // =========================================================
+            // ---------- direita: 2. personagem e skin ----------
             Rect painelDir = new Rect(w - margemX - latLarg, painelY, latLarg, painelH);
             DesenharPainelVidroEscuro(painelDir, new Color(0.18f, 0.85f, 1f));
-            GUI.Label(new Rect(painelDir.x, painelDir.y + 12f, painelDir.width, 26f), "2. PERSONAGEM E SKIN", estiloSecao);
+            DesenharCantoneiras(painelDir, new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
+            GUI.Label(new Rect(painelDir.x, painelDir.y + 6f, painelDir.width, 24f),
+                "2. PERSONAGEM E SKIN", estiloSecao);
 
-            Rect rBtnPers = new Rect(painelDir.x + 14f, painelDir.y + 56f, painelDir.width - 28f, 64f);
-            if (DesenharBotaoSeletorLateral(rBtnPers, "◄ Trocar Personagem ►", liderEq.nome, 8))
+            float linhaDirH = (painelH - 40f - 3f * 8f) / 4f;
+            Rect rBtnPers = new Rect(painelDir.x + 12f, painelDir.y + 34f,
+                painelDir.width - 24f, linhaDirH);
+            if (DesenharBotaoSeletorLateral(rBtnPers,
+                "◄ TROCAR PERSONAGEM ►", liderEq.nome, 8))
                 TrocarProximoLiderDesbloqueado(perfil);
+            Texture2D retratoPers = ObterRetratoLider(liderEq.id);
+            if (retratoPers != null)
+                GUI.DrawTexture(new Rect(rBtnPers.x + 6f,
+                    rBtnPers.y + 4f, 44f, rBtnPers.height - 8f),
+                    retratoPers, ScaleMode.ScaleToFit, true);
 
-            Rect rBtnSkin = new Rect(painelDir.x + 14f, painelDir.y + 134f, painelDir.width - 28f, 64f);
-            if (DesenharBotaoSeletorLateral(rBtnSkin, "◄ Trocar Skin ►", skinEq.nome, 9))
+            Rect rBtnSkin = new Rect(painelDir.x + 12f,
+                rBtnPers.yMax + 8f, painelDir.width - 24f, linhaDirH);
+            string raridadeSkin = skinEq.preco <= 0 ? "COMUM"
+                : (skinEq.preco <= 250 ? "RARA"
+                : (skinEq.preco <= 650 ? "ÉPICA" : "LENDÁRIA"));
+            if (DesenharBotaoSeletorLateral(rBtnSkin,
+                "◄ TROCAR SKIN ►", skinEq.nome + " • " + raridadeSkin, 9))
                 TrocarProximaSkinDesbloqueada(perfil);
+            Color corAntSkin = GUI.color;
+            GUI.color = skinEq.corSkin;
+            GUI.DrawTexture(new Rect(rBtnSkin.x + 10f,
+                rBtnSkin.center.y - 11f, 22f, 22f), texBranca);
+            GUI.color = corAntSkin;
+            DesenharBordaRetangulo(new Rect(rBtnSkin.x + 10f,
+                rBtnSkin.center.y - 11f, 22f, 22f),
+                new Color(1f, 1f, 1f, 0.5f), 1f);
 
-            Rect rInfoEquip = new Rect(painelDir.x + 14f, painelDir.y + 206f, painelDir.width - 28f, 78f);
-            GUI.color = new Color(0.05f, 0.09f, 0.15f, 0.85f);
-            GUI.DrawTexture(rInfoEquip, texBranca);
-            GUI.color = Color.white;
-            DesenharBordaRetangulo(rInfoEquip, new Color(0.20f, 0.85f, 1f, 0.25f), 1f);
-
+            Rect rInfoEquip = new Rect(painelDir.x + 12f,
+                rBtnSkin.yMax + 8f, painelDir.width - 24f, linhaDirH);
+            DesenharPlacaModo(rInfoEquip, false);
+            GUIStyle stInfoTit = new GUIStyle(estiloHeaderTexto);
+            stInfoTit.fontSize = 12;
+            stInfoTit.normal.textColor = new Color(0.75f, 0.95f, 1f);
+            GUI.Label(new Rect(rInfoEquip.x + 10f, rInfoEquip.y + 4f,
+                rInfoEquip.width - 20f, 20f), "STATUS DO LÍDER ATIVO", stInfoTit);
             GUIStyle stInfoEquip = new GUIStyle(estiloHeaderTexto);
             stInfoEquip.fontSize = 12;
             stInfoEquip.fontStyle = FontStyle.Normal;
-            stInfoEquip.normal.textColor = new Color(0.75f, 0.90f, 0.98f);
-            GUI.Label(rInfoEquip, "STATUS DO LÍDER ATIVO\nVida Máxima: " + liderEq.vidaMaxima + "\nSkin: " + skinEq.nome, stInfoEquip);
+            stInfoEquip.alignment = TextAnchor.MiddleLeft;
+            stInfoEquip.normal.textColor = new Color(0.85f, 0.93f, 1f);
+            GUI.Label(new Rect(rInfoEquip.x + 10f,
+                rInfoEquip.y + rInfoEquip.height * 0.30f,
+                rInfoEquip.width - 20f, 20f),
+                "Vida Máxima: " + liderEq.vidaMaxima + " HP", stInfoEquip);
+            DesenharBarraProgresso(new Rect(rInfoEquip.x + 10f,
+                rInfoEquip.y + rInfoEquip.height * 0.52f,
+                rInfoEquip.width - 20f, 9f),
+                Mathf.Clamp01(liderEq.vidaMaxima / 450f),
+                new Color(0.25f, 0.90f, 1f));
+            GUI.Label(new Rect(rInfoEquip.x + 10f,
+                rInfoEquip.y + rInfoEquip.height * 0.68f,
+                rInfoEquip.width - 20f, 20f),
+                "Skin: " + skinEq.nome + " (" + raridadeSkin + ")",
+                stInfoEquip);
 
-            Rect rBtnBolsa = new Rect(painelDir.x + 14f, painelDir.y + 296f, painelDir.width - 28f, 58f);
-            if (DesenharBotaoSeletorLateral(rBtnBolsa, "ABRIR BOLSA COMPLETA", "Gerenciar Heróis, Skins e Tropas", 16))
+            Rect rBtnBolsa = new Rect(painelDir.x + 12f,
+                rInfoEquip.yMax + 8f, painelDir.width - 24f, linhaDirH);
+            if (DesenharBotaoSeletorLateral(rBtnBolsa,
+                "ABRIR BOLSA COMPLETA",
+                "Gerenciar Heróis, Skins e Tropas", 16))
             {
                 abaBolsa = 0;
                 focoGradeIndex = 0;
@@ -5478,85 +5613,80 @@ public class HUDXbox : MonoBehaviour
                 telaAtual = TelaMenu.Bolsa;
             }
 
-            // =========================================================
-            // PAINEL INFERIOR: ESQUADRA EM 5 CARDS EM PÉ (retrato no
-            // topo, nome, custo de energia e tempo de criação embaixo)
-            // + TOOLTIP HOVER. Clique/[A] troca igual a antes.
-            // =========================================================
-            float slotsY = painelY + painelH + 10f; // Bem próximo dos botões inferiores
-            float slotsH = 172f;
-            float largSlot = 116f;
-            float altSlot = 134f;
-            float espacoSlot = 16f;
-            float larguraGrupoSlots = largSlot * 5f + espacoSlot * 4f;
-            Rect painelSlots = new Rect((w - (larguraGrupoSlots + 36f)) / 2f,
-                slotsY, larguraGrupoSlots + 36f, slotsH);
+            // ---------- embaixo: esquadra 5 slots ----------
+            float slotsY = painelY + painelH + 8f;
+            float largGrupo = Mathf.Min(w - margemX * 2f, 800f);
+            Rect painelSlots = new Rect((w - largGrupo) / 2f, slotsY,
+                largGrupo, slotsH);
             DesenharPainelVidroEscuro(painelSlots, new Color(0.18f, 0.85f, 1f));
-
+            DesenharCantoneiras(painelSlots,
+                new Color(0.35f, 0.92f, 1f, 0.8f), 18f, 2.5f);
             GUIStyle stTituloSlots = new GUIStyle(estiloHeaderTexto);
             stTituloSlots.fontSize = 12;
             stTituloSlots.normal.textColor = new Color(0.85f, 0.96f, 1f);
-            GUI.Label(new Rect(painelSlots.x, painelSlots.y + 5f, painelSlots.width, 20f),
-                "ESQUADRA DE COMBATE — CLIQUE OU [A] PARA TROCAR", stTituloSlots);
+            GUI.Label(new Rect(painelSlots.x, painelSlots.y + 4f,
+                painelSlots.width, 20f),
+                Btn("ESQUADRA DE COMBATE — [A] para Trocar",
+                    "ESQUADRA DE COMBATE — Clique ou [Enter] para Trocar"),
+                stTituloSlots);
 
+            float largSlot = (largGrupo - 36f - 4f * 12f) / 5f;
+            float altSlot = slotsH - 34f;
             int slotParaTooltip = -1;
             Rect rectSlotTooltip = Rect.zero;
-
             for (int s = 0; s < 5; s++)
             {
                 DadosTropaCatalogo tSlot = perfil.ObterTropaNoSlot(s);
-                Rect rSlot = new Rect(painelSlots.x + 18f + s * (largSlot + espacoSlot), painelSlots.y + 30f, largSlot, altSlot);
+                Rect rSlot = new Rect(painelSlots.x + 18f +
+                    s * (largSlot + 12f), painelSlots.y + 26f,
+                    largSlot, altSlot);
                 bool hoverS = rSlot.Contains(Event.current.mousePosition);
                 if (hoverS && MouseMexeu()) focoBatalhaLivre = 10 + s;
-
                 bool focadoS = (focoBatalhaLivre == 10 + s);
                 bool abertoS = (slotAbertoParaTroca == s);
-
                 if (hoverS || (focadoS && slotAbertoParaTroca == -1))
                 {
                     slotParaTooltip = s;
                     rectSlotTooltip = rSlot;
                 }
-
                 if (BotaoComSom(rSlot, GUIContent.none, GUIStyle.none))
                 {
                     focoBatalhaLivre = 10 + s;
                     slotAbertoParaTroca = abertoS ? -1 : s;
                     focoGavetaTropa = 0;
                 }
-
                 DesenharCardTropaEmPe(rSlot, tSlot,
                     abertoS ? new Color(0.14f, 0.36f, 0.52f, 0.96f)
                         : ((focadoS || hoverS)
                             ? new Color(0.12f, 0.28f, 0.42f, 0.96f)
                             : new Color(0.05f, 0.09f, 0.15f, 0.94f)),
-                    Color.white,
-                    "SLOT " + (s + 1), focadoS || abertoS, false);
+                    Color.white, "SLOT " + (s + 1),
+                    focadoS || abertoS, false);
             }
 
-            // =========================================================
-            // RODAPÉ: VOLTAR E INICIAR BATALHA LIVRE (LOGO ABAIXO DOS SLOTS)
-            // =========================================================
-            float rodapeY = slotsY + slotsH + 8f;
-            Rect btnVoltarBL = new Rect(margemX, rodapeY - 9f, 196f, 62f);
+            // ---------- rodape: VOLTAR pintado + INICIAR grande ----------
+            float rodapeY = h - rodapeH - 6f;
+            Rect btnVoltarBL = new Rect(margemX, rodapeY - 4f, 196f, 56f);
             bool hoverVoltarBL = btnVoltarBL.Contains(Event.current.mousePosition);
             if (hoverVoltarBL && MouseMexeu()) focoBatalhaLivre = 17;
-            if (DesenharBotaoVoltarDesenhado(btnVoltarBL, hoverVoltarBL || focoBatalhaLivre == 17, -1))
+            if (DesenharBotaoVoltarDesenhado(btnVoltarBL,
+                hoverVoltarBL || focoBatalhaLivre == 17, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
-            Rect btnIniciarBL = new Rect((w - 360f) / 2f, rodapeY - 2f, 360f, 50f);
+            Rect btnIniciarBL = new Rect((w - 420f) / 2f, rodapeY,
+                420f, 48f);
             bool hoverIniciarBL = btnIniciarBL.Contains(Event.current.mousePosition);
             if (hoverIniciarBL && MouseMexeu()) focoBatalhaLivre = 15;
+            if (DesenharBotaoIniciarDestaque(btnIniciarBL,
+                "INICIAR MODO LIVRE!",
+                focoBatalhaLivre == 15 || hoverIniciarBL))
+                GameManager.Instance.IniciarModoBatalhaLivre(
+                    mapaLivreSelecionado, difSelecionada);
 
-            if (DesenharBotaoIniciarDestaque(btnIniciarBL, "INICIAR MODO LIVRE!", focoBatalhaLivre == 15 || hoverIniciarBL))
-                GameManager.Instance.IniciarModoBatalhaLivre(mapaLivreSelecionado, difSelecionada);
-
-            // =========================================================
-            // TOOLTIP FLUTUANTE DE ATRIBUTOS AO PARAR O MOUSE NO SLOT
-            // =========================================================
             if (slotParaTooltip >= 0 && slotAbertoParaTroca == -1)
             {
-                DadosTropaCatalogo tropaTip = perfil.ObterTropaNoSlot(slotParaTooltip);
+                DadosTropaCatalogo tropaTip =
+                    perfil.ObterTropaNoSlot(slotParaTooltip);
                 DesenharTooltipAtributosTropa(rectSlotTooltip, tropaTip, w);
             }
 
@@ -5652,32 +5782,44 @@ public class HUDXbox : MonoBehaviour
 
         else if (telaAtual == TelaMenu.PrepCampanha)
         {
-            DesenharTextoComSombra(new Rect(0f, 58f, w, 34f), Btn("CAMPANHA — [LB / RB] Nível | [D-Pad/Analógico] Fase | [A] Jogar | [B] Voltar", "CAMPANHA — [Q/E] Nível | Clique/[Setas] Fase | [Enter] Jogar | [ESC] Voltar"), estiloPainelTransparente);
+            // Layout da referencia: titulo+guia, niveis
+            // Facil/Normal/Avancado, faixa de desbloqueio, grade
+            // 5x2 de fases (cadeado, mini-chefe, chefe final),
+            // VOLTAR pintado e JOGAR FASE grande. Proporcional,
+            // sem cortar e sem dourado permanente.
+            if (DesenharTituloModo(w, "CAMPANHA — SELEÇÃO DE FASE",
+                Btn("[LB/RB] Nível • [D-Pad/Analógico] Fase • [A] Jogar • [B] Voltar",
+                    "[Q/E] Nível • [WASD/Setas] Fase • [Enter] Jogar • [ESC] Voltar")))
+                telaAtual = TelaMenu.EscolherModo;
 
-            float janW = 940f;
-            float janH = 515f;
-            Rect janelaTorre = new Rect((w - janW) / 2f, 98f, janW, janH);
+            float margemX = Mathf.Clamp(w * 0.016f, 14f, 28f);
+            float janW = Mathf.Min(w - margemX * 2f, 1240f);
+            Rect janelaTorre = new Rect((w - janW) / 2f, 116f, janW,
+                h - 116f - 14f);
             DesenharPainelVidroEscuro(janelaTorre, new Color(0.18f, 0.85f, 1f));
+            DesenharCantoneiras(janelaTorre,
+                new Color(0.35f, 0.92f, 1f, 0.8f), 24f, 3f);
+            float pad = 22f;
+            float conteudoW = janW - pad * 2f;
 
-            // 1. Abas de Nível (Fácil, Normal, Avançado)
             string[] niveis = { "1. MODO FÁCIL", "2. MODO NORMAL", "3. MODO AVANÇADO" };
             Color[] coresNiveis =
             {
-                new Color(0.22f, 0.90f, 0.48f), // Verde
-                new Color(0.20f, 0.85f, 1.00f), // Ciano
-                new Color(1.00f, 0.35f, 0.28f)  // Vermelho/Laranja
+                new Color(0.22f, 0.90f, 0.48f),
+                new Color(0.20f, 0.85f, 1.00f),
+                new Color(1.00f, 0.35f, 0.28f)
             };
-
-            float espacoAba = 16f;
-            float largAba = (janW - 48f - espacoAba * 2f) / 3f;
-
+            float espacoAba = 14f;
+            float largAba = (conteudoW - espacoAba * 2f) / 3f;
+            Texture2D texCadeado = ObterBotaoDesenhado("Cadeado");
             for (int n = 0; n < 3; n++)
             {
                 bool nivelLiberado = perfil.NivelTorreEstaLiberado(n);
                 bool nivelAtivo = (difSelecionada == n);
-                Rect rNivel = new Rect(janelaTorre.x + 24f + n * (largAba + espacoAba), janelaTorre.y + 18f, largAba, 48f);
+                Rect rNivel = new Rect(janelaTorre.x + pad +
+                    n * (largAba + espacoAba), janelaTorre.y + 16f,
+                    largAba, 46f);
                 bool hoverN = rNivel.Contains(Event.current.mousePosition);
-
                 GUI.enabled = nivelLiberado;
                 if (BotaoComSom(rNivel, GUIContent.none, GUIStyle.none) && nivelLiberado)
                 {
@@ -5685,57 +5827,51 @@ public class HUDXbox : MonoBehaviour
                     faseSelecionada = perfil.faseCampanhaDesbloqueada[difSelecionada];
                 }
                 GUI.enabled = true;
-
-                Color cNiv = coresNiveis[n];
-                GUI.color = !nivelLiberado
-                    ? new Color(0.05f, 0.06f, 0.09f, 0.85f)
-                    : (nivelAtivo
-                        ? new Color(cNiv.r * 0.36f, cNiv.g * 0.36f, cNiv.b * 0.36f, 0.96f)
-                        : (hoverN ? new Color(0.12f, 0.20f, 0.30f, 0.92f) : new Color(0.06f, 0.10f, 0.16f, 0.90f)));
-                GUI.DrawTexture(rNivel, texBranca);
-                GUI.color = Color.white;
-
-                DesenharBordaRetangulo(rNivel, nivelAtivo ? cNiv : (nivelLiberado ? new Color(1f, 1f, 1f, 0.22f) : new Color(0.4f, 0.4f, 0.4f, 0.25f)), nivelAtivo ? 2f : 1f);
-                DesenharBordaFoco(rNivel, nivelAtivo, true);
-
+                DesenharPlacaModo(rNivel, nivelAtivo || (hoverN && nivelLiberado));
+                if (nivelAtivo)
+                    DesenharBordaRetangulo(rNivel, coresNiveis[n], 2f);
+                if (!nivelLiberado && texCadeado != null)
+                {
+                    Color corAntCad = GUI.color;
+                    GUI.color = new Color(1f, 1f, 1f, 0.7f);
+                    GUI.DrawTexture(new Rect(rNivel.x + 12f,
+                        rNivel.center.y - 11f, 22f, 22f), texCadeado,
+                        ScaleMode.ScaleToFit, true);
+                    GUI.color = corAntCad;
+                }
                 GUIStyle stNiv = new GUIStyle(estiloHeaderTexto);
                 stNiv.fontSize = 14;
                 stNiv.normal.textColor = !nivelLiberado
-                    ? new Color(0.45f, 0.48f, 0.52f)
-                    : (nivelAtivo ? Color.white : new Color(0.80f, 0.86f, 0.92f));
-
-                string textoNivel = nivelLiberado
+                    ? new Color(0.50f, 0.54f, 0.58f)
+                    : (nivelAtivo ? Color.white
+                        : new Color(0.80f, 0.86f, 0.92f));
+                GUI.Label(rNivel, nivelLiberado
                     ? ((nivelAtivo ? "► " : "") + niveis[n])
-                    : (niveis[n] + " [BLOQUEADO]");
-                GUI.Label(rNivel, textoNivel, stNiv);
+                    : (niveis[n] + " [BLOQUEADO]"), stNiv);
             }
 
-            // 2. Faixa de Progresso / Dica de Desbloqueio
             string dicaDesbloqueio = !perfil.NivelTorreEstaLiberado(1)
                 ? "Complete a Fase 10 do Modo Fácil para liberar o Modo Normal!"
                 : (!perfil.NivelTorreEstaLiberado(2)
                     ? "Complete a Fase 10 do Modo Normal para liberar o Modo Avançado!"
                     : "Todos os níveis da Campanha estão desbloqueados! Fase 5 = Mini-Chefe | Fase 10 = Chefe Final.");
-
-            Rect rDica = new Rect(janelaTorre.x + 24f, janelaTorre.y + 76f, janW - 48f, 30f);
-            GUI.color = new Color(0.03f, 0.06f, 0.11f, 0.85f);
-            GUI.DrawTexture(rDica, texBranca);
-            GUI.color = Color.white;
-            DesenharBordaRetangulo(rDica, new Color(1f, 0.78f, 0.22f, 0.30f), 1f);
-
+            Rect rDica = new Rect(janelaTorre.x + pad,
+                janelaTorre.y + 72f, conteudoW, 30f);
+            DesenharPlacaModo(rDica, false);
             GUIStyle stDica = new GUIStyle(estiloHeaderTexto);
             stDica.fontSize = 12;
             stDica.fontStyle = FontStyle.Normal;
             stDica.normal.textColor = new Color(1f, 0.88f, 0.45f);
-            GUI.Label(rDica, dicaDesbloqueio, stDica);
+            GUI.Label(rDica, "⚠ " + dicaDesbloqueio, stDica);
 
-            // 3. Grade de 10 Fases (2 linhas x 5 colunas)
             int maxDesbloqueada = perfil.faseCampanhaDesbloqueada[difSelecionada];
             string[] nomesCenarios = { "Planície", "Deserto", "Base Lunar", "Pântano", "Cratera" };
-
-            float espacoCard = 14f;
-            float largCardFase = (janW - 48f - espacoCard * 4f) / 5f;
-            float altCardFase = 148f;
+            float gradeY = janelaTorre.y + 114f;
+            float rodapeH = 62f;
+            float altGrade = janelaTorre.yMax - rodapeH - 10f - gradeY;
+            float espacoCard = 12f;
+            float largCardFase = (conteudoW - espacoCard * 4f) / 5f;
+            float altCardFase = (altGrade - espacoCard) / 2f;
 
             for (int f = 1; f <= 10; f++)
             {
@@ -5745,156 +5881,170 @@ public class HUDXbox : MonoBehaviour
                 bool selecionada = (faseSelecionada == f);
                 bool ehMiniChefe = (f == 5);
                 bool ehChefeFinal = (f == 10);
-
+                int idxMapa = (f - 1) % 5;
                 Rect rFase = new Rect(
-                    janelaTorre.x + 24f + col * (largCardFase + espacoCard),
-                    janelaTorre.y + 120f + lin * (altCardFase + 16f),
-                    largCardFase,
-                    altCardFase
-                );
-
+                    janelaTorre.x + pad + col * (largCardFase + espacoCard),
+                    gradeY + lin * (altCardFase + espacoCard),
+                    largCardFase, altCardFase);
                 bool hoverF = rFase.Contains(Event.current.mousePosition);
                 if (liberada && hoverF && MouseMexeu())
                     faseSelecionada = f;
-
                 GUI.enabled = liberada;
                 if (BotaoComSom(rFase, GUIContent.none, GUIStyle.none) && liberada)
                     faseSelecionada = f;
                 GUI.enabled = true;
 
+                DesenharPlacaModo(rFase, selecionada || (hoverF && liberada), true);
                 Color corCardTema = ehChefeFinal
-                    ? new Color(1f, 0.30f, 0.25f)
-                    : (ehMiniChefe ? new Color(1f, 0.78f, 0.22f) : new Color(0.20f, 0.85f, 1f));
-
-                // Fundo do card da fase
-                GUI.color = !liberada
-                    ? new Color(0.04f, 0.05f, 0.08f, 0.88f)
-                    : (selecionada
-                        ? new Color(corCardTema.r * 0.28f, corCardTema.g * 0.28f, corCardTema.b * 0.28f, 0.96f)
-                        : (hoverF ? new Color(0.10f, 0.20f, 0.32f, 0.94f) : new Color(0.05f, 0.09f, 0.15f, 0.92f)));
-                GUI.DrawTexture(rFase, texBranca);
-                GUI.color = Color.white;
-
-                // Mini-preview do cenário no topo do card (se houver textura do mapa)
-                int idxMapa = (f - 1) % 5;
-                if (liberada && imagensMapasBatalhaLivre != null && idxMapa < imagensMapasBatalhaLivre.Length && imagensMapasBatalhaLivre[idxMapa] != null)
+                    ? new Color(1f, 0.35f, 0.30f)
+                    : (ehMiniChefe ? new Color(1f, 0.78f, 0.25f)
+                        : new Color(0.25f, 0.90f, 0.55f));
+                if (selecionada)
                 {
-                    GUI.color = selecionada ? new Color(1f, 1f, 1f, 0.55f) : new Color(0.8f, 0.85f, 0.9f, 0.30f);
-                    GUI.DrawTexture(new Rect(rFase.x + 2f, rFase.y + 2f, rFase.width - 4f, rFase.height * 0.55f), imagensMapasBatalhaLivre[idxMapa], ScaleMode.ScaleAndCrop);
-                    GUI.color = Color.white;
+                    DesenharBordaRetangulo(rFase, corCardTema, 2.5f);
+                    DesenharCantoneiras(rFase, corCardTema, 16f, 3f);
                 }
 
-                // Barra superior do card
-                GUI.color = !liberada
-                    ? new Color(0.30f, 0.32f, 0.36f, 0.50f)
-                    : new Color(corCardTema.r, corCardTema.g, corCardTema.b, selecionada ? 0.95f : 0.55f);
-                GUI.DrawTexture(new Rect(rFase.x, rFase.y, rFase.width, 4f), texBranca);
-                GUI.color = Color.white;
-
-                // Número da Fase
                 GUIStyle stNumFase = new GUIStyle(estiloHeaderTexto);
-                stNumFase.fontSize = 18;
-                stNumFase.normal.textColor = !liberada ? new Color(0.45f, 0.48f, 0.52f) : Color.white;
-                GUI.Label(new Rect(rFase.x, rFase.y + 18f, rFase.width, 30f), "FASE " + f, stNumFase);
+                stNumFase.fontSize = 16;
+                stNumFase.normal.textColor = !liberada
+                    ? new Color(0.50f, 0.54f, 0.58f) : Color.white;
+                GUI.Label(new Rect(rFase.x + 6f, rFase.y + 6f,
+                    rFase.width - 12f, 24f),
+                    "FASE " + f + (liberada
+                        ? ": " + nomesCenarios[idxMapa].ToUpperInvariant()
+                        : ""), stNumFase);
 
-                // Cenário / Mapa
-                GUIStyle stCenario = new GUIStyle(estiloHeaderTexto);
-                stCenario.fontSize = 12;
-                stCenario.fontStyle = FontStyle.Normal;
-                stCenario.normal.textColor = !liberada ? new Color(0.40f, 0.42f, 0.46f) : new Color(0.80f, 0.92f, 1f);
-                GUI.Label(new Rect(rFase.x, rFase.y + 52f, rFase.width, 22f), liberada ? nomesCenarios[idxMapa] : "—", stCenario);
+                float meioY = rFase.y + 34f;
+                float meioH = rFase.height - 34f - 34f;
+                if (liberada)
+                {
+                    Texture2D arteFase = ObterCenarioBioma(idxMapa);
+                    if (arteFase != null)
+                        GUI.DrawTexture(new Rect(rFase.x + 8f, meioY,
+                            rFase.width - 16f, meioH * 0.72f), arteFase,
+                            ScaleMode.ScaleAndCrop);
+                    GUIStyle stRecompFase = new GUIStyle(estiloHeaderTexto);
+                    stRecompFase.fontSize = 11;
+                    stRecompFase.fontStyle = FontStyle.Normal;
+                    stRecompFase.normal.textColor =
+                        new Color(1f, 0.88f, 0.45f);
+                    GUI.Label(new Rect(rFase.x + 6f,
+                        meioY + meioH * 0.72f, rFase.width - 12f,
+                        meioH * 0.28f),
+                        "Recompensa: +" + (100 + difSelecionada * 60 + f * 25) +
+                        " Moedas", stRecompFase);
+                }
+                else if (texCadeado != null)
+                {
+                    float ladoCad = Mathf.Min(meioH * 0.72f, 64f);
+                    Color corAntCad = GUI.color;
+                    GUI.color = new Color(1f, 1f, 1f, 0.75f);
+                    GUI.DrawTexture(new Rect(
+                        rFase.center.x - ladoCad / 2f,
+                        meioY + (meioH - ladoCad) / 2f, ladoCad, ladoCad),
+                        texCadeado, ScaleMode.ScaleToFit, true);
+                    GUI.color = corAntCad;
+                }
 
-                // Selo inferior (Mini-Chefe, Chefe Final, Disponível ou Bloqueada)
-                Rect rSelo = new Rect(rFase.x + 10f, rFase.yMax - 36f, rFase.width - 20f, 24f);
+                Rect rSelo = new Rect(rFase.x + 8f, rFase.yMax - 30f,
+                    rFase.width - 16f, 22f);
+                Color corAntSelo = GUI.color;
                 GUI.color = !liberada
-                    ? new Color(0.15f, 0.16f, 0.20f, 0.85f)
-                    : new Color(corCardTema.r, corCardTema.g, corCardTema.b, selecionada ? 0.35f : 0.18f);
+                    ? new Color(0.12f, 0.14f, 0.18f, 0.85f)
+                    : new Color(corCardTema.r * 0.35f,
+                        corCardTema.g * 0.35f, corCardTema.b * 0.35f, 0.92f);
                 GUI.DrawTexture(rSelo, texBranca);
-                GUI.color = Color.white;
-
+                GUI.color = corAntSelo;
                 GUIStyle stSelo = new GUIStyle(estiloHeaderTexto);
                 stSelo.fontSize = 11;
                 stSelo.normal.textColor = !liberada
-                    ? new Color(0.55f, 0.58f, 0.62f)
-                    : (ehChefeFinal ? new Color(1f, 0.55f, 0.50f) : (ehMiniChefe ? new Color(1f, 0.88f, 0.35f) : Color.white));
-
+                    ? new Color(0.60f, 0.64f, 0.68f)
+                    : (selecionada ? Color.white : corCardTema);
                 string txtSelo = !liberada
-                    ? "BLOQUEADA"
-                    : (ehChefeFinal ? "CHEFE FINAL" : (ehMiniChefe ? "MINI-CHEFE" : (selecionada ? "► PRONTA" : "LIBERADA")));
+                    ? ("BLOQUEADA" + (ehMiniChefe ? " • MINI-CHEFE"
+                        : (ehChefeFinal ? " • CHEFE FINAL" : "")))
+                    : (ehChefeFinal ? "CHEFE FINAL"
+                        : (ehMiniChefe ? "MINI-CHEFE"
+                        : (selecionada ? "► PRONTA" : "LIBERADA")));
                 GUI.Label(rSelo, txtSelo, stSelo);
-
-                DesenharBordaRetangulo(rFase, !liberada ? new Color(0.35f, 0.38f, 0.42f, 0.35f) : (selecionada ? corCardTema : new Color(corCardTema.r, corCardTema.g, corCardTema.b, 0.45f)), selecionada ? 2f : 1.5f);
-                DesenharBordaFoco(rFase, selecionada, ehMiniChefe || ehChefeFinal);
             }
 
-            // 4. Rodapé Padronizado (Voltar e Jogar Fase)
-            float rodapeY = janelaTorre.yMax - 62f;
-            Rect btnVoltarTorre = new Rect(janelaTorre.x + 24f, rodapeY - 9f, 196f, 62f);
+            float rodapeY = janelaTorre.yMax - rodapeH + 4f;
+            Rect btnVoltarTorre = new Rect(janelaTorre.x + pad,
+                rodapeY - 4f, 196f, 56f);
             bool hoverVoltarTorre = btnVoltarTorre.Contains(Event.current.mousePosition);
-            if (DesenharBotaoVoltarDesenhado(btnVoltarTorre, hoverVoltarTorre, -1))
+            if (DesenharBotaoVoltarDesenhado(btnVoltarTorre,
+                hoverVoltarTorre, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
-            Rect btnJogarFase = new Rect(janelaTorre.xMax - 464f, rodapeY - 2f, 440f, 50f);
+            Rect btnJogarFase = new Rect(janelaTorre.xMax - pad - 440f,
+                rodapeY, 440f, 48f);
             bool hoverJogarFase = btnJogarFase.Contains(Event.current.mousePosition);
-            string labelJogar = "JOGAR FASE " + faseSelecionada + " (" + niveis[difSelecionada].Substring(3) + ") [A]";
-            if (DesenharBotaoIniciarDestaque(btnJogarFase, labelJogar, hoverJogarFase))
-            {
-                GameManager.Instance.IniciarModoCampanha(difSelecionada, faseSelecionada);
-            }
+            string labelJogar = "JOGAR FASE " + faseSelecionada +
+                " (" + niveis[difSelecionada].Substring(3) + ")";
+            if (DesenharBotaoIniciarDestaque(btnJogarFase, labelJogar,
+                hoverJogarFase))
+                GameManager.Instance.IniciarModoCampanha(
+                    difSelecionada, faseSelecionada);
         }
 
         else if (telaAtual == TelaMenu.PrepSobrevivencia)
         {
-            DesenharTextoComSombra(new Rect(0f, 58f, w, 34f), Btn("SOBREVIVÊNCIA — [D-Pad/Analógico] Navegar | [A] Selecionar/Iniciar | [LB/RB] Comandante/Skin ◄► | [B] Voltar", "SOBREVIVÊNCIA — Clique ou [WASD/Setas] Navegar | [Enter] Selecionar/Iniciar | [Q/E] Comandante/Skin | [ESC] Voltar"), estiloPainelTransparente);
+            // Layout da referencia: titulo+guia, mapa de cerco +
+            // recorde a esquerda, arena no centro, defesa/esquadra
+            // a direita, INICIAR grande e VOLTAR pintado.
+            // Proporcional, sem cortar, sem dourado permanente.
+            if (DesenharTituloModo(w, "SOBREVIVÊNCIA — ARENA DE CERCO",
+                Btn("[D-Pad/Analógico] Navegar • [A] Selecionar/Iniciar • [LB/RB] Comandante/Skin • [B] Voltar",
+                    "[WASD/Setas] Navegar • [Enter] Selecionar/Iniciar • [Q/E] Comandante/Skin • [ESC] Voltar")))
+                telaAtual = TelaMenu.EscolherModo;
 
-            float painelY = 102f;
-            float painelH = 445f;
-            float latLarg = 305f;
-            float margemX = 34f;
+            float margemX = Mathf.Clamp(w * 0.016f, 14f, 28f);
+            float painelY = 116f;
+            float rodapeH = 54f;
+            float painelH = h - painelY - rodapeH - 18f;
+            float latLarg = Mathf.Clamp(w * 0.225f, 248f, 330f);
 
             string[] nomesMapasSob =
             {
-                "Mapa 1: Planície",
-                "Mapa 2: Deserto",
-                "Mapa 3: Base Lunar",
-                "Mapa 4: Pântano",
-                "Mapa 5: Cratera"
+                "Mapa 1: Planície", "Mapa 2: Deserto", "Mapa 3: Base Lunar",
+                "Mapa 4: Pântano", "Mapa 5: Cratera"
             };
-
             string[] descFrentesSob =
             {
-                "2 Frentes • Cerco Padrão",
-                "2 Frentes • Calor Intenso",
-                "3 Frentes • Baixa Gravidade",
-                "3 Frentes • Névoa Tóxica",
+                "2 Frentes • Cerco Padrão", "2 Frentes • Calor Intenso",
+                "3 Frentes • Baixa Gravidade", "3 Frentes • Névoa Tóxica",
                 "4 Frentes • Cerco Extremo"
             };
-
             Color[] coresCerco =
             {
-                new Color(0.25f, 0.90f, 0.55f),
-                new Color(1.00f, 0.78f, 0.22f),
-                new Color(0.25f, 0.85f, 1.00f),
-                new Color(0.65f, 0.95f, 0.30f),
+                new Color(0.25f, 0.90f, 0.55f), new Color(1.00f, 0.78f, 0.22f),
+                new Color(0.25f, 0.85f, 1.00f), new Color(0.65f, 0.95f, 0.30f),
                 new Color(1.00f, 0.30f, 0.25f)
             };
-
             Color corCercoAtual = coresCerco[Mathf.Clamp(mapaSobSelecionado, 0, 4)];
-
-            // =========================================================
-            // PAINEL ESQUERDO: 1. ESCOLHA O MAPA DE CERCO
-            // =========================================================
-            Rect painelEsq = new Rect(margemX, painelY, latLarg, painelH);
-            DesenharPainelVidroEscuro(painelEsq, new Color(0.18f, 0.85f, 1f));
 
             GUIStyle estiloSecao = new GUIStyle(estiloHeaderTexto);
             estiloSecao.fontSize = 15;
-            estiloSecao.normal.textColor = new Color(1.00f, 0.78f, 0.65f);
-            GUI.Label(new Rect(painelEsq.x, painelEsq.y + 12f, painelEsq.width, 26f), "1. MAPA DE CERCO", estiloSecao);
+            estiloSecao.alignment = TextAnchor.MiddleCenter;
+            estiloSecao.normal.textColor = new Color(0.75f, 0.96f, 1f);
 
+            // ---------- esquerda: 1. mapa de cerco + recorde ----------
+            Rect painelEsq = new Rect(margemX, painelY, latLarg, painelH);
+            DesenharPainelVidroEscuro(painelEsq, new Color(0.18f, 0.85f, 1f));
+            DesenharCantoneiras(painelEsq, new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
+            GUI.Label(new Rect(painelEsq.x, painelEsq.y + 6f, painelEsq.width, 24f),
+                "1. MAPA DE CERCO", estiloSecao);
+
+            float altRecorde = Mathf.Clamp(painelH * 0.13f, 52f, 68f);
+            float mapasY = painelEsq.y + 34f;
+            float altMapa = (painelEsq.yMax - altRecorde - 14f - mapasY - 4f * 7f) / 5f;
             for (int m = 0; m < 5; m++)
             {
-                Rect rMapaSob = new Rect(painelEsq.x + 14f, painelEsq.y + 48f + m * 64f, painelEsq.width - 28f, 54f);
+                Rect rMapaSob = new Rect(painelEsq.x + 12f,
+                    mapasY + m * (altMapa + 7f),
+                    painelEsq.width - 24f, altMapa);
                 bool hoverM = rMapaSob.Contains(Event.current.mousePosition);
                 if (hoverM && MouseMexeu())
                 {
@@ -5902,119 +6052,140 @@ public class HUDXbox : MonoBehaviour
                     mapaSobrevSelecionado = m;
                     focoSobrevivencia = m;
                 }
-
                 bool selM = (mapaSobSelecionado == m);
-
                 if (BotaoComSom(rMapaSob, GUIContent.none, GUIStyle.none))
                 {
                     mapaSobSelecionado = m;
                     mapaSobrevSelecionado = m;
                     focoSobrevivencia = m;
                 }
-
-                Color cTema = coresCerco[m];
-                GUI.color = selM
-                    ? new Color(cTema.r * 0.34f, cTema.g * 0.34f, cTema.b * 0.34f, 0.96f)
-                    : (hoverM ? new Color(0.14f, 0.20f, 0.28f, 0.92f) : new Color(0.06f, 0.10f, 0.16f, 0.90f));
-                GUI.DrawTexture(rMapaSob, texBranca);
-                GUI.color = Color.white;
-
-                DesenharBordaRetangulo(rMapaSob, selM ? cTema : new Color(1f, 1f, 1f, 0.16f), selM ? 2f : 1f);
-                DesenharBordaFoco(rMapaSob, selM);
-
+                DesenharPlacaModo(rMapaSob, selM || hoverM);
+                if (selM)
+                    DesenharBordaRetangulo(rMapaSob, coresCerco[m], 2f);
+                Texture2D arteMapa = ObterCenarioBioma(m);
+                float textoMapaX = rMapaSob.x + 12f;
+                if (arteMapa != null)
+                {
+                    float largArte = Mathf.Min(84f, rMapaSob.width * 0.32f);
+                    GUI.DrawTexture(new Rect(rMapaSob.xMax - largArte - 4f,
+                        rMapaSob.y + 4f, largArte, rMapaSob.height - 8f),
+                        arteMapa, ScaleMode.ScaleAndCrop);
+                }
                 GUIStyle stTitMapa = new GUIStyle(estiloHeaderTexto);
                 stTitMapa.fontSize = 14;
                 stTitMapa.alignment = TextAnchor.MiddleLeft;
-                stTitMapa.normal.textColor = selM ? Color.white : new Color(0.84f, 0.88f, 0.94f);
-                GUI.Label(new Rect(rMapaSob.x + 12f, rMapaSob.y + 5f, rMapaSob.width - 24f, 24f),
+                stTitMapa.normal.textColor = selM ? Color.white
+                    : new Color(0.84f, 0.88f, 0.94f);
+                GUI.Label(new Rect(textoMapaX, rMapaSob.y + 4f,
+                    rMapaSob.width - 110f, rMapaSob.height * 0.48f),
                     (selM ? "► " : "") + nomesMapasSob[m], stTitMapa);
-
                 GUIStyle stSubMapa = new GUIStyle(estiloHeaderTexto);
                 stSubMapa.fontSize = 11;
                 stSubMapa.fontStyle = FontStyle.Normal;
                 stSubMapa.alignment = TextAnchor.MiddleLeft;
-                stSubMapa.normal.textColor = selM ? cTema : new Color(0.62f, 0.70f, 0.78f);
-                GUI.Label(new Rect(rMapaSob.x + 12f, rMapaSob.y + 28f, rMapaSob.width - 24f, 20f),
+                stSubMapa.normal.textColor = selM ? coresCerco[m]
+                    : new Color(0.62f, 0.70f, 0.78f);
+                GUI.Label(new Rect(textoMapaX,
+                    rMapaSob.y + rMapaSob.height * 0.52f,
+                    rMapaSob.width - 110f, rMapaSob.height * 0.42f),
                     descFrentesSob[m], stSubMapa);
             }
 
-            // Box de Recorde Histórico no rodapé do painel esquerdo
-            Rect rRecorde = new Rect(painelEsq.x + 14f, painelEsq.yMax - 64f, painelEsq.width - 28f, 50f);
-            GUI.color = new Color(0.04f, 0.07f, 0.12f, 0.92f);
-            GUI.DrawTexture(rRecorde, texBranca);
-            GUI.color = Color.white;
-            DesenharBordaRetangulo(rRecorde, new Color(1f, 0.82f, 0.25f, 0.55f), 1.5f);
-
+            Rect rRecorde = new Rect(painelEsq.x + 12f,
+                painelEsq.yMax - altRecorde - 8f,
+                painelEsq.width - 24f, altRecorde);
+            DesenharPlacaModo(rRecorde, false);
             GUIStyle stRec = new GUIStyle(estiloHeaderTexto);
             stRec.fontSize = 13;
             stRec.normal.textColor = new Color(1f, 0.88f, 0.35f);
-            GUI.Label(rRecorde, "RECORDE GLOBAL: " + perfil.recordeOndasSobrevivencia + " ONDAS\n+25 Moedas por Onda Sobrevivida", stRec);
+            GUI.Label(rRecorde,
+                "★ RECORDE GLOBAL: " + perfil.recordeOndasSobrevivencia +
+                " ONDAS\n+25 Moedas por Onda Sobrevivida", stRec);
 
-            // =========================================================
-            // PAINEL CENTRAL: CENÁRIO DO MAPA + LÍDER EM POSIÇÃO DE DEFESA
-            // =========================================================
-            float centroX = painelEsq.xMax + 22f;
-            float centroLarg = w - (margemX + latLarg + 22f) * 2f;
+            // ---------- centro: arena ----------
+            float centroX = painelEsq.xMax + 14f;
+            float centroLarg = w - (margemX + latLarg + 14f) * 2f;
             Rect painelCentro = new Rect(centroX, painelY, centroLarg, painelH);
-            DesenharPreviewCentralSobrevivencia(painelCentro, perfil, nomesMapasSob[mapaSobSelecionado], descFrentesSob[mapaSobSelecionado], corCercoAtual);
+            DesenharPreviewCentralSobrevivencia(painelCentro, perfil,
+                nomesMapasSob[mapaSobSelecionado],
+                descFrentesSob[mapaSobSelecionado], corCercoAtual);
+            DesenharCantoneiras(painelCentro,
+                new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
 
-            // =========================================================
-            // PAINEL DIREITO: 2. COMANDANTE E ESQUADRA DE DEFESA
-            // =========================================================
+            // ---------- direita: 2. defesa e esquadra ----------
             Rect painelDir = new Rect(w - margemX - latLarg, painelY, latLarg, painelH);
             DesenharPainelVidroEscuro(painelDir, new Color(0.18f, 0.85f, 1f));
-            GUI.Label(new Rect(painelDir.x, painelDir.y + 12f, painelDir.width, 26f), "2. DEFESA E ESQUADRA", estiloSecao);
+            DesenharCantoneiras(painelDir, new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
+            GUI.Label(new Rect(painelDir.x, painelDir.y + 6f, painelDir.width, 24f),
+                "2. DEFESA E ESQUADRA", estiloSecao);
 
-            DadosLider liderSob = perfil.ObterLiderEquipado();
-            DadosSkin skinSob = perfil.ObterSkinEquipada();
-
-            Rect rBtnLiderSob = new Rect(painelDir.x + 14f, painelDir.y + 48f, painelDir.width - 28f, 52f);
-            if (rBtnLiderSob.Contains(Event.current.mousePosition) && MouseMexeu()) focoSobrevivencia = 5;
-            if (DesenharBotaoSeletorLateral(rBtnLiderSob, "◄ Trocar Comandante ►", liderSob.nome, -1, focoSobrevivencia == 5))
+            float altSeletor = Mathf.Clamp(painelH * 0.13f, 52f, 72f);
+            Rect rBtnLiderSob = new Rect(painelDir.x + 12f,
+                painelDir.y + 34f, painelDir.width - 24f, altSeletor);
+            if (rBtnLiderSob.Contains(Event.current.mousePosition) && MouseMexeu())
+                focoSobrevivencia = 5;
+            if (DesenharBotaoSeletorLateral(rBtnLiderSob,
+                "◄ TROCAR COMANDANTE ►", liderEq.nome, -1,
+                focoSobrevivencia == 5))
                 TrocarProximoLiderDesbloqueado(perfil);
+            Texture2D retratoLider = ObterRetratoLider(liderEq.id);
+            if (retratoLider != null)
+                GUI.DrawTexture(new Rect(rBtnLiderSob.x + 6f,
+                    rBtnLiderSob.y + 4f, 44f, rBtnLiderSob.height - 8f),
+                    retratoLider, ScaleMode.ScaleToFit, true);
 
-            Rect rBtnSkinSob = new Rect(painelDir.x + 14f, painelDir.y + 108f, painelDir.width - 28f, 52f);
-            if (rBtnSkinSob.Contains(Event.current.mousePosition) && MouseMexeu()) focoSobrevivencia = 6;
-            if (DesenharBotaoSeletorLateral(rBtnSkinSob, "◄ Trocar Skin ►", skinSob.nome, -1, focoSobrevivencia == 6))
+            string raridadeSkin = skinEq.preco <= 0 ? "COMUM"
+                : (skinEq.preco <= 250 ? "RARA"
+                : (skinEq.preco <= 650 ? "ÉPICA" : "LENDÁRIA"));
+            Rect rBtnSkinSob = new Rect(painelDir.x + 12f,
+                rBtnLiderSob.yMax + 8f, painelDir.width - 24f, altSeletor);
+            if (rBtnSkinSob.Contains(Event.current.mousePosition) && MouseMexeu())
+                focoSobrevivencia = 6;
+            if (DesenharBotaoSeletorLateral(rBtnSkinSob,
+                "◄ TROCAR SKIN ►", skinEq.nome + " • " + raridadeSkin, -1,
+                focoSobrevivencia == 6))
                 TrocarProximaSkinDesbloqueada(perfil);
+            Color corAntSkin = GUI.color;
+            GUI.color = skinEq.corSkin;
+            GUI.DrawTexture(new Rect(rBtnSkinSob.x + 10f,
+                rBtnSkinSob.center.y - 11f, 22f, 22f), texBranca);
+            GUI.color = corAntSkin;
 
-            // Lista compacta dos 5 soldados equipados para o cerco
             GUIStyle stSubEsquadra = new GUIStyle(estiloHeaderTexto);
             stSubEsquadra.fontSize = 12;
             stSubEsquadra.normal.textColor = new Color(0.80f, 0.92f, 1f);
-            GUI.Label(new Rect(painelDir.x + 14f, painelDir.y + 168f, painelDir.width - 28f, 22f), "ESQUADRA EQUIPADA (5 SLOTS):", stSubEsquadra);
+            float esquadraTitY = rBtnSkinSob.yMax + 10f;
+            GUI.Label(new Rect(painelDir.x + 12f, esquadraTitY,
+                painelDir.width - 24f, 20f),
+                "ESQUADRA EQUIPADA (5 SLOTS)", stSubEsquadra);
 
+            float altBolsa = Mathf.Clamp(painelH * 0.12f, 48f, 64f);
+            float linhasY = esquadraTitY + 24f;
+            float altLinha = (painelDir.yMax - altBolsa - 14f - linhasY - 4f * 6f) / 5f;
             int slotTipSob = -1;
             Rect rectTipSob = Rect.zero;
-
             for (int s = 0; s < 5; s++)
             {
                 DadosTropaCatalogo trS = perfil.ObterTropaNoSlot(s);
-                Rect rLinhaSlot = new Rect(painelDir.x + 14f, painelDir.y + 194f + s * 34f, painelDir.width - 28f, 29f);
+                Rect rLinhaSlot = new Rect(painelDir.x + 12f,
+                    linhasY + s * (altLinha + 6f),
+                    painelDir.width - 24f, altLinha);
                 bool hoverSlot = rLinhaSlot.Contains(Event.current.mousePosition);
                 if (hoverSlot)
                 {
                     slotTipSob = s;
                     rectTipSob = rLinhaSlot;
                 }
-
-                GUI.color = hoverSlot ? new Color(0.14f, 0.28f, 0.42f, 0.95f) : new Color(0.05f, 0.09f, 0.15f, 0.90f);
-                GUI.DrawTexture(rLinhaSlot, texBranca);
-                GUI.color = Color.white;
-                DesenharBordaRetangulo(rLinhaSlot, hoverSlot ? new Color(0.25f, 0.92f, 1f, 0.90f) : new Color(1f, 1f, 1f, 0.14f), 1f);
-
-                // Retrato da tropa na linha (mesmo da bolsa/Livre),
-                // sem mudar o tamanho da linha nem do painel.
+                DesenharPlacaModo(rLinhaSlot, hoverSlot);
                 Texture2D texRetratoLinha = ObterRetratoTropa(trS.id);
                 float nomeX = rLinhaSlot.x + 10f;
                 if (texRetratoLinha != null)
                 {
-                    GUI.DrawTexture(new Rect(rLinhaSlot.x + 4f, rLinhaSlot.y + 2f,
-                        25f, rLinhaSlot.height - 4f),
-                        texRetratoLinha, ScaleMode.ScaleToFit);
-                    nomeX = rLinhaSlot.x + 34f;
+                    GUI.DrawTexture(new Rect(rLinhaSlot.x + 4f,
+                        rLinhaSlot.y + 2f, 30f, rLinhaSlot.height - 4f),
+                        texRetratoLinha, ScaleMode.ScaleToFit, true);
+                    nomeX = rLinhaSlot.x + 40f;
                 }
-
                 GUIStyle stLinha = new GUIStyle(estiloHeaderTexto);
                 stLinha.fontSize = 12;
                 stLinha.alignment = TextAnchor.MiddleLeft;
@@ -6022,16 +6193,20 @@ public class HUDXbox : MonoBehaviour
                 GUI.Label(new Rect(nomeX, rLinhaSlot.y,
                         rLinhaSlot.xMax - 78f - nomeX, rLinhaSlot.height),
                     (s + 1) + ". " + trS.nomeCurto, stLinha);
-
-                // Custo com o raio desenhado por código, à direita.
                 DesenharCustoEnergia(new Rect(rLinhaSlot.xMax - 76f,
                     rLinhaSlot.y + 4f, 70f, rLinhaSlot.height - 8f),
                     trS.custoEnergiaPartida, 12);
             }
 
-            Rect rBtnBolsaSob = new Rect(painelDir.x + 14f, painelDir.yMax - 64f, painelDir.width - 28f, 50f);
-            if (rBtnBolsaSob.Contains(Event.current.mousePosition) && MouseMexeu()) focoSobrevivencia = 7;
-            if (DesenharBotaoSeletorLateral(rBtnBolsaSob, "EDITAR ESQUADRA NA BOLSA", "Trocar soldados antes do cerco", -1, focoSobrevivencia == 7))
+            Rect rBtnBolsaSob = new Rect(painelDir.x + 12f,
+                painelDir.yMax - altBolsa - 8f,
+                painelDir.width - 24f, altBolsa);
+            if (rBtnBolsaSob.Contains(Event.current.mousePosition) && MouseMexeu())
+                focoSobrevivencia = 7;
+            if (DesenharBotaoSeletorLateral(rBtnBolsaSob,
+                "EDITAR ESQUADRA NA BOLSA",
+                "Trocar soldados antes do cerco", -1,
+                focoSobrevivencia == 7))
             {
                 abaBolsa = 1;
                 focoGradeIndex = 0;
@@ -6039,25 +6214,29 @@ public class HUDXbox : MonoBehaviour
                 telaAtual = TelaMenu.Bolsa;
             }
 
-            // =========================================================
-            // RODAPÉ PADRONIZADO: VOLTAR E INICIAR SOBREVIVÊNCIA
-            // =========================================================
-            float rodapeY = painelY + painelH + 18f;
-            Rect btnVoltarSob = new Rect(margemX, rodapeY - 9f, 196f, 62f);
+            // ---------- rodape ----------
+            float rodapeY = h - rodapeH - 6f;
+            Rect btnVoltarSob = new Rect(margemX, rodapeY - 4f, 196f, 56f);
             bool hoverVoltarSob = btnVoltarSob.Contains(Event.current.mousePosition);
             if (hoverVoltarSob && MouseMexeu()) focoSobrevivencia = 9;
-            if (DesenharBotaoVoltarDesenhado(btnVoltarSob, hoverVoltarSob || focoSobrevivencia == 9, -1))
+            if (DesenharBotaoVoltarDesenhado(btnVoltarSob,
+                hoverVoltarSob || focoSobrevivencia == 9, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
-            Rect btnIniciarSob = new Rect((w - 380f) / 2f, rodapeY - 2f, 380f, 50f);
+            Rect btnIniciarSob = new Rect((w - 440f) / 2f, rodapeY,
+                440f, 48f);
             bool hoverIniciarSob = btnIniciarSob.Contains(Event.current.mousePosition);
             if (hoverIniciarSob && MouseMexeu()) focoSobrevivencia = 8;
-            if (DesenharBotaoIniciarDestaque(btnIniciarSob, "INICIAR SOBREVIVÊNCIA! [A]", hoverIniciarSob || focoSobrevivencia == 8))
+            if (DesenharBotaoIniciarDestaque(btnIniciarSob,
+                "INICIAR SOBREVIVÊNCIA!",
+                hoverIniciarSob || focoSobrevivencia == 8))
                 GameManager.Instance.IniciarModoSobrevivencia(mapaSobSelecionado);
 
             if (slotTipSob >= 0)
-                DesenharTooltipAtributosTropa(rectTipSob, perfil.ObterTropaNoSlot(slotTipSob), w);
+                DesenharTooltipAtributosTropa(rectTipSob,
+                    perfil.ObterTropaNoSlot(slotTipSob), w);
         }
+
         else if (telaAtual == TelaMenu.Bolsa)
         {
             DesenharTelaBolsaEstiloGrade(w, h, perfil);
@@ -6174,10 +6353,11 @@ public class HUDXbox : MonoBehaviour
         float y = janela.y + 48f;
         float alturaUtil = janela.yMax - 14f - y;
 
-        // Alturas proporcionais: topo 17%, grade 38%, baixo 45%.
-        float altTopo = Mathf.Clamp(alturaUtil * 0.17f, 84f, 128f);
+        // Alturas proporcionais com minimo que caiba texto+barra
+        // sem sobrepor (foto do Edlu: barra por cima das letras).
+        float altTopo = Mathf.Clamp(alturaUtil * 0.20f, 102f, 132f);
         float altGradeTitulo = 26f;
-        float altGrade = alturaUtil * 0.34f;
+        float altGrade = alturaUtil * 0.30f;
         float altBaixo = alturaUtil - altTopo - altGradeTitulo - altGrade - 24f;
 
         int indicePatente = ProgressoOrbit.IndicePatente;
@@ -6188,7 +6368,7 @@ public class HUDXbox : MonoBehaviour
 
         // ---------- topo: patente atual grande + XP + barra ----------
         Rect cardTopo = new Rect(conteudoX, y, conteudoW, altTopo);
-        DesenharPlacaProgresso(cardTopo, true);
+        DesenharPlacaProgresso(cardTopo, false);
         Texture2D iconePatente = ObterIconePatenteAtual();
         float ladoIcone = altTopo - 22f;
         if (iconePatente != null)
@@ -6206,8 +6386,9 @@ public class HUDXbox : MonoBehaviour
         stPatenteGrande.fontSize = 30;
         stPatenteGrande.alignment = TextAnchor.MiddleLeft;
         stPatenteGrande.normal.textColor = Color.white;
-        DesenharLabelLobby(new Rect(textoTopoX, cardTopo.y + 8f,
-            cardTopo.width - (textoTopoX - cardTopo.x) - 220f, 40f),
+        float faixaNomeH = altTopo * 0.38f;
+        DesenharLabelLobby(new Rect(textoTopoX, cardTopo.y + 4f,
+            cardTopo.width - (textoTopoX - cardTopo.x) - 220f, faixaNomeH),
             (iconePatente != null ? "" : "★ ") +
             ProgressoOrbit.NomePatente.ToUpperInvariant(), stPatenteGrande);
 
@@ -6216,13 +6397,14 @@ public class HUDXbox : MonoBehaviour
         stXp.alignment = TextAnchor.MiddleRight;
         stXp.normal.textColor = new Color(0.55f, 0.95f, 1f);
         DesenharLabelLobby(new Rect(cardTopo.xMax - 270f,
-            cardTopo.y + 10f, 244f, 36f),
+            cardTopo.y + 4f, 244f, faixaNomeH),
             ProgressoOrbit.PatenteMaxima
                 ? "XP: " + xpAtual
                 : "XP: " + xpAtual + " / " + xpProxima, stXp);
 
-        Rect barraXp = new Rect(textoTopoX, cardTopo.y + 52f,
-            cardTopo.xMax - 26f - textoTopoX, 14f);
+        Rect barraXp = new Rect(textoTopoX,
+            cardTopo.y + faixaNomeH + 8f,
+            cardTopo.xMax - 26f - textoTopoX, 13f);
         DesenharBarraProgresso(barraXp, ProgressoOrbit.ProgressoPatente,
             new Color(0.25f, 0.90f, 1f));
 
@@ -6231,8 +6413,9 @@ public class HUDXbox : MonoBehaviour
         stFaltam.fontStyle = FontStyle.Normal;
         stFaltam.alignment = TextAnchor.MiddleLeft;
         stFaltam.normal.textColor = new Color(0.85f, 0.93f, 1f);
-        GUI.Label(new Rect(textoTopoX, barraXp.yMax + 4f,
-            barraXp.width, 24f),
+        GUI.Label(new Rect(textoTopoX, barraXp.yMax + 5f,
+            barraXp.width,
+            Mathf.Max(16f, cardTopo.yMax - barraXp.yMax - 9f)),
             ProgressoOrbit.PatenteMaxima
                 ? "Patente máxima alcançada: General Nv. 5!"
                 : "Faltam " + ProgressoOrbit.XpParaProximaPatente +
@@ -6263,10 +6446,12 @@ public class HUDXbox : MonoBehaviour
         float largCelula = (conteudoW - espGrade * 4f) / 5f;
         float altCelula = (altGrade - espGrade * 4f) / 5f;
         GUIStyle stCelulaNome = CriarEstiloLobby(estiloHeaderTexto);
-        stCelulaNome.fontSize = 14;
+        stCelulaNome.fontSize = Mathf.Clamp(
+            Mathf.RoundToInt(altCelula * 0.40f), 10, 14);
         stCelulaNome.alignment = TextAnchor.MiddleLeft;
         GUIStyle stCelulaXp = CriarEstiloLobby(estiloHeaderTexto);
-        stCelulaXp.fontSize = 12;
+        stCelulaXp.fontSize = Mathf.Clamp(
+            Mathf.RoundToInt(altCelula * 0.34f), 9, 12);
         stCelulaXp.fontStyle = FontStyle.Normal;
         stCelulaXp.alignment = TextAnchor.MiddleLeft;
 
@@ -6316,16 +6501,16 @@ public class HUDXbox : MonoBehaviour
                 ? Color.white
                 : new Color(0.62f, 0.70f, 0.80f, 0.90f);
             GUI.Label(new Rect(textoCelX,
-                celula.center.y - altCelula * 0.32f, largTextoCel,
-                altCelula * 0.36f),
+                celula.y + altCelula * 0.06f, largTextoCel,
+                altCelula * 0.44f),
                 (iconeCelula != null ? "" : (alcancada ? "★ " : "☆ ")) +
                 ProgressoOrbit.NomePatenteIndice(i), stCelulaNome);
             stCelulaXp.normal.textColor = alcancada
                 ? new Color(0.70f, 0.95f, 0.85f)
                 : new Color(0.55f, 0.65f, 0.78f, 0.90f);
             GUI.Label(new Rect(textoCelX,
-                celula.center.y + altCelula * 0.02f, largTextoCel,
-                altCelula * 0.34f),
+                celula.y + altCelula * 0.52f, largTextoCel,
+                altCelula * 0.42f),
                 ProgressoOrbit.XpNecessarioPatenteIndice(i) + " XP" +
                 (atual ? "  • ATUAL" : ""), stCelulaXp);
 
@@ -6409,7 +6594,7 @@ public class HUDXbox : MonoBehaviour
         float largCard = (largStats - espCard * 2f) / 3f;
         float altCard = (altCards - espCard * 2f) / 3f;
         GUIStyle stCardTitulo = CriarEstiloLobby(estiloHeaderTexto);
-        stCardTitulo.fontSize = 15;
+        stCardTitulo.fontSize = 14;
         stCardTitulo.alignment = TextAnchor.MiddleLeft;
         stCardTitulo.normal.textColor = Color.white;
         GUIStyle stCardDetalhe = CriarEstiloLobby(estiloHeaderTexto);
@@ -6432,11 +6617,13 @@ public class HUDXbox : MonoBehaviour
             if (DesenharIconeKit(new Rect(card.x + 10f,
                 card.y + 10f, 22f, 22f), iconesStats[i]))
                 textoCardX = card.x + 40f;
-            GUI.Label(new Rect(textoCardX, card.y + 6f,
-                card.xMax - textoCardX - 8f, 26f),
+            float faixaTitCard = Mathf.Clamp(card.height * 0.46f, 20f, 28f);
+            GUI.Label(new Rect(textoCardX, card.y + 3f,
+                card.xMax - textoCardX - 8f, faixaTitCard),
                 titulosStats[i], stCardTitulo);
-            GUI.Label(new Rect(card.x + 12f, card.y + 32f,
-                card.width - 24f, card.height - 40f),
+            GUI.Label(new Rect(card.x + 12f, card.y + 3f + faixaTitCard,
+                card.width - 24f,
+                Mathf.Max(14f, card.height - faixaTitCard - 7f)),
                 detalhesStats[i], stCardDetalhe);
         }
 
@@ -6446,11 +6633,11 @@ public class HUDXbox : MonoBehaviour
             ? (altCards - espCard * (proximas.Count - 1)) / proximas.Count
             : altCards;
         GUIStyle stConqNome = CriarEstiloLobby(estiloHeaderTexto);
-        stConqNome.fontSize = 16;
+        stConqNome.fontSize = 15;
         stConqNome.alignment = TextAnchor.MiddleLeft;
         stConqNome.normal.textColor = Color.white;
         GUIStyle stConqDesc = CriarEstiloLobby(estiloHeaderTexto);
-        stConqDesc.fontSize = 13;
+        stConqDesc.fontSize = 12;
         stConqDesc.fontStyle = FontStyle.Normal;
         stConqDesc.alignment = TextAnchor.MiddleLeft;
         stConqDesc.normal.textColor = new Color(0.82f, 0.90f, 1f);
@@ -6477,18 +6664,25 @@ public class HUDXbox : MonoBehaviour
             if (DesenharIconeKit(new Rect(card.x + 12f,
                 card.y + 12f, 26f, 26f), "Icone_Conquista"))
                 textoConqX = card.x + 48f;
-            GUI.Label(new Rect(textoConqX, card.y + 8f,
-                card.xMax - textoConqX - 12f, 26f), c.nome, stConqNome);
-            GUI.Label(new Rect(textoConqX, card.y + 34f,
-                card.xMax - textoConqX - 12f, 24f),
-                c.descricao, stConqDesc);
-            float barraY = card.yMax - 34f;
+            // Tres faixas proprias dentro do card: nome+numero,
+            // barra e descricao (antes a barra caia por cima do
+            // nome/descricao em tela baixa).
+            float faixaNome = Mathf.Clamp(card.height * 0.36f, 20f, 28f);
+            float faixaBarra = 11f;
+            GUI.Label(new Rect(textoConqX, card.y + 3f,
+                card.xMax - textoConqX - 92f, faixaNome),
+                c.nome, stConqNome);
+            GUI.Label(new Rect(card.xMax - 88f, card.y + 3f, 76f,
+                faixaNome), c.Progresso + " / " + c.meta, stConqNum);
+            float barraY = card.y + 5f + faixaNome;
             DesenharBarraProgresso(new Rect(card.x + 14f, barraY,
-                card.width - 96f, 14f),
+                card.width - 28f, faixaBarra),
                 c.meta > 0 ? c.Progresso / (float)c.meta : 0f,
                 new Color(0.25f, 0.90f, 0.45f));
-            GUI.Label(new Rect(card.xMax - 76f, barraY - 5f, 64f, 24f),
-                c.Progresso + " / " + c.meta, stConqNum);
+            GUI.Label(new Rect(textoConqX, barraY + faixaBarra + 3f,
+                card.xMax - textoConqX - 12f,
+                Mathf.Max(14f, card.yMax - barraY - faixaBarra - 7f)),
+                c.descricao, stConqDesc);
         }
     }
 
