@@ -3851,24 +3851,39 @@ public class HUDXbox : MonoBehaviour
             GUI.color = Color.white;
         }
 
+        // Grupo dificuldade + recompensa centrado na faixa (acima da
+        // esquadra), medindo o texto real em vez de posicoes fixas.
         GUIStyle stRodapeMapa = new GUIStyle(estiloHeaderTexto);
         stRodapeMapa.fontSize = 14;
-        stRodapeMapa.alignment = TextAnchor.MiddleRight;
+        stRodapeMapa.alignment = TextAnchor.MiddleLeft;
         stRodapeMapa.normal.textColor = new Color(0.85f, 0.93f, 1f);
-        GUI.Label(new Rect(rFaixa.x, rFaixa.y + 4f,
-            rFaixa.width / 2f - 86f, 34f), "DIFICULDADE:", stRodapeMapa);
         GUIStyle stDifFaixa = new GUIStyle(stRodapeMapa);
-        stDifFaixa.alignment = TextAnchor.MiddleLeft;
         stDifFaixa.normal.textColor = corDif;
-        GUI.Label(new Rect(rFaixa.center.x - 80f,
-            rFaixa.y + 4f, 112f, 34f), nomeDif.ToUpper(), stDifFaixa);
         GUIStyle stRecFaixa = new GUIStyle(stRodapeMapa);
-        stRecFaixa.alignment = TextAnchor.MiddleLeft;
         stRecFaixa.normal.textColor = new Color(1f, 0.82f, 0.30f);
+        string txtDifRotulo = "DIFICULDADE: ";
+        string txtDifNome = nomeDif.ToUpper();
         string txtRecFaixa = "•  RECOMPENSA: "
             + bonusMoedas[Mathf.Clamp(difSelecionada, 0, 2)].ToUpper();
-        DesenharTextoComIconeKit(new Rect(rFaixa.center.x + 30f,
-            rFaixa.y + 4f, rFaixa.width / 2f - 66f, 34f),
+        conteudoMedirTexto.text = txtDifRotulo;
+        float largRotulo = stRodapeMapa.CalcSize(conteudoMedirTexto).x;
+        conteudoMedirTexto.text = txtDifNome;
+        float largDif = stDifFaixa.CalcSize(conteudoMedirTexto).x;
+        conteudoMedirTexto.text = txtRecFaixa;
+        float largRec = stRecFaixa.CalcSize(conteudoMedirTexto).x;
+        float largIconeRec = ObterIconeKit("Icone_Moeda") != null
+            ? 20f : 0f;
+        float largGrupo = largRotulo + largDif + 26f
+            + largIconeRec + largRec;
+        float xGrupo = rFaixa.center.x - largGrupo / 2f;
+        float yFaixaTxt = rFaixa.y + 4f;
+        GUI.Label(new Rect(xGrupo, yFaixaTxt, largRotulo + 2f, 34f),
+            txtDifRotulo, stRodapeMapa);
+        GUI.Label(new Rect(xGrupo + largRotulo, yFaixaTxt,
+            largDif + 2f, 34f), txtDifNome, stDifFaixa);
+        DesenharTextoComIconeKit(new Rect(
+            xGrupo + largRotulo + largDif + 26f, yFaixaTxt,
+            largIconeRec + largRec + 2f, 34f),
             "Icone_Moeda", txtRecFaixa, txtRecFaixa, stRecFaixa);
 
         // Moldura trabalhada: borda dupla + cantoneiras.
@@ -4280,9 +4295,15 @@ public class HUDXbox : MonoBehaviour
             GUI.color = Color.white;
         }
         GUIStyle stBtn = new GUIStyle(estiloHeaderTexto);
-        stBtn.fontSize = 16;
+        stBtn.fontSize = 17;
+        stBtn.fontStyle = FontStyle.Bold;
+        stBtn.alignment = TextAnchor.MiddleCenter;
+        string txtBtnIniciar = Btn("[A]  ", "[Enter]  ") + texto;
+        stBtn.normal.textColor = new Color(0.02f, 0.16f, 0.12f, 0.9f);
+        GUI.Label(new Rect(area.x + 1f, area.y + 2f,
+            area.width, area.height), txtBtnIniciar, stBtn);
         stBtn.normal.textColor = Color.white;
-        GUI.Label(area, Btn("[A]  ", "[Enter]  ") + texto, stBtn);
+        GUI.Label(area, txtBtnIniciar, stBtn);
         GUI.color = corAnt;
         return clicou;
     }
@@ -5887,8 +5908,8 @@ public class HUDXbox : MonoBehaviour
                 hoverVoltarBL || focoBatalhaLivre == 17, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
-            Rect btnIniciarBL = new Rect((w - 420f) / 2f, rodapeY,
-                420f, 48f);
+            Rect btnIniciarBL = new Rect((w - 460f) / 2f, rodapeY,
+                460f, 48f);
             bool hoverIniciarBL = btnIniciarBL.Contains(Event.current.mousePosition);
             if (hoverIniciarBL && MouseMexeu()) focoBatalhaLivre = 15;
             if (DesenharBotaoIniciarDestaque(btnIniciarBL,
