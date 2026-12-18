@@ -7209,46 +7209,356 @@ public class HUDXbox : MonoBehaviour
         GUI.color = corAnt;
     }
 
+    // Tela COMO JOGAR no layout da referência do Edlu (foto de
+    // 17/12): título COMO JOGAR — GUIA TÁTICO e 3 colunas —
+    // OBJETIVO + MODOS DE JOGO; VOAR & COMBATE com as teclas em
+    // caixinhas + RESTAURAÇÃO; COMANDO DE SOLDADOS + REGRAS DE
+    // COMBATE + MENUS & NAVEGAÇÃO. Textos conferidos com os
+    // controles reais do código (LiderController/CameraIsometrica):
+    // a pintura errava o R3/V (V repete, Backspace cancela) e
+    // omitia pausa/View/creeps, que entraram nas regras/menus.
+    // Padrão visual nosso (kit desenhado), sem cortar e com o
+    // VOLTAR pintado embaixo (fora do carrossel, como Opções).
     private void DesenharTelaComoJogar(float w, float h, PerfilManager perfil)
     {
-        Rect painel = PainelTelaNova(w, h, "COMO JOGAR", new Color(0.18f, 0.85f, 1f));
+        Color corTema = new Color(0.18f, 0.85f, 1f);
+        float margemJanela = Mathf.Clamp(w * 0.016f, 14f, 28f);
+        float largJanela = Mathf.Min(w - margemJanela * 2f, 1400f);
+        Rect janela = new Rect((w - largJanela) / 2f, 64f,
+            largJanela, h - 64f - 80f);
+        DesenharPainelVidroEscuro(janela, corTema);
+        DesenharCantoneiras(janela,
+            new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
-        GUIStyle estiloTexto = new GUIStyle(estiloHeaderTexto);
-        estiloTexto.fontSize = Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
-        estiloTexto.fontStyle = FontStyle.Normal;
-        estiloTexto.alignment = TextAnchor.UpperLeft;
-        estiloTexto.normal.textColor = new Color(0.93f, 0.97f, 1f);
+        // ---------- título + guia + X ----------
+        GUIStyle stTitulo = CriarEstiloLobby(estiloHeaderTexto);
+        stTitulo.fontSize = Mathf.RoundToInt(26f * OpcoesOrbit.FatorTexto);
+        stTitulo.alignment = TextAnchor.MiddleCenter;
+        stTitulo.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        string tituloGuia = "COMO JOGAR — GUIA TÁTICO";
+        float largTitulo = 560f;
+        float tituloX = janela.center.x - largTitulo / 2f;
+        if (!DesenharEmblemaGuia(new Rect(tituloX - 6f, janela.y + 12f,
+                36f, 36f), "Guia_Interrogacao"))
+            tituloGuia = "?  " + tituloGuia;
+        DesenharLabelLobby(new Rect(tituloX + 34f, janela.y + 8f,
+            largTitulo - 34f, 40f), tituloGuia, stTitulo);
 
-        string texto =
-            "OBJETIVO: domine tudo! Vá dominando os postos avançados e destrua a base central " +
-            "do outro lado antes que ele destrua a sua. Para dominar um posto avançado, destrua ele " +
-            "até a vida zerar — ele muda de dono e passa a render energia e soldados para você.\n\n" +
-            "MODOS:  LIVRE (5 mapas, escolha a dificuldade)  •  CAMPANHA (fases que liberam a " +
-            "próxima, mini-chefe na 5 e chefe final na 10)  •  SOBREVIVÊNCIA (defenda sua base das ondas " +
-            "e bata seu recorde).\n\n" +
-            "VOAR E POUSAR [ESPAÇO / A]: voando você atira em naves e carrega até 5 soldados " +
-            "[F / RB]; pousado você atira no chão e nos postos avançados. Tiro de voo não acerta o chão, " +
-            "e tiro do chão não acerta nave voando.\n\n" +
-            "SOLDADOS: [D-pad ←→] troca o card e [D-pad ↑] cria o soldado (teclado: 4–8/clique). " +
-            "[R3] repete a última encomenda e segurar [R3] cancela a última da fila devolvendo " +
-            "a energia (teclado: [V] repete, [Backspace] cancela). Embarque na base central e " +
-            "solte no campo [F / RB]. Ordens: [D-pad ↓] alterna " +
-            "Avançar/Seguir/Defender (teclado: [1] [2] [3]); [Q / LB] seleciona os de perto.\n\n" +
-            "PODERES: [R / B] tiro triplo e [T / Y] poder especial do personagem. Evolua um " +
-            "posto avançado seu com [L3 / E] perto dele. Zoom da câmera: [LT] aproxima, [RT] afasta. " +
-            "Pausa: [Start / ESC] ([B] continua). No preparo do modo Sobrevivência, [View / Enter] " +
-            "inicia a onda já. Cure-se sobre sua base central (rápido) ou sobre um posto avançado seu " +
-            "(devagar, e cura também os soldados embarcados) — a cura só começa após 3 segundos " +
-            "sem sofrer dano. Nos modos Livre e Campanha, cada base central solta soldadinhos " +
-            "automáticos de tempos em tempos, que marcham sozinhos para os postos avançados.\n\n" +
-            "MENUS: [D-pad ou analógico esquerdo] navega, [A] confirma, [B] volta, " +
-            "[LB / RB] desliza entre as abas do topo (Início, Bolsa, Loja, Progresso, Conquistas) e troca o nível na Campanha; na Bolsa/Loja, [Y] troca a categoria.\n\n" +
-            "Se você morrer, renasce na sua base após a contagem de 5 segundos — o comandante " +
-            "inimigo também. Fique de olho no alerta de base sob ataque e no radar (canto " +
-            "inferior esquerdo): a seta vermelha na borda aponta para a base em perigo.";
+        GUIStyle stGuiaTopo = CriarEstiloLobby(estiloHeaderTexto);
+        stGuiaTopo.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
+        stGuiaTopo.fontStyle = FontStyle.Normal;
+        stGuiaTopo.alignment = TextAnchor.MiddleCenter;
+        stGuiaTopo.normal.textColor = new Color(0.80f, 0.92f, 1f);
+        GUI.Label(new Rect(janela.x + 60f, janela.y + 44f,
+            janela.width - 120f, 24f),
+            Btn("[B] Voltar ao Início", "[ESC] Voltar ao Início"),
+            stGuiaTopo);
 
-        GUI.Label(new Rect(painel.x + 44f, painel.y + 26f, painel.width - 88f, painel.height - 52f),
-            texto, estiloTexto);
+        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
+        if (DesenharBotaoCustomizado(btnFecharX, null, "X",
+            btnFecharX.Contains(Event.current.mousePosition), -1))
+        {
+            telaAtual = TelaMenu.Lobby;
+            return;
+        }
+
+        // ---------- 3 colunas proporcionais, sem cortar ----------
+        float pad = 22f;
+        float gap = 16f;
+        float colW = (janela.width - pad * 2f - gap * 2f) / 3f;
+        float topo = janela.y + 76f;
+        float rodapeH = 36f;
+        float alturaUtil = janela.yMax - rodapeH - topo;
+        float escala = Mathf.Clamp(alturaUtil / 760f, 0.68f, 1f);
+
+        GUIStyle stSecao = CriarEstiloLobby(estiloHeaderTexto);
+        stSecao.fontSize = Mathf.RoundToInt(19f * escala *
+            OpcoesOrbit.FatorTexto);
+        stSecao.alignment = TextAnchor.MiddleLeft;
+        stSecao.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        GUIStyle stTexto = CriarEstiloLobby(estiloHeaderTexto);
+        stTexto.fontSize = Mathf.RoundToInt(15f * escala *
+            OpcoesOrbit.FatorTexto);
+        stTexto.fontStyle = FontStyle.Normal;
+        stTexto.alignment = TextAnchor.UpperLeft;
+        stTexto.wordWrap = true;
+        stTexto.normal.textColor = new Color(0.93f, 0.97f, 1f);
+        GUIStyle stModo = CriarEstiloLobby(estiloHeaderTexto);
+        stModo.fontSize = Mathf.RoundToInt(18f * escala *
+            OpcoesOrbit.FatorTexto);
+        stModo.alignment = TextAnchor.MiddleLeft;
+        stModo.normal.textColor = new Color(0.55f, 0.95f, 1f);
+
+        float altCab = 34f * escala + 6f;
+
+        // ===== coluna 1: OBJETIVO + MODOS DE JOGO =====
+        float x1 = janela.x + pad;
+        float altObjetivo = alturaUtil * 0.30f;
+        Rect cardObjetivo = new Rect(x1, topo, colW, altObjetivo);
+        DesenharPlacaGuia(cardObjetivo, false);
+        DesenharCabecalhoGuia(cardObjetivo, "Guia_Alvo", "OBJETIVO",
+            stSecao, escala);
+        DesenharLabelLobby(new Rect(cardObjetivo.x + 18f,
+            cardObjetivo.y + altCab, colW - 36f,
+            altObjetivo - altCab - 12f),
+            "Domine tudo! Capture postos avançados destruindo-os até " +
+            "a vida zerar (eles mudam de dono e geram energia). " +
+            "Destrua a base central inimiga antes que destruam a sua!",
+            stTexto);
+
+        Rect cardModos = new Rect(x1, topo + altObjetivo + gap, colW,
+            alturaUtil - altObjetivo - gap);
+        DesenharPlacaGuia(cardModos, false);
+        DesenharLabelLobby(new Rect(cardModos.x + 18f, cardModos.y + 8f,
+            colW - 36f, altCab - 8f), "MODOS DE JOGO", stSecao);
+        string[] emblemasModo =
+            { "Guia_Bussola", "Guia_Bandeira", "Guia_Escudo" };
+        string[] nomesModo =
+            { "MODO LIVRE", "CAMPANHA", "SOBREVIVÊNCIA" };
+        string[] descModo =
+        {
+            "5 mapas, escolha a dificuldade.",
+            "Fases progressivas, mini-chefe na 5 e chefe final na 10.",
+            "Defenda sua base de ondas e bata recordes."
+        };
+        float altModo = (cardModos.height - altCab - 28f) / 3f;
+        for (int m = 0; m < 3; m++)
+        {
+            Rect linhaModo = new Rect(cardModos.x + 14f,
+                cardModos.y + altCab + m * (altModo + 8f),
+                colW - 28f, altModo - 8f);
+            DesenharPlacaGuia(linhaModo, false);
+            float lado = Mathf.Min(linhaModo.height - 16f, 56f * escala);
+            DesenharEmblemaGuia(new Rect(linhaModo.x + 14f,
+                linhaModo.center.y - lado / 2f, lado, lado),
+                emblemasModo[m]);
+            DesenharLabelLobby(new Rect(linhaModo.x + lado + 26f,
+                linhaModo.y + 8f, linhaModo.width - lado - 40f,
+                26f * escala + 6f), nomesModo[m], stModo);
+            DesenharLabelLobby(new Rect(linhaModo.x + lado + 26f,
+                linhaModo.y + 36f * escala + 8f,
+                linhaModo.width - lado - 40f,
+                linhaModo.height - 44f * escala - 12f),
+                descModo[m], stTexto);
+        }
+
+        // ===== coluna 2: VOAR & COMBATE + RESTAURAÇÃO =====
+        float x2 = x1 + colW + gap;
+        float altRestauracao = alturaUtil * 0.16f;
+        Rect cardVoar = new Rect(x2, topo, colW,
+            alturaUtil - altRestauracao - gap);
+        DesenharPlacaGuia(cardVoar, false);
+        DesenharCabecalhoGuia(cardVoar, "Guia_Controle",
+            "VOAR & COMBATE", stSecao, escala);
+        string[] teclasVoar =
+        {
+            "ESPAÇO / A", "F / RB", "R / B", "T / Y", "LT / RT", "L3 / E"
+        };
+        string[] textosVoar =
+        {
+            "Voar e Pousar (no chão ataca chão/postos, no ar ataca naves).",
+            "Embarcar e Soltar até 5 soldados.",
+            "Tiro triplo.",
+            "Poder especial do personagem.",
+            "Zoom da câmera (LT aproxima, RT afasta).",
+            "Evoluir posto avançado próximo."
+        };
+        float altLinhaVoar = (cardVoar.height - altCab - 28f) / 6f;
+        for (int i = 0; i < 6; i++)
+        {
+            Rect linha = new Rect(cardVoar.x + 14f,
+                cardVoar.y + altCab + i * (altLinhaVoar + 6f),
+                colW - 28f, altLinhaVoar - 6f);
+            DesenharLinhaGuia(linha, teclasVoar[i], textosVoar[i],
+                stTexto, escala);
+        }
+
+        Rect cardRestauracao = new Rect(x2,
+            topo + cardVoar.height + gap, colW, altRestauracao);
+        DesenharPlacaGuia(cardRestauracao, true);
+        float ladoAlerta = Mathf.Min(altRestauracao - 20f, 40f * escala);
+        if (!DesenharEmblemaGuia(new Rect(cardRestauracao.x + 14f,
+                cardRestauracao.y + 12f, ladoAlerta, ladoAlerta),
+                "Guia_Alerta"))
+            ladoAlerta = 0f;
+        GUIStyle stRestauracao = CriarEstiloLobby(stTexto);
+        stRestauracao.fontStyle = FontStyle.Bold;
+        DesenharLabelLobby(new Rect(cardRestauracao.x + ladoAlerta + 24f,
+            cardRestauracao.y + 12f,
+            colW - ladoAlerta - 42f, altRestauracao - 24f),
+            "RESTAURAÇÃO: cure-se sobre a base central (rápido) ou " +
+            "sobre postos dominados (devagar, cura também os " +
+            "embarcados) — só após 3s sem sofrer dano.",
+            stRestauracao);
+
+        // ===== coluna 3: COMANDO + REGRAS + MENUS =====
+        float x3 = x2 + colW + gap;
+        Rect cardComando = new Rect(x3, topo, colW, alturaUtil);
+        DesenharPlacaGuia(cardComando, false);
+        DesenharCabecalhoGuia(cardComando, "Guia_Pessoas",
+            "COMANDO DE SOLDADOS", stSecao, escala);
+        string[] teclasComando =
+        {
+            "D-pad ◀ ▶", "D-pad ▲ / 4–8", "R3 / V", "D-pad ▼", "Q / LB"
+        };
+        string[] textosComando =
+        {
+            "Trocar card de soldado.",
+            "Criar soldado (ou clique no card).",
+            "Repetir última encomenda; segurar R3 cancela (teclado: Backspace).",
+            "Ordens: Avançar • Seguir • Defender (teclado: 1/2/3).",
+            "Selecionar soldados próximos."
+        };
+        float y3 = cardComando.y + altCab;
+        float altLinhaComando = alturaUtil * 0.060f;
+        for (int i = 0; i < 5; i++)
+        {
+            Rect linha = new Rect(cardComando.x + 14f, y3,
+                colW - 28f, altLinhaComando - 6f);
+            DesenharLinhaGuia(linha, teclasComando[i],
+                textosComando[i], stTexto, escala);
+            y3 += altLinhaComando;
+        }
+
+        y3 += 8f;
+        DesenharLabelLobby(new Rect(cardComando.x + 18f, y3,
+            colW - 36f, altCab - 8f), "REGRAS DE COMBATE", stSecao);
+        y3 += altCab;
+        float altRegras = alturaUtil * 0.14f;
+        DesenharLabelLobby(new Rect(cardComando.x + 18f, y3,
+            colW - 36f, altRegras),
+            "• Renasce em 5s na base central se morrer. Comandante " +
+            "inimigo também renasce.\n" +
+            "• Fique atento ao radar (canto inferior esquerdo) e ao " +
+            "alerta de base sob ataque!\n" +
+            "• No Livre e na Campanha, as bases centrais soltam " +
+            "soldadinhos automáticos de tempos em tempos.",
+            stTexto);
+        y3 += altRegras + 6f;
+
+        DesenharLabelLobby(new Rect(cardComando.x + 18f, y3,
+            colW - 36f, altCab - 8f), "MENUS & NAVEGAÇÃO", stSecao);
+        y3 += altCab;
+        float altLinhaMenu = (cardComando.yMax - 14f - y3) / 3f;
+        DesenharLinhaGuia(new Rect(cardComando.x + 14f, y3,
+            colW - 28f, altLinhaMenu - 6f), "LB / RB",
+            "Trocar abas do topo; na Bolsa/Loja, [Y] troca a categoria.",
+            stTexto, escala);
+        DesenharLinhaGuia(new Rect(cardComando.x + 14f,
+            y3 + altLinhaMenu, colW - 28f, altLinhaMenu - 6f),
+            "D-pad / Analógico",
+            "Navegar, [A] Confirmar, [B] Voltar.", stTexto, escala);
+        DesenharLinhaGuia(new Rect(cardComando.x + 14f,
+            y3 + altLinhaMenu * 2f, colW - 28f, altLinhaMenu - 6f),
+            "Start / ESC",
+            "Pausa na batalha; no preparo da Sobrevivência, " +
+            "[View / Enter] inicia a onda já.", stTexto, escala);
+
+        // ---------- guia do rodapé (PC/controle) ----------
+        GUIStyle stGuia = CriarEstiloLobby(estiloHeaderTexto);
+        stGuia.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
+        stGuia.fontStyle = FontStyle.Normal;
+        stGuia.alignment = TextAnchor.MiddleCenter;
+        stGuia.normal.textColor = new Color(0.82f, 0.92f, 1f);
+        GUI.Label(new Rect(janela.x + 24f, janela.yMax - rodapeH,
+            janela.width - 48f, 28f),
+            Btn("[D-Pad/Analógico] Navegar  •  [B] Voltar ao Início",
+                "[W/S] Navegar  •  [ESC] Voltar ao Início"),
+            stGuia);
+
+        // ---------- VOLTAR pintado embaixo (Como Jogar mantém) ----------
+        Rect btnVoltar = new Rect((w - 210f) / 2f, h - 76f, 210f, 66f);
+        if (DesenharBotaoVoltarDesenhado(btnVoltar, false, -1))
+            telaAtual = TelaMenu.Lobby;
+    }
+
+    // Placa do kit desenhado para os cards/linhas do guia; sem o
+    // PNG, vidro escuro por código (fallback), sem erro.
+    private void DesenharPlacaGuia(Rect area, bool focada)
+    {
+        Texture2D placa = focada
+            ? (ObterBotaoDesenhado("CardGuia_Focado") ??
+               ObterBotaoDesenhado("CardGuia_Normal"))
+            : ObterBotaoDesenhado("CardGuia_Normal");
+        Color corAnt = GUI.color;
+        if (placa != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(area, placa, ScaleMode.StretchToFill, true);
+        }
+        else
+        {
+            GUI.color = focada
+                ? new Color(0.08f, 0.28f, 0.40f, 0.96f)
+                : new Color(0.05f, 0.15f, 0.25f, 0.92f);
+            GUI.DrawTexture(area, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(area,
+                new Color(0.30f, 0.85f, 1f, focada ? 0.80f : 0.35f), 1.2f);
+        }
+        GUI.color = corAnt;
+    }
+
+    // Emblema do guia (Guia_*.png tingível); false se faltar.
+    private bool DesenharEmblemaGuia(Rect area, string nome)
+    {
+        Texture2D emblema = ObterBotaoDesenhado(nome);
+        if (emblema == null) return false;
+        Color corAnt = GUI.color;
+        GUI.color = new Color(0.55f, 0.95f, 1f);
+        GUI.DrawTexture(area, emblema, ScaleMode.ScaleToFit, true);
+        GUI.color = corAnt;
+        return true;
+    }
+
+    // Cabeçalho de seção do guia: emblema + título + linha.
+    private void DesenharCabecalhoGuia(Rect card, string emblema,
+        string titulo, GUIStyle stSecao, float escala)
+    {
+        float lado = 34f * escala + 6f;
+        float xTexto = card.x + 18f;
+        if (DesenharEmblemaGuia(new Rect(card.x + 16f, card.y + 8f,
+                lado, lado), emblema))
+            xTexto += lado + 10f;
+        DesenharLabelLobby(new Rect(xTexto, card.y + 8f,
+            card.xMax - xTexto - 14f, lado), titulo, stSecao);
+        Color corAnt = GUI.color;
+        GUI.color = new Color(0.30f, 0.85f, 1f, 0.35f);
+        GUI.DrawTexture(new Rect(card.x + 18f, card.y + lado + 12f,
+            card.width - 36f, 2f), texBranca);
+        GUI.color = corAnt;
+    }
+
+    // Linha do guia: caixinha com a tecla/botão + texto ao lado.
+    private void DesenharLinhaGuia(Rect linha, string tecla,
+        string texto, GUIStyle stTexto, float escala)
+    {
+        DesenharPlacaGuia(linha, false);
+        GUIStyle stTecla = CriarEstiloLobby(estiloHeaderTexto);
+        stTecla.fontSize = Mathf.RoundToInt(14f * escala *
+            OpcoesOrbit.FatorTexto);
+        stTecla.alignment = TextAnchor.MiddleCenter;
+        stTecla.wordWrap = false;
+        stTecla.normal.textColor = Color.white;
+        float largTecla = Mathf.Clamp(
+            stTecla.CalcSize(new GUIContent(tecla)).x + 22f,
+            64f, linha.width * 0.42f);
+        float altTecla = Mathf.Min(linha.height - 14f, 34f * escala + 6f);
+        Rect caixinha = new Rect(linha.x + 12f,
+            linha.center.y - altTecla / 2f, largTecla, altTecla);
+        Color corAnt = GUI.color;
+        GUI.color = new Color(0.04f, 0.12f, 0.20f, 0.98f);
+        GUI.DrawTexture(caixinha, texBranca);
+        GUI.color = Color.white;
+        DesenharBordaRetangulo(caixinha,
+            new Color(0.45f, 0.92f, 1f, 0.85f), 1.5f);
+        GUI.color = corAnt;
+        GUI.Label(caixinha, tecla, stTecla);
+        GUIStyle stLinha = CriarEstiloLobby(stTexto);
+        stLinha.alignment = TextAnchor.MiddleLeft;
+        DesenharLabelLobby(new Rect(caixinha.xMax + 12f, linha.y + 4f,
+            linha.xMax - caixinha.xMax - 24f, linha.height - 8f),
+            texto, stLinha);
     }
 
     // Raridade derivada do preço de loja (não existe campo de

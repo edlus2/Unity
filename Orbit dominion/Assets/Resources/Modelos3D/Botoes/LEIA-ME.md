@@ -84,3 +84,12 @@ arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
   (plaquinha ÁUDIO / VÍDEO & GRÁFICOS / ACESSIBILIDADE) e
   `EngrenagemOpcoes.png` (emblema do título; o jogo tinge ciano).
   Slider, toggle e segmentos de qualidade são desenho por código.
+
+- Peças do COMO JOGAR (layout da referência): `CardGuia_Normal.png` /
+  `CardGuia_Focado.png` (cards e linhas do guia tático) e emblemas
+  tingíveis (o jogo tinge ciano): `Guia_Interrogacao.png` (título),
+  `Guia_Alvo.png` (OBJETIVO), `Guia_Controle.png` (VOAR & COMBATE),
+  `Guia_Pessoas.png` (COMANDO DE SOLDADOS), `Guia_Bussola.png`
+  (MODO LIVRE), `Guia_Bandeira.png` (CAMPANHA), `Guia_Escudo.png`
+  (SOBREVIVÊNCIA) e `Guia_Alerta.png` (RESTAURAÇÃO). Caixinhas de
+  tecla são desenho por código.
