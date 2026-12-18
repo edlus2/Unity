@@ -6824,11 +6824,75 @@ public class HUDXbox : MonoBehaviour
         GUI.color = corAnt;
     }
 
+    // Tela OPÇÕES no layout da referência do Edlu: painel com
+    // margem (sem cortar), título OPÇÕES — CONFIGURAÇÕES com
+    // engrenagem, seções ÁUDIO (sliders de música/efeitos com %),
+    // VÍDEO & GRÁFICOS (qualidade Baixa/Média/Alta em segmentos —
+    // não existe Ultra no jogo) e ACESSIBILIDADE & CONFORTO
+    // (tremida, clarões, texto maior, alto contraste com toggle).
+    // Só as 7 opções reais de sempre, salvando como hoje
+    // (AjustarOpcao). Foco com ▶, setas ◀ ▶, guia no rodapé
+    // trocando PC/controle e VOLTAR pintado embaixo (Opções
+    // mantém, fora do carrossel). Padrão visual nosso: linhas
+    // CardOpcao e plaquinha de seção do kit desenhado; slider,
+    // toggle e segmentos por código; sem os PNGs, vidro escuro.
     private void DesenharTelaOpcoes(float w, float h, PerfilManager perfil)
     {
         OpcoesOrbit.GarantirCarregado();
-        Rect painel = PainelTelaNova(w, h, "OPÇÕES", new Color(0.18f, 0.85f, 1f));
+        Color corTema = new Color(0.18f, 0.85f, 1f);
+        float margemJanela = Mathf.Clamp(w * 0.016f, 14f, 28f);
+        float largJanela = Mathf.Min(w - margemJanela * 2f, 1120f);
+        Rect janela = new Rect((w - largJanela) / 2f, 72f,
+            largJanela, h - 72f - 84f);
+        DesenharPainelVidroEscuro(janela, corTema);
+        DesenharCantoneiras(janela,
+            new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
+        // ---------- título + guia + X ----------
+        GUIStyle stTitulo = CriarEstiloLobby(estiloHeaderTexto);
+        stTitulo.fontSize = Mathf.RoundToInt(26f * OpcoesOrbit.FatorTexto);
+        stTitulo.alignment = TextAnchor.MiddleCenter;
+        stTitulo.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        string tituloOpcoes = "OPÇÕES — CONFIGURAÇÕES";
+        Texture2D engrenagem = ObterBotaoDesenhado("EngrenagemOpcoes");
+        float largTitulo = 520f;
+        float tituloX = janela.center.x - largTitulo / 2f;
+        if (engrenagem != null)
+        {
+            Color corAntG = GUI.color;
+            GUI.color = new Color(0.55f, 0.95f, 1f);
+            GUI.DrawTexture(new Rect(tituloX - 6f, janela.y + 12f,
+                36f, 36f), engrenagem, ScaleMode.ScaleToFit, true);
+            GUI.color = corAntG;
+        }
+        else if (!DesenharIconeKit(new Rect(tituloX - 6f,
+            janela.y + 12f, 36f, 36f), "Icone_Opcoes"))
+        {
+            tituloOpcoes = "⚙ " + tituloOpcoes;
+        }
+        DesenharLabelLobby(new Rect(tituloX + 34f, janela.y + 8f,
+            largTitulo - 34f, 40f), tituloOpcoes, stTitulo);
+
+        GUIStyle stGuiaTopo = CriarEstiloLobby(estiloHeaderTexto);
+        stGuiaTopo.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
+        stGuiaTopo.fontStyle = FontStyle.Normal;
+        stGuiaTopo.alignment = TextAnchor.MiddleCenter;
+        stGuiaTopo.normal.textColor = new Color(0.80f, 0.92f, 1f);
+        GUI.Label(new Rect(janela.x + 60f, janela.y + 44f,
+            janela.width - 120f, 24f),
+            Btn("[B] Voltar ao Início", "[ESC] Voltar ao Início"),
+            stGuiaTopo);
+
+        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
+        if (DesenharBotaoCustomizado(btnFecharX, null, "X",
+            btnFecharX.Contains(Event.current.mousePosition), -1))
+        {
+            OpcoesOrbit.Salvar();
+            telaAtual = TelaMenu.Lobby;
+            return;
+        }
+
+        // ---------- dados reais (as 7 opções de sempre) ----------
         string[] nomesQualidade = { "Baixa", "Média", "Alta" };
         string[] rotulos =
         {
@@ -6840,76 +6904,309 @@ public class HUDXbox : MonoBehaviour
             "Texto maior",
             "Alto contraste"
         };
-        string[] valores =
+        bool[] ligados =
         {
-            Mathf.RoundToInt(OpcoesOrbit.volumeMusica * 100f) + "%",
-            Mathf.RoundToInt(OpcoesOrbit.volumeEfeitos * 100f) + "%",
-            nomesQualidade[Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2)],
-            OpcoesOrbit.reduzirTremida ? "LIGADO" : "DESLIGADO",
-            OpcoesOrbit.reduzirClaroes ? "LIGADO" : "DESLIGADO",
-            OpcoesOrbit.textoMaior ? "LIGADO" : "DESLIGADO",
-            OpcoesOrbit.altoContraste ? "LIGADO" : "DESLIGADO"
+            false, false, false,
+            OpcoesOrbit.reduzirTremida,
+            OpcoesOrbit.reduzirClaroes,
+            OpcoesOrbit.textoMaior,
+            OpcoesOrbit.altoContraste
         };
-        float[] percentuais =
+        float[] volumes =
         {
             OpcoesOrbit.volumeMusica,
-            OpcoesOrbit.volumeEfeitos,
-            OpcoesOrbit.qualidadeGrafica / 2f,
-            OpcoesOrbit.reduzirTremida ? 1f : 0f,
-            OpcoesOrbit.reduzirClaroes ? 1f : 0f,
-            OpcoesOrbit.textoMaior ? 1f : 0f,
-            OpcoesOrbit.altoContraste ? 1f : 0f
+            OpcoesOrbit.volumeEfeitos
         };
 
-        GUIStyle estiloRotulo = new GUIStyle(estiloHeaderTexto);
-        estiloRotulo.fontSize = Mathf.RoundToInt(17f * OpcoesOrbit.FatorTexto);
-        estiloRotulo.alignment = TextAnchor.MiddleLeft;
+        float pad = 28f;
+        float conteudoX = janela.x + pad;
+        float conteudoW = janela.width - pad * 2f;
+        float topoConteudo = janela.y + 76f;
+        float rodapeH = 36f;
+        float alturaUtil = janela.yMax - rodapeH - topoConteudo;
+        // 3 cabeçalhos de seção + 7 linhas + respiros; a linha
+        // encolhe em tela baixa para caber inteira, sem cortar.
+        float altSecao = Mathf.Clamp(alturaUtil * 0.066f, 24f, 30f);
+        float espLinha = 8f;
+        float espSecao = 14f;
+        float altLinha = Mathf.Clamp(
+            (alturaUtil - altSecao * 3f - espLinha * 4f -
+                espSecao * 2f) / 7f, 28f, 60f);
+        float alturaTotal = altSecao * 3f + altLinha * 7f +
+            espLinha * 4f + espSecao * 2f;
+        float y = topoConteudo +
+            Mathf.Max(0f, (alturaUtil - alturaTotal) / 2f);
 
-        GUIStyle estiloValor = new GUIStyle(estiloHeaderTexto);
-        estiloValor.fontSize = Mathf.RoundToInt(17f * OpcoesOrbit.FatorTexto);
-        estiloValor.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        GUIStyle stSecao = CriarEstiloLobby(estiloHeaderTexto);
+        stSecao.fontSize = Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
+        stSecao.alignment = TextAnchor.MiddleCenter;
+        stSecao.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        GUIStyle stRotulo = CriarEstiloLobby(estiloHeaderTexto);
+        stRotulo.fontSize = Mathf.RoundToInt(18f * OpcoesOrbit.FatorTexto);
+        stRotulo.alignment = TextAnchor.MiddleLeft;
+        GUIStyle stValor = CriarEstiloLobby(estiloHeaderTexto);
+        stValor.fontSize = Mathf.RoundToInt(18f * OpcoesOrbit.FatorTexto);
+        stValor.alignment = TextAnchor.MiddleCenter;
+        stValor.normal.textColor = Color.white;
+        GUIStyle stSegmento = CriarEstiloLobby(estiloHeaderTexto);
+        stSegmento.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
+        stSegmento.alignment = TextAnchor.MiddleCenter;
 
-        float linhaY = painel.y + 30f;
-        for (int i = 0; i < rotulos.Length; i++)
+        string[] secoes = { "ÁUDIO", "VÍDEO & GRÁFICOS",
+            "ACESSIBILIDADE & CONFORTO" };
+        int[] linhasPorSecao = { 2, 1, 4 };
+        int indice = 0;
+        for (int s = 0; s < secoes.Length; s++)
         {
-            Rect linha = new Rect(painel.x + 50f, linhaY, painel.width - 100f, 52f);
-            bool hover = linha.Contains(Event.current.mousePosition);
-            if (hover && MouseMexeu()) focoOpcoes = i;
-            bool focado = (focoOpcoes == i);
-
-            if (BotaoComSom(linha, GUIContent.none, GUIStyle.none))
+            // Plaquinha da seção + linha até a direita (referência).
+            float largPlaquinha = s == 2 ? 300f : 210f;
+            Rect plaquinha = new Rect(conteudoX, y, largPlaquinha,
+                altSecao - 4f);
+            Texture2D texPlaquinha =
+                ObterBotaoDesenhado("PlacaSecaoOpcoes");
+            Color corAntP = GUI.color;
+            if (texPlaquinha != null)
             {
-                focoOpcoes = i;
-                AjustarOpcao(i, 1);
+                GUI.color = Color.white;
+                GUI.DrawTexture(plaquinha, texPlaquinha,
+                    ScaleMode.StretchToFill, true);
             }
+            else
+            {
+                GUI.color = new Color(0.05f, 0.15f, 0.25f, 0.92f);
+                GUI.DrawTexture(plaquinha, texBranca);
+                GUI.color = Color.white;
+                DesenharBordaRetangulo(plaquinha,
+                    new Color(0.30f, 0.85f, 1f, 0.45f), 1.2f);
+            }
+            GUI.color = new Color(0.30f, 0.85f, 1f, 0.35f);
+            GUI.DrawTexture(new Rect(plaquinha.xMax + 10f,
+                plaquinha.center.y - 1f,
+                conteudoX + conteudoW - plaquinha.xMax - 10f, 2f),
+                texBranca);
+            GUI.color = corAntP;
+            DesenharLabelLobby(plaquinha, secoes[s], stSecao);
+            y += altSecao;
 
-            Color corAnt = GUI.color;
-            GUI.color = focado ? new Color(0.16f, 0.34f, 0.50f, 0.95f) : new Color(0.10f, 0.20f, 0.32f, 0.90f);
-            GUI.DrawTexture(linha, texBranca);
-            GUI.color = Color.white;
-            DesenharBordaRetangulo(linha, new Color(0.20f, 0.85f, 1f, focado ? 0.90f : 0.35f), 1.5f);
-            GUI.color = corAnt;
+            for (int l = 0; l < linhasPorSecao[s]; l++, indice++)
+            {
+                Rect linha = new Rect(conteudoX, y, conteudoW, altLinha);
+                bool hover = linha.Contains(Event.current.mousePosition);
+                if (hover && MouseMexeu()) focoOpcoes = indice;
+                bool focado = focoOpcoes == indice;
 
-            estiloRotulo.normal.textColor = focado ? Color.white : new Color(0.88f, 0.93f, 0.98f);
-            GUI.Label(new Rect(linha.x + 22f, linha.y, 360f, linha.height),
-                (focado ? "► " : "") + rotulos[i], estiloRotulo);
-            DesenharBarraProgresso(new Rect(linha.x + 400f, linha.y + 19f, 200f, 14f),
-                percentuais[i], new Color(0.30f, 0.85f, 1f));
-            GUI.Label(new Rect(linha.x + 615f, linha.y, 140f, linha.height),
-                "◄ " + valores[i] + " ►", estiloValor);
-            DesenharBordaFoco(linha, focado);
+                float controleX = linha.x + linha.width * 0.46f;
+                float controleW = linha.xMax - 18f - controleX;
 
-            linhaY += 62f;
+                if (BotaoComSom(linha, GUIContent.none, GUIStyle.none))
+                {
+                    focoOpcoes = indice;
+                    Vector2 clique = Event.current.mousePosition;
+                    if (indice < 2)
+                    {
+                        // Clique na trilha posiciona o volume;
+                        // nas setas, passo de 10% (como hoje).
+                        float trilhaW = controleW - 118f;
+                        if (clique.x >= controleX &&
+                            clique.x <= controleX + trilhaW)
+                        {
+                            float novo = Mathf.Clamp01(
+                                (clique.x - controleX) / trilhaW);
+                            if (indice == 0)
+                                OpcoesOrbit.volumeMusica = novo;
+                            else
+                                OpcoesOrbit.volumeEfeitos = novo;
+                            OpcoesOrbit.Salvar();
+                            SonsOrbit.AtualizarVolumes();
+                        }
+                        else
+                        {
+                            AjustarOpcao(indice,
+                                clique.x < linha.center.x ? -1 : 1);
+                        }
+                    }
+                    else if (indice == 2)
+                    {
+                        int segmento = Mathf.Clamp(Mathf.FloorToInt(
+                            (clique.x - controleX) /
+                            (controleW / 3f)), 0, 2);
+                        if (clique.x >= controleX &&
+                            segmento != OpcoesOrbit.qualidadeGrafica)
+                        {
+                            OpcoesOrbit.qualidadeGrafica = segmento;
+                            OpcoesOrbit.Salvar();
+                            SonsOrbit.AtualizarVolumes();
+                        }
+                        else if (clique.x < controleX)
+                        {
+                            AjustarOpcao(indice, -1);
+                        }
+                    }
+                    else
+                    {
+                        AjustarOpcao(indice, 1);
+                    }
+                }
+
+                DesenharPlacaOpcao(linha, focado || hover);
+                if (focado) DesenharCantoneiras(linha,
+                    new Color(0.45f, 0.97f, 1f, 0.95f), 18f, 3f);
+
+                stRotulo.normal.textColor = focado
+                    ? Color.white
+                    : new Color(0.90f, 0.95f, 1f);
+                DesenharLabelLobby(new Rect(linha.x + 22f, linha.y,
+                    controleX - linha.x - 30f, linha.height),
+                    (focado ? "▶ " : "    ") + rotulos[indice],
+                    stRotulo);
+
+                if (indice < 2)
+                {
+                    // Slider: trilha + preenchimento + botão
+                    // hexagonal aproximado por losango, ◀ % ▶.
+                    float trilhaW = controleW - 118f;
+                    Rect trilha = new Rect(controleX,
+                        linha.center.y - 4f, trilhaW, 8f);
+                    Color corAntS = GUI.color;
+                    GUI.color = new Color(0.08f, 0.18f, 0.28f, 0.98f);
+                    GUI.DrawTexture(trilha, texBranca);
+                    GUI.color = new Color(0.30f, 0.88f, 1f);
+                    GUI.DrawTexture(new Rect(trilha.x, trilha.y,
+                        trilha.width * Mathf.Clamp01(volumes[indice]),
+                        trilha.height), texBranca);
+                    GUI.color = Color.white;
+                    DesenharBordaRetangulo(trilha,
+                        new Color(0.35f, 0.90f, 1f, 0.55f), 1f);
+                    float botaoCx = trilha.x +
+                        trilha.width * Mathf.Clamp01(volumes[indice]);
+                    float ladoBotao = 20f;
+                    GUI.color = new Color(0.10f, 0.35f, 0.50f, 1f);
+                    GUI.DrawTexture(new Rect(botaoCx - ladoBotao / 2f,
+                        linha.center.y - ladoBotao / 2f,
+                        ladoBotao, ladoBotao), texBranca);
+                    GUI.color = Color.white;
+                    DesenharBordaRetangulo(new Rect(
+                        botaoCx - ladoBotao / 2f,
+                        linha.center.y - ladoBotao / 2f,
+                        ladoBotao, ladoBotao),
+                        new Color(0.55f, 0.97f, 1f), 2f);
+                    GUI.color = corAntS;
+                    GUI.Label(new Rect(trilha.xMax + 8f, linha.y,
+                        110f, linha.height),
+                        "◀ " + Mathf.RoundToInt(
+                            volumes[indice] * 100f) + "% ▶", stValor);
+                }
+                else if (indice == 2)
+                {
+                    // Qualidade em 3 segmentos (Baixa/Média/Alta;
+                    // sem Ultra, que não existe no jogo).
+                    float segW = controleW / 3f;
+                    for (int q = 0; q < 3; q++)
+                    {
+                        Rect seg = new Rect(controleX + q * segW,
+                            linha.center.y - 17f, segW - 4f, 34f);
+                        bool escolhido =
+                            OpcoesOrbit.qualidadeGrafica == q;
+                        Color corAntQ = GUI.color;
+                        GUI.color = escolhido
+                            ? new Color(0.10f, 0.42f, 0.58f, 0.98f)
+                            : new Color(0.05f, 0.13f, 0.22f, 0.92f);
+                        GUI.DrawTexture(seg, texBranca);
+                        GUI.color = Color.white;
+                        DesenharBordaRetangulo(seg, escolhido
+                            ? new Color(0.45f, 0.97f, 1f, 0.98f)
+                            : new Color(0.30f, 0.70f, 0.90f, 0.40f),
+                            escolhido ? 2f : 1.2f);
+                        GUI.color = corAntQ;
+                        stSegmento.normal.textColor = escolhido
+                            ? Color.white
+                            : new Color(0.72f, 0.84f, 0.94f);
+                        GUI.Label(seg, escolhido
+                            ? "◀ " + nomesQualidade[q] + " ▶"
+                            : nomesQualidade[q], stSegmento);
+                    }
+                }
+                else
+                {
+                    // Toggle: pílula + botão, ◀ LIGADO/DESLIGADO ▶.
+                    bool ligado = ligados[indice];
+                    Rect pilula = new Rect(controleX,
+                        linha.center.y - 14f, 66f, 28f);
+                    Color corAntT = GUI.color;
+                    GUI.color = ligado
+                        ? new Color(0.10f, 0.55f, 0.35f, 0.98f)
+                        : new Color(0.35f, 0.14f, 0.16f, 0.95f);
+                    GUI.DrawTexture(pilula, texBranca);
+                    GUI.color = Color.white;
+                    DesenharBordaRetangulo(pilula, ligado
+                        ? new Color(0.45f, 1f, 0.65f, 0.90f)
+                        : new Color(0.90f, 0.55f, 0.55f, 0.55f), 1.5f);
+                    float ladoBotao = 22f;
+                    float botaoX = ligado
+                        ? pilula.xMax - ladoBotao - 3f
+                        : pilula.x + 3f;
+                    GUI.color = new Color(0.92f, 0.97f, 1f);
+                    GUI.DrawTexture(new Rect(botaoX,
+                        linha.center.y - ladoBotao / 2f,
+                        ladoBotao, ladoBotao), texBranca);
+                    GUI.color = corAntT;
+                    GUI.Label(new Rect(pilula.xMax + 18f, linha.y,
+                        controleW - 84f, linha.height),
+                        "◀ " + (ligado ? "LIGADO" : "DESLIGADO") +
+                        " ▶", stValor);
+                }
+
+                y += altLinha + (l < linhasPorSecao[s] - 1
+                    ? espLinha : espSecao);
+            }
         }
 
-        GUIStyle estiloDica = new GUIStyle(estiloHeaderTexto);
-        estiloDica.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
-        estiloDica.fontStyle = FontStyle.Normal;
-        estiloDica.normal.textColor = new Color(0.80f, 0.88f, 0.95f);
-        GUI.Label(new Rect(painel.x + 30f, linhaY + 8f, painel.width - 60f, 30f),
-            Btn("[D-Pad/Analógico] escolher   •   [◄ ►] ajustar   •   [A] alternar   •   [B] voltar (salva sozinho)",
-                "[W/S] escolher   •   [A/D] ajustar   •   [Enter] alternar   •   [ESC] voltar (salva sozinho)"),
-            estiloDica);
+        // ---------- guia do rodapé (PC/controle) ----------
+        GUIStyle stGuia = CriarEstiloLobby(estiloHeaderTexto);
+        stGuia.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
+        stGuia.fontStyle = FontStyle.Normal;
+        stGuia.alignment = TextAnchor.MiddleCenter;
+        stGuia.normal.textColor = new Color(0.82f, 0.92f, 1f);
+        GUI.Label(new Rect(janela.x + 24f, janela.yMax - rodapeH,
+            janela.width - 48f, 28f),
+            Btn("[D-Pad/Analógico] Escolher  •  [◀ ▶] Ajustar  •  [A] Alternar  •  [B] Voltar (salva sozinho)",
+                "[W/S] Escolher  •  [A/D] Ajustar  •  [Enter] Alternar  •  [ESC] Voltar (salva sozinho)"),
+            stGuia);
+
+        // ---------- VOLTAR pintado embaixo (Opções mantém) ----------
+        Rect btnVoltar = new Rect((w - 210f) / 2f, h - 76f, 210f, 66f);
+        if (DesenharBotaoVoltarDesenhado(btnVoltar, false, -1))
+        {
+            OpcoesOrbit.Salvar();
+            telaAtual = TelaMenu.Lobby;
+        }
+    }
+
+    // Placa do kit desenhado para as linhas das Opções; sem o
+    // PNG, vidro escuro por código (fallback), sem erro.
+    private void DesenharPlacaOpcao(Rect area, bool focada)
+    {
+        Texture2D placa = focada
+            ? (ObterBotaoDesenhado("CardOpcao_Focado") ??
+               ObterBotaoDesenhado("CardOpcao_Normal"))
+            : ObterBotaoDesenhado("CardOpcao_Normal");
+        Color corAnt = GUI.color;
+        if (placa != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(area, placa, ScaleMode.StretchToFill, true);
+        }
+        else
+        {
+            GUI.color = focada
+                ? new Color(0.08f, 0.28f, 0.40f, 0.96f)
+                : new Color(0.05f, 0.15f, 0.25f, 0.92f);
+            GUI.DrawTexture(area, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(area,
+                new Color(0.30f, 0.85f, 1f, focada ? 0.80f : 0.35f), 1.2f);
+        }
+        GUI.color = corAnt;
     }
 
     private void DesenharTelaComoJogar(float w, float h, PerfilManager perfil)

@@ -78,3 +78,9 @@ arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
   `Conquista_mestre_labirinto.png`, `Conquista_sobrevivente.png`,
   `Conquista_muralha_viva.png`, `Conquista_batalha_livre_5.png`,
   `Conquista_magnata.png` e `Conquista_colecionador.png`.
+
+- Peças das OPÇÕES (layout da referência): `CardOpcao_Normal.png` /
+  `CardOpcao_Focado.png` (linha de opção), `PlacaSecaoOpcoes.png`
+  (plaquinha ÁUDIO / VÍDEO & GRÁFICOS / ACESSIBILIDADE) e
+  `EngrenagemOpcoes.png` (emblema do título; o jogo tinge ciano).
+  Slider, toggle e segmentos de qualidade são desenho por código.
