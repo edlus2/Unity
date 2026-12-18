@@ -1779,7 +1779,7 @@ public class HUDXbox : MonoBehaviour
                 else if (dir.y > 0f && focoGradeIndex - 5 >= 0) focoGradeIndex -= 5;
 
                 int linhaFocada = focoGradeIndex / 5;
-                scrollPos.y = Mathf.Max(0f, (linhaFocada - 1) * 179f);
+                scrollPos.y = Mathf.Max(0f, (linhaFocada - 1) * 330f);
 
                 if (confirmar)
                 {
@@ -7421,213 +7421,96 @@ public class HUDXbox : MonoBehaviour
             area.width - lado - 8f, area.height), texto, stTexto);
     }
 
+    // Raridade da LOJA derivada do preço (selo no topo do card,
+    // igual à referência): até 250 COMUM, até 500 RARO, até 700
+    // ÉPICO, até 1300 LENDÁRIO, acima MÍTICO. (A Bolsa mantém a
+    // escala dela em RaridadePorPreco.)
+    private string RaridadeLojaPorPreco(int preco)
+    {
+        if (preco <= 250) return "COMUM";
+        if (preco <= 500) return "RARO";
+        if (preco <= 700) return "ÉPICO";
+        if (preco <= 1300) return "LENDÁRIO";
+        return "MÍTICO";
+    }
+
+    private Color CorRaridadeLoja(string raridade)
+    {
+        if (raridade == "MÍTICO") return new Color(1f, 0.35f, 0.30f);
+        if (raridade == "LENDÁRIO") return new Color(1f, 0.72f, 0.22f);
+        if (raridade == "ÉPICO") return new Color(0.78f, 0.45f, 1f);
+        if (raridade == "RARO") return new Color(0.30f, 0.80f, 1f);
+        return new Color(0.45f, 0.95f, 0.60f);
+    }
+
+    // LOJA no layout da referência do Edlu (foto de 17/12):
+    // esquerda = LOJA GALÁCTICA + categorias + VITRINE 3D girando
+    // do focado (nome/classe/COMPRADO ou preço) + SALDO
+    // DISPONÍVEL; direita = PRODUTOS DISPONÍVEIS em grade de
+    // 5 colunas, cards altos com selo de raridade no topo,
+    // retrato real, nome e preço/COMPRADO; focado com borda
+    // forte na cor da raridade + plaquinha COMPRAR. Padrão do
+    // kit desenhado (CardLoja/BotaoPadrao/BotaoEquipar em
+    // Modelos3D/Botoes/); sem os PNGs, desenho por código.
+    // Pintura que NÃO vem daqui: retratos pintados da referência
+    // (usamos os reais), plataforma holográfica (vitrine 3D +
+    // anéis por código) e a fonte (a do jogo).
     private void DesenharTelaLojaEstiloGrade(float w, float h, PerfilManager perfil)
     {
         Color corTemaLoja = new Color(0.18f, 0.85f, 1f);
-        Rect janela = new Rect((w - 1060f) / 2f, 66f, 1060f, h - 84f);
+        // Painel com margem nas laterais e embaixo, igual à Bolsa.
+        float margemJanela = Mathf.Clamp(w * 0.016f, 14f, 28f);
+        float largJanela = Mathf.Min(w - margemJanela * 2f, 1460f);
+        Rect janela = new Rect((w - largJanela) / 2f, 70f,
+            largJanela, h - 70f - 16f);
+        float largColEsq = Mathf.Clamp(janela.width * 0.235f, 238f, 300f);
         DesenharPainelVidroEscuro(janela, corTemaLoja);
+        DesenharCantoneiras(janela,
+            new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
-        GUIStyle stTopoGuia = new GUIStyle(estiloHeaderTexto);
+        GUIStyle stTopoGuia = CriarEstiloLobby(estiloHeaderTexto);
         stTopoGuia.fontSize = 13;
         stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
-        GUI.Label(new Rect(janela.x + 275f, janela.y + 10f, 710f, 28f),
-            Btn("[LB/RB] Abas  •  [Y] Categoria  •  [D-Pad] Navegar  •  [A] Comprar  •  [B] Início",
-                "[Q/E] Categoria  •  Clique/[Setas] Navegar  •  [Enter] Comprar  •  [ESC] Início"), stTopoGuia);
+        DesenharLabelLobby(new Rect(janela.x + largColEsq + 30f,
+            janela.y + 10f, janela.width - largColEsq - 90f, 28f),
+            Btn("[Y] Categoria  •  [D-Pad] Navegar  •  [A] Comprar  •  [B] Voltar",
+                "[Q/E] Categoria  •  [Setas] Navegar  •  [Enter] Comprar  •  [ESC] Voltar"),
+            stTopoGuia);
 
-        Rect btnFecharX = new Rect(janela.xMax - 44f, janela.y + 8f, 34f, 30f);
-        if (!confirmandoCompra && DesenharBotaoCustomizado(btnFecharX, null, "X", btnFecharX.Contains(Event.current.mousePosition), -1))
+        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
+        if (!confirmandoCompra && DesenharBotaoCustomizado(btnFecharX, null, "X",
+            btnFecharX.Contains(Event.current.mousePosition), -1))
         {
             TrocarAbaDeslizante(TelaMenu.Lobby);
             return;
         }
 
-        // Coluna Esquerda (Categorias + Saldo de Moedas)
-        Rect colEsq = new Rect(janela.x + 18f, janela.y + 18f, 246f, janela.height - 36f);
-        DesenharPainelVidroEscuro(colEsq, new Color(0.18f, 0.85f, 1f));
-
-        GUIStyle stTitCol = new GUIStyle(estiloHeaderTexto);
-        stTitCol.fontSize = 16;
-        stTitCol.normal.textColor = new Color(0.75f, 0.96f, 1f);
-        GUI.Label(new Rect(colEsq.x, colEsq.y + 12f, colEsq.width, 30f), "LOJA GALÁCTICA", stTitCol);
-
-        string[] categorias = { "1. PERSONAGEM", "2. SOLDADOS", "3. SKINS" };
-        for (int c = 0; c < 3; c++)
-        {
-            bool selecionada = (abaLoja == c);
-            Rect btnCat = new Rect(colEsq.x + 14f, colEsq.y + 56f + c * 64f, colEsq.width - 28f, 52f);
-            bool hoverCat = btnCat.Contains(Event.current.mousePosition);
-
-            GUI.enabled = !confirmandoCompra;
-            if (BotaoComSom(btnCat, GUIContent.none, GUIStyle.none) && !confirmandoCompra)
-            {
-                abaLoja = c;
-                focoGradeIndex = 0;
-                scrollPos = Vector2.zero;
-            }
-            GUI.enabled = true;
-
-            GUI.color = selecionada
-                ? new Color(0.32f, 0.24f, 0.06f, 0.96f)
-                : (hoverCat ? new Color(0.16f, 0.14f, 0.10f, 0.92f) : new Color(0.06f, 0.08f, 0.12f, 0.90f));
-            GUI.DrawTexture(btnCat, texBranca);
-            GUI.color = Color.white;
-
-            DesenharBordaRetangulo(btnCat, selecionada ? corTemaLoja : new Color(1f, 1f, 1f, 0.16f), selecionada ? 2f : 1f);
-            DesenharBordaFoco(btnCat, selecionada);
-
-            GUIStyle stCat = new GUIStyle(estiloHeaderTexto);
-            stCat.fontSize = 14;
-            stCat.normal.textColor = selecionada ? new Color(1f, 0.95f, 0.70f) : new Color(0.82f, 0.86f, 0.92f);
-            GUI.Label(btnCat, (selecionada ? "► " : "") + categorias[c], stCat);
-        }
-
-        // Vitrine 3D do item focado, no espaço vazio abaixo das
-        // abas: o modelo gira igual ao da bolsa, para ver antes de
-        // comprar. A caixa ocupa só o vão entre as abas e o saldo,
-        // em qualquer altura de janela; se o vão ficar pequeno
-        // demais, ela some em vez de cobrir o saldo.
-        Rect boxVitrineLoja = new Rect(colEsq.x + 14f, colEsq.y + 248f,
-            colEsq.width - 28f, (colEsq.yMax - 140f) - (colEsq.y + 248f));
-        if (boxVitrineLoja.height >= 110f)
-        {
-            GUI.color = new Color(0.09f, 0.18f, 0.29f, 0.95f);
-            GUI.DrawTexture(boxVitrineLoja, texBranca);
-            GUI.color = Color.white;
-            DesenharBordaRetangulo(boxVitrineLoja,
-                new Color(1f, 0.82f, 0.22f, 0.55f), 1.5f);
-
-            GUIStyle stTitVitrineLoja = new GUIStyle(estiloHeaderTexto);
-            stTitVitrineLoja.fontSize = 11;
-            stTitVitrineLoja.normal.textColor = new Color(0.75f, 0.96f, 1f);
-            GUI.Label(new Rect(boxVitrineLoja.x + 6f, boxVitrineLoja.y + 5f,
-                boxVitrineLoja.width - 12f, 18f), "VITRINE 3D",
-                stTitVitrineLoja);
-
-            ResolverItemFocadoLoja(perfil, out _, out _, out _, out _,
-                out _, out _, out string nomeItemVitrine);
-
-            Rect rectModeloLoja = new Rect(boxVitrineLoja.x + 8f,
-                boxVitrineLoja.y + 24f, boxVitrineLoja.width - 16f,
-                boxVitrineLoja.height - 52f);
-
-            if (texBrilhoCircular != null)
-            {
-                float pulsoLoja = 0.32f +
-                    0.10f * Mathf.Sin(Time.unscaledTime * 3f);
-                float tamBrilho = Mathf.Min(rectModeloLoja.width,
-                    rectModeloLoja.height) * 0.92f;
-                GUI.color = new Color(1f, 0.82f, 0.30f, pulsoLoja);
-                GUI.DrawTexture(new Rect(
-                    rectModeloLoja.center.x - tamBrilho * 0.5f,
-                    rectModeloLoja.center.y - tamBrilho * 0.5f,
-                    tamBrilho, tamBrilho), texBrilhoCircular);
-                GUI.color = Color.white;
-            }
-
-            Texture texVitrineLoja = ObterTexturaVitrineLoja(perfil);
-            if (texVitrineLoja != null)
-            {
-                GUI.color = Color.white;
-                GUI.DrawTexture(rectModeloLoja, texVitrineLoja,
-                    ScaleMode.ScaleToFit, true);
-            }
-            else
-            {
-                // Sem modelo 3D: retrato do item focado no lugar.
-                Texture2D retratoLoja = null;
-                if (abaLoja == 0 && perfil.catalogoLideres.Count > 0)
-                    retratoLoja = ObterRetratoLider(perfil.catalogoLideres[
-                        Mathf.Clamp(focoGradeIndex, 0,
-                            perfil.catalogoLideres.Count - 1)].id);
-                else if (abaLoja == 1)
-                {
-                    // tipoTropaPrimitivo carrega o id da tropa focada.
-                    ResolverItemFocadoLoja(perfil, out _, out _, out _,
-                        out int tropaFocadaId, out _, out _, out _);
-                    if (tropaFocadaId >= 0)
-                        retratoLoja = ObterRetratoTropa(tropaFocadaId);
-                }
-                else
-                    retratoLoja = ObterRetratoLider(
-                        perfil.ObterLiderEquipado().id);
-                if (retratoLoja != null)
-                {
-                    GUI.color = Color.white;
-                    GUI.DrawTexture(rectModeloLoja, retratoLoja,
-                        ScaleMode.ScaleToFit);
-                }
-            }
-
-            GUIStyle stNomeVitrineLoja = new GUIStyle(estiloHeaderTexto);
-            stNomeVitrineLoja.fontSize = 12;
-            stNomeVitrineLoja.normal.textColor = Color.white;
-            GUI.Label(new Rect(boxVitrineLoja.x + 6f,
-                boxVitrineLoja.yMax - 26f, boxVitrineLoja.width - 12f, 20f),
-                nomeItemVitrine, stNomeVitrineLoja);
-        }
-
-        // Caixa de Moedas em Destaque
-        Rect boxMoedas = new Rect(colEsq.x + 14f, colEsq.yMax - 68f, colEsq.width - 28f, 54f);
-        GUI.color = new Color(0.09f, 0.18f, 0.29f, 0.95f);
-        GUI.DrawTexture(boxMoedas, texBranca);
-        GUI.color = Color.white;
-        DesenharBordaRetangulo(boxMoedas, new Color(0.18f, 0.85f, 1f, 0.45f), 1.5f);
-
-        GUIStyle stMoedas = new GUIStyle(estiloHeaderTexto);
-        stMoedas.fontSize = 15;
-        stMoedas.normal.textColor = new Color(1f, 0.88f, 0.30f);
-        GUI.Label(boxMoedas, "SALDO DISPONÍVEL\n" + perfil.moedas + " MOEDAS", stMoedas);
-        // Ícone de moeda do kit à esquerda do saldo (se existir).
-        DesenharIconeKit(new Rect(boxMoedas.x + 10f,
-            boxMoedas.center.y - 15f, 30f, 30f), "Icone_Moeda");
-
-        // Sem botão Voltar na Loja: volta é LB/RB no controle
-        // ou mouse nas abas do topo (pedido do Edlu).
-
-        // Grade de Produtos
-        Rect areaGrade = new Rect(colEsq.xMax + 18f, janela.y + 46f, janela.width - colEsq.width - 54f, janela.height - 64f);
-        GUI.color = new Color(0.10f, 0.19f, 0.30f, 0.92f);
-        GUI.DrawTexture(areaGrade, texBranca);
-        GUI.color = Color.white;
-        DesenharBordaRetangulo(areaGrade, new Color(0.18f, 0.85f, 1f, 0.45f), 1.5f);
-
+        // ---------- dados da categoria atual ----------
         List<int> ids = new List<int>();
         List<string> nomes = new List<string>();
+        List<string> classes = new List<string>();
         List<int> precos = new List<int>();
         List<bool> comprados = new List<bool>();
         List<Color> coresEmblema = new List<Color>();
         List<Texture2D> icones = new List<Texture2D>();
         List<DadosTropaCatalogo> tropasRef = new List<DadosTropaCatalogo>();
 
-        // Mesma ordem do catálogo: Vanguarda, Batedora ET, Mutante Zumbi, Grey,
-        // Colosso, Ciborgue, Rainha Enxame, Arconte, Titã X-9, Imperador.
         Color[] paletaPersonagens =
         {
-            new Color(0.20f, 0.55f, 1.00f),
-            new Color(0.25f, 0.90f, 0.35f),
-            new Color(0.58f, 0.20f, 0.88f),
-            new Color(0.75f, 0.80f, 0.88f),
-            new Color(0.35f, 0.75f, 0.20f),
-            new Color(0.10f, 0.85f, 0.90f),
-            new Color(0.90f, 0.25f, 0.65f),
-            new Color(0.55f, 0.35f, 1.00f),
-            new Color(0.95f, 0.55f, 0.15f),
-            new Color(0.95f, 0.80f, 0.15f)
+            new Color(0.20f, 0.55f, 1.00f), new Color(0.25f, 0.90f, 0.35f),
+            new Color(0.58f, 0.20f, 0.88f), new Color(0.75f, 0.80f, 0.88f),
+            new Color(0.35f, 0.75f, 0.20f), new Color(0.10f, 0.85f, 0.90f),
+            new Color(0.90f, 0.25f, 0.65f), new Color(0.55f, 0.35f, 1.00f),
+            new Color(0.95f, 0.55f, 0.15f), new Color(0.95f, 0.80f, 0.15f)
         };
-
-        // Cor própria de cada soldado (emblema quando não há ícone PNG).
         Color[] paletaSoldados =
         {
-            new Color(0.30f, 0.65f, 0.95f), // Soldado
-            new Color(0.35f, 0.90f, 0.55f), // Atirador
-            new Color(0.55f, 0.60f, 0.70f), // Tanque
-            new Color(0.95f, 0.60f, 0.20f), // Artilharia
-            new Color(0.85f, 0.35f, 0.25f), // Colosso
-            new Color(0.45f, 0.95f, 0.30f), // Corredor Mutante
-            new Color(0.25f, 0.90f, 0.85f), // Sniper ET
-            new Color(0.65f, 0.40f, 0.95f), // Walker
-            new Color(0.95f, 0.85f, 0.30f), // Orbital
-            new Color(0.95f, 0.30f, 0.55f)  // Titã
+            new Color(0.30f, 0.65f, 0.95f), new Color(0.35f, 0.90f, 0.55f),
+            new Color(0.55f, 0.60f, 0.70f), new Color(0.95f, 0.60f, 0.20f),
+            new Color(0.85f, 0.35f, 0.25f), new Color(0.45f, 0.95f, 0.30f),
+            new Color(0.25f, 0.90f, 0.85f), new Color(0.65f, 0.40f, 0.95f),
+            new Color(0.95f, 0.85f, 0.30f), new Color(0.95f, 0.30f, 0.55f),
+            new Color(0.40f, 0.75f, 0.85f)
         };
 
         if (abaLoja == 0)
@@ -7636,9 +7519,12 @@ public class HUDXbox : MonoBehaviour
             {
                 ids.Add(l.id);
                 nomes.Add(l.nome);
+                classes.Add(l.faccaoTag == "Inicial"
+                    ? "NAVE DE ASSALTO" : l.faccaoTag.ToUpper());
                 precos.Add(l.preco);
                 comprados.Add(perfil.PossuiLider(l.id));
-                coresEmblema.Add(paletaPersonagens[Mathf.Clamp(l.id, 0, paletaPersonagens.Length - 1)]);
+                coresEmblema.Add(paletaPersonagens[
+                    Mathf.Clamp(l.id, 0, paletaPersonagens.Length - 1)]);
                 icones.Add(ObterRetratoLider(l.id));
                 tropasRef.Add(null);
             }
@@ -7650,9 +7536,11 @@ public class HUDXbox : MonoBehaviour
                 if (tr.precoLoja >= 9999) continue;
                 ids.Add(tr.id);
                 nomes.Add(tr.nomeCurto);
+                classes.Add("SOLDADO");
                 precos.Add(tr.precoLoja);
                 comprados.Add(perfil.PossuiTropa(tr.id));
-                coresEmblema.Add(paletaSoldados[Mathf.Clamp(tr.id, 0, paletaSoldados.Length - 1)]);
+                coresEmblema.Add(paletaSoldados[
+                    Mathf.Clamp(tr.id, 0, paletaSoldados.Length - 1)]);
                 icones.Add(ObterRetratoTropa(tr.id));
                 tropasRef.Add(tr);
             }
@@ -7663,128 +7551,441 @@ public class HUDXbox : MonoBehaviour
             {
                 ids.Add(sk.id);
                 nomes.Add(sk.nome);
+                classes.Add("SKIN / COSMÉTICO");
                 precos.Add(sk.preco);
                 comprados.Add(perfil.PossuiSkin(sk.id));
                 coresEmblema.Add(sk.corSkin);
-                icones.Add((iconesSkins != null && sk.id >= 0 && sk.id < iconesSkins.Length) ? iconesSkins[sk.id] : null);
+                icones.Add((iconesSkins != null && sk.id >= 0
+                    && sk.id < iconesSkins.Length) ? iconesSkins[sk.id] : null);
                 tropasRef.Add(null);
             }
         }
 
-        int colunas = 5;
-        float tamQuadrado = 128f;
-        float altPlaquinhaValor = 32f;
-        float espacoX = 16f;
-        float espacoY = 18f;
-        float alturaCelula = tamQuadrado + 5f + altPlaquinhaValor;
+        if (ids.Count > 0)
+            focoGradeIndex = Mathf.Clamp(focoGradeIndex, 0, ids.Count - 1);
+        else
+            focoGradeIndex = 0;
+        int focado = ids.Count > 0 ? focoGradeIndex : -1;
 
-        int totalLinhas = Mathf.Max(1, Mathf.CeilToInt(ids.Count / (float)colunas));
-        float alturaConteudo = 24f + totalLinhas * (alturaCelula + espacoY);
+        // ---------- coluna esquerda ----------
+        Rect colEsq = new Rect(janela.x + 14f, janela.y + 44f,
+            largColEsq, janela.height - 58f);
+        DesenharPainelVidroEscuro(colEsq, new Color(0.16f, 0.65f, 0.90f));
+        DesenharCantoneiras(colEsq,
+            new Color(0.35f, 0.92f, 1f, 0.70f), 20f, 2.5f);
+
+        GUIStyle stTitCol = CriarEstiloLobby(estiloHeaderTexto);
+        stTitCol.fontSize = 17;
+        stTitCol.normal.textColor = Color.white;
+        DesenharLabelLobby(new Rect(colEsq.x + 14f, colEsq.y + 8f,
+            colEsq.width - 28f, 28f), "LOJA GALÁCTICA", stTitCol);
+
+        string[] categorias =
+        {
+            "1. PERSONAGEM", "2. SOLDADOS", "3. SKINS / COSMÉTICOS"
+        };
+        for (int c = 0; c < 3; c++)
+        {
+            bool selecionada = (abaLoja == c);
+            Rect btnCat = new Rect(colEsq.x + 14f,
+                colEsq.y + 46f + c * 54f, colEsq.width - 28f, 46f);
+            bool hoverCat = btnCat.Contains(Event.current.mousePosition);
+
+            GUI.enabled = !confirmandoCompra;
+            if (BotaoComSom(btnCat, GUIContent.none, GUIStyle.none)
+                && !confirmandoCompra)
+            {
+                abaLoja = c;
+                focoGradeIndex = 0;
+                scrollPos = Vector2.zero;
+            }
+            GUI.enabled = true;
+
+            Texture2D placaCat = (selecionada || hoverCat)
+                ? (ObterBotaoDesenhado("BotaoPadrao_Focado")
+                    ?? ObterBotaoDesenhado("BotaoPadrao_Normal"))
+                : ObterBotaoDesenhado("BotaoPadrao_Normal");
+            if (placaCat != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(btnCat, placaCat,
+                    ScaleMode.StretchToFill, true);
+            }
+            else
+            {
+                GUI.color = selecionada
+                    ? new Color(0.12f, 0.42f, 0.58f, 0.96f)
+                    : (hoverCat ? new Color(0.10f, 0.22f, 0.34f, 0.92f)
+                        : new Color(0.05f, 0.09f, 0.15f, 0.90f));
+                GUI.DrawTexture(btnCat, texBranca);
+                GUI.color = Color.white;
+                DesenharBordaRetangulo(btnCat,
+                    selecionada ? corTemaLoja
+                        : new Color(1f, 1f, 1f, 0.16f),
+                    selecionada ? 2f : 1f);
+            }
+            DesenharBordaFoco(btnCat, selecionada || hoverCat);
+
+            GUIStyle stCat = CriarEstiloLobby(estiloHeaderTexto);
+            stCat.fontSize = 14;
+            stCat.normal.textColor = selecionada
+                ? Color.white : new Color(0.78f, 0.86f, 0.94f);
+            AjustarFonteParaCaber(stCat,
+                (selecionada ? "► " : "") + categorias[c],
+                btnCat.width - 24f, 10);
+            DesenharLabelLobby(btnCat,
+                (selecionada ? "► " : "") + categorias[c], stCat);
+        }
+
+        // VITRINE 3D do focado + nome/classe/COMPRADO ou preço
+        float yVit = colEsq.y + 46f + 3 * 54f + 8f;
+        float altSaldo = 64f;
+        Rect boxVitrine = new Rect(colEsq.x + 14f, yVit,
+            colEsq.width - 28f,
+            colEsq.yMax - altSaldo - 22f - yVit);
+        if (boxVitrine.height >= 120f)
+        {
+            DesenharPainelVidroEscuro(boxVitrine,
+                new Color(0.16f, 0.65f, 0.90f));
+            GUIStyle stTitVit = CriarEstiloLobby(estiloHeaderTexto);
+            stTitVit.fontSize = 12;
+            stTitVit.normal.textColor = new Color(0.55f, 0.92f, 1f);
+            DesenharLabelLobby(new Rect(boxVitrine.x + 10f,
+                boxVitrine.y + 6f, boxVitrine.width - 20f, 20f),
+                "VITRINE 3D", stTitVit);
+
+            float altInfoVit = 74f;
+            Rect areaModelo = new Rect(boxVitrine.x + 10f,
+                boxVitrine.y + 28f, boxVitrine.width - 20f,
+                boxVitrine.height - 28f - altInfoVit);
+            if (texBrilhoCircular != null && areaModelo.height > 40f)
+            {
+                float pulso = 0.35f + 0.12f
+                    * Mathf.Sin(Time.unscaledTime * 3f);
+                GUI.color = new Color(0.25f, 0.90f, 1f, pulso);
+                float halo = Mathf.Min(areaModelo.width,
+                    areaModelo.height) * 1.05f;
+                GUI.DrawTexture(new Rect(areaModelo.center.x - halo / 2f,
+                    areaModelo.center.y - halo / 2f, halo, halo),
+                    texBrilhoCircular);
+                float largPlat = areaModelo.width * 0.78f;
+                float basePlat = areaModelo.yMax
+                    - areaModelo.height * 0.08f;
+                for (int anel = 0; anel < 3; anel++)
+                {
+                    float f = 1f - anel * 0.22f;
+                    float altAnel = largPlat * f * 0.16f;
+                    GUI.color = new Color(0.25f, 0.90f, 1f,
+                        0.55f - anel * 0.13f);
+                    GUI.DrawTexture(new Rect(
+                        areaModelo.center.x - largPlat * f / 2f,
+                        basePlat - altAnel / 2f, largPlat * f, altAnel),
+                        texBrilhoCircular);
+                }
+                GUI.color = Color.white;
+            }
+
+            Texture texVitrine = ObterTexturaVitrineLoja(perfil);
+            if (texVitrine != null)
+            {
+                GUI.DrawTexture(areaModelo, texVitrine,
+                    ScaleMode.ScaleToFit, true);
+            }
+            else if (focado >= 0 && icones[focado] != null)
+            {
+                GUI.DrawTexture(areaModelo, icones[focado],
+                    ScaleMode.ScaleToFit);
+            }
+
+            if (focado >= 0)
+            {
+                float infoY = boxVitrine.yMax - altInfoVit + 2f;
+                GUIStyle stNomeVit = CriarEstiloLobby(estiloHeaderTexto);
+                stNomeVit.fontSize = 15;
+                stNomeVit.normal.textColor = Color.white;
+                AjustarFonteParaCaber(stNomeVit, nomes[focado],
+                    boxVitrine.width - 20f, 11);
+                DesenharLabelLobby(new Rect(boxVitrine.x + 10f, infoY,
+                    boxVitrine.width - 20f, 22f),
+                    nomes[focado], stNomeVit);
+
+                GUIStyle stClasseVit = CriarEstiloLobby(estiloHeaderTexto);
+                stClasseVit.fontSize = 11;
+                stClasseVit.normal.textColor = new Color(0.62f, 0.88f, 1f);
+                DesenharLabelLobby(new Rect(boxVitrine.x + 10f,
+                    infoY + 22f, boxVitrine.width - 20f, 18f),
+                    classes[focado], stClasseVit);
+
+                string textoVit = comprados[focado]
+                    ? "✓ COMPRADO" : (precos[focado] + " MOEDAS");
+                Color corVit = comprados[focado]
+                    ? new Color(0.35f, 1f, 0.55f)
+                    : (perfil.moedas >= precos[focado]
+                        ? new Color(1f, 0.90f, 0.35f)
+                        : new Color(1f, 0.45f, 0.40f));
+                GUIStyle stVit = CriarEstiloLobby(estiloHeaderTexto);
+                stVit.fontSize = 12;
+                stVit.normal.textColor = corVit;
+                float largVit = stVit.CalcSize(
+                    new GUIContent(textoVit)).x + 26f;
+                Rect rVit = new Rect(boxVitrine.center.x - largVit / 2f,
+                    infoY + 42f, largVit, 24f);
+                GUI.color = new Color(0.04f, 0.12f, 0.16f, 0.95f);
+                GUI.DrawTexture(rVit, texBranca);
+                GUI.color = Color.white;
+                DesenharBordaRetangulo(rVit, corVit, 1.5f);
+                DesenharLabelLobby(rVit, textoVit, stVit);
+            }
+        }
+
+        // SALDO DISPONÍVEL
+        Rect boxMoedas = new Rect(colEsq.x + 14f,
+            colEsq.yMax - altSaldo - 12f, colEsq.width - 28f, altSaldo);
+        DesenharPainelVidroEscuro(boxMoedas,
+            new Color(0.16f, 0.65f, 0.90f));
+        DesenharIconeKit(new Rect(boxMoedas.x + 12f,
+            boxMoedas.center.y - 17f, 34f, 34f), "Icone_Moeda");
+        GUIStyle stSaldoTit = CriarEstiloLobby(estiloHeaderTexto);
+        stSaldoTit.fontSize = 11;
+        stSaldoTit.alignment = TextAnchor.MiddleLeft;
+        stSaldoTit.normal.textColor = new Color(0.72f, 0.90f, 1f);
+        DesenharLabelLobby(new Rect(boxMoedas.x + 56f,
+            boxMoedas.y + 8f, boxMoedas.width - 66f, 18f),
+            "SALDO DISPONÍVEL", stSaldoTit);
+        GUIStyle stSaldo = CriarEstiloLobby(estiloHeaderTexto);
+        stSaldo.fontSize = 19;
+        stSaldo.alignment = TextAnchor.MiddleLeft;
+        stSaldo.normal.textColor = new Color(1f, 0.90f, 0.35f);
+        DesenharLabelLobby(new Rect(boxMoedas.x + 56f,
+            boxMoedas.y + 26f, boxMoedas.width - 66f, 30f),
+            perfil.moedas + " MOEDAS", stSaldo);
+
+        // ---------- direita: PRODUTOS DISPONÍVEIS ----------
+        Rect areaGrade = new Rect(colEsq.xMax + 12f, janela.y + 44f,
+            janela.xMax - 14f - (colEsq.xMax + 12f),
+            janela.height - 58f);
+        DesenharPainelVidroEscuro(areaGrade,
+            new Color(0.16f, 0.65f, 0.90f));
+        DesenharCantoneiras(areaGrade,
+            new Color(0.35f, 0.92f, 1f, 0.70f), 20f, 2.5f);
+
+        GUIStyle stTitGrade = CriarEstiloLobby(estiloHeaderTexto);
+        stTitGrade.fontSize = 15;
+        stTitGrade.alignment = TextAnchor.MiddleLeft;
+        stTitGrade.normal.textColor = Color.white;
+        DesenharLabelLobby(new Rect(areaGrade.x + 16f,
+            areaGrade.y + 8f, areaGrade.width - 32f, 26f),
+            "PRODUTOS DISPONÍVEIS", stTitGrade);
+        GUI.color = new Color(0.30f, 0.85f, 1f, 0.45f);
+        GUI.DrawTexture(new Rect(areaGrade.x + 16f, areaGrade.y + 38f,
+            areaGrade.width - 32f, 1.5f), texBranca);
+        GUI.color = Color.white;
+
+        // Grade 5 colunas, cards altos (proporção 1:1,5); as
+        // 2 fileiras cabem inteiras sem cortar (rolagem só se
+        // passar de 10 itens).
+        int colunas = 5;
+        float espaco = 12f;
+        Rect viewPortLoja = new Rect(areaGrade.x + 14f,
+            areaGrade.y + 48f, areaGrade.width - 28f,
+            areaGrade.height - 62f);
+        int totalLinhas = Mathf.Max(1,
+            Mathf.CeilToInt(ids.Count / (float)colunas));
+        float largCard = (viewPortLoja.width - 16f
+            - (colunas - 1) * espaco) / colunas;
+        float altMaxCard = (viewPortLoja.height - espaco - 30f) / 2f;
+        float altCard = Mathf.Min(largCard * 1.5f, altMaxCard);
+        largCard = Mathf.Min(largCard, altCard / 1.5f);
+        float alturaConteudo = totalLinhas * (altCard + espaco) + 12f;
+        float xGrade = Mathf.Max(0f, (viewPortLoja.width - 16f
+            - (colunas * largCard + (colunas - 1) * espaco)) / 2f);
 
         DadosTropaCatalogo tropaHoverLoja = null;
         Rect rectHoverLojaTela = Rect.zero;
 
-        Rect viewPortLoja = new Rect(areaGrade.x + 12f, areaGrade.y + 12f, areaGrade.width - 24f, areaGrade.height - 24f);
-        scrollPos = GUI.BeginScrollView(
-            viewPortLoja,
-            scrollPos,
-            new Rect(0f, 0f, areaGrade.width - 44f, alturaConteudo)
-        );
+        scrollPos = GUI.BeginScrollView(viewPortLoja, scrollPos,
+            new Rect(0f, 0f, viewPortLoja.width - 16f,
+                alturaConteudo));
+
+        Texture2D texCardNormal = ObterBotaoDesenhado("CardLoja_Normal")
+            ?? ObterBotaoDesenhado("CardBolsa_Normal");
+        Texture2D texCardFocado = ObterBotaoDesenhado("CardLoja_Focado")
+            ?? ObterBotaoDesenhado("CardBolsa_Focado")
+            ?? texCardNormal;
+        Texture2D texComprar = ObterBotaoDesenhado("BotaoEquipar_Focado")
+            ?? ObterBotaoDesenhado("BotaoEquipar_Normal");
 
         for (int i = 0; i < ids.Count; i++)
         {
             int col = i % colunas;
             int lin = i / colunas;
-
-            float x = 8f + col * (tamQuadrado + espacoX);
-            float y = 8f + lin * (alturaCelula + espacoY);
-
+            Rect rectCard = new Rect(xGrade + col * (largCard + espaco),
+                6f + lin * (altCard + espaco), largCard, altCard);
             bool jaComprado = comprados[i];
-            Rect rectImagem = new Rect(x, y, tamQuadrado, tamQuadrado);
-            Rect rectValor = new Rect(x + 4f, y + tamQuadrado + 5f, tamQuadrado - 8f, altPlaquinhaValor);
+            string raridade = RaridadeLojaPorPreco(precos[i]);
+            Color corRar = CorRaridadeLoja(raridade);
 
-            bool hoverCard = !confirmandoCompra && (rectImagem.Contains(Event.current.mousePosition) || rectValor.Contains(Event.current.mousePosition));
+            bool hoverCard = !confirmandoCompra
+                && rectCard.Contains(Event.current.mousePosition);
             if (hoverCard && MouseMexeu())
                 focoGradeIndex = i;
+            bool focadoCard = !confirmandoCompra
+                && (focoGradeIndex == i || hoverCard);
 
             if (hoverCard && abaLoja == 1 && tropasRef[i] != null)
             {
                 tropaHoverLoja = tropasRef[i];
                 rectHoverLojaTela = new Rect(
-                    viewPortLoja.x + rectImagem.x - scrollPos.x,
-                    viewPortLoja.y + rectImagem.y - scrollPos.y,
-                    rectImagem.width,
-                    rectImagem.height
-                );
+                    viewPortLoja.x + rectCard.x - scrollPos.x,
+                    viewPortLoja.y + rectCard.y - scrollPos.y,
+                    rectCard.width, rectCard.height);
             }
 
-            GUI.enabled = !jaComprado && !confirmandoCompra;
+            bool clicouCard = BotaoComSom(rectCard,
+                GUIContent.none, GUIStyle.none);
 
-            bool clicouItem = BotaoComSom(rectImagem, GUIContent.none, GUIStyle.none);
-
-            GUI.color = jaComprado
-                ? new Color(0.06f, 0.08f, 0.11f, 0.92f)
-                : (hoverCard ? new Color(0.22f, 0.18f, 0.08f, 0.96f) : new Color(0.08f, 0.10f, 0.15f, 0.94f));
-            GUI.DrawTexture(rectImagem, texBranca);
-            GUI.color = Color.white;
-
-            if (icones[i] != null)
+            Texture2D placaCard = focadoCard
+                ? texCardFocado : texCardNormal;
+            if (placaCard != null)
             {
-                GUI.color = jaComprado ? new Color(0.48f, 0.50f, 0.54f, 0.80f) : Color.white;
-                GUI.DrawTexture(new Rect(rectImagem.x + 10f, rectImagem.y + 8f, rectImagem.width - 20f, rectImagem.height - 36f), icones[i], ScaleMode.ScaleToFit);
+                GUI.color = jaComprado
+                    ? new Color(0.75f, 0.82f, 0.90f, 1f) : Color.white;
+                GUI.DrawTexture(rectCard, placaCard,
+                    ScaleMode.StretchToFill, true);
                 GUI.color = Color.white;
-
-                GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.82f);
-                GUI.DrawTexture(new Rect(rectImagem.x + 2f, rectImagem.yMax - 24f, rectImagem.width - 4f, 22f), texBranca);
-                GUI.color = Color.white;
-
-                GUIStyle stNomeIcon = new GUIStyle(estiloHeaderTexto);
-                stNomeIcon.fontSize = 11;
-                stNomeIcon.normal.textColor = jaComprado ? new Color(0.68f, 0.72f, 0.76f) : Color.white;
-                GUI.Label(new Rect(rectImagem.x + 4f, rectImagem.yMax - 24f, rectImagem.width - 8f, 22f), nomes[i], stNomeIcon);
             }
             else
             {
-                Color corCard = jaComprado ? new Color(0.32f, 0.34f, 0.38f, 0.85f) : coresEmblema[i];
-                GUI.color = new Color(corCard.r, corCard.g, corCard.b, 0.26f);
-                GUI.DrawTexture(new Rect(rectImagem.x + 10f, rectImagem.y + 10f, rectImagem.width - 20f, rectImagem.height - 46f), texBranca);
-
-                GUI.color = corCard;
-                GUI.DrawTexture(new Rect(rectImagem.x + 40f, rectImagem.y + 20f, 48f, 48f), texBranca);
+                GUI.color = focadoCard
+                    ? new Color(0.12f, 0.24f, 0.36f, 0.96f)
+                    : new Color(0.07f, 0.11f, 0.18f, 0.94f);
+                GUI.DrawTexture(rectCard, texBranca);
                 GUI.color = Color.white;
+            }
+            // Borda na cor da raridade (forte no focado)
+            DesenharBordaRetangulo(new Rect(rectCard.x + 3f,
+                rectCard.y + 3f, rectCard.width - 6f,
+                rectCard.height - 6f),
+                new Color(corRar.r, corRar.g, corRar.b,
+                    focadoCard ? 1f : 0.55f),
+                focadoCard ? 2.5f : 1.5f);
 
-                GUIStyle stCardTxt = new GUIStyle(estiloHeaderTexto);
-                stCardTxt.fontSize = 12;
-                stCardTxt.normal.textColor = jaComprado ? new Color(0.60f, 0.64f, 0.68f) : Color.white;
-                GUI.Label(new Rect(rectImagem.x + 4f, rectImagem.y + 72f, rectImagem.width - 8f, 48f), nomes[i], stCardTxt);
+            // Selo de raridade no topo
+            GUIStyle stSelo = CriarEstiloLobby(estiloHeaderTexto);
+            stSelo.fontSize = 11;
+            stSelo.normal.textColor = jaComprado
+                ? new Color(0.35f, 1f, 0.55f) : corRar;
+            string textoSelo = jaComprado ? "COMPRADO" : raridade;
+            float largSelo = Mathf.Min(rectCard.width - 24f,
+                stSelo.CalcSize(new GUIContent(textoSelo)).x + 28f);
+            Rect rSelo = new Rect(rectCard.center.x - largSelo / 2f,
+                rectCard.y + 10f, largSelo, 22f);
+            GUI.color = new Color(0.03f, 0.08f, 0.14f, 0.95f);
+            GUI.DrawTexture(rSelo, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(rSelo,
+                jaComprado ? new Color(0.25f, 1f, 0.48f) : corRar, 1.5f);
+            DesenharLabelLobby(rSelo, textoSelo, stSelo);
+
+            // Retrato real
+            float altNome = 24f;
+            float altPreco = 28f;
+            Rect areaRetrato = new Rect(rectCard.x + 10f,
+                rectCard.y + 40f, rectCard.width - 20f,
+                rectCard.height - 40f - altNome - altPreco - 16f);
+            if (icones[i] != null)
+            {
+                GUI.color = jaComprado
+                    ? new Color(0.62f, 0.66f, 0.72f, 0.90f)
+                    : Color.white;
+                GUI.DrawTexture(areaRetrato, icones[i],
+                    ScaleMode.ScaleToFit);
+                GUI.color = Color.white;
+            }
+            else
+            {
+                Color corEmb = coresEmblema[i];
+                GUI.color = new Color(corEmb.r, corEmb.g, corEmb.b, 0.26f);
+                GUI.DrawTexture(areaRetrato, texBranca);
+                GUI.color = corEmb;
+                float ladoEmb = Mathf.Min(areaRetrato.width,
+                    areaRetrato.height) * 0.52f;
+                GUI.DrawTexture(new Rect(
+                    areaRetrato.center.x - ladoEmb / 2f,
+                    areaRetrato.center.y - ladoEmb / 2f,
+                    ladoEmb, ladoEmb), texBranca);
+                GUI.color = Color.white;
             }
 
-            Color corBordaCard = jaComprado ? new Color(0.42f, 0.45f, 0.50f, 0.75f) : new Color(0.25f, 0.80f, 1f, 0.55f);
-            DesenharBordaRetangulo(rectImagem, corBordaCard, 2f);
+            // Nome
+            Rect faixaNome = new Rect(rectCard.x + 6f,
+                rectCard.yMax - altPreco - altNome - 10f,
+                rectCard.width - 12f, altNome);
+            GUIStyle stNomeCard = CriarEstiloLobby(estiloHeaderTexto);
+            stNomeCard.fontSize = 12;
+            stNomeCard.normal.textColor = jaComprado
+                ? new Color(0.72f, 0.78f, 0.84f) : Color.white;
+            AjustarFonteParaCaber(stNomeCard, nomes[i],
+                faixaNome.width - 8f, 9);
+            DesenharLabelLobby(faixaNome, nomes[i], stNomeCard);
 
-            // Plaquinha de Preço / Comprado
-            bool clicouValor = BotaoComSom(rectValor, GUIContent.none, GUIStyle.none);
+            // Preço / COMPRADO
             bool podePagar = perfil.moedas >= precos[i];
-
+            Rect rPreco = new Rect(rectCard.x + 12f,
+                rectCard.yMax - altPreco - 8f,
+                rectCard.width - 24f, altPreco);
             GUI.color = jaComprado
-                ? new Color(0.12f, 0.14f, 0.18f, 0.92f)
-                : (podePagar ? new Color(0.12f, 0.26f, 0.40f, 0.96f) : new Color(0.24f, 0.10f, 0.10f, 0.94f));
-            GUI.DrawTexture(rectValor, texBranca);
+                ? new Color(0.05f, 0.22f, 0.13f, 0.95f)
+                : new Color(0.04f, 0.10f, 0.16f, 0.95f);
+            GUI.DrawTexture(rPreco, texBranca);
             GUI.color = Color.white;
-            DesenharBordaRetangulo(rectValor, corBordaCard, 1.5f);
-
-            GUIStyle stPreco = new GUIStyle(estiloHeaderTexto);
+            DesenharBordaRetangulo(rPreco, jaComprado
+                ? new Color(0.25f, 1f, 0.48f, 0.90f)
+                : new Color(corRar.r, corRar.g, corRar.b, 0.80f), 1.5f);
+            GUIStyle stPreco = CriarEstiloLobby(estiloHeaderTexto);
             stPreco.fontSize = 12;
             stPreco.normal.textColor = jaComprado
-                ? new Color(0.62f, 0.66f, 0.70f)
-                : (podePagar ? new Color(1f, 0.90f, 0.35f) : new Color(1f, 0.45f, 0.40f));
-            GUI.Label(rectValor, jaComprado ? "COMPRADO" : (precos[i] + " MOEDAS"), stPreco);
+                ? new Color(0.35f, 1f, 0.55f)
+                : (podePagar ? new Color(1f, 0.90f, 0.35f)
+                    : new Color(1f, 0.45f, 0.40f));
+            string textoPreco = jaComprado
+                ? "✓ COMPRADO" : (precos[i] + " MOEDAS");
+            AjustarFonteParaCaber(stPreco, textoPreco,
+                rPreco.width - 30f, 9);
+            DesenharLabelLobby(rPreco, textoPreco, stPreco);
+            if (!jaComprado)
+                DesenharIconeKit(new Rect(rPreco.x + 7f,
+                    rPreco.center.y - 9f, 18f, 18f), "Icone_Moeda");
 
-            GUI.enabled = true;
+            DesenharBordaFoco(rectCard, focadoCard);
 
-            DesenharBordaFoco(rectImagem, !confirmandoCompra && (focoGradeIndex == i || hoverCard));
+            // Plaquinha COMPRAR sobre a borda de baixo do focado
+            if (focadoCard && !jaComprado)
+            {
+                Rect rComprar = new Rect(rectCard.center.x - 58f,
+                    rectCard.yMax - 13f, 116f, 26f);
+                if (texComprar != null)
+                {
+                    GUI.color = Color.white;
+                    GUI.DrawTexture(rComprar, texComprar,
+                        ScaleMode.StretchToFill, true);
+                }
+                else
+                {
+                    GUI.color = new Color(0.08f, 0.55f, 0.28f, 0.97f);
+                    GUI.DrawTexture(rComprar, texBranca);
+                    GUI.color = Color.white;
+                    DesenharBordaRetangulo(rComprar,
+                        new Color(0.35f, 1f, 0.55f), 1.5f);
+                }
+                GUIStyle stComprar = CriarEstiloLobby(estiloHeaderTexto);
+                stComprar.fontSize = 12;
+                stComprar.normal.textColor = Color.white;
+                DesenharLabelLobby(rComprar,
+                    Btn("A  COMPRAR", "Enter  COMPRAR"), stComprar);
+            }
 
-            if (!jaComprado && !confirmandoCompra && (clicouItem || clicouValor))
+            if (clicouCard && !jaComprado && !confirmandoCompra)
             {
                 confirmandoCompra = true;
                 focoPopupCompra = 0;
@@ -7798,7 +7999,8 @@ public class HUDXbox : MonoBehaviour
         GUI.EndScrollView();
 
         if (tropaHoverLoja != null && !confirmandoCompra)
-            DesenharTooltipAtributosTropa(rectHoverLojaTela, tropaHoverLoja, w);
+            DesenharTooltipAtributosTropa(rectHoverLojaTela,
+                tropaHoverLoja, w);
 
         // Popup de Confirmação de Compra
         if (confirmandoCompra)
