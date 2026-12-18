@@ -19,3 +19,6 @@ Sem esses arquivos o jogo usa a imagem de mapa da cena, se houver,
 e senão o desenho por código (fallback), sem erro. Para trocar por
 arte melhor depois, é só substituir o arquivo mantendo o nome
 (sem acento e sem espaço).
+
+Atualização 18/12/2026: as 5 artes são pintadas (1024x640, só
+paisagem, sem texto/UI/nave).
