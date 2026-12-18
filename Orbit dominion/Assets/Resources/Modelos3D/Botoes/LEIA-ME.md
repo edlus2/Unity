@@ -113,3 +113,6 @@ arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
   `PilulaRecompensa.png` (faixa dourada da recompensa) e
   `FaixaCenarioModo.png` (trapézio embaixo do cenário com
   dificuldade/recompensa). Sem os PNGs cai no desenho por código.
+- `BotaoFechar_Normal.png` / `BotaoFechar_Focado.png` — botão X de
+  fechar desenhado (hexágono vidro escuro, moldura vermelha/ciano,
+  X pintado; focado com brilho). Sem os PNGs cai no X por código.

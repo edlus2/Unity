@@ -3719,6 +3719,22 @@ public class HUDXbox : MonoBehaviour
         return true;
     }
 
+
+    // Botao X de fechar desenhado (peca do kit); fallback antigo.
+    private bool DesenharBotaoFecharX(Rect area)
+    {
+        bool hover = area.Contains(Event.current.mousePosition);
+        Texture2D peca = ObterBotaoDesenhado(hover ? "BotaoFechar_Focado" : "BotaoFechar_Normal");
+        if (peca == null)
+            return DesenharBotaoCustomizado(area, null, "X", hover, -1);
+        bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
+        Color corAnt = GUI.color;
+        GUI.color = Color.white;
+        GUI.DrawTexture(area, peca, ScaleMode.ScaleToFit, true);
+        GUI.color = corAnt;
+        return clicou;
+    }
+
     // Barra de titulo das telas de modo (layout das referencias):
     // titulo a esquerda, guia de controles a direita, X pra voltar.
     // Devolve true se clicou no X.
@@ -3744,9 +3760,8 @@ public class HUDXbox : MonoBehaviour
         stTit.normal.textColor = new Color(0.70f, 0.97f, 1f);
         AjustarFonteParaCaber(stTit, titulo, barra.width - 150f, 13);
         GUI.Label(barra, titulo, stTit);
-        Rect btnX = new Rect(w - margem - 36f, 16f, 36f, 34f);
-        return DesenharBotaoCustomizado(btnX, null, "X",
-            btnX.Contains(Event.current.mousePosition), -1);
+        Rect btnX = new Rect(w - margem - 46f, 12f, 46f, 42f);
+        return DesenharBotaoFecharX(btnX);
     }
 
     private void DesenharPreviewCentralBatalhaLivre(Rect area, PerfilManager perfil, string nomeMapa, string nomeDif, Color corDif)
@@ -4299,6 +4314,8 @@ public class HUDXbox : MonoBehaviour
         stBtn.fontStyle = FontStyle.Bold;
         stBtn.alignment = TextAnchor.MiddleCenter;
         string txtBtnIniciar = Btn("[A]  ", "[Enter]  ") + texto;
+        stBtn.wordWrap = false;
+        AjustarFonteParaCaber(stBtn, txtBtnIniciar, area.width - 56f, 12);
         stBtn.normal.textColor = new Color(0.02f, 0.16f, 0.12f, 0.9f);
         GUI.Label(new Rect(area.x + 1f, area.y + 2f,
             area.width, area.height), txtBtnIniciar, stBtn);
@@ -6555,9 +6572,8 @@ public class HUDXbox : MonoBehaviour
         DesenharLabelLobby(new Rect(janela.x + 60f, janela.y + 8f,
             janela.width - 120f, 34f), "PROGRESSO E RECORDES", stTitulo);
 
-        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
-        if (DesenharBotaoCustomizado(btnFecharX, null, "X",
-            btnFecharX.Contains(Event.current.mousePosition), -1))
+        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        if (DesenharBotaoFecharX(btnFecharX))
         {
             TrocarAbaDeslizante(TelaMenu.Lobby);
             return;
@@ -6998,9 +7014,8 @@ public class HUDXbox : MonoBehaviour
         DesenharBarraProgresso(new Rect(completasX, janela.y + 36f,
             largCompletas, 10f), fracao, new Color(0.30f, 0.90f, 1f));
 
-        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
-        if (DesenharBotaoCustomizado(btnFecharX, null, "X",
-            btnFecharX.Contains(Event.current.mousePosition), -1))
+        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        if (DesenharBotaoFecharX(btnFecharX))
         {
             TrocarAbaDeslizante(TelaMenu.Lobby);
             return;
@@ -7282,9 +7297,8 @@ public class HUDXbox : MonoBehaviour
             largTitulo - 34f, 40f), tituloOpcoes, stTitulo);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
-        if (DesenharBotaoCustomizado(btnFecharX, null, "X",
-            btnFecharX.Contains(Event.current.mousePosition), -1))
+        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        if (DesenharBotaoFecharX(btnFecharX))
         {
             OpcoesOrbit.Salvar();
             telaAtual = TelaMenu.Lobby;
@@ -7635,9 +7649,8 @@ public class HUDXbox : MonoBehaviour
             largTitulo - 34f, 40f), tituloGuia, stTitulo);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
-        if (DesenharBotaoCustomizado(btnFecharX, null, "X",
-            btnFecharX.Contains(Event.current.mousePosition), -1))
+        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        if (DesenharBotaoFecharX(btnFecharX))
         {
             telaAtual = TelaMenu.Lobby;
             return;
@@ -8022,9 +8035,8 @@ public class HUDXbox : MonoBehaviour
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
-        if (DesenharBotaoCustomizado(btnFecharX, null, "X",
-            btnFecharX.Contains(Event.current.mousePosition), -1))
+        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        if (DesenharBotaoFecharX(btnFecharX))
         {
             TrocarAbaDeslizante(TelaMenu.Lobby);
             return;
@@ -8926,9 +8938,8 @@ public class HUDXbox : MonoBehaviour
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
-        if (!confirmandoCompra && DesenharBotaoCustomizado(btnFecharX, null, "X",
-            btnFecharX.Contains(Event.current.mousePosition), -1))
+        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        if (!confirmandoCompra && DesenharBotaoFecharX(btnFecharX))
         {
             TrocarAbaDeslizante(TelaMenu.Lobby);
             return;
@@ -9458,7 +9469,7 @@ public class HUDXbox : MonoBehaviour
             GUI.DrawTexture(new Rect(0f, 0f, w, h), texBranca);
             GUI.color = Color.white;
 
-            Rect popup = new Rect((w - 540f) / 2f, (h - 265f) / 2f, 540f, 265f);
+            Rect popup = new Rect((w - 640f) / 2f, (h - 285f) / 2f, 640f, 285f);
             DesenharPainelVidroEscuro(popup, corTemaLoja);
             DesenharCantoneiras(popup,
                 new Color(0.35f, 0.92f, 1f, 0.85f), 20f, 2.5f);
@@ -9479,7 +9490,7 @@ public class HUDXbox : MonoBehaviour
                 : ("Este item custa " + compraItemPreco + " moedas,\nmas você possui apenas " + perfil.moedas + " moedas.");
             GUI.Label(new Rect(popup.x + 24f, popup.y + 62f, popup.width - 48f, 84f), pergunta, stDescPop);
 
-            Rect btnSim = new Rect(popup.x + 50f, popup.y + 174f, 200f, 52f);
+            Rect btnSim = new Rect(popup.x + 45f, popup.y + 190f, 262f, 56f);
             if (btnSim.Contains(Event.current.mousePosition) && MouseMexeu()) focoPopupCompra = 0;
 
             GUI.enabled = temSaldo;
@@ -9503,7 +9514,7 @@ public class HUDXbox : MonoBehaviour
             }
             GUI.enabled = true;
 
-            Rect btnNao = new Rect(popup.x + 290f, popup.y + 174f, 200f, 52f);
+            Rect btnNao = new Rect(popup.x + 333f, popup.y + 190f, 262f, 56f);
             if (btnNao.Contains(Event.current.mousePosition) && MouseMexeu()) focoPopupCompra = 1;
 
             if (DesenharBotaoCustomizado(btnNao, TexturaBotaoVoltar(), "NÃO [B]", focoPopupCompra == 1, -1))
