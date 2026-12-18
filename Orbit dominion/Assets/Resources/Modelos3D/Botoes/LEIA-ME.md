@@ -62,3 +62,5 @@ Esses nomes já estão certos e não mudam.
 
 **Renomear:** sempre dentro do Unity, na janela Project, para o
 arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
+
+- `CardLoja_Normal.png` / `CardLoja_Focado.png` — card alto da Loja (selo de raridade, retrato, nome e preço por código).
