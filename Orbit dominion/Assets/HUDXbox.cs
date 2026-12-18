@@ -5382,6 +5382,9 @@ public class HUDXbox : MonoBehaviour
             if (DesenharTituloModo(w, "MODO LIVRE — CONFIGURAR PARTIDA"))
                 telaAtual = TelaMenu.EscolherModo;
 
+            DadosLider liderEq = perfil.ObterLiderEquipado();
+            DadosSkin skinEq = perfil.ObterSkinEquipada();
+
             float margemX = Mathf.Clamp(w * 0.016f, 14f, 28f);
             float painelY = 68f;
             float rodapeH = 54f;
@@ -5959,6 +5962,9 @@ public class HUDXbox : MonoBehaviour
             // Proporcional, sem cortar, sem dourado permanente.
             if (DesenharTituloModo(w, "SOBREVIVÊNCIA — ARENA DE CERCO"))
                 telaAtual = TelaMenu.EscolherModo;
+
+            DadosLider liderEq = perfil.ObterLiderEquipado();
+            DadosSkin skinEq = perfil.ObterSkinEquipada();
 
             float margemX = Mathf.Clamp(w * 0.016f, 14f, 28f);
             float painelY = 68f;
