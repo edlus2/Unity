@@ -3713,15 +3713,26 @@ public class HUDXbox : MonoBehaviour
     private bool DesenharTituloModo(float w, string titulo)
     {
         float margem = Mathf.Clamp(w * 0.016f, 14f, 28f);
-        Rect barra = new Rect(margem, 14f, w - margem * 2f, 46f);
-        DesenharPlacaModo(barra, false);
+        // Placa desenhada centrada no topo (referencia): titulo no
+        // meio, X separado a direita, sem barra de informacao.
+        float largPlaca = Mathf.Clamp(w * 0.58f, 460f, 860f);
+        Rect barra = new Rect((w - largPlaca) / 2f, 10f, largPlaca, 50f);
+        Texture2D placaTit = ObterBotaoDesenhado("PlacaTituloModo");
+        if (placaTit != null)
+        {
+            Color corAntTit = GUI.color;
+            GUI.color = Color.white;
+            GUI.DrawTexture(barra, placaTit, ScaleMode.StretchToFill, true);
+            GUI.color = corAntTit;
+        }
+        else DesenharPlacaModo(barra, false);
         GUIStyle stTit = new GUIStyle(estiloHeaderTexto);
-        stTit.fontSize = 20;
-        stTit.alignment = TextAnchor.MiddleLeft;
-        stTit.normal.textColor = new Color(0.55f, 0.95f, 1f);
-        GUI.Label(new Rect(barra.x + 18f, barra.y, barra.width - 80f,
-            barra.height), titulo, stTit);
-        Rect btnX = new Rect(barra.xMax - 44f, barra.y + 8f, 32f, 30f);
+        stTit.fontSize = 21;
+        stTit.alignment = TextAnchor.MiddleCenter;
+        stTit.normal.textColor = new Color(0.70f, 0.97f, 1f);
+        AjustarFonteParaCaber(stTit, titulo, barra.width - 150f, 13);
+        GUI.Label(barra, titulo, stTit);
+        Rect btnX = new Rect(w - margem - 36f, 16f, 36f, 34f);
         return DesenharBotaoCustomizado(btnX, null, "X",
             btnX.Contains(Event.current.mousePosition), -1);
     }
@@ -3739,7 +3750,7 @@ public class HUDXbox : MonoBehaviour
 
         if (texMapa != null)
         {
-            GUI.color = new Color(0.95f, 0.98f, 1f, 0.78f);
+            GUI.color = new Color(1.12f, 1.12f, 1.12f, 1f);
             GUI.DrawTexture(new Rect(area.x + 3f, area.y + 3f, area.width - 6f, area.height - 6f), texMapa, ScaleMode.ScaleAndCrop);
         }
         else
@@ -3757,13 +3768,14 @@ public class HUDXbox : MonoBehaviour
             GUI.DrawTexture(new Rect(area.x + 4f, area.y + 4f, area.width - 8f, area.height - 8f), texBranca);
         }
 
-        // Vinheta suave para destacar o personagem no meio
-        GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.38f);
+        // Veu claro leve (fundo mais claro, pedido do Edlu): so
+        // clareia a arte, sem escurecer o cenario.
+        GUI.color = new Color(0.85f, 0.95f, 1f, 0.10f);
         GUI.DrawTexture(area, texBranca);
 
         // 3. Aura holográfica e Modelo 3D / Sprite do Personagem + Skin no centro
-        float cx = area.x + area.width * 0.62f;
-        float cy = area.y + area.height * 0.55f;
+        float cx = area.x + area.width * 0.50f;
+        float cy = area.y + area.height * 0.52f;
 
         DadosLider liderEq = perfil.ObterLiderEquipado();
         DadosSkin skinEq = perfil.ObterSkinEquipada();
@@ -3820,12 +3832,31 @@ public class HUDXbox : MonoBehaviour
         GUI.color = Color.white;
 
         GUIStyle stRodapeMapa = new GUIStyle(estiloHeaderTexto);
-        stRodapeMapa.fontSize = 13;
-        stRodapeMapa.normal.textColor = corDif;
-        GUI.Label(new Rect(area.x, area.yMax - 38f, area.width, 34f),
-            "DIFICULDADE: " + nomeDif.ToUpper() + "   •   RECOMPENSA: " + bonusMoedas[Mathf.Clamp(difSelecionada, 0, 2)].ToUpper(), stRodapeMapa);
+        stRodapeMapa.fontSize = 14;
+        stRodapeMapa.alignment = TextAnchor.MiddleRight;
+        stRodapeMapa.normal.textColor = new Color(0.85f, 0.93f, 1f);
+        GUI.Label(new Rect(area.x, area.yMax - 38f,
+            area.width / 2f - 14f, 34f), "DIFICULDADE:", stRodapeMapa);
+        GUIStyle stDifFaixa = new GUIStyle(stRodapeMapa);
+        stDifFaixa.alignment = TextAnchor.MiddleLeft;
+        stDifFaixa.normal.textColor = corDif;
+        GUI.Label(new Rect(area.x + area.width / 2f - 8f,
+            area.yMax - 38f, 130f, 34f), nomeDif.ToUpper(), stDifFaixa);
+        GUIStyle stRecFaixa = new GUIStyle(stRodapeMapa);
+        stRecFaixa.alignment = TextAnchor.MiddleLeft;
+        stRecFaixa.normal.textColor = new Color(1f, 0.82f, 0.30f);
+        string txtRecFaixa = "•  RECOMPENSA: "
+            + bonusMoedas[Mathf.Clamp(difSelecionada, 0, 2)].ToUpper();
+        DesenharTextoComIconeKit(new Rect(area.x + area.width / 2f + 104f,
+            area.yMax - 38f, area.width / 2f - 110f, 34f),
+            "Icone_Moeda", txtRecFaixa, txtRecFaixa, stRecFaixa);
 
-        DesenharBordaRetangulo(area, new Color(0.30f, 0.85f, 1f, 0.55f), 2f);
+        // Moldura trabalhada: borda dupla + cantoneiras.
+        DesenharBordaRetangulo(area, new Color(0.35f, 0.90f, 1f, 0.90f), 2.5f);
+        DesenharBordaRetangulo(new Rect(area.x + 5f, area.y + 5f,
+            area.width - 10f, area.height - 10f),
+            new Color(0.35f, 0.90f, 1f, 0.35f), 1f);
+        DesenharCantoneiras(area, new Color(0.55f, 0.96f, 1f, 0.95f), 26f, 3f);
         GUI.color = corAnt;
     }
 
@@ -5632,21 +5663,37 @@ public class HUDXbox : MonoBehaviour
                 }
                 DesenharPlacaModo(rDif, focoBatalhaLivre == 5 + d || hoverD);
                 if (selD)
-                    DesenharBordaRetangulo(rDif, coresDif[d], 2f);
+                {
+                    Color corAntDif = GUI.color;
+                    GUI.color = new Color(coresDif[d].r, coresDif[d].g,
+                        coresDif[d].b, 0.30f);
+                    GUI.DrawTexture(new Rect(rDif.x + 3f, rDif.y + 3f,
+                        rDif.width - 6f, rDif.height - 6f), texBranca);
+                    GUI.color = corAntDif;
+                    DesenharBordaRetangulo(rDif, coresDif[d], 2.5f);
+                }
                 GUIStyle stDif = new GUIStyle(estiloHeaderTexto);
                 stDif.fontSize = 12;
-                stDif.normal.textColor = selD ? coresDif[d]
-                    : new Color(0.80f, 0.86f, 0.92f);
+                stDif.fontSize = 13;
+                stDif.normal.textColor = selD ? Color.white
+                    : coresDif[d];
                 GUI.Label(rDif, (selD ? "✓ " : "") + nomesDif[d], stDif);
             }
+            Rect rPilRec = new Rect(painelDif.x + 14f,
+                difY + 32f + altDif, painelDif.width - 28f, 26f);
+            Color corAntRec = GUI.color;
+            GUI.color = new Color(0.16f, 0.11f, 0.02f, 0.92f);
+            GUI.DrawTexture(rPilRec, texBranca);
+            GUI.color = corAntRec;
+            DesenharBordaRetangulo(rPilRec,
+                new Color(1f, 0.80f, 0.30f, 0.75f), 1.5f);
             GUIStyle stRecomp = new GUIStyle(estiloHeaderTexto);
-            stRecomp.fontSize = 12;
+            stRecomp.fontSize = 13;
             stRecomp.fontStyle = FontStyle.Normal;
             stRecomp.normal.textColor = new Color(1f, 0.88f, 0.45f);
             string txtRecomp = "Recompensa: +"
                 + (120 + difSelecionada * 50) + " MOEDAS";
-            DesenharTextoComIconeKit(new Rect(painelDif.x,
-                difY + 30f + altDif, painelDif.width, 22f),
+            DesenharTextoComIconeKit(rPilRec,
                 "Icone_Moeda", txtRecomp, txtRecomp, stRecomp);
 
             // ---------- centro: cenario ----------

@@ -105,3 +105,4 @@ arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
   (`Cenario_Planicie.png`, `Cenario_Deserto.png`,
   `Cenario_BaseLunar.png`, `Cenario_Pantano.png` e
   `Cenario_Cratera.png`), com LEIA-ME próprio lá dentro.
+- PlacaTituloModo.png — placa do título das telas de modo
