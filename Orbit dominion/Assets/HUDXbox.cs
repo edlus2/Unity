@@ -52,6 +52,7 @@ public class HUDXbox : MonoBehaviour
 
     private int abaBolsa = 0; // 0 = Personagem, 1 = Soldados, 2 = Skins
     private int abaLoja = 0;  // 0 = Personagem, 1 = Soldados, 2 = Skins
+    private int filtroConquistas = 0; // 0 = Todas, 1 = Em progresso, 2 = Concluídas
     private int slotBolsaSelecionado = 0;
     private int slotAbertoParaTroca = -1;
 
@@ -1222,8 +1223,7 @@ public class HUDXbox : MonoBehaviour
                 }
                 if (telaAtual != TelaMenu.Lobby
                     && (voltar || (confirmar
-                        && (telaAtual == TelaMenu.Progresso
-                            || telaAtual == TelaMenu.Conquistas))))
+                        && telaAtual == TelaMenu.Progresso)))
                 {
                     SonsOrbit.Tocar(SonsOrbit.Som.Voltar, 0.45f);
                     TrocarAbaDeslizante(TelaMenu.Lobby);
@@ -1298,8 +1298,20 @@ public class HUDXbox : MonoBehaviour
             return;
         }
 
-        // Telas novas do lobby: Progresso / Conquistas / Como Jogar só voltam.
-        if (telaAtual == TelaMenu.Progresso || telaAtual == TelaMenu.Conquistas || telaAtual == TelaMenu.ComoJogar)
+        // Conquistas: [Y] no controle / [Q/E] no teclado gira o
+        // filtro (Todas / Em progresso / Concluídas); voltar é
+        // [B]/ESC ou LB/RB nas abas (tratado acima).
+        if (telaAtual == TelaMenu.Conquistas)
+        {
+            if (CategoriaAnteriorPressionada())
+                filtroConquistas = (filtroConquistas + 2) % 3;
+            else if (CategoriaProximaPressionada())
+                filtroConquistas = (filtroConquistas + 1) % 3;
+            return;
+        }
+
+        // Telas novas do lobby: Progresso / Como Jogar só voltam.
+        if (telaAtual == TelaMenu.Progresso || telaAtual == TelaMenu.ComoJogar)
         {
             if (voltar || confirmar)
                 telaAtual = TelaMenu.Lobby;
@@ -6507,38 +6519,309 @@ public class HUDXbox : MonoBehaviour
         GUI.color = corAnt;
     }
 
+    // Tela CONQUISTAS no layout da referência do Edlu: título +
+    // COMPLETAS n/12 + % + barra no topo, filtros TODAS / EM
+    // PROGRESSO / CONCLUÍDAS funcionais ([Y] no controle, [Q/E] no
+    // teclado e clique do mouse) e grade de 2 colunas com as 12
+    // conquistas reais (emblema, nome, descrição, recompensa,
+    // barra segmentada real, atual/meta e CONCLUÍDA verde).
+    // Dados/nomes/valores são os do ProgressoOrbit, sem inventar.
+    // Padrão visual nosso, sem Voltar grande e sem cortar.
     private void DesenharTelaConquistas(float w, float h, PerfilManager perfil)
     {
         ProgressoOrbit.GarantirCarregado();
-        Rect painel = PainelTelaNova(w, h,
-            "CONQUISTAS (" + ProgressoOrbit.TotalConquistasDesbloqueadas + "/" + ProgressoOrbit.Conquistas.Count + ")",
-            new Color(0.18f, 0.85f, 1f), false);
+        Color corTema = new Color(0.18f, 0.85f, 1f);
+        float margemJanela = Mathf.Clamp(w * 0.016f, 14f, 28f);
+        float largJanela = Mathf.Min(w - margemJanela * 2f, 1240f);
+        Rect janela = new Rect((w - largJanela) / 2f, 70f,
+            largJanela, h - 70f - 16f);
+        DesenharPainelVidroEscuro(janela, corTema);
+        DesenharCantoneiras(janela,
+            new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
-        GUIStyle estiloNome = new GUIStyle(estiloHeaderTexto);
-        estiloNome.fontSize = Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
-        estiloNome.alignment = TextAnchor.MiddleLeft;
+        int total = ProgressoOrbit.Conquistas.Count;
+        int completas = ProgressoOrbit.TotalConquistasDesbloqueadas;
+        float fracao = total > 0 ? completas / (float)total : 0f;
+        int percentual = Mathf.RoundToInt(fracao * 100f);
 
-        GUIStyle estiloDesc = new GUIStyle(estiloHeaderTexto);
-        estiloDesc.fontSize = Mathf.RoundToInt(13f * OpcoesOrbit.FatorTexto);
-        estiloDesc.fontStyle = FontStyle.Normal;
-        estiloDesc.alignment = TextAnchor.MiddleLeft;
-        estiloDesc.normal.textColor = new Color(0.80f, 0.88f, 0.95f);
+        float pad = 22f;
+        float conteudoX = janela.x + pad;
+        float conteudoW = janela.width - pad * 2f;
 
-        float linhaY = painel.y + 18f;
+        // ---------- topo: título + completas/%/barra + X ----------
+        Texture2D emblemaTitulo =
+            ObterBotaoDesenhado("Conquista_primeira_vitoria");
+        float tituloX = conteudoX;
+        if (emblemaTitulo != null)
+        {
+            Color corAntT = GUI.color;
+            GUI.color = new Color(0.45f, 0.95f, 1f);
+            GUI.DrawTexture(new Rect(conteudoX, janela.y + 10f, 34f, 34f),
+                emblemaTitulo, ScaleMode.ScaleToFit, true);
+            GUI.color = corAntT;
+            tituloX = conteudoX + 44f;
+        }
+        GUIStyle stTitulo = CriarEstiloLobby(estiloHeaderTexto);
+        stTitulo.fontSize = 26;
+        stTitulo.alignment = TextAnchor.MiddleLeft;
+        stTitulo.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        DesenharLabelLobby(new Rect(tituloX, janela.y + 8f, 340f, 38f),
+            (emblemaTitulo != null ? "" : "★ ") + "CONQUISTAS", stTitulo);
+
+        float largCompletas = Mathf.Min(420f, conteudoW * 0.40f);
+        float completasX = janela.xMax - pad - 46f - largCompletas;
+        GUIStyle stCompletas = CriarEstiloLobby(estiloHeaderTexto);
+        stCompletas.fontSize = 16;
+        stCompletas.alignment = TextAnchor.MiddleLeft;
+        stCompletas.normal.textColor = new Color(0.85f, 0.94f, 1f);
+        GUI.Label(new Rect(completasX, janela.y + 8f,
+            largCompletas - 64f, 24f),
+            "COMPLETAS: " + completas + " / " + total, stCompletas);
+        GUIStyle stPercentual = CriarEstiloLobby(estiloHeaderTexto);
+        stPercentual.fontSize = 14;
+        stPercentual.alignment = TextAnchor.MiddleCenter;
+        stPercentual.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        Rect pilula = new Rect(completasX + largCompletas - 58f,
+            janela.y + 9f, 54f, 22f);
+        DesenharPlacaConquista(pilula, true);
+        GUI.Label(pilula, percentual + "%", stPercentual);
+        DesenharBarraProgresso(new Rect(completasX, janela.y + 36f,
+            largCompletas, 10f), fracao, new Color(0.30f, 0.90f, 1f));
+
+        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
+        if (DesenharBotaoCustomizado(btnFecharX, null, "X",
+            btnFecharX.Contains(Event.current.mousePosition), -1))
+        {
+            TrocarAbaDeslizante(TelaMenu.Lobby);
+            return;
+        }
+
+        // ---------- filtros ----------
+        string[] nomesFiltro = { "TODAS", "EM PROGRESSO", "CONCLUÍDAS" };
+        float filtroY = janela.y + 56f;
+        float filtroX = conteudoX;
+        GUIStyle stFiltro = CriarEstiloLobby(estiloHeaderTexto);
+        stFiltro.fontSize = 14;
+        stFiltro.alignment = TextAnchor.MiddleCenter;
+        for (int i = 0; i < nomesFiltro.Length; i++)
+        {
+            float largFiltro = i == 0 ? 104f : 168f;
+            Rect areaFiltro = new Rect(filtroX, filtroY, largFiltro, 32f);
+            bool selecionado = filtroConquistas == i;
+            bool hoverFiltro =
+                areaFiltro.Contains(Event.current.mousePosition);
+            DesenharPlacaConquista(areaFiltro, selecionado || hoverFiltro);
+            if (selecionado)
+                DesenharBordaRetangulo(areaFiltro,
+                    new Color(0.35f, 0.95f, 1f, 0.95f), 2f);
+            stFiltro.normal.textColor = selecionado
+                ? Color.white
+                : new Color(0.72f, 0.84f, 0.94f);
+            GUI.Label(areaFiltro, nomesFiltro[i], stFiltro);
+            if (BotaoComSom(areaFiltro, GUIContent.none, GUIStyle.none))
+                filtroConquistas = i;
+            filtroX += largFiltro + 12f;
+        }
+        GUIStyle stGuia = CriarEstiloLobby(estiloHeaderTexto);
+        stGuia.fontSize = 13;
+        stGuia.fontStyle = FontStyle.Normal;
+        stGuia.alignment = TextAnchor.MiddleRight;
+        stGuia.normal.textColor = new Color(0.70f, 0.84f, 0.94f, 0.90f);
+        GUI.Label(new Rect(filtroX + 8f, filtroY,
+            janela.xMax - pad - filtroX - 8f, 32f),
+            Btn("[Y] trocar filtro", "[Q/E] trocar filtro"), stGuia);
+
+        // ---------- grade 2 colunas ----------
+        var filtradas = new System.Collections.Generic.List<
+            ProgressoOrbit.Conquista>();
         foreach (ProgressoOrbit.Conquista c in ProgressoOrbit.Conquistas)
         {
-            bool feita = c.Desbloqueada;
-            estiloNome.normal.textColor = feita ? new Color(0.45f, 1f, 0.60f) : Color.white;
-            GUI.Label(new Rect(painel.x + 36f, linhaY, 330f, 26f),
-                (feita ? "★ " : "☆ ") + c.nome, estiloNome);
-            GUI.Label(new Rect(painel.x + 372f, linhaY, 300f, 26f), c.descricao, estiloDesc);
-            DesenharBarraProgresso(new Rect(painel.x + 678f, linhaY + 5f, 120f, 13f),
-                c.meta > 0 ? c.Progresso / (float)c.meta : 0f,
-                feita ? new Color(0.35f, 0.95f, 0.55f) : new Color(0.25f, 0.90f, 0.45f));
-            GUI.Label(new Rect(painel.x + 804f, linhaY, 70f, 26f),
-                feita ? "+" + c.recompensaMoedas : c.Progresso + "/" + c.meta, estiloDesc);
-            linhaY += 34f;
+            if (filtroConquistas == 1 && c.Desbloqueada) continue;
+            if (filtroConquistas == 2 && !c.Desbloqueada) continue;
+            filtradas.Add(c);
         }
+
+        float gradeY = filtroY + 44f;
+        float gradeH = janela.yMax - 14f - gradeY;
+        int linhas = Mathf.Max(1, (filtradas.Count + 1) / 2);
+        float espGrade = 10f;
+        float largCard = (conteudoW - espGrade) / 2f;
+        float altCard = Mathf.Min(100f,
+            (gradeH - espGrade * (linhas - 1)) / linhas);
+        float inicioGradeY = gradeY + Mathf.Max(0f,
+            (gradeH - (linhas * altCard +
+                espGrade * (linhas - 1))) / 2f);
+
+        if (filtradas.Count == 0)
+        {
+            GUIStyle stVazio = CriarEstiloLobby(estiloHeaderTexto);
+            stVazio.fontSize = 18;
+            stVazio.alignment = TextAnchor.MiddleCenter;
+            stVazio.normal.textColor = new Color(0.85f, 0.93f, 1f);
+            GUI.Label(new Rect(conteudoX, gradeY + gradeH / 2f - 20f,
+                conteudoW, 40f),
+                filtroConquistas == 2
+                    ? "Nenhuma conquista concluída ainda — a primeira está perto!"
+                    : "Todas as conquistas concluídas! ★", stVazio);
+            return;
+        }
+
+        GUIStyle stNome = CriarEstiloLobby(estiloHeaderTexto);
+        stNome.fontSize = 17;
+        stNome.alignment = TextAnchor.MiddleLeft;
+        GUIStyle stDesc = CriarEstiloLobby(estiloHeaderTexto);
+        stDesc.fontSize = 13;
+        stDesc.fontStyle = FontStyle.Normal;
+        stDesc.alignment = TextAnchor.MiddleLeft;
+        stDesc.normal.textColor = new Color(0.82f, 0.90f, 1f);
+        GUIStyle stRecompensa = CriarEstiloLobby(estiloHeaderTexto);
+        stRecompensa.fontSize = 14;
+        stRecompensa.alignment = TextAnchor.MiddleRight;
+        stRecompensa.normal.textColor = new Color(1f, 0.82f, 0.35f);
+        GUIStyle stConcluida = CriarEstiloLobby(estiloHeaderTexto);
+        stConcluida.fontSize = 13;
+        stConcluida.alignment = TextAnchor.MiddleRight;
+        stConcluida.normal.textColor = new Color(0.45f, 1f, 0.60f);
+        GUIStyle stContagem = CriarEstiloLobby(estiloHeaderTexto);
+        stContagem.fontSize = 14;
+        stContagem.alignment = TextAnchor.MiddleRight;
+        stContagem.normal.textColor = Color.white;
+
+        for (int i = 0; i < filtradas.Count; i++)
+        {
+            ProgressoOrbit.Conquista c = filtradas[i];
+            bool feita = c.Desbloqueada;
+            int coluna = i % 2;
+            int linha = i / 2;
+            Rect card = new Rect(
+                conteudoX + coluna * (largCard + espGrade),
+                inicioGradeY + linha * (altCard + espGrade),
+                largCard, altCard);
+
+            DesenharPlacaConquista(card, feita);
+            if (feita)
+            {
+                Color corAntV = GUI.color;
+                GUI.color = new Color(0.15f, 0.85f, 0.40f, 0.14f);
+                GUI.DrawTexture(card, texBranca);
+                GUI.color = corAntV;
+                DesenharBordaRetangulo(card,
+                    new Color(0.40f, 1f, 0.55f, 0.90f), 2f);
+            }
+
+            // Emblema próprio da conquista (kit); sem o PNG, ícone
+            // de conquista do kit / estrela (fallback).
+            float ladoEmblema = Mathf.Min(altCard - 18f, 68f);
+            Rect areaEmblema = new Rect(card.x + 14f,
+                card.center.y - ladoEmblema / 2f,
+                ladoEmblema, ladoEmblema);
+            Texture2D emblema =
+                ObterBotaoDesenhado("Conquista_" + c.id);
+            float textoX = card.x + 16f;
+            if (emblema != null)
+            {
+                Color corAntE = GUI.color;
+                GUI.color = feita
+                    ? new Color(1f, 0.85f, 0.40f)
+                    : new Color(0.65f, 0.88f, 1f);
+                GUI.DrawTexture(areaEmblema, emblema,
+                    ScaleMode.ScaleToFit, true);
+                GUI.color = corAntE;
+                textoX = areaEmblema.xMax + 14f;
+            }
+            else if (DesenharIconeKit(areaEmblema, "Icone_Conquista"))
+            {
+                textoX = areaEmblema.xMax + 14f;
+            }
+            float largTexto = card.xMax - textoX - 16f;
+
+            // Linha do nome: estrela + nome | CONCLUÍDA | recompensa.
+            float recompensaW = 150f;
+            stNome.normal.textColor = Color.white;
+            GUI.Label(new Rect(textoX, card.y + 8f,
+                largTexto - recompensaW - 118f, 26f),
+                (feita ? "★ " : "☆ ") + c.nome, stNome);
+            if (feita)
+                GUI.Label(new Rect(card.xMax - 16f - recompensaW - 118f,
+                    card.y + 10f, 112f, 24f),
+                    "✓ CONCLUÍDA", stConcluida);
+            Rect areaRecompensa = new Rect(
+                card.xMax - 16f - recompensaW, card.y + 9f,
+                recompensaW, 24f);
+            if (!DesenharIconeKit(new Rect(areaRecompensa.x,
+                    areaRecompensa.y + 2f, 20f, 20f), "Icone_Moeda"))
+                areaRecompensa.x -= 24f;
+            GUI.Label(areaRecompensa,
+                "+" + c.recompensaMoedas + " MOEDAS", stRecompensa);
+
+            GUI.Label(new Rect(textoX, card.y + 34f, largTexto, 22f),
+                c.descricao, stDesc);
+
+            // Barra segmentada real + atual/meta.
+            float barraY = card.yMax - 30f;
+            float contagemW = 96f;
+            DesenharBarraSegmentadaConquista(
+                new Rect(textoX, barraY,
+                    largTexto - contagemW - 10f, 13f),
+                c.meta > 0 ? c.Progresso / (float)c.meta : 0f, feita);
+            GUI.Label(new Rect(card.xMax - 16f - contagemW,
+                barraY - 6f, contagemW, 24f),
+                c.Progresso + " / " + c.meta, stContagem);
+        }
+    }
+
+    // Placa do kit desenhado para os cards/filtros das Conquistas;
+    // sem o PNG, vidro escuro por código (fallback), sem erro.
+    private void DesenharPlacaConquista(Rect area, bool focada)
+    {
+        Texture2D placa = focada
+            ? (ObterBotaoDesenhado("CardConquista_Focado") ??
+               ObterBotaoDesenhado("CardConquista_Normal"))
+            : ObterBotaoDesenhado("CardConquista_Normal");
+        Color corAnt = GUI.color;
+        if (placa != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(area, placa, ScaleMode.StretchToFill, true);
+        }
+        else
+        {
+            GUI.color = focada
+                ? new Color(0.08f, 0.28f, 0.40f, 0.96f)
+                : new Color(0.05f, 0.15f, 0.25f, 0.92f);
+            GUI.DrawTexture(area, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(area,
+                new Color(0.30f, 0.85f, 1f, focada ? 0.80f : 0.35f), 1.2f);
+        }
+        GUI.color = corAnt;
+    }
+
+    // Barra de progresso em segmentos (12 blocos), como na
+    // referência: verde cheia quando concluída, ciano no caminho.
+    private void DesenharBarraSegmentadaConquista(Rect area,
+        float percentual, bool concluida)
+    {
+        const int segmentos = 12;
+        float esp = 3f;
+        float largSeg = (area.width - esp * (segmentos - 1)) / segmentos;
+        int cheios = concluida
+            ? segmentos
+            : Mathf.RoundToInt(Mathf.Clamp01(percentual) * segmentos);
+        if (!concluida && percentual > 0f && cheios == 0) cheios = 1;
+        Color corAnt = GUI.color;
+        for (int i = 0; i < segmentos; i++)
+        {
+            Rect seg = new Rect(area.x + i * (largSeg + esp), area.y,
+                largSeg, area.height);
+            GUI.color = i < cheios
+                ? (concluida
+                    ? new Color(0.35f, 0.95f, 0.50f)
+                    : new Color(0.30f, 0.85f, 1f))
+                : new Color(0.10f, 0.22f, 0.34f, 0.95f);
+            GUI.DrawTexture(seg, texBranca);
+        }
+        GUI.color = corAnt;
     }
 
     private void DesenharTelaOpcoes(float w, float h, PerfilManager perfil)

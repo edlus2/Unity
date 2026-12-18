@@ -66,3 +66,15 @@ arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
 - `CardLoja_Normal.png` / `CardLoja_Focado.png` — card alto da Loja (selo de raridade, retrato, nome e preço por código).
 
 - `CardProgresso_Normal.png` / `CardProgresso_Focado.png` — card largo do Progresso (patente atual, grade de patentes, estatísticas e próximas conquistas; textos e barras por código).
+
+- `CardConquista_Normal.png` / `CardConquista_Focado.png` — card largo
+  das Conquistas (também usado nos filtros e na pílula de %).
+- Emblemas das 12 conquistas (um por conquista, sem texto; o jogo
+  tinge dourado quando concluída e ciano em progresso):
+  `Conquista_primeira_vitoria.png`, `Conquista_veterano.png`,
+  `Conquista_imparavel.png`, `Conquista_dominador.png`,
+  `Conquista_senhor_das_bases.png`,
+  `Conquista_explorador_labirinto.png`,
+  `Conquista_mestre_labirinto.png`, `Conquista_sobrevivente.png`,
+  `Conquista_muralha_viva.png`, `Conquista_batalha_livre_5.png`,
+  `Conquista_magnata.png` e `Conquista_colecionador.png`.
