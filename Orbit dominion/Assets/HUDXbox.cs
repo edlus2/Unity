@@ -2042,7 +2042,7 @@ public class HUDXbox : MonoBehaviour
         estiloPiscando.alignment = TextAnchor.MiddleCenter;
         estiloPiscando.normal.textColor = new Color(1f, 0.92f, 0.35f);
 
-        estiloCardNormal = new GUIStyle(GUI.skin.box);
+        estiloCardNormal = new GUIStyle(GUI.skin.label);
         estiloCardNormal.fontSize = 13;
         estiloCardNormal.alignment = TextAnchor.MiddleCenter;
         estiloCardNormal.normal.textColor = Color.white;
@@ -2264,6 +2264,8 @@ public class HUDXbox : MonoBehaviour
             }
 
             DesenharPainelVidroEscuro(boxFim, corAcentoFim);
+            DesenharCantoneiras(boxFim,
+                new Color(0.35f, 0.92f, 1f, 0.85f), 24f, 3f);
 
             // Confete na frente do fundo do painel, atrás dos textos e
             // botões: comemora sem atrapalhar a leitura.
@@ -2323,19 +2325,19 @@ public class HUDXbox : MonoBehaviour
             {
                 Rect btnProxima = new Rect(boxFim.x + 60f, btnY, 285f, 54f);
                 if (btnProxima.Contains(Event.current.mousePosition) && MouseMexeu()) focoFim = 0;
-                if (DesenharBotaoCustomizado(btnProxima, null, "PRÓXIMA FASE ► [A]", focoFim == 0, -1))
+                if (DesenharBotaoCustomizado(btnProxima, null, Btn("PRÓXIMA FASE ► [A]", "PRÓXIMA FASE ► [Enter]"), focoFim == 0, -1))
                     GameManager.Instance.IniciarProximaFaseLabirinto();
 
                 Rect btnLobby = new Rect(boxFim.x + largFim - 345f, btnY, 285f, 54f);
                 if (btnLobby.Contains(Event.current.mousePosition) && MouseMexeu()) focoFim = 1;
-                if (DesenharBotaoCustomizado(btnLobby, TexturaBotaoVoltar(), "VOLTAR AO LOBBY [B]", focoFim == 1, -1))
+                if (DesenharBotaoCustomizado(btnLobby, TexturaBotaoVoltar(), Btn("VOLTAR AO LOBBY [B]", "VOLTAR AO LOBBY [ESC]"), focoFim == 1, -1))
                     GameManager.Instance.VoltarAoLobby();
             }
             else
             {
                 Rect btnLobby = new Rect(boxFim.x + (largFim - 320f) / 2f, btnY, 320f, 54f);
                 if (btnLobby.Contains(Event.current.mousePosition) && MouseMexeu()) focoFim = 1;
-                if (DesenharBotaoCustomizado(btnLobby, TexturaBotaoVoltar(), "VOLTAR AO LOBBY [A]", true, -1))
+                if (DesenharBotaoCustomizado(btnLobby, TexturaBotaoVoltar(), Btn("VOLTAR AO LOBBY [A]", "VOLTAR AO LOBBY [Enter]"), true, -1))
                     GameManager.Instance.VoltarAoLobby();
             }
 
@@ -2487,19 +2489,21 @@ public class HUDXbox : MonoBehaviour
             else
             {
                 DesenharGradienteVertical(new Rect(0f, 0f, w, h),
-                    new Color(0.80f, 0.88f, 0.95f, 1f),
-                    new Color(0.60f, 0.72f, 0.85f, 1f), 16);
+                    new Color(0.03f, 0.06f, 0.12f, 1f),
+                    new Color(0.02f, 0.10f, 0.14f, 1f), 16);
             }
             DesenharBrilhosHangar(w, h);
         }
 
-        // Véu claro: quase nada no topo (a nave aparece) e mais forte
-        // embaixo, para a barra e a dica lerem sobre qualquer arte.
+        // Véu escuro (padrão desenhado): quase nada no topo (a nave
+        // aparece) e mais forte embaixo, para a barra e a dica
+        // lerem sobre qualquer arte. Antes era véu claro e lavava
+        // o fundo escuro novo do lobby.
         float veuBase = arteCarregamentoTelaCheia ? 0.55f : 0.38f;
-        if (OpcoesOrbit.altoContraste) veuBase *= 0.6f;
+        if (OpcoesOrbit.altoContraste) veuBase *= 1.25f;
         DesenharGradienteVertical(new Rect(0f, 0f, w, h),
-            new Color(0.86f, 0.92f, 0.98f, 0.06f),
-            new Color(0.86f, 0.92f, 0.98f, veuBase), 16);
+            new Color(0.02f, 0.05f, 0.10f, 0.08f),
+            new Color(0.02f, 0.05f, 0.10f, veuBase), 16);
 
         float alturaPainelBarra = 150f;
         Rect painelBarra = new Rect(
@@ -2536,6 +2540,8 @@ public class HUDXbox : MonoBehaviour
         // Título discreto no topo, em cápsula de vidro.
         Rect capsulaTitulo = new Rect((w - 560f) / 2f, 20f, 560f, 64f);
         DesenharPainelVidroEscuro(capsulaTitulo, corCiano);
+        DesenharCantoneiras(capsulaTitulo,
+            new Color(0.35f, 0.92f, 1f, 0.80f), 16f, 2.5f);
 
         GUIStyle estiloTituloCarga = CriarEstiloLobby(estiloHeaderTexto);
         estiloTituloCarga.fontSize =
@@ -2561,6 +2567,8 @@ public class HUDXbox : MonoBehaviour
         string subtitulo = GameManager.Instance.DescricaoCarregamento;
         if (!string.IsNullOrEmpty(nomeNaveCarregamento))
             subtitulo += "  •  " + nomeNaveCarregamento;
+        AjustarFonteParaCaber(estiloSubtituloCarga, subtitulo,
+            capsulaTitulo.width - 24f, 9);
         DesenharLabelLobby(
             new Rect(capsulaTitulo.x + 12f, capsulaTitulo.y + 36f,
                 capsulaTitulo.width - 24f, 22f),
@@ -2568,6 +2576,8 @@ public class HUDXbox : MonoBehaviour
 
         // Painel da barra + dica, embaixo.
         DesenharPainelVidroEscuro(painelBarra, corCiano);
+        DesenharCantoneiras(painelBarra,
+            new Color(0.35f, 0.92f, 1f, 0.80f), 20f, 2.5f);
         float margemPainel = 24f;
         float larguraUtil = painelBarra.width - margemPainel * 2f;
 
@@ -2592,7 +2602,7 @@ public class HUDXbox : MonoBehaviour
             Mathf.RoundToInt(progressoExibidoCarregamento * 100f) + "%",
             estiloPorcentagem);
 
-        // Barra: trilho de vidro claro, preenchimento ciano com brilho
+        // Barra: trilho escuro discreto, preenchimento ciano com brilho
         // no topo e borda ciano discreta (sem amarelo permanente).
         Rect barra = new Rect(painelBarra.x + margemPainel,
             painelBarra.y + 40f, larguraUtil, 22f);
@@ -3304,7 +3314,10 @@ public class HUDXbox : MonoBehaviour
         {
             GUI.color = (hover || focado) ? new Color(0.14f, 0.26f, 0.38f, 0.95f) : new Color(0.08f, 0.14f, 0.22f, 0.90f);
             GUI.DrawTexture(area, texBranca);
-            DesenharBordaRetangulo(area, new Color(0.20f, 0.85f, 1f, 0.85f), 2f);
+            // Moldura ciano discreta fora do foco; forte só no
+            // foco/hover (antes era forte permanente em todo botão).
+            DesenharBordaRetangulo(area, new Color(0.20f, 0.85f, 1f,
+                (hover || focado) ? 0.95f : 0.45f), 2f);
             GUI.color = Color.white;
         }
 
@@ -3656,18 +3669,19 @@ public class HUDXbox : MonoBehaviour
     private void DesenharPainelVidroEscuro(Rect area, Color corDestaque)
     {
         Color corAnt = GUI.color;
-        // Vidro claro igual ao dos cards de modo/lobby (escurece só
-        // no alto contraste, para o texto branco seguir legível).
+        // Vidro escuro do padrão desenhado (auditoria de layout
+        // 17/12: era vidro claro azulado e lavava o texto branco;
+        // alto contraste escurece um pouco mais).
         GUI.color = OpcoesOrbit.altoContraste
-            ? new Color(0.04f, 0.07f, 0.12f, 0.98f)
-            : new Color(0.13f, 0.25f, 0.39f, 0.90f);
+            ? new Color(0.02f, 0.05f, 0.09f, 0.98f)
+            : new Color(0.04f, 0.10f, 0.18f, 0.94f);
         GUI.DrawTexture(area, texBranca);
 
         // Barra superior discreta na cor de destaque da tela
         GUI.color = new Color(corDestaque.r, corDestaque.g, corDestaque.b, 0.55f);
         GUI.DrawTexture(new Rect(area.x, area.y, area.width, 3f), texBranca);
 
-        DesenharBordaRetangulo(area, new Color(0.30f, 0.85f, 1f, 0.35f), 1.5f);
+        DesenharBordaRetangulo(area, new Color(0.30f, 0.85f, 1f, 0.45f), 1.5f);
         GUI.color = corAnt;
     }
 
@@ -3835,7 +3849,7 @@ public class HUDXbox : MonoBehaviour
         GUI.Label(new Rect(area.x, area.yMax - 38f, area.width, 34f),
             "DIFICULDADE: " + nomeDif.ToUpper() + "   |   RECOMPENSA: " + bonusMoedas[Mathf.Clamp(difSelecionada, 0, 2)], stRodapeMapa);
 
-        DesenharBordaRetangulo(area, new Color(corDif.r, corDif.g, corDif.b, 0.85f), 2f);
+        DesenharBordaRetangulo(area, new Color(0.30f, 0.85f, 1f, 0.55f), 2f);
         GUI.color = corAnt;
     }
 
@@ -3918,7 +3932,7 @@ public class HUDXbox : MonoBehaviour
         GUI.Label(new Rect(area.x, area.yMax - 40f, area.width, 36f),
             descFrentes.ToUpper() + "   |   ONDAS INFINITAS", stRodape);
 
-        DesenharBordaRetangulo(area, new Color(corCerco.r, corCerco.g, corCerco.b, 0.88f), 2f);
+        DesenharBordaRetangulo(area, new Color(0.30f, 0.85f, 1f, 0.55f), 2f);
         GUI.color = corAnt;
     }
 
@@ -4047,24 +4061,30 @@ public class HUDXbox : MonoBehaviour
         return algumAtivo ? texturaVitrine3D : null;
     }
 
-    private bool DesenharBotaoSeletorLateral(Rect area, string titulo, string subtitulo, int indiceFoco, bool focadoForcado = false)
+    private bool DesenharBotaoSeletorLateral(Rect area, string titulo, string subtitulo, int indiceFoco, bool focadoForcado = false, float recuoEsquerda = 0f)
     {
         bool hover = area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu() && indiceFoco >= 0) focoBatalhaLivre = indiceFoco;
         bool focado = focadoForcado || (indiceFoco >= 0 && focoBatalhaLivre == indiceFoco);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
         DesenharPlacaModo(area, hover || focado);
+        // recuoEsquerda: espaço do retrato/amostra desenhado por
+        // cima à esquerda, para o texto não passar por baixo dele.
+        float textoX = area.x + 8f + recuoEsquerda;
+        float textoW = area.width - 16f - recuoEsquerda;
         GUIStyle stTitulo = new GUIStyle(estiloHeaderTexto);
         stTitulo.fontSize = 13;
         stTitulo.normal.textColor = Color.white;
-        GUI.Label(new Rect(area.x + 8f, area.y + area.height * 0.08f,
-            area.width - 16f, area.height * 0.42f), titulo, stTitulo);
+        AjustarFonteParaCaber(stTitulo, titulo, textoW, 9);
+        GUI.Label(new Rect(textoX, area.y + area.height * 0.08f,
+            textoW, area.height * 0.42f), titulo, stTitulo);
         GUIStyle stSub = new GUIStyle(estiloHeaderTexto);
         stSub.fontSize = 11;
         stSub.fontStyle = FontStyle.Normal;
         stSub.normal.textColor = new Color(0.65f, 0.90f, 1f);
-        GUI.Label(new Rect(area.x + 8f, area.y + area.height * 0.52f,
-            area.width - 16f, area.height * 0.40f),
+        AjustarFonteParaCaber(stSub, "(" + subtitulo + ")", textoW, 8);
+        GUI.Label(new Rect(textoX, area.y + area.height * 0.52f,
+            textoW, area.height * 0.40f),
             "(" + subtitulo + ")", stSub);
         return clicou;
     }
@@ -4303,7 +4323,8 @@ public class HUDXbox : MonoBehaviour
         // Faixa sutil escura atrás do texto para dar leitura perfeita sem duplicar a fonte
         Color corAnt = GUI.color;
         GUI.color = new Color(0.02f, 0.05f, 0.10f, 0.55f);
-        GUI.DrawTexture(new Rect((area.x + area.width * 0.5f) - 340f, area.y + 3f, 680f, area.height - 6f), texBranca);
+        float largFaixa = Mathf.Min(680f, area.width);
+        GUI.DrawTexture(new Rect(area.center.x - largFaixa * 0.5f, area.y + 3f, largFaixa, area.height - 6f), texBranca);
         GUI.color = corAnt;
 
         GUIStyle estiloLimpo = new GUIStyle(estiloBase);
@@ -4859,7 +4880,7 @@ public class HUDXbox : MonoBehaviour
         float xDir = w - margem;
         Rect areaComo = new Rect(xDir - 44f, 10f, 44f, 44f);
         if (DesenharIconeNavTopo(areaComo, "?",
-                ObterIconeKit("Icone_Tempo"), 6)
+                ObterBotaoDesenhado("Guia_Interrogacao"), 6)
             && !TransicaoAbaAtiva())
             telaAtual = TelaMenu.ComoJogar;
         Rect areaOpcoes = new Rect(xDir - 96f, 10f, 44f, 44f);
@@ -5232,7 +5253,9 @@ public class HUDXbox : MonoBehaviour
             Rect moldura = new Rect((w - 760f) / 2f, (h - 420f) / 2f, 760f, 420f);
             GUI.color = new Color(0.04f, 0.08f, 0.16f, 0.78f);
             GUI.DrawTexture(moldura, texBranca);
-            DesenharBordaRetangulo(moldura, new Color(0.20f, 0.85f, 1f, 0.85f), 3f);
+            DesenharBordaRetangulo(moldura, new Color(0.20f, 0.85f, 1f, 0.55f), 2f);
+            DesenharCantoneiras(moldura,
+                new Color(0.35f, 0.92f, 1f, 0.90f), 26f, 3f);
 
             DesenharTextoComSombra(new Rect(moldura.x, moldura.y + 42f, moldura.width, 70f), "ORBIT DOMINION", estiloLogoPrincipal);
             DesenharTextoComSombra(new Rect(moldura.x, moldura.y + 112f, moldura.width, 40f), "ETs  &  MUTANTES", estiloLogoSubtitulo);
@@ -5240,14 +5263,16 @@ public class HUDXbox : MonoBehaviour
             GUI.Label(new Rect(moldura.x + 60f, moldura.y + 165f, moldura.width - 120f, 30f),
                 "Ação • Estratégia em Tempo Real • Conquista de Bases", estiloCardNormal);
 
-            Rect btnIniciar = new Rect((w - 320f) / 2f, moldura.y + 225f, 320f, 68f);
-            if (BotaoComSom(btnIniciar, "►  INICIAR JOGO  ◄", estiloBotaoGrande))
+            Rect btnIniciar = new Rect((w - 380f) / 2f, moldura.y + 225f, 380f, 64f);
+            // Botão verde do kit desenhado (antes era o botão cinza
+            // padrão do Unity, fora do padrão, com halo permanente).
+            if (DesenharBotaoIniciarDestaque(btnIniciar,
+                    "INICIAR JOGO", true))
             {
                 perfil.CarregarPerfil();
                 telaAtual = TelaMenu.Lobby;
                 GameManager.Instance.AtualizarVisualVitrineLider();
             }
-            DesenharBordaFoco(btnIniciar, true);
 
 
             GUI.Label(new Rect(moldura.x + 20f, moldura.y + moldura.height - 32f, moldura.width - 40f, 24f),
@@ -5516,7 +5541,7 @@ public class HUDXbox : MonoBehaviour
             Rect rBtnPers = new Rect(painelDir.x + 12f, painelDir.y + 34f,
                 painelDir.width - 24f, linhaDirH);
             if (DesenharBotaoSeletorLateral(rBtnPers,
-                "◄ TROCAR PERSONAGEM ►", liderEq.nome, 8))
+                "◄ TROCAR PERSONAGEM ►", liderEq.nome, 8, false, 52f))
                 TrocarProximoLiderDesbloqueado(perfil);
             Texture2D retratoPers = ObterRetratoLider(liderEq.id);
             if (retratoPers != null)
@@ -5530,7 +5555,7 @@ public class HUDXbox : MonoBehaviour
                 : (skinEq.preco <= 250 ? "RARA"
                 : (skinEq.preco <= 650 ? "ÉPICA" : "LENDÁRIA"));
             if (DesenharBotaoSeletorLateral(rBtnSkin,
-                "◄ TROCAR SKIN ►", skinEq.nome + " • " + raridadeSkin, 9))
+                "◄ TROCAR SKIN ►", skinEq.nome + " • " + raridadeSkin, 9, false, 38f))
                 TrocarProximaSkinDesbloqueada(perfil);
             Color corAntSkin = GUI.color;
             GUI.color = skinEq.corSkin;
@@ -5689,7 +5714,7 @@ public class HUDXbox : MonoBehaviour
                 Rect rGaveta = new Rect((w - gavetaW) / 2f,
                     slotsY - gavetaH - 10f, gavetaW, gavetaH);
 
-                GUI.color = new Color(0.11f, 0.22f, 0.35f, 0.97f);
+                GUI.color = new Color(0.04f, 0.09f, 0.16f, 0.97f);
                 GUI.DrawTexture(rGaveta, texBranca);
                 DesenharBordaRetangulo(rGaveta,
                     new Color(0.30f, 0.90f, 1f, 0.80f), 2f);
@@ -5734,7 +5759,7 @@ public class HUDXbox : MonoBehaviour
                         jaEquipada ? new Color(0.55f, 0.60f, 0.65f)
                             : Color.white,
                         jaEquipada ? ("SLOT " + (slotJa + 1)) : "EQUIPAR",
-                        focadoCard, focadoCard);
+                        focadoCard, false);
 
                     if (jaEquipada)
                     {
@@ -5943,7 +5968,7 @@ public class HUDXbox : MonoBehaviour
                 hoverVoltarTorre, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
-            Rect btnJogarFase = new Rect(janelaTorre.xMax - pad - 440f,
+            Rect btnJogarFase = new Rect((w - 440f) / 2f,
                 rodapeY, 440f, 48f);
             bool hoverJogarFase = btnJogarFase.Contains(Event.current.mousePosition);
             string labelJogar = "JOGAR FASE " + faseSelecionada +
@@ -6092,7 +6117,7 @@ public class HUDXbox : MonoBehaviour
                 focoSobrevivencia = 5;
             if (DesenharBotaoSeletorLateral(rBtnLiderSob,
                 "◄ TROCAR COMANDANTE ►", liderEq.nome, -1,
-                focoSobrevivencia == 5))
+                focoSobrevivencia == 5, 52f))
                 TrocarProximoLiderDesbloqueado(perfil);
             Texture2D retratoLider = ObterRetratoLider(liderEq.id);
             if (retratoLider != null)
@@ -6109,7 +6134,7 @@ public class HUDXbox : MonoBehaviour
                 focoSobrevivencia = 6;
             if (DesenharBotaoSeletorLateral(rBtnSkinSob,
                 "◄ TROCAR SKIN ►", skinEq.nome + " • " + raridadeSkin, -1,
-                focoSobrevivencia == 6))
+                focoSobrevivencia == 6, 38f))
                 TrocarProximaSkinDesbloqueada(perfil);
             Color corAntSkin = GUI.color;
             GUI.color = skinEq.corSkin;
@@ -6740,7 +6765,7 @@ public class HUDXbox : MonoBehaviour
         stPercentual.normal.textColor = new Color(0.55f, 0.95f, 1f);
         Rect pilula = new Rect(completasX + largCompletas - 58f,
             janela.y + 9f, 54f, 22f);
-        DesenharPlacaConquista(pilula, true);
+        DesenharPlacaConquista(pilula, false);
         GUI.Label(pilula, percentual + "%", stPercentual);
         DesenharBarraProgresso(new Rect(completasX, janela.y + 36f,
             largCompletas, 10f), fracao, new Color(0.30f, 0.90f, 1f));
@@ -6886,7 +6911,11 @@ public class HUDXbox : MonoBehaviour
 
             // Linha do nome: estrela + nome | CONCLUÍDA | recompensa.
             float recompensaW = 150f;
+            stNome.fontSize = 17;
             stNome.normal.textColor = Color.white;
+            AjustarFonteParaCaber(stNome,
+                (feita ? "★ " : "☆ ") + c.nome,
+                largTexto - recompensaW - 124f, 10);
             GUI.Label(new Rect(textoX, card.y + 8f,
                 largTexto - recompensaW - 118f, 26f),
                 (feita ? "★ " : "☆ ") + c.nome, stNome);
@@ -7019,6 +7048,8 @@ public class HUDXbox : MonoBehaviour
         {
             tituloOpcoes = "⚙ " + tituloOpcoes;
         }
+        AjustarFonteParaCaber(stTitulo, tituloOpcoes,
+            largTitulo - 34f, 12);
         DesenharLabelLobby(new Rect(tituloX + 34f, janela.y + 8f,
             largTitulo - 34f, 40f), tituloOpcoes, stTitulo);
 
@@ -7370,6 +7401,8 @@ public class HUDXbox : MonoBehaviour
         if (!DesenharEmblemaGuia(new Rect(tituloX - 6f, janela.y + 12f,
                 36f, 36f), "Guia_Interrogacao"))
             tituloGuia = "?  " + tituloGuia;
+        AjustarFonteParaCaber(stTitulo, tituloGuia,
+            largTitulo - 34f, 12);
         DesenharLabelLobby(new Rect(tituloX + 34f, janela.y + 8f,
             largTitulo - 34f, 40f), tituloGuia, stTitulo);
 
@@ -7495,7 +7528,7 @@ public class HUDXbox : MonoBehaviour
 
         Rect cardRestauracao = new Rect(x2,
             topo + cardVoar.height + gap, colW, altRestauracao);
-        DesenharPlacaGuia(cardRestauracao, true);
+        DesenharPlacaGuia(cardRestauracao, false);
         float ladoAlerta = Mathf.Min(altRestauracao - 20f, 40f * escala);
         if (!DesenharEmblemaGuia(new Rect(cardRestauracao.x + 14f,
                 cardRestauracao.y + 12f, ladoAlerta, ladoAlerta),
@@ -7926,7 +7959,7 @@ public class HUDXbox : MonoBehaviour
                         : new Color(1f, 1f, 1f, 0.16f),
                     selecionada ? 2f : 1f);
             }
-            DesenharBordaFoco(btnCat, selecionada || hoverCat);
+            DesenharBordaFoco(btnCat, hoverCat);
 
             GUIStyle stCat = CriarEstiloLobby(estiloHeaderTexto);
             stCat.fontSize = 14;
@@ -8286,8 +8319,11 @@ public class HUDXbox : MonoBehaviour
         GUIStyle stDetClasse = CriarEstiloLobby(estiloHeaderTexto);
         stDetClasse.fontSize = 12;
         stDetClasse.normal.textColor = new Color(0.55f, 0.92f, 1f);
-        float largClasse = stDetClasse.CalcSize(
-            new GUIContent(detClasseRaridade)).x + 26f;
+        AjustarFonteParaCaber(stDetClasse, detClasseRaridade,
+            colDir.width - 62f, 8);
+        float largClasse = Mathf.Min(colDir.width - 36f,
+            stDetClasse.CalcSize(
+            new GUIContent(detClasseRaridade)).x + 26f);
         Rect rClasse = new Rect(colDir.center.x - largClasse / 2f,
             yDet + 30f, largClasse, 22f);
         GUI.color = new Color(0.04f, 0.12f, 0.22f, 0.92f);
@@ -8410,7 +8446,7 @@ public class HUDXbox : MonoBehaviour
             - 3f * espaco - 14f) / 4f;
         float altCard = Mathf.Min(largCard * 1.12f, altMaxCard);
         largCard = Mathf.Min(largCard, altCard / 1.12f);
-        float alturaConteudo = totalLinhas * (altCard + espaco) + 8f;
+        float alturaConteudo = totalLinhas * (altCard + espaco) + 18f;
         float xGrade = Mathf.Max(0f, (viewPortBolsa.width - 16f
             - (colunas * largCard + (colunas - 1) * espaco)) / 2f);
         scrollPos = GUI.BeginScrollView(viewPortBolsa, scrollPos,
@@ -8809,7 +8845,7 @@ public class HUDXbox : MonoBehaviour
                         : new Color(1f, 1f, 1f, 0.16f),
                     selecionada ? 2f : 1f);
             }
-            DesenharBordaFoco(btnCat, selecionada || hoverCat);
+            DesenharBordaFoco(btnCat, hoverCat);
 
             GUIStyle stCat = CriarEstiloLobby(estiloHeaderTexto);
             stCat.fontSize = 14;
@@ -9196,6 +9232,8 @@ public class HUDXbox : MonoBehaviour
 
             Rect popup = new Rect((w - 540f) / 2f, (h - 265f) / 2f, 540f, 265f);
             DesenharPainelVidroEscuro(popup, corTemaLoja);
+            DesenharCantoneiras(popup,
+                new Color(0.35f, 0.92f, 1f, 0.85f), 20f, 2.5f);
 
             bool temSaldo = perfil.moedas >= compraItemPreco;
             GUIStyle stTitPop = new GUIStyle(estiloHeaderTexto);
@@ -9217,7 +9255,7 @@ public class HUDXbox : MonoBehaviour
             if (btnSim.Contains(Event.current.mousePosition) && MouseMexeu()) focoPopupCompra = 0;
 
             GUI.enabled = temSaldo;
-            if (DesenharBotaoIniciarDestaque(btnSim, "SIM, COMPRAR [A]", temSaldo && focoPopupCompra == 0))
+            if (DesenharBotaoIniciarDestaque(btnSim, "SIM, COMPRAR", temSaldo && focoPopupCompra == 0))
             {
                 if (compraTipoAba == 0)
                 {
