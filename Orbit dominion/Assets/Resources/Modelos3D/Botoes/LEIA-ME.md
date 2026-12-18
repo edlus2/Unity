@@ -64,3 +64,5 @@ Esses nomes já estão certos e não mudam.
 arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
 
 - `CardLoja_Normal.png` / `CardLoja_Focado.png` — card alto da Loja (selo de raridade, retrato, nome e preço por código).
+
+- `CardProgresso_Normal.png` / `CardProgresso_Focado.png` — card largo do Progresso (patente atual, grade de patentes, estatísticas e próximas conquistas; textos e barras por código).

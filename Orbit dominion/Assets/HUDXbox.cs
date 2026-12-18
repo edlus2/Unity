@@ -6123,186 +6123,388 @@ public class HUDXbox : MonoBehaviour
         return painel;
     }
 
+    // Tela PROGRESSO no layout da referência do Edlu: patente atual
+    // grande + barra de XP no topo, grade 5x5 das patentes, cards de
+    // estatísticas (só dados reais do save) e próximas conquistas com
+    // barra real. Padrão visual nosso (kit desenhado), sem Voltar
+    // grande (volta é LB/RB ou mouse nas abas) e sem cortar: painel
+    // com margem e alturas proporcionais à janela.
     private void DesenharTelaProgresso(float w, float h, PerfilManager perfil)
     {
         ProgressoOrbit.GarantirCarregado();
-        Rect painel = PainelTelaNova(w, h, "PROGRESSO E RECORDES", new Color(0.18f, 0.85f, 1f), false);
+        Color corTema = new Color(0.18f, 0.85f, 1f);
+        float margemJanela = Mathf.Clamp(w * 0.016f, 14f, 28f);
+        float largJanela = Mathf.Min(w - margemJanela * 2f, 1240f);
+        Rect janela = new Rect((w - largJanela) / 2f, 70f,
+            largJanela, h - 70f - 16f);
+        DesenharPainelVidroEscuro(janela, corTema);
+        DesenharCantoneiras(janela,
+            new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
+
+        GUIStyle stTitulo = CriarEstiloLobby(estiloHeaderTexto);
+        stTitulo.fontSize = 22;
+        stTitulo.alignment = TextAnchor.MiddleCenter;
+        stTitulo.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        DesenharLabelLobby(new Rect(janela.x + 60f, janela.y + 8f,
+            janela.width - 120f, 34f), "PROGRESSO E RECORDES", stTitulo);
+
+        Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
+        if (DesenharBotaoCustomizado(btnFecharX, null, "X",
+            btnFecharX.Contains(Event.current.mousePosition), -1))
+        {
+            TrocarAbaDeslizante(TelaMenu.Lobby);
+            return;
+        }
+
+        float pad = 22f;
+        float conteudoX = janela.x + pad;
+        float conteudoW = janela.width - pad * 2f;
+        float y = janela.y + 48f;
+        float alturaUtil = janela.yMax - 14f - y;
+
+        // Alturas proporcionais: topo 17%, grade 38%, baixo 45%.
+        float altTopo = Mathf.Clamp(alturaUtil * 0.17f, 84f, 128f);
+        float altGradeTitulo = 26f;
+        float altGrade = alturaUtil * 0.34f;
+        float altBaixo = alturaUtil - altTopo - altGradeTitulo - altGrade - 24f;
 
         int indicePatente = ProgressoOrbit.IndicePatente;
-        Texture2D iconePatente = ObterIconePatenteAtual();
+        int xpAtual = ProgressoOrbit.xp;
+        int xpProxima = ProgressoOrbit.PatenteMaxima
+            ? xpAtual
+            : ProgressoOrbit.XpNecessarioPatenteIndice(indicePatente + 1);
 
-        // Cabeçalho: ícone pequeno + patente atual (ex.: Elite Nv. 3)
-        // + XP acumulado. Sem o ícone, símbolo ★ de sempre.
-        float cabX = painel.x + 30f;
+        // ---------- topo: patente atual grande + XP + barra ----------
+        Rect cardTopo = new Rect(conteudoX, y, conteudoW, altTopo);
+        DesenharPlacaProgresso(cardTopo, true);
+        Texture2D iconePatente = ObterIconePatenteAtual();
+        float ladoIcone = altTopo - 22f;
         if (iconePatente != null)
         {
-            Color corAntCab = GUI.color;
+            Color corAntI = GUI.color;
             GUI.color = Color.white;
-            GUI.DrawTexture(new Rect(cabX, painel.y + 8f, 36f, 36f),
-                iconePatente, ScaleMode.ScaleToFit, true);
-            GUI.color = corAntCab;
-            cabX += 44f;
+            GUI.DrawTexture(new Rect(cardTopo.x + 16f,
+                cardTopo.y + (altTopo - ladoIcone) / 2f,
+                ladoIcone, ladoIcone), iconePatente,
+                ScaleMode.ScaleToFit, true);
+            GUI.color = corAntI;
         }
-        GUIStyle estiloGrande = new GUIStyle(estiloHeaderTexto);
-        estiloGrande.fontSize = Mathf.RoundToInt(24f * OpcoesOrbit.FatorTexto);
-        estiloGrande.normal.textColor = Color.white;
-        estiloGrande.alignment = TextAnchor.MiddleLeft;
-        GUI.Label(new Rect(cabX, painel.y + 12f,
-                painel.xMax - 30f - cabX, 36f),
+        float textoTopoX = cardTopo.x + 28f + ladoIcone;
+        GUIStyle stPatenteGrande = CriarEstiloLobby(estiloHeaderTexto);
+        stPatenteGrande.fontSize = 30;
+        stPatenteGrande.alignment = TextAnchor.MiddleLeft;
+        stPatenteGrande.normal.textColor = Color.white;
+        DesenharLabelLobby(new Rect(textoTopoX, cardTopo.y + 8f,
+            cardTopo.width - (textoTopoX - cardTopo.x) - 220f, 40f),
             (iconePatente != null ? "" : "★ ") +
-            "PATENTE: " + ProgressoOrbit.NomePatente +
-            "   •   XP: " + ProgressoOrbit.xp, estiloGrande);
+            ProgressoOrbit.NomePatente.ToUpperInvariant(), stPatenteGrande);
 
-        // Barra até a próxima patente + quanto falta (ou máxima).
-        DesenharBarraProgresso(new Rect(painel.x + 60f, painel.y + 50f, painel.width - 120f, 14f),
-            ProgressoOrbit.ProgressoPatente, new Color(0.25f, 0.90f, 1f));
+        GUIStyle stXp = CriarEstiloLobby(estiloHeaderTexto);
+        stXp.fontSize = 22;
+        stXp.alignment = TextAnchor.MiddleRight;
+        stXp.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        DesenharLabelLobby(new Rect(cardTopo.xMax - 270f,
+            cardTopo.y + 10f, 244f, 36f),
+            ProgressoOrbit.PatenteMaxima
+                ? "XP: " + xpAtual
+                : "XP: " + xpAtual + " / " + xpProxima, stXp);
 
-        GUIStyle estiloLinha = new GUIStyle(estiloHeaderTexto);
-        estiloLinha.fontSize = Mathf.RoundToInt(15f * OpcoesOrbit.FatorTexto);
-        estiloLinha.fontStyle = FontStyle.Normal;
-        estiloLinha.alignment = TextAnchor.MiddleLeft;
-        estiloLinha.normal.textColor = new Color(0.92f, 0.96f, 1f);
+        Rect barraXp = new Rect(textoTopoX, cardTopo.y + 52f,
+            cardTopo.xMax - 26f - textoTopoX, 14f);
+        DesenharBarraProgresso(barraXp, ProgressoOrbit.ProgressoPatente,
+            new Color(0.25f, 0.90f, 1f));
 
-        GUIStyle estiloCentro = new GUIStyle(estiloLinha);
-        estiloCentro.alignment = TextAnchor.MiddleCenter;
-        estiloCentro.normal.textColor = new Color(0.65f, 0.95f, 1f);
-        GUI.Label(new Rect(painel.x + 60f, painel.y + 66f,
-                painel.width - 120f, 22f),
+        GUIStyle stFaltam = CriarEstiloLobby(estiloHeaderTexto);
+        stFaltam.fontSize = 15;
+        stFaltam.fontStyle = FontStyle.Normal;
+        stFaltam.alignment = TextAnchor.MiddleLeft;
+        stFaltam.normal.textColor = new Color(0.85f, 0.93f, 1f);
+        GUI.Label(new Rect(textoTopoX, barraXp.yMax + 4f,
+            barraXp.width, 24f),
             ProgressoOrbit.PatenteMaxima
                 ? "Patente máxima alcançada: General Nv. 5!"
                 : "Faltam " + ProgressoOrbit.XpParaProximaPatente +
                     " XP para " + ProgressoOrbit.NomeProximaPatente,
-            estiloCentro);
+            stFaltam);
+        y += altTopo + 10f;
 
-        // Grade das 25 patentes (5 categorias x Nv. 1..5): alcançadas
-        // acesas, atual com borda ciano forte, futuras apagadas.
-        // Ícone de Modelos3D/Patentes/ quando existir; sem ele, ★/☆.
-        float gradeY = painel.y + 92f;
-        GUIStyle estiloSub = new GUIStyle(estiloHeaderTexto);
-        estiloSub.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
-        estiloSub.alignment = TextAnchor.MiddleLeft;
-        estiloSub.normal.textColor = new Color(0.55f, 0.95f, 1f);
-        GUI.Label(new Rect(painel.x + 30f, gradeY, painel.width - 60f, 24f),
+        // ---------- grade 5x5 das patentes ----------
+        GUIStyle stSub = CriarEstiloLobby(estiloHeaderTexto);
+        stSub.fontSize = 17;
+        stSub.alignment = TextAnchor.MiddleLeft;
+        stSub.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        DesenharLabelLobby(new Rect(conteudoX, y, conteudoW, altGradeTitulo),
             "PATENTES (" + (indicePatente + 1) + "/" +
-            ProgressoOrbit.TotalPatentes + ")", estiloSub);
-        gradeY += 27f;
+            ProgressoOrbit.TotalPatentes + ")", stSub);
+        y += altGradeTitulo;
 
-        float gradeX = painel.x + 30f;
-        float largCelula = (painel.width - 60f - 4f * 6f) / 5f;
-        float altCelula = 38f;
-        GUIStyle estiloCelula = new GUIStyle(estiloLinha);
-        estiloCelula.fontSize = Mathf.RoundToInt(13f * OpcoesOrbit.FatorTexto);
-        GUIStyle estiloCelulaXp = new GUIStyle(estiloLinha);
-        estiloCelulaXp.fontSize = Mathf.RoundToInt(11f * OpcoesOrbit.FatorTexto);
-        estiloCelulaXp.fontStyle = FontStyle.Normal;
+        Color[] coresCategoria =
+        {
+            new Color(0.85f, 0.50f, 0.22f), // Recruta bronze
+            new Color(0.55f, 0.65f, 0.78f), // Elite prata
+            new Color(0.20f, 0.85f, 0.75f), // Tenente teal
+            new Color(0.65f, 0.40f, 0.95f), // Capitão roxo
+            new Color(0.95f, 0.75f, 0.25f)  // General dourado
+        };
+        Texture2D texCadeado = ObterBotaoDesenhado("Cadeado");
+        float espGrade = 7f;
+        float largCelula = (conteudoW - espGrade * 4f) / 5f;
+        float altCelula = (altGrade - espGrade * 4f) / 5f;
+        GUIStyle stCelulaNome = CriarEstiloLobby(estiloHeaderTexto);
+        stCelulaNome.fontSize = 14;
+        stCelulaNome.alignment = TextAnchor.MiddleLeft;
+        GUIStyle stCelulaXp = CriarEstiloLobby(estiloHeaderTexto);
+        stCelulaXp.fontSize = 12;
+        stCelulaXp.fontStyle = FontStyle.Normal;
+        stCelulaXp.alignment = TextAnchor.MiddleLeft;
 
         for (int i = 0; i < ProgressoOrbit.TotalPatentes; i++)
         {
             int coluna = i % 5;
             int linhaGrade = i / 5;
             Rect celula = new Rect(
-                gradeX + coluna * (largCelula + 6f),
-                gradeY + linhaGrade * (altCelula + 4f),
+                conteudoX + coluna * (largCelula + espGrade),
+                y + linhaGrade * (altCelula + espGrade),
                 largCelula, altCelula);
             bool alcancada = i <= indicePatente;
             bool atual = i == indicePatente;
+            Color corCat = coresCategoria[linhaGrade];
 
-            Color corAntCel = GUI.color;
-            GUI.color = atual
-                ? new Color(0.08f, 0.30f, 0.42f, 0.97f)
-                : alcancada
-                    ? new Color(0.06f, 0.20f, 0.28f, 0.92f)
-                    : new Color(0.04f, 0.07f, 0.12f, 0.70f);
+            DesenharPlacaProgresso(celula, atual);
+            Color corAntC = GUI.color;
+            GUI.color = new Color(corCat.r, corCat.g, corCat.b,
+                alcancada ? 0.20f : 0.08f);
             GUI.DrawTexture(celula, texBranca);
-            GUI.color = corAntCel;
+            GUI.color = corAntC;
             DesenharBordaRetangulo(celula,
                 atual ? new Color(0.30f, 0.95f, 1f, 0.98f)
-                : alcancada ? new Color(0.35f, 0.90f, 0.65f, 0.75f)
-                : new Color(0.45f, 0.60f, 0.75f, 0.30f),
-                atual ? 2f : 1f);
+                : new Color(corCat.r, corCat.g, corCat.b,
+                    alcancada ? 0.65f : 0.30f),
+                atual ? 2.5f : 1.2f);
+            if (atual) DesenharCantoneiras(celula,
+                new Color(0.35f, 0.95f, 1f, 0.95f), 14f, 2.5f);
 
             Texture2D iconeCelula = ObterIconePatente(i);
-            float textoCelX = celula.x + 8f;
+            float ladoIc = Mathf.Min(altCelula - 10f, 40f);
+            float textoCelX = celula.x + 10f;
             if (iconeCelula != null)
             {
-                Color corAntIcone = GUI.color;
+                Color corAntIc = GUI.color;
                 GUI.color = alcancada
                     ? Color.white
                     : new Color(0.45f, 0.50f, 0.58f, 0.55f);
-                GUI.DrawTexture(new Rect(celula.x + 5f, celula.y + 3f,
-                    32f, 32f), iconeCelula, ScaleMode.ScaleToFit, true);
-                GUI.color = corAntIcone;
-                textoCelX = celula.x + 43f;
+                GUI.DrawTexture(new Rect(celula.x + 7f,
+                    celula.center.y - ladoIc / 2f, ladoIc, ladoIc),
+                    iconeCelula, ScaleMode.ScaleToFit, true);
+                GUI.color = corAntIc;
+                textoCelX = celula.x + 14f + ladoIc;
             }
-            estiloCelula.normal.textColor = alcancada
+            float largTextoCel = celula.xMax - textoCelX - 26f;
+            stCelulaNome.normal.textColor = alcancada
                 ? Color.white
-                : new Color(0.62f, 0.70f, 0.80f, 0.85f);
-            GUI.Label(new Rect(textoCelX, celula.y + 2f,
-                    celula.xMax - textoCelX - 4f, 20f),
+                : new Color(0.62f, 0.70f, 0.80f, 0.90f);
+            GUI.Label(new Rect(textoCelX,
+                celula.center.y - altCelula * 0.32f, largTextoCel,
+                altCelula * 0.36f),
                 (iconeCelula != null ? "" : (alcancada ? "★ " : "☆ ")) +
-                ProgressoOrbit.NomePatenteIndice(i), estiloCelula);
-            estiloCelulaXp.normal.textColor = alcancada
-                ? new Color(0.65f, 0.95f, 0.80f)
-                : new Color(0.55f, 0.65f, 0.78f, 0.85f);
-            GUI.Label(new Rect(textoCelX, celula.y + 20f,
-                    celula.xMax - textoCelX - 4f, 17f),
+                ProgressoOrbit.NomePatenteIndice(i), stCelulaNome);
+            stCelulaXp.normal.textColor = alcancada
+                ? new Color(0.70f, 0.95f, 0.85f)
+                : new Color(0.55f, 0.65f, 0.78f, 0.90f);
+            GUI.Label(new Rect(textoCelX,
+                celula.center.y + altCelula * 0.02f, largTextoCel,
+                altCelula * 0.34f),
                 ProgressoOrbit.XpNecessarioPatenteIndice(i) + " XP" +
-                (atual ? "  • atual" : ""), estiloCelulaXp);
-        }
-        float linhaY = gradeY + 5f * (altCelula + 4f) + 6f;
+                (atual ? "  • ATUAL" : ""), stCelulaXp);
 
-        // Recordes em duas colunas compactas (mesmos dados de antes).
-        int recordeOndas = Mathf.Max(perfil.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda);
-        string[] linhas =
+            if (!alcancada)
+            {
+                Rect areaCadeado = new Rect(celula.xMax - 26f,
+                    celula.center.y - 9f, 18f, 18f);
+                if (texCadeado != null)
+                {
+                    Color corAntCad = GUI.color;
+                    GUI.color = new Color(1f, 1f, 1f, 0.75f);
+                    GUI.DrawTexture(areaCadeado, texCadeado,
+                        ScaleMode.ScaleToFit, true);
+                    GUI.color = corAntCad;
+                }
+                else
+                {
+                    GUIStyle stCad = CriarEstiloLobby(estiloHeaderTexto);
+                    stCad.fontSize = 13;
+                    stCad.alignment = TextAnchor.MiddleCenter;
+                    stCad.normal.textColor = new Color(0.70f, 0.78f, 0.88f);
+                    GUI.Label(areaCadeado, "🔒", stCad);
+                }
+            }
+        }
+        y += altGrade + 14f;
+
+        // ---------- baixo: estatísticas + próximas conquistas ----------
+        float largStats = conteudoW * 0.58f;
+        float largConq = conteudoW - largStats - 18f;
+        float xConq = conteudoX + largStats + 18f;
+
+        DesenharLabelLobby(new Rect(conteudoX, y, largStats, 26f),
+            "ESTATÍSTICAS GERAIS", stSub);
+        DesenharLabelLobby(new Rect(xConq, y, largConq, 26f),
+            "PRÓXIMAS CONQUISTAS", stSub);
+        float yCards = y + 30f;
+        float altCards = altBaixo - 30f;
+
+        int recordeOndas = Mathf.Max(perfil.recordeOndasSobrevivencia,
+            ProgressoOrbit.melhorOnda);
+        // Só dados reais do save (ProgressoOrbit + PerfilManager).
+        string[] titulosStats =
         {
-            "Partidas: " + ProgressoOrbit.partidas +
-                "   Vitórias: " + ProgressoOrbit.vitorias +
-                "   Derrotas: " + ProgressoOrbit.derrotas,
-            "Sequência: " + ProgressoOrbit.sequenciaVitorias +
-                "   Maior: " + ProgressoOrbit.maiorSequencia,
-            "Livre — vitórias: " + ProgressoOrbit.vitoriasLivre,
-            "Campanha — fases vencidas: " + ProgressoOrbit.fasesLabirintoVencidas +
-                "   Liberadas: " + perfil.TotalFasesLabirintoLiberadas() + "/30",
-            "Sobrevivência — recorde: " + recordeOndas + " ondas",
-            "Postos avançados dominados: " + ProgressoOrbit.basesDominadas,
-            "Moedas ganhas: " + ProgressoOrbit.moedasGanhasTotal +
-                "   Atuais: " + perfil.moedas,
-            "Personagens: " + perfil.QuantidadeLideresComprados() + "/" + perfil.catalogoLideres.Count +
-                "   Soldados: " + perfil.QuantidadeTropasCompradas() + "/" + perfil.catalogoTropas.Count +
-                "   Skins: " + perfil.QuantidadeSkinsCompradas() + "/" + perfil.catalogoSkins.Count,
-            "Conquistas: " + ProgressoOrbit.TotalConquistasDesbloqueadas + "/" + ProgressoOrbit.Conquistas.Count
+            "Partidas", "Sequência: " + ProgressoOrbit.sequenciaVitorias,
+            "Campanha",
+            "Sobrevivência", "Moedas Ganhas: " + ProgressoOrbit.moedasGanhasTotal,
+            "Postos Dominados: " + ProgressoOrbit.basesDominadas,
+            "Coleção", "Conquistas: " +
+                ProgressoOrbit.TotalConquistasDesbloqueadas + "/" +
+                ProgressoOrbit.Conquistas.Count,
+            "Livre"
+        };
+        string[] detalhesStats =
+        {
+            "Vitórias: " + ProgressoOrbit.vitorias +
+                "  •  Derrotas: " + ProgressoOrbit.derrotas,
+            "Maior: " + ProgressoOrbit.maiorSequencia,
+            ProgressoOrbit.fasesLabirintoVencidas + " fases vencidas  •  " +
+                perfil.TotalFasesLabirintoLiberadas() + "/30 liberadas",
+            "Recorde: " + recordeOndas + " ondas",
+            "Saldo atual: " + perfil.moedas,
+            "postos avançados no total",
+            "Personagens: " + perfil.QuantidadeLideresComprados() + "/" +
+                perfil.catalogoLideres.Count + "  •  Soldados: " +
+                perfil.QuantidadeTropasCompradas() + "/" +
+                perfil.catalogoTropas.Count + "  •  Skins: " +
+                perfil.QuantidadeSkinsCompradas() + "/" +
+                perfil.catalogoSkins.Count,
+            "desbloqueadas",
+            "Vitórias: " + ProgressoOrbit.vitoriasLivre
+        };
+        string[] iconesStats =
+        {
+            "Icone_Jogar", "Icone_Energia", "Icone_Conquista",
+            "Icone_Tempo", "Icone_Moeda", "Icone_Energia",
+            "Icone_Bolsa", "Icone_Conquista", "Icone_Jogar"
         };
 
-        float largColuna = (painel.width - 120f) / 2f;
-        for (int i = 0; i < linhas.Length; i++)
-        {
-            int coluna = i % 2;
-            int linha = i / 2;
-            GUI.Label(new Rect(painel.x + 60f + coluna * largColuna,
-                    linhaY + linha * 24f, largColuna - 12f, 24f),
-                "•  " + linhas[i], estiloLinha);
-        }
-        linhaY += 5f * 24f + 2f;
+        float espCard = 8f;
+        float largCard = (largStats - espCard * 2f) / 3f;
+        float altCard = (altCards - espCard * 2f) / 3f;
+        GUIStyle stCardTitulo = CriarEstiloLobby(estiloHeaderTexto);
+        stCardTitulo.fontSize = 15;
+        stCardTitulo.alignment = TextAnchor.MiddleLeft;
+        stCardTitulo.normal.textColor = Color.white;
+        GUIStyle stCardDetalhe = CriarEstiloLobby(estiloHeaderTexto);
+        stCardDetalhe.fontSize = 12;
+        stCardDetalhe.fontStyle = FontStyle.Normal;
+        stCardDetalhe.alignment = TextAnchor.MiddleLeft;
+        stCardDetalhe.wordWrap = true;
+        stCardDetalhe.normal.textColor = new Color(0.80f, 0.90f, 1f);
 
-        // Próximas conquistas (as mais perto de completar), se couber
-        // acima do rodapé; em janela baixa, a grade e os
-        // recordes têm prioridade e esta parte simplesmente some.
-        if (linhaY + 86f < painel.yMax)
+        for (int i = 0; i < titulosStats.Length; i++)
         {
-            GUI.Label(new Rect(painel.x + 30f, linhaY, painel.width - 60f, 26f),
-                "PRÓXIMAS CONQUISTAS", estiloSub);
-            linhaY += 30f;
-            foreach (ProgressoOrbit.Conquista c in ProgressoOrbit.ConquistasQuaseProntas(2))
-            {
-                GUI.Label(new Rect(painel.x + 60f, linhaY, 430f, 24f),
-                    c.nome + " — " + c.descricao, estiloLinha);
-                DesenharBarraProgresso(new Rect(painel.x + 510f, linhaY + 4f, 240f, 14f),
-                    c.meta > 0 ? c.Progresso / (float)c.meta : 0f, new Color(0.25f, 0.90f, 0.45f));
-                GUI.Label(new Rect(painel.x + 760f, linhaY, 90f, 24f),
-                    c.Progresso + "/" + c.meta, estiloLinha);
-                linhaY += 28f;
-            }
+            int coluna = i % 3;
+            int linhaCard = i / 3;
+            Rect card = new Rect(
+                conteudoX + coluna * (largCard + espCard),
+                yCards + linhaCard * (altCard + espCard),
+                largCard, altCard);
+            DesenharPlacaProgresso(card, false);
+            float textoCardX = card.x + 12f;
+            if (DesenharIconeKit(new Rect(card.x + 10f,
+                card.y + 10f, 22f, 22f), iconesStats[i]))
+                textoCardX = card.x + 40f;
+            GUI.Label(new Rect(textoCardX, card.y + 6f,
+                card.xMax - textoCardX - 8f, 26f),
+                titulosStats[i], stCardTitulo);
+            GUI.Label(new Rect(card.x + 12f, card.y + 32f,
+                card.width - 24f, card.height - 40f),
+                detalhesStats[i], stCardDetalhe);
         }
+
+        // Próximas conquistas: as mais perto de completar, barra real.
+        var proximas = ProgressoOrbit.ConquistasQuaseProntas(3);
+        float altConq = proximas.Count > 0
+            ? (altCards - espCard * (proximas.Count - 1)) / proximas.Count
+            : altCards;
+        GUIStyle stConqNome = CriarEstiloLobby(estiloHeaderTexto);
+        stConqNome.fontSize = 16;
+        stConqNome.alignment = TextAnchor.MiddleLeft;
+        stConqNome.normal.textColor = Color.white;
+        GUIStyle stConqDesc = CriarEstiloLobby(estiloHeaderTexto);
+        stConqDesc.fontSize = 13;
+        stConqDesc.fontStyle = FontStyle.Normal;
+        stConqDesc.alignment = TextAnchor.MiddleLeft;
+        stConqDesc.normal.textColor = new Color(0.82f, 0.90f, 1f);
+        GUIStyle stConqNum = CriarEstiloLobby(estiloHeaderTexto);
+        stConqNum.fontSize = 14;
+        stConqNum.alignment = TextAnchor.MiddleCenter;
+        stConqNum.normal.textColor = new Color(0.55f, 1f, 0.70f);
+
+        if (proximas.Count == 0)
+        {
+            Rect card = new Rect(xConq, yCards, largConq, altCards);
+            DesenharPlacaProgresso(card, false);
+            GUI.Label(new Rect(card.x + 16f, card.center.y - 16f,
+                card.width - 32f, 32f),
+                "Todas as conquistas desbloqueadas! ★", stConqNome);
+        }
+        for (int i = 0; i < proximas.Count; i++)
+        {
+            ProgressoOrbit.Conquista c = proximas[i];
+            Rect card = new Rect(xConq,
+                yCards + i * (altConq + espCard), largConq, altConq);
+            DesenharPlacaProgresso(card, false);
+            float textoConqX = card.x + 14f;
+            if (DesenharIconeKit(new Rect(card.x + 12f,
+                card.y + 12f, 26f, 26f), "Icone_Conquista"))
+                textoConqX = card.x + 48f;
+            GUI.Label(new Rect(textoConqX, card.y + 8f,
+                card.xMax - textoConqX - 12f, 26f), c.nome, stConqNome);
+            GUI.Label(new Rect(textoConqX, card.y + 34f,
+                card.xMax - textoConqX - 12f, 24f),
+                c.descricao, stConqDesc);
+            float barraY = card.yMax - 34f;
+            DesenharBarraProgresso(new Rect(card.x + 14f, barraY,
+                card.width - 96f, 14f),
+                c.meta > 0 ? c.Progresso / (float)c.meta : 0f,
+                new Color(0.25f, 0.90f, 0.45f));
+            GUI.Label(new Rect(card.xMax - 76f, barraY - 5f, 64f, 24f),
+                c.Progresso + " / " + c.meta, stConqNum);
+        }
+    }
+
+    // Placa do kit desenhado para os cards do Progresso; sem o PNG,
+    // vidro escuro por código (fallback), sem erro.
+    private void DesenharPlacaProgresso(Rect area, bool focada)
+    {
+        Texture2D placa = focada
+            ? (ObterBotaoDesenhado("CardProgresso_Focado") ??
+               ObterBotaoDesenhado("CardProgresso_Normal"))
+            : ObterBotaoDesenhado("CardProgresso_Normal");
+        Color corAnt = GUI.color;
+        if (placa != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(area, placa, ScaleMode.StretchToFill, true);
+        }
+        else
+        {
+            GUI.color = focada
+                ? new Color(0.08f, 0.28f, 0.40f, 0.96f)
+                : new Color(0.05f, 0.15f, 0.25f, 0.92f);
+            GUI.DrawTexture(area, texBranca);
+            GUI.color = Color.white;
+            DesenharBordaRetangulo(area,
+                new Color(0.30f, 0.85f, 1f, focada ? 0.80f : 0.35f), 1.2f);
+        }
+        GUI.color = corAnt;
     }
 
     private void DesenharTelaConquistas(float w, float h, PerfilManager perfil)
