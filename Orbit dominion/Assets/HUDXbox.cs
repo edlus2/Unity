@@ -3720,24 +3720,17 @@ public class HUDXbox : MonoBehaviour
     // Barra de titulo das telas de modo (layout das referencias):
     // titulo a esquerda, guia de controles a direita, X pra voltar.
     // Devolve true se clicou no X.
-    private bool DesenharTituloModo(float w, string titulo, string guia)
+    private bool DesenharTituloModo(float w, string titulo)
     {
         float margem = Mathf.Clamp(w * 0.016f, 14f, 28f);
-        Rect barra = new Rect(margem, 62f, w - margem * 2f, 46f);
+        Rect barra = new Rect(margem, 14f, w - margem * 2f, 46f);
         DesenharPlacaModo(barra, false);
         GUIStyle stTit = new GUIStyle(estiloHeaderTexto);
         stTit.fontSize = 20;
         stTit.alignment = TextAnchor.MiddleLeft;
         stTit.normal.textColor = new Color(0.55f, 0.95f, 1f);
-        GUI.Label(new Rect(barra.x + 18f, barra.y, barra.width * 0.44f,
+        GUI.Label(new Rect(barra.x + 18f, barra.y, barra.width - 80f,
             barra.height), titulo, stTit);
-        GUIStyle stGuia = new GUIStyle(estiloHeaderTexto);
-        stGuia.fontSize = 12;
-        stGuia.fontStyle = FontStyle.Normal;
-        stGuia.alignment = TextAnchor.MiddleRight;
-        stGuia.normal.textColor = new Color(0.82f, 0.92f, 1f);
-        GUI.Label(new Rect(barra.x + barra.width * 0.44f, barra.y,
-            barra.width * 0.56f - 52f, barra.height), guia, stGuia);
         Rect btnX = new Rect(barra.xMax - 44f, barra.y + 8f, 32f, 30f);
         return DesenharBotaoCustomizado(btnX, null, "X",
             btnX.Contains(Event.current.mousePosition), -1);
@@ -5256,10 +5249,6 @@ public class HUDXbox : MonoBehaviour
             }
             DesenharBordaFoco(btnIniciar, true);
 
-            float alphaPisca = 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3.5f));
-            estiloPiscando.normal.textColor = new Color(1f, 0.92f, 0.35f, alphaPisca);
-            GUI.Label(new Rect(moldura.x, moldura.y + 315f, moldura.width, 35f),
-                "Pressione [A] no Controle Xbox ou [ENTER] no Teclado", estiloPiscando);
 
             GUI.Label(new Rect(moldura.x + 20f, moldura.y + moldura.height - 32f, moldura.width - 40f, 24f),
                 "v1.0  •  Suporte Controle Xbox & Teclado/Mouse", estiloCardNormal);
@@ -5274,30 +5263,8 @@ public class HUDXbox : MonoBehaviour
             return;
         }
 
-        // Barra Superior Translúcida (Header sci-fi). Na tela de
-        // modos ela sai: a referencia e limpa, so placa do titulo,
-        // cards e VOLTAR embaixo.
-        DadosLider liderEq = perfil.ObterLiderEquipado();
-        DadosSkin skinEq = perfil.ObterSkinEquipada();
-        if (telaAtual != TelaMenu.EscolherModo)
-        {
-        Color corAntesHeader = GUI.color;
-        if (texBranca != null)
-        {
-            GUI.color = new Color(0.03f, 0.08f, 0.14f, 0.72f);
-            GUI.DrawTexture(new Rect(40f, 14f, w - 80f, 42f), texBranca);
-
-            GUI.color = new Color(0.20f, 0.85f, 1f, 0.85f);
-            GUI.DrawTexture(new Rect(40f, 55f, w - 80f, 2f), texBranca);
-        }
-        GUI.color = corAntesHeader;
-
-        GUI.Label(new Rect(55f, 15f, w - 110f, 40f),
-            "MOEDAS: " + perfil.moedas + "   |   " + liderEq.nome + "   |   PATENTE: " + ProgressoOrbit.NomePatente +
-            "   |   CONQUISTAS: " + ProgressoOrbit.TotalConquistasDesbloqueadas + "/" + ProgressoOrbit.Conquistas.Count +
-            "   |   RECORDE ONDAS: " + Mathf.Max(perfil.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda),
-            estiloHeaderTexto);
-        }
+        // Sem barra superior MOEDAS/PATENTE/CONQUISTAS/RECORDE
+        // (pedido do Edlu): só a informação da página.
 
         if (telaAtual == TelaMenu.EscolherModo)
         {
@@ -5412,13 +5379,11 @@ public class HUDXbox : MonoBehaviour
             // direita, esquadra 5 slots embaixo, INICIAR grande e
             // VOLTAR pintado. Tudo proporcional: nao corta em
             // nenhuma resolucao (antes era fixo e estourava em 720p).
-            if (DesenharTituloModo(w, "MODO LIVRE — CONFIGURAR PARTIDA",
-                Btn("[D-Pad/Analógico] Navegar • [A] Selecionar • [LB/RB] Personagem/Skin • [B] Voltar",
-                    "[WASD/Setas] Navegar • [Enter] Selecionar • [Q/E] Personagem/Skin • [ESC] Voltar")))
+            if (DesenharTituloModo(w, "MODO LIVRE — CONFIGURAR PARTIDA"))
                 telaAtual = TelaMenu.EscolherModo;
 
             float margemX = Mathf.Clamp(w * 0.016f, 14f, 28f);
-            float painelY = 116f;
+            float painelY = 68f;
             float rodapeH = 54f;
             float slotsH = Mathf.Clamp(h * 0.235f, 128f, 188f);
             float painelH = h - painelY - slotsH - rodapeH - 22f;
@@ -5626,8 +5591,7 @@ public class HUDXbox : MonoBehaviour
             stTituloSlots.normal.textColor = new Color(0.85f, 0.96f, 1f);
             GUI.Label(new Rect(painelSlots.x, painelSlots.y + 4f,
                 painelSlots.width, 20f),
-                Btn("ESQUADRA DE COMBATE — [A] para Trocar",
-                    "ESQUADRA DE COMBATE — Clique ou [Enter] para Trocar"),
+                "ESQUADRA DE COMBATE",
                 stTituloSlots);
 
             float largSlot = (largGrupo - 36f - 4f * 12f) / 5f;
@@ -5787,15 +5751,13 @@ public class HUDXbox : MonoBehaviour
             // 5x2 de fases (cadeado, mini-chefe, chefe final),
             // VOLTAR pintado e JOGAR FASE grande. Proporcional,
             // sem cortar e sem dourado permanente.
-            if (DesenharTituloModo(w, "CAMPANHA — SELEÇÃO DE FASE",
-                Btn("[LB/RB] Nível • [D-Pad/Analógico] Fase • [A] Jogar • [B] Voltar",
-                    "[Q/E] Nível • [WASD/Setas] Fase • [Enter] Jogar • [ESC] Voltar")))
+            if (DesenharTituloModo(w, "CAMPANHA — SELEÇÃO DE FASE"))
                 telaAtual = TelaMenu.EscolherModo;
 
             float margemX = Mathf.Clamp(w * 0.016f, 14f, 28f);
             float janW = Mathf.Min(w - margemX * 2f, 1240f);
-            Rect janelaTorre = new Rect((w - janW) / 2f, 116f, janW,
-                h - 116f - 14f);
+            Rect janelaTorre = new Rect((w - janW) / 2f, 68f, janW,
+                h - 68f - 14f);
             DesenharPainelVidroEscuro(janelaTorre, new Color(0.18f, 0.85f, 1f));
             DesenharCantoneiras(janelaTorre,
                 new Color(0.35f, 0.92f, 1f, 0.8f), 24f, 3f);
@@ -5995,13 +5957,11 @@ public class HUDXbox : MonoBehaviour
             // recorde a esquerda, arena no centro, defesa/esquadra
             // a direita, INICIAR grande e VOLTAR pintado.
             // Proporcional, sem cortar, sem dourado permanente.
-            if (DesenharTituloModo(w, "SOBREVIVÊNCIA — ARENA DE CERCO",
-                Btn("[D-Pad/Analógico] Navegar • [A] Selecionar/Iniciar • [LB/RB] Comandante/Skin • [B] Voltar",
-                    "[WASD/Setas] Navegar • [Enter] Selecionar/Iniciar • [Q/E] Comandante/Skin • [ESC] Voltar")))
+            if (DesenharTituloModo(w, "SOBREVIVÊNCIA — ARENA DE CERCO"))
                 telaAtual = TelaMenu.EscolherModo;
 
             float margemX = Mathf.Clamp(w * 0.016f, 14f, 28f);
-            float painelY = 116f;
+            float painelY = 68f;
             float rodapeH = 54f;
             float painelH = h - painelY - rodapeH - 18f;
             float latLarg = Mathf.Clamp(w * 0.225f, 248f, 330f);
@@ -6294,10 +6254,7 @@ public class HUDXbox : MonoBehaviour
         float tituloY = naAba ? 70f : 62f;
         float painelY = naAba ? 112f : 104f;
         DesenharTextoComSombra(new Rect(0f, tituloY, w, 36f),
-            mostrarVoltar
-                ? titulo + Btn(" — [B] Voltar ao Início",
-                    " — [ESC] Voltar ao Início")
-                : titulo, estiloPainelTransparente);
+            titulo, estiloPainelTransparente);
         Rect painel = new Rect((w - 880f) / 2f, painelY, 880f,
             h - painelY - (mostrarVoltar ? 70f : 18f));
         DesenharPainelVidroEscuro(painel, corTema);
@@ -6816,14 +6773,6 @@ public class HUDXbox : MonoBehaviour
                 filtroConquistas = i;
             filtroX += largFiltro + 12f;
         }
-        GUIStyle stGuia = CriarEstiloLobby(estiloHeaderTexto);
-        stGuia.fontSize = 13;
-        stGuia.fontStyle = FontStyle.Normal;
-        stGuia.alignment = TextAnchor.MiddleRight;
-        stGuia.normal.textColor = new Color(0.70f, 0.84f, 0.94f, 0.90f);
-        GUI.Label(new Rect(filtroX + 8f, filtroY,
-            janela.xMax - pad - filtroX - 8f, 32f),
-            Btn("[Y] trocar filtro", "[Q/E] trocar filtro"), stGuia);
 
         // ---------- grade 2 colunas ----------
         var filtradas = new System.Collections.Generic.List<
@@ -7036,8 +6985,8 @@ public class HUDXbox : MonoBehaviour
         Color corTema = new Color(0.18f, 0.85f, 1f);
         float margemJanela = Mathf.Clamp(w * 0.016f, 14f, 28f);
         float largJanela = Mathf.Min(w - margemJanela * 2f, 1120f);
-        Rect janela = new Rect((w - largJanela) / 2f, 72f,
-            largJanela, h - 72f - 84f);
+        Rect janela = new Rect((w - largJanela) / 2f, 14f,
+            largJanela, h - 14f - 84f);
         DesenharPainelVidroEscuro(janela, corTema);
         DesenharCantoneiras(janela,
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
@@ -7067,15 +7016,6 @@ public class HUDXbox : MonoBehaviour
         DesenharLabelLobby(new Rect(tituloX + 34f, janela.y + 8f,
             largTitulo - 34f, 40f), tituloOpcoes, stTitulo);
 
-        GUIStyle stGuiaTopo = CriarEstiloLobby(estiloHeaderTexto);
-        stGuiaTopo.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
-        stGuiaTopo.fontStyle = FontStyle.Normal;
-        stGuiaTopo.alignment = TextAnchor.MiddleCenter;
-        stGuiaTopo.normal.textColor = new Color(0.80f, 0.92f, 1f);
-        GUI.Label(new Rect(janela.x + 60f, janela.y + 44f,
-            janela.width - 120f, 24f),
-            Btn("[B] Voltar ao Início", "[ESC] Voltar ao Início"),
-            stGuiaTopo);
 
         Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
         if (DesenharBotaoCustomizado(btnFecharX, null, "X",
@@ -7115,8 +7055,8 @@ public class HUDXbox : MonoBehaviour
         float pad = 28f;
         float conteudoX = janela.x + pad;
         float conteudoW = janela.width - pad * 2f;
-        float topoConteudo = janela.y + 76f;
-        float rodapeH = 36f;
+        float topoConteudo = janela.y + 56f;
+        float rodapeH = 10f;
         float alturaUtil = janela.yMax - rodapeH - topoConteudo;
         // 3 cabeçalhos de seção + 7 linhas + respiros; a linha
         // encolhe em tela baixa para caber inteira, sem cortar.
@@ -7355,17 +7295,6 @@ public class HUDXbox : MonoBehaviour
             }
         }
 
-        // ---------- guia do rodapé (PC/controle) ----------
-        GUIStyle stGuia = CriarEstiloLobby(estiloHeaderTexto);
-        stGuia.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
-        stGuia.fontStyle = FontStyle.Normal;
-        stGuia.alignment = TextAnchor.MiddleCenter;
-        stGuia.normal.textColor = new Color(0.82f, 0.92f, 1f);
-        GUI.Label(new Rect(janela.x + 24f, janela.yMax - rodapeH,
-            janela.width - 48f, 28f),
-            Btn("[D-Pad/Analógico] Escolher  •  [◀ ▶] Ajustar  •  [A] Alternar  •  [B] Voltar (salva sozinho)",
-                "[W/S] Escolher  •  [A/D] Ajustar  •  [Enter] Alternar  •  [ESC] Voltar (salva sozinho)"),
-            stGuia);
 
         // ---------- VOLTAR pintado embaixo (Opções mantém) ----------
         Rect btnVoltar = new Rect((w - 210f) / 2f, h - 76f, 210f, 66f);
@@ -7418,8 +7347,8 @@ public class HUDXbox : MonoBehaviour
         Color corTema = new Color(0.18f, 0.85f, 1f);
         float margemJanela = Mathf.Clamp(w * 0.016f, 14f, 28f);
         float largJanela = Mathf.Min(w - margemJanela * 2f, 1400f);
-        Rect janela = new Rect((w - largJanela) / 2f, 64f,
-            largJanela, h - 64f - 80f);
+        Rect janela = new Rect((w - largJanela) / 2f, 14f,
+            largJanela, h - 14f - 80f);
         DesenharPainelVidroEscuro(janela, corTema);
         DesenharCantoneiras(janela,
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
@@ -7438,15 +7367,6 @@ public class HUDXbox : MonoBehaviour
         DesenharLabelLobby(new Rect(tituloX + 34f, janela.y + 8f,
             largTitulo - 34f, 40f), tituloGuia, stTitulo);
 
-        GUIStyle stGuiaTopo = CriarEstiloLobby(estiloHeaderTexto);
-        stGuiaTopo.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
-        stGuiaTopo.fontStyle = FontStyle.Normal;
-        stGuiaTopo.alignment = TextAnchor.MiddleCenter;
-        stGuiaTopo.normal.textColor = new Color(0.80f, 0.92f, 1f);
-        GUI.Label(new Rect(janela.x + 60f, janela.y + 44f,
-            janela.width - 120f, 24f),
-            Btn("[B] Voltar ao Início", "[ESC] Voltar ao Início"),
-            stGuiaTopo);
 
         Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
         if (DesenharBotaoCustomizado(btnFecharX, null, "X",
@@ -7460,8 +7380,8 @@ public class HUDXbox : MonoBehaviour
         float pad = 22f;
         float gap = 16f;
         float colW = (janela.width - pad * 2f - gap * 2f) / 3f;
-        float topo = janela.y + 76f;
-        float rodapeH = 36f;
+        float topo = janela.y + 56f;
+        float rodapeH = 10f;
         float alturaUtil = janela.yMax - rodapeH - topo;
         float escala = Mathf.Clamp(alturaUtil / 760f, 0.68f, 1f);
 
@@ -7648,17 +7568,6 @@ public class HUDXbox : MonoBehaviour
             "Pausa na batalha; no preparo da Sobrevivência, " +
             "[View / Enter] inicia a onda já.", stTexto, escala);
 
-        // ---------- guia do rodapé (PC/controle) ----------
-        GUIStyle stGuia = CriarEstiloLobby(estiloHeaderTexto);
-        stGuia.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
-        stGuia.fontStyle = FontStyle.Normal;
-        stGuia.alignment = TextAnchor.MiddleCenter;
-        stGuia.normal.textColor = new Color(0.82f, 0.92f, 1f);
-        GUI.Label(new Rect(janela.x + 24f, janela.yMax - rodapeH,
-            janela.width - 48f, 28f),
-            Btn("[D-Pad/Analógico] Navegar  •  [B] Voltar ao Início",
-                "[W/S] Navegar  •  [ESC] Voltar ao Início"),
-            stGuia);
 
         // ---------- VOLTAR pintado embaixo (Como Jogar mantém) ----------
         Rect btnVoltar = new Rect((w - 210f) / 2f, h - 76f, 210f, 66f);
@@ -7845,14 +7754,6 @@ public class HUDXbox : MonoBehaviour
         DesenharCantoneiras(janela,
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
-        GUIStyle stTopoGuia = CriarEstiloLobby(estiloHeaderTexto);
-        stTopoGuia.fontSize = 13;
-        stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
-        GUI.Label(new Rect(janela.x + largColEsq + 30f, janela.y + 10f,
-            janela.width - largColEsq - 90f, 28f),
-            Btn("[Y] Categoria  •  [D-Pad] Navegar  •  [A] Equipar  •  [B] Voltar",
-                "[Q/E] Categoria  •  [Setas] Navegar  •  [Enter] Equipar  •  [ESC] Voltar"),
-            stTopoGuia);
 
         Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
         if (DesenharBotaoCustomizado(btnFecharX, null, "X",
@@ -8754,14 +8655,6 @@ public class HUDXbox : MonoBehaviour
         DesenharCantoneiras(janela,
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
-        GUIStyle stTopoGuia = CriarEstiloLobby(estiloHeaderTexto);
-        stTopoGuia.fontSize = 13;
-        stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
-        DesenharLabelLobby(new Rect(janela.x + largColEsq + 30f,
-            janela.y + 10f, janela.width - largColEsq - 90f, 28f),
-            Btn("[Y] Categoria  •  [D-Pad] Navegar  •  [A] Comprar  •  [B] Voltar",
-                "[Q/E] Categoria  •  [Setas] Navegar  •  [Enter] Comprar  •  [ESC] Voltar"),
-            stTopoGuia);
 
         Rect btnFecharX = new Rect(janela.xMax - 46f, janela.y + 8f, 34f, 30f);
         if (!confirmandoCompra && DesenharBotaoCustomizado(btnFecharX, null, "X",
