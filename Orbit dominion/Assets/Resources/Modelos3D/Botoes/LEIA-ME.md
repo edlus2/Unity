@@ -106,3 +106,10 @@ arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
   `Cenario_BaseLunar.png`, `Cenario_Pantano.png` e
   `Cenario_Cratera.png`), com LEIA-ME próprio lá dentro.
 - PlacaTituloModo.png — placa do título das telas de modo
+- Dificuldade/recompensa do Modo Livre: `BotaoDifFacil_Normal/Focado/Selecionado.png`,
+  `BotaoDifNormal_Normal/Focado/Selecionado.png` e
+  `BotaoDifDificil_Normal/Focado/Selecionado.png` (verde/amarelo/vermelho,
+  vidro escuro com moldura da cor; texto é do código por cima),
+  `PilulaRecompensa.png` (faixa dourada da recompensa) e
+  `FaixaCenarioModo.png` (trapézio embaixo do cenário com
+  dificuldade/recompensa). Sem os PNGs cai no desenho por código.
