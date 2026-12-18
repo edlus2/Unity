@@ -6545,9 +6545,16 @@ public class HUDXbox : MonoBehaviour
     private void DesenharTelaBolsaEstiloGrade(float w, float h, PerfilManager perfil)
     {
         Color corTemaBolsa = new Color(0.18f, 0.85f, 1f);
-        float largJanela = Mathf.Min(w - 48f, 1460f);
-        Rect janela = new Rect((w - largJanela) / 2f, 66f,
-            largJanela, h - 84f);
+        // Painel sempre com margem nas laterais e embaixo, em
+        // qualquer proporção (a foto do Edlu cortava nos cantos).
+        float margemJanela = Mathf.Clamp(w * 0.016f, 14f, 28f);
+        float largJanela = Mathf.Min(w - margemJanela * 2f, 1460f);
+        Rect janela = new Rect((w - largJanela) / 2f, 70f,
+            largJanela, h - 70f - 16f);
+        // Colunas proporcionais à largura do painel (antes eram
+        // fixas 300/324 e apertavam/cortavam em tela estreita).
+        float largColEsq = Mathf.Clamp(janela.width * 0.235f, 238f, 300f);
+        float largColDir = Mathf.Clamp(janela.width * 0.255f, 258f, 324f);
         DesenharPainelVidroEscuro(janela, corTemaBolsa);
         DesenharCantoneiras(janela,
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
@@ -6555,8 +6562,8 @@ public class HUDXbox : MonoBehaviour
         GUIStyle stTopoGuia = CriarEstiloLobby(estiloHeaderTexto);
         stTopoGuia.fontSize = 13;
         stTopoGuia.normal.textColor = new Color(0.80f, 0.94f, 1f);
-        GUI.Label(new Rect(janela.x + 330f, janela.y + 10f,
-            janela.width - 390f, 28f),
+        GUI.Label(new Rect(janela.x + largColEsq + 30f, janela.y + 10f,
+            janela.width - largColEsq - 90f, 28f),
             Btn("[Y] Categoria  •  [D-Pad] Navegar  •  [A] Equipar  •  [B] Voltar",
                 "[Q/E] Categoria  •  [Setas] Navegar  •  [Enter] Equipar  •  [ESC] Voltar"),
             stTopoGuia);
@@ -6662,8 +6669,8 @@ public class HUDXbox : MonoBehaviour
         Rect rectHoverBolsaTela = Rect.zero;
 
         // ---------- coluna esquerda ----------
-        Rect colEsq = new Rect(janela.x + 18f, janela.y + 44f,
-            300f, janela.height - 62f);
+        Rect colEsq = new Rect(janela.x + 14f, janela.y + 44f,
+            largColEsq, janela.height - 58f);
         DesenharPainelVidroEscuro(colEsq, new Color(0.16f, 0.65f, 0.90f));
         DesenharCantoneiras(colEsq,
             new Color(0.35f, 0.92f, 1f, 0.70f), 20f, 2.5f);
@@ -6899,8 +6906,8 @@ public class HUDXbox : MonoBehaviour
         }
 
         // ---------- coluna direita: DETALHES DO ITEM ----------
-        Rect colDir = new Rect(janela.xMax - 18f - 324f,
-            janela.y + 44f, 324f, janela.height - 62f);
+        Rect colDir = new Rect(janela.xMax - 14f - largColDir,
+            janela.y + 44f, largColDir, janela.height - 58f);
         DesenharPainelVidroEscuro(colDir, new Color(0.16f, 0.65f, 0.90f));
         DesenharCantoneiras(colDir,
             new Color(0.35f, 0.92f, 1f, 0.70f), 20f, 2.5f);
@@ -7019,8 +7026,8 @@ public class HUDXbox : MonoBehaviour
 
         // Vitrine do item focado: nave equipada gira em 3D nas
         // abas Naves/Skins; soldado mostra o retrato grande.
-        float altVitrineDir = Mathf.Clamp(colDir.height * 0.30f,
-            170f, 280f);
+        float altVitrineDir = Mathf.Clamp(colDir.height * 0.27f,
+            118f, 260f);
         Rect areaVitrineDir = new Rect(colDir.x + 18f, colDir.y + 46f,
             colDir.width - 36f, altVitrineDir);
         {
@@ -7163,16 +7170,18 @@ public class HUDXbox : MonoBehaviour
 
         // Rodapé pequeno: A SELECIONAR / B VOLTAR (sem Voltar grande)
         float yRodape = colDir.yMax - 40f;
-        DesenharPromptPequenoBolsa(new Rect(colDir.x + 18f, yRodape,
-            150f, 28f), Btn("A", "Enter"),
+        float largPrompt = (colDir.width - 44f) / 2f;
+        DesenharPromptPequenoBolsa(new Rect(colDir.x + 14f, yRodape,
+            largPrompt, 28f), Btn("A", "Enter"),
             new Color(0.15f, 0.75f, 0.35f), "SELECIONAR");
-        DesenharPromptPequenoBolsa(new Rect(colDir.xMax - 168f, yRodape,
-            150f, 28f), Btn("B", "ESC"),
+        DesenharPromptPequenoBolsa(new Rect(
+            colDir.xMax - 14f - largPrompt, yRodape,
+            largPrompt, 28f), Btn("B", "ESC"),
             new Color(0.85f, 0.22f, 0.22f), "VOLTAR");
 
         // ---------- centro: INVENTÁRIO ----------
-        Rect colCentro = new Rect(colEsq.xMax + 16f, janela.y + 44f,
-            colDir.x - colEsq.xMax - 32f, janela.height - 62f);
+        Rect colCentro = new Rect(colEsq.xMax + 12f, janela.y + 44f,
+            colDir.x - colEsq.xMax - 24f, janela.height - 58f);
         DesenharPainelVidroEscuro(colCentro,
             new Color(0.16f, 0.65f, 0.90f));
         DesenharCantoneiras(colCentro,
@@ -7194,17 +7203,23 @@ public class HUDXbox : MonoBehaviour
         // Grade 4 colunas; slots vazios até fechar 4 fileiras
         // (16) ganham cadeado, igual à referência.
         int colunas = 4;
-        float espaco = 14f;
-        float largCard = (colCentro.width - 32f
-            - (colunas - 1) * espaco) / colunas;
-        float altCard = largCard * 1.12f;
+        float espaco = 12f;
+        Rect viewPortBolsa = new Rect(colCentro.x + 14f,
+            colCentro.y + 48f, colCentro.width - 28f,
+            colCentro.height - 62f);
         int totalSlots = Mathf.Max(16, ids.Count);
         int totalLinhas = Mathf.CeilToInt(totalSlots / (float)colunas);
+        // Card cabe na largura E na altura: 4 fileiras inteiras
+        // sem cortar embaixo (rolagem só se passar de 16 itens).
+        float largCard = (viewPortBolsa.width - 16f
+            - (colunas - 1) * espaco) / colunas;
+        float altMaxCard = (viewPortBolsa.height
+            - 3f * espaco - 14f) / 4f;
+        float altCard = Mathf.Min(largCard * 1.12f, altMaxCard);
+        largCard = Mathf.Min(largCard, altCard / 1.12f);
         float alturaConteudo = totalLinhas * (altCard + espaco) + 8f;
-
-        Rect viewPortBolsa = new Rect(colCentro.x + 16f,
-            colCentro.y + 48f, colCentro.width - 32f,
-            colCentro.height - 62f);
+        float xGrade = Mathf.Max(0f, (viewPortBolsa.width - 16f
+            - (colunas * largCard + (colunas - 1) * espaco)) / 2f);
         scrollPos = GUI.BeginScrollView(viewPortBolsa, scrollPos,
             new Rect(0f, 0f, viewPortBolsa.width - 16f,
                 alturaConteudo));
@@ -7218,7 +7233,7 @@ public class HUDXbox : MonoBehaviour
         {
             int col = i % colunas;
             int lin = i / colunas;
-            Rect rectCard = new Rect(col * (largCard + espaco),
+            Rect rectCard = new Rect(xGrade + col * (largCard + espaco),
                 lin * (altCard + espaco), largCard, altCard);
             bool vazio = i >= ids.Count;
 
