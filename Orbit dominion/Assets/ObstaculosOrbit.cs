@@ -165,6 +165,7 @@ public static class ObstaculosOrbit
             if (!empurrou) break;
         }
 
+        posicao = MapaTerrenoOrbit.ResolverCorte(posicao, dt);
         return posicao;
     }
 

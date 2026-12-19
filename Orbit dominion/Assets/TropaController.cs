@@ -192,6 +192,8 @@ public class TropaController : MonoBehaviour
 
     private void MoverPara(Vector3 destino)
     {
+        // Mapa da ponte: cruza pelo ponto de passagem, sem travar na beira.
+        destino = MapaTerrenoOrbit.DestinoTerrestre(transform.position, destino);
         Vector3 dir = (new Vector3(destino.x, transform.position.y, destino.z) - transform.position);
         dir.y = 0f;
         if (dir.sqrMagnitude > 0.01f)

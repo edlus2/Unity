@@ -75,6 +75,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static Vector2 gradeOrigem;   // canto mínimo (x,z) da grade
     private static Vector2 gradePasso;    // distância entre pontos da grade
     private static GameObject raizAtual;
+    private static int indiceMapaAtual = -1;
+    public static bool MapaPonteAtivo => indiceMapaAtual == 1 && TerrenoAtivo;
+    public static bool MapaCrateraAtivo => indiceMapaAtual == 4 && TerrenoAtivo;
 
     public static bool TerrenoAtivo => gradeAlturas != null && raizAtual != null;
 
@@ -103,6 +106,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             Destroy(raizAtual);
         raizAtual = null;
         gradeAlturas = null;
+        indiceMapaAtual = -1;
         // Os obstáculos sólidos são das decorações deste mapa: somem
         // junto com o terreno, para a próxima partida não colidir
         // com árvore invisível do mapa anterior.
@@ -176,6 +180,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         GameObject raiz = new GameObject("MapaEditavel_" + nomeMapa);
         raizAtual = raiz;
+        indiceMapaAtual = indiceMapa;
 
         MapaTerrenoOrbit parametros = raiz.AddComponent<MapaTerrenoOrbit>();
         parametros.indiceMapa = indiceMapa;
@@ -236,6 +241,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             aoProgredir?.Invoke(0.97f, "Soltando as nuvens...");
         }
+
+        // 4b) Estruturas do relevo especial: ponte do Mapa 2 e
+        // barranco de pedras da cratera do Mapa 5.
+        GameObject grupoEstruturas = CriarGrupo(raiz.transform, "04b_Estruturas");
+        GerarEstruturasMapa(grupoEstruturas.transform, indiceMapa, trechosEstrada, larguraEstrada);
 
         // 5) Céu: nuvens 3D se movendo devagar (menos na Lua/Cratera)
         GameObject grupoCeu = CriarGrupo(raiz.transform, "05_Ceu");
@@ -793,6 +803,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     }
                 }
 
+                altura = AplicarRelevoEspecial(indiceMapa, ponto, altura, trechos, larguraEstrada);
                 alturas[x, z] = altura;
             }
 
@@ -1865,6 +1876,180 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // ------------------------------------------------------------------ estradas (faixas no chão)
     // Progresso desta etapa: textura da estrada 0–0,7, fitas e postes
     // de cada trecho 0,7–1 (um respiro por trecho).
+
+    // Relevo especial aprovado: Mapa 5 = cratera afundada de verdade
+    // (fundo plano, borda elevada, rua em rampa); Mapa 2 = corte no
+    // meio (cânion fundo) atravessável só pela ponte central.
+    private static float AplicarRelevoEspecial(int indiceMapa, Vector2 ponto, float altura,
+        List<Vector2[]> trechos, float larguraEstrada)
+    {
+        if (indiceMapa == 4)
+        {
+            float r = ponto.magnitude;
+            float perfil;
+            if (r <= 17f) perfil = -3.2f;
+            else if (r <= 36f) perfil = Mathf.Lerp(-3.2f, 2.3f, Mathf.SmoothStep(17f, 36f, r));
+            else perfil = Mathf.Lerp(2.3f, altura, Mathf.SmoothStep(36f, 50f, r));
+            float resultado = r < 50f ? perfil : altura;
+            // Rua escavada: perto do traçado, a altura segue a rampa
+            // (fundo -> borda -> fora), sem degrau na borda.
+            if (trechos.Count > 0)
+            {
+                float dist = DistanciaAteEstrada(ponto, trechos, out _, null);
+                float faixa = larguraEstrada * 0.5f + 3.5f;
+                if (dist < faixa && r < 54f)
+                {
+                    float rampa = r <= 17f ? -3.2f
+                        : Mathf.Lerp(-3.2f, Mathf.Max(altura, 0.6f), Mathf.SmoothStep(17f, 46f, r));
+                    float peso = 1f - Mathf.SmoothStep(larguraEstrada * 0.5f, faixa, dist);
+                    resultado = Mathf.Lerp(resultado, rampa, peso);
+                }
+            }
+            return resultado;
+        }
+        if (indiceMapa == 1)
+        {
+            float ax = Mathf.Abs(ponto.x);
+            float resultado = altura;
+            if (ax < 18f)
+            {
+                float fundo = -6.5f;
+                resultado = ax <= 10f ? fundo
+                    : Mathf.Lerp(fundo, altura, Mathf.SmoothStep(10f, 18f, ax));
+            }
+            // Ponte: faixa central plana ligando os dois lados.
+            float az = Mathf.Abs(ponto.y);
+            if (ax < 18f && az < 9f)
+            {
+                float peso = 1f - Mathf.SmoothStep(6f, 9f, az);
+                resultado = Mathf.Lerp(resultado, 0.7f, peso);
+            }
+            return resultado;
+        }
+        return altura;
+    }
+
+    // Ponto de passagem da ponte: tropa/creep/guarda que precisa
+    // cruzar o corte anda até a entrada, atravessa e segue. Sem
+    // isto marchava reto e travava na beira do cânion.
+    public static Vector3 DestinoTerrestre(Vector3 atual, Vector3 destino)
+    {
+        if (!MapaPonteAtivo) return destino;
+        bool cruza = (atual.x < -2f && destino.x > 2f) ||
+                     (atual.x > 2f && destino.x < -2f);
+        bool destinoNoCorte = Mathf.Abs(destino.x) < 11f && Mathf.Abs(destino.z) > 7f;
+        if (!cruza && !destinoNoCorte) return destino;
+        float ladoAtual = atual.x >= 0f ? 1f : -1f;
+        if (Mathf.Abs(atual.z) > 5.5f || Mathf.Abs(atual.x) > 17f)
+            return new Vector3(ladoAtual * 16f, atual.y, 0f);
+        if (Mathf.Abs(destino.x) <= 2f && Mathf.Abs(destino.z) <= 7f)
+            return destino; // posto do meio da ponte
+        float ladoDestino = destino.x >= 0f ? 1f : -1f;
+        return new Vector3(ladoDestino * 16f, atual.y, 0f);
+    }
+
+    // Bloqueio do corte para quem anda no chão (tropa, creep, nave
+    // pousada): dentro do cânion fora da ponte, empurra de volta
+    // para a margem mais perto. Voando não passa por aqui.
+    public static Vector3 ResolverCorte(Vector3 posicao, float dt)
+    {
+        if (!MapaPonteAtivo || dt <= 0f) return posicao;
+        if (Mathf.Abs(posicao.x) < 10.5f && Mathf.Abs(posicao.z) > 6.5f)
+        {
+            float alvoX = posicao.x >= 0f ? 10.5f : -10.5f;
+            float passo = Mathf.Min(Mathf.Abs(alvoX - posicao.x), 8f * dt);
+            posicao.x += Mathf.Sign(alvoX - posicao.x) * passo;
+        }
+        return posicao;
+    }
+
+    private static Material MaterialEstrutura(Color cor)
+    {
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        Material m = new Material(shader);
+        m.color = cor;
+        return m;
+    }
+
+    private static void CaixaEstrutura(Transform pai, string nome, Vector3 posicao,
+        Vector3 escala, Color cor)
+    {
+        GameObject caixa = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        caixa.name = nome;
+        caixa.transform.SetParent(pai, false);
+        caixa.transform.position = posicao;
+        caixa.transform.localScale = escala;
+        MeshRenderer mr = caixa.GetComponent<MeshRenderer>();
+        if (mr != null) mr.sharedMaterial = MaterialEstrutura(cor);
+        Collider col = caixa.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+    }
+
+    private static void GerarEstruturasMapa(Transform pai, int indiceMapa,
+        List<Vector2[]> trechos, float larguraEstrada)
+    {
+        if (indiceMapa == 1)
+        {
+            Color metal = new Color(0.32f, 0.38f, 0.46f);
+            Color detalhe = new Color(0.10f, 0.65f, 0.85f);
+            CaixaEstrutura(pai, "Ponte_Tabuleiro", new Vector3(0f, 0.15f, 0f),
+                new Vector3(36f, 1.1f, 13f), metal);
+            CaixaEstrutura(pai, "Ponte_Borda_Norte", new Vector3(0f, 1.15f, 6.2f),
+                new Vector3(36f, 0.9f, 0.6f), detalhe);
+            CaixaEstrutura(pai, "Ponte_Borda_Sul", new Vector3(0f, 1.15f, -6.2f),
+                new Vector3(36f, 0.9f, 0.6f), detalhe);
+            for (int i = -1; i <= 1; i++)
+                CaixaEstrutura(pai, "Ponte_Pilar_" + (i + 2),
+                    new Vector3(i * 8f, -3.2f, 0f), new Vector3(2.2f, 7f, 8f), metal);
+            // Pedras nas margens do cânion (menos na ponte).
+            System.Random rng = new System.Random(777);
+            for (float z = -58f; z <= 58f; z += 7f)
+            {
+                if (Mathf.Abs(z) < 10f) continue;
+                foreach (float lado in new[] { -12.5f, 12.5f })
+                {
+                    Vector3 pos = new Vector3(lado, AlturaSolo(new Vector3(lado, 0f, z)) + 0.4f, z);
+                    PedraBarranco(pai, pos, 1.4f + (float)rng.NextDouble(), rng);
+                }
+            }
+        }
+        else if (indiceMapa == 4)
+        {
+            // Anel de pedras na borda da cratera, aberto onde a rua passa.
+            System.Random rng = new System.Random(555);
+            for (int i = 0; i < 44; i++)
+            {
+                float ang = i / 44f * Mathf.PI * 2f;
+                Vector2 ponto = new Vector2(Mathf.Cos(ang) * 37f, Mathf.Sin(ang) * 37f);
+                if (trechos.Count > 0 &&
+                    DistanciaAteEstrada(ponto, trechos, out _, null) < larguraEstrada * 0.5f + 3f)
+                    continue;
+                Vector3 pos = new Vector3(ponto.x,
+                    AlturaSolo(new Vector3(ponto.x, 0f, ponto.y)) + 0.3f, ponto.y);
+                PedraBarranco(pai, pos, 1.6f + (float)rng.NextDouble() * 1.4f, rng);
+            }
+        }
+    }
+
+    private static void PedraBarranco(Transform pai, Vector3 posicao, float escala,
+        System.Random rng)
+    {
+        GameObject pedra = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        pedra.name = "Pedra_Barranco";
+        pedra.transform.SetParent(pai, false);
+        pedra.transform.position = posicao;
+        pedra.transform.rotation = Quaternion.Euler(
+            (float)rng.NextDouble() * 30f, (float)rng.NextDouble() * 360f, 0f);
+        pedra.transform.localScale = new Vector3(escala * 1.5f, escala, escala * 1.2f);
+        MeshRenderer mr = pedra.GetComponent<MeshRenderer>();
+        if (mr != null)
+            mr.sharedMaterial = MaterialEstrutura(new Color(0.36f, 0.30f, 0.28f));
+        Collider col = pedra.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        ObstaculosOrbit.RegistrarDecoracao(posicao, escala * 0.85f);
+    }
+
     private static IEnumerator GerarEstradasRotina(
         Transform pai, int indiceMapa, float larguraEstrada, List<Vector2[]> trechos,
         System.Action<float, string> aoProgredir)
@@ -2122,6 +2307,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (trechos.Count > 0 &&
                 DistanciaAteEstrada(ponto, trechos, out _, null) < larguraEstrada * 0.5f + 2.6f)
                 continue;
+            if (indiceMapa == 1 && Mathf.Abs(x) < 18f) continue; // cânion+ponte livres
+            if (indiceMapa == 4 && Mathf.Abs(Vector2.Distance(ponto, Vector2.zero) - 37f) < 5f) continue; // barranco
 
             float y = AlturaSolo(new Vector3(x, 0f, z));
             Vector3 posicao = new Vector3(x, y, z);

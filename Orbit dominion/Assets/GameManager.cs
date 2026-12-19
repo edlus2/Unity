@@ -1060,6 +1060,12 @@ public class GameManager : MonoBehaviour
                 };
 
                 Vector3[] layoutEscolhido = formacoesPostos[idxMapa % formacoesPostos.Length];
+                // Mapa 2 (ponte): posto neutro no meio da ponte, um de cada lado.
+                if (idxMapa == 1)
+                    layoutEscolhido = new Vector3[] { new Vector3(0f, 0.5f, 0f), new Vector3(-distPostoX, 0.5f, distPostoZ), new Vector3(distPostoX, 0.5f, -distPostoZ) };
+                // Mapa 5 (cratera): posto neutro no fundo da cratera, rua em rampa até ele.
+                if (idxMapa == 4)
+                    layoutEscolhido = new Vector3[] { new Vector3(0f, 0.5f, 0f), new Vector3(-distPostoX * 1.2f, 0.5f, distPostoZ), new Vector3(distPostoX * 1.2f, 0.5f, distPostoZ) };
                 for (int i = 0; i < postosAtivos.Count; i++)
                 {
                     postosAtivos[i].transform.position = layoutEscolhido[i % layoutEscolhido.Length];
