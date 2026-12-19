@@ -55,6 +55,21 @@ public static class ModeloOrbit
         public const float BaseCentral = 0f;  // Base_Central.fbx
         public const float Decoracao = 0f;    // todas as Decoracao_*.fbx
 
+        // Base própria de cada personagem (Base_0..9_<Nome>), na
+        // ordem do catálogo de líderes. A Base_0_VanguardaEstelar
+        // (Tripo, 19/12) veio com a entrada para +Z, giro 0; os
+        // outros continuam 0 até cada modelo ser revisado.
+        public static readonly float[] BasePorLider =
+        {
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+        };
+
+        public static float GiroBase(int liderId)
+        {
+            return (liderId >= 0 && liderId < BasePorLider.Length)
+                ? BasePorLider[liderId] : BaseCentral;
+        }
+
         // Na ordem do catálogo: Soldado, Atirador, Tanque, Artilharia,
         // Colosso, Corredor, Sniper, Walker, Orbital, Titã, Rover,
         // Batedora ET.
@@ -82,16 +97,17 @@ public static class ModeloOrbit
             0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
-        // Chao_0 (robô de uma roda): frente do FBX é +Z (conferido na
-        // revisão do modelo e no _Pivos.txt) e o conjunto do
-        // RoboChaoOrbit já encara a mira (rumo = atan2(mira.x, mira.z),
-        // ou seja, +Z do conjunto = direção do tiro). Giro tem que ser
-        // 0: o 180 colocado em 19/12 virou o corpo de costas para o
-        // tiro (foto do teste). Andar "de costas" andando para o lado
-        // oposto da mira é o twin-stick, igual à nave.
+        // Chao_0 (robô azul de uma roda, sem rig, arma já apontando
+        // para a frente): o FBX do Tripo veio virado 45 graus (a
+        // referência era de frente em 3/4), então a frente/arma dele
+        // aponta na diagonal +X+Z. O giro de -45 traz a frente para
+        // o +Z do conjunto, que já encara a mira (rumo =
+        // atan2(mira.x, mira.z), +Z = direção do tiro). Conferido na
+        // revisão do modelo (frente simétrica e arma centrada a -45).
+        // Os outros Chao_* continuam 0 até cada modelo ser revisado.
         public static readonly float[] ChaoPorLider =
         {
-            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+            -45f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
         // Chao_Inimigo (robô vermelho do comandante): mesmo caminho
@@ -158,9 +174,9 @@ public static class ModeloOrbit
     public const string NomeChaoET = "Chao_NavinhaET";       // era Chao_ET
     // Robô de uma roda do comandante inimigo (forma pousada dele):
     // Personagens/Chao_Inimigo.fbx + partes fatiadas na revisão
-    // (_Corpo/_Roda/_BracoEsquerdo/_BracoDireito + _Pivos.txt) e,
-    // desde 19/12, Chao_Inimigo_Rig.fbx (tronco+braços com rig, sem
-    // os ossos da parte de baixo; a roda continua da parte _Roda).
+    // (_Corpo/_Roda/_BracoEsquerdo/_BracoDireito + _Pivos.txt).
+    // O Chao_Inimigo_Rig.fbx antigo é IGNORADO (Edlu achou feio em
+    // 19/12): mesmo se o arquivo continuar na pasta, nada carrega ele.
     public const string NomeChaoInimigo = "Chao_Inimigo";
 
     // Robô de uma roda por personagem: Chao_<id>_<Nome>, mesmo número
@@ -170,6 +186,16 @@ public static class ModeloOrbit
     {
         if (liderId < 0 || liderId >= NomesNavePorLider.Length) return null;
         return "Chao_" + NomesNavePorLider[liderId].Substring(5);
+    }
+
+    // Base própria de cada personagem: Base_<id>_<Nome>, mesmo
+    // número e nome da nave (Base_0_VanguardaEstelar...), em
+    // Modelos3D/bases/. Sem o arquivo, a base central do jogador
+    // continua a Base_Central de sempre (ver BaseController).
+    public static string NomeBaseLider(int liderId)
+    {
+        if (liderId < 0 || liderId >= NomesNavePorLider.Length) return null;
+        return "Base_" + NomesNavePorLider[liderId].Substring(5);
     }
 
     public static readonly string[] NomesTropaPorTipo =
@@ -316,13 +342,23 @@ public static class ModeloOrbit
         return null;
     }
 
+    // Base própria do personagem (base central do jogador), ou
+    // null se ele ainda não tem Base_<id>_<Nome> em bases/ — aí a
+    // base central continua a Base_Central atual.
+    public static string CaminhoModeloBaseLider(int liderId)
+    {
+        string nome = NomeBaseLider(liderId);
+        if (nome == null) return null;
+        string caminho = "Modelos3D/" + nome;
+        return ExisteModelo(caminho) ? caminho : null;
+    }
+
     // Robô de uma roda do comandante inimigo, ou null sem o arquivo
     // (aí ele pousa como mini nave menor, igual ao jogador sem robô).
     public static string CaminhoModeloChaoInimigo()
     {
         if (ExisteModelo("Modelos3D/" + NomeChaoInimigo) ||
-            ExisteModelo("Modelos3D/" + NomeChaoInimigo + "_Corpo") ||
-            ExisteModelo("Modelos3D/" + NomeChaoInimigo + "_Rig"))
+            ExisteModelo("Modelos3D/" + NomeChaoInimigo + "_Corpo"))
             return "Modelos3D/" + NomeChaoInimigo;
         return null;
     }
@@ -337,7 +373,9 @@ public static class ModeloOrbit
     //   Naves/      Nave_Padrao, Nave_0..9_<Nome>
     //               (nomes antigos NaveLider/Voo_* valem)
     //   Soldados/   Tropa_<id>_<Nome> (comprados com energia)
-    //   Bases/      Base_Central, Base_Casinha
+    //   Bases/      Base_Central, Base_Casinha, Base_<id>_<Nome>
+    //               (base própria de cada personagem; a pasta real
+    //               do Edlu é bases/ em minúsculas, também procurada)
     //   Decoracoes/ Decoracao_*
     //   Skins/      reservada para as skins futuras
     // O carregador procura PRIMEIRO na subpasta nova e, se não achar,
@@ -696,14 +734,12 @@ public static class ModeloOrbit
     }
 
     // Parte fatiada do robô de chão (Chao_0_..._Corpo/_Roda/_Braco*)
-    // e o tronco+braços com rig (Chao_Inimigo_Rig) usam a textura do
-    // modelo base (Chao_0_..._Color.jpg).
+    // usa a textura do modelo base (Chao_0_..._Color.jpg).
     private static string NomeBaseParteRobo(string nomeModelo)
     {
         if (string.IsNullOrEmpty(nomeModelo)) return null;
         foreach (string sufixo in new[]
-            { "_Corpo", "_Roda", "_BracoEsquerdo", "_BracoDireito",
-              "_Rig" })
+            { "_Corpo", "_Roda", "_BracoEsquerdo", "_BracoDireito" })
         {
             if (nomeModelo.EndsWith(sufixo))
                 return nomeModelo.Substring(
@@ -743,6 +779,11 @@ public static class ModeloOrbit
                 if (nomeModelo.StartsWith("Arma_"))
                 {
                     cor = new Color(0.35f, 0.45f, 0.50f);
+                    return true;
+                }
+                if (nomeModelo.StartsWith("Base_"))
+                {
+                    cor = new Color(0.55f, 0.62f, 0.70f);
                     return true;
                 }
                 if (nomeModelo.StartsWith("Personagem_"))
