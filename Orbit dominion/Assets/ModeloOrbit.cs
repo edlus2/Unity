@@ -99,15 +99,19 @@ public static class ModeloOrbit
 
         // Chao_0 (robô azul de uma roda, sem rig, arma já apontando
         // para a frente): o FBX do Tripo veio virado 45 graus (a
-        // referência era de frente em 3/4), então a frente/arma dele
-        // aponta na diagonal +X+Z. O giro de -45 traz a frente para
-        // o +Z do conjunto, que já encara a mira (rumo =
-        // atan2(mira.x, mira.z), +Z = direção do tiro). Conferido na
-        // revisão do modelo (frente simétrica e arma centrada a -45).
+        // referência era de frente em 3/4) — no arquivo, a
+        // frente/arma aponta na diagonal +X+Z (conferido na
+        // geometria: eixo de simetria a +45 e ponta da arma no
+        // extremo +X+Z). MAS o Unity espelha o eixo X ao importar
+        // FBX (mão direita -> mão esquerda), então no jogo a frente
+        // cai na diagonal -X+Z, ou seja, a -45 do +Z do conjunto.
+        // O giro certo é +45, que traz a frente para o +Z (rumo =
+        // atan2(mira.x, mira.z), +Z = direção do tiro). Com -45 ele
+        // ficava a -90, atirando de lado (foto do Edlu em 19/12).
         // Os outros Chao_* continuam 0 até cada modelo ser revisado.
         public static readonly float[] ChaoPorLider =
         {
-            -45f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+            45f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
         // Chao_Inimigo (robô vermelho do comandante): mesmo caminho
