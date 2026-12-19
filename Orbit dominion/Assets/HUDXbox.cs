@@ -742,10 +742,63 @@ public class HUDXbox : MonoBehaviour
             return;
         }
         vitrineModeloNave = pivo;
+        AjustarEnquadramentoVitrine(pivo, palco, ehNave);
         if (aplicarTint)
         {
             ModeloOrbit.Tingir(vitrineModeloNave, corTint, 0.55f);
             vitrineTintSujo = true;
+        }
+    }
+
+    // Fit por largura/altura projetada: nave larga nos dois eixos
+    // (disco ET da Batedora) cortava na borda direita da vitrine,
+    // porque a camera fica perto (z = 1,2) e a parte da frente
+    // amplia na perspectiva. Mede os vertices reais ja na pose da
+    // vitrine (caixa envolvente exageraria numa nave comum, de
+    // bico e cauda estreitos) e so encolhe o pivo se passar de
+    // 92% do quadro; nave que ja cabe nao muda de tamanho.
+    private void AjustarEnquadramentoVitrine(GameObject pivo,
+        Transform palco, bool ehNave)
+    {
+        if (pivo == null || palco == null) return;
+        pivo.transform.localRotation = ehNave
+            ? PoseNaveVitrine : Quaternion.identity;
+
+        float aspecto = (texturaVitrine3D != null &&
+                texturaVitrine3D.height > 0)
+            ? (float)texturaVitrine3D.width / texturaVitrine3D.height
+            : 1f;
+        float tanVertical = Mathf.Tan(30f * Mathf.Deg2Rad); // FOV 60
+        float tanHorizontal = tanVertical * Mathf.Max(0.5f, aspecto);
+        const float limite = 0.92f;
+        float maior = 0f;
+
+        foreach (MeshFilter filtro in
+                 pivo.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (filtro == null || filtro.sharedMesh == null) continue;
+            Vector3[] vertices = filtro.sharedMesh.vertices;
+            if (vertices == null || vertices.Length == 0) continue;
+            int passo = Mathf.Max(1, vertices.Length / 6000);
+            for (int i = 0; i < vertices.Length; i += passo)
+            {
+                Vector3 mundo = filtro.transform
+                    .TransformPoint(vertices[i]);
+                Vector3 local = palco.InverseTransformPoint(mundo);
+                float distancia = 1.2f - local.z;
+                if (distancia < 0.25f) distancia = 0.25f;
+                float nx = Mathf.Abs(local.x) /
+                    (distancia * tanHorizontal);
+                float ny = Mathf.Abs(local.y - 0.5f) /
+                    (distancia * tanVertical);
+                maior = Mathf.Max(maior, Mathf.Max(nx, ny));
+            }
+        }
+
+        if (maior > limite)
+        {
+            float fator = limite / maior;
+            pivo.transform.localScale = Vector3.one * fator;
         }
     }
 
