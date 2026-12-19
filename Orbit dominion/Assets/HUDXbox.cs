@@ -4725,7 +4725,10 @@ public class HUDXbox : MonoBehaviour
         GUIStyle stNomeTip = new GUIStyle(estiloHeaderTexto);
         stNomeTip.fontSize = 13;
         stNomeTip.normal.textColor = new Color(0.35f, 0.95f, 1f);
-        GUI.Label(new Rect(rTip.x + 8f, rTip.y + 6f, rTip.width - 16f, 22f), tropa.nomeCurto.ToUpper(), stNomeTip);
+        string tituloTip = tropa.nomeCurto.ToUpper();
+        if (!string.IsNullOrEmpty(tropa.classificacao))
+            tituloTip += "  •  " + tropa.classificacao.ToUpper();
+        GUI.Label(new Rect(rTip.x + 8f, rTip.y + 6f, rTip.width - 16f, 22f), tituloTip, stNomeTip);
 
         // Valores de combate (calculados proporcionalmente ao perfil da tropa para exibição clara)
         int energia = tropa.custoEnergiaPartida;
@@ -8794,7 +8797,8 @@ public class HUDXbox : MonoBehaviour
             if (tr != null)
             {
                 detNome = tr.nome.ToUpper();
-                detClasseRaridade = "TROPA  •  "
+                detClasseRaridade = (string.IsNullOrEmpty(tr.classificacao)
+                    ? "TROPA" : tr.classificacao.ToUpper()) + "  •  "
                     + RaridadePorPreco(tr.precoLoja);
                 detDescricao = "Custa " + tr.custoEnergiaPartida
                     + " de energia e leva "
@@ -9355,7 +9359,8 @@ public class HUDXbox : MonoBehaviour
                 if (tr.precoLoja >= 9999) continue;
                 ids.Add(tr.id);
                 nomes.Add(tr.nomeCurto);
-                classes.Add("SOLDADO");
+                classes.Add(string.IsNullOrEmpty(tr.classificacao)
+                    ? "SOLDADO" : tr.classificacao.ToUpper());
                 precos.Add(tr.precoLoja);
                 comprados.Add(perfil.PossuiTropa(tr.id));
                 coresEmblema.Add(paletaSoldados[
