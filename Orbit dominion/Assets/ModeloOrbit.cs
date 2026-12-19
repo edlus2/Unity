@@ -82,9 +82,11 @@ public static class ModeloOrbit
             0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
+        // Chao_0 (robô de uma roda): foto do teste em 19/12 mostrou o
+        // robô andando de costas — frente do modelo é -Z, giro de 180.
         public static readonly float[] ChaoPorLider =
         {
-            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+            180f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
         // Personagem de chão animado da Batedora ET

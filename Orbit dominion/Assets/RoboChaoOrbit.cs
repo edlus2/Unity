@@ -59,7 +59,8 @@ public class RoboChaoOrbit : MonoBehaviour
     private float anguloRodaGraus;
     private float inclinacaoFrenteGraus;
     private float inclinacaoLadoGraus;
-    private float anguloBracoGraus = 20f;
+    private float anguloBracoGraus = 52f;
+    private float sinalBraco = 1f;   // -1 quando o modelo entra girado 180
     private float faseBalanco;
 
     public bool TemRobo => conjunto != null;
@@ -139,6 +140,25 @@ public class RoboChaoOrbit : MonoBehaviour
     private void Montar()
     {
         LerPivos();
+        // Modelo girado 180 (Chao_0 andava de costas, foto de 19/12):
+        // as partes plugam viradas, então os pivôs espelham junto
+        // (x/z negados, ombros trocam de lado) e o giro dos braços
+        // inverte o sinal, senão eles apontariam para trás.
+        sinalBraco = 1f;
+        if (Mathf.Cos(giroYGraus * Mathf.Deg2Rad) < 0f)
+        {
+            sinalBraco = -1f;
+            eixoRoda = new Vector3(-eixoRoda.x, eixoRoda.y, -eixoRoda.z);
+            ombroEsquerdo = new Vector3(-ombroEsquerdo.x,
+                ombroEsquerdo.y, -ombroEsquerdo.z);
+            ombroDireito = new Vector3(-ombroDireito.x,
+                ombroDireito.y, -ombroDireito.z);
+        }
+        // Braços mais perto do corpo (foto de 19/12: longe demais):
+        // pivô um pouco para dentro, para a raiz do braço recolher
+        // junto ao corpo ao girar para a frente.
+        ombroEsquerdo.x *= 0.85f;
+        ombroDireito.x *= 0.85f;
         conjunto = new GameObject("RoboChao_" + nomeBaseModelo);
         PosicionarConjunto(0f);
         // Ativo durante a montagem (medir limites de objeto inativo
@@ -409,7 +429,9 @@ public class RoboChaoOrbit : MonoBehaviour
         // mira); recuo rápido ao atirar e balanço leve andando.
         bool atirando = segundosDesdeTiro != null &&
             segundosDesdeTiro() < 0.25f;
-        float bracoAlvo = atirando ? 66f : 78f;
+        // Ângulo menor que o inicial: braços na diagonal para a
+        // frente, mãos perto do corpo (não esticados longe dele).
+        float bracoAlvo = atirando ? 60f : 52f;
         anguloBracoGraus = Mathf.Lerp(anguloBracoGraus, bracoAlvo,
             1f - Mathf.Exp(-14f * dt));
         float pitchBraco = -4f + Mathf.Sin(faseBalanco * 0.5f) * 2f *
@@ -417,10 +439,12 @@ public class RoboChaoOrbit : MonoBehaviour
         if (pivoBracoDireito != null)
             pivoBracoDireito.localRotation =
                 Quaternion.AngleAxis(pitchBraco, Vector3.right) *
-                Quaternion.AngleAxis(-anguloBracoGraus, Vector3.up);
+                Quaternion.AngleAxis(-sinalBraco * anguloBracoGraus,
+                    Vector3.up);
         if (pivoBracoEsquerdo != null)
             pivoBracoEsquerdo.localRotation =
                 Quaternion.AngleAxis(pitchBraco, Vector3.right) *
-                Quaternion.AngleAxis(anguloBracoGraus, Vector3.up);
+                Quaternion.AngleAxis(sinalBraco * anguloBracoGraus,
+                    Vector3.up);
     }
 }
