@@ -1252,12 +1252,13 @@ public class HUDXbox : MonoBehaviour
         {
             // Lobby novo: navegação no topo + cartão + JOGAR.
             // Ordem do foco seguindo o visual: INÍCIO, BOLSA, LOJA,
-            // PROGRESSO, CONQUISTAS, OPÇÕES, COMO JOGAR,
-            // PERSONALIZAR, JOGAR.
-            int[] ordemFocoLobby = { 7, 1, 2, 3, 4, 5, 6, 8, 0 };
+            // PROGRESSO, CONQUISTAS, OPÇÕES, COMO JOGAR, JOGAR.
+            // (PERSONALIZAR NA BOLSA saiu do cartão a pedido do
+            // Edlu; a Bolsa continua na aba do topo.)
+            int[] ordemFocoLobby = { 7, 1, 2, 3, 4, 5, 6, 0 };
             int posFocoLobby = System.Array.IndexOf(
                 ordemFocoLobby, indiceBotaoLobby);
-            if (posFocoLobby < 0) posFocoLobby = 8;
+            if (posFocoLobby < 0) posFocoLobby = 7;
             if (dir.y < 0f || dir.x > 0f)
                 posFocoLobby = (posFocoLobby + 1) % ordemFocoLobby.Length;
             else if (dir.y > 0f || dir.x < 0f)
@@ -1288,11 +1289,6 @@ public class HUDXbox : MonoBehaviour
                     TrocarAbaDeslizante(TelaMenu.Conquistas);
                 else if (indiceBotaoLobby == 5) { focoOpcoes = 0; telaAtual = TelaMenu.Opcoes; }
                 else if (indiceBotaoLobby == 6) telaAtual = TelaMenu.ComoJogar;
-                else if (indiceBotaoLobby == 8)
-                {
-                    abaBolsa = 0;
-                    TrocarAbaDeslizante(TelaMenu.Bolsa);
-                }
                 // 7 = INÍCIO: já está no lobby.
             }
             return;
@@ -4142,28 +4138,37 @@ public class HUDXbox : MonoBehaviour
 
         float textoX = area.x + 24f + recuoEsquerda;
         float textoW = area.width - 50f - recuoEsquerda;
+        bool temPilula = !string.IsNullOrEmpty(pilula);
+        // Com pilula (raridade), titulo e nome sobem e a pilula
+        // ganha faixa propria embaixo: antes ela caia a 72% da
+        // altura, por cima do nome (COMUM sobre "Padrao Azul
+        // Cobalto" na foto do Edlu).
+        float titY = area.y + area.height * (temPilula ? 0.08f : 0.20f);
+        float titH = area.height * (temPilula ? 0.24f : 0.34f);
+        float nomeY = area.y + area.height * (temPilula ? 0.32f : 0.44f);
+        float pilY = area.yMax - 24f;
+        float nomeH = temPilula
+            ? Mathf.Max(16f, pilY - 2f - nomeY)
+            : area.height * 0.38f;
         GUIStyle stTit = new GUIStyle(estiloHeaderTexto);
         stTit.fontSize = 11;
         stTit.fontStyle = FontStyle.Normal;
         stTit.alignment = TextAnchor.MiddleLeft;
         stTit.normal.textColor = new Color(0.62f, 0.78f, 0.90f);
         AjustarFonteParaCaber(stTit, titulo, textoW, 8);
-        GUI.Label(new Rect(textoX, area.y + area.height * 0.20f,
-            textoW, area.height * 0.34f), titulo, stTit);
+        GUI.Label(new Rect(textoX, titY, textoW, titH), titulo, stTit);
 
         GUIStyle stNome = new GUIStyle(estiloHeaderTexto);
         stNome.fontSize = 15;
         stNome.alignment = TextAnchor.MiddleLeft;
         stNome.normal.textColor = Color.white;
         AjustarFonteParaCaber(stNome, nome, textoW, 9);
-        GUI.Label(new Rect(textoX, area.y + area.height * 0.44f,
-            textoW, area.height * 0.38f), nome, stNome);
+        GUI.Label(new Rect(textoX, nomeY, textoW, nomeH), nome, stNome);
 
-        if (!string.IsNullOrEmpty(pilula))
+        if (temPilula)
         {
             float largPil = 62f;
-            Rect rPil = new Rect(textoX,
-                area.y + area.height * 0.72f - 9f, largPil, 18f);
+            Rect rPil = new Rect(textoX, pilY, largPil, 18f);
             Color corAnt = GUI.color;
             GUI.color = new Color(0.04f, 0.10f, 0.18f, 0.92f);
             GUI.DrawTexture(rPil, texBranca);
@@ -4833,11 +4838,12 @@ public class HUDXbox : MonoBehaviour
     // direita), patente com ícone+nome+barrinha de XP, moedas e
     // conquistas na barra; nave equipada grande à direita sobre a
     // plataforma; cartão embaixo à esquerda com personagem, skin,
-    // classe e barras de atributo + PERSONALIZAR NA BOLSA; JOGAR
-    // grande embaixo à direita (PARTIDA RÁPIDA) -> tela de modos.
+    // classe e barras de atributo (sem PERSONALIZAR NA BOLSA,
+    // removido a pedido do Edlu); JOGAR grande embaixo à direita
+    // (PARTIDA RÁPIDA) -> tela de modos.
     // Índices de foco: 0 JOGAR, 1 BOLSA, 2 LOJA, 3 PROGRESSO,
-    // 4 CONQUISTAS, 5 OPÇÕES, 6 COMO JOGAR, 7 INÍCIO,
-    // 8 PERSONALIZAR. Foco visível só no focado, sem destaque
+    // 4 CONQUISTAS, 5 OPÇÕES, 6 COMO JOGAR, 7 INÍCIO.
+    // Foco visível só no focado, sem destaque
     // permanente (INÍCIO só sublinha quando focado).
     // =============================================================
     private bool DesenharItemNavTopo(Rect area, string texto, int indice,
@@ -4937,14 +4943,16 @@ public class HUDXbox : MonoBehaviour
         st.fontSize = Mathf.RoundToInt(12f * OpcoesOrbit.FatorTexto);
         st.alignment = TextAnchor.MiddleLeft;
         st.normal.textColor = new Color(0.80f, 0.90f, 1f);
-        DesenharLabelLobby(new Rect(area.x, area.y, 118f, area.height),
-            rotulo, st);
+        float largRotulo = Mathf.Min(118f, area.width * 0.40f);
+        AjustarFonteParaCaber(st, rotulo, largRotulo, 8);
+        DesenharLabelLobby(new Rect(area.x, area.y, largRotulo,
+            area.height), rotulo, st);
 
         // Barrinha segmentada (10 blocos) com os valores reais do
         // personagem normalizados pelo maior do catálogo.
         int blocos = 10;
-        float x0 = area.x + 122f;
-        float largTotal = area.width - 122f;
+        float x0 = area.x + largRotulo + 4f;
+        float largTotal = area.width - largRotulo - 4f;
         float largBloco = (largTotal - (blocos - 1) * 3f) / blocos;
         int acesos = Mathf.Clamp(
             Mathf.RoundToInt(fracao * blocos), 1, blocos);
@@ -4978,7 +4986,9 @@ public class HUDXbox : MonoBehaviour
         GUI.color = Color.white;
 
         // Logo à esquerda: só o ícone desenhado
-        // (Modelos3D/Botoes/Logo_Icone.png), maior que a barra,
+        // (Modelos3D/Botoes/Logo_Icone.png), cabendo inteiro
+        // dentro da barra com margem (antes passava da barra e
+        // cortava em cima — foto do Edlu 18/12),
         // sem o nome ORBIT DOMINION ao lado (pedido do Edlu).
         // Sem o ícone, cai no logo antigo ou no nome em texto.
         float xNav = margem;
@@ -4987,7 +4997,7 @@ public class HUDXbox : MonoBehaviour
         if (logoIcone != null && logoIcone.width > 0
             && logoIcone.height > 0)
         {
-            float altIcone = altBarra + 26f;
+            float altIcone = altBarra - 10f;
             float largIcone = altIcone * logoIcone.width
                 / logoIcone.height;
             Rect areaIcone = new Rect(margem - 14f,
@@ -5151,6 +5161,67 @@ public class HUDXbox : MonoBehaviour
     }
 
 
+    // Cartao de status do lider no mesmo formato do cartao da
+    // tela inicial/lobby (nome grande, Skin - Classe e barras
+    // VELOCIDADE/ESCUDO/POTENCIA reais), sem PERSONALIZAR.
+    private void DesenharCartaoStatusLider(Rect cartao,
+        DadosLider liderEq, DadosSkin skinEq)
+    {
+        DesenharPlacaModo(cartao, false);
+        DesenharCantoneiras(cartao,
+            new Color(0.35f, 0.92f, 1f, 0.8f), 16f, 2.5f);
+        float pad = 14f;
+        float largUtil = cartao.width - pad * 2f;
+        float altUtil = cartao.height - 16f;
+        float altCab = Mathf.Clamp(altUtil * 0.12f, 10f, 18f);
+        float altNome = Mathf.Clamp(altUtil * 0.23f, 16f, 36f);
+        float altSub = Mathf.Clamp(altUtil * 0.14f, 12f, 24f);
+        float altBarra = Mathf.Clamp(
+            (altUtil - altCab - altNome - altSub) / 3f, 9f, 26f);
+        float y = cartao.y + 8f;
+
+        GUIStyle stCab = CriarEstiloLobby(estiloHeaderTexto);
+        stCab.fontSize = 11;
+        stCab.alignment = TextAnchor.MiddleLeft;
+        stCab.normal.textColor = new Color(0.75f, 0.95f, 1f);
+        DesenharLabelLobby(new Rect(cartao.x + pad, y, largUtil,
+            altCab), "STATUS DO LÍDER ATIVO", stCab);
+        y += altCab;
+
+        GUIStyle stNome = CriarEstiloLobby(estiloHeaderTexto);
+        stNome.fontSize = Mathf.RoundToInt(27f * OpcoesOrbit.FatorTexto);
+        stNome.alignment = TextAnchor.MiddleLeft;
+        stNome.normal.textColor = Color.white;
+        AjustarFonteParaCaber(stNome, liderEq.nome.ToUpper(),
+            largUtil, 13);
+        DesenharLabelLobby(new Rect(cartao.x + pad, y, largUtil,
+            altNome), liderEq.nome.ToUpper(), stNome);
+        y += altNome;
+
+        GUIStyle stSub = CriarEstiloLobby(estiloHeaderTexto);
+        stSub.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
+        stSub.alignment = TextAnchor.MiddleLeft;
+        stSub.normal.textColor = new Color(0.72f, 0.88f, 1f);
+        string classe = liderEq.faccaoTag == "Inicial"
+            ? "Caça Estelar" : liderEq.faccaoTag;
+        string textoSub = "Skin: " + skinEq.nome +
+            "   •   Classe: " + classe;
+        AjustarFonteParaCaber(stSub, textoSub, largUtil, 9);
+        DesenharLabelLobby(new Rect(cartao.x + pad, y, largUtil,
+            altSub), textoSub, stSub);
+        y += altSub;
+
+        DesenharBarraAtributo(new Rect(cartao.x + pad, y,
+            largUtil, altBarra), "VELOCIDADE",
+            liderEq.velocidadeVoo / 18.5f);
+        DesenharBarraAtributo(new Rect(cartao.x + pad, y + altBarra,
+            largUtil, altBarra), "ESCUDO",
+            liderEq.vidaMaxima / 540f);
+        DesenharBarraAtributo(new Rect(cartao.x + pad,
+            y + altBarra * 2f, largUtil, altBarra), "POTÊNCIA",
+            liderEq.danoTiro / 48f);
+    }
+
     private void DesenharLobbyNovo(float w, float h, PerfilManager perfil)
     {
         slotAbertoParaTroca = -1;
@@ -5170,7 +5241,7 @@ public class HUDXbox : MonoBehaviour
 
         // ---- Cartão do personagem embaixo à esquerda ----
         float largCartao = Mathf.Clamp(w * 0.34f, 380f, 520f);
-        float altCartao = 238f;
+        float altCartao = 196f;
         Rect cartao = new Rect(margem, h - margem - altCartao,
             largCartao, altCartao);
         GUI.color = new Color(0.02f, 0.06f, 0.12f,
@@ -5188,7 +5259,7 @@ public class HUDXbox : MonoBehaviour
         stNome.normal.textColor = Color.white;
         AjustarFonteParaCaber(stNome, liderEq.nome.ToUpper(),
             cartao.width - 44f, 14);
-        DesenharLabelLobby(new Rect(cartao.x + 22f, cartao.y + 12f,
+        DesenharLabelLobby(new Rect(cartao.x + 22f, cartao.y + 16f,
             cartao.width - 44f, 36f), liderEq.nome.ToUpper(), stNome);
 
         GUIStyle stSub = CriarEstiloLobby(estiloHeaderTexto);
@@ -5200,31 +5271,22 @@ public class HUDXbox : MonoBehaviour
         string textoSub = "Skin: " + skinEq.nome +
             "   •   Classe: " + classe;
         AjustarFonteParaCaber(stSub, textoSub, cartao.width - 44f, 10);
-        DesenharLabelLobby(new Rect(cartao.x + 22f, cartao.y + 48f,
+        DesenharLabelLobby(new Rect(cartao.x + 22f, cartao.y + 54f,
             cartao.width - 44f, 24f), textoSub, stSub);
 
         // Atributos reais normalizados pelo maior do catálogo
         // (velocidadeVoo máx. 18,5; vidaMaxima máx. 540;
         // danoTiro máx. 48 — conferidos no PerfilManager).
-        float yBarra = cartao.y + 82f;
+        float yBarra = cartao.y + 92f;
         DesenharBarraAtributo(new Rect(cartao.x + 22f, yBarra,
-            cartao.width - 44f, 24f), "VELOCIDADE",
+            cartao.width - 44f, 26f), "VELOCIDADE",
             liderEq.velocidadeVoo / 18.5f);
-        DesenharBarraAtributo(new Rect(cartao.x + 22f, yBarra + 28f,
-            cartao.width - 44f, 24f), "ESCUDO",
+        DesenharBarraAtributo(new Rect(cartao.x + 22f, yBarra + 30f,
+            cartao.width - 44f, 26f), "ESCUDO",
             liderEq.vidaMaxima / 540f);
-        DesenharBarraAtributo(new Rect(cartao.x + 22f, yBarra + 56f,
-            cartao.width - 44f, 24f), "POTÊNCIA",
+        DesenharBarraAtributo(new Rect(cartao.x + 22f, yBarra + 60f,
+            cartao.width - 44f, 26f), "POTÊNCIA",
             liderEq.danoTiro / 48f);
-
-        Rect btnPersonalizar = new Rect(cartao.x + 22f,
-            cartao.yMax - 56f, cartao.width - 44f, 42f);
-        if (DesenharBotaoMenu(btnPersonalizar, "Botao_Bag", null,
-                "PERSONALIZAR NA BOLSA", 8))
-        {
-            abaBolsa = 0;
-            TrocarAbaDeslizante(TelaMenu.Bolsa);
-        }
 
         // ---- JOGAR grande embaixo à direita ----
         float largJogar = Mathf.Clamp(w * 0.24f, 300f, 400f);
@@ -5819,51 +5881,8 @@ public class HUDXbox : MonoBehaviour
 
             Rect rInfoEquip = new Rect(painelDir.x + 12f,
                 rBtnSkin.yMax + 10f, painelDir.width - 24f, linhaDirH);
-            DesenharPlacaModo(rInfoEquip, false);
-            GUIStyle stInfoTit = new GUIStyle(estiloHeaderTexto);
-            stInfoTit.fontSize = 13;
-            stInfoTit.normal.textColor = new Color(0.75f, 0.95f, 1f);
-            GUI.Label(new Rect(rInfoEquip.x + 10f,
-                rInfoEquip.y + rInfoEquip.height * 0.06f,
-                rInfoEquip.width - 20f, 22f),
-                "STATUS DO LÍDER ATIVO", stInfoTit);
-            GUIStyle stInfoEquip = new GUIStyle(estiloHeaderTexto);
-            stInfoEquip.fontSize = 12;
-            stInfoEquip.fontStyle = FontStyle.Normal;
-            stInfoEquip.alignment = TextAnchor.MiddleLeft;
-            stInfoEquip.normal.textColor = new Color(0.85f, 0.93f, 1f);
-            GUI.Label(new Rect(rInfoEquip.x + 12f,
-                rInfoEquip.y + rInfoEquip.height * 0.30f,
-                rInfoEquip.width - 110f, 20f),
-                "Vida Máxima:", stInfoEquip);
-            GUIStyle stHp = new GUIStyle(stInfoEquip);
-            stHp.alignment = TextAnchor.MiddleRight;
-            stHp.normal.textColor = Color.white;
-            GUI.Label(new Rect(rInfoEquip.xMax - 112f,
-                rInfoEquip.y + rInfoEquip.height * 0.30f, 100f, 20f),
-                liderEq.vidaMaxima + " HP", stHp);
-            DesenharBarraSegmentadaConquista(new Rect(
-                rInfoEquip.x + 12f,
-                rInfoEquip.y + rInfoEquip.height * 0.52f,
-                rInfoEquip.width - 24f, 10f),
-                Mathf.Clamp01(liderEq.vidaMaxima / 450f), false);
-            GUI.Label(new Rect(rInfoEquip.x + 12f,
-                rInfoEquip.y + rInfoEquip.height * 0.70f,
-                rInfoEquip.width - 96f, 20f),
-                "Skin: " + skinEq.nome, stInfoEquip);
-            Rect rPilStatus = new Rect(rInfoEquip.xMax - 76f,
-                rInfoEquip.y + rInfoEquip.height * 0.70f, 64f, 19f);
-            Color corAntPil = GUI.color;
-            GUI.color = new Color(0.04f, 0.10f, 0.18f, 0.92f);
-            GUI.DrawTexture(rPilStatus, texBranca);
-            GUI.color = corAntPil;
-            DesenharBordaRetangulo(rPilStatus,
-                new Color(0.45f, 0.80f, 1f, 0.55f), 1f);
-            GUIStyle stPilStatus = new GUIStyle(estiloHeaderTexto);
-            stPilStatus.fontSize = 9;
-            stPilStatus.normal.textColor = new Color(0.80f, 0.92f, 1f);
-            GUI.Label(rPilStatus, raridadeSkin, stPilStatus);
-
+            // Mesmo cartao da tela inicial, sem PERSONALIZAR.
+            DesenharCartaoStatusLider(rInfoEquip, liderEq, skinEq);
             // ---------- embaixo: esquadra 5 slots largos ----------
             // Painel da esquadra cobre centro+direita; a caixa da
             // dificuldade ocupa o canto esquerdo, como na referencia.
@@ -5896,7 +5915,12 @@ public class HUDXbox : MonoBehaviour
                 if (hoverS && MouseMexeu()) focoBatalhaLivre = 10 + s;
                 bool focadoS = (focoBatalhaLivre == 10 + s);
                 bool abertoS = (slotAbertoParaTroca == s);
-                if (hoverS || (focadoS && slotAbertoParaTroca == -1))
+                // Tooltip so com o mouse SOBRE o slot ou com o foco
+                // do CONTROLE nele. Antes bastava o foco guardado:
+                // no PC o mouse saia do slot, o foco ficava e o
+                // tooltip (SOLDADO) continuava aberto na tela.
+                if (hoverS || (focadoS && ultimoFoiControle
+                        && slotAbertoParaTroca == -1))
                 {
                     slotParaTooltip = s;
                     rectSlotTooltip = rSlot;
