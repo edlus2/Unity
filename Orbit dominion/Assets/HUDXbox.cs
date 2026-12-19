@@ -47,7 +47,7 @@ public class HUDXbox : MonoBehaviour
     // catálogo). Sem o arquivo lá, vale o ícone destes campos e, sem
     // ele também, o quadrado colorido de sempre. Skins não mudam.
     public Texture2D[] iconesPersonagens = new Texture2D[10];
-    public Texture2D[] iconesSoldados = new Texture2D[11];
+    public Texture2D[] iconesSoldados = new Texture2D[12];
     public Texture2D[] iconesSkins = new Texture2D[10];
 
     private int abaBolsa = 0; // 0 = Personagem, 1 = Soldados, 2 = Skins
@@ -494,6 +494,11 @@ public class HUDXbox : MonoBehaviour
             ? ObterImagemResources("Modelos3D/Retratos/" + nomeNovo) : null;
         if (retrato == null)
             retrato = ObterImagemResources("Modelos3D/Retratos/Tropa_" + tropaId);
+        // Batedora ET (tropa 11) reaproveita o retrato do personagem
+        // 1 enquanto não houver retrato próprio Tropa_11_BatedoraET.
+        if (retrato == null && tropaId == SoldadoETOrbit.IdTropa)
+            retrato = ObterRetratoLider(
+                PersonagemChaoOrbit.IdLiderComPersonagem);
         if (retrato != null) return retrato;
         return (iconesSoldados != null && tropaId >= 0 &&
                 tropaId < iconesSoldados.Length)
@@ -708,7 +713,10 @@ public class HUDXbox : MonoBehaviour
         pivo.transform.localRotation = Quaternion.identity;
         pivo.transform.localScale = Vector3.one;
 
-        GameObject suporte = (caminho != null)
+        // Batedora ET: vitrine pelo visual animado da batalha (ET +
+        // arma na mão, idle), não pelo FBX cru em pose de descanso.
+        GameObject suporte = (caminho != null &&
+                tipoTropaPrimitivo != SoldadoETOrbit.IdTropa)
             ? ModeloOrbit.Plugar(pivo.transform, caminho,
                 new ModeloOrbit.Opcoes
                 {
@@ -724,10 +732,15 @@ public class HUDXbox : MonoBehaviour
         {
             // Tropa sem FBX: forma primitiva da batalha, encolhida
             // para o enquadramento da vitrine e centrada no pivô.
+            bool ehSoldadoET =
+                tipoTropaPrimitivo == SoldadoETOrbit.IdTropa;
             GameObject visual = TropaController.CriarVisualTropa(
                 pivo.transform, tipoTropaPrimitivo,
                 new Color(0.20f, 0.55f, 1.00f),
-                new Vector3(0.34f, 0.34f, 0.34f));
+                ehSoldadoET
+                    ? new Vector3(0.5f, 0.5f, 0.5f)
+                    : new Vector3(0.34f, 0.34f, 0.34f),
+                null, ehSoldadoET ? 0.82f : -1f);
             if (visual != null)
             {
                 visual.transform.localPosition = new Vector3(0f, -0.25f, 0f);
@@ -8413,7 +8426,7 @@ public class HUDXbox : MonoBehaviour
             new Color(0.85f, 0.35f, 0.25f), new Color(0.45f, 0.95f, 0.30f),
             new Color(0.25f, 0.90f, 0.85f), new Color(0.65f, 0.40f, 0.95f),
             new Color(0.95f, 0.85f, 0.30f), new Color(0.95f, 0.30f, 0.55f),
-            new Color(0.40f, 0.75f, 0.85f)
+            new Color(0.40f, 0.75f, 0.85f), new Color(0.30f, 0.95f, 0.80f)
         };
 
         if (abaBolsa == 0)
@@ -9316,7 +9329,7 @@ public class HUDXbox : MonoBehaviour
             new Color(0.85f, 0.35f, 0.25f), new Color(0.45f, 0.95f, 0.30f),
             new Color(0.25f, 0.90f, 0.85f), new Color(0.65f, 0.40f, 0.95f),
             new Color(0.95f, 0.85f, 0.30f), new Color(0.95f, 0.30f, 0.55f),
-            new Color(0.40f, 0.75f, 0.85f)
+            new Color(0.40f, 0.75f, 0.85f), new Color(0.30f, 0.95f, 0.80f)
         };
 
         if (abaLoja == 0)

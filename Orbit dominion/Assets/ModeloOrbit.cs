@@ -56,10 +56,11 @@ public static class ModeloOrbit
         public const float Decoracao = 0f;    // todas as Decoracao_*.fbx
 
         // Na ordem do catálogo: Soldado, Atirador, Tanque, Artilharia,
-        // Colosso, Corredor, Sniper, Walker, Orbital, Titã, Rover.
+        // Colosso, Corredor, Sniper, Walker, Orbital, Titã, Rover,
+        // Batedora ET.
         public static readonly float[] TropaPorTipo =
         {
-            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
         // Acesso protegido: tipo novo sem entrada na tabela gira 0
@@ -137,6 +138,11 @@ public static class ModeloOrbit
     // Personagens/Personagem_1_BatedoraET.fbx, com rig e clips
     // agree/walk/shoot. Ver PersonagemChaoOrbit.
     public const string NomePersonagemBatedoraET = "Personagem_1_BatedoraET";
+    // Arma separada da Batedora ET (Armas/Arma_1_BatedoraET.fbx,
+    // textura em Texturas/Arma_1_BatedoraET_Color.jpg): presa na mão
+    // direita do soldado ET por código (SoldadoETOrbit). Cano ao
+    // longo do +X do arquivo, sem material FactionColor.
+    public const string NomeArmaBatedoraET = "Arma_1_BatedoraET";
     public const string NomeChaoET = "Chao_NavinhaET";       // era Chao_ET
 
     public static readonly string[] NomesTropaPorTipo =
@@ -151,7 +157,9 @@ public static class ModeloOrbit
         "Tropa_7_WalkerDePlasma",    // 7 Walker de Plasma (era Tropa_Walker)
         "Tropa_8_CanhaoOrbital",     // 8 Canhão Orbital (era Tropa_Orbital)
         "Tropa_9_TitaDestruidor",    // 9 Titã Destruidor (era Tropa_Tita)
-        "Tropa_10_RoverBlindado"     // 10 Rover Blindado (era Chao_0)
+        "Tropa_10_RoverBlindado",    // 10 Rover Blindado (era Chao_0)
+        "Tropa_11_BatedoraET"        // 11 Batedora ET (modelo é o
+                                     // Personagem_1_BatedoraET, ver alias)
     };
 
     private static readonly string[] NomesAntigosTropaPorTipo =
@@ -159,7 +167,11 @@ public static class ModeloOrbit
         "Tropa_Soldado", "Tropa_Atirador", "Tropa_Tanque",
         "Tropa_Artilharia", "Tropa_Colosso", "Tropa_Corredor",
         "Tropa_Sniper", "Tropa_Walker", "Tropa_Orbital", "Tropa_Tita",
-        "Chao_0"
+        "Chao_0",
+        // A tropa 11 usa o FBX do personagem ET (não existe arquivo
+        // Tropa_11_*): o alias faz o carregador achar o personagem em
+        // Personagens/ e a textura dele em Texturas/.
+        NomePersonagemBatedoraET
     };
 
     // Retratos (Modelos3D/Retratos/): Lider_<id>_<Nome> e o mesmo nome
@@ -254,6 +266,15 @@ public static class ModeloOrbit
         return ExisteModelo(caminho) ? caminho : null;
     }
 
+    // Arma da Batedora ET, ou null se o pacote da arma ainda não foi
+    // extraído em Modelos3D/Armas/ (a tropa aparece sem arma, sem
+    // erro — SoldadoETOrbit).
+    public static string CaminhoModeloArmaBatedoraET()
+    {
+        string caminho = "Modelos3D/" + NomeArmaBatedoraET;
+        return ExisteModelo(caminho) ? caminho : null;
+    }
+
     // DORMENTE (ninguém chama): antiga prioridade do modelo de chão
     // separado. Mantido para o caso de a troca voltar um dia.
     public static string CaminhoModeloChaoLider(int liderId)
@@ -298,6 +319,7 @@ public static class ModeloOrbit
             nomeModelo.StartsWith("Chao_") ||
             nomeModelo == "NaveLider") return "Naves";
         if (nomeModelo.StartsWith("Personagem_")) return "Personagens";
+        if (nomeModelo.StartsWith("Arma_")) return "Armas";
         if (nomeModelo.StartsWith("Base_")) return "Bases";
         if (nomeModelo.StartsWith("Decoracao_")) return "Decoracoes";
         if (nomeModelo.StartsWith("Skin_")) return "Skins";
@@ -644,6 +666,11 @@ public static class ModeloOrbit
                 if (nomeModelo.StartsWith("Tropa_"))
                 {
                     cor = new Color(0.55f, 0.65f, 0.85f);
+                    return true;
+                }
+                if (nomeModelo.StartsWith("Arma_"))
+                {
+                    cor = new Color(0.35f, 0.45f, 0.50f);
                     return true;
                 }
                 if (nomeModelo.StartsWith("Personagem_"))

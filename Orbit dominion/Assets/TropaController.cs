@@ -43,6 +43,11 @@ public class TropaController : MonoBehaviour
     public bool visualExterno = false;
 
     private Transform visualTropa;
+    private SoldadoETOrbit soldadoET; // só a tropa 11 (Batedora ET)
+
+    // Lidos pelo SoldadoETOrbit (clips andar/parado/atirar).
+    public float SegundosDesdeUltimoTiro => tempoDesdeTiro;
+    public float IntensidadeAndarVisual => intensidadeAndar;
     private Vector3 visualPosicaoBase;
     private float faseBalanco = 0f;
     private float faseRespiracao = 0f;
@@ -374,7 +379,11 @@ public class TropaController : MonoBehaviour
 
     private void AtirarEm(Vector3 alvoPos)
     {
-        Vector3 origem = transform.position + Vector3.up * 0.4f;
+        // Batedora ET atira da ponta da arma na mão; as demais, do
+        // centro do corpo, como sempre.
+        Vector3 origem = soldadoET != null
+            ? soldadoET.PosicaoBocaArma()
+            : transform.position + Vector3.up * 0.4f;
         Vector3 dir = (new Vector3(alvoPos.x, origem.y, alvoPos.z) - origem).normalized;
         tempoDesdeTiro = 0f;
         EfeitosOrbit.Faiscas(origem + dir * 0.75f,
@@ -395,7 +404,7 @@ public class TropaController : MonoBehaviour
         vidaAtual -= quantia;
         if (vidaAtual <= 0f)
         {
-            float escalaExplosao = tipoTropa >= 4 ? 1.5f : 1f;
+            float escalaExplosao = (tipoTropa >= 4 && tipoTropa != SoldadoETOrbit.IdTropa) ? 1.5f : 1f;
             EfeitosOrbit.Explosao(transform.position + Vector3.up * 0.4f, escalaExplosao);
             OndaVisual.CriarOnda(transform.position, Color.yellow, 2.5f, 0.25f);
             // Morte dos tipos grandes explode maior (com o grave novo);
@@ -436,12 +445,14 @@ public class TropaController : MonoBehaviour
         "Modelos3D/Tropa_7_WalkerDePlasma",    // 7 (era Tropa_Walker)
         "Modelos3D/Tropa_8_CanhaoOrbital",     // 8 (era Tropa_Orbital)
         "Modelos3D/Tropa_9_TitaDestruidor",    // 9 (era Tropa_Tita)
-        "Modelos3D/Tropa_10_RoverBlindado"     // 10 Rover (era Chao_0)
+        "Modelos3D/Tropa_10_RoverBlindado",    // 10 Rover (era Chao_0)
+        "Modelos3D/Tropa_11_BatedoraET"        // 11 Batedora ET (FBX é o
+                                               // Personagem_1_BatedoraET)
     };
 
     private static readonly float[] AlturaAlvoPorTipo =
     {
-        1.30f, 1.45f, 1.05f, 1.35f, 1.95f, 1.25f, 1.60f, 1.75f, 1.85f, 2.45f, 1.10f
+        1.30f, 1.45f, 1.05f, 1.35f, 1.95f, 1.25f, 1.60f, 1.75f, 1.85f, 2.45f, 1.10f, 1.65f
     };
 
     private static readonly Color[] CoresPorTipo =
@@ -456,7 +467,8 @@ public class TropaController : MonoBehaviour
         new Color(0.40f, 0.30f, 0.55f), // 7 Walker: roxo plasma
         new Color(0.55f, 0.45f, 0.25f), // 8 Orbital: dourado escuro
         new Color(0.38f, 0.22f, 0.22f), // 9 Titã: vermelho escuro
-        new Color(0.85f, 0.88f, 0.92f)  // 10 Rover: branco da Vanguarda
+        new Color(0.85f, 0.88f, 0.92f), // 10 Rover: branco da Vanguarda
+        new Color(0.30f, 0.68f, 0.66f)  // 11 Batedora ET: verde-água ET
     };
 
     public static Color CorDoTipo(int tipo)
@@ -473,7 +485,7 @@ public class TropaController : MonoBehaviour
     // (tanque/walker são largos e baixos; titã é o maior de todos).
     private static readonly float[] DiametroSombraPorTipo =
     {
-        1.00f, 0.95f, 1.50f, 1.45f, 1.70f, 1.05f, 0.95f, 1.55f, 1.50f, 2.10f, 1.45f
+        1.00f, 0.95f, 1.50f, 1.45f, 1.70f, 1.05f, 0.95f, 1.55f, 1.50f, 2.10f, 1.45f, 1.05f
     };
 
     public static float DiametroSombraDoTipo(int tipo)
@@ -523,7 +535,8 @@ public class TropaController : MonoBehaviour
             Mathf.Abs(escalaRaiz.y) > 0.01f ? 1f / escalaRaiz.y : 1f,
             Mathf.Abs(escalaRaiz.z) > 0.01f ? 1f / escalaRaiz.z : 1f);
 
-        GameObject visual = CriarVisualTropa(transform, tipo, corFaccao, compensacao);
+        GameObject visual = CriarVisualTropa(transform, tipo, corFaccao, compensacao, this);
+        soldadoET = visual.GetComponent<SoldadoETOrbit>();
         visualTropa = visual.transform;
         // Raiz fica 0,5 m acima do solo: pés do visual no chão.
         visualPosicaoBase = new Vector3(0f, -0.5f * compensacao.y, 0f);
@@ -548,12 +561,28 @@ public class TropaController : MonoBehaviour
     // Cria o visual de um tipo sob o pai dado (tropa ou guarda neutro).
     // Tenta o FBX do tipo; sem FBX, monta a forma composta por código.
     public static GameObject CriarVisualTropa(
-        Transform pai, int tipo, Color corFaccao, Vector3 compensacaoEscala)
+        Transform pai, int tipo, Color corFaccao, Vector3 compensacaoEscala,
+        TropaController tropaDona = null, float alturaAlvo = -1f)
     {
         int tipoSeguro = Mathf.Clamp(tipo, 0, ArquivosModeloPorTipo.Length - 1);
         GameObject visual = new GameObject("Visual_Tropa");
         visual.transform.SetParent(pai, false);
         visual.transform.localScale = compensacaoEscala;
+
+        // Batedora ET: personagem animado + arma na mão
+        // (SoldadoETOrbit). Sem o FBX do personagem, cai na forma
+        // primitiva abaixo, como as outras tropas sem modelo.
+        if (tipoSeguro == SoldadoETOrbit.IdTropa)
+        {
+            if (SoldadoETOrbit.TentarMontar(visual, corFaccao, tropaDona,
+                    alturaAlvo > 0.1f
+                        ? alturaAlvo : AlturaAlvoPorTipo[tipoSeguro]))
+                return visual;
+            // Sem FBX/clips: forma primitiva direto (não plugar o FBX
+            // cru pelo caminho genérico, que viria em pose de descanso).
+            MontarVisualPrimitivo(visual.transform, tipoSeguro, corFaccao);
+            return visual;
+        }
 
         GameObject modelo = ModeloOrbit.Plugar(
             visual.transform, ArquivosModeloPorTipo[tipoSeguro],
@@ -662,6 +691,15 @@ public class TropaController : MonoBehaviour
         }
 
         if (visualTropa == null) return; // prefab externo: só a sombra
+
+        // Batedora ET já anima pelos clips (andar/parado/atirar):
+        // sem bob/inclinação por código por cima, senão dobra.
+        if (soldadoET != null)
+        {
+            visualTropa.localPosition = visualPosicaoBase;
+            visualTropa.localRotation = Quaternion.identity;
+            return;
+        }
 
         faseRespiracao += dt * 2.1f;
         float pesoParado = 1f - intensidadeAndar;
@@ -1093,6 +1131,27 @@ public class TropaController : MonoBehaviour
                             new Vector3(ladoX, 0.24f, rodaZ),
                             new Vector3(0.24f, 0.10f, 0.24f),
                             new Vector3(0f, 0f, 90f), escuro);
+                break;
+
+            case 11: // Batedora ET sem FBX: ET cinza de cabeça grande e arma de plasma
+                Pernas(raiz, 0.68f, 0.12f, new Color(0.42f, 0.48f, 0.50f));
+                Parte(raiz, "Torso", PrimitiveType.Capsule, new Vector3(0f, 1.00f, 0f),
+                    new Vector3(0.34f, 0.36f, 0.28f), corpo);
+                Parte(raiz, "Colete_Faccao", PrimitiveType.Cube, new Vector3(0f, 1.02f, 0.10f),
+                    new Vector3(0.36f, 0.42f, 0.13f), faccao);
+                Parte(raiz, "Cabeca", PrimitiveType.Sphere, new Vector3(0f, 1.46f, 0.02f),
+                    new Vector3(0.50f, 0.46f, 0.44f), new Color(0.62f, 0.70f, 0.68f));
+                Parte(raiz, "Olho_Esq", PrimitiveType.Sphere, new Vector3(-0.13f, 1.50f, 0.21f),
+                    new Vector3(0.14f, 0.19f, 0.07f), new Color(0.08f, 0.14f, 0.16f), true, false);
+                Parte(raiz, "Olho_Dir", PrimitiveType.Sphere, new Vector3(0.13f, 1.50f, 0.21f),
+                    new Vector3(0.14f, 0.19f, 0.07f), new Color(0.08f, 0.14f, 0.16f), true, false);
+                Parte(raiz, "Braco_Esq", PrimitiveType.Cylinder, new Vector3(-0.28f, 0.98f, 0.14f),
+                    new Vector3(0.11f, 0.32f, 0.11f), new Vector3(46f, 0f, 14f), new Color(0.50f, 0.58f, 0.56f));
+                Parte(raiz, "Braco_Dir", PrimitiveType.Cylinder, new Vector3(0.28f, 0.98f, 0.14f),
+                    new Vector3(0.11f, 0.32f, 0.11f), new Vector3(46f, 0f, -14f), new Color(0.50f, 0.58f, 0.56f));
+                Rifle(raiz, new Vector3(0.14f, 1.08f, 0.38f), 0.85f, escuro);
+                Parte(raiz, "Ponta_Plasma", PrimitiveType.Sphere, new Vector3(0.14f, 1.10f, 0.86f),
+                    new Vector3(0.10f, 0.10f, 0.10f), new Color(0.35f, 0.95f, 0.90f), true, false);
                 break;
 
             default: // 0 Soldado Recruta: o clássico de capacete e rifle

@@ -59,6 +59,16 @@ public class PerfilManager : MonoBehaviour
     public List<DadosSkin> catalogoSkins = new List<DadosSkin>();
     public List<DadosTropaCatalogo> catalogoTropas = new List<DadosTropaCatalogo>();
 
+    // TESTE (19/12, pedido do Edlu): tudo grátis/desbloqueado por
+    // enquanto — naves, skins, tropas (incl. Batedora ET e a
+    // exclusiva) e os poderes de cada nave, como se já tivesse
+    // comprado tudo. A opção de comprar continua na loja, mas os
+    // itens já aparecem comprados e nada debita moedas. Para
+    // voltar ao normal depois, é só trocar para false: o save de
+    // compras reais continua intacto (nada é gravado como comprado
+    // por causa disto).
+    public const bool TudoGratisParaTeste = true;
+
     private HashSet<int> lideresComprados = new HashSet<int>();
     private HashSet<int> skinsCompradas = new HashSet<int>();
     private HashSet<int> tropasCompradas = new HashSet<int>();
@@ -111,6 +121,11 @@ public class PerfilManager : MonoBehaviour
         catalogoTropas.Add(new DadosTropaCatalogo { id = 8, nome = "Canhão Orbital", nomeCurto = "Orbital", custoEnergiaPartida = 200, tempoConstrucao = 8.0f, precoLoja = 600, vidaBase = 130f, danoBase = 62f, velocidade = 2.6f, alcance = 15.0f, cadencia = 2.0f, escala = new Vector3(1.15f, 1.1f, 1.3f) });
         catalogoTropas.Add(new DadosTropaCatalogo { id = 9, nome = "Titã Destruidor", nomeCurto = "Titã", custoEnergiaPartida = 260, tempoConstrucao = 10.0f, precoLoja = 850, vidaBase = 400f, danoBase = 52f, velocidade = 3.1f, alcance = 9.0f, cadencia = 1.0f, escala = new Vector3(1.6f, 1.5f, 1.6f) });
         catalogoTropas.Add(new DadosTropaCatalogo { id = 10, nome = "Rover Blindado", nomeCurto = "Rover", custoEnergiaPartida = 95, tempoConstrucao = 4.5f, precoLoja = 250, vidaBase = 130f, danoBase = 20f, velocidade = 5.6f, alcance = 7.0f, cadencia = 1.0f, escala = new Vector3(1.0f, 0.6f, 1.2f) });
+        // Batedora ET (19/12): o personagem ET animado vira soldado
+        // comprável com a arma na mão (SoldadoETOrbit). Tropa leve de
+        // tiro: entre o Soldado e o Atirador em custo/alcance, mais
+        // rápida que os dois. Números ajustáveis pelo Edlu.
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 11, nome = "Batedora ET", nomeCurto = "Batedora", custoEnergiaPartida = 75, tempoConstrucao = 4.0f, precoLoja = 300, vidaBase = 80f, danoBase = 18f, velocidade = 5.4f, alcance = 8.5f, cadencia = 0.9f, escala = new Vector3(0.6f, 0.6f, 0.6f) });
     }
 
     public void CarregarPerfil()
@@ -204,20 +219,30 @@ public class PerfilManager : MonoBehaviour
         return total;
     }
 
-    public int QuantidadeLideresComprados() => lideresComprados.Count;
-    public int QuantidadeSkinsCompradas() => skinsCompradas.Count;
-    public int QuantidadeTropasCompradas() => tropasCompradas.Count;
+    public int QuantidadeLideresComprados() =>
+        TudoGratisParaTeste ? catalogoLideres.Count : lideresComprados.Count;
+    public int QuantidadeSkinsCompradas() =>
+        TudoGratisParaTeste ? catalogoSkins.Count : skinsCompradas.Count;
+    public int QuantidadeTropasCompradas() =>
+        TudoGratisParaTeste ? catalogoTropas.Count : tropasCompradas.Count;
     public void DesbloquearSkinGratis(int id) { if (!skinsCompradas.Contains(id)) { skinsCompradas.Add(id); SalvarPerfil(); } }
     public void DesbloquearTropaGratis(int id) { if (!tropasCompradas.Contains(id)) { tropasCompradas.Add(id); SalvarPerfil(); } }
 
-    public bool PossuiLider(int id) => lideresComprados.Contains(id);
-    public bool PossuiSkin(int id) => skinsCompradas.Contains(id);
-    public bool PossuiTropa(int id) => tropasCompradas.Contains(id);
+    // No modo de teste tudo conta como já comprado (só ids que
+    // existem no catálogo); fora dele, vale o save de sempre.
+    public bool PossuiLider(int id) => lideresComprados.Contains(id) ||
+        (TudoGratisParaTeste && catalogoLideres.Exists(x => x.id == id));
+    public bool PossuiSkin(int id) => skinsCompradas.Contains(id) ||
+        (TudoGratisParaTeste && catalogoSkins.Exists(x => x.id == id));
+    public bool PossuiTropa(int id) => tropasCompradas.Contains(id) ||
+        (TudoGratisParaTeste && catalogoTropas.Exists(x => x.id == id));
 
     public bool ComprarLider(int id)
     {
         DadosLider item = catalogoLideres.Find(x => x.id == id);
-        if (item == null || PossuiLider(id) || moedas < item.preco) return false;
+        if (item == null) return false;
+        if (TudoGratisParaTeste) { liderEquipadoId = id; SalvarPerfil(); return true; }
+        if (PossuiLider(id) || moedas < item.preco) return false;
         moedas -= item.preco;
         lideresComprados.Add(id);
         liderEquipadoId = id;
@@ -228,7 +253,9 @@ public class PerfilManager : MonoBehaviour
     public bool ComprarSkin(int id)
     {
         DadosSkin item = catalogoSkins.Find(x => x.id == id);
-        if (item == null || PossuiSkin(id) || moedas < item.preco) return false;
+        if (item == null) return false;
+        if (TudoGratisParaTeste) { skinEquipadaId = id; SalvarPerfil(); return true; }
+        if (PossuiSkin(id) || moedas < item.preco) return false;
         moedas -= item.preco;
         skinsCompradas.Add(id);
         skinEquipadaId = id;
@@ -239,7 +266,9 @@ public class PerfilManager : MonoBehaviour
     public bool ComprarTropa(int id)
     {
         DadosTropaCatalogo item = catalogoTropas.Find(x => x.id == id);
-        if (item == null || PossuiTropa(id) || moedas < item.precoLoja) return false;
+        if (item == null) return false;
+        if (TudoGratisParaTeste) return true;
+        if (PossuiTropa(id) || moedas < item.precoLoja) return false;
         moedas -= item.precoLoja;
         tropasCompradas.Add(id);
         SalvarPerfil();
