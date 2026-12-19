@@ -182,9 +182,12 @@ public class HUDXbox : MonoBehaviour
     // Vitrine 3D: a nave NAO gira mais 360. Fica inclinada em 3/4
     // (bico para a esquerda, como a referencia do Edlu) flutuando:
     // sobe e desce devagar, amplitude pequena, em volta do meio.
+    // Guinada menor (-38) mostra a FRENTE em 3/4 (bico a esquerda
+    // e virado para a camera, como a referencia), nao so o lado.
     private static readonly Quaternion PoseNaveVitrine =
-        Quaternion.Euler(0f, -62f, 0f) * Quaternion.Euler(8f, 0f, 14f);
+        Quaternion.Euler(0f, -38f, 0f) * Quaternion.Euler(12f, 0f, 10f);
     private const float AlturaBaseVitrine = 0.45f;
+    private bool luzesVitrineProntas;
 
     // Confete da vitória (desenhado no OnGUI, funciona com timeScale 0).
     private const int QtdMaxConfete = 110;
@@ -688,6 +691,7 @@ public class HUDXbox : MonoBehaviour
             vitrineIndisponivel = true;
             return;
         }
+        GarantirLuzesVitrine(palco);
 
         // A câmera da vitrine (CamVitrine3D) fica pertinho do palco
         // (z = 1,2, na altura y = 0,5): o modelo entra menor que na
@@ -706,7 +710,7 @@ public class HUDXbox : MonoBehaviour
                 new ModeloOrbit.Opcoes
                 {
                     nomeSuporte = "Vitrine_Nave_Lider",
-                    tamanhoAlvo = 0.85f,
+                    tamanhoAlvo = ehNave ? 1.12f : 0.85f,
                     usarAltura = false,
                     ancoragem = ModeloOrbit.Ancoragem.Centro,
                     giroYGraus = giro
@@ -740,6 +744,38 @@ public class HUDXbox : MonoBehaviour
             ModeloOrbit.Tingir(vitrineModeloNave, corTint, 0.55f);
             vitrineTintSujo = true;
         }
+    }
+
+    // Luzes proprias da vitrine: o palco fica longe da cena
+    // (y = -50) e a luz direcional da batalha nao clareava a
+    // nave, que aparecia escura no lobby. Duas pontuais de
+    // alcance curto (nao vazam para a batalha): chave quente
+    // na frente/cima e preenchimento azulado do outro lado.
+    private void GarantirLuzesVitrine(Transform palco)
+    {
+        if (luzesVitrineProntas || palco == null) return;
+        luzesVitrineProntas = true;
+        CriarLuzVitrine(palco, "LuzVitrineChave",
+            new Vector3(0.55f, 1.15f, 0.85f),
+            new Color(1f, 0.97f, 0.90f), 1.6f);
+        CriarLuzVitrine(palco, "LuzVitrinePreenchimento",
+            new Vector3(-0.70f, 0.60f, 0.70f),
+            new Color(0.55f, 0.80f, 1f), 0.8f);
+    }
+
+    private static void CriarLuzVitrine(Transform palco, string nome,
+        Vector3 posicao, Color cor, float intensidade)
+    {
+        if (palco.Find(nome) != null) return;
+        GameObject obj = new GameObject(nome);
+        obj.transform.SetParent(palco, false);
+        obj.transform.localPosition = posicao;
+        Light luz = obj.AddComponent<Light>();
+        luz.type = LightType.Point;
+        luz.color = cor;
+        luz.intensity = intensidade;
+        luz.range = 4f;
+        luz.shadows = LightShadows.None;
     }
 
     private Transform ObterPalcoVitrine()
@@ -789,6 +825,7 @@ public class HUDXbox : MonoBehaviour
         }
 
         if (!vitrineVisivel) return;
+        GarantirLuzesVitrine(ObterPalcoVitrine());
 
         // Flutuacao: sobe e desce devagar em volta do meio, sem
         // descer nem subir muito (amplitude pequena). Com "reduzir
