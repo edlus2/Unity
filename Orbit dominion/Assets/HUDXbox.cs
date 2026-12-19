@@ -410,54 +410,11 @@ public class HUDXbox : MonoBehaviour
         return estilo;
     }
 
-    // Texto do lobby com sombra suave e consistente: um deslocamento
-    // inteiro (fracionário borrava a letra sob a escala da tela),
-    // maior nos títulos. No alto contraste a sombra vira contorno
-    // discreto nos 4 lados, para ler sobre qualquer fundo.
+    // Texto do lobby: UMA escrita so, sem sombra deslocada
+    // (a copia borrava/duplicava a letra sob a escala da tela).
     private void DesenharLabelLobby(Rect area, string texto, GUIStyle estilo)
     {
-        Color corTexto = estilo.normal.textColor;
-        float desloc = estilo.fontSize >= 24 ? 2f : 1f;
-        estilo.normal.textColor = new Color(0f, 0f, 0f,
-            OpcoesOrbit.altoContraste ? 0.95f : 0.80f);
-        if (OpcoesOrbit.altoContraste)
-        {
-            DesenharLabelLobbyDeslocado(area, texto, estilo, -1f, 0f);
-            DesenharLabelLobbyDeslocado(area, texto, estilo, 1f, 0f);
-            DesenharLabelLobbyDeslocado(area, texto, estilo, 0f, -1f);
-        }
-        DesenharLabelLobbyDeslocado(area, texto, estilo, desloc, desloc);
-        estilo.normal.textColor = corTexto;
         GUI.Label(area, texto, estilo);
-    }
-
-    // Uma cópia deslocada do texto (sombra/contorno), com a área
-    // 2px maior no sentido que não move o texto: o clipping do
-    // estilo não corta a borda da letra deslocada, qualquer que
-    // seja o alinhamento.
-    private void DesenharLabelLobbyDeslocado(Rect area, string texto,
-        GUIStyle estilo, float dx, float dy)
-    {
-        float x = area.x + dx;
-        if (estilo.alignment == TextAnchor.MiddleCenter ||
-            estilo.alignment == TextAnchor.UpperCenter ||
-            estilo.alignment == TextAnchor.LowerCenter)
-            x -= 1f;
-        else if (estilo.alignment == TextAnchor.MiddleRight ||
-                 estilo.alignment == TextAnchor.UpperRight ||
-                 estilo.alignment == TextAnchor.LowerRight)
-            x -= 2f;
-        float y = area.y + dy;
-        if (estilo.alignment == TextAnchor.MiddleLeft ||
-            estilo.alignment == TextAnchor.MiddleCenter ||
-            estilo.alignment == TextAnchor.MiddleRight)
-            y -= 1f;
-        else if (estilo.alignment == TextAnchor.LowerLeft ||
-                 estilo.alignment == TextAnchor.LowerCenter ||
-                 estilo.alignment == TextAnchor.LowerRight)
-            y -= 2f;
-        GUI.Label(new Rect(x, y, area.width + 2f, area.height + 2f),
-            texto, estilo);
     }
 
     // Encolhe a fonte do estilo até o texto caber na largura dada
@@ -3414,11 +3371,6 @@ public class HUDXbox : MonoBehaviour
                estiloTxtBtn.CalcSize(new GUIContent(texto)).x > areaTextoBtn.width - 8f)
             estiloTxtBtn.fontSize--;
 
-        // Sombra de 1px inteiro (fracionário borrava sob a escala).
-        estiloTxtBtn.normal.textColor = new Color(0f, 0f, 0f, 0.90f);
-        GUI.Label(new Rect(areaTextoBtn.x + 1f, areaTextoBtn.y + 1f,
-            areaTextoBtn.width, areaTextoBtn.height), texto, estiloTxtBtn);
-
         estiloTxtBtn.normal.textColor = (hover || focado) ? new Color(0.85f, 1f, 1f) : Color.white;
         GUI.Label(areaTextoBtn, texto, estiloTxtBtn);
         GUI.color = corAnt;
@@ -3506,10 +3458,6 @@ public class HUDXbox : MonoBehaviour
             17f * OpcoesOrbit.FatorTexto);
         Rect areaTextoVoltar = new Rect(area.x + area.width * 0.28f,
             area.y, area.width * 0.68f, area.height);
-        estiloVoltar.normal.textColor = new Color(0f, 0f, 0f, 0.90f);
-        GUI.Label(new Rect(areaTextoVoltar.x + 1f,
-            areaTextoVoltar.y + 1f, areaTextoVoltar.width,
-            areaTextoVoltar.height), "VOLTAR", estiloVoltar);
         estiloVoltar.normal.textColor = (hover || focado)
             ? new Color(0.85f, 1f, 1f) : Color.white;
         GUI.Label(areaTextoVoltar, "VOLTAR", estiloVoltar);
@@ -3576,10 +3524,6 @@ public class HUDXbox : MonoBehaviour
             16f * OpcoesOrbit.FatorTexto);
         Rect areaTextoSel = new Rect(area.x + area.width * 0.28f,
             area.y, area.width * 0.68f, area.height);
-        estiloSel.normal.textColor = new Color(0f, 0f, 0f, 0.90f);
-        GUI.Label(new Rect(areaTextoSel.x + 1f,
-            areaTextoSel.y + 1f, areaTextoSel.width,
-            areaTextoSel.height), "SELECIONAR", estiloSel);
         estiloSel.normal.textColor = focado
             ? new Color(0.85f, 1f, 1f) : Color.white;
         GUI.Label(areaTextoSel, "SELECIONAR", estiloSel);
@@ -4490,8 +4434,7 @@ public class HUDXbox : MonoBehaviour
         stBtn.alignment = TextAnchor.MiddleCenter;
         stBtn.wordWrap = false;
         AjustarFonteParaCaber(stBtn, texto, area.width - 70f, 12);
-        stBtn.normal.textColor = new Color(0.16f, 0.10f, 0.02f, 0.9f);
-        GUI.Label(new Rect(area.x + 1f, area.y + 2f, area.width, area.height), texto, stBtn);
+        // Uma escrita so, sem sombra deslocada (duplicava/borrava).
         stBtn.normal.textColor = new Color(1f, 0.94f, 0.78f);
         GUI.Label(area, texto, stBtn);
         GUI.color = corAnt;
@@ -4542,9 +4485,7 @@ public class HUDXbox : MonoBehaviour
         string txtBtnIniciar = Btn("[A]  ", "[Enter]  ") + texto;
         stBtn.wordWrap = false;
         AjustarFonteParaCaber(stBtn, txtBtnIniciar, area.width - 56f, 12);
-        stBtn.normal.textColor = new Color(0.02f, 0.16f, 0.12f, 0.9f);
-        GUI.Label(new Rect(area.x + 1f, area.y + 2f,
-            area.width, area.height), txtBtnIniciar, stBtn);
+        // Uma escrita so, sem sombra deslocada (duplicava/borrava).
         stBtn.normal.textColor = Color.white;
         GUI.Label(area, txtBtnIniciar, stBtn);
         GUI.color = corAnt;
@@ -7382,7 +7323,7 @@ public class HUDXbox : MonoBehaviour
 
             // Emblema próprio da conquista (kit); sem o PNG, ícone
             // de conquista do kit / estrela (fallback).
-            float ladoEmblema = Mathf.Min(altCard - 18f, 68f);
+            float ladoEmblema = Mathf.Min(altCard - 14f, 68f);
             Rect areaEmblema = new Rect(card.x + 14f,
                 card.center.y - ladoEmblema / 2f,
                 ladoEmblema, ladoEmblema);
@@ -7406,41 +7347,54 @@ public class HUDXbox : MonoBehaviour
             }
             float largTexto = card.xMax - textoX - 16f;
 
+            // Layout proporcional a altura do card: nome, descricao
+            // e barra em faixas proprias, sem sobrepor em tela baixa.
+            float nomeH = Mathf.Clamp(altCard * 0.30f, 18f, 26f);
+            float nomeY = card.y + 4f;
+            float barraH = 11f;
+            float barraY = card.yMax - barraH - 8f;
+            float descY = nomeY + nomeH + 1f;
+            float descH = Mathf.Max(14f, barraY - descY - 4f);
+            stDesc.fontSize = altCard < 82f ? 11 : 13;
+            stRecompensa.fontSize = altCard < 82f ? 12 : 14;
+            stContagem.fontSize = altCard < 82f ? 12 : 14;
+
             // Linha do nome: estrela + nome | CONCLUÍDA | recompensa.
             float recompensaW = 150f;
-            stNome.fontSize = 17;
+            stNome.fontSize = altCard < 82f ? 15 : 17;
             stNome.normal.textColor = Color.white;
             AjustarFonteParaCaber(stNome,
                 (feita ? "★ " : "☆ ") + c.nome,
                 largTexto - recompensaW - 124f, 10);
-            GUI.Label(new Rect(textoX, card.y + 8f,
-                largTexto - recompensaW - 118f, 26f),
+            GUI.Label(new Rect(textoX, nomeY,
+                largTexto - recompensaW - 118f, nomeH),
                 (feita ? "★ " : "☆ ") + c.nome, stNome);
             if (feita)
                 GUI.Label(new Rect(card.xMax - 16f - recompensaW - 118f,
-                    card.y + 10f, 112f, 24f),
+                    nomeY, 112f, nomeH),
                     "✓ CONCLUÍDA", stConcluida);
             Rect areaRecompensa = new Rect(
-                card.xMax - 16f - recompensaW, card.y + 9f,
-                recompensaW, 24f);
+                card.xMax - 16f - recompensaW, nomeY,
+                recompensaW, nomeH);
             if (!DesenharIconeKit(new Rect(areaRecompensa.x,
                     areaRecompensa.y + 2f, 20f, 20f), "Icone_Moeda"))
                 areaRecompensa.x -= 24f;
             GUI.Label(areaRecompensa,
                 "+" + c.recompensaMoedas + " MOEDAS", stRecompensa);
 
-            GUI.Label(new Rect(textoX, card.y + 34f, largTexto, 22f),
+            stDesc.wordWrap = false;
+            AjustarFonteParaCaber(stDesc, c.descricao, largTexto, 9);
+            GUI.Label(new Rect(textoX, descY, largTexto, descH),
                 c.descricao, stDesc);
 
             // Barra segmentada real + atual/meta.
-            float barraY = card.yMax - 30f;
             float contagemW = 96f;
             DesenharBarraSegmentadaConquista(
                 new Rect(textoX, barraY,
-                    largTexto - contagemW - 10f, 13f),
+                    largTexto - contagemW - 10f, barraH),
                 c.meta > 0 ? c.Progresso / (float)c.meta : 0f, feita);
             GUI.Label(new Rect(card.xMax - 16f - contagemW,
-                barraY - 6f, contagemW, 24f),
+                barraY - 5f, contagemW, 22f),
                 c.Progresso + " / " + c.meta, stContagem);
         }
     }
@@ -10820,15 +10774,11 @@ public class HUDXbox : MonoBehaviour
             GUI.DrawTexture(new Rect(banner.xMax - 3f, banner.yMax - 12f, 3f, 12f), texBranca);
             GUI.color = corAnt;
 
-            // Texto principal com sombra (área menor: a direita é da distância).
+            // Texto principal, uma escrita so (area menor: direita e da distancia).
             GUIStyle estiloAlerta = ObterEstiloCache(ref estiloAlertaCache);
             estiloAlerta.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
             Rect areaTexto = new Rect(banner.x + 8f, banner.y + 1f,
                 banner.width - 16f, banner.height - 8f);
-            estiloAlerta.normal.textColor = new Color(0f, 0f, 0f, 0.75f * entradaSuave);
-            GUI.Label(new Rect(areaTexto.x + 1.5f, areaTexto.y + 1.5f,
-                areaTexto.width, areaTexto.height),
-                "⚠ " + nomeBase + " SOB ATAQUE · " + textoDistancia, estiloAlerta);
             estiloAlerta.normal.textColor = new Color(1f, 0.42f, 0.36f, pulso * entradaSuave);
             GUI.Label(areaTexto, "⚠ " + nomeBase + " SOB ATAQUE · " + textoDistancia, estiloAlerta);
 
@@ -11158,8 +11108,6 @@ public class HUDXbox : MonoBehaviour
             ? (dirSeta.x > 0f ? "►" : "◄")
             : (dirSeta.y > 0f ? "▼" : "▲");
         estiloMini.fontSize = 13;
-        estiloMini.normal.textColor = new Color(0f, 0f, 0f, 0.80f);
-        GUI.Label(new Rect(posSeta.x - 7f, posSeta.y - 8f, 16f, 16f), glifoSeta, estiloMini);
         estiloMini.normal.textColor = Color.white;
         GUI.Label(new Rect(posSeta.x - 8f, posSeta.y - 9f, 16f, 16f), glifoSeta, estiloMini);
 
