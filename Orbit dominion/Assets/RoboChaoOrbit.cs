@@ -140,8 +140,8 @@ public class RoboChaoOrbit : MonoBehaviour
     private void Montar()
     {
         LerPivos();
-        // Modelo girado 180 (Chao_0 andava de costas, foto de 19/12):
-        // as partes plugam viradas, então os pivôs espelham junto
+        // Modelo girado 180 (se algum Chao_* futuro precisar): as
+        // partes plugam viradas, então os pivôs espelham junto
         // (x/z negados, ombros trocam de lado) e o giro dos braços
         // inverte o sinal, senão eles apontariam para trás.
         sinalBraco = 1f;

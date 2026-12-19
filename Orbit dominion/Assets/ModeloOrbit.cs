@@ -82,18 +82,22 @@ public static class ModeloOrbit
             0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
-        // Chao_0 (robô de uma roda): foto do teste em 19/12 mostrou o
-        // robô andando de costas — frente do modelo é -Z, giro de 180.
+        // Chao_0 (robô de uma roda): frente do FBX é +Z (conferido na
+        // revisão do modelo e no _Pivos.txt) e o conjunto do
+        // RoboChaoOrbit já encara a mira (rumo = atan2(mira.x, mira.z),
+        // ou seja, +Z do conjunto = direção do tiro). Giro tem que ser
+        // 0: o 180 colocado em 19/12 virou o corpo de costas para o
+        // tiro (foto do teste). Andar "de costas" andando para o lado
+        // oposto da mira é o twin-stick, igual à nave.
         public static readonly float[] ChaoPorLider =
         {
-            180f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
         // Chao_Inimigo (robô vermelho do comandante): mesmo caminho
-        // de geração/importação do Chao_0, então o mesmo giro de 180
-        // para não andar de costas. Se o teste mostrar o contrário,
-        // é só voltar para 0 aqui.
-        public const float ChaoInimigo = 180f;
+        // de geração/importação do Chao_0, frente +Z, giro 0 pelo
+        // mesmo motivo acima.
+        public const float ChaoInimigo = 0f;
 
         // Personagem de chão animado da Batedora ET
         // (Personagens/Personagem_1_BatedoraET.fbx). Mexa aqui se ele
