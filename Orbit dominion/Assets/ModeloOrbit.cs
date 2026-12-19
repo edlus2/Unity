@@ -89,6 +89,12 @@ public static class ModeloOrbit
             180f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
+        // Chao_Inimigo (robô vermelho do comandante): mesmo caminho
+        // de geração/importação do Chao_0, então o mesmo giro de 180
+        // para não andar de costas. Se o teste mostrar o contrário,
+        // é só voltar para 0 aqui.
+        public const float ChaoInimigo = 180f;
+
         // Personagem de chão animado da Batedora ET
         // (Personagens/Personagem_1_BatedoraET.fbx). Mexa aqui se ele
         // entrar de costas/de lado ao pousar.

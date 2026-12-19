@@ -76,7 +76,8 @@ public class InimigoIA : MonoBehaviour
             caminhoRobo != null
                 ? caminhoRobo.Substring(caminhoRobo.LastIndexOf('/') + 1)
                 : null,
-            vermelhoFaccao, true, 0.25f, 0f, alturaChao,
+            vermelhoFaccao, true, 0.25f,
+            ModeloOrbit.AjusteGiro.ChaoInimigo, alturaChao,
             () => estaVoando, () => estaMorto, null, null);
         AtualizarVisibilidadeVisual();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
