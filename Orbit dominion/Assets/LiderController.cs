@@ -29,9 +29,13 @@ public class LiderController : MonoBehaviour
     [Range(0.5f, 1f)]
     public float escalaNavePousada = 0.82f;
     private GameObject visualModeloNave;   // nave do personagem (voo e chão)
-    // Forma de chão animada (só Batedora ET, id 1): pousar vira o
-    // personagem com rig, decolar volta a nave. Sem o FBX em
-    // Modelos3D/Personagens/, pousa como os outros (nave menor).
+    // DORMENTE (decisão 19/12): o ET animado NÃO é mais a forma
+    // pousada do líder — o clip shoot ajoelha e andando+atirando
+    // parecia parado. Pousado volta a ser a mini nave menor para
+    // TODOS os personagens. O modelo/código do personagem ficam
+    // guardados para virar soldado comprável depois (soldado para
+    // para atirar, aí o clip combina); GarantirPersonagemChao não
+    // monta mais nada no líder.
     private PersonagemChaoOrbit personagemChao;
     private bool visuaisPlugados = false;
     private int liderAtualId = 0;
@@ -163,9 +167,6 @@ public class LiderController : MonoBehaviour
     {
         if (visuaisPlugados && idVisualAtual == liderAtualId)
         {
-            // Batedora sem o FBX do personagem na primeira vez: tenta
-            // de novo a cada início de partida/troca, sem precisar
-            // reiniciar o jogo depois de extrair o pacote.
             GarantirPersonagemChao();
             return;
         }
@@ -186,17 +187,16 @@ public class LiderController : MonoBehaviour
         GarantirPersonagemChao();
     }
 
-    // Monta/desmonta a forma de chão animada conforme o personagem
-    // (só o id 1, Batedora ET, e só com o FBX na pasta Personagens/).
+    // DORMENTE: não monta a forma personagem no líder (ver campo
+    // personagemChao). Se um componente antigo existir na cena,
+    // desmonta o visual dele; o PersonagemChaoOrbit e o FBX do ET
+    // continuam no projeto para o futuro soldado.
     private void GarantirPersonagemChao()
     {
         if (personagemChao == null)
             personagemChao = GetComponent<PersonagemChaoOrbit>();
-        if (personagemChao == null &&
-            liderAtualId == PersonagemChaoOrbit.IdLiderComPersonagem)
-            personagemChao = gameObject.AddComponent<PersonagemChaoOrbit>();
         if (personagemChao != null)
-            personagemChao.Configurar(this, liderAtualId);
+            personagemChao.Configurar(this, -1);
     }
 
     // Modelo de voo do personagem (id -1 = sem personagem próprio, é o

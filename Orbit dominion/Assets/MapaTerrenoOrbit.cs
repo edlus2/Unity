@@ -97,7 +97,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float h10 = gradeAlturas[x0 + 1, z0];
         float h01 = gradeAlturas[x0, z0 + 1];
         float h11 = gradeAlturas[x0 + 1, z0 + 1];
-        return Mathf.Lerp(Mathf.Lerp(h00, h10, fx), Mathf.Lerp(h01, h11, fx), fz);
+        float altura = Mathf.Lerp(Mathf.Lerp(h00, h10, fx),
+                                  Mathf.Lerp(h01, h11, fx), fz);
+        // Mapa 2: sobre a ponte quem manda é o topo do tabuleiro
+        // (0,87), não a grade do terreno (que fica abaixo dele para
+        // não piscar/z-fight com a terra por cima da ponte). Nas
+        // pontas mistura de volta para a grade, sem degrau.
+        if (MapaPonteAtivo && Mathf.Abs(posicao.z) <= 5.5f &&
+            Mathf.Abs(posicao.x) < 26f)
+        {
+            float pisoPonte = Mathf.Lerp(0.87f, altura,
+                Mathf.SmoothStep(20f, 26f, Mathf.Abs(posicao.x)));
+            altura = Mathf.Max(altura, pisoPonte);
+        }
+        return altura;
     }
 
     public static void Limpar()
@@ -1690,28 +1703,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                           out _, out _, out Color corTufo, out _);
         bool asfalto = indiceMapa == 0 || indiceMapa == 2 || indiceMapa == 4;
 
-        // Estrada de verdade (opcional): Chao_Estrada_<Bioma>.jpg tem
-        // prioridade sobre Chao_Estrada.jpg, em Resources/Modelos3D/Texturas/.
-        // A imagem já deve trazer a estrada com faixas (borda + tracejado),
-        // repetível na vertical a cada 9 m. Sem arquivo, gera por código.
-        Texture2D texturaExternaEstrada =
-            Resources.Load<Texture2D>("Modelos3D/Texturas/Chao_Estrada_" + NomeBiomaTextura(indiceMapa))
-            ?? Resources.Load<Texture2D>("Modelos3D/Texturas/Chao_Estrada");
-        if (texturaExternaEstrada != null)
-        {
-            texturaExternaEstrada.wrapMode = TextureWrapMode.Repeat;
-            texturaExternaEstrada.anisoLevel = 8;
-            Shader shaderExterno = Shader.Find("Universal Render Pipeline/Lit");
-            if (shaderExterno == null) shaderExterno = Shader.Find("Standard");
-            Material materialExterno = new Material(shaderExterno) { name = "Material_Estrada_Mapa" + (indiceMapa + 1) };
-            materialExterno.mainTexture = texturaExternaEstrada;
-            if (materialExterno.HasProperty("_Smoothness")) materialExterno.SetFloat("_Smoothness", 0.08f);
-            if (materialExterno.HasProperty("_Glossiness")) materialExterno.SetFloat("_Glossiness", 0.08f);
-            aoProgredir?.Invoke(1f, "Estradas prontas!");
-            aoConcluir?.Invoke(materialExterno);
-            yield break;
-        }
-
+        // Estrada de quadradinhos (placas/tiles, pedido 19/12): a
+        // textura externa Chao_Estrada*.jpg saiu de cena — era o
+        // chão branco da foto. Agora a fita é sempre gerada por
+        // código em placas quadradas com junta escura, no tom do
+        // bioma, repetindo a cada 9 m.
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
         int largura = qualidade >= 1 ? 512 : 256;
         int altura = largura;
@@ -1736,6 +1732,29 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 cor *= 0.92f + micro * 0.16f;
                 cor *= 0.94f + grao * 0.12f;
 
+                // Quadradinhos: 2 placas na largura x 4 no comprimento
+                // de cada repetição (placa ~2,5 x 2,25 m), cada uma com
+                // tom próprio, junta escura entre elas e borda clara
+                // fina no topo da placa (leitura de tile de perto e de
+                // longe, sem virar chão branco liso).
+                {
+                    int placaX = u < 0.5f ? 0 : 1;
+                    int placaY = Mathf.Min(3, (int)(v * 4f));
+                    float tomPlaca = 0.86f + Hash(placaX * 37 + 11,
+                        placaY * 53 + 7, 5150 + indiceMapa) * 0.30f;
+                    cor *= tomPlaca;
+                    float juntaU = Mathf.Min(Mathf.Abs(u - 0.5f),
+                        Mathf.Min(u, 1f - u));
+                    float fv = v * 4f - placaY;
+                    float juntaV = Mathf.Min(fv, 1f - fv) * 0.25f;
+                    float junta = Mathf.Min(juntaU, juntaV);
+                    if (junta < 0.016f)
+                        cor = Color.Lerp(cor, corEstrada * 0.38f,
+                            1f - junta / 0.016f);
+                    else if (junta < 0.030f)
+                        cor *= 1.10f;
+                }
+
                 if (asfalto)
                 {
                     // Agregados: pedrinhas claras e escuras do asfalto.
@@ -1750,7 +1769,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
                     // Faixas brancas gastas: erosão por ruído fino (o
                     // ruído só é calculado onde a faixa existe).
-                    bool faixaBorda = (u > 0.055f && u < 0.105f) || (u > 0.895f && u < 0.945f);
+                    bool faixaBorda = false; // sem faixa branca na borda (placas mandam)
                     bool tracejado = u > 0.478f && u < 0.522f && v > 0.06f && v < 0.40f;
                     if (faixaBorda || tracejado)
                     {
@@ -1927,7 +1946,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 float peso = (1f - Mathf.SmoothStep(6f, 9f, az))
                            * (1f - Mathf.SmoothStep(20f, 32f, ax));
-                resultado = Mathf.Lerp(resultado, 0.7f, peso);
+                // Abaixo do topo do tabuleiro (0,87): terra e ponte
+                // na mesma altura piscavam (z-fight, foto 19/12).
+                resultado = Mathf.Lerp(resultado, 0.55f, peso);
             }
             return resultado;
         }
@@ -1953,18 +1974,26 @@ public class MapaTerrenoOrbit : MonoBehaviour
         return new Vector3(ladoDestino * 16f, atual.y, 0f);
     }
 
-    // Bloqueio do corte para quem anda no chão (tropa, creep, nave
-    // pousada): dentro do cânion fora da ponte, empurra de volta
-    // para a margem mais perto. Voando não passa por aqui.
+    // Bloqueio do corte para quem anda no chão (tropa, creep, guarda,
+    // nave pousada): o cânion é fechado dos dois lados — só a ponte
+    // atravessa. Zona proibida: |x| < 20 fora do corredor da ponte
+    // (|z| <= 4,6). Quem entra nela é empurrado de volta pela borda
+    // mais perto (parede da margem em x = ±20 ou grade lateral da
+    // ponte em z = ±4,6), deslizando ao longo dela: não cai no
+    // cânion pelo canto da ponte nem sobe do outro lado. Voando não
+    // passa por aqui.
     public static Vector3 ResolverCorte(Vector3 posicao, float dt)
     {
         if (!MapaPonteAtivo || dt <= 0f) return posicao;
-        if (Mathf.Abs(posicao.x) < 10.5f && Mathf.Abs(posicao.z) > 6.5f)
-        {
-            float alvoX = posicao.x >= 0f ? 10.5f : -10.5f;
-            float passo = Mathf.Min(Mathf.Abs(alvoX - posicao.x), 8f * dt);
-            posicao.x += Mathf.Sign(alvoX - posicao.x) * passo;
-        }
+        float ax = Mathf.Abs(posicao.x);
+        float az = Mathf.Abs(posicao.z);
+        if (ax >= 20f || az <= 4.6f) return posicao;
+        float sairPelaMargem = 20f - ax;   // distância até x = ±20
+        float sairPelaGrade = az - 4.6f;   // distância até z = ±4,6
+        if (sairPelaGrade <= sairPelaMargem)
+            posicao.z = Mathf.Sign(posicao.z) * 4.6f;
+        else
+            posicao.x = Mathf.Sign(posicao.x) * 20f;
         return posicao;
     }
 
@@ -1998,18 +2027,38 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             Color metal = new Color(0.32f, 0.38f, 0.46f);
             Color detalhe = new Color(0.10f, 0.65f, 0.85f);
-            CaixaEstrutura(pai, "Ponte_Tabuleiro", new Vector3(0f, 0.15f, 0f),
+            // Topo do tabuleiro em 0,87 (AlturaSolo devolve isto no
+            // corredor); o terreno embaixo fica em ~0,55, sem piscar.
+            CaixaEstrutura(pai, "Ponte_Tabuleiro", new Vector3(0f, 0.32f, 0f),
                 new Vector3(40f, 1.1f, 11f), metal);
-            CaixaEstrutura(pai, "Ponte_Borda_Norte", new Vector3(0f, 1.15f, 5.2f),
+            CaixaEstrutura(pai, "Ponte_Borda_Norte", new Vector3(0f, 1.32f, 5.2f),
                 new Vector3(40f, 0.9f, 0.6f), detalhe);
-            CaixaEstrutura(pai, "Ponte_Borda_Sul", new Vector3(0f, 1.15f, -5.2f),
+            CaixaEstrutura(pai, "Ponte_Borda_Sul", new Vector3(0f, 1.32f, -5.2f),
                 new Vector3(40f, 0.9f, 0.6f), detalhe);
+            // Fechamento das margens: mureta seguindo o relevo em
+            // x = ±20, dos dois lados do cânion, aberta só no vão da
+            // ponte (|z| < 5,5). Visual do bloqueio do ResolverCorte:
+            // ninguém cai no corte pelo canto nem sobe do outro lado.
+            foreach (float ladoX in new[] { -20f, 20f })
+            {
+                for (float z = -59.5f; z <= 59.5f; z += 7f)
+                {
+                    if (Mathf.Abs(z) < 9f) continue;
+                    float solo = AlturaSolo(new Vector3(ladoX, 0f, z));
+                    CaixaEstrutura(pai, "Canion_Mureta",
+                        new Vector3(ladoX, solo + 0.45f, z),
+                        new Vector3(0.7f, 0.9f, 7.2f), metal);
+                    CaixaEstrutura(pai, "Canion_Mureta_Topo",
+                        new Vector3(ladoX, solo + 0.95f, z),
+                        new Vector3(0.85f, 0.18f, 7.2f), detalhe);
+                }
+            }
             // Plataforma do posto neutro SOBRE a ponte, no meio dela:
             // o posto assenta aqui (GameManager põe a base em y=1,5),
             // visível, nunca embaixo do tabuleiro.
-            CaixaEstrutura(pai, "Ponte_Plataforma_Posto", new Vector3(0f, 0.85f, 0f),
+            CaixaEstrutura(pai, "Ponte_Plataforma_Posto", new Vector3(0f, 1.02f, 0f),
                 new Vector3(9f, 0.3f, 9f), metal);
-            CaixaEstrutura(pai, "Ponte_Plataforma_Borda", new Vector3(0f, 0.72f, 0f),
+            CaixaEstrutura(pai, "Ponte_Plataforma_Borda", new Vector3(0f, 0.89f, 0f),
                 new Vector3(9.6f, 0.18f, 9.6f), detalhe);
             for (int i = -1; i <= 1; i++)
                 CaixaEstrutura(pai, "Ponte_Pilar_" + (i + 2),
