@@ -182,10 +182,14 @@ public class HUDXbox : MonoBehaviour
     // Vitrine 3D: a nave NAO gira mais 360. Fica inclinada em 3/4
     // (bico para a esquerda, como a referencia do Edlu) flutuando:
     // sobe e desce devagar, amplitude pequena, em volta do meio.
-    // Guinada menor (-38) mostra a FRENTE em 3/4 (bico a esquerda
-    // e virado para a camera, como a referencia), nao so o lado.
+    // Guinada +38 mostra a FRENTE em 3/4 (bico a esquerda e
+    // virado para a camera, como a referencia), nao so o lado.
+    // Sinal positivo porque a camera da vitrine olha de frente
+    // (z = +1,2, olhando -Z): com -38 o bico caia para a direita
+    // da tela (foto do Edlu em 19/12). Rolagem espelhada (-10)
+    // para a inclinacao lateral acompanhar o lado novo.
     private static readonly Quaternion PoseNaveVitrine =
-        Quaternion.Euler(0f, -38f, 0f) * Quaternion.Euler(12f, 0f, 10f);
+        Quaternion.Euler(0f, 38f, 0f) * Quaternion.Euler(12f, 0f, -10f);
     private const float AlturaBaseVitrine = 0.45f;
     private bool luzesVitrineProntas;
 
