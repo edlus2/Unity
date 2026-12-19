@@ -1137,11 +1137,11 @@ public class GameManager : MonoBehaviour
             if (b == null) continue;
             float alturaChao = AlturaSoloAtual(b.transform.position);
             // Mapa 2: posto do meio assenta SOBRE a plataforma da ponte
-            // (topo em y=1,0), nunca embaixo do tabuleiro (foto 19/12).
+            // (topo em y=1,17), nunca embaixo do tabuleiro (foto 19/12).
             if (idxMapa == 1 && !b.ehBaseCentral &&
                 Mathf.Abs(b.transform.position.x) < 2f &&
                 Mathf.Abs(b.transform.position.z) < 2f)
-                alturaChao = 1.0f;
+                alturaChao = 1.17f;
             b.transform.position = new Vector3(b.transform.position.x, alturaChao + 0.5f, b.transform.position.z);
         }
 
@@ -1211,18 +1211,42 @@ public class GameManager : MonoBehaviour
 
     private void CriarParedeLimite(string nome, Vector3 posicao, Vector3 escala, Material matParede)
     {
+        // Limite invisível (pedido 19/12: o muro preto era feio): a
+        // parede continua existindo como colisor, mas sem desenho.
+        // No lugar fica só uma faixinha baixa ciano no chão, discreta,
+        // marcando onde o mapa acaba.
         GameObject parede = GameObject.CreatePrimitive(PrimitiveType.Cube);
         parede.name = nome;
         parede.transform.position = posicao;
         parede.transform.localScale = escala;
 
         MeshRenderer mr = parede.GetComponent<MeshRenderer>();
-        if (mr != null)
+        if (mr != null) mr.enabled = false;
+
+        bool aoLongoX = escala.x > escala.z;
+        GameObject faixa = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        faixa.name = nome + "_Faixa";
+        faixa.transform.SetParent(parede.transform, false);
+        // Filho da parede (escala herdada): faixa fina e baixa.
+        faixa.transform.localPosition = new Vector3(0f, -0.46f, 0f);
+        faixa.transform.localScale = aoLongoX
+            ? new Vector3(1f, 0.04f, 0.18f)
+            : new Vector3(0.18f, 0.04f, 1f);
+        Collider colFaixa = faixa.GetComponent<Collider>();
+        if (colFaixa != null) Destroy(colFaixa);
+        MeshRenderer mrFaixa = faixa.GetComponent<MeshRenderer>();
+        if (mrFaixa != null)
         {
-            if (matParede != null)
-                mr.material = matParede;
-            else
-                mr.material.color = new Color(0.14f, 0.16f, 0.20f);
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            Material m = new Material(shader);
+            m.color = new Color(0.10f, 0.55f, 0.70f);
+            if (m.HasProperty("_EmissionColor"))
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", new Color(0.05f, 0.35f, 0.45f));
+            }
+            mrFaixa.sharedMaterial = m;
         }
 
         elementosMapaGerado.Add(parede);
