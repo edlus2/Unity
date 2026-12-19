@@ -8306,8 +8306,9 @@ public class HUDXbox : MonoBehaviour
                 ids.Add(tr.id);
                 nomes.Add(tr.nomeCurto);
                 equipados.Add(jaEquipado);
-                textoPlaquinha.Add(jaEquipado
-                    ? ("EQUIPADO · SLOT " + (slotJa + 1)) : "");
+                // Só "EQUIPADO": com o slot o texto ficava largo
+                // demais pra plaquinha do card e cortava (foto dele).
+                textoPlaquinha.Add(jaEquipado ? "EQUIPADO" : "");
                 coresEmblema.Add(paletaSoldados[
                     Mathf.Clamp(tr.id, 0, paletaSoldados.Length - 1)]);
                 icones.Add(ObterRetratoTropa(tr.id));
@@ -9041,8 +9042,13 @@ public class HUDXbox : MonoBehaviour
                 GUIStyle stPlaq = CriarEstiloLobby(estiloHeaderTexto);
                 stPlaq.fontSize = 11;
                 stPlaq.normal.textColor = new Color(0.35f, 1f, 0.55f);
-                float largPlaq = stPlaq.CalcSize(
-                    new GUIContent(textoPlaquinha[i])).x + 22f;
+                // Plaquinha nunca mais larga que o card (não invade
+                // o vizinho nem corta em tela estreita).
+                AjustarFonteParaCaber(stPlaq, textoPlaquinha[i],
+                    rectCard.width - 30f, 9);
+                float largPlaq = Mathf.Min(rectCard.width - 8f,
+                    stPlaq.CalcSize(
+                    new GUIContent(textoPlaquinha[i])).x + 22f);
                 Rect rPlaq = new Rect(rectCard.center.x - largPlaq / 2f,
                     rectCard.yMax - 11f, largPlaq, 22f);
                 GUI.color = new Color(0.05f, 0.22f, 0.13f, 0.97f);
