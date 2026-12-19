@@ -59,7 +59,7 @@ public class RoboChaoOrbit : MonoBehaviour
     private float anguloRodaGraus;
     private float inclinacaoFrenteGraus;
     private float inclinacaoLadoGraus;
-    private float anguloBracoGraus = 52f;
+    private float anguloBracoGraus = 60f;
     private float sinalBraco = 1f;   // -1 quando o modelo entra girado 180
     private float faseBalanco;
 
@@ -429,22 +429,26 @@ public class RoboChaoOrbit : MonoBehaviour
         // mira); recuo rápido ao atirar e balanço leve andando.
         bool atirando = segundosDesdeTiro != null &&
             segundosDesdeTiro() < 0.25f;
-        // Ângulo menor que o inicial: braços na diagonal para a
-        // frente, mãos perto do corpo (não esticados longe dele).
-        float bracoAlvo = atirando ? 60f : 52f;
+        // Diagonal para a frente, mãos perto do corpo (não esticados
+        // longe dele); atirando abre um pouco mais para a mira.
+        float bracoAlvo = atirando ? 68f : 60f;
         anguloBracoGraus = Mathf.Lerp(anguloBracoGraus, bracoAlvo,
             1f - Mathf.Exp(-14f * dt));
         float pitchBraco = -4f + Mathf.Sin(faseBalanco * 0.5f) * 2f *
             Mathf.Clamp01(velocidadeTotal / 6f) + (atirando ? 7f : 0f);
+        // Sinal invertido em relação à primeira versão: na foto do
+        // teste de 19/12 os braços dos dois robôs (jogador e inimigo,
+        // mesmo código) ficavam para trás com o sinal antigo. Com
+        // este sinal eles giram para a frente/mira.
         if (pivoBracoDireito != null)
             pivoBracoDireito.localRotation =
                 Quaternion.AngleAxis(pitchBraco, Vector3.right) *
-                Quaternion.AngleAxis(-sinalBraco * anguloBracoGraus,
+                Quaternion.AngleAxis(sinalBraco * anguloBracoGraus,
                     Vector3.up);
         if (pivoBracoEsquerdo != null)
             pivoBracoEsquerdo.localRotation =
                 Quaternion.AngleAxis(pitchBraco, Vector3.right) *
-                Quaternion.AngleAxis(sinalBraco * anguloBracoGraus,
+                Quaternion.AngleAxis(-sinalBraco * anguloBracoGraus,
                     Vector3.up);
     }
 }
