@@ -114,5 +114,9 @@ arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
   `FaixaCenarioModo.png` (trapézio embaixo do cenário com
   dificuldade/recompensa). Sem os PNGs cai no desenho por código.
 - `BotaoFechar_Normal.png` / `BotaoFechar_Focado.png` — botão X de
-  fechar desenhado (círculo escuro, anel cinza/prata, X claro no
+  fechar desenhado (círculo escuro azulado, anel azul/ciano, X claro no
   meio; focado com brilho). Sem os PNGs cai no X por código.
+
+- SeloFase_Verde/Dourado/Vermelho/Cinza.png: selos das fases da Campanha.
+
+- Pausa: `BotaoContinuar_Normal/Focado.png` (verde), `BotaoSairLobby_Normal/Focado.png` (vermelho), `FaixaControlesPausa.png` e `IconeBotaoA/B.png`. Sem os PNGs cai no desenho por código.

@@ -4305,6 +4305,61 @@ public class HUDXbox : MonoBehaviour
         return clicou;
     }
 
+    // Botao desenhado da pausa (verde CONTINUAR / vermelho SAIR),
+    // icone A/B no controle e prompt de tecla no PC.
+    private bool DesenharBotaoPausa(Rect area, string pecaBase,
+        string texto, string letraControle, string promptPc, bool focado)
+    {
+        bool hover = area.Contains(Event.current.mousePosition);
+        bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
+        Texture2D placa = (hover || focado)
+            ? (ObterBotaoDesenhado(pecaBase + "_Focado")
+               ?? ObterBotaoDesenhado(pecaBase + "_Normal"))
+            : ObterBotaoDesenhado(pecaBase + "_Normal");
+        Color corAnt = GUI.color;
+        if (placa != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(area, placa, ScaleMode.StretchToFill, true);
+        }
+        else
+        {
+            GUI.color = new Color(0.05f, 0.14f, 0.20f, 0.95f);
+            GUI.DrawTexture(area, texBranca);
+            DesenharBordaRetangulo(area,
+                new Color(0.30f, 0.90f, 0.70f,
+                    (hover || focado) ? 0.95f : 0.55f), 2f);
+            GUI.color = Color.white;
+        }
+        GUIStyle stBtn = new GUIStyle(estiloHeaderTexto);
+        stBtn.fontSize = 18;
+        stBtn.fontStyle = FontStyle.Bold;
+        stBtn.alignment = TextAnchor.MiddleCenter;
+        stBtn.normal.textColor = Color.white;
+        if (ultimoFoiControle)
+        {
+            Texture2D icone = ObterBotaoDesenhado(
+                "IconeBotao" + letraControle);
+            float largTxt = stBtn.CalcSize(new GUIContent(texto)).x;
+            float xIni = area.x + (area.width - largTxt - 42f) / 2f;
+            if (icone != null)
+                GUI.DrawTexture(new Rect(xIni,
+                    area.y + (area.height - 32f) / 2f, 32f, 32f),
+                    icone, ScaleMode.ScaleToFit, true);
+            GUI.Label(new Rect(xIni + 42f, area.y,
+                largTxt + 4f, area.height), texto, stBtn);
+        }
+        else
+        {
+            string txt = promptPc + "  " + texto;
+            stBtn.wordWrap = false;
+            AjustarFonteParaCaber(stBtn, txt, area.width - 60f, 12);
+            GUI.Label(area, txt, stBtn);
+        }
+        GUI.color = corAnt;
+        return clicou;
+    }
+
     private bool DesenharBotaoIniciarDestaque(Rect area, string texto, bool focado)
     {
         bool hover = area.Contains(Event.current.mousePosition);
@@ -6155,7 +6210,8 @@ public class HUDXbox : MonoBehaviour
                     : "Todos os níveis da Campanha estão desbloqueados! Fase 5 = Mini-Chefe | Fase 10 = Chefe Final.");
             Rect rDica = new Rect(janelaTorre.x + pad,
                 janelaTorre.y + 72f, conteudoW, 30f);
-            DesenharPlacaModo(rDica, false);
+            if (!DesenharPecaKit("FaixaCenarioModo", rDica))
+                DesenharPlacaModo(rDica, false);
             GUIStyle stDica = new GUIStyle(estiloHeaderTexto);
             stDica.fontSize = 12;
             stDica.fontStyle = FontStyle.Normal;
@@ -6227,9 +6283,11 @@ public class HUDXbox : MonoBehaviour
                     stRecompFase.fontStyle = FontStyle.Normal;
                     stRecompFase.normal.textColor =
                         new Color(1f, 0.88f, 0.45f);
-                    GUI.Label(new Rect(rFase.x + 6f,
-                        meioY + meioH * 0.72f, rFase.width - 12f,
-                        meioH * 0.28f),
+                    Rect rPilFase = new Rect(rFase.x + 10f,
+                        meioY + meioH * 0.72f + 1f, rFase.width - 20f,
+                        Mathf.Max(20f, meioH * 0.28f - 2f));
+                    DesenharPecaKit("PilulaRecompensa", rPilFase);
+                    GUI.Label(rPilFase,
                         "Recompensa: +" + (100 + difSelecionada * 60 + f * 25) +
                         " Moedas", stRecompFase);
                 }
@@ -6247,13 +6305,19 @@ public class HUDXbox : MonoBehaviour
 
                 Rect rSelo = new Rect(rFase.x + 8f, rFase.yMax - 30f,
                     rFase.width - 16f, 22f);
-                Color corAntSelo = GUI.color;
-                GUI.color = !liberada
-                    ? new Color(0.12f, 0.14f, 0.18f, 0.85f)
-                    : new Color(corCardTema.r * 0.35f,
-                        corCardTema.g * 0.35f, corCardTema.b * 0.35f, 0.92f);
-                GUI.DrawTexture(rSelo, texBranca);
-                GUI.color = corAntSelo;
+                string nomeSelo = !liberada ? "SeloFase_Cinza"
+                    : (ehChefeFinal ? "SeloFase_Vermelho"
+                    : (ehMiniChefe ? "SeloFase_Dourado" : "SeloFase_Verde"));
+                if (!DesenharPecaKit(nomeSelo, rSelo))
+                {
+                    Color corAntSelo = GUI.color;
+                    GUI.color = !liberada
+                        ? new Color(0.12f, 0.14f, 0.18f, 0.85f)
+                        : new Color(corCardTema.r * 0.35f,
+                            corCardTema.g * 0.35f, corCardTema.b * 0.35f, 0.92f);
+                    GUI.DrawTexture(rSelo, texBranca);
+                    GUI.color = corAntSelo;
+                }
                 GUIStyle stSelo = new GUIStyle(estiloHeaderTexto);
                 stSelo.fontSize = 11;
                 stSelo.normal.textColor = !liberada
@@ -6276,13 +6340,13 @@ public class HUDXbox : MonoBehaviour
                 hoverVoltarTorre, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
-            Rect btnJogarFase = new Rect((w - 440f) / 2f,
-                rodapeY, 440f, 48f);
+            Rect btnJogarFase = new Rect((w - 460f) / 2f,
+                rodapeY, 460f, 48f);
             bool hoverJogarFase = btnJogarFase.Contains(Event.current.mousePosition);
             string labelJogar = "JOGAR FASE " + faseSelecionada +
                 " (" + niveis[difSelecionada].Substring(3) + ")";
             if (DesenharBotaoIniciarDestaque(btnJogarFase, labelJogar,
-                hoverJogarFase))
+                hoverJogarFase || ultimoFoiControle))
                 GameManager.Instance.IniciarModoCampanha(
                     difSelecionada, faseSelecionada);
         }
@@ -9957,51 +10021,155 @@ public class HUDXbox : MonoBehaviour
             GUI.DrawTexture(new Rect(0f, 0f, w, h), texBranca);
             GUI.color = Color.white;
 
-            Rect caixaPausa = new Rect((w - 640f) / 2f, (h - 440f) / 2f, 640f, 440f);
+            // Pausa no padrao da referencia (18/12): painel grande de
+            // vidro escuro, titulo, faixa de controles, 2 colunas e
+            // botoes desenhados. So layout: regras/foco iguais.
+            float largPausa = Mathf.Min(1180f, w - 36f);
+            float altPausa = Mathf.Min(700f, h - 36f);
+            Rect caixaPausa = new Rect((w - largPausa) / 2f,
+                (h - altPausa) / 2f, largPausa, altPausa);
             DesenharPainelVidroEscuro(caixaPausa, new Color(0.18f, 0.85f, 1f));
+            DesenharCantoneiras(caixaPausa,
+                new Color(0.45f, 0.95f, 1f, 0.95f), 30f, 3.5f);
+
             GUIStyle stTitPausa = new GUIStyle(estiloHeaderTexto);
-            stTitPausa.fontSize = Mathf.RoundToInt(20f * OpcoesOrbit.FatorTexto);
-            GUI.Label(new Rect(caixaPausa.x + 20f, caixaPausa.y + 14f, caixaPausa.width - 40f, 34f),
-                "JOGO PAUSADO — CONTROLES XBOX E TECLADO", stTitPausa);
+            stTitPausa.fontSize = Mathf.RoundToInt(
+                Mathf.Clamp(altPausa * 0.055f, 24f, 40f)
+                * OpcoesOrbit.FatorTexto);
+            stTitPausa.fontStyle = FontStyle.Bold;
+            stTitPausa.alignment = TextAnchor.MiddleCenter;
+            stTitPausa.normal.textColor = new Color(0.65f, 0.95f, 1f);
+            GUI.Label(new Rect(caixaPausa.x + 20f, caixaPausa.y + 14f,
+                caixaPausa.width - 40f, 52f), "JOGO PAUSADO", stTitPausa);
 
-            string guiaControles =
-                "• Mover Líder:  Analógico Esquerdo  /  W A S D\n" +
-                "• Mirar e Atirar:  2º Analógico (Controle)  /  Apontar Mouse + Botão Esquerdo\n" +
-                "• Voar / Pousar:  Botão [A]  /  ESPAÇO (Atirar voando só acerta naves no ar)\n" +
-                "• Poder 1 (Tiro Triplo):  Botão [B]  /  Tecla [R]\n" +
-                "• Poder 2 (Especial do Líder):  Botão [Y]  /  Tecla [T]\n" +
-                "• Atirar parado na mira: Botão [X]  /  Tecla [J]\n" +
-                "• Selecionar Tropas no Voo:  Botão [LB]  /  Tecla [Q]\n" +
-                "• Ordens (Avançar/Seguir/Defender): [D-Pad ↓] alterna  /  Teclas [1] [2] [3]\n" +
-                "• Embarcar/Soltar Soldados (até 5): [RB] / [F] (No modo Sobrevivência ficam parados onde soltar)\n" +
-                "• Criar Soldados (fila de 5): [D-Pad ←→] trocar card · [D-Pad ↑] criar · [TAB]+[Z]/clique\n" +
-                "• Repetir encomenda: [R3] toque / [V]  ·  Cancelar última da fila: segurar [R3] / [Backspace]\n" +
-                "• Evoluir base perto dela: [L3] (clique analógico esquerdo)  /  Tecla [E]\n" +
-                "• Zoom da câmera: [LT] aproxima · [RT] afasta  /  Scroll do mouse\n" +
-                "• Preparo do modo Sobrevivência: [View] inicia a onda já  /  Tecla [Enter]\n" +
-                "• Pausa: [Start]  /  [ESC]   |   Continuar: [A] ou [B]   |   Menus: [A] confirma, [B] volta";
+            Rect rFaixaPausa = new Rect(
+                caixaPausa.x + caixaPausa.width * 0.24f,
+                caixaPausa.y + 72f, caixaPausa.width * 0.52f, 40f);
+            if (!DesenharPecaKit("FaixaControlesPausa", rFaixaPausa))
+                DesenharPainelVidroEscuro(rFaixaPausa,
+                    new Color(0.18f, 0.85f, 1f));
+            GUIStyle stFaixaPausa = new GUIStyle(estiloHeaderTexto);
+            stFaixaPausa.fontSize = Mathf.RoundToInt(17f
+                * OpcoesOrbit.FatorTexto);
+            stFaixaPausa.fontStyle = FontStyle.Bold;
+            stFaixaPausa.alignment = TextAnchor.MiddleCenter;
+            stFaixaPausa.normal.textColor = new Color(0.75f, 0.97f, 1f);
+            AjustarFonteParaCaber(stFaixaPausa,
+                "CONTROLES XBOX E TECLADO", rFaixaPausa.width - 90f, 11);
+            GUI.Label(rFaixaPausa, "CONTROLES XBOX E TECLADO",
+                stFaixaPausa);
 
-            GUIStyle stGuiaPausa = new GUIStyle(estiloHeaderTexto);
-            stGuiaPausa.fontSize = Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
-            stGuiaPausa.fontStyle = FontStyle.Normal;
-            stGuiaPausa.alignment = TextAnchor.UpperLeft;
-            stGuiaPausa.normal.textColor = new Color(0.92f, 0.96f, 1f);
-            GUI.Label(new Rect(caixaPausa.x + 35f, caixaPausa.y + 62f, 570f, 280f),
-                guiaControles, stGuiaPausa);
+            // Controles REAIS conferidos no codigo (LiderController,
+            // GameManager, CameraIsometrica); a foto omitia
+            // [Backspace], teclas [4]-[8] e o scroll de trocar card.
+            string[,] colEsq = {
+                { "Mover Líder", "Analógico Esquerdo / [WASD]" },
+                { "Mirar e Atirar", "2º Analógico / Mouse + Botão Esq." },
+                { "Voar / Pousar", "[A] / [ESPAÇO] (voando só acerta naves)" },
+                { "Tiro Triplo (Poder 1)", "[B] / [R]" },
+                { "Especial do Líder (Poder 2)", "[Y] / [T]" },
+                { "Atirar Parado (Mira)", "[X] / [J]" },
+                { "Zoom da Câmera", "[LT] Aproxima · [RT] Afasta / [Scroll]" },
+            };
+            string[,] colDir = {
+                { "Selecionar Tropas", "[LB] / [Q]" },
+                { "Embarcar / Soltar", "[RB] / [F] (até 5 soldados)" },
+                { "Escolher Soldado", "[D-Pad ◄/►] / [TAB] ou Scroll" },
+                { "Criar Soldado", "[D-Pad ▲] / [Z] ou [4]–[8]" },
+                { "Repetir / Cancelar", "[R3] Toque/Segurar / [V] / [Backspace]" },
+                { "Ordens (Avançar/Seguir/Def.)", "[D-Pad ▼] / [1] [2] [3]" },
+                { "Evoluir Base", "[L3] / [E]" },
+                { "Sobrevivência (Pronto)", "[View] Inicia onda / [Enter]" },
+                { "Pausa / Voltar", "[Start / ESC] · Continuar: [A] / [B]" },
+            };
+            float yCol = caixaPausa.y + 132f;
+            float largCol = (caixaPausa.width - 110f) / 2f;
+            float xEsq = caixaPausa.x + 40f;
+            float xDir = caixaPausa.x + 70f + largCol;
+            float altLinha = Mathf.Clamp(
+                (altPausa - 330f) / 9f, 24f, 40f);
+            GUIStyle stSecPausa = new GUIStyle(estiloHeaderTexto);
+            stSecPausa.fontSize = Mathf.RoundToInt(18f
+                * OpcoesOrbit.FatorTexto);
+            stSecPausa.fontStyle = FontStyle.Bold;
+            stSecPausa.alignment = TextAnchor.MiddleLeft;
+            stSecPausa.normal.textColor = new Color(0.65f, 0.95f, 1f);
+            GUI.Label(new Rect(xEsq, yCol, largCol, 30f),
+                "COMBATE & MOVIMENTAÇÃO", stSecPausa);
+            GUI.Label(new Rect(xDir, yCol, largCol, 30f),
+                "GESTÃO DE TROPAS & SISTEMA", stSecPausa);
+            GUI.color = new Color(0.30f, 0.85f, 1f, 0.35f);
+            GUI.DrawTexture(new Rect(xEsq, yCol + 32f, largCol, 1.5f),
+                texBranca);
+            GUI.DrawTexture(new Rect(xDir, yCol + 32f, largCol, 1.5f),
+                texBranca);
+            GUI.DrawTexture(new Rect(caixaPausa.x
+                + caixaPausa.width / 2f, yCol + 6f, 1.5f,
+                altLinha * 9f + 30f), texBranca);
+            GUI.color = Color.white;
 
-            Rect btnContinuar = new Rect(caixaPausa.x + 85f, caixaPausa.y + 360f, 200f, 46f);
-            if (btnContinuar.Contains(Event.current.mousePosition) && MouseMexeu()) focoPausa = 0;
-            if (DesenharBotaoCustomizado(btnContinuar, null, "CONTINUAR [A/B]", focoPausa == 0, -1))
+            GUIStyle stRotPausa = new GUIStyle(estiloHeaderTexto);
+            stRotPausa.fontSize = Mathf.RoundToInt(15f
+                * OpcoesOrbit.FatorTexto);
+            stRotPausa.fontStyle = FontStyle.Normal;
+            stRotPausa.alignment = TextAnchor.MiddleLeft;
+            stRotPausa.normal.textColor = new Color(0.92f, 0.96f, 1f);
+            GUIStyle stValPausa = new GUIStyle(stRotPausa);
+            stValPausa.normal.textColor = new Color(0.80f, 0.93f, 1f);
+            for (int c = 0; c < 2; c++)
+            {
+                string[,] col = c == 0 ? colEsq : colDir;
+                float xCol = c == 0 ? xEsq : xDir;
+                for (int i = 0; i < col.GetLength(0); i++)
+                {
+                    float yL = yCol + 42f + i * altLinha;
+                    GUI.Label(new Rect(xCol, yL, largCol * 0.46f,
+                        altLinha), col[i, 0], stRotPausa);
+                    GUIStyle stV = new GUIStyle(stValPausa);
+                    stV.wordWrap = false;
+                    AjustarFonteParaCaber(stV, col[i, 1],
+                        largCol * 0.54f, 10);
+                    GUI.Label(new Rect(xCol + largCol * 0.46f, yL,
+                        largCol * 0.54f, altLinha), col[i, 1], stV);
+                }
+            }
+
+            float largBtnPausa = Mathf.Min(330f,
+                (caixaPausa.width - 140f) / 2f);
+            float yBtnPausa = caixaPausa.yMax - 104f;
+            Rect btnContinuar = new Rect(caixaPausa.x
+                + caixaPausa.width / 2f - largBtnPausa - 14f,
+                yBtnPausa, largBtnPausa, 54f);
+            if (btnContinuar.Contains(Event.current.mousePosition)
+                && MouseMexeu()) focoPausa = 0;
+            if (DesenharBotaoPausa(btnContinuar, "BotaoContinuar",
+                "CONTINUAR", "A", "[Enter]", focoPausa == 0))
                 AlternarPausa();
 
-            Rect btnSair = new Rect(caixaPausa.x + 355f, caixaPausa.y + 360f, 200f, 46f);
-            if (btnSair.Contains(Event.current.mousePosition) && MouseMexeu()) focoPausa = 1;
-            if (DesenharBotaoCustomizado(btnSair, TexturaBotaoVoltar(), "SAIR PARA O LOBBY [A]", focoPausa == 1, -1))
+            Rect btnSair = new Rect(caixaPausa.x
+                + caixaPausa.width / 2f + 14f,
+                yBtnPausa, largBtnPausa, 54f);
+            if (btnSair.Contains(Event.current.mousePosition)
+                && MouseMexeu()) focoPausa = 1;
+            if (DesenharBotaoPausa(btnSair, "BotaoSairLobby",
+                "SAIR PARA O LOBBY", "B", "[ESC]", focoPausa == 1))
             {
                 Time.timeScale = 1f;
                 jogoPausado = false;
                 GameManager.Instance.VoltarAoLobby();
             }
+
+            GUIStyle stRodPausa = new GUIStyle(estiloHeaderTexto);
+            stRodPausa.fontSize = Mathf.RoundToInt(13f
+                * OpcoesOrbit.FatorTexto);
+            stRodPausa.fontStyle = FontStyle.Normal;
+            stRodPausa.alignment = TextAnchor.MiddleCenter;
+            stRodPausa.normal.textColor = new Color(0.75f, 0.85f, 0.95f);
+            GUI.Label(new Rect(caixaPausa.x + 20f,
+                caixaPausa.yMax - 42f, caixaPausa.width - 40f, 26f),
+                Btn("[A] Confirmar  ·  [B] Voltar  ·  O jogo salva automaticamente",
+                    "[Enter] Confirmar  ·  [ESC] Voltar  ·  O jogo salva automaticamente"),
+                stRodPausa);
         }
     }
 
