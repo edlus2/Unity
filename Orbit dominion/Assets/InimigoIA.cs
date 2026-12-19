@@ -22,6 +22,9 @@ public class InimigoIA : MonoBehaviour
     [Range(0.5f, 1f)]
     public float escalaNavePousada = 0.82f;
     private GameObject visualModeloNave;   // nave do inimigo (voo e chão)
+    // Robô de uma roda vermelho (Chao_Inimigo): forma pousada dele,
+    // igual ao jogador. Sem o arquivo, pousa como mini nave menor.
+    private RoboChaoOrbit roboChao;
 
     [Header("Renascimento")]
     public float tempoRenascimento = 5f;
@@ -64,11 +67,25 @@ public class InimigoIA : MonoBehaviour
             MeshRenderer mrRaiz = GetComponent<MeshRenderer>();
             if (mrRaiz != null) mrRaiz.enabled = false;
         }
+        // Robô de chão do inimigo (se o Chao_Inimigo estiver na pasta).
+        roboChao = GetComponent<RoboChaoOrbit>();
+        if (roboChao == null)
+            roboChao = gameObject.AddComponent<RoboChaoOrbit>();
+        string caminhoRobo = ModeloOrbit.CaminhoModeloChaoInimigo();
+        roboChao.Configurar(
+            caminhoRobo != null
+                ? caminhoRobo.Substring(caminhoRobo.LastIndexOf('/') + 1)
+                : null,
+            vermelhoFaccao, true, 0.25f, 0f, alturaChao,
+            () => estaVoando, () => estaMorto, null, null);
         AtualizarVisibilidadeVisual();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
         EfeitosOrbit.GarantirRastroMotor(gameObject,
             () => estaVoando, () => estaMorto, new Color(1f, 0.42f, 0.20f),
-            alturaChao, escalaNavePousada);
+            alturaChao, escalaNavePousada,
+            () => roboChao != null && roboChao.RoboVisivel,
+            () => roboChao != null && roboChao.TemRobo
+                ? roboChao.FatorEscalaNave : 1f);
         EfeitosOrbit.GarantirFumacaDano(gameObject,
             () => vidaMaxima > 0f && !estaMorto ? vidaAtual / vidaMaxima : 1f,
             new Vector3(0f, 0.55f, -0.4f), 0.9f);
@@ -105,12 +122,16 @@ public class InimigoIA : MonoBehaviour
     // tudo. Só visual.
     private void AtualizarVisibilidadeVisual()
     {
-        bool mostrarVoo = visualModeloNave != null && !estaMorto;
+        // Pousado na forma robô, a nave some na hora (transformação
+        // rápida, sem delay, igual ao jogador).
+        bool mostrarVoo = visualModeloNave != null && !estaMorto &&
+            !(roboChao != null && roboChao.NaveOculta);
 
         if (visualModeloNave != null && visualModeloNave.activeSelf != mostrarVoo)
             visualModeloNave.SetActive(mostrarVoo);
 
-        if (visualModeloNave != null)
+        if (visualModeloNave != null ||
+            (roboChao != null && roboChao.TemRobo))
         {
             if (mrRaizCache == null) mrRaizCache = GetComponent<MeshRenderer>();
             if (mrRaizCache != null && mrRaizCache.enabled)
@@ -358,8 +379,12 @@ public class InimigoIA : MonoBehaviour
         float alturaSolo = MapaTerrenoOrbit.AlturaSolo(transform.position);
         float alvoY = alturaSolo + (estaVoando ? alturaVoo : alturaChao);
         Vector3 pos = transform.position;
+        // Com robô de chão, pouso/decolagem rápidos, sem delay.
+        float tempoTransicao = roboChao != null && roboChao.TemRobo
+            ? (estaVoando ? 0.28f : 0.16f) : 0.42f;
         pos.y = Mathf.SmoothDamp(pos.y, alvoY,
-            ref velocidadeVerticalSuave, 0.42f, Mathf.Infinity, Time.deltaTime);
+            ref velocidadeVerticalSuave, tempoTransicao, Mathf.Infinity,
+            Time.deltaTime);
 
         Vector2 tamanho = GameManager.Instance != null
             ? GameManager.Instance.TamanhoMapaAtual()
@@ -423,7 +448,9 @@ public class InimigoIA : MonoBehaviour
         if (dirPlana.sqrMagnitude < 0.01f) dirPlana = transform.forward;
         float alturaTiro = transform.position.y;
         SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.16f);
-        Vector3 origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
+        Vector3 origem = roboChao != null && roboChao.RoboVisivel
+            ? roboChao.PosicaoTiro()
+            : new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
         EfeitosOrbit.Faiscas(origem, new Color(1f, 0.40f, 0.20f), 4);
 
         // Projétil reusado do pool (antes CreatePrimitive + Destroy).

@@ -144,6 +144,19 @@ public static class ModeloOrbit
     // longo do +X do arquivo, sem material FactionColor.
     public const string NomeArmaBatedoraET = "Arma_1_BatedoraET";
     public const string NomeChaoET = "Chao_NavinhaET";       // era Chao_ET
+    // Robô de uma roda do comandante inimigo (forma pousada dele):
+    // Personagens/Chao_Inimigo.fbx + partes fatiadas na revisão
+    // (_Corpo/_Roda/_BracoEsquerdo/_BracoDireito + _Pivos.txt).
+    public const string NomeChaoInimigo = "Chao_Inimigo";
+
+    // Robô de uma roda por personagem: Chao_<id>_<Nome>, mesmo número
+    // e nome da nave (Chao_0_VanguardaEstelar...). Sem o arquivo, o
+    // personagem pousa como mini nave menor, como antes.
+    public static string NomeChaoLider(int liderId)
+    {
+        if (liderId < 0 || liderId >= NomesNavePorLider.Length) return null;
+        return "Chao_" + NomesNavePorLider[liderId].Substring(5);
+    }
 
     public static readonly string[] NomesTropaPorTipo =
     {
@@ -275,19 +288,27 @@ public static class ModeloOrbit
         return ExisteModelo(caminho) ? caminho : null;
     }
 
-    // DORMENTE (ninguém chama): antiga prioridade do modelo de chão
-    // separado. Mantido para o caso de a troca voltar um dia.
+    // Robô de uma roda do personagem (forma pousada), ou null se ele
+    // ainda não tem Chao_<id>_<Nome> em Personagens/ — aí pousado
+    // continua a mini nave menor. Vale o modelo inteiro ou só as
+    // partes fatiadas (_Corpo), o que estiver na pasta.
     public static string CaminhoModeloChaoLider(int liderId)
     {
-        // Navinha de ET para todos (jogador e inimigo).
-        if (ExisteModelo("Modelos3D/" + NomeChaoET))
-            return "Modelos3D/" + NomeChaoET;
-        // Reserva: carro do personagem, enquanto o Chao_ET não chega.
-        if (liderId >= 0)
-        {
-            string proprio = "Modelos3D/Chao_" + liderId;
-            if (ExisteModelo(proprio)) return proprio;
-        }
+        string nome = NomeChaoLider(liderId);
+        if (nome == null) return null;
+        if (ExisteModelo("Modelos3D/" + nome) ||
+            ExisteModelo("Modelos3D/" + nome + "_Corpo"))
+            return "Modelos3D/" + nome;
+        return null;
+    }
+
+    // Robô de uma roda do comandante inimigo, ou null sem o arquivo
+    // (aí ele pousa como mini nave menor, igual ao jogador sem robô).
+    public static string CaminhoModeloChaoInimigo()
+    {
+        if (ExisteModelo("Modelos3D/" + NomeChaoInimigo) ||
+            ExisteModelo("Modelos3D/" + NomeChaoInimigo + "_Corpo"))
+            return "Modelos3D/" + NomeChaoInimigo;
         return null;
     }
 
@@ -310,13 +331,18 @@ public static class ModeloOrbit
     public static string SubpastaDoModelo(string nomeModelo)
     {
         if (string.IsNullOrEmpty(nomeModelo)) return null;
-        // Chao_0 virou tropa (Rover Blindado) e mora em Soldados/;
-        // os demais Chao_* continuam reserva de nave em Naves/.
+        // Chao_0 (só ele, sem nome) virou tropa (Rover Blindado) e
+        // mora em Soldados/. Chao_<id>_<Nome>/Chao_Inimigo são os
+        // robôs de uma roda da forma pousada e moram em Personagens/
+        // (com as partes _Corpo/_Roda/_Braco*). A antiga navinha de
+        // ET continua em Naves/.
         if (nomeModelo == "Chao_0") return "Soldados";
         if (nomeModelo.StartsWith("Tropa_")) return "Soldados";
+        if (nomeModelo == NomeChaoET || nomeModelo == "Chao_ET")
+            return "Naves";
+        if (nomeModelo.StartsWith("Chao_")) return "Personagens";
         if (nomeModelo.StartsWith("Nave_") ||
             nomeModelo.StartsWith("Voo_") ||
-            nomeModelo.StartsWith("Chao_") ||
             nomeModelo == "NaveLider") return "Naves";
         if (nomeModelo.StartsWith("Personagem_")) return "Personagens";
         if (nomeModelo.StartsWith("Arma_")) return "Armas";
@@ -353,6 +379,19 @@ public static class ModeloOrbit
                     prefab = Resources.Load<GameObject>(
                         "Modelos3D/" + subpasta.ToLowerInvariant() + "/" +
                         candidato);
+            }
+            // Robô de chão colocado na pasta antiga (Naves/) também é
+            // achado, sem quebrar o Rover (Chao_0 exato fica fora).
+            if (prefab == null && candidato.StartsWith("Chao_") &&
+                candidato != "Chao_0")
+            {
+                foreach (string alternativa in
+                    new[] { "Personagens", "personagens", "Naves" })
+                {
+                    prefab = Resources.Load<GameObject>(
+                        "Modelos3D/" + alternativa + "/" + candidato);
+                    if (prefab != null) break;
+                }
             }
             if (prefab == null)
                 prefab = Resources.Load<GameObject>(
@@ -577,6 +616,7 @@ public static class ModeloOrbit
                     string[] nomesTextura =
                     {
                         opcoes.nomeModelo,
+                        NomeBaseParteRobo(opcoes.nomeModelo),
                         NomeAlternativoModelo(opcoes.nomeModelo)
                     };
                     foreach (string nomeTextura in nomesTextura)
@@ -638,6 +678,21 @@ public static class ModeloOrbit
             }
             if (mudou) r.materials = materiais;
         }
+    }
+
+    // Parte fatiada do robô de chão (Chao_0_..._Corpo/_Roda/_Braco*)
+    // usa a textura do modelo base (Chao_0_..._Color.jpg).
+    private static string NomeBaseParteRobo(string nomeModelo)
+    {
+        if (string.IsNullOrEmpty(nomeModelo)) return null;
+        foreach (string sufixo in new[]
+            { "_Corpo", "_Roda", "_BracoEsquerdo", "_BracoDireito" })
+        {
+            if (nomeModelo.EndsWith(sufixo))
+                return nomeModelo.Substring(
+                    0, nomeModelo.Length - sufixo.Length);
+        }
+        return null;
     }
 
     // Cor aproximada de cada modelo, só para o caso de a textura solta

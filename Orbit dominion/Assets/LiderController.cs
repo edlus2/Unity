@@ -37,6 +37,10 @@ public class LiderController : MonoBehaviour
     // para atirar, aí o clip combina); GarantirPersonagemChao não
     // monta mais nada no líder.
     private PersonagemChaoOrbit personagemChao;
+    // Robô de uma roda (forma pousada, decisão 19/12): se o personagem
+    // tem Chao_<id>_<Nome> em Personagens/, pousar vira o robô com
+    // brilho na hora; sem o modelo, continua a mini nave menor.
+    private RoboChaoOrbit roboChao;
     private bool visuaisPlugados = false;
     private int liderAtualId = 0;
     private int idVisualAtual = -999;      // personagem dos visuais plugados
@@ -141,9 +145,13 @@ public class LiderController : MonoBehaviour
         EfeitosOrbit.GarantirRastroMotor(gameObject,
             () => estaVoando, () => estaMorto, new Color(0.30f, 0.85f, 1f),
             alturaChao, escalaNavePousada,
-            () => personagemChao != null && personagemChao.PersonagemVisivel,
-            () => personagemChao != null
-                ? personagemChao.FatorEscalaNaveTransformacao : 1f);
+            () => (roboChao != null && roboChao.RoboVisivel) ||
+                  (personagemChao != null &&
+                   personagemChao.PersonagemVisivel),
+            () => roboChao != null && roboChao.TemRobo
+                ? roboChao.FatorEscalaNave
+                : (personagemChao != null
+                    ? personagemChao.FatorEscalaNaveTransformacao : 1f));
         EfeitosOrbit.GarantirFumacaDano(gameObject,
             () => vidaMaxima > 0f && !estaMorto ? vidaAtual / vidaMaxima : 1f,
             new Vector3(0f, 0.55f, -0.4f), 0.9f);
@@ -168,6 +176,7 @@ public class LiderController : MonoBehaviour
         if (visuaisPlugados && idVisualAtual == liderAtualId)
         {
             GarantirPersonagemChao();
+            GarantirRoboChao();
             return;
         }
 
@@ -185,6 +194,25 @@ public class LiderController : MonoBehaviour
         visualModeloNave = PlugarModeloVoo(
             transform, liderAtualId, modeloNaveLider, Color.white, false);
         GarantirPersonagemChao();
+        GarantirRoboChao();
+    }
+
+    // Monta/desmonta o robô de uma roda do personagem atual. Sem
+    // Chao_<id>_<Nome> na pasta, RoboChaoOrbit fica sem modelo e o
+    // pouso continua sendo a mini nave menor de sempre.
+    private void GarantirRoboChao()
+    {
+        if (roboChao == null)
+            roboChao = GetComponent<RoboChaoOrbit>();
+        if (roboChao == null)
+            roboChao = gameObject.AddComponent<RoboChaoOrbit>();
+        string caminho = ModeloOrbit.CaminhoModeloChaoLider(liderAtualId);
+        string nomeBase = caminho != null
+            ? caminho.Substring(caminho.LastIndexOf('/') + 1) : null;
+        roboChao.Configurar(nomeBase, Color.white, false, 0.55f,
+            ModeloOrbit.AjusteGiro.GiroChao(liderAtualId), alturaChao,
+            () => estaVoando, () => estaMorto,
+            () => direcaoMiraAtual, () => SegundosDesdeUltimoTiro);
     }
 
     // DORMENTE: não monta a forma personagem no líder (ver campo
@@ -247,10 +275,7 @@ public class LiderController : MonoBehaviour
             tamanhoAlvo = 2.8f,
             usarAltura = false,
             ancoragem = ModeloOrbit.Ancoragem.Base,
-            giroYGraus = (caminho.EndsWith(ModeloOrbit.NomeChaoET) ||
-                          caminho.EndsWith("Chao_ET"))
-                ? ModeloOrbit.AjusteGiro.ChaoET
-                : ModeloOrbit.AjusteGiro.GiroChao(liderId),
+            giroYGraus = ModeloOrbit.AjusteGiro.GiroChao(liderId),
             deslocamentoY = -(alturaChaoLider - 0.05f),
             aplicarTint = aplicarTint,
             corTint = corTint,
@@ -303,8 +328,10 @@ public class LiderController : MonoBehaviour
         bool mostrarNaveZumbi = ehZumbi && visualModeloNave == null && !estaMorto;
         // Batedora ET na forma personagem (ou na metade final da
         // transformação): a nave some e quem aparece é o ET animado.
-        bool naveOcultaPersonagem = personagemChao != null &&
-            personagemChao.NaveOculta;
+        // No robô de uma roda é igual: pousado, a nave some na hora.
+        bool naveOcultaPersonagem = (personagemChao != null &&
+            personagemChao.NaveOculta) ||
+            (roboChao != null && roboChao.NaveOculta);
         bool mostrarVoo = visualModeloNave != null && !estaMorto &&
             !naveOcultaPersonagem;
 
@@ -316,7 +343,8 @@ public class LiderController : MonoBehaviour
 
         bool mostrarModelo = mostrarVoo ||
             (personagemChao != null && personagemChao.PersonagemVisivel &&
-             !estaMorto);
+             !estaMorto) ||
+            (roboChao != null && roboChao.RoboVisivel && !estaMorto);
         if (modeloCorpoTerrestre != null)
         {
             bool mostrarCorpo = !mostrarNaveZumbi && !mostrarModelo && !estaMorto;
@@ -461,8 +489,13 @@ public class LiderController : MonoBehaviour
         // SmoothDamp: decola/pousa acelerando e freando suave, sem tranco.
         float alturaSolo = MapaTerrenoOrbit.AlturaSolo(transform.position);
         float alvoY = alturaSolo + (estaVoando ? alturaVoo : alturaChao);
+        // Com robô de chão a troca é rápida, sem delay: desce depressa
+        // já na forma robô e decola depressa de volta à nave.
+        float tempoTransicao = roboChao != null && roboChao.TemRobo
+            ? (estaVoando ? 0.28f : 0.16f) : 0.42f;
         novaPos.y = Mathf.SmoothDamp(transform.position.y, alvoY,
-            ref velocidadeVerticalSuave, 0.42f, Mathf.Infinity, Time.deltaTime);
+            ref velocidadeVerticalSuave, tempoTransicao, Mathf.Infinity,
+            Time.deltaTime);
 
         // Poeira maior no toque do pouso / na saída da decolagem.
         if (transicaoVooAtiva && Mathf.Abs(novaPos.y - alvoY) < 0.35f)
@@ -668,7 +701,11 @@ public class LiderController : MonoBehaviour
         // arma) o tiro sai da mão direita; voando, sai do bico como
         // sempre.
         Vector3 origem;
-        if (personagemChao != null && personagemChao.PodeAtirarDaMao)
+        if (roboChao != null && roboChao.RoboVisivel)
+        {
+            origem = roboChao.PosicaoTiro();
+        }
+        else if (personagemChao != null && personagemChao.PodeAtirarDaMao)
         {
             origem = personagemChao.PosicaoMaoDireita() + dirPlana * 0.25f;
         }
