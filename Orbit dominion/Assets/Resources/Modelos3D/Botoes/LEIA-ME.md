@@ -118,3 +118,9 @@ arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
   meio; focado com brilho). Sem os PNGs cai no X por código.
 
 - Pausa: `BotaoContinuar_Normal/Focado.png` (verde), `BotaoSairLobby_Normal/Focado.png` (vermelho), `FaixaControlesPausa.png` e `IconeBotaoA/B.png`. Sem os PNGs cai no desenho por código.
+
+- Fim de partida: `EmblemaVitoria.png` / `EmblemaDerrota.png` (asas,
+  estrelas e placa; título é do código), `CaixaRecompensaFim.png` e
+  `BotaoLobbyDourado_Normal/Focado.png`. Sem os PNGs cai no desenho
+  por código. `BotaoIniciar_Focado.png` com brilho reduzido (hover
+  sem estourar).

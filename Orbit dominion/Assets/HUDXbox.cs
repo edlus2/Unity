@@ -2209,8 +2209,9 @@ public class HUDXbox : MonoBehaviour
             if (vitoria)
                 DesenharConfeteVitoria(w, h, tempoFim, 0.75f);
 
-            float largFim = 720f;
-            float altFim = 360f;
+            float largFim = Mathf.Min(780f, w - 32f);
+            float altFim = Mathf.Min(600f, h - 24f);
+            float escFim = altFim / 600f;
 
             // Entrada suave do painel (sobe e assenta); sem movimento se
             // "reduzir tremida" estiver ligado.
@@ -2236,82 +2237,180 @@ public class HUDXbox : MonoBehaviour
             }
 
             DesenharPainelVidroEscuro(boxFim, corAcentoFim);
-            DesenharCantoneiras(boxFim,
-                new Color(0.35f, 0.92f, 1f, 0.85f), 24f, 3f);
+            DesenharBordaRetangulo(boxFim,
+                new Color(corAcentoFim.r, corAcentoFim.g, corAcentoFim.b, 0.85f), 2f);
+            DesenharCantoneiras(boxFim, corAcentoFim, 26f, 3f);
 
-            // Confete na frente do fundo do painel, atrás dos textos e
-            // botões: comemora sem atrapalhar a leitura.
             if (vitoria)
                 DesenharConfeteVitoria(w, h, tempoFim, 0.45f);
 
+            // Dados reais: modo/mapa e estatisticas vem do detalhe que
+            // o GameManager monta; recompensas extras (mini-chefe etc.)
+            // vem nas linhas seguintes da mensagem final. Nada inventado.
+            string[] linhasDetalhe = (GameManager.Instance.detalheFimPartida ?? "")
+                .Split('\n');
+            string modoMapaFim = linhasDetalhe.Length > 0 ? linhasDetalhe[0] : "";
+            string statsFim = "";
+            for (int i = 1; i < linhasDetalhe.Length; i++)
+                if (linhasDetalhe[i].Trim().Length > 0)
+                    statsFim += (statsFim.Length > 0 ? "\n" : "") + linhasDetalhe[i].Trim();
+            string[] linhasMsg = (GameManager.Instance.ObterMensagemFinal() ?? "")
+                .Split('\n');
+            for (int i = 1; i < linhasMsg.Length; i++)
+                if (linhasMsg[i].Trim().Length > 0)
+                    statsFim += (statsFim.Length > 0 ? "\n" : "") + linhasMsg[i].Trim();
+            if (statsFim.Length == 0)
+                statsFim = "Postos Avançados Dominados (total): " +
+                    ProgressoOrbit.basesDominadas;
+
+            // Emblema desenhado (asas + estrelas + placa) sobre o topo.
+            float embW = largFim * 0.94f;
+            float embH = embW * 340f / 1024f;
+            Rect rectEmblema = new Rect(boxFim.center.x - embW / 2f,
+                boxFim.y - 22f * escFim, embW, embH);
+            if (!DesenharPecaKit(vitoria ? "EmblemaVitoria" : "EmblemaDerrota",
+                    rectEmblema))
+            {
+                // Fallback: placa simples na cor do resultado.
+                Rect placaTit = new Rect(boxFim.center.x - 230f,
+                    boxFim.y + 18f * escFim, 460f, 96f * escFim);
+                GUI.color = new Color(0.04f, 0.07f, 0.12f, 0.95f);
+                GUI.DrawTexture(placaTit, texBranca);
+                GUI.color = Color.white;
+                DesenharBordaRetangulo(placaTit, corAcentoFim, 2f);
+            }
+
             GUIStyle estiloFimTitulo = new GUIStyle(estiloPainelTransparente);
-            estiloFimTitulo.fontSize = Mathf.RoundToInt(32f * OpcoesOrbit.FatorTexto);
+            estiloFimTitulo.fontSize = Mathf.RoundToInt(38f * escFim * OpcoesOrbit.FatorTexto);
+            estiloFimTitulo.alignment = TextAnchor.MiddleCenter;
             estiloFimTitulo.normal.textColor = vitoria
-                ? new Color(1f, 0.90f, 0.35f)
-                : new Color(0.92f, 0.55f, 0.50f);
-            GUI.Label(new Rect(boxFim.x + 20f, boxFim.y + 14f, largFim - 40f, 46f),
+                ? new Color(1f, 0.88f, 0.38f)
+                : new Color(0.95f, 0.58f, 0.52f);
+            float tituloY = rectEmblema.y + embH * 0.30f;
+            GUI.Label(new Rect(boxFim.x + 90f, tituloY, largFim - 180f, 48f * escFim),
                 vitoria ? "★ VITÓRIA! ★" : "DERROTA", estiloFimTitulo);
 
-            // Linha divisória na cor do resultado.
-            GUI.color = new Color(corAcentoFim.r, corAcentoFim.g, corAcentoFim.b, 0.65f);
-            GUI.DrawTexture(new Rect(boxFim.x + 90f, boxFim.y + 64f, largFim - 180f, 2f), texBranca);
-            GUI.color = Color.white;
+            GUIStyle estiloFimSub = new GUIStyle(estiloHeaderTexto);
+            estiloFimSub.fontSize = Mathf.RoundToInt(17f * escFim * OpcoesOrbit.FatorTexto);
+            estiloFimSub.alignment = TextAnchor.MiddleCenter;
+            estiloFimSub.normal.textColor = new Color(0.45f, 0.88f, 1f);
+            GUI.Label(new Rect(boxFim.x + 90f, tituloY + 46f * escFim,
+                    largFim - 180f, 26f * escFim),
+                vitoria ? "MISSÃO CONCLUÍDA" : "MISSÃO NÃO CONCLUÍDA", estiloFimSub);
 
-            GUIStyle estiloFimTexto = new GUIStyle(estiloHeaderTexto);
-            estiloFimTexto.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
-            estiloFimTexto.fontStyle = FontStyle.Normal;
-            estiloFimTexto.alignment = TextAnchor.UpperCenter;
-            GUI.Label(new Rect(boxFim.x + 30f, boxFim.y + 74f, largFim - 60f, 86f),
-                GameManager.Instance.ObterMensagemFinal(), estiloFimTexto);
+            float yFim = rectEmblema.yMax + 4f * escFim;
 
-            // Moedas em faixa destacada (mesma estatística de sempre).
-            Rect faixaMoedas = new Rect(boxFim.x + 110f, boxFim.y + 162f, largFim - 220f, 42f);
-            GUI.color = new Color(0.09f, 0.18f, 0.29f, 0.92f);
-            GUI.DrawTexture(faixaMoedas, texBranca);
-            GUI.color = Color.white;
-            DesenharBordaRetangulo(faixaMoedas,
-                new Color(corAcentoFim.r, corAcentoFim.g, corAcentoFim.b, 0.80f), 1.5f);
+            // Modo / mapa da partida.
+            GUIStyle estiloFimModo = new GUIStyle(estiloHeaderTexto);
+            estiloFimModo.fontSize = Mathf.RoundToInt(18f * escFim * OpcoesOrbit.FatorTexto);
+            estiloFimModo.alignment = TextAnchor.MiddleCenter;
+            estiloFimModo.wordWrap = false;
+            AjustarFonteParaCaber(estiloFimModo, modoMapaFim.ToUpper(),
+                largFim - 120f, 12);
+            GUI.Label(new Rect(boxFim.x + 40f, yFim, largFim - 80f, 28f * escFim),
+                modoMapaFim.ToUpper(), estiloFimModo);
+            yFim += 36f * escFim;
+
+            // Recompensa da partida (caixa dourada desenhada).
+            Rect caixaRec = new Rect(boxFim.x + 56f, yFim,
+                largFim - 112f, 112f * escFim);
+            if (!DesenharPecaKit("CaixaRecompensaFim", caixaRec))
+            {
+                GUI.color = new Color(0.10f, 0.09f, 0.04f, 0.92f);
+                GUI.DrawTexture(caixaRec, texBranca);
+                GUI.color = Color.white;
+                DesenharBordaRetangulo(caixaRec, corAcentoFim, 1.5f);
+            }
+            GUIStyle estiloFimRotulo = new GUIStyle(estiloHeaderTexto);
+            estiloFimRotulo.fontSize = Mathf.RoundToInt(14f * escFim * OpcoesOrbit.FatorTexto);
+            estiloFimRotulo.alignment = TextAnchor.MiddleCenter;
+            estiloFimRotulo.normal.textColor = new Color(0.92f, 0.86f, 0.70f);
+            GUI.Label(new Rect(caixaRec.x, caixaRec.y + 8f * escFim,
+                    caixaRec.width, 22f * escFim),
+                "RECOMPENSA DA PARTIDA", estiloFimRotulo);
 
             GUIStyle estiloFimMoedas = new GUIStyle(estiloHeaderTexto);
-            estiloFimMoedas.fontSize = Mathf.RoundToInt(22f * OpcoesOrbit.FatorTexto);
+            estiloFimMoedas.fontSize = Mathf.RoundToInt(30f * escFim * OpcoesOrbit.FatorTexto);
+            estiloFimMoedas.alignment = TextAnchor.MiddleCenter;
+            estiloFimMoedas.wordWrap = false;
             estiloFimMoedas.normal.textColor = vitoria
-                ? new Color(1f, 0.88f, 0.30f)
-                : new Color(0.88f, 0.82f, 0.70f);
-            GUI.Label(faixaMoedas,
-                "MOEDAS GANHAS: +" + GameManager.Instance.moedasGanhasUltimaPartida +
-                "   •   TOTAL: " + perfil.moedas, estiloFimMoedas);
+                ? new Color(1f, 0.86f, 0.32f)
+                : new Color(0.90f, 0.84f, 0.72f);
+            string txtMoedasFim = "MOEDAS GANHAS: +" +
+                GameManager.Instance.moedasGanhasUltimaPartida;
+            AjustarFonteParaCaber(estiloFimMoedas, txtMoedasFim,
+                caixaRec.width - 150f, 14);
+            GUI.Label(new Rect(caixaRec.x, caixaRec.y + 32f * escFim,
+                    caixaRec.width, 42f * escFim), txtMoedasFim, estiloFimMoedas);
+            float tamMoeda = 38f * escFim;
+            DesenharIconeKit(new Rect(caixaRec.x + 34f,
+                caixaRec.y + 34f * escFim, tamMoeda, tamMoeda), "Icone_Moeda");
+            DesenharIconeKit(new Rect(caixaRec.xMax - 34f - tamMoeda,
+                caixaRec.y + 34f * escFim, tamMoeda, tamMoeda), "Icone_Moeda");
 
-            // Detalhe da partida em caixinha discreta.
-            Rect caixaDetalhe = new Rect(boxFim.x + 60f, boxFim.y + 214f, largFim - 120f, 54f);
-            GUI.color = new Color(0.03f, 0.05f, 0.09f, 0.75f);
-            GUI.DrawTexture(caixaDetalhe, texBranca);
+            GUIStyle estiloFimSaldo = new GUIStyle(estiloHeaderTexto);
+            estiloFimSaldo.fontSize = Mathf.RoundToInt(17f * escFim * OpcoesOrbit.FatorTexto);
+            estiloFimSaldo.alignment = TextAnchor.MiddleCenter;
+            estiloFimSaldo.normal.textColor = new Color(1f, 0.90f, 0.52f);
+            GUI.Label(new Rect(caixaRec.x, caixaRec.yMax - 34f * escFim,
+                    caixaRec.width, 26f * escFim),
+                "SALDO TOTAL: " + perfil.moedas + " MOEDAS", estiloFimSaldo);
+            yFim = caixaRec.yMax + 12f * escFim;
+
+            // Estatisticas reais da partida.
+            Rect caixaStats = new Rect(boxFim.x + 56f, yFim,
+                largFim - 112f, 96f * escFim);
+            GUI.color = new Color(0.03f, 0.07f, 0.13f, 0.82f);
+            GUI.DrawTexture(caixaStats, texBranca);
             GUI.color = Color.white;
-            DesenharBordaRetangulo(caixaDetalhe,
-                new Color(1f, 1f, 1f, OpcoesOrbit.altoContraste ? 0.45f : 0.16f), 1f);
-            GUI.Label(new Rect(caixaDetalhe.x + 12f, caixaDetalhe.y + 6f,
-                    caixaDetalhe.width - 24f, caixaDetalhe.height - 12f),
-                GameManager.Instance.detalheFimPartida, estiloFimTexto);
+            DesenharBordaRetangulo(caixaStats,
+                new Color(0.35f, 0.80f, 1f, 0.45f), 1f);
+            GUI.Label(new Rect(caixaStats.x, caixaStats.y + 6f * escFim,
+                    caixaStats.width, 22f * escFim),
+                "ESTATÍSTICAS DE COMBATE", estiloFimRotulo);
+            GUIStyle estiloFimTexto = new GUIStyle(estiloHeaderTexto);
+            estiloFimTexto.fontSize = Mathf.RoundToInt(16f * escFim * OpcoesOrbit.FatorTexto);
+            estiloFimTexto.fontStyle = FontStyle.Normal;
+            estiloFimTexto.alignment = TextAnchor.UpperCenter;
+            GUI.Label(new Rect(caixaStats.x + 16f, caixaStats.y + 30f * escFim,
+                    caixaStats.width - 32f, caixaStats.height - 36f * escFim),
+                statsFim, estiloFimTexto);
 
-            float btnY = boxFim.y + altFim - 74f;
+            float btnY = boxFim.yMax - 86f * escFim;
+            float btnH = 54f * escFim;
             if (temProximaFase)
             {
-                Rect btnProxima = new Rect(boxFim.x + 60f, btnY, 285f, 54f);
+                Rect btnProxima = new Rect(boxFim.x + 56f, btnY, 320f, btnH);
                 if (btnProxima.Contains(Event.current.mousePosition) && MouseMexeu()) focoFim = 0;
-                if (DesenharBotaoCustomizado(btnProxima, null, Btn("PRÓXIMA FASE ► [A]", "PRÓXIMA FASE ► [Enter]"), focoFim == 0, -1))
+                if (DesenharBotaoLobbyDourado(btnProxima,
+                        Btn("PRÓXIMA FASE ► [A]", "PRÓXIMA FASE ► [Enter]"), focoFim == 0))
                     GameManager.Instance.IniciarProximaFaseLabirinto();
 
-                Rect btnLobby = new Rect(boxFim.x + largFim - 345f, btnY, 285f, 54f);
+                Rect btnLobby = new Rect(boxFim.xMax - 376f, btnY, 320f, btnH);
                 if (btnLobby.Contains(Event.current.mousePosition) && MouseMexeu()) focoFim = 1;
-                if (DesenharBotaoCustomizado(btnLobby, TexturaBotaoVoltar(), Btn("VOLTAR AO LOBBY [B]", "VOLTAR AO LOBBY [ESC]"), focoFim == 1, -1))
+                if (DesenharBotaoLobbyDourado(btnLobby,
+                        Btn("VOLTAR AO LOBBY [B]", "VOLTAR AO LOBBY [ESC]"), focoFim == 1))
                     GameManager.Instance.VoltarAoLobby();
             }
             else
             {
-                Rect btnLobby = new Rect(boxFim.x + (largFim - 320f) / 2f, btnY, 320f, 54f);
+                Rect btnLobby = new Rect(boxFim.center.x - 230f, btnY, 460f, btnH);
                 if (btnLobby.Contains(Event.current.mousePosition) && MouseMexeu()) focoFim = 1;
-                if (DesenharBotaoCustomizado(btnLobby, TexturaBotaoVoltar(), Btn("VOLTAR AO LOBBY [A]", "VOLTAR AO LOBBY [Enter]"), true, -1))
+                if (DesenharBotaoLobbyDourado(btnLobby,
+                        Btn("VOLTAR AO LOBBY [A / ENTER]", "VOLTAR AO LOBBY [ENTER]"), true))
                     GameManager.Instance.VoltarAoLobby();
             }
+
+            GUIStyle estiloFimRodape = new GUIStyle(estiloHeaderTexto);
+            estiloFimRodape.fontSize = Mathf.RoundToInt(13f * escFim * OpcoesOrbit.FatorTexto);
+            estiloFimRodape.fontStyle = FontStyle.Normal;
+            estiloFimRodape.alignment = TextAnchor.MiddleCenter;
+            estiloFimRodape.normal.textColor = new Color(0.75f, 0.85f, 0.92f);
+            GUI.Label(new Rect(boxFim.x, boxFim.yMax - 26f * escFim,
+                    largFim, 20f * escFim),
+                Btn("[A / Enter] Retornar ao Menu Principal  •  Progresso Salvo",
+                    "[Enter] Retornar ao Menu Principal  •  Progresso Salvo"),
+                estiloFimRodape);
 
             ultimaPosMouse = Input.mousePosition;
             GUI.matrix = matrizAnterior;
@@ -4360,6 +4459,45 @@ public class HUDXbox : MonoBehaviour
         return clicou;
     }
 
+    // Botao dourado do fim de partida (peca do kit); fallback codigo.
+    private bool DesenharBotaoLobbyDourado(Rect area, string texto, bool focado)
+    {
+        bool hover = area.Contains(Event.current.mousePosition);
+        bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
+        Texture2D placa = (hover || focado)
+            ? (ObterBotaoDesenhado("BotaoLobbyDourado_Focado") ??
+               ObterBotaoDesenhado("BotaoLobbyDourado_Normal"))
+            : ObterBotaoDesenhado("BotaoLobbyDourado_Normal");
+        Color corAnt = GUI.color;
+        if (placa != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(area, placa, ScaleMode.StretchToFill, true);
+        }
+        else
+        {
+            GUI.color = (hover || focado)
+                ? new Color(0.32f, 0.24f, 0.06f, 0.97f)
+                : new Color(0.22f, 0.17f, 0.05f, 0.95f);
+            GUI.DrawTexture(area, texBranca);
+            DesenharBordaRetangulo(area,
+                new Color(1f, 0.80f, 0.28f, (hover || focado) ? 1f : 0.75f), 2f);
+            GUI.color = Color.white;
+        }
+        GUIStyle stBtn = new GUIStyle(estiloHeaderTexto);
+        stBtn.fontSize = 17;
+        stBtn.fontStyle = FontStyle.Bold;
+        stBtn.alignment = TextAnchor.MiddleCenter;
+        stBtn.wordWrap = false;
+        AjustarFonteParaCaber(stBtn, texto, area.width - 70f, 12);
+        stBtn.normal.textColor = new Color(0.16f, 0.10f, 0.02f, 0.9f);
+        GUI.Label(new Rect(area.x + 1f, area.y + 2f, area.width, area.height), texto, stBtn);
+        stBtn.normal.textColor = new Color(1f, 0.94f, 0.78f);
+        GUI.Label(area, texto, stBtn);
+        GUI.color = corAnt;
+        return clicou;
+    }
+
     private bool DesenharBotaoIniciarDestaque(Rect area, string texto, bool focado)
     {
         bool hover = area.Contains(Event.current.mousePosition);
@@ -4371,8 +4509,12 @@ public class HUDXbox : MonoBehaviour
         Color corAnt = GUI.color;
         if (placa != null)
         {
-            GUI.color = Color.white;
+            // Hover/foco sem estourar: tint levemente abaixo do branco
+            // (a peca focada ja e so um pouco mais clara que a normal).
+            GUI.color = (hover || focado)
+                ? new Color(0.94f, 0.98f, 0.96f, 1f) : Color.white;
             GUI.DrawTexture(area, placa, ScaleMode.StretchToFill, true);
+            GUI.color = Color.white;
         }
         else if (texBotaoIniciarBatalha != null)
         {
