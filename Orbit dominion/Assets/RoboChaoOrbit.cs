@@ -18,13 +18,12 @@ using UnityEngine;
 // apontam para a mira. Sem as partes (só o FBX inteiro), o robô aparece
 // inteiro inclinando/balançando, sem girar a roda.
 //
-// Robô inimigo com rig (19/12): se existir <Nome>_Rig.fbx (tronco +
-// braços com rig, sem os ossos da parte de baixo — a roda e as pernas
-// do rig do Tripo deformavam), ele entra no lugar de Corpo+Braços e os
-// braços são girados pelos ossos L/R_Upperarm e L/R_Forearm (dá até
-// para dobrar o cotovelo); a roda continua vindo da parte sem rig
-// <Nome>_Roda, girando por código. Sem o _Rig, vale o caminho das
-// partes fatiadas de sempre (jogador Chao_0 inclusive).
+// Sem rig (decisão do Edlu em 19/12, achou o rig feio): o arquivo
+// <Nome>_Rig.fbx antigo é IGNORADO mesmo se continuar na pasta —
+// nada aqui carrega ele. Vale só o caminho das partes fatiadas.
+// Modelo com braços fixos já apontando a arma para a frente (robô
+// azul do Chao_0): o _Pivos.txt traz "bracosFixos=1" e as partes
+// _Braco* antigas também são ignoradas (os braços já estão no Corpo).
 //
 // Transformação rápida, sem delay: apertou pousar, brilho e o robô já
 // está no lugar caindo com a nave; decolou, a nave volta na hora.
@@ -50,6 +49,7 @@ public class RoboChaoOrbit : MonoBehaviour
     private Transform pivoBracoEsquerdo;
     private Transform pivoBracoDireito;
     private bool temPartes;
+    private bool bracosFixos;   // _Pivos.txt: bracosFixos=1 (arma na frente)
 
     // Rig de tronco+braços (<Nome>_Rig.fbx), quando existir.
     private bool temRig;
@@ -189,46 +189,18 @@ public class RoboChaoOrbit : MonoBehaviour
 
         // As partes têm os mesmos limites do modelo inteiro (fatiadas na
         // revisão), então cada uma pluga alinhada igual ao todo e depois
-        // é reparentada para o pivô dela sem mudar de lugar. O _Rig
-        // (tronco+braços) também mantém os limites do modelo inteiro
-        // (triangulozinhos nos cantos), então pluga igual ao Corpo.
-        GameObject corpo = null;
-        GameObject roda = null;
+        // é reparentada para o pivô dela sem mudar de lugar.
+        // Partes fatiadas sem rig. O <Nome>_Rig.fbx antigo nunca é
+        // carregado (ignorado de propósito, ver cabeçalho).
         temRig = false;
-
-        // 1) Rig de tronco+braços, se o pacote dele foi extraído.
-        corpo = ModeloOrbit.Plugar(conjunto.transform,
-            "Modelos3D/" + nomeBaseModelo + "_Rig",
-            OpcoesParte("Robo_Rig"));
-        if (corpo != null)
-        {
-            roda = ModeloOrbit.Plugar(conjunto.transform,
+        GameObject corpo = ModeloOrbit.Plugar(conjunto.transform,
+            "Modelos3D/" + nomeBaseModelo + "_Corpo",
+            OpcoesParte("Robo_Corpo"));
+        GameObject roda = corpo != null
+            ? ModeloOrbit.Plugar(conjunto.transform,
                 "Modelos3D/" + nomeBaseModelo + "_Roda",
-                OpcoesParte("Robo_Roda"));
-            temRig = roda != null && AcharOssosBracos(corpo.transform);
-            if (!temRig)
-            {
-                // Rig sem roda ou sem os ossos esperados: cai para as
-                // partes fatiadas, sem erro.
-                Destroy(corpo);
-                if (roda != null) Destroy(roda);
-                corpo = null;
-                roda = null;
-            }
-        }
-
-        // 2) Partes fatiadas sem rig (caminho de sempre).
-        if (corpo == null)
-        {
-            corpo = ModeloOrbit.Plugar(conjunto.transform,
-                "Modelos3D/" + nomeBaseModelo + "_Corpo",
-                OpcoesParte("Robo_Corpo"));
-            roda = corpo != null
-                ? ModeloOrbit.Plugar(conjunto.transform,
-                    "Modelos3D/" + nomeBaseModelo + "_Roda",
-                    OpcoesParte("Robo_Roda"))
-                : null;
-        }
+                OpcoesParte("Robo_Roda"))
+            : null;
         temPartes = corpo != null && roda != null;
 
         if (!temPartes)
@@ -255,9 +227,9 @@ public class RoboChaoOrbit : MonoBehaviour
             pivoRoda = CriarPivo("Pivo_Roda", eixoRoda);
             roda.transform.SetParent(pivoRoda, true);
 
-            // Com rig, os braços já estão no modelo (ossos); as
-            // partes _Braco* só entram no caminho sem rig.
-            GameObject bracoE = temRig ? null : ModeloOrbit.Plugar(conjunto.transform,
+            // Braços fixos (arma já na frente, no Corpo): as partes
+            // _Braco* antigas são ignoradas mesmo se estiverem na pasta.
+            GameObject bracoE = bracosFixos ? null : ModeloOrbit.Plugar(conjunto.transform,
                 "Modelos3D/" + nomeBaseModelo + "_BracoEsquerdo",
                 OpcoesParte("Robo_BracoEsquerdo"));
             if (bracoE != null)
@@ -268,7 +240,7 @@ public class RoboChaoOrbit : MonoBehaviour
                 bracoE.transform.SetParent(pivoBracoEsquerdo, true);
                 EncurtarBraco(bracoE.transform);
             }
-            GameObject bracoD = temRig ? null
+            GameObject bracoD = bracosFixos ? null
                 : ModeloOrbit.Plugar(conjunto.transform,
                 "Modelos3D/" + nomeBaseModelo + "_BracoDireito",
                 OpcoesParte("Robo_BracoDireito"));
@@ -360,6 +332,7 @@ public class RoboChaoOrbit : MonoBehaviour
     {
         eixoRoda = new Vector3(0f, 0.21f, 0.02f);
         raioRoda = 0.21f;
+        bracosFixos = false;
         ombroEsquerdo = new Vector3(-0.23f, 0.63f, 0.02f);
         ombroDireito = new Vector3(0.23f, 0.63f, 0.02f);
 
@@ -384,6 +357,13 @@ public class RoboChaoOrbit : MonoBehaviour
             if (igual <= 0 || linha.StartsWith("#")) continue;
             string chave = linha.Substring(0, igual).Trim();
             string valor = linha.Substring(igual + 1).Trim();
+            if (chave == "bracosFixos")
+            {
+                bracosFixos = valor == "1" ||
+                    valor.Equals("true",
+                        StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
             if (chave == "raioRoda")
             {
                 if (float.TryParse(valor, NumberStyles.Float,

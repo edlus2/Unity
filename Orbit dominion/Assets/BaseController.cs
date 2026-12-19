@@ -63,6 +63,14 @@ public class BaseController : MonoBehaviour
     // base central de frente para a central oposta, posto de frente
     // para o centro do mapa. Trocar de dono não muda a frente.
     private float giroFrenteGraus = 0f;
+    // Modelo de base realmente plugado (caminho Resources) e o giro
+    // dele na tabela do ModeloOrbit. A base central do jogador usa
+    // a base do personagem equipado (Base_<id>_<Nome>) se existir;
+    // trocar de personagem no lobby troca o visual na próxima
+    // chamada de GarantirVisualBunker3D, sem recarregar a cena.
+    private string modeloBaseAtual = null;
+    private bool modeloBaseAtualEhPersonagem = false;
+    private float giroModeloBaseAtual = float.NaN;
     // Escala de mundo do visual ao ser montado (antes do fator de
     // nível). Guardada porque no clone do Onda a raiz muda de rotação
     // e medir a escala pela cópia daria tamanho errado ao reorientar.
@@ -713,14 +721,73 @@ public class BaseController : MonoBehaviour
         }
     }
 
+    // Modelo de base que esta base deve mostrar agora: a central do
+    // jogador usa a base do personagem equipado
+    // (bases/Base_<id>_<Nome>.fbx) se o arquivo existir; sem ele,
+    // continua a Base_Central atual. Inimigo e postos não mudam.
+    private string CaminhoModeloBaseDesejado(
+        out float giroGraus, out bool ehBasePersonagem)
+    {
+        ehBasePersonagem = false;
+        if (ehBaseCentral && dono == Dono.Jogador &&
+            PerfilManager.Instance != null)
+        {
+            int liderId = PerfilManager.Instance.liderEquipadoId;
+            string caminhoPersonagem =
+                ModeloOrbit.CaminhoModeloBaseLider(liderId);
+            if (caminhoPersonagem != null)
+            {
+                ehBasePersonagem = true;
+                giroGraus = ModeloOrbit.AjusteGiro.GiroBase(liderId);
+                return caminhoPersonagem;
+            }
+        }
+        giroGraus = ehBaseCentral
+            ? ModeloOrbit.AjusteGiro.BaseCentral
+            : ModeloOrbit.AjusteGiro.Casinha;
+        return ehBaseCentral
+            ? "Modelos3D/Base_Central" : "Modelos3D/Base_Casinha";
+    }
+
     // Visual da base, nesta ordem de prioridade:
-    // 1) FBX do Edlu em Assets/Resources/Modelos3D/ (Base_Central.fbx para
-    //    a base central, Base_Casinha.fbx para os postos), alinhado sozinho;
+    // 1) FBX do Edlu em Assets/Resources/Modelos3D/ (base do
+    //    personagem equipado na central do jogador, se existir;
+    //    senão Base_Central.fbx para a base central e
+    //    Base_Casinha.fbx para os postos), alinhado sozinho;
     // 2) Bunker já montado na cena (FactionColorChanger);
     // 3) prefabModeloVisualBunker ligado no Inspector;
     // 4) casinha composta por código (fallback bonito, nunca invisível).
     public void GarantirVisualBunker3D()
     {
+        if (visualBunkerInstanciado)
+        {
+            // Trocou de personagem no lobby (ou o PerfilManager só
+            // nasceu depois do primeiro plugue): se a base desejada
+            // mudou, desmonta o visual e repluga o modelo certo.
+            // Anel e adornos ficam (são reaproveitados abaixo).
+            if (ehBaseCentral && dono == Dono.Jogador &&
+                (visualCasinha == null ||
+                 visualCasinha.transform.IsChildOf(transform)))
+            {
+                string caminhoDesejado = CaminhoModeloBaseDesejado(
+                    out _, out bool personagemDesejado);
+                if ((personagemDesejado || modeloBaseAtualEhPersonagem) &&
+                    modeloBaseAtual != caminhoDesejado)
+                {
+                    if (visualCasinha != null)
+                        DestroyImmediate(visualCasinha);
+                    visualCasinha = null;
+                    visualCasinhaEhModelo = false;
+                    escalaVisualCasinhaBase = Vector3.one;
+                    escalaMundoVisual = 0f;
+                    modeloBaseAtual = null;
+                    modeloBaseAtualEhPersonagem = false;
+                    giroModeloBaseAtual = float.NaN;
+                    visualBunkerInstanciado = false;
+                }
+            }
+        }
+
         if (visualBunkerInstanciado)
         {
             // Base clonada (portal do modo Sobrevivência): as referências copiadas
@@ -732,7 +799,8 @@ public class BaseController : MonoBehaviour
                 string[] nomesVisuais =
                 {
                     "Visual_Casinha_Padrao", "Modelo_Base_Casinha",
-                    "Modelo_Base_Central", "Visual_BunkerBase3"
+                    "Modelo_Base_Central", "Modelo_Base_Personagem",
+                    "Visual_BunkerBase3"
                 };
                 foreach (string nomeVisual in nomesVisuais)
                 {
@@ -759,7 +827,8 @@ public class BaseController : MonoBehaviour
         string[] nomesVisuaisExistentes =
         {
             "Visual_Casinha_Padrao", "Modelo_Base_Casinha",
-            "Modelo_Base_Central", "Visual_BunkerBase3"
+            "Modelo_Base_Central", "Modelo_Base_Personagem",
+            "Visual_BunkerBase3"
         };
         foreach (string nomeVisual in nomesVisuaisExistentes)
         {
@@ -785,18 +854,24 @@ public class BaseController : MonoBehaviour
         MeshRenderer mrRaizBase = GetComponent<MeshRenderer>();
         if (mrRaizBase != null) mrRaizBase.enabled = false;
 
-        string caminhoModelo = ehBaseCentral
-            ? "Modelos3D/Base_Central" : "Modelos3D/Base_Casinha";
+        string caminhoModelo = CaminhoModeloBaseDesejado(
+            out float giroModelo, out bool ehBasePersonagem);
         GameObject modelo = ModeloOrbit.Plugar(transform, caminhoModelo,
             new ModeloOrbit.Opcoes
             {
-                nomeSuporte = ehBaseCentral ? "Modelo_Base_Central" : "Modelo_Base_Casinha",
-                tamanhoAlvo = ehBaseCentral ? 6.0f : 4.5f,
-                usarAltura = true,
+                nomeSuporte = ehBasePersonagem
+                    ? "Modelo_Base_Personagem"
+                    : (ehBaseCentral
+                        ? "Modelo_Base_Central" : "Modelo_Base_Casinha"),
+                // Base do personagem é larga e baixa (Base_0: pegada
+                // 1,0 x altura 0,59): dimensiona pela pegada (7 m,
+                // altura ~4,1 m) para não virar um prédio de 10 m de
+                // largura. Central/posto atuais seguem pela altura.
+                tamanhoAlvo = ehBasePersonagem
+                    ? 7.0f : (ehBaseCentral ? 6.0f : 4.5f),
+                usarAltura = !ehBasePersonagem,
                 ancoragem = ModeloOrbit.Ancoragem.Base,
-                giroYGraus = ehBaseCentral
-                    ? ModeloOrbit.AjusteGiro.BaseCentral
-                    : ModeloOrbit.AjusteGiro.Casinha,
+                giroYGraus = giroModelo,
                 // A raiz da base fica 0,5 m acima do solo.
                 deslocamentoY = -0.5f
             });
@@ -812,6 +887,9 @@ public class BaseController : MonoBehaviour
             visualCasinha = modelo;
             visualCasinhaEhModelo = true;
             escalaVisualCasinhaBase = modelo.transform.localScale;
+            modeloBaseAtual = caminhoModelo;
+            modeloBaseAtualEhPersonagem = ehBasePersonagem;
+            giroModeloBaseAtual = giroModelo;
             CriarAnelFaccaoChao();
             GarantirAdornosBase(true);
         }
@@ -1089,9 +1167,14 @@ public class BaseController : MonoBehaviour
                 rotVisual = Quaternion.Euler(0f, giroFrenteGraus, 0f) *
                             Quaternion.Euler(rotacaoVisualBunker);
             else if (visualCasinhaEhModelo)
+                // Giro do modelo realmente plugado (base do
+                // personagem tem o dele na tabela BasePorLider).
                 rotVisual = Quaternion.Euler(0f, giroFrenteGraus +
-                    (ehBaseCentral ? ModeloOrbit.AjusteGiro.BaseCentral
-                                   : ModeloOrbit.AjusteGiro.Casinha), 0f);
+                    (float.IsNaN(giroModeloBaseAtual)
+                        ? (ehBaseCentral
+                            ? ModeloOrbit.AjusteGiro.BaseCentral
+                            : ModeloOrbit.AjusteGiro.Casinha)
+                        : giroModeloBaseAtual), 0f);
             else
                 rotVisual = Quaternion.Euler(0f, giroFrenteGraus, 0f);
 
