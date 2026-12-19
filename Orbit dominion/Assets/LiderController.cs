@@ -29,6 +29,10 @@ public class LiderController : MonoBehaviour
     [Range(0.5f, 1f)]
     public float escalaNavePousada = 0.82f;
     private GameObject visualModeloNave;   // nave do personagem (voo e chão)
+    // Forma de chão animada (só Batedora ET, id 1): pousar vira o
+    // personagem com rig, decolar volta a nave. Sem o FBX em
+    // Modelos3D/Personagens/, pousa como os outros (nave menor).
+    private PersonagemChaoOrbit personagemChao;
     private bool visuaisPlugados = false;
     private int liderAtualId = 0;
     private int idVisualAtual = -999;      // personagem dos visuais plugados
@@ -96,6 +100,13 @@ public class LiderController : MonoBehaviour
     private float ignorarEntradaAte = 0f;
 
     private Vector3 direcaoMiraAtual = Vector3.right;
+    private float instanteUltimoTiro = -999f;
+
+    // Lidos pelo PersonagemChaoOrbit (animação andar/parado/atirar,
+    // tronco para a mira, tiro saindo da mão).
+    public Vector3 DirecaoMovimentoAtual => direcaoMovimentoAtual;
+    public Vector3 DirecaoMiraAtual => direcaoMiraAtual;
+    public float SegundosDesdeUltimoTiro => Time.time - instanteUltimoTiro;
     private Vector3 ultimaPosMouseMira;
     private bool mouseMiraInicializado = false;
 
@@ -125,7 +136,10 @@ public class LiderController : MonoBehaviour
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
         EfeitosOrbit.GarantirRastroMotor(gameObject,
             () => estaVoando, () => estaMorto, new Color(0.30f, 0.85f, 1f),
-            alturaChao, escalaNavePousada);
+            alturaChao, escalaNavePousada,
+            () => personagemChao != null && personagemChao.PersonagemVisivel,
+            () => personagemChao != null
+                ? personagemChao.FatorEscalaNaveTransformacao : 1f);
         EfeitosOrbit.GarantirFumacaDano(gameObject,
             () => vidaMaxima > 0f && !estaMorto ? vidaAtual / vidaMaxima : 1f,
             new Vector3(0f, 0.55f, -0.4f), 0.9f);
@@ -148,7 +162,13 @@ public class LiderController : MonoBehaviour
     private void GarantirVisuaisDoLider()
     {
         if (visuaisPlugados && idVisualAtual == liderAtualId)
+        {
+            // Batedora sem o FBX do personagem na primeira vez: tenta
+            // de novo a cada início de partida/troca, sem precisar
+            // reiniciar o jogo depois de extrair o pacote.
+            GarantirPersonagemChao();
             return;
+        }
 
         // Troca de personagem: descarta o suporte do anterior
         // (esconde antes, senão os dois aparecem juntos por 1 quadro).
@@ -163,6 +183,20 @@ public class LiderController : MonoBehaviour
 
         visualModeloNave = PlugarModeloVoo(
             transform, liderAtualId, modeloNaveLider, Color.white, false);
+        GarantirPersonagemChao();
+    }
+
+    // Monta/desmonta a forma de chão animada conforme o personagem
+    // (só o id 1, Batedora ET, e só com o FBX na pasta Personagens/).
+    private void GarantirPersonagemChao()
+    {
+        if (personagemChao == null)
+            personagemChao = GetComponent<PersonagemChaoOrbit>();
+        if (personagemChao == null &&
+            liderAtualId == PersonagemChaoOrbit.IdLiderComPersonagem)
+            personagemChao = gameObject.AddComponent<PersonagemChaoOrbit>();
+        if (personagemChao != null)
+            personagemChao.Configurar(this, liderAtualId);
     }
 
     // Modelo de voo do personagem (id -1 = sem personagem próprio, é o
@@ -267,7 +301,12 @@ public class LiderController : MonoBehaviour
         // Catálogo: id 2 = Mutante Alado Zumbi (o id 1 é a Nave Batedora ET).
         bool ehZumbi = (liderAtualId == 2) || faccaoAtual == "Zumbi";
         bool mostrarNaveZumbi = ehZumbi && visualModeloNave == null && !estaMorto;
-        bool mostrarVoo = visualModeloNave != null && !estaMorto;
+        // Batedora ET na forma personagem (ou na metade final da
+        // transformação): a nave some e quem aparece é o ET animado.
+        bool naveOcultaPersonagem = personagemChao != null &&
+            personagemChao.NaveOculta;
+        bool mostrarVoo = visualModeloNave != null && !estaMorto &&
+            !naveOcultaPersonagem;
 
         if (visualModeloNave != null && visualModeloNave.activeSelf != mostrarVoo)
             visualModeloNave.SetActive(mostrarVoo);
@@ -275,7 +314,9 @@ public class LiderController : MonoBehaviour
         if (modeloNaveZumbi != null && modeloNaveZumbi.activeSelf != mostrarNaveZumbi)
             modeloNaveZumbi.SetActive(mostrarNaveZumbi);
 
-        bool mostrarModelo = mostrarVoo;
+        bool mostrarModelo = mostrarVoo ||
+            (personagemChao != null && personagemChao.PersonagemVisivel &&
+             !estaMorto);
         if (modeloCorpoTerrestre != null)
         {
             bool mostrarCorpo = !mostrarNaveZumbi && !mostrarModelo && !estaMorto;
@@ -622,8 +663,20 @@ public class LiderController : MonoBehaviour
         Vector3 dirPlana = new Vector3(dir.x, 0f, dir.z).normalized;
         if (dirPlana.sqrMagnitude < 0.01f) dirPlana = direcaoMiraAtual;
 
-        float alturaTiro = transform.position.y;
-        Vector3 origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
+        instanteUltimoTiro = Time.time;
+        // Na forma personagem (Batedora ET no chão, ainda sem modelo de
+        // arma) o tiro sai da mão direita; voando, sai do bico como
+        // sempre.
+        Vector3 origem;
+        if (personagemChao != null && personagemChao.PodeAtirarDaMao)
+        {
+            origem = personagemChao.PosicaoMaoDireita() + dirPlana * 0.25f;
+        }
+        else
+        {
+            float alturaTiro = transform.position.y;
+            origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
+        }
         EfeitosOrbit.Faiscas(origem, estaVoando ? Color.cyan : Color.yellow, 4);
         SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.30f);
 

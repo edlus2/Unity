@@ -752,14 +752,22 @@ public static class EfeitosOrbit
     // alturaChaoLider/escalaPousada: pousado continua a MESMA nave,
     // só menor (escalaPousada, ex.: 0,82) e assentada no solo; a
     // raiz do líder pousado fica alturaChaoLider acima do chão.
+    // formaPersonagemChao/fatorTransformacaoNave: forma de chão animada
+    // da Batedora ET (PersonagemChaoOrbit). Na forma personagem o motor
+    // e as luzes de asa desligam (não é mais nave) e o suporte da nave
+    // encolhe/cresce com a transformação. Sem as funções (inimigo e
+    // outros personagens), comportamento de sempre.
     public static void GarantirRastroMotor(
         GameObject dono, Func<bool> estaVoando, Func<bool> estaMorto, Color cor,
-        float alturaChaoLider = 1f, float escalaPousada = 0.82f)
+        float alturaChaoLider = 1f, float escalaPousada = 0.82f,
+        Func<bool> formaPersonagemChao = null,
+        Func<float> fatorTransformacaoNave = null)
     {
         if (dono == null || dono.GetComponent<RastroMotorOrbit>() != null) return;
         RastroMotorOrbit rastro = dono.AddComponent<RastroMotorOrbit>();
         rastro.Inicializar(estaVoando, estaMorto, cor,
-            alturaChaoLider, escalaPousada);
+            alturaChaoLider, escalaPousada,
+            formaPersonagemChao, fatorTransformacaoNave);
     }
 
     // Fumaça contínua quando a vida está baixa (< 30%).
@@ -1299,6 +1307,8 @@ public class RastroMotorOrbit : MonoBehaviour
 {
     private Func<bool> estaVoando;
     private Func<bool> estaMorto;
+    private Func<bool> formaPersonagemChao;
+    private Func<float> fatorTransformacaoNave;
     private Color cor;
     private Color corQuente;
     private ParticleSystem particulas;
@@ -1353,10 +1363,14 @@ public class RastroMotorOrbit : MonoBehaviour
     private bool pousoArmado = false;
 
     public void Inicializar(Func<bool> voando, Func<bool> morto, Color corRastro,
-        float alturaChao = 1f, float escalaNavePousada = 0.82f)
+        float alturaChao = 1f, float escalaNavePousada = 0.82f,
+        Func<bool> personagemChao = null,
+        Func<float> fatorTransformacao = null)
     {
         estaVoando = voando;
         estaMorto = morto;
+        formaPersonagemChao = personagemChao;
+        fatorTransformacaoNave = fatorTransformacao;
         cor = corRastro;
         alturaChaoLider = Mathf.Max(0.1f, alturaChao);
         escalaPousada = Mathf.Clamp(escalaNavePousada, 0.5f, 1f);
@@ -1506,7 +1520,9 @@ public class RastroMotorOrbit : MonoBehaviour
         // Motor ligado voando e durante a descida/subida da transição
         // (antes cortava no instante do pouso, com a nave ainda no ar).
         // Pousada no chão (altura ~1 m) ele desliga suave.
-        bool motorLigado = partidaAtiva && !morto &&
+        bool formaPersonagem = formaPersonagemChao != null &&
+            formaPersonagemChao();
+        bool motorLigado = partidaAtiva && !morto && !formaPersonagem &&
             (voando || alturaAcimaSolo > 1.55f ||
              Mathf.Abs(velocidadeVerticalRealSuave) > 0.9f);
         intensidadeMotorSuave = Mathf.MoveTowards(
@@ -1515,7 +1531,8 @@ public class RastroMotorOrbit : MonoBehaviour
         AtualizarMola(dt, voando, morto, partidaAtiva, alturaAcimaSolo);
         AtualizarRastro();
         AtualizarBrilhoMotor(dt);
-        AtualizarLuzesAsa(dt, partidaAtiva && !morto, voando);
+        AtualizarLuzesAsa(dt, partidaAtiva && !morto && !formaPersonagem,
+            voando);
         AplicarBalancoVisual(dt, voando, motorLigado);
     }
 
@@ -1843,7 +1860,13 @@ public class RastroMotorOrbit : MonoBehaviour
             1f - Mathf.Exp(-4.5f * dt));
         if (Mathf.Abs(fatorEscalaAtual - fatorAlvo) < 0.001f)
             fatorEscalaAtual = fatorAlvo;
-        suporteModelo.localScale = suporteEscalaBase * fatorEscalaAtual;
+        // Transformação nave <-> personagem (Batedora ET): encolhe a
+        // nave até sumir no pouso e cresce de volta na decolagem, por
+        // cima da escala de pouso de sempre.
+        float fatorTransformacao = fatorTransformacaoNave != null
+            ? Mathf.Clamp(fatorTransformacaoNave(), 0.02f, 1f) : 1f;
+        suporteModelo.localScale = suporteEscalaBase *
+            (fatorEscalaAtual * fatorTransformacao);
         float progressoPouso = escalaPousada < 0.999f
             ? Mathf.Clamp01((1f - fatorEscalaAtual) / (1f - escalaPousada))
             : 0f;

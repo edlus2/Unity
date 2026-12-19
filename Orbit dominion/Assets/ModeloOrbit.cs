@@ -86,6 +86,11 @@ public static class ModeloOrbit
             0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
+        // Personagem de chão animado da Batedora ET
+        // (Personagens/Personagem_1_BatedoraET.fbx). Mexa aqui se ele
+        // entrar de costas/de lado ao pousar.
+        public const float PersonagemBatedoraET = 0f;
+
         // DORMENTE: giro da antiga navinha de ET de chão
         // (Chao_NavinhaET/Chao_ET). Pousado hoje continua a mesma
         // nave, menor; o disco ET é só a nave de voo do personagem 3.
@@ -128,6 +133,10 @@ public static class ModeloOrbit
     };
 
     public const string NomeNavePadrao = "Nave_Padrao";      // era NaveLider
+    // Forma de chão animada (só a Batedora ET por enquanto):
+    // Personagens/Personagem_1_BatedoraET.fbx, com rig e clips
+    // agree/walk/shoot. Ver PersonagemChaoOrbit.
+    public const string NomePersonagemBatedoraET = "Personagem_1_BatedoraET";
     public const string NomeChaoET = "Chao_NavinhaET";       // era Chao_ET
 
     public static readonly string[] NomesTropaPorTipo =
@@ -234,6 +243,17 @@ public static class ModeloOrbit
             ? "Modelos3D/" + NomeNavePadrao : null;
     }
 
+    // Modelo de personagem de chão do líder (hoje só o id 1, Batedora
+    // ET), ou null se o personagem não tem forma animada ou o FBX ainda
+    // não foi colocado em Modelos3D/Personagens/.
+    public static string CaminhoModeloPersonagemLider(int liderId)
+    {
+        if (liderId != PersonagemChaoOrbit.IdLiderComPersonagem)
+            return null;
+        string caminho = "Modelos3D/" + NomePersonagemBatedoraET;
+        return ExisteModelo(caminho) ? caminho : null;
+    }
+
     // DORMENTE (ninguém chama): antiga prioridade do modelo de chão
     // separado. Mantido para o caso de a troca voltar um dia.
     public static string CaminhoModeloChaoLider(int liderId)
@@ -277,6 +297,7 @@ public static class ModeloOrbit
             nomeModelo.StartsWith("Voo_") ||
             nomeModelo.StartsWith("Chao_") ||
             nomeModelo == "NaveLider") return "Naves";
+        if (nomeModelo.StartsWith("Personagem_")) return "Personagens";
         if (nomeModelo.StartsWith("Base_")) return "Bases";
         if (nomeModelo.StartsWith("Decoracao_")) return "Decoracoes";
         if (nomeModelo.StartsWith("Skin_")) return "Skins";
@@ -623,6 +644,11 @@ public static class ModeloOrbit
                 if (nomeModelo.StartsWith("Tropa_"))
                 {
                     cor = new Color(0.55f, 0.65f, 0.85f);
+                    return true;
+                }
+                if (nomeModelo.StartsWith("Personagem_"))
+                {
+                    cor = new Color(0.20f, 0.65f, 0.70f);
                     return true;
                 }
                 if (nomeModelo.StartsWith("Nave_") ||
