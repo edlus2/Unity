@@ -1,0 +1,6 @@
+# Pivos do robo de uma roda, normalizados pela altura do modelo
+# (origem no chao, centro x/z, frente +Z). Gerado na revisao do modelo.
+eixoRoda=0.0000,0.2005,0.0230
+raioRoda=0.2005
+ombroEsquerdo=-0.2161,0.5957,0.0311
+ombroDireito=0.2161,0.5813,0.0071
