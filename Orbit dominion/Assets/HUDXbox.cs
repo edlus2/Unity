@@ -179,17 +179,16 @@ public class HUDXbox : MonoBehaviour
     private float tempoProximoNav = 0f;
     private Vector3 ultimaPosMouse;
 
-    // Vitrine 3D: a nave NAO gira mais 360. Fica inclinada em 3/4
-    // (bico para a esquerda, como a referencia do Edlu) flutuando:
-    // sobe e desce devagar, amplitude pequena, em volta do meio.
-    // Guinada +38 mostra a FRENTE em 3/4 (bico a esquerda e
-    // virado para a camera, como a referencia), nao so o lado.
-    // Sinal positivo porque a camera da vitrine olha de frente
-    // (z = +1,2, olhando -Z): com -38 o bico caia para a direita
-    // da tela (foto do Edlu em 19/12). Rolagem espelhada (-10)
-    // para a inclinacao lateral acompanhar o lado novo.
+    // Vitrine 3D: a nave NAO gira mais 360. Fica quase retinha,
+    // bico para a esquerda e um pouco para o meio (frente visivel
+    // e um pouco do outro lado, pedido do Edlu em 19/12),
+    // flutuando: sobe e desce devagar, amplitude pequena.
+    // Guinada +22 (antes +38, inclinada demais); sinal positivo
+    // porque a camera da vitrine olha de frente (z = +1,2,
+    // olhando -Z). Arfagem 5 e rolagem -4: so um toque de
+    // inclinacao, sem mergulhar a ponta.
     private static readonly Quaternion PoseNaveVitrine =
-        Quaternion.Euler(0f, 38f, 0f) * Quaternion.Euler(12f, 0f, -10f);
+        Quaternion.Euler(0f, 22f, 0f) * Quaternion.Euler(5f, 0f, -4f);
     private const float AlturaBaseVitrine = 0.45f;
     private bool luzesVitrineProntas;
 
@@ -714,7 +713,7 @@ public class HUDXbox : MonoBehaviour
                 new ModeloOrbit.Opcoes
                 {
                     nomeSuporte = "Vitrine_Nave_Lider",
-                    tamanhoAlvo = ehNave ? 1.12f : 0.85f,
+                    tamanhoAlvo = ehNave ? 1.26f : 0.85f,
                     usarAltura = false,
                     ancoragem = ModeloOrbit.Ancoragem.Centro,
                     giroYGraus = giro
@@ -3926,9 +3925,8 @@ public class HUDXbox : MonoBehaviour
             GUI.DrawTexture(new Rect(cx - raioAura, cy - raioAura, raioAura * 2f, raioAura * 2f), texBrilhoCircular);
         }
 
-        // Plataforma holográfica nos pés do personagem
-        GUI.color = new Color(corDif.r, corDif.g, corDif.b, 0.75f);
-        GUI.DrawTexture(new Rect(cx - 65f, cy + 68f, 130f, 6f), texBranca);
+        // Sem barra/plataforma sob a nave (parecia barra de vida
+        // verde; Edlu pediu para tirar em 19/12).
 
         Texture texModelo3D = ObterTexturaVitrine3D();
         Texture2D texPersonagem = ObterRetratoLider(liderEq.id);
@@ -4054,8 +4052,7 @@ public class HUDXbox : MonoBehaviour
             GUI.DrawTexture(new Rect(cx - raioAura, cy - raioAura, raioAura * 2f, raioAura * 2f), texBrilhoCircular);
         }
 
-        GUI.color = new Color(corCerco.r, corCerco.g, corCerco.b, 0.80f);
-        GUI.DrawTexture(new Rect(cx - 72f, cy + 76f, 144f, 6f), texBranca);
+        // Sem barra sob a nave, igual ao Modo Livre.
 
         Texture texModelo3D = ObterTexturaVitrine3D();
         Texture2D texPersonagem = ObterRetratoLider(liderEq.id);

@@ -56,18 +56,23 @@ public class CameraIsometrica : MonoBehaviour
                 {
                     vitrineAtiva = true;
                     alturaBaseVitrine = alvo.position.y;
+                    // Sem barra de vida na vitrine dos menus.
+                    foreach (BarraVida3D barra in
+                        alvo.GetComponentsInChildren<BarraVida3D>(true))
+                        barra.gameObject.SetActive(false);
                 }
-                // Sem giro 360: nave inclinada em 3/4 (bico para a
-                // esquerda) flutuando, sobe/desce devagar e pouco.
+                // Sem giro 360: nave quase retinha, bico para a
+                // esquerda e um pouco para o meio (frente e um
+                // pouco do outro lado), flutuando devagar.
                 float amplitude = OpcoesOrbit.reduzirTremida ? 0.04f : 0.09f;
                 Vector3 posAlvo = alvo.position;
                 posAlvo.y = alturaBaseVitrine
                     + Mathf.Sin(Time.unscaledTime * 1.4f) * amplitude;
                 alvo.position = posAlvo;
                 alvo.rotation = Quaternion.LookRotation(
-                        new Vector3(-0.88f, 0f, -0.47f), Vector3.up)
-                    * Quaternion.Euler(8f, 0f, 14f);
-                Vector3 posVitrine = alvo.position + new Vector3(0f, 4.2f, -6.5f);
+                        new Vector3(-0.55f, 0f, -0.84f), Vector3.up)
+                    * Quaternion.Euler(4f, 0f, 5f);
+                Vector3 posVitrine = alvo.position + new Vector3(0f, 3.8f, -5.8f);
                 transform.position = Vector3.Lerp(transform.position, posVitrine, Time.unscaledDeltaTime * 5f);
                 transform.LookAt(alvo.position + Vector3.up * 0.5f);
                 return;
@@ -76,11 +81,15 @@ public class CameraIsometrica : MonoBehaviour
 
         if (vitrineAtiva)
         {
-            // Saiu da vitrine: devolve a altura original do lider.
+            // Saiu da vitrine: devolve a altura original do lider
+            // e a barra de vida dele para a batalha.
             vitrineAtiva = false;
             Vector3 pos = alvo.position;
             pos.y = alturaBaseVitrine;
             alvo.position = pos;
+            foreach (BarraVida3D barra in
+                alvo.GetComponentsInChildren<BarraVida3D>(true))
+                barra.gameObject.SetActive(true);
         }
 
         AtualizarZoom();
