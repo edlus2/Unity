@@ -3756,7 +3756,7 @@ public class HUDXbox : MonoBehaviour
         stTit.normal.textColor = new Color(0.70f, 0.97f, 1f);
         AjustarFonteParaCaber(stTit, titulo, barra.width - 150f, 13);
         GUI.Label(barra, titulo, stTit);
-        Rect btnX = new Rect(w - margem - 46f, 12f, 46f, 42f);
+        Rect btnX = new Rect(w - margem - 44f, 11f, 44f, 44f);
         return DesenharBotaoFecharX(btnX);
     }
 
@@ -3917,12 +3917,12 @@ public class HUDXbox : MonoBehaviour
 
         if (texMapa != null)
         {
-            GUI.color = new Color(0.95f, 0.96f, 1f, 0.78f);
+            GUI.color = new Color(1.12f, 1.12f, 1.12f, 1f);
             GUI.DrawTexture(new Rect(area.x + 3f, area.y + 3f, area.width - 6f, area.height - 6f), texMapa, ScaleMode.ScaleAndCrop);
         }
 
-        // Vinheta tática de alerta
-        GUI.color = new Color(0.03f, 0.04f, 0.08f, 0.40f);
+        // Veu leve (cenario claro igual ao Modo Livre)
+        GUI.color = new Color(1f, 1f, 1f, 0.10f);
         GUI.DrawTexture(area, texBranca);
 
         float cx = area.x + area.width * 0.5f;
@@ -3974,18 +3974,42 @@ public class HUDXbox : MonoBehaviour
         stTopo.normal.textColor = new Color(1f, 0.85f, 0.75f);
         GUI.Label(new Rect(area.x, area.y + 4f, area.width, 32f), "ARENA DE CERCO: " + nomeMapa.ToUpper(), stTopo);
 
-        // Faixa inferior
-        GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.88f);
-        GUI.DrawTexture(new Rect(area.x + 2f, area.yMax - 42f, area.width - 4f, 40f), texBranca);
-        GUI.color = Color.white;
-
+        // Faixa inferior trapezio desenhada centrada, igual ao
+        // Modo Livre; sem o PNG cai na faixa escura por codigo.
+        float largFaixaSob = Mathf.Min(area.width * 0.82f, 760f);
+        Rect rFaixaSob = new Rect(area.center.x - largFaixaSob / 2f,
+            area.yMax - 44f, largFaixaSob, 42f);
+        if (!DesenharPecaKit("FaixaCenarioModo", rFaixaSob))
+        {
+            GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.88f);
+            GUI.DrawTexture(new Rect(area.x + 2f, area.yMax - 40f, area.width - 4f, 38f), texBranca);
+            GUI.color = Color.white;
+        }
         GUIStyle stRodape = new GUIStyle(estiloHeaderTexto);
-        stRodape.fontSize = 13;
+        stRodape.fontSize = 14;
+        stRodape.alignment = TextAnchor.MiddleLeft;
         stRodape.normal.textColor = corCerco;
-        GUI.Label(new Rect(area.x, area.yMax - 40f, area.width, 36f),
-            descFrentes.ToUpper() + "   |   ONDAS INFINITAS", stRodape);
+        GUIStyle stOndas = new GUIStyle(stRodape);
+        stOndas.normal.textColor = new Color(1f, 0.82f, 0.30f);
+        string txtFrentes = descFrentes.ToUpper();
+        string txtOndas = "|   ONDAS INFINITAS";
+        conteudoMedirTexto.text = txtFrentes;
+        float largFrentes = stRodape.CalcSize(conteudoMedirTexto).x;
+        conteudoMedirTexto.text = txtOndas;
+        float largOndas = stOndas.CalcSize(conteudoMedirTexto).x;
+        float xGrupoSob = rFaixaSob.center.x
+            - (largFrentes + 26f + largOndas) / 2f;
+        GUI.Label(new Rect(xGrupoSob, rFaixaSob.y + 4f,
+            largFrentes + 2f, 34f), txtFrentes, stRodape);
+        GUI.Label(new Rect(xGrupoSob + largFrentes + 26f,
+            rFaixaSob.y + 4f, largOndas + 2f, 34f), txtOndas, stOndas);
 
-        DesenharBordaRetangulo(area, new Color(0.30f, 0.85f, 1f, 0.55f), 2f);
+        // Moldura trabalhada igual ao Modo Livre.
+        DesenharBordaRetangulo(area, new Color(0.35f, 0.90f, 1f, 0.90f), 2.5f);
+        DesenharBordaRetangulo(new Rect(area.x + 5f, area.y + 5f,
+            area.width - 10f, area.height - 10f),
+            new Color(0.35f, 0.90f, 1f, 0.35f), 1f);
+        DesenharCantoneiras(area, new Color(0.55f, 0.96f, 1f, 0.95f), 26f, 3f);
         GUI.color = corAnt;
     }
 
@@ -6483,8 +6507,8 @@ public class HUDXbox : MonoBehaviour
                 hoverVoltarSob || focoSobrevivencia == 9, -1))
                 telaAtual = TelaMenu.EscolherModo;
 
-            Rect btnIniciarSob = new Rect((w - 440f) / 2f, rodapeY,
-                440f, 48f);
+            Rect btnIniciarSob = new Rect((w - 460f) / 2f, rodapeY,
+                460f, 48f);
             bool hoverIniciarSob = btnIniciarSob.Contains(Event.current.mousePosition);
             if (hoverIniciarSob && MouseMexeu()) focoSobrevivencia = 8;
             if (DesenharBotaoIniciarDestaque(btnIniciarSob,
@@ -6596,7 +6620,7 @@ public class HUDXbox : MonoBehaviour
         DesenharLabelLobby(new Rect(janela.x + 60f, janela.y + 8f,
             janela.width - 120f, 34f), "PROGRESSO E RECORDES", stTitulo);
 
-        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
         if (DesenharBotaoFecharX(btnFecharX))
         {
             TrocarAbaDeslizante(TelaMenu.Lobby);
@@ -7038,7 +7062,7 @@ public class HUDXbox : MonoBehaviour
         DesenharBarraProgresso(new Rect(completasX, janela.y + 36f,
             largCompletas, 10f), fracao, new Color(0.30f, 0.90f, 1f));
 
-        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
         if (DesenharBotaoFecharX(btnFecharX))
         {
             TrocarAbaDeslizante(TelaMenu.Lobby);
@@ -7321,7 +7345,7 @@ public class HUDXbox : MonoBehaviour
             largTitulo - 34f, 40f), tituloOpcoes, stTitulo);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
         if (DesenharBotaoFecharX(btnFecharX))
         {
             OpcoesOrbit.Salvar();
@@ -7673,7 +7697,7 @@ public class HUDXbox : MonoBehaviour
             largTitulo - 34f, 40f), tituloGuia, stTitulo);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
         if (DesenharBotaoFecharX(btnFecharX))
         {
             telaAtual = TelaMenu.Lobby;
@@ -8059,7 +8083,7 @@ public class HUDXbox : MonoBehaviour
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
         if (DesenharBotaoFecharX(btnFecharX))
         {
             TrocarAbaDeslizante(TelaMenu.Lobby);
@@ -8962,7 +8986,7 @@ public class HUDXbox : MonoBehaviour
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 54f, janela.y + 5f, 44f, 40f);
+        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
         if (!confirmandoCompra && DesenharBotaoFecharX(btnFecharX))
         {
             TrocarAbaDeslizante(TelaMenu.Lobby);

@@ -114,5 +114,5 @@ arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
   `FaixaCenarioModo.png` (trapézio embaixo do cenário com
   dificuldade/recompensa). Sem os PNGs cai no desenho por código.
 - `BotaoFechar_Normal.png` / `BotaoFechar_Focado.png` — botão X de
-  fechar desenhado (hexágono vidro escuro, moldura vermelha/ciano,
-  X pintado; focado com brilho). Sem os PNGs cai no X por código.
+  fechar desenhado (círculo escuro, anel cinza/prata, X claro no
+  meio; focado com brilho). Sem os PNGs cai no X por código.
