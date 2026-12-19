@@ -18,6 +18,14 @@ using UnityEngine;
 // apontam para a mira. Sem as partes (só o FBX inteiro), o robô aparece
 // inteiro inclinando/balançando, sem girar a roda.
 //
+// Robô inimigo com rig (19/12): se existir <Nome>_Rig.fbx (tronco +
+// braços com rig, sem os ossos da parte de baixo — a roda e as pernas
+// do rig do Tripo deformavam), ele entra no lugar de Corpo+Braços e os
+// braços são girados pelos ossos L/R_Upperarm e L/R_Forearm (dá até
+// para dobrar o cotovelo); a roda continua vindo da parte sem rig
+// <Nome>_Roda, girando por código. Sem o _Rig, vale o caminho das
+// partes fatiadas de sempre (jogador Chao_0 inclusive).
+//
 // Transformação rápida, sem delay: apertou pousar, brilho e o robô já
 // está no lugar caindo com a nave; decolou, a nave volta na hora.
 // ============================================================================
@@ -43,6 +51,18 @@ public class RoboChaoOrbit : MonoBehaviour
     private Transform pivoBracoDireito;
     private bool temPartes;
 
+    // Rig de tronco+braços (<Nome>_Rig.fbx), quando existir.
+    private bool temRig;
+    private Transform ossoBracoEsquerdo;    // L_Upperarm
+    private Transform ossoAntebracoEsquerdo; // L_Forearm
+    private Transform ossoMaoEsquerda;      // L_Hand
+    private Transform ossoBracoDireito;     // R_Upperarm
+    private Transform ossoAntebracoDireito; // R_Forearm
+    private Transform ossoMaoDireita;       // R_Hand
+    private Quaternion rotacaoBaseBracoE, rotacaoBaseAntebracoE;
+    private Quaternion rotacaoBaseBracoD, rotacaoBaseAntebracoD;
+    private Vector3 escalaBaseBracoE, escalaBaseBracoD;
+
     // Pivôs normalizados pela altura (padrão; o _Pivos.txt ajusta).
     private Vector3 eixoRoda = new Vector3(0f, 0.21f, 0.02f);
     private float raioRoda = 0.21f;
@@ -59,7 +79,7 @@ public class RoboChaoOrbit : MonoBehaviour
     private float anguloRodaGraus;
     private float inclinacaoFrenteGraus;
     private float inclinacaoLadoGraus;
-    private float anguloBracoGraus = 60f;
+    private float anguloBracoGraus = 72f;
     private float sinalBraco = 1f;   // -1 quando o modelo entra girado 180
     private float faseBalanco;
 
@@ -117,6 +137,9 @@ public class RoboChaoOrbit : MonoBehaviour
         pivoCorpo = pivoRoda = null;
         pivoBracoEsquerdo = pivoBracoDireito = null;
         temPartes = false;
+        temRig = false;
+        ossoBracoEsquerdo = ossoAntebracoEsquerdo = ossoMaoEsquerda = null;
+        ossoBracoDireito = ossoAntebracoDireito = ossoMaoDireita = null;
         estadoInicializado = false;
     }
 
@@ -154,11 +177,11 @@ public class RoboChaoOrbit : MonoBehaviour
             ombroDireito = new Vector3(-ombroDireito.x,
                 ombroDireito.y, -ombroDireito.z);
         }
-        // Braços mais perto do corpo (foto de 19/12: longe demais):
-        // pivô um pouco para dentro, para a raiz do braço recolher
-        // junto ao corpo ao girar para a frente.
-        ombroEsquerdo.x *= 0.85f;
-        ombroDireito.x *= 0.85f;
+        // Pivô EXATO no ombro do _Pivos.txt: deslocar o pivô para
+        // dentro fazia a raiz do braço orbitar fora da junta e
+        // parecer deformada/descolada (foto de 19/12). Para a mão
+        // ficar perto do corpo, o braço é encurtado com escala
+        // uniforme em volta do ombro (EncurtarBraco), sem deformar.
         conjunto = new GameObject("RoboChao_" + nomeBaseModelo);
         PosicionarConjunto(0f);
         // Ativo durante a montagem (medir limites de objeto inativo
@@ -166,15 +189,46 @@ public class RoboChaoOrbit : MonoBehaviour
 
         // As partes têm os mesmos limites do modelo inteiro (fatiadas na
         // revisão), então cada uma pluga alinhada igual ao todo e depois
-        // é reparentada para o pivô dela sem mudar de lugar.
-        GameObject corpo = ModeloOrbit.Plugar(conjunto.transform,
-            "Modelos3D/" + nomeBaseModelo + "_Corpo",
-            OpcoesParte("Robo_Corpo"));
-        GameObject roda = corpo != null
-            ? ModeloOrbit.Plugar(conjunto.transform,
+        // é reparentada para o pivô dela sem mudar de lugar. O _Rig
+        // (tronco+braços) também mantém os limites do modelo inteiro
+        // (triangulozinhos nos cantos), então pluga igual ao Corpo.
+        GameObject corpo = null;
+        GameObject roda = null;
+        temRig = false;
+
+        // 1) Rig de tronco+braços, se o pacote dele foi extraído.
+        corpo = ModeloOrbit.Plugar(conjunto.transform,
+            "Modelos3D/" + nomeBaseModelo + "_Rig",
+            OpcoesParte("Robo_Rig"));
+        if (corpo != null)
+        {
+            roda = ModeloOrbit.Plugar(conjunto.transform,
                 "Modelos3D/" + nomeBaseModelo + "_Roda",
-                OpcoesParte("Robo_Roda"))
-            : null;
+                OpcoesParte("Robo_Roda"));
+            temRig = roda != null && AcharOssosBracos(corpo.transform);
+            if (!temRig)
+            {
+                // Rig sem roda ou sem os ossos esperados: cai para as
+                // partes fatiadas, sem erro.
+                Destroy(corpo);
+                if (roda != null) Destroy(roda);
+                corpo = null;
+                roda = null;
+            }
+        }
+
+        // 2) Partes fatiadas sem rig (caminho de sempre).
+        if (corpo == null)
+        {
+            corpo = ModeloOrbit.Plugar(conjunto.transform,
+                "Modelos3D/" + nomeBaseModelo + "_Corpo",
+                OpcoesParte("Robo_Corpo"));
+            roda = corpo != null
+                ? ModeloOrbit.Plugar(conjunto.transform,
+                    "Modelos3D/" + nomeBaseModelo + "_Roda",
+                    OpcoesParte("Robo_Roda"))
+                : null;
+        }
         temPartes = corpo != null && roda != null;
 
         if (!temPartes)
@@ -201,7 +255,9 @@ public class RoboChaoOrbit : MonoBehaviour
             pivoRoda = CriarPivo("Pivo_Roda", eixoRoda);
             roda.transform.SetParent(pivoRoda, true);
 
-            GameObject bracoE = ModeloOrbit.Plugar(conjunto.transform,
+            // Com rig, os braços já estão no modelo (ossos); as
+            // partes _Braco* só entram no caminho sem rig.
+            GameObject bracoE = temRig ? null : ModeloOrbit.Plugar(conjunto.transform,
                 "Modelos3D/" + nomeBaseModelo + "_BracoEsquerdo",
                 OpcoesParte("Robo_BracoEsquerdo"));
             if (bracoE != null)
@@ -210,8 +266,10 @@ public class RoboChaoOrbit : MonoBehaviour
                     "Pivo_BracoEsquerdo", ombroEsquerdo);
                 pivoBracoEsquerdo.SetParent(pivoCorpo, true);
                 bracoE.transform.SetParent(pivoBracoEsquerdo, true);
+                EncurtarBraco(bracoE.transform);
             }
-            GameObject bracoD = ModeloOrbit.Plugar(conjunto.transform,
+            GameObject bracoD = temRig ? null
+                : ModeloOrbit.Plugar(conjunto.transform,
                 "Modelos3D/" + nomeBaseModelo + "_BracoDireito",
                 OpcoesParte("Robo_BracoDireito"));
             if (bracoD != null)
@@ -220,9 +278,74 @@ public class RoboChaoOrbit : MonoBehaviour
                     "Pivo_BracoDireito", ombroDireito);
                 pivoBracoDireito.SetParent(pivoCorpo, true);
                 bracoD.transform.SetParent(pivoBracoDireito, true);
+                EncurtarBraco(bracoD.transform);
             }
         }
         conjunto.SetActive(RoboVisivel);
+    }
+
+    // Encurta o braço 20% com escala UNIFORME em volta do pivô do
+    // ombro: posição e escala locais multiplicadas pelo mesmo fator
+    // encolhem a malha em direção ao ombro, sem achatar nem esticar
+    // (a raiz continua colada na junta, a mão vem para perto).
+    private static void EncurtarBraco(Transform braco)
+    {
+        const float fator = 0.80f;
+        braco.localPosition *= fator;
+        braco.localScale *= fator;
+    }
+
+    // Ossos dos braços do _Rig (nomes do rig do Tripo). Guarda a
+    // rotação/escala de repouso (T-pose importada) para o LateUpdate
+    // girar a partir dela a cada quadro, sem acumular giro.
+    private bool AcharOssosBracos(Transform raiz)
+    {
+        ossoBracoEsquerdo = AcharOsso(raiz, "L_Upperarm");
+        ossoAntebracoEsquerdo = AcharOsso(raiz, "L_Forearm");
+        ossoMaoEsquerda = AcharOsso(raiz, "L_Hand");
+        ossoBracoDireito = AcharOsso(raiz, "R_Upperarm");
+        ossoAntebracoDireito = AcharOsso(raiz, "R_Forearm");
+        ossoMaoDireita = AcharOsso(raiz, "R_Hand");
+        if (ossoBracoEsquerdo == null || ossoAntebracoEsquerdo == null ||
+            ossoBracoDireito == null || ossoAntebracoDireito == null)
+            return false;
+        rotacaoBaseBracoE = ossoBracoEsquerdo.localRotation;
+        rotacaoBaseAntebracoE = ossoAntebracoEsquerdo.localRotation;
+        rotacaoBaseBracoD = ossoBracoDireito.localRotation;
+        rotacaoBaseAntebracoD = ossoAntebracoDireito.localRotation;
+        escalaBaseBracoE = ossoBracoEsquerdo.localScale;
+        escalaBaseBracoD = ossoBracoDireito.localScale;
+        return true;
+    }
+
+    private static Transform AcharOsso(Transform raiz, string nome)
+    {
+        if (raiz == null) return null;
+        foreach (Transform filho in
+                 raiz.GetComponentsInChildren<Transform>(true))
+        {
+            if (filho.name == nome) return filho;
+        }
+        return null;
+    }
+
+    // Gira um osso (já de volta ao repouso) para o segmento
+    // osso->filho apontar na direção desejada do mundo, misturando
+    // pelo fator (0 = repouso, 1 = direção cheia). Trabalhar com a
+    // direção do mundo evita depender do eixo local que o rig do
+    // Tripo escolheu para cada osso.
+    private static void ApontarOsso(Transform osso, Transform filho,
+        Vector3 direcaoDesejada, float fator)
+    {
+        if (osso == null || filho == null) return;
+        Vector3 atual = filho.position - osso.position;
+        if (atual.sqrMagnitude < 0.000001f ||
+            direcaoDesejada.sqrMagnitude < 0.000001f) return;
+        Quaternion giro = Quaternion.FromToRotation(
+            atual.normalized, direcaoDesejada.normalized);
+        giro = Quaternion.Slerp(Quaternion.identity, giro,
+            Mathf.Clamp01(fator));
+        osso.rotation = giro * osso.rotation;
     }
 
     private Transform CriarPivo(string nome, Vector3 pivoNormalizado)
@@ -317,7 +440,7 @@ public class RoboChaoOrbit : MonoBehaviour
         Vector3 basePos = conjunto != null
             ? conjunto.transform.position
             : transform.position - Vector3.up * alturaChao;
-        return basePos + Vector3.up * alturaOmbro + frente * 0.95f;
+        return basePos + Vector3.up * alturaOmbro + frente * 0.68f;
     }
 
     void LateUpdate()
@@ -429,13 +552,44 @@ public class RoboChaoOrbit : MonoBehaviour
         // mira); recuo rápido ao atirar e balanço leve andando.
         bool atirando = segundosDesdeTiro != null &&
             segundosDesdeTiro() < 0.25f;
-        // Diagonal para a frente, mãos perto do corpo (não esticados
-        // longe dele); atirando abre um pouco mais para a mira.
-        float bracoAlvo = atirando ? 68f : 60f;
+        // Bem para a frente, mãos perto do corpo: com o braço
+        // encurtado, 72°/78° deixam a mão junto ao tronco e
+        // apontando para a mira, sem abrir para os lados.
+        float bracoAlvo = atirando ? 78f : 72f;
         anguloBracoGraus = Mathf.Lerp(anguloBracoGraus, bracoAlvo,
             1f - Mathf.Exp(-14f * dt));
         float pitchBraco = -4f + Mathf.Sin(faseBalanco * 0.5f) * 2f *
             Mathf.Clamp01(velocidadeTotal / 6f) + (atirando ? 7f : 0f);
+        if (temRig)
+        {
+            // Braços pelo rig: volta ao repouso e aponta os ossos
+            // para a frente/mira, mãos perto do corpo (mesma medida
+            // do caminho sem rig: encurtar 20% + bem para a frente).
+            // O cotovelo dobra apontando o antebraço mais para a
+            // frente que o braço. Recuo/balanço entram no pitch.
+            float fator = Mathf.Clamp01(anguloBracoGraus / 90f);
+            Vector3 direitaMundo = Vector3.Cross(Vector3.up, frente);
+            float desce = 0.30f - pitchBraco * 0.012f;
+            ossoBracoEsquerdo.localRotation = rotacaoBaseBracoE;
+            ossoAntebracoEsquerdo.localRotation = rotacaoBaseAntebracoE;
+            ossoBracoDireito.localRotation = rotacaoBaseBracoD;
+            ossoAntebracoDireito.localRotation = rotacaoBaseAntebracoD;
+            ossoBracoEsquerdo.localScale = escalaBaseBracoE * 0.80f;
+            ossoBracoDireito.localScale = escalaBaseBracoD * 0.80f;
+            ApontarOsso(ossoBracoEsquerdo, ossoAntebracoEsquerdo,
+                frente + direitaMundo * 0.18f - Vector3.up * desce,
+                fator);
+            ApontarOsso(ossoBracoDireito, ossoAntebracoDireito,
+                frente - direitaMundo * 0.18f - Vector3.up * desce,
+                fator);
+            Vector3 frenteAntebraco =
+                frente - Vector3.up * (desce * 0.45f);
+            ApontarOsso(ossoAntebracoEsquerdo, ossoMaoEsquerda,
+                frenteAntebraco, fator);
+            ApontarOsso(ossoAntebracoDireito, ossoMaoDireita,
+                frenteAntebraco, fator);
+            return;
+        }
         // Sinal invertido em relação à primeira versão: na foto do
         // teste de 19/12 os braços dos dois robôs (jogador e inimigo,
         // mesmo código) ficavam para trás com o sinal antigo. Com
