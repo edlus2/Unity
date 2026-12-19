@@ -753,10 +753,14 @@ public class HUDXbox : MonoBehaviour
     // Fit por largura/altura projetada: nave larga nos dois eixos
     // (disco ET da Batedora) cortava na borda direita da vitrine,
     // porque a camera fica perto (z = 1,2) e a parte da frente
-    // amplia na perspectiva. Mede os vertices reais ja na pose da
-    // vitrine (caixa envolvente exageraria numa nave comum, de
-    // bico e cauda estreitos) e so encolhe o pivo se passar de
-    // 92% do quadro; nave que ja cabe nao muda de tamanho.
+    // amplia na perspectiva. NAO le vertices do modelo importado:
+    // FBX do Tripo vem com Read/Write desligado e acessar
+    // sharedMesh.vertices gera erro no Console ("isReadable is
+    // false"). Em vez disso amostra a superficie do elipsoide
+    // inscrito nos bounds locais de cada malha (bounds e acessivel
+    // sem Read/Write), que aproxima bem a silhueta real sem o
+    // exagero dos cantos vazios da caixa envolvente. So encolhe o
+    // pivo se passar de 92% do quadro; nave que ja cabe nao muda.
     private void AjustarEnquadramentoVitrine(GameObject pivo,
         Transform palco, bool ehNave)
     {
@@ -777,21 +781,64 @@ public class HUDXbox : MonoBehaviour
                  pivo.GetComponentsInChildren<MeshFilter>(true))
         {
             if (filtro == null || filtro.sharedMesh == null) continue;
-            Vector3[] vertices = filtro.sharedMesh.vertices;
-            if (vertices == null || vertices.Length == 0) continue;
-            int passo = Mathf.Max(1, vertices.Length / 6000);
-            for (int i = 0; i < vertices.Length; i += passo)
+            Bounds caixa = filtro.sharedMesh.bounds;
+            // Amostra o elipsoide inscrito nos bounds (sem ler
+            // vertices): extremos dos eixos + grade esferica.
+            for (int a = 0; a < 24; a++)
             {
-                Vector3 mundo = filtro.transform
-                    .TransformPoint(vertices[i]);
-                Vector3 local = palco.InverseTransformPoint(mundo);
-                float distancia = 1.2f - local.z;
-                if (distancia < 0.25f) distancia = 0.25f;
-                float nx = Mathf.Abs(local.x) /
-                    (distancia * tanHorizontal);
-                float ny = Mathf.Abs(local.y - 0.5f) /
-                    (distancia * tanVertical);
-                maior = Mathf.Max(maior, Mathf.Max(nx, ny));
+                float theta = a * Mathf.PI * 2f / 24f;
+                for (int b = 0; b <= 12; b++)
+                {
+                    float phi = b * Mathf.PI / 12f;
+                    Vector3 direcao = new Vector3(
+                        Mathf.Sin(phi) * Mathf.Cos(theta),
+                        Mathf.Cos(phi),
+                        Mathf.Sin(phi) * Mathf.Sin(theta));
+                    Vector3 pontoLocal = caixa.center +
+                        Vector3.Scale(caixa.extents, direcao);
+                    Vector3 mundo = filtro.transform
+                        .TransformPoint(pontoLocal);
+                    Vector3 local = palco.InverseTransformPoint(mundo);
+                    float distancia = 1.2f - local.z;
+                    if (distancia < 0.25f) distancia = 0.25f;
+                    float nx = Mathf.Abs(local.x) /
+                        (distancia * tanHorizontal);
+                    float ny = Mathf.Abs(local.y - 0.5f) /
+                        (distancia * tanVertical);
+                    maior = Mathf.Max(maior, Mathf.Max(nx, ny));
+                }
+            }
+        }
+
+        // Personagem com rig (SkinnedMeshRenderer) nao tem
+        // MeshFilter: usa os bounds de mundo do renderer, tambem
+        // sem ler vertices.
+        foreach (SkinnedMeshRenderer pele in
+                 pivo.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if (pele == null) continue;
+            Bounds caixa = pele.bounds;
+            for (int a = 0; a < 24; a++)
+            {
+                float theta = a * Mathf.PI * 2f / 24f;
+                for (int b = 0; b <= 12; b++)
+                {
+                    float phi = b * Mathf.PI / 12f;
+                    Vector3 direcao = new Vector3(
+                        Mathf.Sin(phi) * Mathf.Cos(theta),
+                        Mathf.Cos(phi),
+                        Mathf.Sin(phi) * Mathf.Sin(theta));
+                    Vector3 mundo = caixa.center +
+                        Vector3.Scale(caixa.extents, direcao);
+                    Vector3 local = palco.InverseTransformPoint(mundo);
+                    float distancia = 1.2f - local.z;
+                    if (distancia < 0.25f) distancia = 0.25f;
+                    float nx = Mathf.Abs(local.x) /
+                        (distancia * tanHorizontal);
+                    float ny = Mathf.Abs(local.y - 0.5f) /
+                        (distancia * tanVertical);
+                    maior = Mathf.Max(maior, Mathf.Max(nx, ny));
+                }
             }
         }
 
