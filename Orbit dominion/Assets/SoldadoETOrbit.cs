@@ -190,7 +190,7 @@ public class SoldadoETOrbit : MonoBehaviour
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
         grafo = PlayableGraph.Create(
-            "SoldadoET_" + GetInstanceID());
+            "SoldadoET_" + GetEntityId().GetHashCode());
         grafo.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
         mixer = AnimationMixerPlayable.Create(grafo, 3);
         AnimationPlayableOutput saida = AnimationPlayableOutput.Create(
