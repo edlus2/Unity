@@ -6767,12 +6767,6 @@ public class HUDXbox : MonoBehaviour
         DesenharLabelLobby(new Rect(janela.x + 60f, janela.y + 8f,
             janela.width - 120f, 34f), "PROGRESSO E RECORDES", stTitulo);
 
-        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
-        if (DesenharBotaoFecharX(btnFecharX))
-        {
-            TrocarAbaDeslizante(TelaMenu.Lobby);
-            return;
-        }
 
         float pad = 22f;
         float conteudoX = janela.x + pad;
@@ -7190,7 +7184,7 @@ public class HUDXbox : MonoBehaviour
             (emblemaTitulo != null ? "" : "★ ") + "CONQUISTAS", stTitulo);
 
         float largCompletas = Mathf.Min(420f, conteudoW * 0.40f);
-        float completasX = janela.xMax - pad - 46f - largCompletas;
+        float completasX = janela.xMax - pad - largCompletas;
         GUIStyle stCompletas = CriarEstiloLobby(estiloHeaderTexto);
         stCompletas.fontSize = 16;
         stCompletas.alignment = TextAnchor.MiddleLeft;
@@ -7209,12 +7203,6 @@ public class HUDXbox : MonoBehaviour
         DesenharBarraProgresso(new Rect(completasX, janela.y + 36f,
             largCompletas, 10f), fracao, new Color(0.30f, 0.90f, 1f));
 
-        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
-        if (DesenharBotaoFecharX(btnFecharX))
-        {
-            TrocarAbaDeslizante(TelaMenu.Lobby);
-            return;
-        }
 
         // ---------- filtros ----------
         string[] nomesFiltro = { "TODAS", "EM PROGRESSO", "CONCLUÍDAS" };
@@ -7505,13 +7493,6 @@ public class HUDXbox : MonoBehaviour
             largTitulo - 34f, 40f), tituloOpcoes, stTitulo);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
-        if (DesenharBotaoFecharX(btnFecharX))
-        {
-            OpcoesOrbit.Salvar();
-            telaAtual = TelaMenu.Lobby;
-            return;
-        }
 
         // ---------- dados reais (as 7 opções de sempre) ----------
         string[] nomesQualidade = { "Baixa", "Média", "Alta" };
@@ -7857,12 +7838,6 @@ public class HUDXbox : MonoBehaviour
             largTitulo - 34f, 40f), tituloGuia, stTitulo);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
-        if (DesenharBotaoFecharX(btnFecharX))
-        {
-            telaAtual = TelaMenu.Lobby;
-            return;
-        }
 
         // ---------- 3 colunas proporcionais, sem cortar ----------
         float pad = 22f;
@@ -8243,12 +8218,6 @@ public class HUDXbox : MonoBehaviour
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
-        if (DesenharBotaoFecharX(btnFecharX))
-        {
-            TrocarAbaDeslizante(TelaMenu.Lobby);
-            return;
-        }
 
         // ---------- dados da categoria atual (só itens possuídos) ----------
         List<int> ids = new List<int>();
@@ -9152,12 +9121,6 @@ public class HUDXbox : MonoBehaviour
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
 
-        Rect btnFecharX = new Rect(janela.xMax - 52f, janela.y + 5f, 42f, 42f);
-        if (!confirmandoCompra && DesenharBotaoFecharX(btnFecharX))
-        {
-            TrocarAbaDeslizante(TelaMenu.Lobby);
-            return;
-        }
 
         // ---------- dados da categoria atual ----------
         List<int> ids = new List<int>();
