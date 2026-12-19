@@ -158,7 +158,9 @@ public static class ModeloOrbit
     public const string NomeChaoET = "Chao_NavinhaET";       // era Chao_ET
     // Robô de uma roda do comandante inimigo (forma pousada dele):
     // Personagens/Chao_Inimigo.fbx + partes fatiadas na revisão
-    // (_Corpo/_Roda/_BracoEsquerdo/_BracoDireito + _Pivos.txt).
+    // (_Corpo/_Roda/_BracoEsquerdo/_BracoDireito + _Pivos.txt) e,
+    // desde 19/12, Chao_Inimigo_Rig.fbx (tronco+braços com rig, sem
+    // os ossos da parte de baixo; a roda continua da parte _Roda).
     public const string NomeChaoInimigo = "Chao_Inimigo";
 
     // Robô de uma roda por personagem: Chao_<id>_<Nome>, mesmo número
@@ -319,7 +321,8 @@ public static class ModeloOrbit
     public static string CaminhoModeloChaoInimigo()
     {
         if (ExisteModelo("Modelos3D/" + NomeChaoInimigo) ||
-            ExisteModelo("Modelos3D/" + NomeChaoInimigo + "_Corpo"))
+            ExisteModelo("Modelos3D/" + NomeChaoInimigo + "_Corpo") ||
+            ExisteModelo("Modelos3D/" + NomeChaoInimigo + "_Rig"))
             return "Modelos3D/" + NomeChaoInimigo;
         return null;
     }
@@ -693,12 +696,14 @@ public static class ModeloOrbit
     }
 
     // Parte fatiada do robô de chão (Chao_0_..._Corpo/_Roda/_Braco*)
-    // usa a textura do modelo base (Chao_0_..._Color.jpg).
+    // e o tronco+braços com rig (Chao_Inimigo_Rig) usam a textura do
+    // modelo base (Chao_0_..._Color.jpg).
     private static string NomeBaseParteRobo(string nomeModelo)
     {
         if (string.IsNullOrEmpty(nomeModelo)) return null;
         foreach (string sufixo in new[]
-            { "_Corpo", "_Roda", "_BracoEsquerdo", "_BracoDireito" })
+            { "_Corpo", "_Roda", "_BracoEsquerdo", "_BracoDireito",
+              "_Rig" })
         {
             if (nomeModelo.EndsWith(sufixo))
                 return nomeModelo.Substring(
