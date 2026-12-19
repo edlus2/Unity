@@ -174,7 +174,10 @@ public class TropaController : MonoBehaviour
         // gerado, AlturaSolo é 0 e a unidade fica no chão plano de antes.
         // (Antes lia o Terrain solto da cena, que não era o chão do mapa.)
         Vector3 p = transform.position;
-        p.y = MapaTerrenoOrbit.AlturaSolo(p) + 0.5f;
+        // Suave: desce/sobe acompanhando o relevo, sem teleporte de
+        // altura na borda da ponte ou da cratera.
+        p.y = Mathf.MoveTowards(p.y, MapaTerrenoOrbit.AlturaSolo(p) + 0.5f,
+            3.5f * Time.deltaTime);
         transform.position = p;
     }
 

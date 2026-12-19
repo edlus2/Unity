@@ -1887,20 +1887,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             float r = ponto.magnitude;
             float perfil;
-            if (r <= 17f) perfil = -3.2f;
-            else if (r <= 36f) perfil = Mathf.Lerp(-3.2f, 2.3f, Mathf.SmoothStep(17f, 36f, r));
-            else perfil = Mathf.Lerp(2.3f, altura, Mathf.SmoothStep(36f, 50f, r));
-            float resultado = r < 50f ? perfil : altura;
+            // Descida suave e longa (foto 19/12: estava parede/degrau):
+            // fundo raso, parede esticada por ~34 m, borda baixa.
+            if (r <= 14f) perfil = -2.2f;
+            else if (r <= 48f) perfil = Mathf.Lerp(-2.2f, 1.2f, Mathf.SmoothStep(14f, 48f, r));
+            else perfil = Mathf.Lerp(1.2f, altura, Mathf.SmoothStep(48f, 62f, r));
+            float resultado = r < 62f ? perfil : altura;
             // Rua escavada: perto do traçado, a altura segue a rampa
             // (fundo -> borda -> fora), sem degrau na borda.
             if (trechos.Count > 0)
             {
                 float dist = DistanciaAteEstrada(ponto, trechos, out _, null);
-                float faixa = larguraEstrada * 0.5f + 3.5f;
-                if (dist < faixa && r < 54f)
+                float faixa = larguraEstrada * 0.5f + 6f;
+                if (dist < faixa && r < 66f)
                 {
-                    float rampa = r <= 17f ? -3.2f
-                        : Mathf.Lerp(-3.2f, Mathf.Max(altura, 0.6f), Mathf.SmoothStep(17f, 46f, r));
+                    float rampa = r <= 14f ? -2.2f
+                        : Mathf.Lerp(-2.2f, Mathf.Max(altura, 0.4f), Mathf.SmoothStep(14f, 58f, r));
                     float peso = 1f - Mathf.SmoothStep(larguraEstrada * 0.5f, faixa, dist);
                     resultado = Mathf.Lerp(resultado, rampa, peso);
                 }
@@ -1911,17 +1913,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             float ax = Mathf.Abs(ponto.x);
             float resultado = altura;
-            if (ax < 18f)
+            if (ax < 24f)
             {
-                float fundo = -6.5f;
+                float fundo = -4.5f;
                 resultado = ax <= 10f ? fundo
-                    : Mathf.Lerp(fundo, altura, Mathf.SmoothStep(10f, 18f, ax));
+                    : Mathf.Lerp(fundo, altura, Mathf.SmoothStep(10f, 24f, ax));
             }
-            // Ponte: faixa central plana ligando os dois lados.
+            // Ponte + rampas de acesso longas dos dois lados: o chão
+            // chega na altura do tabuleiro aos poucos, sem queda brusca
+            // do soldado ao entrar/sair da ponte (foto 19/12).
             float az = Mathf.Abs(ponto.y);
-            if (ax < 18f && az < 9f)
+            if (ax < 32f && az < 9f)
             {
-                float peso = 1f - Mathf.SmoothStep(6f, 9f, az);
+                float peso = (1f - Mathf.SmoothStep(6f, 9f, az))
+                           * (1f - Mathf.SmoothStep(20f, 32f, ax));
                 resultado = Mathf.Lerp(resultado, 0.7f, peso);
             }
             return resultado;
@@ -1994,11 +1999,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
             Color metal = new Color(0.32f, 0.38f, 0.46f);
             Color detalhe = new Color(0.10f, 0.65f, 0.85f);
             CaixaEstrutura(pai, "Ponte_Tabuleiro", new Vector3(0f, 0.15f, 0f),
-                new Vector3(36f, 1.1f, 13f), metal);
-            CaixaEstrutura(pai, "Ponte_Borda_Norte", new Vector3(0f, 1.15f, 6.2f),
-                new Vector3(36f, 0.9f, 0.6f), detalhe);
-            CaixaEstrutura(pai, "Ponte_Borda_Sul", new Vector3(0f, 1.15f, -6.2f),
-                new Vector3(36f, 0.9f, 0.6f), detalhe);
+                new Vector3(40f, 1.1f, 11f), metal);
+            CaixaEstrutura(pai, "Ponte_Borda_Norte", new Vector3(0f, 1.15f, 5.2f),
+                new Vector3(40f, 0.9f, 0.6f), detalhe);
+            CaixaEstrutura(pai, "Ponte_Borda_Sul", new Vector3(0f, 1.15f, -5.2f),
+                new Vector3(40f, 0.9f, 0.6f), detalhe);
+            // Plataforma do posto neutro SOBRE a ponte, no meio dela:
+            // o posto assenta aqui (GameManager põe a base em y=1,5),
+            // visível, nunca embaixo do tabuleiro.
+            CaixaEstrutura(pai, "Ponte_Plataforma_Posto", new Vector3(0f, 0.85f, 0f),
+                new Vector3(9f, 0.3f, 9f), metal);
+            CaixaEstrutura(pai, "Ponte_Plataforma_Borda", new Vector3(0f, 0.72f, 0f),
+                new Vector3(9.6f, 0.18f, 9.6f), detalhe);
             for (int i = -1; i <= 1; i++)
                 CaixaEstrutura(pai, "Ponte_Pilar_" + (i + 2),
                     new Vector3(i * 8f, -3.2f, 0f), new Vector3(2.2f, 7f, 8f), metal);
@@ -2035,18 +2047,38 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static void PedraBarranco(Transform pai, Vector3 posicao, float escala,
         System.Random rng)
     {
-        GameObject pedra = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        pedra.name = "Pedra_Barranco";
-        pedra.transform.SetParent(pai, false);
-        pedra.transform.position = posicao;
-        pedra.transform.rotation = Quaternion.Euler(
-            (float)rng.NextDouble() * 30f, (float)rng.NextDouble() * 360f, 0f);
-        pedra.transform.localScale = new Vector3(escala * 1.5f, escala, escala * 1.2f);
-        MeshRenderer mr = pedra.GetComponent<MeshRenderer>();
-        if (mr != null)
-            mr.sharedMaterial = MaterialEstrutura(new Color(0.36f, 0.30f, 0.28f));
-        Collider col = pedra.GetComponent<Collider>();
-        if (col != null) Destroy(col);
+        // Blocos angulares sobrepostos (foto 19/12: esfera lisa parecia
+        // ovo). Cubos girados em ângulos diferentes, tom variado e sem
+        // brilho = pedra quebrada de barranco.
+        int blocos = 2 + rng.Next(2);
+        for (int i = 0; i < blocos; i++)
+        {
+            GameObject pedra = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pedra.name = "Pedra_Barranco";
+            pedra.transform.SetParent(pai, false);
+            float f = 1f - i * 0.28f;
+            pedra.transform.position = posicao + new Vector3(
+                (float)(rng.NextDouble() - 0.5) * escala * 0.7f,
+                i * escala * 0.32f,
+                (float)(rng.NextDouble() - 0.5) * escala * 0.7f);
+            pedra.transform.rotation = Quaternion.Euler(
+                (float)rng.NextDouble() * 50f - 25f,
+                (float)rng.NextDouble() * 360f,
+                (float)rng.NextDouble() * 50f - 25f);
+            pedra.transform.localScale = new Vector3(
+                escala * 1.5f * f, escala * 0.95f * f, escala * 1.15f * f);
+            MeshRenderer mr = pedra.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                float tom = 0.85f + (float)rng.NextDouble() * 0.35f;
+                Material m = MaterialEstrutura(
+                    new Color(0.36f * tom, 0.30f * tom, 0.28f * tom));
+                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0f);
+                mr.sharedMaterial = m;
+            }
+            Collider col = pedra.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+        }
         ObstaculosOrbit.RegistrarDecoracao(posicao, escala * 0.85f);
     }
 

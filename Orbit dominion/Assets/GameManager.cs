@@ -484,7 +484,10 @@ public class GameManager : MonoBehaviour
         {
             if (t == null || t.sendoCarregada) continue;
             Vector3 p = t.transform.position;
-            p.y = AlturaSoloAtual(p) + 0.5f;
+            // Acompanha o chão aos poucos: sem queda brusca ao sair da
+            // ponte / descer a cratera (foto 19/12).
+            p.y = Mathf.MoveTowards(p.y, AlturaSoloAtual(p) + 0.5f,
+                3.5f * Time.deltaTime);
             t.transform.position = p;
         }
 
@@ -492,7 +495,8 @@ public class GameManager : MonoBehaviour
         {
             if (g == null) continue;
             Vector3 p = g.transform.position;
-            p.y = AlturaSoloAtual(p) + 0.5f;
+            p.y = Mathf.MoveTowards(p.y, AlturaSoloAtual(p) + 0.5f,
+                3.5f * Time.deltaTime);
             g.transform.position = p;
         }
 
@@ -1132,6 +1136,12 @@ public class GameManager : MonoBehaviour
         {
             if (b == null) continue;
             float alturaChao = AlturaSoloAtual(b.transform.position);
+            // Mapa 2: posto do meio assenta SOBRE a plataforma da ponte
+            // (topo em y=1,0), nunca embaixo do tabuleiro (foto 19/12).
+            if (idxMapa == 1 && !b.ehBaseCentral &&
+                Mathf.Abs(b.transform.position.x) < 2f &&
+                Mathf.Abs(b.transform.position.z) < 2f)
+                alturaChao = 1.0f;
             b.transform.position = new Vector3(b.transform.position.x, alturaChao + 0.5f, b.transform.position.z);
         }
 
