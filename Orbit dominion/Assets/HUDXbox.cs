@@ -120,7 +120,8 @@ public class HUDXbox : MonoBehaviour
     private bool fonteLobbyProcurada = false;
 
     // Vitrine 3D: nave do jogo (Voo_<id> do personagem equipado, ou a
-    // NaveLider padrão) plugada no PalcoVitrine3D e girando. Sem o
+    // NaveLider padrão) plugada no PalcoVitrine3D, inclinada e
+    // flutuando (sem giro 360). Sem o
     // modelo, vale a vitrine antiga (modelosLideres3D da cena).
     private GameObject vitrineModeloNave;
     private string vitrineCaminhoAtual;
@@ -132,6 +133,15 @@ public class HUDXbox : MonoBehaviour
     // às cores originais ao sair da loja.
     private string vitrineChaveAtual;
     private bool vitrineTintSujo;
+    // A vitrine mostra nave (pose inclinada flutuando) ou tropa da
+    // loja (em pe, so flutuando de leve)? Definido ao plugar.
+    private bool vitrineEhNave = true;
+    // Pose/posicao originais dos modelos antigos da cena, para
+    // aplicar a pose nova sem acumular giro a cada quadro.
+    private readonly Dictionary<GameObject, Vector3> posBaseAntigosVitrine =
+        new Dictionary<GameObject, Vector3>();
+    private readonly Dictionary<GameObject, Quaternion> rotBaseAntigosVitrine =
+        new Dictionary<GameObject, Quaternion>();
 
     private Vector3[] estrelas;
     private Vector2[] posicoesBrilho;
@@ -169,10 +179,12 @@ public class HUDXbox : MonoBehaviour
     private float tempoProximoNav = 0f;
     private Vector3 ultimaPosMouse;
 
-    // Vitrine 3D: velocidade atual da rotação (acelera/freia suave no
-    // Update; antes girava dentro do OnGUI, que roda várias vezes por
-    // quadro e deixava o giro irregular).
-    private float velocidadeVitrineAtual = 0f;
+    // Vitrine 3D: a nave NAO gira mais 360. Fica inclinada em 3/4
+    // (bico para a esquerda, como a referencia do Edlu) flutuando:
+    // sobe e desce devagar, amplitude pequena, em volta do meio.
+    private static readonly Quaternion PoseNaveVitrine =
+        Quaternion.Euler(0f, -62f, 0f) * Quaternion.Euler(8f, 0f, 14f);
+    private const float AlturaBaseVitrine = 0.45f;
 
     // Confete da vitória (desenhado no OnGUI, funciona com timeScale 0).
     private const int QtdMaxConfete = 110;
@@ -536,10 +548,10 @@ public class HUDXbox : MonoBehaviour
         GarantirModeloVitrineGenerica(
             ModeloOrbit.CaminhoModeloVooLider(liderId),
             ModeloOrbit.AjusteGiro.GiroVoo(liderId),
-            "nave-" + liderId, -1, false, Color.white);
+            "nave-" + liderId, -1, false, Color.white, true);
     }
 
-    // Vitrine da loja: mostra girando o modelo do item focado na
+    // Vitrine da loja: mostra flutuando o modelo do item focado na
     // grade (mouse ou controle), para ver antes de comprar.
     // Personagem: nave dele. Soldados: modelo da tropa. Skins: nave
     // do personagem equipado tingida com a cor da skin focada.
@@ -555,7 +567,7 @@ public class HUDXbox : MonoBehaviour
         ResolverItemFocadoLoja(perfil, out caminho, out giro, out chave,
             out tipoTropaPrimitivo, out aplicarTint, out corTint, out _);
         GarantirModeloVitrineGenerica(caminho, giro, chave,
-            tipoTropaPrimitivo, aplicarTint, corTint);
+            tipoTropaPrimitivo, aplicarTint, corTint, abaLoja != 1);
     }
 
     // Traduz aba + foco da loja no modelo que a vitrine deve mostrar.
@@ -634,8 +646,10 @@ public class HUDXbox : MonoBehaviour
     // quando a chave muda (seleção/personagem). Mesmo modelo com
     // outra cor (navegar nas skins) só retinge, sem replugar.
     private void GarantirModeloVitrineGenerica(string caminho, float giro,
-        string chave, int tipoTropaPrimitivo, bool aplicarTint, Color corTint)
+        string chave, int tipoTropaPrimitivo, bool aplicarTint, Color corTint,
+        bool ehNave)
     {
+        vitrineEhNave = ehNave;
         if (chave == vitrineChaveAtual &&
             (vitrineModeloNave != null || caminho == null ||
              vitrineIndisponivel))
@@ -683,7 +697,7 @@ public class HUDXbox : MonoBehaviour
         // vier deslocada.
         GameObject pivo = new GameObject("Vitrine_Pivo_Nave");
         pivo.transform.SetParent(palco, false);
-        pivo.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+        pivo.transform.localPosition = new Vector3(0f, AlturaBaseVitrine, 0f);
         pivo.transform.localRotation = Quaternion.identity;
         pivo.transform.localScale = Vector3.one;
 
@@ -744,8 +758,7 @@ public class HUDXbox : MonoBehaviour
         return palco != null ? palco.transform : null;
     }
 
-    // Giro suave da vitrine 3D: acelera ao entrar nas telas com vitrine
-    // e freia ao sair, em vez de ligar/desligar de repente. Roda no
+    // Pose e flutuacao da vitrine 3D (sem giro 360). Roda no
     // Update (1x por quadro, tempo real) — o OnGUI pode rodar várias
     // vezes por quadro e fazia o modelo girar em solavancos.
     private void AtualizarRotacaoVitrine()
@@ -756,6 +769,7 @@ public class HUDXbox : MonoBehaviour
             && (telaAtual == TelaMenu.Lobby
                 || telaAtual == TelaMenu.EscolherModo
                 || telaAtual == TelaMenu.PrepBatalhaLivre
+                || telaAtual == TelaMenu.PrepCampanha
                 || telaAtual == TelaMenu.PrepSobrevivencia
                 || telaAtual == TelaMenu.Bolsa
                 || telaAtual == TelaMenu.Loja);
@@ -774,27 +788,44 @@ public class HUDXbox : MonoBehaviour
                     PerfilManager.Instance.ObterLiderEquipado().id);
         }
 
-        float velocidadeAlvo = 0f;
-        if (vitrineVisivel)
-            velocidadeAlvo = OpcoesOrbit.reduzirTremida ? 10f : 22f;
+        if (!vitrineVisivel) return;
 
-        float suavizacao = 1f - Mathf.Exp(-2.5f * Time.unscaledDeltaTime);
-        velocidadeVitrineAtual = Mathf.Lerp(velocidadeVitrineAtual, velocidadeAlvo, suavizacao);
-        if (Mathf.Abs(velocidadeVitrineAtual) < 0.05f)
+        // Flutuacao: sobe e desce devagar em volta do meio, sem
+        // descer nem subir muito (amplitude pequena). Com "reduzir
+        // tremida" ligado, balanca ainda menos.
+        float amplitude = OpcoesOrbit.reduzirTremida ? 0.015f : 0.035f;
+        float flutua = Mathf.Sin(Time.unscaledTime * 1.4f) * amplitude;
+
+        // Modelo plugado: nave inclinada em 3/4 (bico a esquerda);
+        // tropa da loja fica em pe. A pose vai no pivo DEPOIS do
+        // plugue: o suporte nasce alinhado ao mundo e herda a
+        // inclinacao do pivo sem ser cancelada.
+        if (vitrineModeloNave != null && vitrineModeloNave.activeSelf)
         {
-            velocidadeVitrineAtual = 0f;
-            return;
+            vitrineModeloNave.transform.localRotation = vitrineEhNave
+                ? PoseNaveVitrine
+                : Quaternion.identity;
+            vitrineModeloNave.transform.localPosition =
+                new Vector3(0f, AlturaBaseVitrine + flutua, 0f);
         }
 
-        float giro = velocidadeVitrineAtual * Time.unscaledDeltaTime;
-        if (vitrineModeloNave != null && vitrineModeloNave.activeSelf)
-            vitrineModeloNave.transform.Rotate(0f, giro, 0f, Space.Self);
-
+        // Vitrine antiga da cena (fallback sem FBX): mesma pose e
+        // flutuacao sobre a posicao/rotacao originais do modelo.
         if (modelosLideres3D == null) return;
         foreach (GameObject modelo in modelosLideres3D)
         {
-            if (modelo != null && modelo.activeSelf && modelo.scene.IsValid())
-                modelo.transform.Rotate(0f, giro, 0f, Space.Self);
+            if (modelo == null || !modelo.activeSelf ||
+                !modelo.scene.IsValid())
+                continue;
+            if (!posBaseAntigosVitrine.ContainsKey(modelo))
+            {
+                posBaseAntigosVitrine[modelo] = modelo.transform.localPosition;
+                rotBaseAntigosVitrine[modelo] = modelo.transform.localRotation;
+            }
+            modelo.transform.localRotation =
+                PoseNaveVitrine * rotBaseAntigosVitrine[modelo];
+            modelo.transform.localPosition =
+                posBaseAntigosVitrine[modelo] + Vector3.up * flutua;
         }
     }
 
@@ -4059,7 +4090,7 @@ public class HUDXbox : MonoBehaviour
     private MaterialPropertyBlock propBlockVitrine;
 
     // Textura da vitrine 3D (bolsa e prévias de modo). Quem aparece
-    // girando no palco é a nave do jogo: o modelo de voo do
+    // flutuando no palco é a nave do jogo: o modelo de voo do
     // personagem equipado (Nave_<id>_<Nome>.fbx) ou a nave padrão,
     // nas cores dela mesma, igual à batalha. Sem modelo de nave na
     // pasta, volta a vitrine antiga da cena (modelosLideres3D,
@@ -4163,9 +4194,9 @@ public class HUDXbox : MonoBehaviour
             if (ativo)
             {
                 algumAtivo = true;
-                // O giro fica no Update (AtualizarRotacaoVitrine):
-                // aqui dentro do OnGUI ele rodaria várias vezes por
-                // quadro, com velocidade irregular.
+                // A pose/flutuacao fica no Update
+                // (AtualizarRotacaoVitrine): aqui dentro do OnGUI
+                // rodaria varias vezes por quadro.
                 Renderer[] rends = modelo.GetComponentsInChildren<Renderer>();
                 foreach (var r in rends)
                 {
@@ -5523,7 +5554,7 @@ public class HUDXbox : MonoBehaviour
     }
 
     // Painel de vidro leve e mais claro, borda ciano discreta e a
-    // nave equipada girando bem grande sobre plataforma holográfica
+    // nave equipada flutuando bem grande sobre plataforma holográfica
     // de anéis ciano. No alto contraste o fundo volta a escurecer
     // para o texto continuar legível sobre qualquer fundo.
     private void DesenharVitrineGrandeLobby(Rect area, PerfilManager perfil,
@@ -8186,7 +8217,7 @@ public class HUDXbox : MonoBehaviour
 
     // BOLSA no layout da referência do Edlu (foto de 17/12):
     // painel grande; esquerda = categorias + EQUIPAMENTO ATIVO
-    // (vitrine 3D girando da nave equipada) + nome/skin/raridade
+    // (vitrine 3D flutuando da nave equipada) + nome/skin/raridade
     // + ESQUADRÃO ATIVO (5 miniaturas); centro = INVENTÁRIO
     // [n/total] em grade 4 colunas com retrato/nome/EQUIPADO e
     // cadeado nos slots vazios; direita = DETALHES DO ITEM com
@@ -8199,7 +8230,7 @@ public class HUDXbox : MonoBehaviour
     // O que é pintura na referência e NÃO vem daqui: os retratos
     // pintados dos cards (usamos os retratos reais do jogo), a
     // plataforma holográfica desenhada (a nossa é a vitrine 3D
-    // girando + anéis por código) e a fonte (a do jogo).
+    // flutuando + anéis por código) e a fonte (a do jogo).
     private void DesenharTelaBolsaEstiloGrade(float w, float h, PerfilManager perfil)
     {
         Color corTemaBolsa = new Color(0.18f, 0.85f, 1f);
@@ -8390,7 +8421,7 @@ public class HUDXbox : MonoBehaviour
                 (selecionada ? "► " : "") + categorias[c], stCat);
         }
 
-        // EQUIPAMENTO ATIVO: vitrine 3D girando da nave equipada
+        // EQUIPAMENTO ATIVO: vitrine 3D flutuando da nave equipada
         float yEq = colEsq.y + 46f + 3 * 54f + 8f;
         GUIStyle stTitEq = CriarEstiloLobby(estiloHeaderTexto);
         stTitEq.fontSize = 12;
@@ -9096,7 +9127,7 @@ public class HUDXbox : MonoBehaviour
     }
 
     // LOJA no layout da referência do Edlu (foto de 17/12):
-    // esquerda = LOJA GALÁCTICA + categorias + VITRINE 3D girando
+    // esquerda = LOJA GALÁCTICA + categorias + VITRINE 3D flutuando
     // do focado (nome/classe/COMPRADO ou preço) + SALDO
     // DISPONÍVEL; direita = PRODUTOS DISPONÍVEIS em grade de
     // 5 colunas, cards altos com selo de raridade no topo,

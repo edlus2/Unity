@@ -17,6 +17,10 @@ public class CameraIsometrica : MonoBehaviour
     public float zoomAtual = 1f;
 
     private Vector3 velocidadeSuave;
+    // Base da flutuacao do lider na vitrine dos menus (capturada ao
+    // entrar; a nave nao gira mais, fica inclinada subindo/descendo).
+    private float alturaBaseVitrine;
+    private bool vitrineAtiva;
     private HUDXbox hudCache;
     private float tremidaRestante = 0f;
     private float tremidaForca = 0f;
@@ -48,12 +52,35 @@ public class CameraIsometrica : MonoBehaviour
             HUDXbox hud = hudCache;
             if (hud != null && (hud.telaAtual == HUDXbox.TelaMenu.EscolherModo || hud.telaAtual == HUDXbox.TelaMenu.PrepBatalhaLivre || hud.telaAtual == HUDXbox.TelaMenu.Bolsa))
             {
+                if (!vitrineAtiva)
+                {
+                    vitrineAtiva = true;
+                    alturaBaseVitrine = alvo.position.y;
+                }
+                // Sem giro 360: nave inclinada em 3/4 (bico para a
+                // esquerda) flutuando, sobe/desce devagar e pouco.
+                float amplitude = OpcoesOrbit.reduzirTremida ? 0.04f : 0.09f;
+                Vector3 posAlvo = alvo.position;
+                posAlvo.y = alturaBaseVitrine
+                    + Mathf.Sin(Time.unscaledTime * 1.4f) * amplitude;
+                alvo.position = posAlvo;
+                alvo.rotation = Quaternion.LookRotation(
+                        new Vector3(-0.88f, 0f, -0.47f), Vector3.up)
+                    * Quaternion.Euler(8f, 0f, 14f);
                 Vector3 posVitrine = alvo.position + new Vector3(0f, 4.2f, -6.5f);
                 transform.position = Vector3.Lerp(transform.position, posVitrine, Time.unscaledDeltaTime * 5f);
                 transform.LookAt(alvo.position + Vector3.up * 0.5f);
-                alvo.Rotate(Vector3.up, 35f * Time.unscaledDeltaTime); // Gira o personagem devagar na vitrine
                 return;
             }
+        }
+
+        if (vitrineAtiva)
+        {
+            // Saiu da vitrine: devolve a altura original do lider.
+            vitrineAtiva = false;
+            Vector3 pos = alvo.position;
+            pos.y = alturaBaseVitrine;
+            alvo.position = pos;
         }
 
         AtualizarZoom();
