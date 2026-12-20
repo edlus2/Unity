@@ -2620,7 +2620,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case TipoDecoracao.Cristal: return 2.6f;
             case TipoDecoracao.Ruina: return 3.6f;
             case TipoDecoracao.Cogumelo: return 1.7f;
-            case TipoDecoracao.Tronco: return 1.4f;
+            case TipoDecoracao.Tronco: return 3.2f; // arvore morta em pe (Tripo)
             default: return 2f;
         }
     }
