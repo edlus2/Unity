@@ -308,7 +308,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 corSol = new Color(1f, 0.88f, 0.70f);
                 intensidadeSol = 1.35f;
                 forcaSombra = 0.85f;
-                anguloSol = new Vector3(64f, -18f, 0f);
+                anguloSol = new Vector3(46f, -34f, 0f); // luz lateral realca normal/relevo
                 corNeblina = new Color(0.92f, 0.78f, 0.55f);
                 neblinaInicio = 95f;
                 neblinaFim = 230f;
@@ -373,10 +373,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 ambienteChao = new Color(0.24f, 0.16f, 0.14f);
                 break;
             default: // 0 Planície: dia claro e limpo
-                corSol = new Color(1f, 0.97f, 0.88f);
-                intensidadeSol = 1.20f;
-                forcaSombra = 0.75f;
-                anguloSol = new Vector3(52f, -38f, 0f);
+                corSol = new Color(1f, 0.93f, 0.80f);
+                intensidadeSol = 1.30f;
+                forcaSombra = 0.88f;
+                anguloSol = new Vector3(38f, -42f, 0f); // sol lateral (foto referencia)
                 corNeblina = new Color(0.72f, 0.84f, 0.95f);
                 neblinaInicio = 110f;
                 neblinaFim = 260f;
@@ -1080,6 +1080,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
         aoProgredir?.Invoke(0.38f, "Pintando o chão do bioma...");
         inicioTrecho = Time.realtimeSinceStartup;
         Color[] pixels = new Color[texLargura * texAltura];
+        // Altura fina p/ normal map PBR gerado (grama/terra/sulco de pneu):
+        // a luz lateral passa a desenhar relevo no chao, sem textura externa.
+        float[] relevoDetalhe = new float[texLargura * texAltura];
         for (int py = 0; py < texAltura; py++)
         {
             float mundoZ = -comprimentoTotal * 0.5f + (py / (float)(texAltura - 1)) * comprimentoTotal;
@@ -1172,7 +1175,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // Manchas orgânicas de terra batida, borda irregular (warp) e
                 // transição suave, com franja de grama rala ao redor.
                 float campoTerra = macro + (warp - 0.5f) * 0.22f + (micro - 0.5f) * 0.06f;
-                float pesoTerra = Mathf.SmoothStep(0.585f, 0.70f, campoTerra);
+                float pesoTerra = Mathf.SmoothStep(0.545f, 0.68f, campoTerra); // mais terra batida (foto 20/12)
                 if (pesoTerra > 0f)
                 {
                     float tTerra = Mathf.Clamp01(meso * 0.6f + micro * 0.5f);
@@ -1185,7 +1188,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     cor = Color.Lerp(cor, terra, pesoTerra * 0.96f);
                     pesoCodigo = Mathf.Max(pesoCodigo, pesoTerra);
                 }
-                float franja = Mathf.SmoothStep(0.52f, 0.585f, campoTerra) * (1f - pesoTerra);
+                float franja = Mathf.SmoothStep(0.48f, 0.545f, campoTerra) * (1f - pesoTerra);
                 if (franja > 0f)
                     cor = Color.Lerp(cor, corSeco, franja * 0.45f);
 
@@ -1274,6 +1277,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
                 // Acostamento de terra irregular + marcas de pneu + asfalto de
                 // reserva sob a fita da estrada.
+                float sulcoPneu = 0f;
                 if (trechos.Count > 0)
                 {
                     float distEstrada = DistanciaAteEstrada(ponto, trechos, out _, null);
@@ -1284,6 +1288,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         Color acostamento = Color.Lerp(corTerraEscura, corTerra, Mathf.Clamp01(meso + (micro - 0.5f) * 0.4f));
                         acostamento *= 0.90f + estrias * 0.18f;
                         float marcaPneu = Mathf.Exp(-Mathf.Pow((distEstrada - (meiaLargura + 0.65f)) / 0.34f, 2f));
+                        sulcoPneu = marcaPneu;
                         acostamento *= 1f - marcaPneu * 0.22f;
                         cor = Color.Lerp(cor, acostamento, pesoAcostamento * 0.95f);
                         pesoCodigo = Mathf.Max(pesoCodigo, pesoAcostamento);
@@ -1294,6 +1299,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         }
                     }
                 }
+
+                relevoDetalhe[py * texLargura + px] =
+                    micro * 0.55f + meso * 0.30f + grao * 0.25f
+                    - pesoTerra * 0.18f - sulcoPneu * 0.55f + pesoRocha * 0.35f;
 
                 // Textura externa repetida (12 m por repetição), modulada pela
                 // variação grande do código para não parecer papel de parede.
@@ -1306,15 +1315,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                                                 mundoX / 12f, mundoZ / 12f);
                         externa *= (0.80f + macro * 0.40f) * (1f - 0.18f * Mathf.SmoothStep(0.55f, 0.86f, sombraMancha));
                         cor = Color.Lerp(cor, externa, pesoExterna);
+                        float lumExterna = externa.r * 0.299f + externa.g * 0.587f + externa.b * 0.114f;
+                        relevoDetalhe[py * texLargura + px] += (lumExterna - 0.45f) * 0.45f * pesoExterna;
                     }
                 }
 
                 // Acabamento fotográfico: dessatura um pouco, contraste suave.
                 float luminancia = cor.r * 0.299f + cor.g * 0.587f + cor.b * 0.114f;
-                cor = Color.Lerp(cor, new Color(luminancia, luminancia, luminancia), 0.08f);
-                cor.r = Mathf.Clamp01((cor.r - 0.5f) * 1.06f + 0.5f);
-                cor.g = Mathf.Clamp01((cor.g - 0.5f) * 1.06f + 0.5f);
-                cor.b = Mathf.Clamp01((cor.b - 0.5f) * 1.06f + 0.5f);
+                cor = Color.Lerp(cor, new Color(luminancia, luminancia, luminancia), 0.04f);
+                cor.r = Mathf.Clamp01((cor.r - 0.5f) * 1.14f + 0.5f);
+                cor.g = Mathf.Clamp01((cor.g - 0.5f) * 1.14f + 0.5f);
+                cor.b = Mathf.Clamp01((cor.b - 0.5f) * 1.14f + 0.5f);
 
                 pixels[py * texLargura + px] = cor * matiz;
             }
@@ -1352,14 +1363,52 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // é grande e nunca é lida de volta) — mesma imagem na tela.
         textura.Apply(false, true);
 
+        Texture2D normalTerreno = CriarNormalMap(relevoDetalhe, texLargura, texAltura,
+                                                 qualidade >= 1 ? 2.6f : 1.8f, false);
+        normalTerreno.name = "Normal_Terreno_Mapa" + (indiceMapa + 1);
+
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
         Material material = new Material(shader) { name = "Material_Terreno_Mapa" + (indiceMapa + 1) };
         material.mainTexture = textura;
+        if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normalTerreno);
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
+        material.EnableKeyword("_NORMALMAP");
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.06f);
         if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.06f);
         aoProgredir?.Invoke(1f, "Chão pronto!");
         aoConcluir?.Invoke(material);
+    }
+
+    // Normal map (PBR) a partir de um campo de altura fina, gerado por
+    // codigo (sem baixar textura externa). Codifica nos dois formatos:
+    // RGB = xyz e alfa = x (DXT5nm do PC/Xbox le alfa+verde).
+    private static Texture2D CriarNormalMap(float[] altura, int largura, int alturaPx,
+                                            float forca, bool repetir)
+    {
+        Texture2D normal = new Texture2D(largura, alturaPx, TextureFormat.RGBA32, true, true);
+        normal.wrapMode = repetir ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+        normal.anisoLevel = 8;
+        Color[] pixelsNormal = new Color[largura * alturaPx];
+        for (int py = 0; py < alturaPx; py++)
+        {
+            int pyBaixo = repetir ? (py - 1 + alturaPx) % alturaPx : Mathf.Max(py - 1, 0);
+            int pyCima = repetir ? (py + 1) % alturaPx : Mathf.Min(py + 1, alturaPx - 1);
+            for (int px = 0; px < largura; px++)
+            {
+                int pxEsq = repetir ? (px - 1 + largura) % largura : Mathf.Max(px - 1, 0);
+                int pxDir = repetir ? (px + 1) % largura : Mathf.Min(px + 1, largura - 1);
+                float dx = (altura[py * largura + pxDir] - altura[py * largura + pxEsq]) * forca;
+                float dy = (altura[pyCima * largura + px] - altura[pyBaixo * largura + px]) * forca;
+                Vector3 n = new Vector3(-dx, -dy, 1f).normalized;
+                pixelsNormal[py * largura + px] = new Color(
+                    n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f,
+                    n.x * 0.5f + 0.5f);
+            }
+        }
+        normal.SetPixels(pixelsNormal);
+        normal.Apply(false, true);
+        return normal;
     }
 
     // Nome do bioma nos arquivos de textura externa do chão.
@@ -1743,7 +1792,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         PaletaBioma(indiceMapa, out _, out _, out _, out Color corEstrada, out _);
         CoresDetalheBioma(indiceMapa, out Color corTerra, out Color corTerraEscura,
                           out _, out _, out Color corTufo, out _);
-        bool asfalto = indiceMapa == 0 || indiceMapa == 2 || indiceMapa == 4;
+        bool asfalto = indiceMapa == 2 || indiceMapa == 4; // Planicie = terra batida c/ pneu (foto 20/12)
 
         // Estrada de quadradinhos (placas/tiles, pedido 19/12): a
         // textura externa Chao_Estrada*.jpg saiu de cena — era o
@@ -1760,6 +1809,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         Color faixa = new Color(0.90f, 0.89f, 0.83f);
         Color[] pixels = new Color[largura * altura];
+        float[] relevoEstrada = new float[largura * altura];
         for (int py = 0; py < altura; py++)
         {
             float v = py / (float)altura; // ao longo da estrada
@@ -1770,15 +1820,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float meso = RuidoFbm(u * 10f, v * 10f, 606 + indiceMapa, 3);
                 float micro = RuidoFbm(u * 60f, v * 60f, 707 + indiceMapa, 2);
 
-                Color cor = corEstrada * (0.82f + meso * 0.36f);
+                Color corBaseEstrada = asfalto ? corEstrada
+                    : Color.Lerp(corTerraEscura, corTerra, 0.55f); // terra batida
+                Color cor = corBaseEstrada * (0.82f + meso * 0.36f);
                 cor *= 0.92f + micro * 0.16f;
                 cor *= 0.94f + grao * 0.12f;
 
-                // Quadradinhos: 2 placas na largura x 4 no comprimento
+                // Quadradinhos (so asfalto Lua/Cratera): 2 placas na largura
                 // de cada repetição (placa ~2,5 x 2,25 m), cada uma com
                 // tom próprio, junta escura entre elas e borda clara
                 // fina no topo da placa (leitura de tile de perto e de
                 // longe, sem virar chão branco liso).
+                if (asfalto)
                 {
                     int placaX = u < 0.5f ? 0 : 1;
                     int placaY = Mathf.Min(3, (int)(v * 4f));
@@ -1825,7 +1878,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // mato ralo no meio.
                     float trilho = Mathf.Exp(-Mathf.Pow((u - 0.30f) / 0.065f, 2f)) +
                                    Mathf.Exp(-Mathf.Pow((u - 0.70f) / 0.065f, 2f));
-                    cor = Color.Lerp(cor, corTerraEscura * 0.82f, Mathf.Clamp01(trilho) * 0.78f);
+                    // Garra do pneu: listras curtas ao longo do sulco.
+                    float garra = 0.5f + 0.5f * Mathf.Sin(v * 220f + Mathf.Abs(u - 0.5f) * 26f);
+                    cor = Color.Lerp(cor, corTerraEscura * (0.72f + garra * 0.22f), Mathf.Clamp01(trilho) * 0.82f);
+                    relevoEstrada[py * largura + px] -= Mathf.Clamp01(trilho) * (0.55f + garra * 0.30f);
                     cor = Color.Lerp(cor, corTerra * 1.10f, Mathf.Clamp01(1f - trilho) * 0.38f);
                     // Bordas da estrada de terra mais marcadas (leitura de longe).
                     float bordaTerra = Mathf.Exp(-Mathf.Pow((Mathf.Min(u, 1f - u) - 0.045f) / 0.030f, 2f));
@@ -1853,6 +1909,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 if (poeira > 0f)
                     cor = Color.Lerp(cor, corTerra, poeira * 0.32f);
 
+                relevoEstrada[py * largura + px] += micro * 0.45f + meso * 0.25f + grao * 0.20f;
                 pixels[py * largura + px] = cor;
             }
 
@@ -1911,6 +1968,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (shader == null) shader = Shader.Find("Standard");
         Material material = new Material(shader) { name = "Material_Estrada_Mapa" + (indiceMapa + 1) };
         material.mainTexture = textura;
+        Texture2D normalEstrada = CriarNormalMap(relevoEstrada, largura, altura, 2.2f, true);
+        normalEstrada.name = "Normal_Estrada_Mapa" + (indiceMapa + 1);
+        if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normalEstrada);
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
+        material.EnableKeyword("_NORMALMAP");
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.08f);
         if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.08f);
         aoProgredir?.Invoke(1f, "Estradas prontas!");
