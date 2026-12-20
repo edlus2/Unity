@@ -1,3 +1,2 @@
-# Texturas/Bases
-
-Base_*_Color.jpg
+# Texturas das bases
+Base_<id>_<Nome>_Color.jpg
