@@ -46,15 +46,7 @@ public class BaseController : MonoBehaviour
     public Material matInimigo;
     public Material matNeutro;
 
-    [Header("Novo Modelo 3D da Base (Arraste o Prefab Bunker_Base3)")]
-    public GameObject prefabModeloVisualBunker;
-    public float escalaVisualBaseCentral = 55f;
-    public float escalaVisualPosto = 38f;
-    public Vector3 rotacaoVisualBunker = new Vector3(-90f, 0f, 0f);
-    public float alturaVisualBunker = -0.5f;
-
-    private FactionColorChanger colorChangerBunker;
-    private bool visualBunkerInstanciado = false;
+    private bool visualBaseInstanciado = false;
     private GameObject visualCasinha;       // FBX plugado ou casinha por código
     private bool visualCasinhaEhModelo = false;
     private Vector3 escalaVisualCasinhaBase = Vector3.one;
@@ -67,7 +59,7 @@ public class BaseController : MonoBehaviour
     // dele na tabela do ModeloOrbit. A base central do jogador usa
     // a base do personagem equipado (Base_<id>_<Nome>) se existir;
     // trocar de personagem no lobby troca o visual na próxima
-    // chamada de GarantirVisualBunker3D, sem recarregar a cena.
+    // chamada de GarantirVisualBase3D, sem recarregar a cena.
     private string modeloBaseAtual = null;
     private bool modeloBaseAtualEhPersonagem = false;
     private float giroModeloBaseAtual = float.NaN;
@@ -110,7 +102,7 @@ public class BaseController : MonoBehaviour
 
     void Start()
     {
-        GarantirVisualBunker3D();
+        GarantirVisualBase3D();
         AtualizarStatusPorNivel();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
         // Fumaça contínua quando a base está quase caindo (< 30% de vida).
@@ -754,12 +746,11 @@ public class BaseController : MonoBehaviour
     //    personagem equipado na central do jogador, se existir;
     //    senão Base_Central.fbx para a base central e
     //    Base_Casinha.fbx para os postos), alinhado sozinho;
-    // 2) Bunker já montado na cena (FactionColorChanger);
-    // 3) prefabModeloVisualBunker ligado no Inspector;
-    // 4) casinha composta por código (fallback bonito, nunca invisível).
-    public void GarantirVisualBunker3D()
+    // 2) casinha composta por código (fallback bonito, nunca invisível).
+    // (Limpeza 19/12: caminho antigo do bunker removido.)
+    public void GarantirVisualBase3D()
     {
-        if (visualBunkerInstanciado)
+        if (visualBaseInstanciado)
         {
             // Trocou de personagem no lobby (ou o PerfilManager só
             // nasceu depois do primeiro plugue): se a base desejada
@@ -783,12 +774,12 @@ public class BaseController : MonoBehaviour
                     modeloBaseAtual = null;
                     modeloBaseAtualEhPersonagem = false;
                     giroModeloBaseAtual = float.NaN;
-                    visualBunkerInstanciado = false;
+                    visualBaseInstanciado = false;
                 }
             }
         }
 
-        if (visualBunkerInstanciado)
+        if (visualBaseInstanciado)
         {
             // Base clonada (portal do modo Sobrevivência): as referências copiadas
             // apontam para o visual da base original. Reaponta para o
@@ -799,8 +790,7 @@ public class BaseController : MonoBehaviour
                 string[] nomesVisuais =
                 {
                     "Visual_Casinha_Padrao", "Modelo_Base_Casinha",
-                    "Modelo_Base_Central", "Modelo_Base_Personagem",
-                    "Visual_BunkerBase3"
+                    "Modelo_Base_Central", "Modelo_Base_Personagem"
                 };
                 foreach (string nomeVisual in nomesVisuais)
                 {
@@ -812,7 +802,6 @@ public class BaseController : MonoBehaviour
                         break;
                     }
                 }
-                colorChangerBunker = GetComponentInChildren<FactionColorChanger>(true);
             }
             // Adornos que vieram no clone: só realinha ao mundo na nova
             // posição/rotação da raiz, sem duplicar bandeira/luzes.
@@ -827,8 +816,7 @@ public class BaseController : MonoBehaviour
         string[] nomesVisuaisExistentes =
         {
             "Visual_Casinha_Padrao", "Modelo_Base_Casinha",
-            "Modelo_Base_Central", "Modelo_Base_Personagem",
-            "Visual_BunkerBase3"
+            "Modelo_Base_Central", "Modelo_Base_Personagem"
         };
         foreach (string nomeVisual in nomesVisuaisExistentes)
         {
@@ -839,18 +827,14 @@ public class BaseController : MonoBehaviour
             escalaVisualCasinhaBase = visualExistente.localScale;
             if (escalaMundoVisual <= 0f)
                 escalaMundoVisual = Mathf.Abs(visualExistente.lossyScale.y);
-            colorChangerBunker = GetComponentInChildren<FactionColorChanger>(true);
-            visualBunkerInstanciado = true;
+            visualBaseInstanciado = true;
             CriarAnelFaccaoChao();
             GarantirAdornosBase(nomeVisual != "Visual_Casinha_Padrao");
             return;
         }
 
-        colorChangerBunker = GetComponentInChildren<FactionColorChanger>(true);
-
-        // Prioridade nova (12/12/2026): o FBX do Edlu em Resources/Modelos3D/
-        // vem antes do bunker antigo da cena e do prefab do Inspector.
-        // Sem o arquivo, cai na ordem antiga (bunker, prefab, casinha).
+        // O FBX do Edlu em Resources/Modelos3D/ é o visual da base;
+        // sem o arquivo, cai na casinha por código.
         MeshRenderer mrRaizBase = GetComponent<MeshRenderer>();
         if (mrRaizBase != null) mrRaizBase.enabled = false;
 
@@ -878,44 +862,12 @@ public class BaseController : MonoBehaviour
 
         if (modelo != null)
         {
-            // Esconde o bunker antigo montado na cena, se houver.
-            if (colorChangerBunker != null)
-            {
-                colorChangerBunker.gameObject.SetActive(false);
-                colorChangerBunker = null;
-            }
             visualCasinha = modelo;
             visualCasinhaEhModelo = true;
             escalaVisualCasinhaBase = modelo.transform.localScale;
             modeloBaseAtual = caminhoModelo;
             modeloBaseAtualEhPersonagem = ehBasePersonagem;
             giroModeloBaseAtual = giroModelo;
-            CriarAnelFaccaoChao();
-            GarantirAdornosBase(true);
-        }
-        else if (colorChangerBunker != null)
-        {
-            CriarAnelFaccaoChao();
-            GarantirAdornosBase(true);
-        }
-        else if (prefabModeloVisualBunker != null)
-        {
-            Quaternion rotBunker = Quaternion.Euler(rotacaoVisualBunker);
-            GameObject visual = Instantiate(prefabModeloVisualBunker, transform.position, rotBunker);
-            visual.name = "Visual_BunkerBase3";
-
-            float esc = ehBaseCentral ? escalaVisualBaseCentral : escalaVisualPosto;
-            visual.transform.localScale = Vector3.one * esc;
-
-            visual.transform.SetParent(transform, true);
-            visual.transform.localPosition = new Vector3(0f, alturaVisualBunker, 0f);
-
-            foreach (Collider col in visual.GetComponentsInChildren<Collider>())
-                Destroy(col);
-
-            visualCasinha = visual;
-            escalaVisualCasinhaBase = visual.transform.localScale;
-            colorChangerBunker = visual.GetComponentInChildren<FactionColorChanger>(true);
             CriarAnelFaccaoChao();
             GarantirAdornosBase(true);
         }
@@ -932,7 +884,7 @@ public class BaseController : MonoBehaviour
             escalaMundoVisual = Mathf.Abs(
                 visualCasinha.transform.lossyScale.y);
 
-        visualBunkerInstanciado = true;
+        visualBaseInstanciado = true;
     }
 
     // Anel colorido no chão sob a base: mostra o dono de longe.
@@ -992,12 +944,10 @@ public class BaseController : MonoBehaviour
         Transform t = adornos.transform;
 
         // Mede o visual atual para dimensionar mastros sem encostar no
-        // modelo: altura do topo e meia-largura, com limites seguros para
-        // o caso de o bunker antigo ter escala estranha na cena.
+        // modelo: altura do topo e meia-largura, com limites seguros.
         float alturaModelo = ehBaseCentral ? 5.2f : 3.8f;
         float raioModelo = ehBaseCentral ? 2.6f : 2.0f;
-        GameObject alvoMedicao = visualCasinha != null ? visualCasinha
-            : (colorChangerBunker != null ? colorChangerBunker.gameObject : null);
+        GameObject alvoMedicao = visualCasinha;
         if (alvoMedicao != null)
         {
             bool mediu = false;
@@ -1154,19 +1104,15 @@ public class BaseController : MonoBehaviour
         if (direcao.sqrMagnitude < 0.01f) return;
         giroFrenteGraus = Mathf.Atan2(direcao.x, direcao.z) * Mathf.Rad2Deg;
 
-        GarantirVisualBunker3D();
+        GarantirVisualBase3D();
 
         if (visualCasinha != null)
         {
             Transform visual = visualCasinha.transform;
-            // Ajuste próprio de cada visual: FBX usa a tabela de giro,
-            // bunker do Inspector mantém a inclinação que o deixa em pé
+            // Ajuste próprio de cada visual: FBX usa a tabela de giro
             // e a casinha por código já tem a porta para +Z.
             Quaternion rotVisual;
-            if (visualCasinha.name == "Visual_BunkerBase3")
-                rotVisual = Quaternion.Euler(0f, giroFrenteGraus, 0f) *
-                            Quaternion.Euler(rotacaoVisualBunker);
-            else if (visualCasinhaEhModelo)
+            if (visualCasinhaEhModelo)
                 // Giro do modelo realmente plugado (base do
                 // personagem tem o dele na tabela BasePorLider).
                 rotVisual = Quaternion.Euler(0f, giroFrenteGraus +
@@ -1216,16 +1162,6 @@ public class BaseController : MonoBehaviour
                 visual.position = transform.position + Vector3.down * 0.5f;
             }
         }
-        else if (colorChangerBunker != null)
-        {
-            // Bunker antigo montado na cena (sem FBX): gira em volta do
-            // eixo da base até a frente pedida.
-            float delta = Mathf.DeltaAngle(
-                colorChangerBunker.transform.eulerAngles.y, giroFrenteGraus);
-            colorChangerBunker.transform.RotateAround(
-                transform.position, Vector3.up, delta);
-        }
-
         Transform adornos = transform.Find("Adornos_Base");
         if (adornos != null) AlinharAdornosAoMundo(adornos);
     }
@@ -1327,7 +1263,7 @@ public class BaseController : MonoBehaviour
 
     public void AtualizarStatusPorNivel()
     {
-        GarantirVisualBunker3D();
+        GarantirVisualBase3D();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
 
         Color corAlvo = new Color(1f, 0.85f, 0.1f);
@@ -1353,15 +1289,9 @@ public class BaseController : MonoBehaviour
                     new Color(corAlvo.r, corAlvo.g, corAlvo.b, 0.22f));
         }
 
-        // Bandeira/luzes acompanham o dono em todos os visuais (FBX,
-        // bunker e casinha), antes dos retornos antecipados abaixo.
+        // Bandeira/luzes acompanham o dono em todos os visuais (FBX
+        // e casinha), antes dos retornos antecipados abaixo.
         AtualizarCorAdornos(corAlvo);
-
-        if (colorChangerBunker != null)
-        {
-            colorChangerBunker.SetFactionColor(corAlvo);
-            return;
-        }
 
         if (visualCasinhaEhModelo && visualCasinha != null)
         {

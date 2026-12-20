@@ -29,14 +29,6 @@ public class LiderController : MonoBehaviour
     [Range(0.5f, 1f)]
     public float escalaNavePousada = 0.82f;
     private GameObject visualModeloNave;   // nave do personagem (voo e chão)
-    // DORMENTE (decisão 19/12): o ET animado NÃO é mais a forma
-    // pousada do líder — o clip shoot ajoelha e andando+atirando
-    // parecia parado. Pousado volta a ser a mini nave menor para
-    // TODOS os personagens. O modelo/código do personagem ficam
-    // guardados para virar soldado comprável depois (soldado para
-    // para atirar, aí o clip combina); GarantirPersonagemChao não
-    // monta mais nada no líder.
-    private PersonagemChaoOrbit personagemChao;
     // Robô de uma roda (forma pousada, decisão 19/12): se o personagem
     // tem Chao_<id>_<Nome> em Personagens/, pousar vira o robô com
     // brilho na hora; sem o modelo, continua a mini nave menor.
@@ -110,8 +102,7 @@ public class LiderController : MonoBehaviour
     private Vector3 direcaoMiraAtual = Vector3.right;
     private float instanteUltimoTiro = -999f;
 
-    // Lidos pelo PersonagemChaoOrbit (animação andar/parado/atirar,
-    // tronco para a mira, tiro saindo da mão).
+    // Lidos pelo RoboChaoOrbit e pelo tiro.
     public Vector3 DirecaoMovimentoAtual => direcaoMovimentoAtual;
     public Vector3 DirecaoMiraAtual => direcaoMiraAtual;
     public float SegundosDesdeUltimoTiro => Time.time - instanteUltimoTiro;
@@ -145,13 +136,9 @@ public class LiderController : MonoBehaviour
         EfeitosOrbit.GarantirRastroMotor(gameObject,
             () => estaVoando, () => estaMorto, new Color(0.30f, 0.85f, 1f),
             alturaChao, escalaNavePousada,
-            () => (roboChao != null && roboChao.RoboVisivel) ||
-                  (personagemChao != null &&
-                   personagemChao.PersonagemVisivel),
+            () => roboChao != null && roboChao.RoboVisivel,
             () => roboChao != null && roboChao.TemRobo
-                ? roboChao.FatorEscalaNave
-                : (personagemChao != null
-                    ? personagemChao.FatorEscalaNaveTransformacao : 1f));
+                ? roboChao.FatorEscalaNave : 1f);
         EfeitosOrbit.GarantirFumacaDano(gameObject,
             () => vidaMaxima > 0f && !estaMorto ? vidaAtual / vidaMaxima : 1f,
             new Vector3(0f, 0.55f, -0.4f), 0.9f);
@@ -175,7 +162,6 @@ public class LiderController : MonoBehaviour
     {
         if (visuaisPlugados && idVisualAtual == liderAtualId)
         {
-            GarantirPersonagemChao();
             GarantirRoboChao();
             return;
         }
@@ -193,7 +179,6 @@ public class LiderController : MonoBehaviour
 
         visualModeloNave = PlugarModeloVoo(
             transform, liderAtualId, modeloNaveLider, Color.white, false);
-        GarantirPersonagemChao();
         GarantirRoboChao();
     }
 
@@ -213,18 +198,6 @@ public class LiderController : MonoBehaviour
             ModeloOrbit.AjusteGiro.GiroChao(liderAtualId), alturaChao,
             () => estaVoando, () => estaMorto,
             () => direcaoMiraAtual, () => SegundosDesdeUltimoTiro);
-    }
-
-    // DORMENTE: não monta a forma personagem no líder (ver campo
-    // personagemChao). Se um componente antigo existir na cena,
-    // desmonta o visual dele; o PersonagemChaoOrbit e o FBX do ET
-    // continuam no projeto para o futuro soldado.
-    private void GarantirPersonagemChao()
-    {
-        if (personagemChao == null)
-            personagemChao = GetComponent<PersonagemChaoOrbit>();
-        if (personagemChao != null)
-            personagemChao.Configurar(this, -1);
     }
 
     // Modelo de voo do personagem (id -1 = sem personagem próprio, é o
@@ -326,12 +299,9 @@ public class LiderController : MonoBehaviour
         // Catálogo: id 2 = Mutante Alado Zumbi (o id 1 é a Nave Batedora ET).
         bool ehZumbi = (liderAtualId == 2) || faccaoAtual == "Zumbi";
         bool mostrarNaveZumbi = ehZumbi && visualModeloNave == null && !estaMorto;
-        // Batedora ET na forma personagem (ou na metade final da
-        // transformação): a nave some e quem aparece é o ET animado.
-        // No robô de uma roda é igual: pousado, a nave some na hora.
-        bool naveOcultaPersonagem = (personagemChao != null &&
-            personagemChao.NaveOculta) ||
-            (roboChao != null && roboChao.NaveOculta);
+        // No robô de uma roda, pousado a nave some na hora.
+        bool naveOcultaPersonagem =
+            roboChao != null && roboChao.NaveOculta;
         bool mostrarVoo = visualModeloNave != null && !estaMorto &&
             !naveOcultaPersonagem;
 
@@ -342,8 +312,6 @@ public class LiderController : MonoBehaviour
             modeloNaveZumbi.SetActive(mostrarNaveZumbi);
 
         bool mostrarModelo = mostrarVoo ||
-            (personagemChao != null && personagemChao.PersonagemVisivel &&
-             !estaMorto) ||
             (roboChao != null && roboChao.RoboVisivel && !estaMorto);
         if (modeloCorpoTerrestre != null)
         {
@@ -697,17 +665,12 @@ public class LiderController : MonoBehaviour
         if (dirPlana.sqrMagnitude < 0.01f) dirPlana = direcaoMiraAtual;
 
         instanteUltimoTiro = Time.time;
-        // Na forma personagem (Batedora ET no chão, ainda sem modelo de
-        // arma) o tiro sai da mão direita; voando, sai do bico como
-        // sempre.
+        // Pousado como robô, o tiro sai da arma dele; voando, sai
+        // do bico como sempre.
         Vector3 origem;
         if (roboChao != null && roboChao.RoboVisivel)
         {
             origem = roboChao.PosicaoTiro();
-        }
-        else if (personagemChao != null && personagemChao.PodeAtirarDaMao)
-        {
-            origem = personagemChao.PosicaoMaoDireita() + dirPlana * 0.25f;
         }
         else
         {

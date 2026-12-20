@@ -497,8 +497,7 @@ public class HUDXbox : MonoBehaviour
         // Batedora ET (tropa 11) reaproveita o retrato do personagem
         // 1 enquanto não houver retrato próprio Tropa_11_BatedoraET.
         if (retrato == null && tropaId == SoldadoETOrbit.IdTropa)
-            retrato = ObterRetratoLider(
-                PersonagemChaoOrbit.IdLiderComPersonagem);
+            retrato = ObterRetratoLider(1); // personagem Batedora ET
         if (retrato != null) return retrato;
         return (iconesSoldados != null && tropaId >= 0 &&
                 tropaId < iconesSoldados.Length)

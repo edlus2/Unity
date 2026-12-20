@@ -752,8 +752,8 @@ public static class EfeitosOrbit
     // alturaChaoLider/escalaPousada: pousado continua a MESMA nave,
     // só menor (escalaPousada, ex.: 0,82) e assentada no solo; a
     // raiz do líder pousado fica alturaChaoLider acima do chão.
-    // formaPersonagemChao/fatorTransformacaoNave: forma de chão animada
-    // da Batedora ET (PersonagemChaoOrbit). Na forma personagem o motor
+    // formaPersonagemChao/fatorTransformacaoNave: forma de chão do
+    // robô de uma roda. Nessa forma o motor
     // e as luzes de asa desligam (não é mais nave) e o suporte da nave
     // encolhe/cresce com a transformação. Sem as funções (inimigo e
     // outros personagens), comportamento de sempre.

@@ -166,9 +166,10 @@ public static class ModeloOrbit
     };
 
     public const string NomeNavePadrao = "Nave_Padrao";      // era NaveLider
-    // Forma de chão animada (só a Batedora ET por enquanto):
+    // Personagem ET (soldado comprável, SoldadoETOrbit):
     // Personagens/Personagem_1_BatedoraET.fbx, com rig e clips
-    // agree/walk/shoot. Ver PersonagemChaoOrbit.
+    // agree/walk/shoot. (Limpeza 19/12: forma pousada ET do líder
+    // removida; o soldado fica.)
     public const string NomePersonagemBatedoraET = "Personagem_1_BatedoraET";
     // Arma separada da Batedora ET (Armas/Arma_1_BatedoraET.fbx,
     // textura em Texturas/Arma_1_BatedoraET_Color.jpg): presa na mão
@@ -316,17 +317,6 @@ public static class ModeloOrbit
         if (proprio != null) return proprio;
         return ExisteModelo("Modelos3D/" + NomeNavePadrao)
             ? "Modelos3D/" + NomeNavePadrao : null;
-    }
-
-    // Modelo de personagem de chão do líder (hoje só o id 1, Batedora
-    // ET), ou null se o personagem não tem forma animada ou o FBX ainda
-    // não foi colocado em Modelos3D/Personagens/.
-    public static string CaminhoModeloPersonagemLider(int liderId)
-    {
-        if (liderId != PersonagemChaoOrbit.IdLiderComPersonagem)
-            return null;
-        string caminho = "Modelos3D/" + NomePersonagemBatedoraET;
-        return ExisteModelo(caminho) ? caminho : null;
     }
 
     // Arma da Batedora ET, ou null se o pacote da arma ainda não foi

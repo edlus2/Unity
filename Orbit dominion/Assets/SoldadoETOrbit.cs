@@ -15,7 +15,7 @@ using UnityEngine.Playables;
 // textura solta Texturas/Personagem_1_BatedoraET_Color.jpg aplicada
 // pelo ModeloOrbit), com os clips do próprio FBX (agree = parado,
 // walk = andando, shoot = atirando parado) tocados por Playables
-// montados por código, igual ao PersonagemChaoOrbit — sem precisar
+// montados por código, igual ao soldado animado — sem precisar
 // criar AnimatorController no Editor. Sem o FBX do personagem, quem
 // chamou (TropaController.CriarVisualTropa) monta a forma primitiva.
 //
@@ -32,7 +32,7 @@ public class SoldadoETOrbit : MonoBehaviour
 
     // Trecho do clip shoot (~9 s: levanta a arma, atira, abaixa) que
     // repete enquanto a tropa atira. Mesmos valores do
-    // PersonagemChaoOrbit; ajustar depois do teste jogando se o
+    // forma antiga; ajustar depois do teste jogando se o
     // trecho cair fora do disparo.
     private const float ShootInicioTrecho = 2.5f;
     private const float ShootFimTrecho = 4.0f;
@@ -139,7 +139,7 @@ public class SoldadoETOrbit : MonoBehaviour
 
     // Clips são sub-assets do FBX: Resources.LoadAll no caminho real
     // do modelo traz agree/walk/shoot (mesma lógica do
-    // PersonagemChaoOrbit). O Animator fica na raiz importada do FBX;
+    // forma antiga). O Animator fica na raiz importada do FBX;
     // sem controller, quem toca é o grafo de Playables.
     private bool MontarAnimacoes(string caminho, GameObject suporte)
     {
