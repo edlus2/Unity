@@ -75,6 +75,13 @@ public class TelaInicialAnimada : MonoBehaviour
 
         if (botaoIniciarRect != null)
         {
+            // Botao INICIAR no meio, embaixo do icone + nome da arte
+            // nova do fundo (Fundo_inicio 1920x1080: titulo termina
+            // ~60% da altura; botao centrado logo abaixo dele).
+            botaoIniciarRect.anchorMin = new Vector2(0.5f, 0.5f);
+            botaoIniciarRect.anchorMax = new Vector2(0.5f, 0.5f);
+            botaoIniciarRect.pivot = new Vector2(0.5f, 0.5f);
+            botaoIniciarRect.anchoredPosition = new Vector2(0f, -290f);
             escalaBaseBotao = botaoIniciarRect.localScale;
             ConfigurarBordaETextoBotao();
         }
@@ -158,8 +165,10 @@ public class TelaInicialAnimada : MonoBehaviour
         if (imagemFundo != null)
         {
             Image imgFundo = imagemFundo.GetComponent<Image>();
-            if (imgFundo != null && imgFundo.sprite == null)
+            if (imgFundo != null)
             {
+                // Fundo_inicio da pasta Lobby manda: trocar o arquivo
+                // troca a arte sem mexer na cena/Inspector.
                 Sprite fundo = CarregarSpriteLobby("Fundo_inicio");
                 if (fundo != null) imgFundo.sprite = fundo;
             }
