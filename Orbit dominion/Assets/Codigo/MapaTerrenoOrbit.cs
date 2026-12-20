@@ -2508,57 +2508,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // saindo da base para os pads. Só visual, sem collider.
     private static void GerarMarcadoresCasinhas(Transform pai, List<Vector3> casinhas)
     {
-        Color placa = new Color(0.52f, 0.55f, 0.60f);
-        Color placaClara = new Color(0.60f, 0.63f, 0.68f);
-        Color junta = new Color(0.30f, 0.32f, 0.37f);
-        Color metalEscuro = new Color(0.20f, 0.22f, 0.26f);
+        // Sem plataforma cinza sob a base (pedido 20/12: cortava a
+        // terra e ficava feio). So um anel baixo de terra batida
+        // rente ao chao, seguindo a altura do solo em volta.
         for (int i = 0; i < casinhas.Count; i++)
         {
             Vector3 pos = casinhas[i];
             float solo = AlturaSolo(pos);
-            GameObject grupo = CriarGrupo(pai, "Plataforma_Casinha_" + (i + 1));
-            grupo.transform.position = new Vector3(pos.x, solo, pos.z);
-
-            // Base da plataforma e borda metálica.
-            ModeloOrbit.Parte(grupo.transform, "Plataforma_Borda",
-                PrimitiveType.Cube, new Vector3(0f, 0.05f, 0f),
-                new Vector3(14.6f, 0.10f, 14.6f), metalEscuro, false, false);
-            ModeloOrbit.Parte(grupo.transform, "Plataforma_Placas",
-                PrimitiveType.Cube, new Vector3(0f, 0.10f, 0f),
-                new Vector3(14f, 0.12f, 14f), placa, false, false);
-            // Juntas das placas (grade 4x4) e miolo mais claro.
-            for (int g = -1; g <= 1; g++)
-            {
-                ModeloOrbit.Parte(grupo.transform, "Junta_Placa",
-                    PrimitiveType.Cube, new Vector3(g * 3.5f, 0.165f, 0f),
-                    new Vector3(0.14f, 0.02f, 14f), junta, false, false);
-                ModeloOrbit.Parte(grupo.transform, "Junta_Placa",
-                    PrimitiveType.Cube, new Vector3(0f, 0.165f, g * 3.5f),
-                    new Vector3(14f, 0.02f, 0.14f), junta, false, false);
-            }
-            ModeloOrbit.Parte(grupo.transform, "Plataforma_Miolo",
-                PrimitiveType.Cube, new Vector3(0f, 0.165f, 0f),
-                new Vector3(7f, 0.02f, 7f), placaClara, false, false);
-
-            // Pads nos cantos + cabos grossos da base até eles.
-            foreach (float sx in new[] { -1f, 1f })
-            foreach (float sz in new[] { -1f, 1f })
-            {
-                Vector3 pad = new Vector3(sx * 5.9f, 0.20f, sz * 5.9f);
-                ModeloOrbit.Parte(grupo.transform, "Pad_Canto",
-                    PrimitiveType.Cylinder, pad,
-                    new Vector3(2.0f, 0.20f, 2.0f), metalEscuro, false, false);
-                ModeloOrbit.Parte(grupo.transform, "Pad_Canto_Topo",
-                    PrimitiveType.Cylinder, pad + Vector3.up * 0.12f,
-                    new Vector3(1.5f, 0.10f, 1.5f), placaClara, false, false);
-                // Cabo em dois trechos com barriga (sai da base, desce
-                // e chega no pad), como os conduítes das referências.
-                Vector3 inicio = new Vector3(sx * 2.6f, 0.55f, sz * 2.6f);
-                Vector3 meio = new Vector3(sx * 4.4f, 0.22f, sz * 4.4f);
-                CaboPlataforma(grupo.transform, inicio, meio);
-                CaboPlataforma(grupo.transform, meio,
-                    pad + Vector3.up * 0.18f);
-            }
+            GameObject grupo = CriarGrupo(pai, "Terra_Base_" + (i + 1));
+            grupo.transform.position = new Vector3(pos.x, solo + 0.03f, pos.z);
+            ModeloOrbit.Parte(grupo.transform, "Terra_Batida_Base",
+                PrimitiveType.Cylinder, Vector3.zero,
+                new Vector3(11f, 0.06f, 11f),
+                new Color(0.42f, 0.34f, 0.24f), false, false);
         }
     }
 
@@ -2775,7 +2737,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 if (sorteio < 0.36f) tipo = TipoDecoracao.Arvore;
                 else if (sorteio < 0.52f) tipo = TipoDecoracao.Pinheiro;
                 else if (sorteio < 0.68f) tipo = TipoDecoracao.Arbusto;
-                else if (sorteio < 0.80f) tipo = TipoDecoracao.Flor;
+                else if (sorteio < 0.80f) tipo = TipoDecoracao.Arbusto;
                 else if (sorteio < 0.88f) tipo = TipoDecoracao.Lagoa;
                 else tipo = TipoDecoracao.Pedra;
                 break;
@@ -2802,6 +2764,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (modelo != null) return;
         }
 
+        // Mato/flor/cogumelo primitivo e feio (foto 20/12): sem
+        // FBX, nao nasce nada no lugar.
+        if (tipo == TipoDecoracao.Arbusto ||
+            tipo == TipoDecoracao.Flor ||
+            tipo == TipoDecoracao.Cogumelo) return;
         CriarDecoracaoPrimitiva(pai, indiceMapa, tipo, numero, posicao, rotacaoY, escala, rng);
     }
 

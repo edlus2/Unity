@@ -10640,16 +10640,27 @@ public class HUDXbox : MonoBehaviour
             Texture2D retrato = ObterRetratoTropa(dados.id);
             if (retrato != null)
             {
-                // Construindo/esperando: retrato cinza e apagado.
-                // Pronta: cor normal cheia, até embarcar.
-                if (!pronta)
+                // Construindo: clareia aos poucos conforme o tempo
+                // passa (pedido 20/12), nao so no fim. Esperando:
+                // cinza. Pronta: cor cheia.
+                float progressoFila = (construindo &&
+                        baseJog.tempoConstrucaoTotal > 0f)
+                    ? 1f - Mathf.Clamp01(
+                        baseJog.tempoConstrucaoRestante /
+                        baseJog.tempoConstrucaoTotal) : 0f;
+                if (construindo)
+                    GUI.color = Color.Lerp(
+                        new Color(0.42f, 0.45f, 0.48f, 0.80f),
+                        Color.white, progressoFila);
+                else if (!pronta)
                     GUI.color = new Color(0.42f, 0.45f, 0.48f, 0.80f);
                 GUI.DrawTexture(new Rect(vaga.x + 4f, vaga.y + 4f,
                     tam - 8f, tam - 22f), retrato, ScaleMode.ScaleToFit);
                 GUI.color = corAnt;
                 if (!pronta)
                 {
-                    GUI.color = new Color(0.02f, 0.04f, 0.06f, 0.35f);
+                    GUI.color = new Color(0.02f, 0.04f, 0.06f,
+                        construindo ? 0.35f * (1f - progressoFila) : 0.35f);
                     GUI.DrawTexture(new Rect(vaga.x + 4f, vaga.y + 4f,
                         tam - 8f, tam - 22f), texBranca);
                     GUI.color = corAnt;
