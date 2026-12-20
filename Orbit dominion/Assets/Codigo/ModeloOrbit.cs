@@ -721,12 +721,26 @@ public static class ModeloOrbit
                             string.IsNullOrEmpty(nomeTextura)) continue;
                         // Pasta nova por tipo primeiro
                         // (Texturas/Naves, Texturas/Soldados...),
-                        // raiz antiga de Texturas/ como reserva.
+                        // depois as outras subpastas por tipo (ex.:
+                        // Chao_*_Color ficou em Texturas/Chao e
+                        // Personagem_1 em Texturas/Personagens na
+                        // organizacao de 19/12), raiz antiga de
+                        // Texturas/ como reserva.
                         string tipoTextura = SubpastaTextura(nomeTextura);
-                        if (tipoTextura != null)
+                        string[] tiposTextura =
+                        {
+                            tipoTextura, "Naves", "Soldados",
+                            "Decoracoes", "Bases", "Armas",
+                            "Personagens", "Chao", "Skins"
+                        };
+                        foreach (string tipo in tiposTextura)
+                        {
+                            if (textura != null ||
+                                string.IsNullOrEmpty(tipo)) continue;
                             textura = Resources.Load<Texture2D>(
-                                "Modelos3D/Texturas/" + tipoTextura + "/" +
+                                "Modelos3D/Texturas/" + tipo + "/" +
                                 nomeTextura + "_Color");
+                        }
                         if (textura == null)
                             textura = Resources.Load<Texture2D>(
                                 "Modelos3D/Texturas/" + nomeTextura + "_Color");

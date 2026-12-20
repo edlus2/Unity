@@ -79,6 +79,8 @@ public class TelaInicialAnimada : MonoBehaviour
             ConfigurarBordaETextoBotao();
         }
 
+        GarantirArteTelaInicial();
+
         Canvas c = GetComponentInParent<Canvas>();
         if (c == null) c = FindFirstObjectByType<Canvas>();
         if (c != null && c.renderMode != RenderMode.ScreenSpaceOverlay)
@@ -143,6 +145,47 @@ public class TelaInicialAnimada : MonoBehaviour
         Shadow sombra = objTexto.GetComponent<Shadow>();
         sombra.effectColor = new Color(0f, 0f, 0f, 0.9f);
         sombra.effectDistance = new Vector2(2f, -2f);
+    }
+
+    // Arte da tela inicial na pasta organizada: fundo e botão moram
+    // em Resources/Modelos3D/Lobby/ (Fundo_inicio.png e
+    // Botoa_inicio.png, movidos de Assets/Scenes na organizacao de
+    // 19/12). A cena continua mandando quando o sprite do Inspector
+    // esta ligado; sem ele (ex.: clone novo, .meta fora do GitHub),
+    // o codigo carrega da pasta Lobby para a tela nao ficar vazia.
+    private void GarantirArteTelaInicial()
+    {
+        if (imagemFundo != null)
+        {
+            Image imgFundo = imagemFundo.GetComponent<Image>();
+            if (imgFundo != null && imgFundo.sprite == null)
+            {
+                Sprite fundo = CarregarSpriteLobby("Fundo_inicio");
+                if (fundo != null) imgFundo.sprite = fundo;
+            }
+        }
+
+        if (botaoIniciarRect != null)
+        {
+            Image imgBotao = botaoIniciarRect.GetComponent<Image>();
+            if (imgBotao != null && imgBotao.sprite == null)
+            {
+                Sprite botao = CarregarSpriteLobby("Botoa_inicio");
+                if (botao != null) imgBotao.sprite = botao;
+            }
+        }
+    }
+
+    private static Sprite CarregarSpriteLobby(string nome)
+    {
+        string caminho = "Modelos3D/Lobby/" + nome;
+        Sprite sprite = Resources.Load<Sprite>(caminho);
+        if (sprite != null) return sprite;
+        Texture2D textura = Resources.Load<Texture2D>(caminho);
+        if (textura == null) return null;
+        return Sprite.Create(textura,
+            new Rect(0f, 0f, textura.width, textura.height),
+            new Vector2(0.5f, 0.5f), 100f);
     }
 
     // Véu em gradiente (azul-noite -> verde-petróleo, cores dos mapas)
