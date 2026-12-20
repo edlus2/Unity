@@ -208,7 +208,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         // Estrada = rede ligando as casinhas (cada uma à vizinha mais próxima,
         // garantindo que todas fiquem conectadas).
-        List<Vector2[]> trechosEstrada = MontarTrechosEstrada(posicoesCasinhas);
+        List<Vector2[]> trechosEstrada = MontarTrechosEstrada(posicoesCasinhas, indiceMapa);
         aoProgredir?.Invoke(0.02f, "Esculpindo os morros...");
         yield return null;
 
@@ -258,7 +258,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // 4b) Estruturas do relevo especial: ponte do Mapa 2 e
         // barranco de pedras da cratera do Mapa 5.
         GameObject grupoEstruturas = CriarGrupo(raiz.transform, "04b_Estruturas");
-        GerarEstruturasMapa(grupoEstruturas.transform, indiceMapa, trechosEstrada, larguraEstrada);
+        GerarEstruturasMapa(grupoEstruturas.transform, indiceMapa, trechosEstrada, larguraEstrada, tamanhoMapa, posicoesCasinhas);
 
         // 5) Céu: nuvens 3D se movendo devagar (menos na Lua/Cratera)
         GameObject grupoCeu = CriarGrupo(raiz.transform, "05_Ceu");
@@ -651,7 +651,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ rede de estradas
-    private static List<Vector2[]> MontarTrechosEstrada(List<Vector3> casinhas)
+    private static List<Vector2[]> MontarTrechosEstrada(List<Vector3> casinhas, int indiceMapa)
     {
         List<Vector2[]> trechos = new List<Vector2[]>();
         if (casinhas == null || casinhas.Count < 2) return trechos;
@@ -681,10 +681,36 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 }
             }
             if (melhorPara < 0) break;
-            trechos.Add(new[] { pontos[melhorDe], pontos[melhorPara] });
+            trechos.Add(CurvarTrecho(pontos[melhorDe], pontos[melhorPara], indiceMapa));
             ligados.Add(melhorPara);
         }
         return trechos;
+    }
+
+    // Estrada curva (referências AirMech 20/12): Bézier quadrática com
+    // controle deslocado de lado, determinístico pelas pontas. Mapa 2
+    // (ponte) fica reto para cruzar o cânion só pela ponte.
+    private static Vector2[] CurvarTrecho(Vector2 a, Vector2 b, int indiceMapa)
+    {
+        float comprimento = Vector2.Distance(a, b);
+        if (indiceMapa == 1 || comprimento < 24f)
+            return new[] { a, b };
+        Vector2 direcao = (b - a) / comprimento;
+        Vector2 perpendicular = new Vector2(-direcao.y, direcao.x);
+        float sorteio = Hash(Mathf.RoundToInt(a.x * 3f + b.x),
+                             Mathf.RoundToInt(a.y * 3f + b.y), 777001);
+        float desvio = Mathf.Clamp(comprimento * 0.16f, 5f, 13f) *
+                       (sorteio < 0.5f ? -1f : 1f);
+        Vector2 controle = (a + b) * 0.5f + perpendicular * desvio;
+        int pontos = 10;
+        Vector2[] curva = new Vector2[pontos + 1];
+        for (int i = 0; i <= pontos; i++)
+        {
+            float t = i / (float)pontos;
+            float u = 1f - t;
+            curva[i] = u * u * a + 2f * u * t * controle + t * t * b;
+        }
+        return curva;
     }
 
     // Chamada por pixel na textura do chão (milhões de vezes na entrada
@@ -695,8 +721,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float menor2 = float.MaxValue;
         alturaEstradaAlvo = 0f;
         foreach (Vector2[] trecho in trechos)
+        for (int seg = 0; seg + 1 < trecho.Length; seg++)
         {
-            Vector2 a = trecho[0], b = trecho[1];
+            Vector2 a = trecho[seg], b = trecho[seg + 1];
             float abx = b.x - a.x;
             float aby = b.y - a.y;
             float comprimento2 = abx * abx + aby * aby;
@@ -762,11 +789,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float ruido = RuidoFbm(mundoX * 0.016f, mundoZ * 0.016f, semente, 4);
                 float altura = Mathf.Pow(ruido, 1.35f) * alturaMorros;
 
-                // Montanhas de borda fora da área jogável (fecha o cenário).
+                // Penhasco de borda (referências AirMech 20/12): o mapa é
+                // um platô; fora da área jogável o chão cai em barranco
+                // de rocha (a pintura por inclinação pinta a parede) e
+                // longe embaixo volta um relevo baixo na névoa.
                 float foraX = Mathf.Max(0f, Mathf.Abs(mundoX) - tamanhoMapa.x * 0.5f) / margem;
                 float foraZ = Mathf.Max(0f, Mathf.Abs(mundoZ) - tamanhoMapa.y * 0.5f) / margem;
                 float fora = Mathf.Max(foraX, foraZ);
-                altura += fora * fora * (alturaMorros * 1.6f + 4f);
+                if (fora > 0f)
+                {
+                    float queda = Mathf.SmoothStep(0.03f, 0.34f, fora);
+                    float fundo = -7.5f + ruido * 2.5f +
+                        Mathf.SmoothStep(0.62f, 1f, fora) * 4.5f;
+                    altura = Mathf.Lerp(altura, fundo, queda);
+                }
 
                 alturas[x, z] = altura;
             }
@@ -1780,7 +1816,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     if (faixaBorda || tracejado)
                     {
                         float desgaste = Mathf.Clamp01((RuidoFbm(u * 90f, v * 90f, 313 + indiceMapa, 2) - 0.16f) * 2.4f);
-                        cor = Color.Lerp(cor, faixa, 0.92f * desgaste);
+                        cor = Color.Lerp(cor, tracejado ? new Color(0.95f, 0.74f, 0.14f) : faixa, 0.92f * desgaste);
                     }
                 }
                 else
@@ -2027,8 +2063,52 @@ public class MapaTerrenoOrbit : MonoBehaviour
     }
 
     private static void GerarEstruturasMapa(Transform pai, int indiceMapa,
-        List<Vector2[]> trechos, float larguraEstrada)
+        List<Vector2[]> trechos, float larguraEstrada, Vector2 tamanhoMapa,
+        List<Vector3> casinhas)
     {
+        // Vegetação agrupada na borda do platô (referências AirMech):
+        // tufos/árvores em cachos junto ao penhasco, longe de estrada
+        // e das bases, em vez de só sorteio espalhado pelo mapa.
+        {
+            System.Random rngBorda = new System.Random(20261220 + indiceMapa * 131);
+            float limX = tamanhoMapa.x * 0.5f - 3.5f;
+            float limZ = tamanhoMapa.y * 0.5f - 3.5f;
+            int numeroBorda = 900;
+            for (int cacho = 0; cacho < 26; cacho++)
+            {
+                // Ponto num dos 4 lados, com folga dos cantos.
+                int lado = rngBorda.Next(4);
+                float t = (float)rngBorda.NextDouble() * 2f - 1f;
+                Vector2 centro = lado == 0 ? new Vector2(t * limX, limZ)
+                    : lado == 1 ? new Vector2(t * limX, -limZ)
+                    : lado == 2 ? new Vector2(limX, t * limZ)
+                    : new Vector2(-limX, t * limZ);
+                if (trechos.Count > 0 &&
+                    DistanciaAteEstrada(centro, trechos, out _, null) <
+                        larguraEstrada * 0.5f + 4f) continue;
+                bool pertoBase = false;
+                foreach (Vector3 casinha in casinhas)
+                    if (Vector2.Distance(centro,
+                        new Vector2(casinha.x, casinha.z)) < 15f)
+                        pertoBase = true;
+                if (pertoBase) continue;
+                if (indiceMapa == 1 && Mathf.Abs(centro.x) < 18f) continue;
+                int qtd = 2 + rngBorda.Next(3);
+                for (int k = 0; k < qtd; k++)
+                {
+                    Vector2 ponto = centro + new Vector2(
+                        (float)(rngBorda.NextDouble() - 0.5) * 5f,
+                        (float)(rngBorda.NextDouble() - 0.5) * 5f);
+                    ponto.x = Mathf.Clamp(ponto.x, -limX - 1f, limX + 1f);
+                    ponto.y = Mathf.Clamp(ponto.y, -limZ - 1f, limZ + 1f);
+                    Vector3 posicao = new Vector3(ponto.x,
+                        AlturaSolo(new Vector3(ponto.x, 0f, ponto.y)), ponto.y);
+                    CriarDecoracaoBioma(pai, indiceMapa, numeroBorda++,
+                        posicao, (float)rngBorda.NextDouble() * 360f, rngBorda);
+                }
+            }
+        }
+
         if (indiceMapa == 1)
         {
             Color metal = new Color(0.32f, 0.38f, 0.46f);
@@ -2152,29 +2232,44 @@ public class MapaTerrenoOrbit : MonoBehaviour
         int numero = 1;
         foreach (Vector2[] trecho in trechos)
         {
-            Vector2 a = trecho[0], b = trecho[1];
-            float comprimento = Vector2.Distance(a, b);
-            int segmentos = Mathf.Max(2, Mathf.CeilToInt(comprimento / 3f));
-            Vector2 direcao = (b - a).normalized;
-            Vector2 perpendicular = new Vector2(-direcao.y, direcao.x);
-
-            // Fita da estrada seguindo o relevo
+            // Fita seguindo a curva (polilinha do CurvarTrecho),
+            // subdividida para acompanhar o relevo sem quina.
+            List<Vector2> centros = new List<Vector2>();
+            for (int seg = 0; seg + 1 < trecho.Length; seg++)
+            {
+                float compSeg = Vector2.Distance(trecho[seg], trecho[seg + 1]);
+                int sub = Mathf.Max(1, Mathf.CeilToInt(compSeg / 3f));
+                for (int k = (seg == 0 ? 0 : 1); k <= sub; k++)
+                    centros.Add(Vector2.Lerp(trecho[seg], trecho[seg + 1],
+                        k / (float)sub));
+            }
             List<Vector3> vertices = new List<Vector3>();
             List<Vector2> uvsEstrada = new List<Vector2>();
             List<int> triangulos = new List<int>();
-            for (int s = 0; s <= segmentos; s++)
+            float percorrido = 0f;
+            for (int sIdx = 0; sIdx < centros.Count; sIdx++)
             {
-                Vector2 centro = Vector2.Lerp(a, b, s / (float)segmentos);
+                Vector2 centro = centros[sIdx];
+                Vector2 direcao = sIdx + 1 < centros.Count
+                    ? centros[sIdx + 1] - centro
+                    : centro - centros[sIdx - 1];
+                if (sIdx > 0 && sIdx + 1 < centros.Count)
+                    direcao = centros[sIdx + 1] - centros[sIdx - 1];
+                direcao = direcao.sqrMagnitude > 0.001f
+                    ? direcao.normalized : Vector2.right;
+                Vector2 perpendicular = new Vector2(-direcao.y, direcao.x);
+                if (sIdx > 0)
+                    percorrido += Vector2.Distance(centros[sIdx - 1], centro);
                 Vector2 esquerda = centro + perpendicular * (larguraEstrada * 0.5f);
                 Vector2 direita = centro - perpendicular * (larguraEstrada * 0.5f);
                 vertices.Add(new Vector3(esquerda.x, AlturaSolo(new Vector3(esquerda.x, 0f, esquerda.y)) + 0.07f, esquerda.y));
                 vertices.Add(new Vector3(direita.x, AlturaSolo(new Vector3(direita.x, 0f, direita.y)) + 0.07f, direita.y));
-                float vEstrada = comprimento * (s / (float)segmentos) / 9f; // textura repete a cada 9 m
+                float vEstrada = percorrido / 9f; // textura repete a cada 9 m
                 uvsEstrada.Add(new Vector2(0f, vEstrada));
                 uvsEstrada.Add(new Vector2(1f, vEstrada));
-                if (s < segmentos)
+                if (sIdx + 1 < centros.Count)
                 {
-                    int i = s * 2;
+                    int i = sIdx * 2;
                     triangulos.Add(i); triangulos.Add(i + 2); triangulos.Add(i + 1);
                     triangulos.Add(i + 1); triangulos.Add(i + 2); triangulos.Add(i + 3);
                 }
@@ -2192,16 +2287,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
             estrada.AddComponent<MeshFilter>().sharedMesh = malha;
             estrada.AddComponent<MeshRenderer>().sharedMaterial = matEstrada;
 
-            // Postes de luz alternando os lados da estrada.
+            // Postes de luz alternando os lados, seguindo a curva.
             GameObject grupoPostes = CriarGrupo(pai, "Postes_Estrada_" + numero);
             Color corLuzPoste = indiceMapa == 2 ? new Color(0.65f, 0.90f, 1f)
                               : indiceMapa == 4 ? new Color(1f, 0.55f, 0.25f)
                               : indiceMapa == 3 ? new Color(0.70f, 1f, 0.65f)
                               : new Color(1f, 0.88f, 0.55f);
             int ladoPoste = 1;
-            for (float d = 9f; d < comprimento - 6f; d += 17f)
+            float desdePoste = 9f;
+            for (int sIdx = 1; sIdx + 1 < centros.Count; sIdx++)
             {
-                Vector2 centro = a + direcao * d;
+                desdePoste -= Vector2.Distance(centros[sIdx - 1], centros[sIdx]);
+                if (desdePoste > 0f) continue;
+                desdePoste = 17f;
+                Vector2 centro = centros[sIdx];
+                Vector2 direcao = (centros[sIdx + 1] - centros[sIdx - 1]).normalized;
+                Vector2 perpendicular = new Vector2(-direcao.y, direcao.x);
                 Vector2 posPoste = centro + perpendicular * ladoPoste * (larguraEstrada * 0.5f + 1.3f);
                 ladoPoste = -ladoPoste;
                 float soloPoste = AlturaSolo(new Vector3(posPoste.x, 0f, posPoste.y));
@@ -2231,47 +2332,81 @@ public class MapaTerrenoOrbit : MonoBehaviour
         aoProgredir?.Invoke(1f, "Estradas prontas!");
     }
 
+    // Praça da base/posto no formato das referências AirMech (20/12):
+    // plataforma quadrada de placas cinza com junta escura, borda
+    // metálica, pads octogonais nos cantos e cabos grossos pretos
+    // saindo da base para os pads. Só visual, sem collider.
     private static void GerarMarcadoresCasinhas(Transform pai, List<Vector3> casinhas)
     {
-        Material matAnel = CriarMaterialCor(new Color(0.85f, 0.82f, 0.72f));
-        Material matCentro = CriarMaterialCor(new Color(0.62f, 0.58f, 0.50f));
+        Color placa = new Color(0.52f, 0.55f, 0.60f);
+        Color placaClara = new Color(0.60f, 0.63f, 0.68f);
+        Color junta = new Color(0.30f, 0.32f, 0.37f);
+        Color metalEscuro = new Color(0.20f, 0.22f, 0.26f);
         for (int i = 0; i < casinhas.Count; i++)
         {
             Vector3 pos = casinhas[i];
             float solo = AlturaSolo(pos);
-
-            GameObject grupo = CriarGrupo(pai, "Marcador_Casinha_" + (i + 1));
+            GameObject grupo = CriarGrupo(pai, "Plataforma_Casinha_" + (i + 1));
             grupo.transform.position = new Vector3(pos.x, solo, pos.z);
 
-            GameObject anel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            anel.name = "Anel_Externo";
-            Destroy(anel.GetComponent<Collider>());
-            anel.transform.SetParent(grupo.transform, false);
-            anel.transform.localPosition = new Vector3(0f, 0.09f, 0f);
-            anel.transform.localScale = new Vector3(11f, 0.09f, 11f);
-            anel.GetComponent<MeshRenderer>().sharedMaterial = matAnel;
-
-            GameObject centro = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            centro.name = "Centro_Praca";
-            Destroy(centro.GetComponent<Collider>());
-            centro.transform.SetParent(grupo.transform, false);
-            centro.transform.localPosition = new Vector3(0f, 0.13f, 0f);
-            centro.transform.localScale = new Vector3(9.2f, 0.09f, 9.2f);
-            centro.GetComponent<MeshRenderer>().sharedMaterial = matCentro;
-
-            // Pedrinhas decorativas ao redor da pracinha da casinha.
-            for (int p = 0; p < 8; p++)
+            // Base da plataforma e borda metálica.
+            ModeloOrbit.Parte(grupo.transform, "Plataforma_Borda",
+                PrimitiveType.Cube, new Vector3(0f, 0.05f, 0f),
+                new Vector3(14.6f, 0.10f, 14.6f), metalEscuro, false, false);
+            ModeloOrbit.Parte(grupo.transform, "Plataforma_Placas",
+                PrimitiveType.Cube, new Vector3(0f, 0.10f, 0f),
+                new Vector3(14f, 0.12f, 14f), placa, false, false);
+            // Juntas das placas (grade 4x4) e miolo mais claro.
+            for (int g = -1; g <= 1; g++)
             {
-                float angulo = p / 8f * Mathf.PI * 2f + i * 0.4f;
-                Vector3 posPedra = new Vector3(
-                    Mathf.Cos(angulo) * 5.1f, 0.22f, Mathf.Sin(angulo) * 5.1f);
-                ModeloOrbit.Parte(grupo.transform, "Pedrinha_Praca",
-                    PrimitiveType.Sphere, posPedra,
-                    new Vector3(0.55f, 0.38f, 0.45f),
-                    new Vector3(0f, p * 37f, 0f),
-                    new Color(0.66f, 0.64f, 0.60f), false, false);
+                ModeloOrbit.Parte(grupo.transform, "Junta_Placa",
+                    PrimitiveType.Cube, new Vector3(g * 3.5f, 0.165f, 0f),
+                    new Vector3(0.14f, 0.02f, 14f), junta, false, false);
+                ModeloOrbit.Parte(grupo.transform, "Junta_Placa",
+                    PrimitiveType.Cube, new Vector3(0f, 0.165f, g * 3.5f),
+                    new Vector3(14f, 0.02f, 0.14f), junta, false, false);
+            }
+            ModeloOrbit.Parte(grupo.transform, "Plataforma_Miolo",
+                PrimitiveType.Cube, new Vector3(0f, 0.165f, 0f),
+                new Vector3(7f, 0.02f, 7f), placaClara, false, false);
+
+            // Pads nos cantos + cabos grossos da base até eles.
+            foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                Vector3 pad = new Vector3(sx * 5.9f, 0.20f, sz * 5.9f);
+                ModeloOrbit.Parte(grupo.transform, "Pad_Canto",
+                    PrimitiveType.Cylinder, pad,
+                    new Vector3(2.0f, 0.20f, 2.0f), metalEscuro, false, false);
+                ModeloOrbit.Parte(grupo.transform, "Pad_Canto_Topo",
+                    PrimitiveType.Cylinder, pad + Vector3.up * 0.12f,
+                    new Vector3(1.5f, 0.10f, 1.5f), placaClara, false, false);
+                // Cabo em dois trechos com barriga (sai da base, desce
+                // e chega no pad), como os conduítes das referências.
+                Vector3 inicio = new Vector3(sx * 2.6f, 0.55f, sz * 2.6f);
+                Vector3 meio = new Vector3(sx * 4.4f, 0.22f, sz * 4.4f);
+                CaboPlataforma(grupo.transform, inicio, meio);
+                CaboPlataforma(grupo.transform, meio,
+                    pad + Vector3.up * 0.18f);
             }
         }
+    }
+
+    private static void CaboPlataforma(Transform pai, Vector3 a, Vector3 b)
+    {
+        Vector3 meio = (a + b) * 0.5f;
+        float comprimento = Vector3.Distance(a, b);
+        GameObject cabo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        cabo.name = "Cabo_Base";
+        Destroy(cabo.GetComponent<Collider>());
+        cabo.transform.SetParent(pai, false);
+        cabo.transform.localPosition = meio;
+        cabo.transform.localRotation = Quaternion.FromToRotation(
+            Vector3.up, (b - a).normalized);
+        cabo.transform.localScale = new Vector3(0.34f, comprimento * 0.5f, 0.34f);
+        MeshRenderer mr = cabo.GetComponent<MeshRenderer>();
+        if (mr != null)
+            mr.sharedMaterial = MaterialEstrutura(new Color(0.08f, 0.08f, 0.10f));
     }
 
     // ------------------------------------------------------------------ decorações
