@@ -67,6 +67,9 @@ public class BaseController : MonoBehaviour
     // nível). Guardada porque no clone do Onda a raiz muda de rotação
     // e medir a escala pela cópia daria tamanho errado ao reorientar.
     private float escalaMundoVisual = 0f;
+    // Escala de mundo por eixo do modelo plugado (normalizacao
+    // largura/altura/comprimento); reaplicada ao girar a frente.
+    private Vector3 escalaMundoVisualEixos = Vector3.zero;
 
     [Header("Prefabs de Unidades e Defensores")]
     public GameObject prefabTropa;
@@ -771,6 +774,7 @@ public class BaseController : MonoBehaviour
                     visualCasinhaEhModelo = false;
                     escalaVisualCasinhaBase = Vector3.one;
                     escalaMundoVisual = 0f;
+                    escalaMundoVisualEixos = Vector3.zero;
                     modeloBaseAtual = null;
                     modeloBaseAtualEhPersonagem = false;
                     giroModeloBaseAtual = float.NaN;
@@ -827,6 +831,11 @@ public class BaseController : MonoBehaviour
             escalaVisualCasinhaBase = visualExistente.localScale;
             if (escalaMundoVisual <= 0f)
                 escalaMundoVisual = Mathf.Abs(visualExistente.lossyScale.y);
+            if (visualCasinhaEhModelo &&
+                escalaMundoVisualEixos == Vector3.zero)
+                escalaMundoVisualEixos = ModeloOrbit.EscalaMundoDoSuporte(
+                    transform, visualExistente.rotation,
+                    visualExistente.localScale);
             visualBaseInstanciado = true;
             CriarAnelFaccaoChao();
             GarantirAdornosBase(nomeVisual != "Visual_Casinha_Padrao");
@@ -847,13 +856,16 @@ public class BaseController : MonoBehaviour
                     ? "Modelo_Base_Personagem"
                     : (ehBaseCentral
                         ? "Modelo_Base_Central" : "Modelo_Base_Casinha"),
-                // Base do personagem é larga e baixa (Base_0: pegada
-                // 1,0 x altura 0,59): dimensiona pela pegada (7 m,
-                // altura ~4,1 m) para não virar um prédio de 10 m de
-                // largura. Central/posto atuais seguem pela altura.
-                tamanhoAlvo = ehBasePersonagem
-                    ? 7.0f : (ehBaseCentral ? 6.0f : 4.5f),
-                usarAltura = !ehBasePersonagem,
+                // Todas as bases com o MESMO tamanho final
+                // (largura x altura x comprimento), qualquer que
+                // seja o modelo: as bases novas do Tripo vinham com
+                // proporcoes muito diferentes e algumas ficavam
+                // achatadas, quase no chao (foto do Edlu 20/12).
+                // Central (jogador e inimigo): 7,0 x 3,6 x 6,0 m.
+                // Posto avancado: 5,6 x 2,8 x 4,8 m.
+                dimensoesAlvo = ehBaseCentral
+                    ? new Vector3(7.0f, 3.6f, 6.0f)
+                    : new Vector3(5.6f, 2.8f, 4.8f),
                 ancoragem = ModeloOrbit.Ancoragem.Base,
                 giroYGraus = giroModelo,
                 // A raiz da base fica 0,5 m acima do solo.
@@ -865,6 +877,9 @@ public class BaseController : MonoBehaviour
             visualCasinha = modelo;
             visualCasinhaEhModelo = true;
             escalaVisualCasinhaBase = modelo.transform.localScale;
+            escalaMundoVisualEixos = ModeloOrbit.EscalaMundoDoSuporte(
+                transform, modelo.transform.rotation,
+                modelo.transform.localScale);
             modeloBaseAtual = caminhoModelo;
             modeloBaseAtualEhPersonagem = ehBasePersonagem;
             giroModeloBaseAtual = giroModelo;
@@ -1126,12 +1141,27 @@ public class BaseController : MonoBehaviour
 
             float fatorNivel = 1f +
                 (Mathf.Clamp(nivelBase, 1, 3) - 1) * 0.10f;
-            float escalaMundo = escalaMundoVisual > 0f
-                ? escalaMundoVisual * fatorNivel
-                : Mathf.Max(Mathf.Abs(visual.lossyScale.y), 0.0001f);
             visual.rotation = rotVisual;
-            visual.localScale = ModeloOrbit.EscalaLocalParaMundo(
-                transform, rotVisual, escalaMundo);
+            if (visualCasinhaEhModelo &&
+                escalaMundoVisualEixos.x > 0f &&
+                escalaMundoVisualEixos.y > 0f &&
+                escalaMundoVisualEixos.z > 0f)
+            {
+                // Mantem a normalizacao por eixo ao girar (antes
+                // voltava para escala uniforme pela altura e a base
+                // achatava/esticava de novo).
+                visual.localScale = ModeloOrbit.EscalaLocalParaMundo(
+                    transform, rotVisual,
+                    escalaMundoVisualEixos * fatorNivel);
+            }
+            else
+            {
+                float escalaMundo = escalaMundoVisual > 0f
+                    ? escalaMundoVisual * fatorNivel
+                    : Mathf.Max(Mathf.Abs(visual.lossyScale.y), 0.0001f);
+                visual.localScale = ModeloOrbit.EscalaLocalParaMundo(
+                    transform, rotVisual, escalaMundo);
+            }
             // A evolução multiplica esta escala-base: guarda já
             // compensada para o novo giro, sem o fator de nível.
             escalaVisualCasinhaBase = visual.localScale / fatorNivel;
