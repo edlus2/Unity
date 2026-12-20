@@ -782,23 +782,29 @@ public class HUDXbox : MonoBehaviour
         }
     }
 
-    // Fit por largura/altura projetada: nave larga nos dois eixos
-    // (disco ET da Batedora) cortava na borda direita da vitrine,
-    // porque a camera fica perto (z = 1,2) e a parte da frente
-    // amplia na perspectiva. NAO le vertices do modelo importado:
-    // FBX do Tripo vem com Read/Write desligado e acessar
-    // sharedMesh.vertices gera erro no Console ("isReadable is
-    // false"). Em vez disso amostra a superficie do elipsoide
-    // inscrito nos bounds locais de cada malha (bounds e acessivel
-    // sem Read/Write), que aproxima bem a silhueta real sem o
-    // exagero dos cantos vazios da caixa envolvente. So encolhe o
-    // pivo se passar de 92% do quadro; nave que ja cabe nao muda.
+    // Enquadramento por largura/altura projetada: a nave tem que
+    // PREENCHER a vitrine (foto do Edlu 20/12: algumas naves novas
+    // apareciam pequenas no lobby, porque a maior dimensao delas e
+    // o comprimento/profundidade e a silhueta projetada ficava
+    // miuda; o fit antigo so encolhia, nunca aumentava). Agora o
+    // fator e resolvido para a silhueta ocupar ~92% do quadro,
+    // aumentando ou diminuindo, com busca binaria que ja conta a
+    // perspectiva (a frente amplia ao aproximar da camera).
+    // NAO le vertices do modelo importado: FBX do Tripo vem com
+    // Read/Write desligado e acessar sharedMesh.vertices gera erro
+    // no Console ("isReadable is false"). Amostra a superficie do
+    // elipsoide inscrito nos bounds locais de cada malha (bounds e
+    // acessivel sem Read/Write), que aproxima bem a silhueta real
+    // sem o exagero dos cantos vazios da caixa envolvente.
+    // Tropa (ehNave=false) continua so encolhendo se passar do
+    // quadro, para nao virar gigante na loja.
     private void AjustarEnquadramentoVitrine(GameObject pivo,
         Transform palco, bool ehNave)
     {
         if (pivo == null || palco == null) return;
         pivo.transform.localRotation = ehNave
             ? PoseNaveVitrine : Quaternion.identity;
+        pivo.transform.localScale = Vector3.one;
 
         float aspecto = (texturaVitrine3D != null &&
                 texturaVitrine3D.height > 0)
@@ -807,15 +813,15 @@ public class HUDXbox : MonoBehaviour
         float tanVertical = Mathf.Tan(30f * Mathf.Deg2Rad); // FOV 60
         float tanHorizontal = tanVertical * Mathf.Max(0.5f, aspecto);
         const float limite = 0.92f;
-        float maior = 0f;
 
+        // Amostras da silhueta em coordenadas do palco (pivo em
+        // y = AlturaBaseVitrine, camera em y = 0,5 / z = 1,2).
+        var amostras = new System.Collections.Generic.List<Vector3>();
         foreach (MeshFilter filtro in
                  pivo.GetComponentsInChildren<MeshFilter>(true))
         {
             if (filtro == null || filtro.sharedMesh == null) continue;
             Bounds caixa = filtro.sharedMesh.bounds;
-            // Amostra o elipsoide inscrito nos bounds (sem ler
-            // vertices): extremos dos eixos + grade esferica.
             for (int a = 0; a < 24; a++)
             {
                 float theta = a * Mathf.PI * 2f / 24f;
@@ -830,14 +836,7 @@ public class HUDXbox : MonoBehaviour
                         Vector3.Scale(caixa.extents, direcao);
                     Vector3 mundo = filtro.transform
                         .TransformPoint(pontoLocal);
-                    Vector3 local = palco.InverseTransformPoint(mundo);
-                    float distancia = 1.2f - local.z;
-                    if (distancia < 0.25f) distancia = 0.25f;
-                    float nx = Mathf.Abs(local.x) /
-                        (distancia * tanHorizontal);
-                    float ny = Mathf.Abs(local.y - 0.5f) /
-                        (distancia * tanVertical);
-                    maior = Mathf.Max(maior, Mathf.Max(nx, ny));
+                    amostras.Add(palco.InverseTransformPoint(mundo));
                 }
             }
         }
@@ -862,23 +861,56 @@ public class HUDXbox : MonoBehaviour
                         Mathf.Sin(phi) * Mathf.Sin(theta));
                     Vector3 mundo = caixa.center +
                         Vector3.Scale(caixa.extents, direcao);
-                    Vector3 local = palco.InverseTransformPoint(mundo);
-                    float distancia = 1.2f - local.z;
-                    if (distancia < 0.25f) distancia = 0.25f;
-                    float nx = Mathf.Abs(local.x) /
-                        (distancia * tanHorizontal);
-                    float ny = Mathf.Abs(local.y - 0.5f) /
-                        (distancia * tanVertical);
-                    maior = Mathf.Max(maior, Mathf.Max(nx, ny));
+                    amostras.Add(palco.InverseTransformPoint(mundo));
                 }
             }
         }
+        if (amostras.Count == 0) return;
 
-        if (maior > limite)
+        // Maior ocupacao do quadro com o pivo escalado por fator
+        // (escala em torno do centro do pivo, com perspectiva).
+        System.Func<float, float> ocupacao = fator =>
         {
-            float fator = limite / maior;
-            pivo.transform.localScale = Vector3.one * fator;
+            float maior = 0f;
+            for (int i = 0; i < amostras.Count; i++)
+            {
+                Vector3 q = amostras[i];
+                float x = q.x * fator;
+                float y = AlturaBaseVitrine +
+                    (q.y - AlturaBaseVitrine) * fator;
+                float z = q.z * fator;
+                float distancia = 1.2f - z;
+                if (distancia < 0.25f) distancia = 0.25f;
+                float nx = Mathf.Abs(x) /
+                    (distancia * tanHorizontal);
+                float ny = Mathf.Abs(y - 0.5f) /
+                    (distancia * tanVertical);
+                if (nx > maior) maior = nx;
+                if (ny > maior) maior = ny;
+            }
+            return maior;
+        };
+
+        float ocupacaoAtual = ocupacao(1f);
+        if (ocupacaoAtual <= 0.0001f) return;
+        if (!ehNave && ocupacaoAtual <= limite) return;
+
+        // Busca binaria do fator que encosta no limite. Nave pode
+        // crescer ate 2,6x (as pequenas da foto); tropa so encolhe.
+        float minimo = 0.30f;
+        float maximo = ehNave ? 2.60f : 1f;
+        if (ocupacao(maximo) <= limite)
+        {
+            pivo.transform.localScale = Vector3.one * maximo;
+            return;
         }
+        for (int i = 0; i < 24; i++)
+        {
+            float meio = (minimo + maximo) * 0.5f;
+            if (ocupacao(meio) > limite) maximo = meio;
+            else minimo = meio;
+        }
+        pivo.transform.localScale = Vector3.one * minimo;
     }
 
     // Luzes proprias da vitrine: o palco fica longe da cena

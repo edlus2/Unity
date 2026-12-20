@@ -31,6 +31,12 @@ public static class ModeloOrbit
         public string nomeSuporte = "Modelo_Plugado";
         public float tamanhoAlvo = 2.6f;      // metros no mundo
         public bool usarAltura = false;       // true: tamanhoAlvo é a altura; false: maior dimensão
+        // Se todos > 0, normaliza o modelo EXATAMENTE para estas
+        // dimensoes de mundo (largura x altura x comprimento),
+        // esticando/achatando cada eixo. Usado nas bases: todas com
+        // o mesmo tamanho final, independente do modelo do Tripo
+        // (umas vinham achatadas, quase no chao).
+        public Vector3 dimensoesAlvo = Vector3.zero;
         public bool manterTamanhoOriginal = false; // true: não reescala, só centraliza
         public Ancoragem ancoragem = Ancoragem.Centro;
         public float giroYGraus = 0f;         // ajuste fino de orientação (ver AjusteGiro)
@@ -616,7 +622,16 @@ public static class ModeloOrbit
     public static Vector3 EscalaLocalParaMundo(
         Transform pai, Quaternion rotacaoMundo, float escalaMundo)
     {
-        if (pai == null) return Vector3.one * escalaMundo;
+        return EscalaLocalParaMundo(pai, rotacaoMundo,
+            Vector3.one * escalaMundo);
+    }
+
+    // Versao por eixo (bases normalizadas): cada eixo do suporte
+    // recebe a sua escala de mundo, compensando pai girado/escalado.
+    public static Vector3 EscalaLocalParaMundo(
+        Transform pai, Quaternion rotacaoMundo, Vector3 escalaMundo)
+    {
+        if (pai == null) return escalaMundo;
         Quaternion inversaPai = Quaternion.Inverse(pai.rotation);
         Vector3 perda = pai.lossyScale;
         // Sem array temporário: a barra de vida chama isto a cada quadro
@@ -625,9 +640,28 @@ public static class ModeloOrbit
         Vector3 eixoY = inversaPai * (rotacaoMundo * Vector3.up);
         Vector3 eixoZ = inversaPai * (rotacaoMundo * Vector3.forward);
         return new Vector3(
-            escalaMundo / Mathf.Max(Vector3.Scale(perda, eixoX).magnitude, 0.0001f),
-            escalaMundo / Mathf.Max(Vector3.Scale(perda, eixoY).magnitude, 0.0001f),
-            escalaMundo / Mathf.Max(Vector3.Scale(perda, eixoZ).magnitude, 0.0001f));
+            escalaMundo.x / Mathf.Max(Vector3.Scale(perda, eixoX).magnitude, 0.0001f),
+            escalaMundo.y / Mathf.Max(Vector3.Scale(perda, eixoY).magnitude, 0.0001f),
+            escalaMundo.z / Mathf.Max(Vector3.Scale(perda, eixoZ).magnitude, 0.0001f));
+    }
+
+    // Inverso de EscalaLocalParaMundo: recupera a escala de mundo
+    // por eixo de um suporte ja plugado (para reaplicar depois de
+    // girar a base sem perder a normalizacao largura/altura/
+    // comprimento).
+    public static Vector3 EscalaMundoDoSuporte(
+        Transform pai, Quaternion rotacaoMundo, Vector3 escalaLocal)
+    {
+        if (pai == null) return escalaLocal;
+        Quaternion inversaPai = Quaternion.Inverse(pai.rotation);
+        Vector3 perda = pai.lossyScale;
+        Vector3 eixoX = inversaPai * (rotacaoMundo * Vector3.right);
+        Vector3 eixoY = inversaPai * (rotacaoMundo * Vector3.up);
+        Vector3 eixoZ = inversaPai * (rotacaoMundo * Vector3.forward);
+        return new Vector3(
+            escalaLocal.x * Mathf.Max(Vector3.Scale(perda, eixoX).magnitude, 0.0001f),
+            escalaLocal.y * Mathf.Max(Vector3.Scale(perda, eixoY).magnitude, 0.0001f),
+            escalaLocal.z * Mathf.Max(Vector3.Scale(perda, eixoZ).magnitude, 0.0001f));
     }
 
     // Mede o modelo já alinhado ao mundo, escala para o tamanho alvo e
@@ -637,27 +671,53 @@ public static class ModeloOrbit
         if (!MedirLimitesMundo(instancia, out Bounds limites))
             return false;
 
-        float dimensao = opcoes.usarAltura
-            ? limites.size.y
-            : Mathf.Max(limites.size.x, limites.size.y, limites.size.z);
-        if (dimensao <= 0.0001f) return false;
-
         Transform pai = suporte.transform.parent;
-        float escalaMundo;
-        if (opcoes.manterTamanhoOriginal)
+        Vector3 alvo = opcoes.dimensoesAlvo;
+        if (alvo.x > 0f && alvo.y > 0f && alvo.z > 0f &&
+            !opcoes.manterTamanhoOriginal)
         {
-            // Modelos exclusivos do Inspector: tamanho exportado vezes a
-            // escala do grupo que os espalha pelo mapa.
-            escalaMundo = (pai != null)
-                ? Mathf.Max(Mathf.Abs(pai.lossyScale.x), 0.0001f) : 1f;
+            // Normalizacao exata por eixo (bases): mede nos eixos do
+            // suporte (largura/altura/comprimento do modelo, nao da
+            // caixa de mundo girada) e estica cada eixo ate o alvo.
+            // O suporte nasceu com escala de mundo 1, entao o tamanho
+            // local medido ja e o tamanho de mundo por eixo.
+            if (!MedirLimitesLocais(instancia, suporte.transform,
+                    out Bounds locais))
+                return false;
+            Vector3 tamanho = locais.size;
+            if (tamanho.x <= 0.0001f || tamanho.y <= 0.0001f ||
+                tamanho.z <= 0.0001f)
+                return false;
+            Vector3 escalaPorEixo = new Vector3(
+                alvo.x / tamanho.x,
+                alvo.y / tamanho.y,
+                alvo.z / tamanho.z);
+            suporte.transform.localScale = EscalaLocalParaMundo(
+                pai, suporte.transform.rotation, escalaPorEixo);
         }
         else
         {
-            escalaMundo = opcoes.tamanhoAlvo / dimensao;
-        }
+            float dimensao = opcoes.usarAltura
+                ? limites.size.y
+                : Mathf.Max(limites.size.x, limites.size.y, limites.size.z);
+            if (dimensao <= 0.0001f) return false;
 
-        suporte.transform.localScale = EscalaLocalParaMundo(
-            pai, suporte.transform.rotation, escalaMundo);
+            float escalaMundo;
+            if (opcoes.manterTamanhoOriginal)
+            {
+                // Modelos exclusivos do Inspector: tamanho exportado vezes a
+                // escala do grupo que os espalha pelo mapa.
+                escalaMundo = (pai != null)
+                    ? Mathf.Max(Mathf.Abs(pai.lossyScale.x), 0.0001f) : 1f;
+            }
+            else
+            {
+                escalaMundo = opcoes.tamanhoAlvo / dimensao;
+            }
+
+            suporte.transform.localScale = EscalaLocalParaMundo(
+                pai, suporte.transform.rotation, escalaMundo);
+        }
 
         // Reassenta: âncora do modelo na posição do pai (+ deslocamento Y).
         if (!MedirLimitesMundo(instancia, out limites))
@@ -686,6 +746,39 @@ public static class ModeloOrbit
             else
             {
                 limites.Encapsulate(r.bounds);
+            }
+        }
+        return !primeiro;
+    }
+
+    // Limites nos eixos do suporte: cantos da caixa de mundo de cada
+    // renderer trazidos para o espaco local do suporte. E o que
+    // separa largura de comprimento quando a base esta girada no mapa.
+    private static bool MedirLimitesLocais(GameObject instancia,
+        Transform suporte, out Bounds limites)
+    {
+        limites = new Bounds();
+        bool primeiro = true;
+        foreach (Renderer r in instancia.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || r is ParticleSystemRenderer) continue;
+            Bounds caixa = r.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 canto = new Vector3(
+                    (i & 1) == 0 ? caixa.min.x : caixa.max.x,
+                    (i & 2) == 0 ? caixa.min.y : caixa.max.y,
+                    (i & 4) == 0 ? caixa.min.z : caixa.max.z);
+                Vector3 local = suporte.InverseTransformPoint(canto);
+                if (primeiro)
+                {
+                    limites = new Bounds(local, Vector3.zero);
+                    primeiro = false;
+                }
+                else
+                {
+                    limites.Encapsulate(local);
+                }
             }
         }
         return !primeiro;
