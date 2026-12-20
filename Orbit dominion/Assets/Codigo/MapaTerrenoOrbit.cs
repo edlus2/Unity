@@ -2023,19 +2023,47 @@ public class MapaTerrenoOrbit : MonoBehaviour
             }
         }
 
+        // Correcao definitiva da estrada branca (foto 20/12, Mapa 1):
+        // a textura gerada ja e marrom escura (media ~86,65,39), mas na
+        // foto a fita saiu creme lisa, sem sulco nenhum = textura nao
+        // amostrada e o _BaseColor BRANCO virou a cor da estrada.
+        // Agora a cor base do material e a propria terra do bioma e a
+        // textura e normalizada por ela (pixel / tinta): com textura, o
+        // produto e o mesmo barro marrom com sulcos; sem textura, a
+        // estrada continua marrom, nunca branca/creme.
+        Color tintaEstrada = asfalto ? Color.white
+            : Color.Lerp(corTerra, Color.white, 0.18f);
+        if (!asfalto)
+        {
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                Color p = pixels[i];
+                pixels[i] = new Color(
+                    Mathf.Clamp01(p.r / Mathf.Max(tintaEstrada.r, 0.05f)),
+                    Mathf.Clamp01(p.g / Mathf.Max(tintaEstrada.g, 0.05f)),
+                    Mathf.Clamp01(p.b / Mathf.Max(tintaEstrada.b, 0.05f)), 1f);
+            }
+        }
+        textura.filterMode = FilterMode.Bilinear;
         textura.SetPixels(pixels);
         textura.Apply(false, true);
 
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
         Material material = new Material(shader) { name = "Material_Estrada_Mapa" + (indiceMapa + 1) };
-        // URP Lit usa _BaseMap; mainTexture sozinho ja deixou a fita
-        // branca/creme lisa na foto de 20/12. Liga os dois + cor branca.
+        // URP Lit usa _BaseMap; liga todos os nomes + transform 1:1
+        // explicito, e a cor base e a tinta de terra (nunca branca
+        // na estrada de terra).
         material.mainTexture = textura;
         if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", textura);
         if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", textura);
-        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
-        if (material.HasProperty("_Color")) material.SetColor("_Color", Color.white);
+        material.mainTextureScale = Vector2.one;
+        material.mainTextureOffset = Vector2.zero;
+        if (material.HasProperty("_BaseMap_ST"))
+            material.SetVector("_BaseMap_ST", new Vector4(1f, 1f, 0f, 0f));
+        material.color = tintaEstrada;
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", tintaEstrada);
+        if (material.HasProperty("_Color")) material.SetColor("_Color", tintaEstrada);
         Texture2D normalEstrada = CriarNormalMap(relevoEstrada, largura, altura, 2.2f, true);
         normalEstrada.name = "Normal_Estrada_Mapa" + (indiceMapa + 1);
         if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normalEstrada);
@@ -2419,6 +2447,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             malha.SetUVs(0, uvsEstrada);
             malha.SetTriangles(triangulos, 0);
             malha.RecalculateNormals();
+            // Tangentes: sem elas o normal map dos sulcos pode iluminar
+            // errado/lavar a fita no URP Lit.
+            malha.RecalculateTangents();
             malha.RecalculateBounds();
 
             GameObject estrada = new GameObject("Estrada_" + numero);
