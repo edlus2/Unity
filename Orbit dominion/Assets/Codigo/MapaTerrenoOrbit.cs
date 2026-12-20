@@ -308,7 +308,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 corSol = new Color(1f, 0.88f, 0.70f);
                 intensidadeSol = 1.35f;
                 forcaSombra = 0.85f;
-                anguloSol = new Vector3(46f, -34f, 0f); // luz lateral realca normal/relevo
+                anguloSol = new Vector3(42f, -40f, 0f); // luz lateral quente: duna/sulco com sombra
                 corNeblina = new Color(0.92f, 0.78f, 0.55f);
                 neblinaInicio = 95f;
                 neblinaFim = 230f;
@@ -341,8 +341,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case 3: // Pântano: luz esverdeada difusa, névoa baixa por perto
                 corSol = new Color(0.82f, 0.95f, 0.78f);
                 intensidadeSol = 0.95f;
-                forcaSombra = 0.55f;
-                anguloSol = new Vector3(44f, -30f, 0f);
+                forcaSombra = 0.68f;
+                anguloSol = new Vector3(38f, -48f, 0f); // lateral difusa: lama/poca com brilho
                 corNeblina = new Color(0.42f, 0.55f, 0.42f);
                 neblinaInicio = 42f;
                 neblinaFim = 150f;
@@ -1312,9 +1312,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     }
                 }
 
+                float relevoBioma = 0f;
+                if (indiceMapa == 1) // Deserto: ondulacao de duna no normal
+                    relevoBioma = Mathf.Sin(mundoX * 0.55f + mundoZ * 0.22f + (warp - 0.5f) * 7f) * 0.16f;
+                else if (indiceMapa == 2) // Lua: poeira fofa, relevo mais marcado
+                    relevoBioma = (micro - 0.5f) * 0.35f + (grao - 0.5f) * 0.20f;
+                else if (indiceMapa == 3) // Pantano: lama baixa/lisa, mato alto
+                    relevoBioma = -pesoTerra * 0.22f + Mathf.SmoothStep(0.62f, 0.9f, meso) * 0.28f;
+                else if (indiceMapa == 4) // Cratera: cinza aspera e pedra vulcanica
+                    relevoBioma = (micro - 0.5f) * 0.42f + (estrias - 0.5f) * 0.22f;
                 relevoDetalhe[py * texLargura + px] =
                     micro * 0.55f + meso * 0.30f + grao * 0.25f
-                    - pesoTerra * 0.18f - sulcoPneu * 0.55f + pesoRocha * 0.35f;
+                    - pesoTerra * 0.18f - sulcoPneu * 0.55f + pesoRocha * 0.35f
+                    + relevoBioma;
 
                 // Textura externa repetida (12 m por repetição), modulada pela
                 // variação grande do código para não parecer papel de parede.
@@ -1375,8 +1385,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // é grande e nunca é lida de volta) — mesma imagem na tela.
         textura.Apply(false, true);
 
+        float forcaNormalTerreno = qualidade >= 1 ? 2.6f : 1.8f;
+        if (indiceMapa == 2 || indiceMapa == 4) forcaNormalTerreno *= 1.25f; // Lua/Cratera asperas
+        if (indiceMapa == 3) forcaNormalTerreno *= 0.85f; // Pantano umido, relevo suave
         Texture2D normalTerreno = CriarNormalMap(relevoDetalhe, texLargura, texAltura,
-                                                 qualidade >= 1 ? 2.6f : 1.8f, false);
+                                                 forcaNormalTerreno, false);
         normalTerreno.name = "Normal_Terreno_Mapa" + (indiceMapa + 1);
 
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
@@ -1389,8 +1402,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normalTerreno);
         if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
         material.EnableKeyword("_NORMALMAP");
-        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.06f);
-        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.06f);
+        float suavidadeTerreno = indiceMapa == 3 ? 0.22f   // Pantano encharcado reflete
+                               : indiceMapa == 2 ? 0.03f   // Lua fosca
+                               : indiceMapa == 4 ? 0.05f   // cinza vulcanica
+                               : 0.06f;
+        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", suavidadeTerreno);
+        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", suavidadeTerreno);
         aoProgredir?.Invoke(1f, "Chão pronto!");
         aoConcluir?.Invoke(material);
     }
@@ -1859,10 +1876,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     float juntaV = Mathf.Min(fv, 1f - fv) * 0.25f;
                     float junta = Mathf.Min(juntaU, juntaV);
                     if (junta < 0.016f)
+                    {
                         cor = Color.Lerp(cor, corEstrada * 0.38f,
                             1f - junta / 0.016f);
+                        relevoEstrada[py * largura + px] -= 0.55f * (1f - junta / 0.016f);
+                    }
                     else if (junta < 0.030f)
                         cor *= 1.10f;
+                    // Poeira lunar / cinza vulcanica depositada nas placas.
+                    float deposito = Mathf.SmoothStep(0.52f, 0.86f, meso);
+                    cor = Color.Lerp(cor, indiceMapa == 2
+                        ? new Color(0.62f, 0.64f, 0.70f)
+                        : new Color(0.50f, 0.40f, 0.33f), deposito * 0.42f);
                 }
 
                 if (asfalto)
@@ -1901,7 +1926,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                         Mathf.Exp(-Mathf.Pow((u - (c2 + 0.13f)) / 0.045f, 2f));
                     float garra = 0.5f + 0.5f * Mathf.Sin(v * 340f + Mathf.Abs(u - 0.5f) * 40f);
                     float lama = Mathf.SmoothStep(0.58f, 0.85f, RuidoFbm(u * 5f, v * 5f, 919 + indiceMapa, 3));
+                    if (indiceMapa == 1) lama *= 0.35f;      // Deserto: areia seca, pouca lama
+                    if (indiceMapa == 3) lama = Mathf.Clamp01(lama * 1.35f); // Pantano: barro molhado
                     cor = Color.Lerp(cor, corTerraEscura * 0.62f, lama * 0.55f);
+                    if (indiceMapa == 1) // areia clara soprada sobre a estrada
+                        cor = Color.Lerp(cor, new Color(0.84f, 0.66f, 0.42f),
+                                         Mathf.SmoothStep(0.55f, 0.88f, meso) * 0.38f);
+                    if (indiceMapa == 3) // poca rasa brilhando no sulco
+                        cor = Color.Lerp(cor, new Color(0.32f, 0.44f, 0.40f),
+                                         lama * Mathf.Clamp01(trilho) * 0.35f);
                     cor = Color.Lerp(cor, corTerraEscura * (0.58f + garra * 0.16f), Mathf.Clamp01(trilho) * 0.88f);
                     cor = Color.Lerp(cor, corTerraEscura * 0.70f, Mathf.Clamp01(trilhoFora) * 0.45f);
                     relevoEstrada[py * largura + px] -= Mathf.Clamp01(trilho) * (0.85f + garra * 0.45f) + lama * 0.25f;
@@ -2008,8 +2041,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normalEstrada);
         if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
         material.EnableKeyword("_NORMALMAP");
-        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.08f);
-        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.08f);
+        float suavidadeEstrada = indiceMapa == 3 ? 0.28f  // lama molhada
+                               : indiceMapa == 2 ? 0.04f  // regolito fosco
+                               : 0.08f;
+        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", suavidadeEstrada);
+        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", suavidadeEstrada);
         aoProgredir?.Invoke(1f, "Estradas prontas!");
         aoConcluir?.Invoke(material);
     }
