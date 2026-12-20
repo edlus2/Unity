@@ -19,7 +19,10 @@ public class DadosLider
 public class DadosSkin
 {
     public int id;
+    public int liderId;       // skin pertence só a este personagem
+    public int numeroSkin;    // 0 padrão; 1..3 skins personalizadas
     public string nome;
+    public string nomeModelo; // Skin_<lider>_<numero>_<Nome> em Skins/
     public int preco;
     public Color corSkin;
 }
@@ -54,7 +57,8 @@ public class PerfilManager : MonoBehaviour
     public bool[] nivelCampanhaConcluido = new bool[3] { false, false, false };
     public int recordeOndasSobrevivencia = 0;
     public int liderEquipadoId = 0;
-    public int skinEquipadaId = 0;
+    public int skinEquipadaId = 0; // compatibilidade: skin do líder atual
+    public int[] skinEquipadaPorLider = new int[10];
     public int[] slotsTropasEquipadas = new int[5] { 0, 1, 2, 3, 4 };
 
     [Header("Catálogos do Jogo")]
@@ -104,13 +108,33 @@ public class PerfilManager : MonoBehaviour
         catalogoLideres.Add(new DadosLider { id = 8, nome = "Titã Mecânico X-9", faccaoTag = "Mecha", descricaoPoder2 = "Blindagem Pesada + Reparo", preco = 1200, velocidadeVoo = 12.5f, vidaMaxima = 540f, danoTiro = 42f, tipoPoder2 = 2 });
         catalogoLideres.Add(new DadosLider { id = 9, nome = "Imperador Galáctico", faccaoTag = "Supremo", descricaoPoder2 = "Poder Supremo Completo", preco = 1500, velocidadeVoo = 17f, vidaMaxima = 500f, danoTiro = 48f, tipoPoder2 = 1 });
 
+        // Skin personalizada por nave (20/12): cada personagem tem
+        // a padrão (0) + 3 skins próprias (1..3), modelo 3D separado
+        // parecido com a nave dele, outra cor/estilo. Skin de um
+        // personagem nunca equipa em outro. Arquivos futuros:
+        // Modelos3D/Skins/Skin_<lider>_<1..3>_<Nome>.fbx (+ textura
+        // Texturas/Skins/<mesmo nome>_Color.jpg); sem o FBX, vale a
+        // nave padrão dele tingida com corSkin.
         catalogoSkins.Clear();
-        catalogoSkins.Add(new DadosSkin { id = 0, nome = "Padrão Azul Cobalto", preco = 0, corSkin = new Color(0.15f, 0.55f, 1f) });
-        catalogoSkins.Add(new DadosSkin { id = 1, nome = "Carmesim Tóxico", preco = 150, corSkin = new Color(0.9f, 0.15f, 0.2f) });
-        catalogoSkins.Add(new DadosSkin { id = 2, nome = "Verde Radioativo", preco = 200, corSkin = new Color(0.2f, 0.9f, 0.25f) });
-        catalogoSkins.Add(new DadosSkin { id = 3, nome = "Ouro Imperial (Prêmio Campanha)", preco = 350, corSkin = new Color(1f, 0.8f, 0.1f) });
-        catalogoSkins.Add(new DadosSkin { id = 4, nome = "Sombra Neon", preco = 450, corSkin = new Color(0.65f, 0.15f, 0.95f) });
-        catalogoSkins.Add(new DadosSkin { id = 5, nome = "Titânio Branco", preco = 600, corSkin = new Color(0.92f, 0.95f, 1f) });
+        string[] nomesSkin = { "Padrão", "Carmesim", "Neon", "Imperial" };
+        int[] precosSkin = { 0, 150, 300, 500 };
+        Color[] coresSkin =
+        {
+            new Color(0.15f, 0.55f, 1f), new Color(0.9f, 0.15f, 0.2f),
+            new Color(0.65f, 0.15f, 0.95f), new Color(1f, 0.8f, 0.1f)
+        };
+        foreach (DadosLider lider in catalogoLideres)
+            for (int n = 0; n < 4; n++)
+                catalogoSkins.Add(new DadosSkin
+                {
+                    id = lider.id * 10 + n,
+                    liderId = lider.id,
+                    numeroSkin = n,
+                    nome = nomesSkin[n],
+                    nomeModelo = ModeloOrbit.NomeSkinLider(lider.id, n),
+                    preco = precosSkin[n],
+                    corSkin = coresSkin[n]
+                });
 
         catalogoTropas.Clear();
         catalogoTropas.Add(new DadosTropaCatalogo { id = 0, nome = "Soldado Recruta", nomeCurto = "Soldado", custoEnergiaPartida = 50, tempoConstrucao = 3.0f, precoLoja = 0, vidaBase = 55f, danoBase = 12f, velocidade = 5.2f, alcance = 6.5f, cadencia = 1.0f, escala = new Vector3(0.6f, 0.6f, 0.6f) });
@@ -149,7 +173,17 @@ public class PerfilManager : MonoBehaviour
         }
         recordeOndasSobrevivencia = PlayerPrefs.GetInt("Perfil_RecordeOndas", 0);
         liderEquipadoId = PlayerPrefs.GetInt("Perfil_LiderEquipado", 0);
-        skinEquipadaId = PlayerPrefs.GetInt("Perfil_SkinEquipada", 0);
+        if (skinEquipadaPorLider == null || skinEquipadaPorLider.Length < 10)
+            skinEquipadaPorLider = new int[10];
+        for (int i = 0; i < 10; i++)
+        {
+            int salva = PlayerPrefs.GetInt("Perfil_SkinLider_" + i, i * 10);
+            DadosSkin cand = catalogoSkins.Find(x => x.id == salva);
+            skinEquipadaPorLider[i] =
+                (cand != null && cand.liderId == i) ? salva : i * 10;
+        }
+        skinEquipadaId = skinEquipadaPorLider[
+            Mathf.Clamp(liderEquipadoId, 0, 9)];
 
         lideresComprados.Clear();
         lideresComprados.Add(0);
@@ -157,9 +191,9 @@ public class PerfilManager : MonoBehaviour
             if (PlayerPrefs.GetInt("Lider_Comp_" + l.id, l.id == 0 ? 1 : 0) == 1) lideresComprados.Add(l.id);
 
         skinsCompradas.Clear();
-        skinsCompradas.Add(0);
         foreach (var s in catalogoSkins)
-            if (PlayerPrefs.GetInt("Skin_Comp_" + s.id, s.id == 0 ? 1 : 0) == 1) skinsCompradas.Add(s.id);
+            if (s.numeroSkin == 0 || PlayerPrefs.GetInt(
+                "Skin_Comp_" + s.id, 0) == 1) skinsCompradas.Add(s.id);
 
         tropasCompradas.Clear();
         for (int i = 0; i < 5; i++) tropasCompradas.Add(i);
@@ -181,6 +215,10 @@ public class PerfilManager : MonoBehaviour
         PlayerPrefs.SetInt("Perfil_RecordeOndas", recordeOndasSobrevivencia);
         PlayerPrefs.SetInt("Perfil_LiderEquipado", liderEquipadoId);
         PlayerPrefs.SetInt("Perfil_SkinEquipada", skinEquipadaId);
+        if (skinEquipadaPorLider != null)
+            for (int i = 0; i < Mathf.Min(10, skinEquipadaPorLider.Length); i++)
+                PlayerPrefs.SetInt("Perfil_SkinLider_" + i,
+                    skinEquipadaPorLider[i]);
 
         foreach (int id in lideresComprados) PlayerPrefs.SetInt("Lider_Comp_" + id, 1);
         foreach (int id in skinsCompradas) PlayerPrefs.SetInt("Skin_Comp_" + id, 1);
@@ -237,8 +275,17 @@ public class PerfilManager : MonoBehaviour
     // existem no catálogo); fora dele, vale o save de sempre.
     public bool PossuiLider(int id) => lideresComprados.Contains(id) ||
         (TudoGratisParaTeste && catalogoLideres.Exists(x => x.id == id));
-    public bool PossuiSkin(int id) => skinsCompradas.Contains(id) ||
-        (TudoGratisParaTeste && catalogoSkins.Exists(x => x.id == id));
+    public bool PossuiSkin(int id)
+    {
+        DadosSkin item = catalogoSkins.Find(x => x.id == id);
+        return item != null && (item.numeroSkin == 0 ||
+            skinsCompradas.Contains(id) || TudoGratisParaTeste);
+    }
+
+    public List<DadosSkin> SkinsDoLider(int liderId) =>
+        catalogoSkins.FindAll(x => x.liderId == liderId);
+    public List<DadosSkin> SkinsDoLiderEquipado() =>
+        SkinsDoLider(liderEquipadoId);
     public bool PossuiTropa(int id) => tropasCompradas.Contains(id) ||
         (TudoGratisParaTeste && catalogoTropas.Exists(x => x.id == id));
 
@@ -258,11 +305,12 @@ public class PerfilManager : MonoBehaviour
     public bool ComprarSkin(int id)
     {
         DadosSkin item = catalogoSkins.Find(x => x.id == id);
-        if (item == null) return false;
-        if (TudoGratisParaTeste) { skinEquipadaId = id; SalvarPerfil(); return true; }
+        if (item == null || item.liderId != liderEquipadoId) return false;
+        if (TudoGratisParaTeste) { EquiparSkin(id); return true; }
         if (PossuiSkin(id) || moedas < item.preco) return false;
         moedas -= item.preco;
         skinsCompradas.Add(id);
+        skinEquipadaPorLider[item.liderId] = id;
         skinEquipadaId = id;
         SalvarPerfil();
         return true;
@@ -280,8 +328,23 @@ public class PerfilManager : MonoBehaviour
         return true;
     }
 
-    public void EquiparLider(int id) { if (PossuiLider(id)) { liderEquipadoId = id; SalvarPerfil(); } }
-    public void EquiparSkin(int id) { if (PossuiSkin(id)) { skinEquipadaId = id; SalvarPerfil(); } }
+    public void EquiparLider(int id)
+    {
+        if (!PossuiLider(id)) return;
+        liderEquipadoId = id;
+        // Cada nave lembra a própria skin equipada.
+        skinEquipadaId = skinEquipadaPorLider[Mathf.Clamp(id, 0, 9)];
+        SalvarPerfil();
+    }
+    public void EquiparSkin(int id)
+    {
+        DadosSkin item = catalogoSkins.Find(x => x.id == id);
+        if (item == null || item.liderId != liderEquipadoId ||
+            !PossuiSkin(id)) return;
+        skinEquipadaPorLider[item.liderId] = id;
+        skinEquipadaId = id;
+        SalvarPerfil();
+    }
     public void EquiparTropaNoSlot(int slotIndex, int tropaId)
     {
         if (slotIndex >= 0 && slotIndex < 5 && PossuiTropa(tropaId))
@@ -292,6 +355,11 @@ public class PerfilManager : MonoBehaviour
     }
 
     public DadosLider ObterLiderEquipado() => catalogoLideres.Find(x => x.id == liderEquipadoId) ?? catalogoLideres[0];
-    public DadosSkin ObterSkinEquipada() => catalogoSkins.Find(x => x.id == skinEquipadaId) ?? catalogoSkins[0];
+    public DadosSkin ObterSkinEquipada()
+    {
+        int id = skinEquipadaPorLider[Mathf.Clamp(liderEquipadoId, 0, 9)];
+        return catalogoSkins.Find(x => x.id == id && x.liderId == liderEquipadoId)
+            ?? catalogoSkins.Find(x => x.liderId == liderEquipadoId && x.numeroSkin == 0);
+    }
     public DadosTropaCatalogo ObterTropaNoSlot(int slot) => catalogoTropas.Find(x => x.id == slotsTropasEquipadas[slot]) ?? catalogoTropas[slot];
 }

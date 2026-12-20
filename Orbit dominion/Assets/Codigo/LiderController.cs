@@ -35,7 +35,8 @@ public class LiderController : MonoBehaviour
     private RoboChaoOrbit roboChao;
     private bool visuaisPlugados = false;
     private int liderAtualId = 0;
-    private int idVisualAtual = -999;      // personagem dos visuais plugados
+    private int idVisualAtual = -999;
+    private int skinVisualAtual = -999;      // personagem dos visuais plugados
     private string faccaoAtual = "";
 
     [Header("Renascimento")]
@@ -160,7 +161,11 @@ public class LiderController : MonoBehaviour
     // é o sistema único do ModeloOrbit, ancorado pelo centro.
     private void GarantirVisuaisDoLider()
     {
-        if (visuaisPlugados && idVisualAtual == liderAtualId)
+        int numeroSkin = (PerfilManager.Instance != null &&
+            PerfilManager.Instance.ObterLiderEquipado().id == liderAtualId)
+            ? PerfilManager.Instance.ObterSkinEquipada().numeroSkin : 0;
+        if (visuaisPlugados && idVisualAtual == liderAtualId &&
+            skinVisualAtual == numeroSkin)
         {
             GarantirRoboChao();
             return;
@@ -175,6 +180,7 @@ public class LiderController : MonoBehaviour
         }
         visualModeloNave = null;
         idVisualAtual = liderAtualId;
+        skinVisualAtual = numeroSkin;
         visuaisPlugados = true;
 
         visualModeloNave = PlugarModeloVoo(
@@ -219,8 +225,12 @@ public class LiderController : MonoBehaviour
 
         // Nome novo (Nave_<id>_<Nome>); o antigo Voo_<id> continua
         // achado pelo alias do carregador do ModeloOrbit.
+        int numeroSkin = (PerfilManager.Instance != null &&
+            PerfilManager.Instance.ObterLiderEquipado().id == liderId)
+            ? PerfilManager.Instance.ObterSkinEquipada().numeroSkin : 0;
         string caminhoProprio =
-            ModeloOrbit.CaminhoModeloVooProprioLider(liderId);
+            ModeloOrbit.CaminhoModeloSkinLider(liderId, numeroSkin)
+            ?? ModeloOrbit.CaminhoModeloVooProprioLider(liderId);
         if (caminhoProprio != null)
             return ModeloOrbit.Plugar(pai, caminhoProprio, opcoes);
         if (modeloDoInspector != null)
@@ -282,7 +292,7 @@ public class LiderController : MonoBehaviour
         if (mr != null)
         {
             if (matJogador != null) mr.material = matJogador;
-            if (dadosSkin != null && dadosSkin.id > 0) mr.material.color = dadosSkin.corSkin;
+            if (dadosSkin != null && dadosSkin.numeroSkin > 0) mr.material.color = dadosSkin.corSkin;
         }
 
         // Personagem trocou na bolsa/loja: repluga voo/chão dele.

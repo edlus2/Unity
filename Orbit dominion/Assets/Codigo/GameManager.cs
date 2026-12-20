@@ -350,7 +350,7 @@ public class GameManager : MonoBehaviour
     // Calcula a cor ativa do Personagem: se estiver com a Skin Padrão (id 0), usa a cor própria do Personagem; senão usa a cor da Skin
     public Color ObterCorAtivaDoJogador(DadosLider liderEq, DadosSkin skinEq)
     {
-        if (skinEq != null && skinEq.id > 0)
+        if (skinEq != null && skinEq.numeroSkin > 0)
             return skinEq.corSkin;
 
         // Cores na ordem do catálogo do PerfilManager:

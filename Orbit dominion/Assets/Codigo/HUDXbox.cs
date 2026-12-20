@@ -572,10 +572,19 @@ public class HUDXbox : MonoBehaviour
     // continua valendo.
     private void GarantirModeloVitrineNave(int liderId)
     {
+        PerfilManager perfil = PerfilManager.Instance;
+        DadosSkin skin = (perfil != null &&
+            perfil.ObterLiderEquipado().id == liderId)
+            ? perfil.ObterSkinEquipada() : null;
+        int numeroSkin = skin != null ? skin.numeroSkin : 0;
+        string caminhoSkin =
+            ModeloOrbit.CaminhoModeloSkinLider(liderId, numeroSkin);
         GarantirModeloVitrineGenerica(
-            ModeloOrbit.CaminhoModeloVooLider(liderId),
+            caminhoSkin ?? ModeloOrbit.CaminhoModeloVooLider(liderId),
             ModeloOrbit.AjusteGiro.GiroVoo(liderId),
-            "nave-" + liderId, -1, false, Color.white, true);
+            "nave-" + liderId + "-skin-" + numeroSkin, -1,
+            numeroSkin > 0 && caminhoSkin == null,
+            skin != null ? skin.corSkin : Color.white, true);
     }
 
     // Vitrine da loja: mostra flutuando o modelo do item focado na
@@ -654,16 +663,20 @@ public class HUDXbox : MonoBehaviour
             tipoTropaPrimitivo = tropa.id;
             nomeItem = tropa.nome;
         }
-        else if (abaLoja == 2 && perfil.catalogoSkins.Count > 0)
+        else if (abaLoja == 2 && perfil.SkinsDoLiderEquipado().Count > 0)
         {
             int idx = Mathf.Clamp(focoGradeIndex, 0,
-                perfil.catalogoSkins.Count - 1);
-            DadosSkin skin = perfil.catalogoSkins[idx];
+                perfil.SkinsDoLiderEquipado().Count - 1);
+            DadosSkin skin = perfil.SkinsDoLiderEquipado()[idx];
             DadosLider liderEq = perfil.ObterLiderEquipado();
-            caminho = ModeloOrbit.CaminhoModeloVooLider(liderEq.id);
+            caminho = ModeloOrbit.CaminhoModeloSkinLider(
+                liderEq.id, skin.numeroSkin)
+                ?? ModeloOrbit.CaminhoModeloVooLider(liderEq.id);
             giro = ModeloOrbit.AjusteGiro.GiroVoo(liderEq.id);
             chave = "loja-skin-" + liderEq.id + "-" + skin.id;
-            aplicarTint = true;
+            aplicarTint = skin.numeroSkin > 0 &&
+                ModeloOrbit.CaminhoModeloSkinLider(
+                    liderEq.id, skin.numeroSkin) == null;
             corTint = skin.corSkin;
             nomeItem = skin.nome;
         }
@@ -1608,6 +1621,23 @@ public class HUDXbox : MonoBehaviour
             }
 
             // Mapeamento de foco: 0..4 Mapas | 5..7 Dificuldade | 8 Líder | 9 Skin | 10..14 Slots | 15 Iniciar
+            // Esquerda/direita no seletor volta/avança (igual às
+            // setas do mouse), sem sair do foco.
+            if ((focoBatalhaLivre == 8 || focoBatalhaLivre == 9) &&
+                dir.x != 0f)
+            {
+                if (focoBatalhaLivre == 8)
+                {
+                    if (dir.x < 0f) TrocarAnteriorLiderDesbloqueado(perfil);
+                    else TrocarProximoLiderDesbloqueado(perfil);
+                }
+                else
+                {
+                    if (dir.x < 0f) TrocarAnteriorSkinDesbloqueada(perfil);
+                    else TrocarProximaSkinDesbloqueada(perfil);
+                }
+                dir.x = 0f;
+            }
             if (dir.y < 0f)
             {
                 if (focoBatalhaLivre < 4) focoBatalhaLivre++;
@@ -1763,6 +1793,21 @@ public class HUDXbox : MonoBehaviour
             // mapaSobSelecionado (desenhado) e mapaSobrevSelecionado
             // (iniciado) andam juntos: antes o direcional mudava o
             // mapa que iniciava sem mudar o destaque na tela.
+            if ((focoSobrevivencia == 5 || focoSobrevivencia == 6) &&
+                dir.x != 0f)
+            {
+                if (focoSobrevivencia == 5)
+                {
+                    if (dir.x < 0f) TrocarAnteriorLiderDesbloqueado(perfil);
+                    else TrocarProximoLiderDesbloqueado(perfil);
+                }
+                else
+                {
+                    if (dir.x < 0f) TrocarAnteriorSkinDesbloqueada(perfil);
+                    else TrocarProximaSkinDesbloqueada(perfil);
+                }
+                dir.x = 0f;
+            }
             if (focoSobrevivencia <= 4)
             {
                 if (dir.y < 0f)
@@ -1978,7 +2023,7 @@ public class HUDXbox : MonoBehaviour
         }
         else
         {
-            foreach (var sk in perfil.catalogoSkins) if (perfil.PossuiSkin(sk.id)) count++;
+            foreach (var sk in perfil.SkinsDoLiderEquipado()) if (perfil.PossuiSkin(sk.id)) count++;
         }
         return count;
     }
@@ -2016,7 +2061,7 @@ public class HUDXbox : MonoBehaviour
         }
         else
         {
-            foreach (var sk in perfil.catalogoSkins)
+            foreach (var sk in perfil.SkinsDoLiderEquipado())
             {
                 if (!perfil.PossuiSkin(sk.id)) continue;
                 if (idx == indice)
@@ -2033,7 +2078,7 @@ public class HUDXbox : MonoBehaviour
     private int ObterTotalItensLoja(PerfilManager perfil, int aba)
     {
         if (aba == 0) return perfil.catalogoLideres.Count;
-        if (aba == 2) return perfil.catalogoSkins.Count;
+        if (aba == 2) return perfil.SkinsDoLiderEquipado().Count;
 
         int count = 0;
         foreach (var tr in perfil.catalogoTropas)
@@ -2074,9 +2119,9 @@ public class HUDXbox : MonoBehaviour
                 idx++;
             }
         }
-        else if (aba == 2 && indice >= 0 && indice < perfil.catalogoSkins.Count)
+        else if (aba == 2 && indice >= 0 && indice < perfil.SkinsDoLiderEquipado().Count)
         {
-            var sk = perfil.catalogoSkins[indice];
+            var sk = perfil.SkinsDoLiderEquipado()[indice];
             if (perfil.PossuiSkin(sk.id)) return;
             confirmandoCompra = true;
             focoPopupCompra = 0;
@@ -4337,9 +4382,9 @@ public class HUDXbox : MonoBehaviour
         else
         {
             liderAntigo = perfil.ObterLiderEquipado().id;
-            corAntiga = (perfil.catalogoSkins.Count > 0)
-                ? perfil.catalogoSkins[Mathf.Clamp(focoGradeIndex, 0,
-                    perfil.catalogoSkins.Count - 1)].corSkin
+            corAntiga = (perfil.SkinsDoLiderEquipado().Count > 0)
+                ? perfil.SkinsDoLiderEquipado()[Mathf.Clamp(focoGradeIndex, 0,
+                    perfil.SkinsDoLiderEquipado().Count - 1)].corSkin
                 : perfil.ObterSkinEquipada().corSkin;
         }
         return TexturaVitrineComFallbackAntigo(liderAntigo, corAntiga);
@@ -4419,13 +4464,17 @@ public class HUDXbox : MonoBehaviour
     // pequeno, nome em destaque, setas nas bordas e pilula opcional
     // (raridade). O retrato/amostra e desenhado por cima a esquerda
     // (recuoEsquerda). Foco do Modo Livre (focoBatalhaLivre).
-    private bool DesenharSeletorModoLivre(Rect area, string titulo,
+    private int DesenharSeletorModoLivre(Rect area, string titulo,
         string nome, string pilula, int indiceFoco, float recuoEsquerda)
     {
         bool hover = area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu()) focoBatalhaLivre = indiceFoco;
         bool focado = (focoBatalhaLivre == indiceFoco);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
+        // Seta esquerda volta, direita (e o meio) avança.
+        int direcaoClique = !clicou ? 0
+            : (Event.current.mousePosition.x < area.x + area.width * 0.25f
+                ? -1 : 1);
         DesenharPlacaModo(area, hover || focado);
 
         GUIStyle stSeta = new GUIStyle(estiloHeaderTexto);
@@ -4480,7 +4529,7 @@ public class HUDXbox : MonoBehaviour
             stPil.normal.textColor = new Color(0.80f, 0.92f, 1f);
             GUI.Label(rPil, pilula, stPil);
         }
-        return clicou;
+        return direcaoClique;
     }
 
     // Card largo da esquadra (layout da referencia): SLOT no canto,
@@ -4553,12 +4602,15 @@ public class HUDXbox : MonoBehaviour
         DesenharBordaFoco(area, focado, false);
     }
 
-    private bool DesenharBotaoSeletorLateral(Rect area, string titulo, string subtitulo, int indiceFoco, bool focadoForcado = false, float recuoEsquerda = 0f)
+    private int DesenharBotaoSeletorLateral(Rect area, string titulo, string subtitulo, int indiceFoco, bool focadoForcado = false, float recuoEsquerda = 0f)
     {
         bool hover = area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu() && indiceFoco >= 0) focoBatalhaLivre = indiceFoco;
         bool focado = focadoForcado || (indiceFoco >= 0 && focoBatalhaLivre == indiceFoco);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
+        int direcaoClique = !clicou ? 0
+            : (Event.current.mousePosition.x < area.x + area.width * 0.25f
+                ? -1 : 1);
         DesenharPlacaModo(area, hover || focado);
         // recuoEsquerda: espaço do retrato/amostra desenhado por
         // cima à esquerda, para o texto não passar por baixo dele.
@@ -4578,7 +4630,7 @@ public class HUDXbox : MonoBehaviour
         GUI.Label(new Rect(textoX, area.y + area.height * 0.52f,
             textoW, area.height * 0.40f),
             "(" + subtitulo + ")", stSub);
-        return clicou;
+        return direcaoClique;
     }
 
     // Botao desenhado da pausa (verde CONTINUAR / vermelho SAIR),
@@ -6249,9 +6301,10 @@ public class HUDXbox : MonoBehaviour
             float linhaDirH = (painelH - 40f - 2f * 10f) / 3f;
             Rect rBtnPers = new Rect(painelDir.x + 12f, painelDir.y + 34f,
                 painelDir.width - 24f, linhaDirH);
-            if (DesenharSeletorModoLivre(rBtnPers,
-                "TROCAR PERSONAGEM", liderEq.nome, null, 8, 58f))
-                TrocarProximoLiderDesbloqueado(perfil);
+            int dirPers = DesenharSeletorModoLivre(rBtnPers,
+                "TROCAR PERSONAGEM", liderEq.nome, null, 8, 58f);
+            if (dirPers < 0) TrocarAnteriorLiderDesbloqueado(perfil);
+            else if (dirPers > 0) TrocarProximoLiderDesbloqueado(perfil);
             Texture2D retratoPers = ObterRetratoLider(liderEq.id);
             if (retratoPers != null)
                 GUI.DrawTexture(new Rect(rBtnPers.x + 24f,
@@ -6263,9 +6316,10 @@ public class HUDXbox : MonoBehaviour
             string raridadeSkin = skinEq.preco <= 0 ? "COMUM"
                 : (skinEq.preco <= 250 ? "RARA"
                 : (skinEq.preco <= 650 ? "ÉPICA" : "LENDÁRIA"));
-            if (DesenharSeletorModoLivre(rBtnSkin,
-                "TROCAR SKIN", skinEq.nome, raridadeSkin, 9, 58f))
-                TrocarProximaSkinDesbloqueada(perfil);
+            int dirSkin = DesenharSeletorModoLivre(rBtnSkin,
+                "TROCAR SKIN", skinEq.nome, raridadeSkin, 9, 58f);
+            if (dirSkin < 0) TrocarAnteriorSkinDesbloqueada(perfil);
+            else if (dirSkin > 0) TrocarProximaSkinDesbloqueada(perfil);
             Color corAntSkin = GUI.color;
             GUI.color = skinEq.corSkin;
             float ladoAmostra = Mathf.Min(44f, rBtnSkin.height - 24f);
@@ -6806,10 +6860,11 @@ public class HUDXbox : MonoBehaviour
                 painelDir.y + 34f, painelDir.width - 24f, altSeletor);
             if (rBtnLiderSob.Contains(Event.current.mousePosition) && MouseMexeu())
                 focoSobrevivencia = 5;
-            if (DesenharBotaoSeletorLateral(rBtnLiderSob,
+            int dirLiderSob = DesenharBotaoSeletorLateral(rBtnLiderSob,
                 "◄ TROCAR COMANDANTE ►", liderEq.nome, -1,
-                focoSobrevivencia == 5, 52f))
-                TrocarProximoLiderDesbloqueado(perfil);
+                focoSobrevivencia == 5, 52f);
+            if (dirLiderSob < 0) TrocarAnteriorLiderDesbloqueado(perfil);
+            else if (dirLiderSob > 0) TrocarProximoLiderDesbloqueado(perfil);
             Texture2D retratoLider = ObterRetratoLider(liderEq.id);
             if (retratoLider != null)
                 GUI.DrawTexture(new Rect(rBtnLiderSob.x + 6f,
@@ -6823,10 +6878,11 @@ public class HUDXbox : MonoBehaviour
                 rBtnLiderSob.yMax + 8f, painelDir.width - 24f, altSeletor);
             if (rBtnSkinSob.Contains(Event.current.mousePosition) && MouseMexeu())
                 focoSobrevivencia = 6;
-            if (DesenharBotaoSeletorLateral(rBtnSkinSob,
+            int dirSkinSob = DesenharBotaoSeletorLateral(rBtnSkinSob,
                 "◄ TROCAR SKIN ►", skinEq.nome + " • " + raridadeSkin, -1,
-                focoSobrevivencia == 6, 38f))
-                TrocarProximaSkinDesbloqueada(perfil);
+                focoSobrevivencia == 6, 38f);
+            if (dirSkinSob < 0) TrocarAnteriorSkinDesbloqueada(perfil);
+            else if (dirSkinSob > 0) TrocarProximaSkinDesbloqueada(perfil);
             Color corAntSkin = GUI.color;
             GUI.color = skinEq.corSkin;
             GUI.DrawTexture(new Rect(rBtnSkinSob.x + 10f,
@@ -8522,8 +8578,8 @@ public class HUDXbox : MonoBehaviour
         }
         else
         {
-            totalCatalogo = perfil.catalogoSkins.Count;
-            foreach (var sk in perfil.catalogoSkins)
+            totalCatalogo = perfil.SkinsDoLiderEquipado().Count;
+            foreach (var sk in perfil.SkinsDoLiderEquipado())
             {
                 if (!perfil.PossuiSkin(sk.id)) continue;
                 bool eq = (perfil.skinEquipadaId == sk.id);
@@ -9422,7 +9478,7 @@ public class HUDXbox : MonoBehaviour
         }
         else
         {
-            foreach (var sk in perfil.catalogoSkins)
+            foreach (var sk in perfil.SkinsDoLiderEquipado())
             {
                 ids.Add(sk.id);
                 nomes.Add(sk.nome);
@@ -9955,16 +10011,7 @@ public class HUDXbox : MonoBehaviour
 
     private void TrocarProximaSkinDesbloqueada(PerfilManager perfil)
     {
-        for (int i = 1; i <= perfil.catalogoSkins.Count; i++)
-        {
-            int cand = (perfil.skinEquipadaId + i) % perfil.catalogoSkins.Count;
-            if (perfil.PossuiSkin(cand))
-            {
-                perfil.EquiparSkin(cand);
-                GameManager.Instance.AtualizarVisualVitrineLider();
-                return;
-            }
-        }
+        TrocarSkinDesbloqueada(perfil, 1);
     }
 
     private void TrocarAnteriorLiderDesbloqueado(PerfilManager perfil)
@@ -9984,13 +10031,23 @@ public class HUDXbox : MonoBehaviour
 
     private void TrocarAnteriorSkinDesbloqueada(PerfilManager perfil)
     {
-        int total = perfil.catalogoSkins.Count;
-        for (int i = 1; i <= total; i++)
+        TrocarSkinDesbloqueada(perfil, -1);
+    }
+
+    // Só gira entre as 4 skins (padrão + 3) da nave equipada.
+    private void TrocarSkinDesbloqueada(PerfilManager perfil, int direcao)
+    {
+        List<DadosSkin> skins = perfil.SkinsDoLiderEquipado();
+        if (skins.Count == 0) return;
+        int atual = skins.FindIndex(x => x.id == perfil.skinEquipadaId);
+        if (atual < 0) atual = 0;
+        for (int i = 1; i <= skins.Count; i++)
         {
-            int cand = ((perfil.skinEquipadaId - i) % total + total) % total;
-            if (perfil.PossuiSkin(cand))
+            int cand = ((atual + direcao * i) % skins.Count
+                + skins.Count) % skins.Count;
+            if (perfil.PossuiSkin(skins[cand].id))
             {
-                perfil.EquiparSkin(cand);
+                perfil.EquiparSkin(skins[cand].id);
                 GameManager.Instance.AtualizarVisualVitrineLider();
                 return;
             }

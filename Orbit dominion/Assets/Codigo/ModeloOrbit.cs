@@ -325,6 +325,33 @@ public static class ModeloOrbit
         return ExisteModelo(proprio) ? proprio : null;
     }
 
+    // Skin personalizada: Skin_<lider>_<1..3>_<Nome>, em Skins/.
+    // Número 0 é a nave padrão do personagem (sem modelo de skin).
+    public static string NomeSkinLider(int liderId, int numeroSkin)
+    {
+        if (liderId < 0 || liderId >= NomesNavePorLider.Length ||
+            numeroSkin <= 0) return null;
+        return "Skin_" + liderId + "_" + numeroSkin + "_" +
+            NomesNavePorLider[liderId].Substring(7);
+    }
+
+    public static string CaminhoModeloSkinLider(int liderId, int numeroSkin)
+    {
+        string nome = NomeSkinLider(liderId, numeroSkin);
+        if (nome == null) return null;
+        string caminho = "Modelos3D/" + nome;
+        return ExisteModelo(caminho) ? caminho : null;
+    }
+
+    // Modelo que aparece para o personagem com a skin equipada:
+    // FBX da skin se existir, senão a nave dele (tingida pela cor).
+    public static string CaminhoModeloVooLiderComSkin(
+        int liderId, int numeroSkin)
+    {
+        return CaminhoModeloSkinLider(liderId, numeroSkin)
+            ?? CaminhoModeloVooLider(liderId);
+    }
+
     public static string CaminhoModeloVooLider(int liderId)
     {
         string proprio = CaminhoModeloVooProprioLider(liderId);
