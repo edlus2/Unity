@@ -1,20 +1,20 @@
-# Pasta decoracoes
+# Decorações realistas (Tripo) — 5 mapas
 
-Aqui ficam as decorações 3D dos mapas (arquivos `.fbx`). A pasta em minúsculas (`decoracoes`) funciona; `Decoracoes` também. Cada decoração entra só no bioma certo pelo código.
+Extrair este zip **dentro da pasta `Orbit dominion`** (não na raiz do
+repositório). Ele coloca:
 
-## Nomes certos dos arquivos
+- 10 modelos em `Assets/Resources/Modelos3D/Decoracoes/`
+  (`Decoracao_Arvore.fbx`, `Decoracao_Pinheiro.fbx`,
+  `Decoracao_Arbusto.fbx`, `Decoracao_Pedra.fbx`,
+  `Decoracao_Cacto.fbx`, `Decoracao_Osso.fbx`,
+  `Decoracao_Cristal.fbx`, `Decoracao_Ruina.fbx`,
+  `Decoracao_Cogumelo.fbx`, `Decoracao_Tronco.fbx`)
+- 10 texturas de cor em
+  `Assets/Resources/Modelos3D/Texturas/Decoracoes/`
+  (`Decoracao_<Nome>_Color.jpg`, 2048x2048)
 
-- `Decoracao_Arvore.fbx` — árvore (Planície)
-- `Decoracao_Pinheiro.fbx` — pinheiro
-- `Decoracao_Arbusto.fbx` — arbusto
-- `Decoracao_Pedra.fbx` — pedra
-- `Decoracao_Cacto.fbx` — cacto (Deserto)
-- `Decoracao_Osso.fbx` — osso gigante (Deserto)
-- `Decoracao_Cristal.fbx` — cristal (Lua/Cratera)
-- `Decoracao_Ruina.fbx` — ruína (Cratera)
-- `Decoracao_Cogumelo.fbx` — cogumelo brilhante (Pântano)
-- `Decoracao_Tronco.fbx` — tronco queimado
+O código já procura esses nomes e aplica a textura sozinho; sem o
+arquivo, cada mapa volta à decoração primitiva por código.
 
-Esses nomes já estão certos e não mudam.
-
-**Renomear:** sempre dentro do Unity, na janela Project, para o arquivo `.meta` acompanhar. Sem acento e sem espaço no nome.
+Depois de extrair: abrir o Unity, conferir o Console, Play nos
+5 mapas e só então Push pelo GitHub Desktop.
