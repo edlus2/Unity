@@ -92,9 +92,12 @@ public static class ModeloOrbit
         // Alado Zumbi, Comandante Grey, Colosso Infectado, Interceptor
         // Ciborgue, Rainha Enxame, Arconte Plasmático, Titã Mecânico
         // X-9, Imperador Galáctico.
+        // Nave_6_RainhaEnxame (Tripo, 20/12) veio com o bico para
+        // -Z (conferido na geometria/preview); giro 180 traz o bico
+        // para +Z, rumo do tiro. As outras naves 2-9 vieram +Z.
         public static readonly float[] VooPorLider =
         {
-            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+            0f, 0f, 0f, 0f, 0f, 0f, 180f, 0f, 0f, 0f
         };
 
         // Chao_0 (robô azul de uma roda, sem rig, arma já apontando
