@@ -1286,7 +1286,7 @@ public class BaseController : MonoBehaviour
             MeshRenderer mrAnel = anel.GetComponent<MeshRenderer>();
             if (mrAnel != null)
                 mrAnel.sharedMaterial = ModeloOrbit.MaterialTransparente(
-                    new Color(corAlvo.r, corAlvo.g, corAlvo.b, 0.22f));
+                    new Color(corAlvo.r, corAlvo.g, corAlvo.b, ehBaseCentral ? 0.22f : 0.38f));
         }
 
         // Bandeira/luzes acompanham o dono em todos os visuais (FBX
@@ -1295,8 +1295,14 @@ public class BaseController : MonoBehaviour
 
         if (visualCasinhaEhModelo && visualCasinha != null)
         {
-            // FBX do Edlu: tingimento suave, sem estragar a textura.
-            ModeloOrbit.Tingir(visualCasinha, corAlvo, 0.22f);
+            // Posto neutro: sem tingimento (cor original cinza/branca).
+            // Dominado: pega a cor de quem dominou — azul jogador,
+            // vermelho inimigo. Se o FBX tiver material FactionColor,
+            // só ele troca exato; sem ele, tingimento forte no modelo
+            // todo a partir da cor original (não suja ao trocar dono).
+            float forca = ehBaseCentral ? 0.22f
+                        : (dono == Dono.Neutro ? 0f : 0.42f);
+            ModeloOrbit.Tingir(visualCasinha, corAlvo, forca);
             return;
         }
 
