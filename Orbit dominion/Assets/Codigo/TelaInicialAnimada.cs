@@ -190,19 +190,13 @@ public class TelaInicialAnimada : MonoBehaviour
 
     private void GarantirTextoBotao()
     {
+        // A arte Botoa_inicio ja traz "INICIAR" pintado na peca:
+        // nao escrever texto por cima (duplicava, foto 20/12).
+        // Esconde qualquer Text filho que a cena tenha no botao.
         if (botaoIniciarRect == null) return;
-        if (botaoIniciarRect.GetComponentInChildren<Text>(true) != null) return;
-        GameObject obj = new GameObject("Texto_Iniciar", typeof(RectTransform), typeof(Text));
-        obj.transform.SetParent(botaoIniciarRect, false);
-        RectTransform rt = obj.GetComponent<RectTransform>();
-        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
-        rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
-        Text txt = obj.GetComponent<Text>();
-        txt.text = "INICIAR";
-        txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        txt.fontSize = 34; txt.fontStyle = FontStyle.Bold;
-        txt.alignment = TextAnchor.MiddleCenter;
-        txt.color = Color.white; txt.raycastTarget = false;
+        Text[] textos = botaoIniciarRect.GetComponentsInChildren<Text>(true);
+        foreach (Text txt in textos)
+            if (txt != null) txt.enabled = false;
     }
 
     private Image imagemBotao;
@@ -642,12 +636,17 @@ public class TelaInicialAnimada : MonoBehaviour
 
             if (pulsarBotao)
             {
-                float extraHover = focado ? 0.04f : 0f;
-                float ampAtual = focado ? (amplitudePulso * 1.3f) : amplitudePulso;
+                // Palpitacao discreta (pedido 20/12): amplitude e
+                // velocidade limitadas no codigo, pois os valores
+                // publicos ficam serializados na cena.
+                float extraHover = focado ? 0.015f : 0f;
+                float ampBase = Mathf.Min(amplitudePulso, 0.014f);
+                float ampAtual = focado ? (ampBase * 1.15f) : ampBase;
                 if (OpcoesOrbit.reduzirTremida) ampAtual *= 0.35f;
+                float velBase = Mathf.Min(velocidadePulso, 1.6f);
                 float velocidadeAtual = OpcoesOrbit.reduzirTremida
-                    ? velocidadePulso * 0.6f
-                    : velocidadePulso;
+                    ? velBase * 0.6f
+                    : velBase;
                 float fator = 1f + extraHover + Mathf.Sin(Time.unscaledTime * velocidadeAtual) * ampAtual;
                 botaoIniciarRect.localScale = escalaBaseBotao * fator;
             }
@@ -663,7 +662,7 @@ public class TelaInicialAnimada : MonoBehaviour
                 bool reduzir = OpcoesOrbit.reduzirClaroes;
                 float pulsoBrilho = reduzir
                     ? 0.8f
-                    : 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 3f);
+                    : 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 1.6f);
                 float alphaBrilho = (focado ? 0.55f : 0.22f) * pulsoBrilho
                     * (reduzir ? 0.45f : 1f)
                     * (OpcoesOrbit.qualidadeGrafica <= 0 ? 0.7f : 1f);
