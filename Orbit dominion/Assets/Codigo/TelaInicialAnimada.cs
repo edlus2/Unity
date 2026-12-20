@@ -70,7 +70,20 @@ public class TelaInicialAnimada : MonoBehaviour
     void Start()
     {
         if (painelTelaInicial != null)
+        {
             painelTelaInicial.SetActive(true);
+            // Painel sempre tela cheia: as ancoras proporcionais do
+            // botao valem para a tela inteira em qualquer resolucao.
+            RectTransform rtPainel = painelTelaInicial.GetComponent<RectTransform>();
+            if (rtPainel != null)
+            {
+                rtPainel.anchorMin = Vector2.zero;
+                rtPainel.anchorMax = Vector2.one;
+                rtPainel.offsetMin = Vector2.zero;
+                rtPainel.offsetMax = Vector2.zero;
+                rtPainel.localScale = Vector3.one;
+            }
+        }
 
         if (imagemFundo != null)
         {
@@ -95,13 +108,10 @@ public class TelaInicialAnimada : MonoBehaviour
             // ~60% da altura; botao centrado logo abaixo dele).
             if (painelTelaInicial != null && botaoIniciarRect.parent != painelTelaInicial.transform)
                 botaoIniciarRect.SetParent(painelTelaInicial.transform, false);
-            botaoIniciarRect.anchorMin = new Vector2(0.5f, 0.5f);
-            botaoIniciarRect.anchorMax = new Vector2(0.5f, 0.5f);
-            botaoIniciarRect.pivot = new Vector2(0.5f, 0.5f);
-            botaoIniciarRect.sizeDelta = new Vector2(380f, 96f);
-            botaoIniciarRect.anchoredPosition = new Vector2(0f, -300f);
+            PosicionarBotaoIniciar();
             botaoIniciarRect.gameObject.SetActive(true);
-            escalaBaseBotao = botaoIniciarRect.localScale;
+            escalaBaseBotao = Vector3.one;
+            botaoIniciarRect.localScale = Vector3.one;
             ConfigurarBordaETextoBotao();
         }
 
@@ -126,6 +136,33 @@ public class TelaInicialAnimada : MonoBehaviour
         EsconderQuadradosBrancos();
         if (botaoIniciarRect != null) botaoIniciarRect.SetAsLastSibling();
         if (textoDicaUI != null) textoDicaUI.transform.SetAsLastSibling();
+    }
+
+    // Botao INICIAR ancorado em PROPORCAO da tela (nao em pixels
+    // a partir do centro): centro horizontal, faixa de 10,5% a
+    // 19,5% da altura a partir de baixo, 19% da largura. Assim
+    // fica visivel no meio embaixo em qualquer resolucao/aspecto
+    // (o -300px antigo saia da tela em Game view menor).
+    private void PosicionarBotaoIniciar()
+    {
+        if (botaoIniciarRect == null) return;
+        botaoIniciarRect.anchorMin = new Vector2(0.405f, 0.105f);
+        botaoIniciarRect.anchorMax = new Vector2(0.595f, 0.195f);
+        botaoIniciarRect.pivot = new Vector2(0.5f, 0.5f);
+        botaoIniciarRect.offsetMin = Vector2.zero;
+        botaoIniciarRect.offsetMax = Vector2.zero;
+        botaoIniciarRect.anchoredPosition = Vector2.zero;
+    }
+
+    private void PosicionarTextoDica(RectTransform rt)
+    {
+        if (rt == null) return;
+        rt.anchorMin = new Vector2(0.30f, 0.040f);
+        rt.anchorMax = new Vector2(0.70f, 0.090f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        rt.anchoredPosition = Vector2.zero;
     }
 
     // Quadrado branco da foto: imagem grande sem arte (sprite
@@ -192,6 +229,7 @@ public class TelaInicialAnimada : MonoBehaviour
         if (existente != null)
         {
             textoDicaUI = existente.GetComponent<Text>();
+            PosicionarTextoDica(existente.GetComponent<RectTransform>());
             return;
         }
 
@@ -199,16 +237,15 @@ public class TelaInicialAnimada : MonoBehaviour
         objTexto.transform.SetParent(pai, false);
 
         RectTransform rt = objTexto.GetComponent<RectTransform>();
-        rt.anchorMin = botaoIniciarRect.anchorMin;
-        rt.anchorMax = botaoIniciarRect.anchorMax;
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = new Vector2(520f, 36f);
-        rt.anchoredPosition = botaoIniciarRect.anchoredPosition + new Vector2(0f, -(botaoIniciarRect.sizeDelta.y * 0.5f + 26f));
+        PosicionarTextoDica(rt);
 
         textoDicaUI = objTexto.GetComponent<Text>();
         textoDicaUI.text = textoAbaixoBotao;
         textoDicaUI.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         textoDicaUI.fontSize = Mathf.RoundToInt(18f * OpcoesOrbit.FatorTexto);
+        textoDicaUI.resizeTextForBestFit = true;
+        textoDicaUI.resizeTextMinSize = 10;
+        textoDicaUI.resizeTextMaxSize = Mathf.RoundToInt(18f * OpcoesOrbit.FatorTexto);
         textoDicaUI.fontStyle = FontStyle.Bold;
         textoDicaUI.alignment = TextAnchor.MiddleCenter;
         textoDicaUI.color = new Color(0.75f, 0.96f, 1f, 1f);
@@ -322,13 +359,13 @@ public class TelaInicialAnimada : MonoBehaviour
         objBrilho.transform.SetSiblingIndex(botaoIniciarRect.GetSiblingIndex());
 
         RectTransform rt = objBrilho.GetComponent<RectTransform>();
-        rt.anchorMin = botaoIniciarRect.anchorMin;
-        rt.anchorMax = botaoIniciarRect.anchorMax;
-        rt.pivot = botaoIniciarRect.pivot;
-        rt.anchoredPosition = botaoIniciarRect.anchoredPosition;
-        rt.sizeDelta = new Vector2(
-            Mathf.Max(botaoIniciarRect.sizeDelta.x, 120f) * 1.45f,
-            Mathf.Max(botaoIniciarRect.sizeDelta.y, 48f) * 2.1f);
+        // Halo um pouco maior que o botao, tambem proporcional.
+        rt.anchorMin = new Vector2(0.375f, 0.070f);
+        rt.anchorMax = new Vector2(0.625f, 0.230f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        rt.anchoredPosition = Vector2.zero;
 
         imagemBrilhoBotao = objBrilho.GetComponent<Image>();
         imagemBrilhoBotao.sprite = CriarSpriteBrilhoSuave();
@@ -597,6 +634,9 @@ public class TelaInicialAnimada : MonoBehaviour
         // 2. Pulso suave único no próprio botão (sem duplicar imagem)
         if (botaoIniciarRect != null)
         {
+            PosicionarBotaoIniciar();
+            if (textoDicaUI != null)
+                PosicionarTextoDica(textoDicaUI.rectTransform);
             bool mouseEmCima = RectTransformUtility.RectangleContainsScreenPoint(botaoIniciarRect, Input.mousePosition, camCanvas);
             bool focado = mouseEmCima || usandoControle;
 
