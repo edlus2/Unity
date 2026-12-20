@@ -941,9 +941,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // a cada 12 m como detalhe fotográfico do chão, misturada com a
         // pintura por código (terra, crateras, acostamento e rocha continuam
         // por cima). Sem o arquivo, fica só a genérica por código.
+        // Organizacao nova: Texturas/Chao/ primeiro, raiz antiga de
+        // Texturas/ como reserva (nada quebra antes de mover).
         Color[] pixelsExternos = CarregarPixelsTexturaExterna(
-            "Modelos3D/Texturas/Chao_" + NomeBiomaTextura(indiceMapa),
+            "Modelos3D/Texturas/Chao/Chao_" + NomeBiomaTextura(indiceMapa),
             out int externaLargura, out int externaAltura);
+        if (pixelsExternos == null)
+            pixelsExternos = CarregarPixelsTexturaExterna(
+                "Modelos3D/Texturas/Chao_" + NomeBiomaTextura(indiceMapa),
+                out externaLargura, out externaAltura);
 
         // Crateras/buracos sorteados longe de estrada e das casinhas.
         List<Vector3> crateras = new List<Vector3>(); // x, z, raio

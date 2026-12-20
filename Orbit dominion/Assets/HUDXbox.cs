@@ -303,6 +303,23 @@ public class HUDXbox : MonoBehaviour
         return ObterImagemResources("Modelos3D/Lobby/" + nome);
     }
 
+    // Arte dos cards da tela MODOS DE JOGO. Antes ela vivia só nos
+    // campos do Inspector apontando para PNGs soltos em Assets/Scenes/
+    // (Modo_1..3); na limpeza de 19/12 esses PNGs foram apagados e os
+    // cards ficaram vazios. Agora a arte mora em Resources, na pasta
+    // organizada Modelos3D/Modos/ (Modo_Livre/Modo_Campanha/
+    // Modo_Sobrevivencia, aceita tambem Modo_1..3), e o campo do
+    // Inspector continua como reserva se ainda estiver ligado.
+    private Texture2D ObterArteModo(int indiceModo, Texture2D reservaInspector)
+    {
+        string[] nomes = { "Modo_Livre", "Modo_Campanha", "Modo_Sobrevivencia" };
+        int i = Mathf.Clamp(indiceModo, 0, 2);
+        Texture2D arte = ObterImagemResources("Modelos3D/Modos/" + nomes[i]);
+        if (arte == null)
+            arte = ObterImagemResources("Modelos3D/Modos/Modo_" + (i + 1));
+        return arte != null ? arte : reservaInspector;
+    }
+
     // Kit de ícones novo (opcional): PNGs em
     // Resources/Modelos3D/Icones/ (Icone_Moeda, Icone_Energia,
     // Icone_Vida, Icone_Escudo, Icone_Ataque, Icone_Tempo,
@@ -5961,7 +5978,7 @@ public class HUDXbox : MonoBehaviour
                 "BATALHA PERSONALIZADA",
                 "5 mapas diferentes, escolha a dificuldade e ganhe recompensa em moedas.",
                 2,
-                imgCardBatalhaLivre))
+                ObterArteModo(0, imgCardBatalhaLivre)))
             {
                 difSelecionada = 0;
                 focoBatalhaLivre = 0;
@@ -5975,7 +5992,7 @@ public class HUDXbox : MonoBehaviour
                 "MODO HISTÓRIA",
                 "Fácil, Normal e Avançado: 10 fases por nível, mini-chefe na 5 e chefe na 10.",
                 3,
-                imgCardTorreFases))
+                ObterArteModo(1, imgCardTorreFases)))
             {
                 difSelecionada = 0;
                 faseSelecionada = perfil.faseCampanhaDesbloqueada[0];
@@ -5989,7 +6006,7 @@ public class HUDXbox : MonoBehaviour
                 "DEFESA DE BASE",
                 "Prepare-se antes de cada onda em 5 mapas de cerco e bata o seu recorde.",
                 5,
-                imgCardSobrevivencia))
+                ObterArteModo(2, imgCardSobrevivencia)))
             {
                 focoSobrevivencia = mapaSobrevSelecionado;
                 telaAtual = TelaMenu.PrepSobrevivencia;
@@ -10799,21 +10816,28 @@ public class HUDXbox : MonoBehaviour
                             (0.40f + 0.60f * OpcoesOrbit.FatorClaroes);
         }
 
-        float alfa = Mathf.Max(alfaFlash, alfaVidaBaixa);
+        // Teto baixo de proposito: na foto do Edlu (19/12) a vinheta
+        // antiga (46px, alfa ate ~0,47) parecia uma moldura vermelha
+        // solida em volta da batalha. Agora e so um aviso fino nas
+        // bordas, em degrade, que some sozinho (flash de 0,38s) ou
+        // pulsa suave com a vida abaixo de 30%.
+        float alfa = Mathf.Min(0.30f, Mathf.Max(alfaFlash, alfaVidaBaixa));
         if (alfa <= 0.01f) return;
 
         Color corAnt = GUI.color;
-        float espessura = 46f;
-        // Quatro faixas com degradê simples (duas camadas por borda).
-        for (int camada = 0; camada < 2; camada++)
+        float espessuraTotal = 20f;
+        int faixas = 4;
+        for (int i = 0; i < faixas; i++)
         {
-            float esp = espessura * (camada == 0 ? 1f : 0.55f);
-            float a = alfa * (camada == 0 ? 0.55f : 0.85f);
+            float fracao = (float)i / faixas;
+            float margem = fracao * espessuraTotal;
+            float esp = espessuraTotal / faixas + 1f;
+            float a = alfa * (1f - fracao) * 0.85f;
             GUI.color = new Color(0.85f, 0.10f, 0.08f, a);
-            GUI.DrawTexture(new Rect(0f, 0f, w, esp), texBranca);
-            GUI.DrawTexture(new Rect(0f, h - esp, w, esp), texBranca);
-            GUI.DrawTexture(new Rect(0f, 0f, esp, h), texBranca);
-            GUI.DrawTexture(new Rect(w - esp, 0f, esp, h), texBranca);
+            GUI.DrawTexture(new Rect(0f, margem, w, esp), texBranca);
+            GUI.DrawTexture(new Rect(0f, h - margem - esp, w, esp), texBranca);
+            GUI.DrawTexture(new Rect(margem, 0f, esp, h), texBranca);
+            GUI.DrawTexture(new Rect(w - margem - esp, 0f, esp, h), texBranca);
         }
         GUI.color = corAnt;
     }

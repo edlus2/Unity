@@ -416,6 +416,52 @@ public static class ModeloOrbit
         return null;
     }
 
+    // Organizacao nova (pedido do Edlu em 19/12): dentro de Naves/,
+    // as naves da loja ficam em Loja/, a que comeca o jogo em
+    // Padrao/ e a do inimigo em Inimigo/; o robo do inimigo fica em
+    // Personagens/Inimigo/. O carregador procura a pasta nova
+    // PRIMEIRO e depois todas as antigas (Naves/, Personagens/,
+    // minusculas e a raiz de Modelos3D/): nada quebra antes, durante
+    // ou depois de ele mover os binarios pelo Unity.
+    public static string[] SubpastasDoModelo(string nomeModelo)
+    {
+        if (string.IsNullOrEmpty(nomeModelo)) return new string[0];
+        if (nomeModelo == NomeNavePadrao || nomeModelo == "NaveLider")
+            return new[] { "Naves/Padrao", "Naves" };
+        if (nomeModelo == "Nave_Inimigo")
+            return new[] { "Naves/Inimigo", "Naves" };
+        if (nomeModelo.StartsWith("Nave_") || nomeModelo.StartsWith("Voo_"))
+            return new[] { "Naves/Loja", "Naves" };
+        if (nomeModelo == NomeChaoInimigo)
+            return new[] { "Personagens/Inimigo", "Personagens", "Naves" };
+        if (nomeModelo.StartsWith("Chao_") && nomeModelo != "Chao_0")
+            return new[] { "Personagens", "Naves" };
+        if (nomeModelo.StartsWith("Skin_"))
+            return new[] { "Skins", "Skin" };
+        string sub = SubpastaDoModelo(nomeModelo);
+        return sub != null ? new[] { sub } : new string[0];
+    }
+
+    // Texturas organizadas por tipo (Texturas/Naves, Texturas/
+    // Soldados, Texturas/Decoracoes, Texturas/Bases, Texturas/
+    // Armas, Texturas/Personagens, Texturas/Chao). A raiz antiga de
+    // Texturas/ continua como reserva no AplicarTexturaSeFaltar.
+    public static string SubpastaTextura(string nomeModelo)
+    {
+        if (string.IsNullOrEmpty(nomeModelo)) return null;
+        if (nomeModelo == "Chao_0") return "Soldados"; // Rover
+        if (nomeModelo.StartsWith("Nave_") || nomeModelo.StartsWith("Voo_") ||
+            nomeModelo == "NaveLider") return "Naves";
+        if (nomeModelo.StartsWith("Tropa_") ||
+            nomeModelo.StartsWith("Personagem_")) return "Soldados";
+        if (nomeModelo.StartsWith("Decoracao_")) return "Decoracoes";
+        if (nomeModelo.StartsWith("Base_")) return "Bases";
+        if (nomeModelo.StartsWith("Arma_")) return "Armas";
+        if (nomeModelo.StartsWith("Chao_")) return "Personagens";
+        if (nomeModelo.StartsWith("Skin_")) return "Skins";
+        return null;
+    }
+
     public static GameObject CarregarModelo(string caminhoResources)
     {
         if (string.IsNullOrEmpty(caminhoResources)) return null;
@@ -432,30 +478,17 @@ public static class ModeloOrbit
         foreach (string candidato in candidatos)
         {
             if (prefab != null || string.IsNullOrEmpty(candidato)) continue;
-            string subpasta = SubpastaDoModelo(candidato);
-            if (subpasta != null)
+            // Pasta nova primeiro, antigas depois (incl. minusculas:
+            // bases/ e decoracoes/ foram criadas assim).
+            foreach (string subpasta in SubpastasDoModelo(candidato))
             {
+                if (prefab != null) break;
                 prefab = Resources.Load<GameObject>(
                     "Modelos3D/" + subpasta + "/" + candidato);
-                // As pastas bases/ e decoracoes/ foram criadas em
-                // minusculas: procura nelas tambem.
                 if (prefab == null)
                     prefab = Resources.Load<GameObject>(
                         "Modelos3D/" + subpasta.ToLowerInvariant() + "/" +
                         candidato);
-            }
-            // Robô de chão colocado na pasta antiga (Naves/) também é
-            // achado, sem quebrar o Rover (Chao_0 exato fica fora).
-            if (prefab == null && candidato.StartsWith("Chao_") &&
-                candidato != "Chao_0")
-            {
-                foreach (string alternativa in
-                    new[] { "Personagens", "personagens", "Naves" })
-                {
-                    prefab = Resources.Load<GameObject>(
-                        "Modelos3D/" + alternativa + "/" + candidato);
-                    if (prefab != null) break;
-                }
             }
             if (prefab == null)
                 prefab = Resources.Load<GameObject>(
@@ -686,8 +719,17 @@ public static class ModeloOrbit
                     {
                         if (textura != null ||
                             string.IsNullOrEmpty(nomeTextura)) continue;
-                        textura = Resources.Load<Texture2D>(
-                            "Modelos3D/Texturas/" + nomeTextura + "_Color");
+                        // Pasta nova por tipo primeiro
+                        // (Texturas/Naves, Texturas/Soldados...),
+                        // raiz antiga de Texturas/ como reserva.
+                        string tipoTextura = SubpastaTextura(nomeTextura);
+                        if (tipoTextura != null)
+                            textura = Resources.Load<Texture2D>(
+                                "Modelos3D/Texturas/" + tipoTextura + "/" +
+                                nomeTextura + "_Color");
+                        if (textura == null)
+                            textura = Resources.Load<Texture2D>(
+                                "Modelos3D/Texturas/" + nomeTextura + "_Color");
                         string subpasta = SubpastaDoModelo(nomeTextura);
                         if (textura == null && subpasta != null)
                             textura = Resources.Load<Texture2D>(
