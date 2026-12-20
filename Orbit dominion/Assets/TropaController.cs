@@ -450,8 +450,8 @@ public class TropaController : MonoBehaviour
         "Modelos3D/Tropa_8_CanhaoOrbital",     // 8 (era Tropa_Orbital)
         "Modelos3D/Tropa_9_TitaDestruidor",    // 9 (era Tropa_Tita)
         "Modelos3D/Tropa_10_RoverBlindado",    // 10 Rover (era Chao_0)
-        "Modelos3D/Tropa_11_BatedoraET"        // 11 Batedora ET (FBX é o
-                                               // Personagem_1_BatedoraET)
+        "Modelos3D/Tropa_11_ET"                // 11 ET (Soldados/;
+                                               // antigo Personagem_1_*)
     };
 
     private static readonly float[] AlturaAlvoPorTipo =

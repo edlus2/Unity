@@ -10,10 +10,11 @@ using UnityEngine.Playables;
 // continua a mini nave para todos. O ET vira tropa comprável porque
 // soldado PARA para atirar — aí o clip shoot combina.
 //
-// Visual: o mesmo FBX do personagem
-// (Assets/Resources/Modelos3D/Personagens/Personagem_1_BatedoraET.fbx,
-// textura solta Texturas/Personagem_1_BatedoraET_Color.jpg aplicada
-// pelo ModeloOrbit), com os clips do próprio FBX (agree = parado,
+// Visual: FBX do soldado ET
+// (Assets/Resources/Modelos3D/Soldados/Tropa_11_ET.fbx, textura
+// solta Texturas/Tropa_11_ET_Color.jpg aplicada pelo ModeloOrbit;
+// o nome/pasta antigos Personagens/Personagem_1_BatedoraET ainda
+// valem como reserva), com os clips do próprio FBX (agree = parado,
 // walk = andando, shoot = atirando parado) tocados por Playables
 // montados por código, igual ao soldado animado — sem precisar
 // criar AnimatorController no Editor. Sem o FBX do personagem, quem
@@ -101,7 +102,7 @@ public class SoldadoETOrbit : MonoBehaviour
         alturaAlvo = altura > 0.1f ? altura : 1.65f;
 
         string caminho = "Modelos3D/" +
-            ModeloOrbit.NomePersonagemBatedoraET;
+            ModeloOrbit.NomeSoldadoET;
         if (!ModeloOrbit.ExisteModelo(caminho)) return false;
 
         GameObject suporte = ModeloOrbit.Plugar(
@@ -145,11 +146,16 @@ public class SoldadoETOrbit : MonoBehaviour
     {
         int barra = caminho.LastIndexOf('/');
         string nome = barra >= 0 ? caminho.Substring(barra + 1) : caminho;
+        // Clips moram no caminho real do FBX: Soldados/ (novo),
+        // raiz de Modelos3D/ e Personagens/ com o nome antigo.
+        string nomeAntigo = ModeloOrbit.NomeAlternativoModelo(nome);
         string[] caminhosClips =
         {
-            "Modelos3D/Personagens/" + nome,
+            "Modelos3D/Soldados/" + nome,
             caminho,
-            "Modelos3D/" + nome
+            "Modelos3D/" + nome,
+            "Modelos3D/Personagens/" + nomeAntigo,
+            "Modelos3D/" + nomeAntigo
         };
         AnimationClip[] clips = null;
         foreach (string caminhoClips in caminhosClips)

@@ -119,9 +119,8 @@ public static class ModeloOrbit
         // mesmo motivo acima.
         public const float ChaoInimigo = 0f;
 
-        // Personagem de chão animado da Batedora ET
-        // (Personagens/Personagem_1_BatedoraET.fbx). Mexa aqui se ele
-        // entrar de costas/de lado ao pousar.
+        // Soldado ET animado (Soldados/Tropa_11_ET.fbx). Mexa aqui
+        // se ele entrar de costas/de lado na batalha.
         public const float PersonagemBatedoraET = 0f;
 
         // DORMENTE: giro da antiga navinha de ET de chão
@@ -166,10 +165,16 @@ public static class ModeloOrbit
     };
 
     public const string NomeNavePadrao = "Nave_Padrao";      // era NaveLider
-    // Personagem ET (soldado comprável, SoldadoETOrbit):
-    // Personagens/Personagem_1_BatedoraET.fbx, com rig e clips
-    // agree/walk/shoot. (Limpeza 19/12: forma pousada ET do líder
-    // removida; o soldado fica.)
+    // ET (soldado comprável id 11, SoldadoETOrbit):
+    // Soldados/Tropa_11_ET.fbx, com rig e clips agree/walk/shoot,
+    // textura Texturas/Tropa_11_ET_Color.jpg. (Limpeza 19/12:
+    // forma pousada ET do líder removida; o soldado fica, agora na
+    // pasta Soldados/ igual às outras tropas, a pedido do Edlu.)
+    public const string NomeSoldadoET = "Tropa_11_ET";
+    // Nome antigo do mesmo FBX, quando ele morava em Personagens/.
+    // Continua como reserva no carregador/textura/clips: se o
+    // pacote novo ainda não foi extraído, o arquivo antigo ainda
+    // é achado; depois de extrair, pode apagar o antigo.
     public const string NomePersonagemBatedoraET = "Personagem_1_BatedoraET";
     // Arma separada da Batedora ET (Armas/Arma_1_BatedoraET.fbx,
     // textura em Texturas/Arma_1_BatedoraET_Color.jpg): presa na mão
@@ -222,8 +227,8 @@ public static class ModeloOrbit
         "Tropa_8_CanhaoOrbital",     // 8 Canhão Orbital (era Tropa_Orbital)
         "Tropa_9_TitaDestruidor",    // 9 Titã Destruidor (era Tropa_Tita)
         "Tropa_10_RoverBlindado",    // 10 Rover Blindado (era Chao_0)
-        "Tropa_11_BatedoraET"        // 11 Batedora ET (modelo é o
-                                     // Personagem_1_BatedoraET, ver alias)
+        "Tropa_11_ET"                // 11 ET (soldado, em Soldados/;
+                                     // nome antigo no alias abaixo)
     };
 
     private static readonly string[] NomesAntigosTropaPorTipo =
@@ -232,9 +237,9 @@ public static class ModeloOrbit
         "Tropa_Artilharia", "Tropa_Colosso", "Tropa_Corredor",
         "Tropa_Sniper", "Tropa_Walker", "Tropa_Orbital", "Tropa_Tita",
         "Chao_0",
-        // A tropa 11 usa o FBX do personagem ET (não existe arquivo
-        // Tropa_11_*): o alias faz o carregador achar o personagem em
-        // Personagens/ e a textura dele em Texturas/.
+        // A tropa 11 é o Tropa_11_ET em Soldados/; o alias mantém o
+        // nome antigo Personagem_1_BatedoraET (Personagens/) e a
+        // textura antiga como reserva durante a troca de pasta.
         NomePersonagemBatedoraET
     };
 
