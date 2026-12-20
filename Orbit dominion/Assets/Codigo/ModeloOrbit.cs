@@ -725,9 +725,9 @@ public static class ModeloOrbit
         Vector3 ancora = opcoes.ancoragem == Ancoragem.Base
             ? new Vector3(limites.center.x, limites.min.y, limites.center.z)
             : limites.center;
-        Vector3 alvo = (pai != null ? pai.position : Vector3.zero)
+        Vector3 posicaoAlvo = (pai != null ? pai.position : Vector3.zero)
             + Vector3.up * opcoes.deslocamentoY;
-        suporte.transform.position += alvo - ancora;
+        suporte.transform.position += posicaoAlvo - ancora;
         return true;
     }
 
