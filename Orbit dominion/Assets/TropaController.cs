@@ -44,8 +44,9 @@ public class TropaController : MonoBehaviour
 
     private Transform visualTropa;
     private SoldadoETOrbit soldadoET; // só a tropa 11 (Batedora ET)
+    private SoldadoRecrutaOrbit soldadoRecruta; // só a tropa 0 (Soldado)
 
-    // Lidos pelo SoldadoETOrbit (clips andar/parado/atirar).
+    // Lidos pelo SoldadoETOrbit/SoldadoRecrutaOrbit (clips).
     public float SegundosDesdeUltimoTiro => tempoDesdeTiro;
     public float IntensidadeAndarVisual => intensidadeAndar;
     private Vector3 visualPosicaoBase;
@@ -379,11 +380,14 @@ public class TropaController : MonoBehaviour
 
     private void AtirarEm(Vector3 alvoPos)
     {
-        // Batedora ET atira da ponta da arma na mão; as demais, do
+        // Batedora ET e Soldado atiram da ponta da arma na mão (o
+        // soldado, da mão enquanto a arma não existe); as demais, do
         // centro do corpo, como sempre.
         Vector3 origem = soldadoET != null
             ? soldadoET.PosicaoBocaArma()
-            : transform.position + Vector3.up * 0.4f;
+            : soldadoRecruta != null
+                ? soldadoRecruta.PosicaoBocaArma()
+                : transform.position + Vector3.up * 0.4f;
         Vector3 dir = (new Vector3(alvoPos.x, origem.y, alvoPos.z) - origem).normalized;
         tempoDesdeTiro = 0f;
         EfeitosOrbit.Faiscas(origem + dir * 0.75f,
@@ -537,6 +541,7 @@ public class TropaController : MonoBehaviour
 
         GameObject visual = CriarVisualTropa(transform, tipo, corFaccao, compensacao, this);
         soldadoET = visual.GetComponent<SoldadoETOrbit>();
+        soldadoRecruta = visual.GetComponent<SoldadoRecrutaOrbit>();
         visualTropa = visual.transform;
         // Raiz fica 0,5 m acima do solo: pés do visual no chão.
         visualPosicaoBase = new Vector3(0f, -0.5f * compensacao.y, 0f);
@@ -568,6 +573,20 @@ public class TropaController : MonoBehaviour
         GameObject visual = new GameObject("Visual_Tropa");
         visual.transform.SetParent(pai, false);
         visual.transform.localScale = compensacaoEscala;
+
+        // Soldado básico (robô azul do Tripo, tropa 0): personagem
+        // animado, arma depois (SoldadoRecrutaOrbit). Sem o FBX
+        // novo/clips, cai na forma primitiva — extrair o pacote do
+        // soldado antes de testar, senão o modelo antigo some.
+        if (tipoSeguro == SoldadoRecrutaOrbit.IdTropa)
+        {
+            if (SoldadoRecrutaOrbit.TentarMontar(visual, corFaccao, tropaDona,
+                    alturaAlvo > 0.1f
+                        ? alturaAlvo : AlturaAlvoPorTipo[tipoSeguro]))
+                return visual;
+            MontarVisualPrimitivo(visual.transform, tipoSeguro, corFaccao);
+            return visual;
+        }
 
         // Batedora ET: personagem animado + arma na mão
         // (SoldadoETOrbit). Sem o FBX do personagem, cai na forma
@@ -692,9 +711,10 @@ public class TropaController : MonoBehaviour
 
         if (visualTropa == null) return; // prefab externo: só a sombra
 
-        // Batedora ET já anima pelos clips (andar/parado/atirar):
-        // sem bob/inclinação por código por cima, senão dobra.
-        if (soldadoET != null)
+        // Batedora ET e Soldado já animam pelos clips
+        // (andar/parado/atirar): sem bob/inclinação por código por
+        // cima, senão dobra.
+        if (soldadoET != null || soldadoRecruta != null)
         {
             visualTropa.localPosition = visualPosicaoBase;
             visualTropa.localRotation = Quaternion.identity;

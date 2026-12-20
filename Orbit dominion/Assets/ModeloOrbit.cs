@@ -175,6 +175,11 @@ public static class ModeloOrbit
     // direita do soldado ET por código (SoldadoETOrbit). Cano ao
     // longo do +X do arquivo, sem material FactionColor.
     public const string NomeArmaBatedoraET = "Arma_1_BatedoraET";
+    // Arma do soldado básico (tropa 0): ainda NÃO existe — Edlu vai
+    // gerar depois. Quando existir Armas/Arma_0_SoldadoRecruta.fbx,
+    // o SoldadoRecrutaOrbit prende na mão direita sozinho, igual à
+    // arma do ET.
+    public const string NomeArmaSoldadoRecruta = "Arma_0_SoldadoRecruta";
     public const string NomeChaoET = "Chao_NavinhaET";       // era Chao_ET
     // Robô de uma roda do comandante inimigo (forma pousada dele):
     // Personagens/Chao_Inimigo.fbx INTEIRO, uma peça só, do jeito que
@@ -330,6 +335,14 @@ public static class ModeloOrbit
     public static string CaminhoModeloArmaBatedoraET()
     {
         string caminho = "Modelos3D/" + NomeArmaBatedoraET;
+        return ExisteModelo(caminho) ? caminho : null;
+    }
+
+    // Arma do soldado básico, ou null enquanto o Edlu não gerar o
+    // modelo (a tropa aparece sem arma, sem erro).
+    public static string CaminhoModeloArmaSoldadoRecruta()
+    {
+        string caminho = "Modelos3D/" + NomeArmaSoldadoRecruta;
         return ExisteModelo(caminho) ? caminho : null;
     }
 

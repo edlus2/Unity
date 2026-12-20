@@ -713,10 +713,12 @@ public class HUDXbox : MonoBehaviour
         pivo.transform.localRotation = Quaternion.identity;
         pivo.transform.localScale = Vector3.one;
 
-        // Batedora ET: vitrine pelo visual animado da batalha (ET +
-        // arma na mão, idle), não pelo FBX cru em pose de descanso.
+        // Batedora ET e Soldado: vitrine pelo visual animado da
+        // batalha (idle/mirando), não pelo FBX cru em pose de
+        // descanso.
         GameObject suporte = (caminho != null &&
-                tipoTropaPrimitivo != SoldadoETOrbit.IdTropa)
+                tipoTropaPrimitivo != SoldadoETOrbit.IdTropa &&
+                tipoTropaPrimitivo != SoldadoRecrutaOrbit.IdTropa)
             ? ModeloOrbit.Plugar(pivo.transform, caminho,
                 new ModeloOrbit.Opcoes
                 {
@@ -732,15 +734,16 @@ public class HUDXbox : MonoBehaviour
         {
             // Tropa sem FBX: forma primitiva da batalha, encolhida
             // para o enquadramento da vitrine e centrada no pivô.
-            bool ehSoldadoET =
-                tipoTropaPrimitivo == SoldadoETOrbit.IdTropa;
+            bool ehSoldadoAnimado =
+                tipoTropaPrimitivo == SoldadoETOrbit.IdTropa ||
+                tipoTropaPrimitivo == SoldadoRecrutaOrbit.IdTropa;
             GameObject visual = TropaController.CriarVisualTropa(
                 pivo.transform, tipoTropaPrimitivo,
                 new Color(0.20f, 0.55f, 1.00f),
-                ehSoldadoET
+                ehSoldadoAnimado
                     ? new Vector3(0.5f, 0.5f, 0.5f)
                     : new Vector3(0.34f, 0.34f, 0.34f),
-                null, ehSoldadoET ? 0.82f : -1f);
+                null, ehSoldadoAnimado ? 0.82f : -1f);
             if (visual != null)
             {
                 visual.transform.localPosition = new Vector3(0f, -0.25f, 0f);
