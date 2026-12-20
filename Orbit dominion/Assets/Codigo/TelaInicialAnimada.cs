@@ -93,10 +93,14 @@ public class TelaInicialAnimada : MonoBehaviour
             // Botao INICIAR no meio, embaixo do icone + nome da arte
             // nova do fundo (Fundo_inicio 1920x1080: titulo termina
             // ~60% da altura; botao centrado logo abaixo dele).
+            if (painelTelaInicial != null && botaoIniciarRect.parent != painelTelaInicial.transform)
+                botaoIniciarRect.SetParent(painelTelaInicial.transform, false);
             botaoIniciarRect.anchorMin = new Vector2(0.5f, 0.5f);
             botaoIniciarRect.anchorMax = new Vector2(0.5f, 0.5f);
             botaoIniciarRect.pivot = new Vector2(0.5f, 0.5f);
-            botaoIniciarRect.anchoredPosition = new Vector2(0f, -290f);
+            botaoIniciarRect.sizeDelta = new Vector2(380f, 96f);
+            botaoIniciarRect.anchoredPosition = new Vector2(0f, -300f);
+            botaoIniciarRect.gameObject.SetActive(true);
             escalaBaseBotao = botaoIniciarRect.localScale;
             ConfigurarBordaETextoBotao();
         }
@@ -119,6 +123,49 @@ public class TelaInicialAnimada : MonoBehaviour
         CriarHaloIcone();
         CriarFaiscas();
         CriarEstrelasCadentes();
+        EsconderQuadradosBrancos();
+        if (botaoIniciarRect != null) botaoIniciarRect.SetAsLastSibling();
+        if (textoDicaUI != null) textoDicaUI.transform.SetAsLastSibling();
+    }
+
+    // Quadrado branco da foto: imagem grande sem arte (sprite
+    // branco/vazio da cena) por cima do fundo. Esconde qualquer
+    // Image grande, branca e opaca que nao seja fundo nem botao.
+    private void EsconderQuadradosBrancos()
+    {
+        if (painelTelaInicial == null) return;
+        Image[] imagens = painelTelaInicial.GetComponentsInChildren<Image>(true);
+        foreach (Image img in imagens)
+        {
+            if (img == null) continue;
+            if (imagemFundo != null && img.transform == imagemFundo) continue;
+            if (botaoIniciarRect != null && img.transform == botaoIniciarRect) continue;
+            if (img == imagemVeuGradiente || img == imagemHaloIcone
+                || img == imagemBrilhoBotao) continue;
+            RectTransform rt = img.rectTransform;
+            bool grande = rt.rect.width > 300f && rt.rect.height > 200f;
+            bool brancaOpaca = img.color.a > 0.9f && img.color.r > 0.9f
+                && img.color.g > 0.9f && img.color.b > 0.9f;
+            if (grande && brancaOpaca)
+                img.enabled = false;
+        }
+    }
+
+    private void GarantirTextoBotao()
+    {
+        if (botaoIniciarRect == null) return;
+        if (botaoIniciarRect.GetComponentInChildren<Text>(true) != null) return;
+        GameObject obj = new GameObject("Texto_Iniciar", typeof(RectTransform), typeof(Text));
+        obj.transform.SetParent(botaoIniciarRect, false);
+        RectTransform rt = obj.GetComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+        Text txt = obj.GetComponent<Text>();
+        txt.text = "INICIAR";
+        txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        txt.fontSize = 34; txt.fontStyle = FontStyle.Bold;
+        txt.alignment = TextAnchor.MiddleCenter;
+        txt.color = Color.white; txt.raycastTarget = false;
     }
 
     private Image imagemBotao;
@@ -195,11 +242,14 @@ public class TelaInicialAnimada : MonoBehaviour
         if (botaoIniciarRect != null)
         {
             Image imgBotao = botaoIniciarRect.GetComponent<Image>();
-            if (imgBotao != null && imgBotao.sprite == null)
+            if (imgBotao != null)
             {
                 Sprite botao = CarregarSpriteLobby("Botoa_inicio");
                 if (botao != null) imgBotao.sprite = botao;
+                imgBotao.color = Color.white;
+                imgBotao.raycastTarget = true;
             }
+            GarantirTextoBotao();
         }
     }
 
