@@ -45,6 +45,21 @@ public class TelaInicialAnimada : MonoBehaviour
     private Image imagemBrilhoBotao;
     private Vector2[] brilhosAncoraBase;
 
+    // Vida extra da arte nova (10 naves + icone no centro): halo
+    // pulsante atras do icone, faiscas em cruz piscando, estrelas
+    // cadentes cruzando devagar e zoom/pan bem lento no fundo.
+    // Tudo imagem de UI procedural, sem modelo nem particula 3D.
+    private Image imagemHaloIcone;
+    private RectTransform[] faiscasRect;
+    private Image[] faiscasImg;
+    private float[] faiscasFase;
+    private RectTransform[] cadentesRect;
+    private Image[] cadentesImg;
+    private Vector2[] cadentesInicio;
+    private float[] cadentesProgresso;
+    private float[] cadentesDuracao;
+    private float[] cadentesEspera;
+
     void Awake()
     {
         telaInicialAberta = true;
@@ -101,6 +116,9 @@ public class TelaInicialAnimada : MonoBehaviour
         CriarVeuGradiente();
         CriarBrilhoBotao();
         CriarBrilhosSuaves();
+        CriarHaloIcone();
+        CriarFaiscas();
+        CriarEstrelasCadentes();
     }
 
     private Image imagemBotao;
@@ -341,6 +359,171 @@ public class TelaInicialAnimada : MonoBehaviour
         return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
     }
 
+    // Halo ciano grande atras do icone central da arte: pulsa
+    // devagar como se o icone estivesse energizado.
+    private void CriarHaloIcone()
+    {
+        if (painelTelaInicial == null) return;
+        if (painelTelaInicial.transform.Find("Halo_Icone_Menu") != null) return;
+
+        GameObject obj = new GameObject("Halo_Icone_Menu", typeof(RectTransform), typeof(Image));
+        obj.transform.SetParent(painelTelaInicial.transform, false);
+        if (botaoIniciarRect != null && botaoIniciarRect.parent == painelTelaInicial.transform)
+            obj.transform.SetSiblingIndex(botaoIniciarRect.GetSiblingIndex());
+
+        RectTransform rt = obj.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.60f);
+        rt.anchorMax = new Vector2(0.5f, 0.60f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = new Vector2(620f, 620f);
+
+        imagemHaloIcone = obj.GetComponent<Image>();
+        imagemHaloIcone.sprite = CriarSpriteBrilhoSuave();
+        imagemHaloIcone.raycastTarget = false;
+        imagemHaloIcone.color = new Color(0.30f, 0.85f, 1f, 0.16f);
+    }
+
+    // Faiscas em cruz (estrela de 4 pontas) piscando em pontos
+    // fixos ao redor das naves e do icone, sem cobrir o titulo.
+    private void CriarFaiscas()
+    {
+        if (painelTelaInicial == null) return;
+        if (painelTelaInicial.transform.Find("Faiscas_Menu") != null) return;
+
+        GameObject container = new GameObject("Faiscas_Menu", typeof(RectTransform));
+        container.transform.SetParent(painelTelaInicial.transform, false);
+        RectTransform rtc = container.GetComponent<RectTransform>();
+        rtc.anchorMin = Vector2.zero;
+        rtc.anchorMax = Vector2.one;
+        rtc.offsetMin = Vector2.zero;
+        rtc.offsetMax = Vector2.zero;
+        if (botaoIniciarRect != null && botaoIniciarRect.parent == painelTelaInicial.transform)
+            container.transform.SetSiblingIndex(botaoIniciarRect.GetSiblingIndex());
+
+        Vector2[] pontos =
+        {
+            new Vector2(0.16f, 0.78f), new Vector2(0.30f, 0.62f),
+            new Vector2(0.38f, 0.84f), new Vector2(0.62f, 0.86f),
+            new Vector2(0.72f, 0.66f), new Vector2(0.86f, 0.80f),
+            new Vector2(0.24f, 0.34f), new Vector2(0.78f, 0.32f),
+        };
+        Sprite sprite = CriarSpriteFaisca();
+        faiscasRect = new RectTransform[pontos.Length];
+        faiscasImg = new Image[pontos.Length];
+        faiscasFase = new float[pontos.Length];
+        for (int i = 0; i < pontos.Length; i++)
+        {
+            GameObject obj = new GameObject("Faisca_" + i, typeof(RectTransform), typeof(Image));
+            obj.transform.SetParent(container.transform, false);
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = pontos[i];
+            rt.anchorMax = pontos[i];
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            float tam = Random.Range(34f, 58f);
+            rt.sizeDelta = new Vector2(tam, tam);
+            Image img = obj.GetComponent<Image>();
+            img.sprite = sprite;
+            img.raycastTarget = false;
+            img.color = new Color(0.75f, 0.97f, 1f, 0f);
+            faiscasRect[i] = rt;
+            faiscasImg[i] = img;
+            faiscasFase[i] = Random.Range(0f, Mathf.PI * 2f);
+        }
+    }
+
+    private Sprite CriarSpriteFaisca()
+    {
+        int size = 64;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        float centro = (size - 1) * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Abs(x - centro) / centro;
+                float dy = Mathf.Abs(y - centro) / centro;
+                float cruz = Mathf.Max(
+                    Mathf.Pow(Mathf.Clamp01(1f - dx), 3f) * Mathf.Pow(Mathf.Clamp01(1f - dy * 6f), 1.5f),
+                    Mathf.Pow(Mathf.Clamp01(1f - dy), 3f) * Mathf.Pow(Mathf.Clamp01(1f - dx * 6f), 1.5f));
+                float nucleo = Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy)), 3f);
+                float alpha = Mathf.Clamp01(cruz + nucleo);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+            }
+        }
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+    }
+
+    // Tres riscos de luz cruzando o ceu de tempos em tempos,
+    // como tiro/estrela cadente ao fundo das naves.
+    private void CriarEstrelasCadentes()
+    {
+        if (painelTelaInicial == null) return;
+        if (painelTelaInicial.transform.Find("Cadentes_Menu") != null) return;
+
+        GameObject container = new GameObject("Cadentes_Menu", typeof(RectTransform));
+        container.transform.SetParent(painelTelaInicial.transform, false);
+        RectTransform rtc = container.GetComponent<RectTransform>();
+        rtc.anchorMin = Vector2.zero;
+        rtc.anchorMax = Vector2.one;
+        rtc.offsetMin = Vector2.zero;
+        rtc.offsetMax = Vector2.zero;
+        if (imagemVeuGradiente != null)
+            container.transform.SetSiblingIndex(imagemVeuGradiente.transform.GetSiblingIndex() + 1);
+
+        Sprite sprite = CriarSpriteRiscoLuz();
+        int qtd = 3;
+        cadentesRect = new RectTransform[qtd];
+        cadentesImg = new Image[qtd];
+        cadentesInicio = new Vector2[qtd];
+        cadentesProgresso = new float[qtd];
+        cadentesDuracao = new float[qtd];
+        cadentesEspera = new float[qtd];
+        for (int i = 0; i < qtd; i++)
+        {
+            GameObject obj = new GameObject("Cadente_" + i, typeof(RectTransform), typeof(Image));
+            obj.transform.SetParent(container.transform, false);
+            RectTransform rt = obj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(340f, 14f);
+            rt.localRotation = Quaternion.Euler(0f, 0f, -24f);
+            Image img = obj.GetComponent<Image>();
+            img.sprite = sprite;
+            img.raycastTarget = false;
+            img.color = new Color(0.65f, 0.95f, 1f, 0f);
+            cadentesRect[i] = rt;
+            cadentesImg[i] = img;
+            cadentesProgresso[i] = 1f;
+            cadentesDuracao[i] = 1.6f;
+            cadentesEspera[i] = 0.8f + i * 2.7f;
+        }
+    }
+
+    private Sprite CriarSpriteRiscoLuz()
+    {
+        int largura = 128;
+        int altura = 16;
+        Texture2D tex = new Texture2D(largura, altura, TextureFormat.RGBA32, false);
+        for (int y = 0; y < altura; y++)
+        {
+            float dy = Mathf.Abs(y - (altura - 1) * 0.5f) / ((altura - 1) * 0.5f);
+            float faixa = Mathf.Pow(Mathf.Clamp01(1f - dy), 2f);
+            for (int x = 0; x < largura; x++)
+            {
+                float fx = (float)x / (largura - 1);
+                // Cabeca brilhante na direita, cauda sumindo p/ esquerda.
+                float alpha = faixa * Mathf.Pow(fx, 2.2f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+            }
+        }
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, largura, altura), new Vector2(0.5f, 0.5f));
+    }
+
     void Update()
     {
         if (painelTelaInicial != null && painelTelaInicial.activeSelf != telaInicialAberta)
@@ -467,6 +650,108 @@ public class TelaInicialAnimada : MonoBehaviour
                     brilhosRect[i].anchorMin = ancora;
                     brilhosRect[i].anchorMax = ancora;
                 }
+            }
+        }
+        // 6. Vida da arte nova: fundo respirando (zoom/pan lento),
+        // halo do icone pulsando, faiscas e estrelas cadentes.
+        if (imagemFundo != null)
+        {
+            if (OpcoesOrbit.reduzirTremida)
+            {
+                imagemFundo.localScale = Vector3.one * 1.02f;
+                imagemFundo.anchoredPosition = Vector2.zero;
+            }
+            else
+            {
+                float zoom = 1.035f + 0.010f * Mathf.Sin(Time.unscaledTime * 0.16f);
+                imagemFundo.localScale = Vector3.one * zoom;
+                imagemFundo.anchoredPosition = new Vector2(
+                    Mathf.Sin(Time.unscaledTime * 0.11f) * 10f,
+                    Mathf.Cos(Time.unscaledTime * 0.09f) * 6f);
+            }
+        }
+
+        if (imagemHaloIcone != null)
+        {
+            float pulsoHalo = OpcoesOrbit.reduzirClaroes
+                ? 0.7f
+                : 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 1.6f);
+            float alphaHalo = 0.17f * pulsoHalo
+                * (OpcoesOrbit.reduzirClaroes ? 0.45f : 1f)
+                * (OpcoesOrbit.altoContraste ? 0.6f : 1f);
+            imagemHaloIcone.color = new Color(0.30f, 0.85f, 1f, alphaHalo);
+            float escalaHalo = OpcoesOrbit.reduzirTremida
+                ? 1f
+                : 1f + 0.045f * Mathf.Sin(Time.unscaledTime * 1.6f);
+            imagemHaloIcone.rectTransform.localScale =
+                new Vector3(escalaHalo, escalaHalo, 1f);
+        }
+
+        if (faiscasImg != null)
+        {
+            int qtdFaiscas = OpcoesOrbit.qualidadeGrafica <= 0
+                ? Mathf.Min(faiscasImg.Length, 4)
+                : faiscasImg.Length;
+            for (int i = 0; i < faiscasImg.Length; i++)
+            {
+                if (faiscasImg[i] == null) continue;
+                if (i >= qtdFaiscas)
+                {
+                    faiscasImg[i].color = new Color(0.75f, 0.97f, 1f, 0f);
+                    continue;
+                }
+                float ondaF = (Mathf.Sin(Time.unscaledTime * 2.1f + faiscasFase[i]) + 1f) * 0.5f;
+                float alphaF = Mathf.Pow(ondaF, 3f) * 0.85f
+                    * (OpcoesOrbit.reduzirClaroes ? 0.35f : 1f);
+                faiscasImg[i].color = new Color(0.75f, 0.97f, 1f, alphaF);
+                if (faiscasRect != null && faiscasRect[i] != null)
+                {
+                    float escalaF = 0.75f + 0.45f * ondaF;
+                    faiscasRect[i].localScale = new Vector3(escalaF, escalaF, 1f);
+                    faiscasRect[i].localRotation = Quaternion.Euler(
+                        0f, 0f, Time.unscaledTime * 14f + faiscasFase[i] * 20f);
+                }
+            }
+        }
+
+        if (cadentesImg != null)
+        {
+            int qtdCadentes = OpcoesOrbit.qualidadeGrafica <= 0
+                ? 1
+                : cadentesImg.Length;
+            for (int i = 0; i < cadentesImg.Length; i++)
+            {
+                if (cadentesImg[i] == null || cadentesRect[i] == null) continue;
+                if (i >= qtdCadentes)
+                {
+                    cadentesImg[i].color = new Color(0.65f, 0.95f, 1f, 0f);
+                    continue;
+                }
+                if (cadentesProgresso[i] >= 1f)
+                {
+                    cadentesEspera[i] -= Time.unscaledDeltaTime;
+                    cadentesImg[i].color = new Color(0.65f, 0.95f, 1f, 0f);
+                    if (cadentesEspera[i] <= 0f)
+                    {
+                        cadentesProgresso[i] = 0f;
+                        cadentesDuracao[i] = Random.Range(1.3f, 2.0f);
+                        cadentesInicio[i] = new Vector2(
+                            Random.Range(-820f, -260f),
+                            Random.Range(180f, 460f));
+                    }
+                    continue;
+                }
+                cadentesProgresso[i] += Time.unscaledDeltaTime
+                    / Mathf.Max(0.1f, cadentesDuracao[i]);
+                float progC = Mathf.Clamp01(cadentesProgresso[i]);
+                // Desce da esquerda p/ direita, na diagonal do risco.
+                cadentesRect[i].anchoredPosition = cadentesInicio[i]
+                    + new Vector2(1250f * progC, -555f * progC);
+                float alphaC = Mathf.Sin(progC * Mathf.PI) * 0.75f
+                    * (OpcoesOrbit.reduzirClaroes ? 0.35f : 1f);
+                cadentesImg[i].color = new Color(0.65f, 0.95f, 1f, alphaC);
+                if (cadentesProgresso[i] >= 1f)
+                    cadentesEspera[i] = Random.Range(2.5f, 6.5f);
             }
         }
     }
