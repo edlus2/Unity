@@ -5,6 +5,20 @@ public class BaseController : MonoBehaviour
 {
     public enum Dono { Neutro, Jogador, Inimigo }
 
+    // Cor de FACCAO fixa (21/12, foto do Edlu): antes vinha do
+    // matJogador, que o GameManager pinta com a cor do PERSONAGEM
+    // equipado (Rainha Enxame = magenta, Mutante = roxo...) e a
+    // fundacao/bandeira/luzes da base saiam rosa neon, brigando
+    // com a base azul. Personagem mantem a cor dele na nave; a
+    // faccao no mapa e sempre azul (jogador) x vermelho (inimigo),
+    // neutro ambar -- leitura de time igual em qualquer personagem.
+    public static Color CorFaccao(Dono quem)
+    {
+        if (quem == Dono.Jogador) return new Color(0.15f, 0.55f, 1f);
+        if (quem == Dono.Inimigo) return new Color(0.92f, 0.18f, 0.14f);
+        return new Color(1f, 0.78f, 0.18f);
+    }
+
     [Header("Identificação da Base")]
     public Dono dono = Dono.Neutro;
     public bool ehBaseCentral = false;
@@ -518,8 +532,7 @@ public class BaseController : MonoBehaviour
             tc.tipoTropa = dados.id;
         }
 
-        Color corAlvo = (dono == Dono.Jogador && matJogador != null)
-            ? matJogador.color : new Color(0.92f, 0.15f, 0.15f);
+        Color corAlvo = CorFaccao(dono);
         tc.corFaccao = corAlvo;
 
         bool nasceuDePrefabDoInspector = dados != null && prefabsSoldados3D != null &&
@@ -615,7 +628,7 @@ public class BaseController : MonoBehaviour
     private void DispararRaioOuProjetil(Vector3 origem, Vector3 destino, float danoProj)
     {
         Vector3 dir = (new Vector3(destino.x, origem.y, destino.z) - origem).normalized;
-        Color corRaio = (dono == Dono.Jogador && matJogador != null) ? matJogador.color : new Color(1f, 0.25f, 0.1f);
+        Color corRaio = CorFaccao(dono);
 
         OndaVisual.CriarOnda(origem, corRaio, ehBaseCentral ? 4.5f : 2.8f, 0.25f);
         EfeitosOrbit.Faiscas(origem + dir * 0.8f, corRaio, ehBaseCentral ? 10 : 7);
@@ -669,9 +682,7 @@ public class BaseController : MonoBehaviour
                 dono = atacante;
                 vidaAtual = vidaMaxima;
                 AtualizarStatusPorNivel();
-                Color corOnda = (atacante == Dono.Neutro) ? new Color(1f, 0.85f, 0.1f)
-                              : (atacante == Dono.Jogador && matJogador != null) ? matJogador.color
-                              : new Color(0.92f, 0.15f, 0.15f);
+                Color corOnda = CorFaccao(atacante);
                 // Explosão da tomada + anel de captura na cor do novo dono.
                 EfeitosOrbit.Explosao(transform.position + Vector3.up * 1.2f, 1.7f, corOnda);
                 EfeitosOrbit.AnelCaptura(transform.position, corOnda, 7.5f);
@@ -1147,20 +1158,20 @@ public class BaseController : MonoBehaviour
             0.21f, 0.05f, 0.16f, MaterialPadBioma(bioma, false));
 
         // Faixa emissiva da faccao contornando a laje (cor do dono).
-        Color corInicialPad = new Color(1f, 0.85f, 0.1f);
+        Color corInicialPad = CorFaccao(Dono.Neutro);
         float fx = largura * 0.5f - 0.34f;
         float fz = profundidade * 0.5f - 0.34f;
         ModeloOrbit.Parte(pt, "Faccao_PadFaixa_Frente", PrimitiveType.Cube,
-            new Vector3(0f, 0.175f, fz), new Vector3(fx * 2f, 0.03f, 0.10f),
+            new Vector3(0f, 0.175f, fz), new Vector3(fx * 2f, 0.035f, 0.15f),
             corInicialPad, true, false);
         ModeloOrbit.Parte(pt, "Faccao_PadFaixa_Tras", PrimitiveType.Cube,
-            new Vector3(0f, 0.175f, -fz), new Vector3(fx * 2f, 0.03f, 0.10f),
+            new Vector3(0f, 0.175f, -fz), new Vector3(fx * 2f, 0.035f, 0.15f),
             corInicialPad, true, false);
         ModeloOrbit.Parte(pt, "Faccao_PadFaixa_Esq", PrimitiveType.Cube,
-            new Vector3(-fx, 0.175f, 0f), new Vector3(0.10f, 0.03f, fz * 2f),
+            new Vector3(-fx, 0.175f, 0f), new Vector3(0.15f, 0.035f, fz * 2f),
             corInicialPad, true, false);
         ModeloOrbit.Parte(pt, "Faccao_PadFaixa_Dir", PrimitiveType.Cube,
-            new Vector3(fx, 0.175f, 0f), new Vector3(0.10f, 0.03f, fz * 2f),
+            new Vector3(fx, 0.175f, 0f), new Vector3(0.15f, 0.035f, fz * 2f),
             corInicialPad, true, false);
 
         // Pilares baixos nos cantos com tampa de luz da faccao e
@@ -1376,7 +1387,7 @@ public class BaseController : MonoBehaviour
             float irregular = 0.86f + 0.14f * Mathf.PerlinNoise(
                 Mathf.Cos(angulo) * 1.6f + 5f, Mathf.Sin(angulo) * 1.6f + 9f);
             float raio = Mathf.Sqrt(u * u + v * v) * 2f / irregular;
-            float alfa = (1f - Mathf.SmoothStep(0.52f, 1f, raio)) * 0.82f;
+            float alfa = (1f - Mathf.SmoothStep(0.52f, 1f, raio)) * 0.62f;
             float ruido = Mathf.PerlinNoise(u * 26f + 31f, v * 26f + 17f);
             alfa *= 0.75f + ruido * 0.35f;
             Color cor = terra * (0.82f + ruido * 0.36f);
@@ -1521,7 +1532,9 @@ public class BaseController : MonoBehaviour
             if (r.gameObject.name.StartsWith("Faccao_Bandeira"))
                 r.sharedMaterial = ModeloOrbit.MaterialCor(corAlvo);
             if (r.gameObject.name.StartsWith("Faccao_Pad"))
-                r.sharedMaterial = ModeloOrbit.MaterialEmissivo(corAlvo, 1.1f);
+                // Brilho contido: faixa de luz de pista, nao neon
+                // estourado (foto 21/12, faixa rosa forte demais).
+                r.sharedMaterial = ModeloOrbit.MaterialEmissivo(corAlvo, 0.65f);
         }
         foreach (LuzTopoBaseOrbit luz in GetComponentsInChildren<LuzTopoBaseOrbit>(true))
             luz.corDono = corAlvo;
@@ -1611,11 +1624,7 @@ public class BaseController : MonoBehaviour
         GarantirVisualBase3D();
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
 
-        Color corAlvo = new Color(1f, 0.85f, 0.1f);
-        if (dono == Dono.Jogador)
-            corAlvo = (matJogador != null) ? matJogador.color : new Color(0.12f, 0.55f, 1f);
-        else if (dono == Dono.Inimigo)
-            corAlvo = new Color(0.92f, 0.15f, 0.15f);
+        Color corAlvo = CorFaccao(dono);
 
         // Base evoluída fica um pouco maior (só visual).
         if (visualCasinha != null)

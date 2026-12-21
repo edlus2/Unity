@@ -390,8 +390,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
             default: // 0 Planície: dia claro e limpo
                 corSol = new Color(1f, 0.93f, 0.80f);
-                intensidadeSol = 1.30f;
-                forcaSombra = 0.88f;
+                intensidadeSol = 1.42f;
+                forcaSombra = 0.92f;
                 anguloSol = new Vector3(38f, -42f, 0f); // sol lateral (foto referencia)
                 corNeblina = new Color(0.72f, 0.84f, 0.95f);
                 neblinaInicio = 110f;
@@ -1136,7 +1136,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 cor = Color.Lerp(cor, corAlta, Mathf.SmoothStep(0.68f, 0.95f, tRampa));
                 // Manchas secas/amareladas e sombras suaves de mato.
                 cor = Color.Lerp(cor, corSeco, Mathf.SmoothStep(0.62f, 0.86f, seco) * 0.45f);
-                cor *= 1f - 0.22f * Mathf.SmoothStep(0.55f, 0.86f, sombraMancha);
+                cor *= 1f - 0.30f * Mathf.SmoothStep(0.52f, 0.86f, sombraMancha);
+                // Variacao grande de valor (mancha de nuvem/vale):
+                // sem ela o chao vira tapete de um tom so de longe
+                // (foto 21/12, grama chapada ao lado da base boa).
+                cor *= 0.84f + macro * 0.34f;
+                cor *= 0.90f + meso * 0.20f;
                 cor *= 0.86f + micro * 0.28f;
 
                 // Micro-folhagem: aglomerados escuros e pontas claras por célula.
@@ -1155,12 +1160,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // fundo nas baixadas umidas, amarelo seco nas
                     // manchas de sol, para a grama nao ser um tapete
                     // de uma cor so visto de longe (foto 21/12).
-                    cor = Color.Lerp(cor, new Color(0.16f, 0.34f, 0.13f),
-                        Mathf.SmoothStep(0.55f, 0.85f, sombraMancha) * 0.42f);
-                    cor = Color.Lerp(cor, new Color(0.62f, 0.58f, 0.28f),
-                        Mathf.SmoothStep(0.60f, 0.88f, seco) * 0.38f);
-                    cor = Color.Lerp(cor, new Color(0.30f, 0.52f, 0.20f),
-                        Mathf.SmoothStep(0.58f, 0.86f, macro) * 0.30f);
+                    cor = Color.Lerp(cor, new Color(0.13f, 0.32f, 0.12f),
+                        Mathf.SmoothStep(0.52f, 0.85f, sombraMancha) * 0.55f);
+                    cor = Color.Lerp(cor, new Color(0.54f, 0.52f, 0.25f),
+                        Mathf.SmoothStep(0.62f, 0.90f, seco) * 0.34f);
+                    cor = Color.Lerp(cor, new Color(0.25f, 0.50f, 0.18f),
+                        Mathf.SmoothStep(0.56f, 0.86f, macro) * 0.40f);
+                    // Clareiras de terra rala dentro da grama.
+                    cor = Color.Lerp(cor, corTerra,
+                        Mathf.SmoothStep(0.66f, 0.90f, meso) *
+                        Mathf.SmoothStep(0.55f, 0.85f, seco) * 0.30f);
                 }
                 else if (indiceMapa == 1)
                 {
@@ -1204,7 +1213,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // Manchas orgânicas de terra batida, borda irregular (warp) e
                 // transição suave, com franja de grama rala ao redor.
                 float campoTerra = macro + (warp - 0.5f) * 0.22f + (micro - 0.5f) * 0.06f;
-                float pesoTerra = Mathf.SmoothStep(0.545f, 0.68f, campoTerra); // mais terra batida (foto 20/12)
+                float pesoTerra = Mathf.SmoothStep(0.52f, 0.66f, campoTerra); // terra batida visivel (fotos 20-21/12)
                 if (pesoTerra > 0f)
                 {
                     float tTerra = Mathf.Clamp01(meso * 0.6f + micro * 0.5f);
@@ -1217,7 +1226,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     cor = Color.Lerp(cor, terra, pesoTerra * 0.96f);
                     pesoCodigo = Mathf.Max(pesoCodigo, pesoTerra);
                 }
-                float franja = Mathf.SmoothStep(0.48f, 0.545f, campoTerra) * (1f - pesoTerra);
+                float franja = Mathf.SmoothStep(0.455f, 0.52f, campoTerra) * (1f - pesoTerra);
                 if (franja > 0f)
                     cor = Color.Lerp(cor, corSeco, franja * 0.45f);
 
@@ -1385,7 +1394,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // Modulada pela variacao grande do codigo.
                 if (pixelsExternos != null)
                 {
-                    float pesoExterna = 0.88f * (1f - Mathf.Clamp01(pesoCodigo));
+                    // Peso menor que os 0,88 de antes: a textura
+                    // externa lavava a pintura macro e o chao ficava
+                    // um tom so (foto 21/12). Agora ela da o grao e
+                    // quem manda no desenho grande e a pintura.
+                    float pesoExterna = 0.60f * (1f - Mathf.Clamp01(pesoCodigo))
+                                      * (0.72f + meso * 0.50f);
                     if (pesoExterna > 0.01f)
                     {
                         Color externaA = AmostrarTexturaRepetida(pixelsExternos, externaLargura, externaAltura,
@@ -1394,7 +1408,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                                                 (mundoX * 0.80f - mundoZ * 0.60f) / 5.3f,
                                                                 (mundoX * 0.60f + mundoZ * 0.80f) / 5.3f);
                         Color externa = Color.Lerp(externaA, externaB, 0.28f + macro * 0.30f);
-                        externa *= (0.80f + macro * 0.40f) * (1f - 0.18f * Mathf.SmoothStep(0.55f, 0.86f, sombraMancha));
+                        externa *= (0.68f + macro * 0.58f)
+                                 * (1f - 0.30f * Mathf.SmoothStep(0.52f, 0.86f, sombraMancha))
+                                 * (0.90f + micro * 0.20f);
                         cor = Color.Lerp(cor, externa, pesoExterna);
                         float lumExterna = externa.r * 0.299f + externa.g * 0.587f + externa.b * 0.114f;
                         relevoDetalhe[py * texLargura + px] += (lumExterna - 0.45f) * 0.45f * pesoExterna;
@@ -1403,7 +1419,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
                 // AO assado pela curvatura do relevo (vale escuro,
                 // crista clara), suave para nao sujar a pintura.
-                cor *= 1f + Mathf.Clamp(curvaturaSolo * 0.55f, -0.20f, 0.13f);
+                cor *= 1f + Mathf.Clamp(curvaturaSolo * 0.85f, -0.28f, 0.16f);
 
                 // Acabamento fotográfico: dessatura um pouco, contraste suave.
                 float luminancia = cor.r * 0.299f + cor.g * 0.587f + cor.b * 0.114f;
@@ -1487,13 +1503,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             material.SetTexture("_DetailAlbedoMap", detalheAlbedo);
             material.SetTextureScale("_DetailAlbedoMap",
-                new Vector2(larguraTotal / 4f, comprimentoTotal / 4f));
+                new Vector2(larguraTotal / 3f, comprimentoTotal / 3f));
         }
         if (material.HasProperty("_DetailNormalMap"))
             material.SetTexture("_DetailNormalMap", detalheNormal);
         if (material.HasProperty("_DetailNormalMapScale"))
             material.SetFloat("_DetailNormalMapScale",
-                indiceMapa == 3 ? 0.55f : 0.95f); // Pantano liso, resto aspero
+                indiceMapa == 3 ? 0.55f : 1.15f); // Pantano liso, resto aspero
         if (material.HasProperty("_DetailAlbedoMapScale"))
             material.SetFloat("_DetailAlbedoMapScale", 1f);
         material.EnableKeyword("_DETAIL_MULX2");
@@ -2099,9 +2115,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 rocha = new Color(0.22f, 0.17f, 0.16f);
                 break;
             default: // 0 Planície: grama rica da referência, asfalto escuro
-                baixa = new Color(0.23f, 0.36f, 0.15f);
-                media = new Color(0.34f, 0.47f, 0.20f);
-                alta = new Color(0.50f, 0.58f, 0.29f);
+                baixa = new Color(0.17f, 0.33f, 0.13f);
+                media = new Color(0.26f, 0.45f, 0.18f);
+                alta = new Color(0.42f, 0.55f, 0.24f);
                 estrada = new Color(0.205f, 0.205f, 0.215f);
                 rocha = new Color(0.47f, 0.45f, 0.41f);
                 break;
@@ -2850,7 +2866,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         List<Vector3> casinhas, List<Vector2[]> trechos)
     {
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
-        int alvo = qualidade >= 2 ? 2200 : qualidade == 1 ? 1500 : 900;
+        int alvo = qualidade >= 2 ? 3200 : qualidade == 1 ? 2200 : 1400;
 
         // Grupos por cor: 0 pedra clara, 1 pedra escura,
         // 2 vegetacao, 3 especial (cristal Lua / brasa Cratera).
@@ -2889,9 +2905,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             default: // 0 Planicie
                 cores = new[] { new Color(0.52f, 0.50f, 0.44f),
                                 new Color(0.40f, 0.36f, 0.30f),
-                                new Color(0.30f, 0.48f, 0.20f),
+                                new Color(0.21f, 0.40f, 0.15f),
                                 new Color(0.52f, 0.50f, 0.44f) };
-                pTufo = 0.55f; pEspecial = 0f; pClara = 0.80f;
+                pTufo = 0.62f; pEspecial = 0f; pClara = 0.80f;
                 break;
         }
 
@@ -3072,27 +3088,28 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
     }
 
-    // Tufo de grama: 7 laminas triangulares inclinadas (material
-    // dos dois lados), fundido na malha da vegetacao.
+    // Tufo de grama: 9 laminas triangulares largas e curvadas
+    // (material dos dois lados), fundido na malha da vegetacao.
+    // Antes eram 7 espinhos finos e altos, verde neon na foto.
     private static void AdicionarTufoDetalhe(List<Vector3> vertices,
         List<int> indices, Vector3 posicao, float escala, float giro,
         System.Random rng)
     {
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 9; i++)
         {
-            float angulo = giro + i * (Mathf.PI * 2f / 7f)
+            float angulo = giro + i * (Mathf.PI * 2f / 9f)
                          + ((float)rng.NextDouble() - 0.5f) * 0.6f;
             Vector3 direcao = new Vector3(Mathf.Cos(angulo), 0f,
                                           Mathf.Sin(angulo));
             Vector3 lado = new Vector3(-direcao.z, 0f, direcao.x);
-            float largura = 0.035f + escala * 0.05f;
-            float altura = escala * (0.7f + (float)rng.NextDouble() * 0.6f);
+            float largura = 0.055f + escala * 0.075f;
+            float altura = escala * (0.48f + (float)rng.NextDouble() * 0.42f);
             Vector3 baseCentro = posicao + direcao * escala * 0.12f
                                - Vector3.up * 0.03f;
             int inicio = vertices.Count;
             vertices.Add(baseCentro - lado * largura);
             vertices.Add(baseCentro + lado * largura);
-            vertices.Add(baseCentro + direcao * escala * 0.35f
+            vertices.Add(baseCentro + direcao * escala * 0.52f
                          + Vector3.up * altura);
             indices.Add(inicio); indices.Add(inicio + 1);
             indices.Add(inicio + 2);
@@ -3565,6 +3582,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
         }
 
+        // Sombra de contato: disco escuro dissolvendo sob a
+        // decoracao, assenta o modelo no chao mesmo onde a sombra
+        // do sol nao alcanca/qualidade Baixa (foto 21/12: arvore e
+        // pedra pareciam coladas sobre a grama chapada).
+        if (tipo != TipoDecoracao.Lagoa &&
+            tipo != TipoDecoracao.Craterinha &&
+            tipo != TipoDecoracao.PocoLava &&
+            tipo != TipoDecoracao.Flor)
+            CriarSombraContato(pai, posicao,
+                AlturaAlvoDecoracao(tipo) * escala * 0.46f);
+
         // Sólida para unidade terrestre (vale para FBX e primitiva:
         // o raio é do tipo, na mesma escala sorteada do modelo).
         ObstaculosOrbit.RegistrarDecoracao(
@@ -3592,6 +3620,64 @@ public class MapaTerrenoOrbit : MonoBehaviour
             tipo == TipoDecoracao.Flor ||
             tipo == TipoDecoracao.Cogumelo) return;
         CriarDecoracaoPrimitiva(pai, indiceMapa, tipo, numero, posicao, rotacaoY, escala, rng);
+    }
+
+    private static Material materialSombraContato;
+
+    private static void CriarSombraContato(Transform pai,
+        Vector3 posicao, float raio)
+    {
+        if (materialSombraContato == null)
+        {
+            const int tamanho = 128;
+            Texture2D textura = new Texture2D(tamanho, tamanho,
+                TextureFormat.RGBA32, true)
+            { name = "Sombra_Contato", wrapMode = TextureWrapMode.Clamp };
+            Color[] pixels = new Color[tamanho * tamanho];
+            for (int y = 0; y < tamanho; y++)
+            for (int x = 0; x < tamanho; x++)
+            {
+                float dx = x / (float)tamanho - 0.5f;
+                float dy = y / (float)tamanho - 0.5f;
+                float raioPx = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
+                float alfa = (1f - Mathf.SmoothStep(0.25f, 1f, raioPx))
+                           * 0.34f;
+                pixels[y * tamanho + x] =
+                    new Color(0.05f, 0.07f, 0.04f, alfa);
+            }
+            textura.SetPixels(pixels);
+            textura.Apply(true);
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            bool urp = shader != null;
+            if (!urp) shader = Shader.Find("Standard");
+            materialSombraContato = new Material(shader)
+                { name = "Material_SombraContato" };
+            materialSombraContato.mainTexture = textura;
+            if (materialSombraContato.HasProperty("_BaseMap"))
+                materialSombraContato.SetTexture("_BaseMap", textura);
+            materialSombraContato.SetOverrideTag("RenderType", "Transparent");
+            materialSombraContato.SetInt("_SrcBlend",
+                (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            materialSombraContato.SetInt("_DstBlend",
+                (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            materialSombraContato.SetInt("_ZWrite", 0);
+            if (urp && materialSombraContato.HasProperty("_Surface"))
+                materialSombraContato.SetFloat("_Surface", 1f);
+            materialSombraContato.renderQueue = 2930;
+        }
+        GameObject disco = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        disco.name = "Sombra_Contato";
+        Destroy(disco.GetComponent<Collider>());
+        disco.transform.SetParent(pai, false);
+        disco.transform.position = posicao + Vector3.up * 0.04f;
+        float diametro = Mathf.Max(raio * 2f, 0.6f);
+        disco.transform.localScale =
+            new Vector3(diametro / 10f, 1f, diametro / 10f);
+        MeshRenderer mr = disco.GetComponent<MeshRenderer>();
+        mr.sharedMaterial = materialSombraContato;
+        mr.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
     }
 
     private static void CriarDecoracaoPrimitiva(
