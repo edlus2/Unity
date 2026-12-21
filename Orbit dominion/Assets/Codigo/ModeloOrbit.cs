@@ -79,9 +79,13 @@ public static class ModeloOrbit
         // Na ordem do catálogo: Soldado, Atirador, Tanque, Artilharia,
         // Colosso, Corredor, Sniper, Walker, Orbital, Titã, Rover,
         // ET, Caminhão Médico.
+        // Caminhão Médico provisório (Chao_1, 21/12): frente para +X
+        // no FBX (nó sem o giro Y -90 dos modelos do Tripo); -90 traz
+        // a frente para +Z, direção do movimento. Conferir de novo
+        // quando o modelo definitivo do Tripo for baixado.
         public static readonly float[] TropaPorTipo =
         {
-            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, -90f
         };
 
         // Acesso protegido: tipo novo sem entrada na tabela gira 0
@@ -893,7 +897,11 @@ public static class ModeloOrbit
                 Material material = materiais[m];
                 if (material == null) continue;
                 // Slot de facção das tropas: quem pinta é o Tingir.
-                if (material.name != null && material.name.Contains("FactionColor"))
+                // ChaoTeamColor é o mesmo slot no Caminhão Médico
+                // provisório (Chao_1): sem textura, cor da facção.
+                if (material.name != null &&
+                    (material.name.Contains("FactionColor") ||
+                     material.name.Contains("ChaoTeamColor")))
                     continue;
                 bool temMapa =
                     (material.HasProperty("_BaseMap") && material.GetTexture("_BaseMap") != null) ||
@@ -1217,7 +1225,8 @@ public class ModeloOrbitCoresOriginais : MonoBehaviour
                 // separado chamado FactionColor (tropas e veículos novos).
                 ehMaterialFaccao[i][m] = materiais[m] != null &&
                     materiais[m].name != null &&
-                    materiais[m].name.Contains("FactionColor");
+                    (materiais[m].name.Contains("FactionColor") ||
+                     materiais[m].name.Contains("ChaoTeamColor"));
                 if (ehMaterialFaccao[i][m]) temMaterialFaccao = true;
             }
         }
