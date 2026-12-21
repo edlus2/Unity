@@ -950,6 +950,7 @@ public class BaseController : MonoBehaviour
             // Veio no clone (portal do Onda) ou já foi criado: só realinha
             // ao mundo na posição/rotação atuais da raiz, sem duplicar.
             AlinharAdornosAoMundo(existente);
+            GarantirPadBase(existente);
             return;
         }
 
@@ -957,6 +958,7 @@ public class BaseController : MonoBehaviour
         adornos.transform.SetParent(transform, false);
         AlinharAdornosAoMundo(adornos.transform);
         Transform t = adornos.transform;
+        GarantirPadBase(t);
 
         // Mede o visual atual para dimensionar mastros sem encostar no
         // modelo: altura do topo e meia-largura, com limites seguros.
@@ -1093,6 +1095,317 @@ public class BaseController : MonoBehaviour
         compPouso.corDono = corInicial;
     }
 
+
+    // ------------------------------------------------------------------
+    // Pad/fundacao 3D da base (pedido 21/12: o disco de terra marrom
+    // nao estava legal). Fundacao octogonal chanfrada em camadas,
+    // gerada por codigo: saia enterrada, laje com textura procedural
+    // de concreto/pedra tingida pelo bioma, plinto onde a base assenta,
+    // rampa na frente, pilares baixos nos cantos e faixa emissiva na
+    // cor do dono (troca ao dominar). Ao redor, um avental de terra
+    // com alfa irregular dissolve a fundacao no chao do bioma, sem
+    // recorte duro e sem voltar a plataforma cinza de placas de 20/12.
+    // So visual, sem collider: unidade continua andando por cima/ao
+    // redor como antes (o obstaculo continua sendo a propria base).
+    // ------------------------------------------------------------------
+    private void GarantirPadBase(Transform t)
+    {
+        if (t.Find("Pad_Base") != null) return;
+        int bioma = Mathf.Clamp(MapaTerrenoOrbit.IndiceMapaAtual, 0, 4);
+        float largura = ehBaseCentral ? 8.8f : 7.2f;
+        float profundidade = ehBaseCentral ? 7.6f : 6.2f;
+
+        GameObject pad = new GameObject("Pad_Base");
+        pad.transform.SetParent(t, false);
+        Transform pt = pad.transform;
+
+        // Avental de terra dissolvendo no chao (alfa irregular).
+        GameObject avental = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        avental.name = "Pad_AventalTerra";
+        Destroy(avental.GetComponent<Collider>());
+        avental.transform.SetParent(pt, false);
+        avental.transform.localPosition = new Vector3(0f, 0.015f, 0f);
+        avental.transform.localScale = new Vector3(
+            (largura + 5.2f) / 10f, 1f, (profundidade + 5.2f) / 10f);
+        MeshRenderer mrAvental = avental.GetComponent<MeshRenderer>();
+        mrAvental.sharedMaterial = MaterialAventalPad(bioma);
+        mrAvental.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+        mrAvental.receiveShadows = true;
+
+        // Saia da fundacao: faixa escura enterrada, aparece onde o
+        // terreno desce e da peso de construcao assentada.
+        CriarPrismaPad(pt, "Pad_Saia", largura + 0.55f, profundidade + 0.55f,
+            0.03f, -0.60f, 0.10f, MaterialPadBioma(bioma, true));
+        // Laje principal chanfrada.
+        CriarPrismaPad(pt, "Pad_Laje", largura, profundidade,
+            0.16f, -0.10f, 0.22f, MaterialPadBioma(bioma, false));
+        // Plinto onde a base assenta (a base nasce no solo e emerge
+        // dele, parecendo parafusada na fundacao).
+        CriarPrismaPad(pt, "Pad_Plintho",
+            (ehBaseCentral ? 7.5f : 6.1f), (ehBaseCentral ? 6.5f : 5.3f),
+            0.21f, 0.05f, 0.16f, MaterialPadBioma(bioma, false));
+
+        // Faixa emissiva da faccao contornando a laje (cor do dono).
+        Color corInicialPad = new Color(1f, 0.85f, 0.1f);
+        float fx = largura * 0.5f - 0.34f;
+        float fz = profundidade * 0.5f - 0.34f;
+        ModeloOrbit.Parte(pt, "Faccao_PadFaixa_Frente", PrimitiveType.Cube,
+            new Vector3(0f, 0.175f, fz), new Vector3(fx * 2f, 0.03f, 0.10f),
+            corInicialPad, true, false);
+        ModeloOrbit.Parte(pt, "Faccao_PadFaixa_Tras", PrimitiveType.Cube,
+            new Vector3(0f, 0.175f, -fz), new Vector3(fx * 2f, 0.03f, 0.10f),
+            corInicialPad, true, false);
+        ModeloOrbit.Parte(pt, "Faccao_PadFaixa_Esq", PrimitiveType.Cube,
+            new Vector3(-fx, 0.175f, 0f), new Vector3(0.10f, 0.03f, fz * 2f),
+            corInicialPad, true, false);
+        ModeloOrbit.Parte(pt, "Faccao_PadFaixa_Dir", PrimitiveType.Cube,
+            new Vector3(fx, 0.175f, 0f), new Vector3(0.10f, 0.03f, fz * 2f),
+            corInicialPad, true, false);
+
+        // Pilares baixos nos cantos com tampa de luz da faccao e
+        // parafusos escuros na laje.
+        Color metalPad = new Color(0.24f, 0.27f, 0.32f);
+        for (int sx = -1; sx <= 1; sx += 2)
+        for (int sz = -1; sz <= 1; sz += 2)
+        {
+            Vector3 canto = new Vector3(sx * (largura * 0.5f - 0.55f), 0f,
+                                        sz * (profundidade * 0.5f - 0.55f));
+            ModeloOrbit.Parte(pt, "Pad_PilarCanto", PrimitiveType.Cube,
+                canto + Vector3.up * 0.34f, new Vector3(0.46f, 0.52f, 0.46f),
+                metalPad);
+            ModeloOrbit.Parte(pt, "Faccao_PadLuzCanto", PrimitiveType.Cube,
+                canto + Vector3.up * 0.63f, new Vector3(0.34f, 0.07f, 0.34f),
+                corInicialPad, true, false);
+            ModeloOrbit.Parte(pt, "Pad_Parafuso", PrimitiveType.Cylinder,
+                new Vector3(sx * (largura * 0.5f - 1.25f), 0.19f,
+                            sz * (profundidade * 0.5f - 1.25f)),
+                new Vector3(0.17f, 0.035f, 0.17f), metalPad, false, false);
+        }
+
+        // Rampa frontal (+Z local = frente da base) descendo da laje
+        // para a estrada, com bordas laterais baixas.
+        ModeloOrbit.Parte(pt, "Pad_Rampa", PrimitiveType.Cube,
+            new Vector3(0f, 0.045f, profundidade * 0.5f + 0.62f),
+            new Vector3(2.5f, 0.10f, 1.75f), new Vector3(9f, 0f, 0f),
+            new Color(0.38f, 0.40f, 0.43f));
+        for (int sx = -1; sx <= 1; sx += 2)
+            ModeloOrbit.Parte(pt, "Pad_RampaBorda", PrimitiveType.Cube,
+                new Vector3(sx * 1.32f, 0.10f, profundidade * 0.5f + 0.62f),
+                new Vector3(0.14f, 0.20f, 1.75f), new Vector3(9f, 0f, 0f),
+                metalPad);
+    }
+
+    // Prisma octogonal (retangulo de cantos cortados) com chanfro no
+    // topo: anel inferior cheio, anel do chanfro e face superior.
+    private static void CriarPrismaPad(Transform pai, string nome,
+        float largura, float profundidade, float yTopo, float yBase,
+        float chanfro, Material material)
+    {
+        float hx = largura * 0.5f, hz = profundidade * 0.5f;
+        float corte = Mathf.Min(hx, hz) * 0.34f;
+        Vector2[] cantos =
+        {
+            new Vector2(-hx + corte, -hz), new Vector2(hx - corte, -hz),
+            new Vector2(hx, -hz + corte), new Vector2(hx, hz - corte),
+            new Vector2(hx - corte, hz), new Vector2(-hx + corte, hz),
+            new Vector2(-hx, hz - corte), new Vector2(-hx, -hz + corte)
+        };
+        var vertices = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var triangulos = new List<int>();
+        // Aneis: 0 = base, 1 = inicio do chanfro, 2 = topo (recuado).
+        float[] ys = { yBase, yTopo - chanfro * 0.55f, yTopo };
+        float[] recuos = { 0f, 0f, chanfro };
+        for (int anel = 0; anel < 3; anel++)
+        {
+            float escalaX = (hx - recuos[anel]) / hx;
+            float escalaZ = (hz - recuos[anel]) / hz;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector2 c = cantos[i];
+                vertices.Add(new Vector3(c.x * escalaX, ys[anel],
+                                         c.y * escalaZ));
+                uvs.Add(new Vector2(c.x / largura + 0.5f,
+                                    c.y / profundidade + 0.5f));
+            }
+        }
+        for (int anel = 0; anel < 2; anel++)
+            for (int i = 0; i < 8; i++)
+            {
+                int j = (i + 1) % 8;
+                int a = anel * 8 + i, b = anel * 8 + j;
+                int c2 = (anel + 1) * 8 + j, d = (anel + 1) * 8 + i;
+                triangulos.Add(a); triangulos.Add(c2); triangulos.Add(b);
+                triangulos.Add(a); triangulos.Add(d); triangulos.Add(c2);
+            }
+        // Face superior em leque a partir do centro.
+        int centro = vertices.Count;
+        vertices.Add(new Vector3(0f, yTopo, 0f));
+        uvs.Add(new Vector2(0.5f, 0.5f));
+        for (int i = 0; i < 8; i++)
+        {
+            int j = (i + 1) % 8;
+            triangulos.Add(centro);
+            triangulos.Add(16 + j);
+            triangulos.Add(16 + i);
+        }
+        Mesh malha = new Mesh { name = nome };
+        malha.SetVertices(vertices);
+        malha.SetUVs(0, uvs);
+        malha.SetTriangles(triangulos, 0);
+        malha.RecalculateNormals();
+        malha.RecalculateBounds();
+
+        GameObject obj = new GameObject(nome);
+        obj.transform.SetParent(pai, false);
+        obj.AddComponent<MeshFilter>().sharedMesh = malha;
+        MeshRenderer mr = obj.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = material;
+        mr.receiveShadows = true;
+    }
+
+    private static readonly Dictionary<int, Material> materiaisPad =
+        new Dictionary<int, Material>();
+    private static Texture2D texturaPadBase;
+
+    // Concreto/pedra procedural da laje, tingido pelo bioma: Planicie
+    // concreto quente, Deserto arenito, Lua cinza azulado, Pantano
+    // escuro com musgo, Cratera basalto. A saia usa a mesma textura
+    // bem mais escura (terra/concreto enterrado).
+    private static Material MaterialPadBioma(int bioma, bool saia)
+    {
+        int chave = bioma * 2 + (saia ? 1 : 0);
+        if (materiaisPad.TryGetValue(chave, out Material existente) &&
+            existente != null)
+            return existente;
+        if (texturaPadBase == null) texturaPadBase = CriarTexturaPad();
+        Color[] tintas =
+        {
+            new Color(0.86f, 0.82f, 0.74f), new Color(0.92f, 0.80f, 0.62f),
+            new Color(0.72f, 0.76f, 0.86f), new Color(0.62f, 0.70f, 0.58f),
+            new Color(0.58f, 0.54f, 0.52f)
+        };
+        Color tinta = tintas[Mathf.Clamp(bioma, 0, 4)];
+        if (saia) tinta *= 0.52f;
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        Material material = new Material(shader) { name = "Material_PadBase" };
+        material.mainTexture = texturaPadBase;
+        if (material.HasProperty("_BaseMap"))
+            material.SetTexture("_BaseMap", texturaPadBase);
+        material.color = tinta;
+        if (material.HasProperty("_BaseColor"))
+            material.SetColor("_BaseColor", tinta);
+        if (material.HasProperty("_Smoothness"))
+            material.SetFloat("_Smoothness", saia ? 0.08f : 0.28f);
+        if (material.HasProperty("_Metallic"))
+            material.SetFloat("_Metallic", 0.05f);
+        materiaisPad[chave] = material;
+        return material;
+    }
+
+    private static Texture2D CriarTexturaPad()
+    {
+        const int tamanho = 512;
+        Texture2D textura = new Texture2D(tamanho, tamanho,
+            TextureFormat.RGBA32, true)
+        { name = "PadBase_Concreto", wrapMode = TextureWrapMode.Clamp };
+        Color[] pixels = new Color[tamanho * tamanho];
+        for (int y = 0; y < tamanho; y++)
+        for (int x = 0; x < tamanho; x++)
+        {
+            float u = x / (float)tamanho, v = y / (float)tamanho;
+            float ruido = Mathf.PerlinNoise(u * 9f + 3.1f, v * 9f + 7.7f) * 0.55f
+                        + Mathf.PerlinNoise(u * 34f, v * 34f) * 0.30f
+                        + Mathf.PerlinNoise(u * 110f, v * 110f) * 0.15f;
+            float valor = 0.62f + (ruido - 0.5f) * 0.34f;
+            // Manchas de sujeira/oleo e desgaste.
+            float mancha = Mathf.PerlinNoise(u * 4f + 21f, v * 4f + 13f);
+            valor *= 1f - 0.20f * Mathf.SmoothStep(0.58f, 0.85f, mancha);
+            // Juntas dos paineis (grade 4x4) com sombra e fio de luz.
+            float juntaU = Mathf.Abs((u * 4f) % 1f - 0.5f);
+            float juntaV = Mathf.Abs((v * 4f) % 1f - 0.5f);
+            float junta = Mathf.Max(
+                1f - Mathf.SmoothStep(0.478f, 0.5f, juntaU),
+                1f - Mathf.SmoothStep(0.478f, 0.5f, juntaV));
+            valor *= 0.55f + 0.45f * junta;
+            // Anel central discreto onde a base assenta.
+            float distCentro = Vector2.Distance(
+                new Vector2(u, v), new Vector2(0.5f, 0.5f));
+            float anel = Mathf.Exp(-Mathf.Pow((distCentro - 0.30f) / 0.012f, 2f));
+            valor *= 1f - anel * 0.28f;
+            // Borda mais escura (terra encostando na laje).
+            float borda = Mathf.Max(Mathf.Abs(u - 0.5f), Mathf.Abs(v - 0.5f)) * 2f;
+            valor *= 1f - 0.22f * Mathf.SmoothStep(0.82f, 1f, borda);
+            pixels[y * tamanho + x] = new Color(valor, valor, valor * 1.02f, 1f);
+        }
+        textura.SetPixels(pixels);
+        textura.Apply(true);
+        return textura;
+    }
+
+    private static readonly Dictionary<int, Material> materiaisAvental =
+        new Dictionary<int, Material>();
+
+    // Avental de terra batida com alfa irregular: dissolve a fundacao
+    // no chao do bioma em vez do disco marrom recortado de antes.
+    private static Material MaterialAventalPad(int bioma)
+    {
+        if (materiaisAvental.TryGetValue(bioma, out Material existente) &&
+            existente != null)
+            return existente;
+        const int tamanho = 256;
+        Texture2D textura = new Texture2D(tamanho, tamanho,
+            TextureFormat.RGBA32, true)
+        { name = "PadBase_Avental", wrapMode = TextureWrapMode.Clamp };
+        Color[] terras =
+        {
+            new Color(0.45f, 0.36f, 0.24f), new Color(0.62f, 0.47f, 0.30f),
+            new Color(0.42f, 0.44f, 0.50f), new Color(0.30f, 0.28f, 0.18f),
+            new Color(0.28f, 0.24f, 0.22f)
+        };
+        Color terra = terras[Mathf.Clamp(bioma, 0, 4)];
+        Color[] pixels = new Color[tamanho * tamanho];
+        for (int y = 0; y < tamanho; y++)
+        for (int x = 0; x < tamanho; x++)
+        {
+            float u = x / (float)tamanho - 0.5f;
+            float v = y / (float)tamanho - 0.5f;
+            float angulo = Mathf.Atan2(v, u);
+            float irregular = 0.86f + 0.14f * Mathf.PerlinNoise(
+                Mathf.Cos(angulo) * 1.6f + 5f, Mathf.Sin(angulo) * 1.6f + 9f);
+            float raio = Mathf.Sqrt(u * u + v * v) * 2f / irregular;
+            float alfa = (1f - Mathf.SmoothStep(0.52f, 1f, raio)) * 0.82f;
+            float ruido = Mathf.PerlinNoise(u * 26f + 31f, v * 26f + 17f);
+            alfa *= 0.75f + ruido * 0.35f;
+            Color cor = terra * (0.82f + ruido * 0.36f);
+            cor.a = Mathf.Clamp01(alfa);
+            pixels[y * tamanho + x] = cor;
+        }
+        textura.SetPixels(pixels);
+        textura.Apply(true);
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        bool urp = shader != null;
+        if (!urp) shader = Shader.Find("Standard");
+        Material material = new Material(shader) { name = "Material_AventalPad" };
+        material.mainTexture = textura;
+        if (material.HasProperty("_BaseMap"))
+            material.SetTexture("_BaseMap", textura);
+        material.SetOverrideTag("RenderType", "Transparent");
+        material.SetInt("_SrcBlend",
+            (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        material.SetInt("_DstBlend",
+            (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        material.SetInt("_ZWrite", 0);
+        if (urp && material.HasProperty("_Surface"))
+            material.SetFloat("_Surface", 1f);
+        material.renderQueue = 2940;
+        materiaisAvental[bioma] = material;
+        return material;
+    }
+
     // Grupo de adornos alinhado ao mundo (mesma compensação do anel e da
     // casinha): em pé, pés no chão, sem herdar o giro/escala da raiz, e
     // girado junto com a fachada (mastro/luzes acompanham a frente).
@@ -1207,6 +1520,8 @@ public class BaseController : MonoBehaviour
             if (r == null) continue;
             if (r.gameObject.name.StartsWith("Faccao_Bandeira"))
                 r.sharedMaterial = ModeloOrbit.MaterialCor(corAlvo);
+            if (r.gameObject.name.StartsWith("Faccao_Pad"))
+                r.sharedMaterial = ModeloOrbit.MaterialEmissivo(corAlvo, 1.1f);
         }
         foreach (LuzTopoBaseOrbit luz in GetComponentsInChildren<LuzTopoBaseOrbit>(true))
             luz.corDono = corAlvo;

@@ -77,6 +77,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static GameObject raizAtual;
     private static int indiceMapaAtual = -1;
     public static bool MapaPonteAtivo => indiceMapaAtual == 1 && TerrenoAtivo;
+    // Bioma do mapa ativo (0 Planicie, 1 Deserto, 2 Lua, 3 Pantano,
+    // 4 Cratera): o pad da base tinge a fundacao por ele.
+    public static int IndiceMapaAtual => indiceMapaAtual;
     public static bool MapaCrateraAtivo => indiceMapaAtual == 4 && TerrenoAtivo;
 
     public static bool TerrenoAtivo => gradeAlturas != null && raizAtual != null;
@@ -1145,8 +1148,21 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     cor = Color.Lerp(cor, corPontaClara, Mathf.Clamp01((ponta - 0.74f) * 2.8f) * 0.42f);
                 cor *= 0.95f + grao * 0.10f;
 
-                // Identidade própria de cada bioma (Planície fica como está).
-                if (indiceMapa == 1)
+                // Identidade própria de cada bioma.
+                if (indiceMapa == 0)
+                {
+                    // Planicie: manchas grandes de pradaria — verde
+                    // fundo nas baixadas umidas, amarelo seco nas
+                    // manchas de sol, para a grama nao ser um tapete
+                    // de uma cor so visto de longe (foto 21/12).
+                    cor = Color.Lerp(cor, new Color(0.16f, 0.34f, 0.13f),
+                        Mathf.SmoothStep(0.55f, 0.85f, sombraMancha) * 0.42f);
+                    cor = Color.Lerp(cor, new Color(0.62f, 0.58f, 0.28f),
+                        Mathf.SmoothStep(0.60f, 0.88f, seco) * 0.38f);
+                    cor = Color.Lerp(cor, new Color(0.30f, 0.52f, 0.20f),
+                        Mathf.SmoothStep(0.58f, 0.86f, macro) * 0.30f);
+                }
+                else if (indiceMapa == 1)
                 {
                     // Deserto: ondulações de duna com crista clara, terra
                     // avermelhada nas manchas secas e brilho de areia.
@@ -1272,24 +1288,35 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     }
                 }
 
-                // Pracinha de terra ao redor das casinhas, com anel de trilha.
+                // Terra batida ao redor das casinhas (21/12: menor e
+                // dissolvida, porque quem assenta a base agora e o pad
+                // 3D do BaseController; antes era um disco marrom de
+                // 11,5 m recortado na grama, o ponto feio da foto).
                 foreach (Vector3 casinha in casinhas)
                 {
                     float dxCasinha = ponto.x - casinha.x;
-                    if (dxCasinha > 11.5f || dxCasinha < -11.5f) continue;
+                    if (dxCasinha > 9.5f || dxCasinha < -9.5f) continue;
                     float dzCasinha = ponto.y - casinha.z;
-                    if (dzCasinha > 11.5f || dzCasinha < -11.5f) continue;
+                    if (dzCasinha > 9.5f || dzCasinha < -9.5f) continue;
                     float dist = Mathf.Sqrt(dxCasinha * dxCasinha +
                                             dzCasinha * dzCasinha);
-                    if (dist < 11.5f)
+                    float raioTerra = 6.4f + (meso - 0.5f) * 2.6f
+                                          + (warp - 0.5f) * 1.4f;
+                    if (dist < raioTerra + 2.2f)
                     {
-                        float peso = 1f - Mathf.SmoothStep(8.8f, 11.5f, dist);
+                        float peso = 1f - Mathf.SmoothStep(
+                            raioTerra - 1.2f, raioTerra + 2.2f, dist);
                         Color terra = Color.Lerp(corTerraEscura, corTerra, Mathf.Clamp01(meso * 0.6f + micro * 0.5f));
                         terra *= 0.92f + estrias * 0.16f;
-                        float anelTrilha = Mathf.Exp(-Mathf.Pow((dist - 7.6f) / 0.55f, 2f));
-                        terra *= 1f - anelTrilha * 0.18f;
-                        cor = Color.Lerp(cor, terra, peso * 0.88f);
-                        pesoCodigo = Mathf.Max(pesoCodigo, peso);
+                        float anelTrilha = Mathf.Exp(-Mathf.Pow((dist - 5.4f) / 0.5f, 2f));
+                        terra *= 1f - anelTrilha * 0.14f;
+                        // Mato voltando em manchas na borda da terra.
+                        float matoVolta = Mathf.SmoothStep(4.6f, raioTerra + 1f, dist)
+                            * Mathf.SmoothStep(0.45f, 0.75f, meso);
+                        terra = Color.Lerp(terra,
+                            corTufo * (0.55f + micro * 0.4f), matoVolta * 0.6f);
+                        cor = Color.Lerp(cor, terra, peso * 0.62f);
+                        pesoCodigo = Mathf.Max(pesoCodigo, peso * 0.8f);
                     }
                 }
 
@@ -3310,26 +3337,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
         aoProgredir?.Invoke(1f, "Estradas prontas!");
     }
 
-    // Praça da base/posto no formato das referências AirMech (20/12):
-    // plataforma quadrada de placas cinza com junta escura, borda
-    // metálica, pads octogonais nos cantos e cabos grossos pretos
-    // saindo da base para os pads. Só visual, sem collider.
+    // Assentamento da base/posto: desde 21/12 e o pad 3D gerado
+    // pelo BaseController (fundacao octogonal com textura do bioma,
+    // faixa da faccao e avental de terra dissolvendo no chao). O
+    // disco marrom achatado que ficava aqui saiu — era o ponto feio
+    // apontado na foto. Funcao mantida como etapa da geracao.
     private static void GerarMarcadoresCasinhas(Transform pai, List<Vector3> casinhas)
     {
-        // Sem plataforma cinza sob a base (pedido 20/12: cortava a
-        // terra e ficava feio). So um anel baixo de terra batida
-        // rente ao chao, seguindo a altura do solo em volta.
-        for (int i = 0; i < casinhas.Count; i++)
-        {
-            Vector3 pos = casinhas[i];
-            float solo = AlturaSolo(pos);
-            GameObject grupo = CriarGrupo(pai, "Terra_Base_" + (i + 1));
-            grupo.transform.position = new Vector3(pos.x, solo + 0.03f, pos.z);
-            ModeloOrbit.Parte(grupo.transform, "Terra_Batida_Base",
-                PrimitiveType.Cylinder, Vector3.zero,
-                new Vector3(11f, 0.06f, 11f),
-                new Color(0.42f, 0.34f, 0.24f), false, false);
-        }
     }
 
     private static void CaboPlataforma(Transform pai, Vector3 a, Vector3 b)
@@ -4033,75 +4047,196 @@ public class MapaTerrenoOrbit : MonoBehaviour
             new Color(0.85f, 0.55f, 0.30f), false, false);
     }
 
+    // Lagoa realista (21/12): margem e agua sao discos com textura
+    // radial gerada por codigo — borda irregular dissolvendo no chao,
+    // agua funda escura no centro e clara na beirada, espuma fina no
+    // encontro com a margem. Antes eram cilindros chapados (disco
+    // azul com aro bege recortado na grama, foto 21/12).
     private static void CriarLagoa(Transform pai, int numero, Vector3 pos, float escala, bool pantano)
     {
-        GameObject lagoa = GrupoDecoracao(pai, "Lagoa_" + numero, pos, 0f, escala);
+        GameObject lagoa = GrupoDecoracao(pai, "Lagoa_" + numero, pos,
+            (numero * 47f) % 360f, escala);
         Transform t = lagoa.transform;
 
-        // Margem de areia/lama ao redor da água.
-        ModeloOrbit.Parte(t, "Margem_Lagoa", PrimitiveType.Cylinder,
-            new Vector3(0f, 0.05f, 0f), new Vector3(5.9f, 0.08f, 4.6f),
-            pantano ? new Color(0.34f, 0.30f, 0.20f) : new Color(0.76f, 0.68f, 0.50f),
-            false, false);
+        // Margem de areia/lama molhada dissolvendo na grama.
+        GameObject margem = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        margem.name = "Margem_Lagoa";
+        Destroy(margem.GetComponent<Collider>());
+        margem.transform.SetParent(t, false);
+        margem.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+        margem.transform.localScale = new Vector3(0.68f, 1f, 0.54f);
+        MeshRenderer mrMargem = margem.GetComponent<MeshRenderer>();
+        mrMargem.sharedMaterial = MaterialDiscoLagoa(pantano, false);
+        mrMargem.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+        mrMargem.receiveShadows = true;
 
-        // Água com brilho animado (componente AguaOrbit).
-        GameObject agua = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        // Agua com profundidade pintada e brilho animado (AguaOrbit
+        // anima a cor do material; a textura radial fica).
+        GameObject agua = GameObject.CreatePrimitive(PrimitiveType.Plane);
         agua.name = "Agua_Lagoa";
         Destroy(agua.GetComponent<Collider>());
         agua.transform.SetParent(t, false);
-        agua.transform.localPosition = new Vector3(0f, 0.10f, 0f);
-        agua.transform.localScale = new Vector3(5.2f, 0.08f, 4.0f);
+        agua.transform.localPosition = new Vector3(0f, 0.07f, 0f);
+        agua.transform.localScale = new Vector3(0.56f, 1f, 0.44f);
         MeshRenderer mrAgua = agua.GetComponent<MeshRenderer>();
         Color corAgua = pantano
-            ? new Color(0.14f, 0.42f, 0.40f, 0.82f)
-            : new Color(0.18f, 0.52f, 0.85f, 0.78f);
-        // Material Lit transparente e bem liso: pega o brilho do sol do
-        // bioma (o transparente comum é fosco e não reflete nada).
-        mrAgua.sharedMaterial = MaterialAgua(corAgua);
-        mrAgua.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ? new Color(0.55f, 0.85f, 0.78f, 0.92f)
+            : new Color(0.75f, 0.92f, 1f, 0.92f);
+        mrAgua.sharedMaterial = MaterialDiscoLagoa(pantano, true);
+        mrAgua.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
         mrAgua.receiveShadows = false;
         AguaOrbit animacao = agua.AddComponent<AguaOrbit>();
         animacao.corBase = corAgua;
         animacao.escalaBase = agua.transform.localScale;
 
-        // Reflexo claro deslizando sobre a água.
-        GameObject reflexo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        // Reflexo claro deslizando sobre a agua.
+        GameObject reflexo = GameObject.CreatePrimitive(PrimitiveType.Plane);
         reflexo.name = "Reflexo_Agua";
         Destroy(reflexo.GetComponent<Collider>());
         reflexo.transform.SetParent(t, false);
-        reflexo.transform.localPosition = new Vector3(-0.9f, 0.15f, 0.5f);
-        reflexo.transform.localScale = new Vector3(2.5f, 0.04f, 1.15f);
+        reflexo.transform.localPosition = new Vector3(-0.9f, 0.11f, 0.5f);
+        reflexo.transform.localScale = new Vector3(0.26f, 1f, 0.12f);
         MeshRenderer mrReflexo = reflexo.GetComponent<MeshRenderer>();
         mrReflexo.sharedMaterial = ModeloOrbit.MaterialTransparente(
-            new Color(1f, 1f, 1f, 0.30f));
-        mrReflexo.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            new Color(1f, 1f, 1f, 0.22f));
+        mrReflexo.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
         mrReflexo.receiveShadows = false;
         AguaOrbit animReflexo = reflexo.AddComponent<AguaOrbit>();
-        animReflexo.corBase = new Color(1f, 1f, 1f, 0.30f);
+        animReflexo.corBase = new Color(1f, 1f, 1f, 0.22f);
         animReflexo.escalaBase = reflexo.transform.localScale;
         animReflexo.deslizar = true;
 
+        // Pedras e junco na margem (todos os biomas com lagoa).
+        System.Random rngLagoa = new System.Random(9000 + numero * 37);
+        for (int i = 0; i < 6; i++)
+        {
+            float angulo = (float)rngLagoa.NextDouble() * Mathf.PI * 2f;
+            float rx = Mathf.Cos(angulo) * 2.85f;
+            float rz = Mathf.Sin(angulo) * 2.25f;
+            float tam = 0.28f + (float)rngLagoa.NextDouble() * 0.4f;
+            ModeloOrbit.Parte(t, "Pedra_Lagoa", PrimitiveType.Sphere,
+                new Vector3(rx, tam * 0.28f, rz),
+                new Vector3(tam * 1.5f, tam * 0.75f, tam * 1.2f),
+                new Vector3(0f, (float)rngLagoa.NextDouble() * 360f, 0f),
+                new Color(0.46f, 0.47f, 0.48f));
+        }
+        for (int i = 0; i < 7; i++)
+        {
+            float angulo = i * 0.9f + numero * 0.7f;
+            float rx = Mathf.Cos(angulo) * 2.7f;
+            float rz = Mathf.Sin(angulo) * 2.1f;
+            for (int folha = 0; folha < 3; folha++)
+            {
+                float desvio = (folha - 1) * 0.09f;
+                ModeloOrbit.Parte(t, "Junco", PrimitiveType.Cylinder,
+                    new Vector3(rx + desvio, 0.42f, rz + desvio * 0.6f),
+                    new Vector3(0.045f, 0.45f, 0.045f),
+                    new Vector3(Mathf.Sin(angulo) * 12f + folha * 4f, 0f,
+                                -Mathf.Cos(angulo) * 12f),
+                    new Color(0.30f, 0.52f, 0.28f), false, false);
+            }
+        }
+
         if (pantano)
         {
-            // Vitórias-régias e junco na margem.
+            // Vitorias-regias sobre a agua escura.
             for (int i = 0; i < 3; i++)
             {
                 float angulo = i * 2.2f + numero;
                 ModeloOrbit.Parte(t, "Vitoria_Regia", PrimitiveType.Cylinder,
-                    new Vector3(Mathf.Cos(angulo) * 1.5f, 0.16f, Mathf.Sin(angulo) * 1.1f),
-                    new Vector3(0.85f, 0.04f, 0.85f),
+                    new Vector3(Mathf.Cos(angulo) * 1.5f, 0.10f, Mathf.Sin(angulo) * 1.1f),
+                    new Vector3(0.85f, 0.03f, 0.85f),
                     new Color(0.24f, 0.52f, 0.30f), false, false);
             }
-            for (int i = 0; i < 5; i++)
-            {
-                float angulo = i * 1.35f + numero * 0.7f;
-                ModeloOrbit.Parte(t, "Junco", PrimitiveType.Cylinder,
-                    new Vector3(Mathf.Cos(angulo) * 2.75f, 0.55f, Mathf.Sin(angulo) * 2.1f),
-                    new Vector3(0.06f, 0.58f, 0.06f),
-                    new Vector3(Mathf.Sin(angulo) * 10f, 0f, -Mathf.Cos(angulo) * 10f),
-                    new Color(0.35f, 0.55f, 0.32f), false, false);
-            }
         }
+    }
+
+    private static readonly Dictionary<int, Material> materiaisLagoa =
+        new Dictionary<int, Material>();
+
+    // Material do disco da lagoa (margem ou agua) com textura radial
+    // procedural em cache: alfa irregular na borda, sem recorte duro.
+    private static Material MaterialDiscoLagoa(bool pantano, bool agua)
+    {
+        int chave = (pantano ? 2 : 0) + (agua ? 1 : 0);
+        if (materiaisLagoa.TryGetValue(chave, out Material existente) &&
+            existente != null)
+            return existente;
+        const int tamanho = 256;
+        Texture2D textura = new Texture2D(tamanho, tamanho,
+            TextureFormat.RGBA32, true)
+        { name = agua ? "Lagoa_Agua" : "Lagoa_Margem",
+          wrapMode = TextureWrapMode.Clamp };
+        Color[] pixels = new Color[tamanho * tamanho];
+        for (int y = 0; y < tamanho; y++)
+        for (int x = 0; x < tamanho; x++)
+        {
+            float u = x / (float)tamanho - 0.5f;
+            float v = y / (float)tamanho - 0.5f;
+            float angulo = Mathf.Atan2(v, u);
+            float irregular = 0.88f + 0.12f * Mathf.PerlinNoise(
+                Mathf.Cos(angulo) * 1.8f + 3f, Mathf.Sin(angulo) * 1.8f + 8f);
+            float raio = Mathf.Sqrt(u * u + v * v) * 2f / irregular;
+            float ruido = Mathf.PerlinNoise(u * 30f + 11f, v * 30f + 5f);
+            Color cor;
+            if (agua)
+            {
+                // Profundidade: centro fundo e escuro, beirada clara
+                // translucida, espuma fina encostando na margem.
+                Color fundo = pantano ? new Color(0.05f, 0.20f, 0.18f)
+                                      : new Color(0.05f, 0.28f, 0.55f);
+                Color rasa = pantano ? new Color(0.22f, 0.48f, 0.42f)
+                                     : new Color(0.35f, 0.68f, 0.92f);
+                cor = Color.Lerp(fundo, rasa,
+                    Mathf.SmoothStep(0.15f, 0.92f, raio));
+                cor *= 0.92f + ruido * 0.16f;
+                float espuma = Mathf.Exp(-Mathf.Pow((raio - 0.93f) / 0.035f, 2f))
+                    * Mathf.SmoothStep(0.45f, 0.75f, ruido);
+                cor = Color.Lerp(cor, new Color(0.92f, 0.97f, 1f), espuma * 0.55f);
+                cor.a = (1f - Mathf.SmoothStep(0.90f, 1f, raio)) * 0.94f;
+            }
+            else
+            {
+                // Margem: areia/lama molhada escura junto da agua,
+                // clareando e dissolvendo para fora.
+                Color molhada = pantano ? new Color(0.24f, 0.22f, 0.14f)
+                                        : new Color(0.55f, 0.46f, 0.30f);
+                Color seca = pantano ? new Color(0.38f, 0.36f, 0.22f)
+                                     : new Color(0.78f, 0.69f, 0.50f);
+                cor = Color.Lerp(molhada, seca,
+                    Mathf.SmoothStep(0.55f, 0.95f, raio));
+                cor *= 0.88f + ruido * 0.24f;
+                cor.a = (1f - Mathf.SmoothStep(0.62f, 1f, raio)) * 0.95f;
+            }
+            pixels[y * tamanho + x] = cor;
+        }
+        textura.SetPixels(pixels);
+        textura.Apply(true);
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        bool urp = shader != null;
+        if (!urp) shader = Shader.Find("Standard");
+        Material material = new Material(shader)
+            { name = agua ? "Material_Agua_Lagoa" : "Material_Margem_Lagoa" };
+        material.mainTexture = textura;
+        if (material.HasProperty("_BaseMap"))
+            material.SetTexture("_BaseMap", textura);
+        material.SetOverrideTag("RenderType", "Transparent");
+        material.SetInt("_SrcBlend",
+            (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        material.SetInt("_DstBlend",
+            (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        material.SetInt("_ZWrite", 0);
+        if (urp && material.HasProperty("_Surface"))
+            material.SetFloat("_Surface", 1f);
+        if (material.HasProperty("_Smoothness"))
+            material.SetFloat("_Smoothness", agua ? 0.92f : 0.25f);
+        material.renderQueue = agua ? 2960 : 2940;
+        materiaisLagoa[chave] = material;
+        return material;
     }
 
     private static void CriarPocoLava(Transform pai, int numero, Vector3 pos, float escala)
