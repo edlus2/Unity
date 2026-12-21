@@ -22,6 +22,23 @@ public class TropaController : MonoBehaviour
     public float cadenciaAtaque = 1.0f;
 
     private float cronometroAtaque = 0f;
+
+    // ---- Caminhão Médico (tropa id 12, suporte puro) ----
+    // Não atira: procura o aliado ferido mais perto, vai até ele
+    // e cura TODOS os aliados dentro do raio (tropas do mesmo
+    // dono + líder pousado do mesmo lado; ele mesmo não se cura,
+    // precisa de escolta). Números provisórios p/ o Edlu ajustar
+    // jogando: raio igual ao alcance do catálogo (5,5 m) e cura
+    // de 6% da vida máxima de cada aliado por segundo (um Soldado
+    // de 55 volta do zero em ~17 s parado no raio; o Titã, idem,
+    // porque é percentual).
+    public const int IdTropaMedico = 12;
+    public const float RaioCuraMedico = 5.5f;
+    public const float FracaoCuraMedicoPorSegundo = 0.06f;
+    // Para a esta distância do ferido (dentro do raio, sem
+    // empurrar o aliado) e fica curando quem estiver em volta.
+    private const float DistanciaPararCura = 3.4f;
+    private float cronometroEfeitoCura = 0f;
     // Anti-travamento entre obstáculos: se marchando quase não sai
     // do lugar (ex.: vão estreito entre duas pedras, onde o desvio
     // dos dois lados se cancela), dá um passo lateral temporário
@@ -35,7 +52,7 @@ public class TropaController : MonoBehaviour
     private bool estavaSendoCarregada = false;
 
     [Header("Visual (preenchido ao nascer na base)")]
-    [Tooltip("Tipo no catálogo (0..9). -1 = ainda não definido (usa Soldado).")]
+    [Tooltip("Tipo no catálogo (0..12). -1 = ainda não definido (usa Soldado).")]
     public int tipoTropa = -1;
     public Color corFaccao = new Color(0.20f, 0.55f, 1f);
     [Tooltip("Ligado quando a tropa nasceu de um prefab do Inspector " +
@@ -115,6 +132,15 @@ public class TropaController : MonoBehaviour
 
         cronometroAtaque += Time.deltaTime;
 
+        // Caminhão Médico não atira nem conquista base: caminho
+        // próprio de suporte (cura + ordens), sem passar pelo
+        // tiro/avanço das outras tropas.
+        if (tipoTropa == IdTropaMedico)
+        {
+            AtualizarCaminhaoMedico();
+            return;
+        }
+
         // 1. Atira em qualquer inimigo dentro do alcance sem sair do posto se estiver em Defender!
         Transform alvoUnidade = BuscarAlvoNoAlcance();
         if (alvoUnidade != null)
@@ -174,6 +200,235 @@ public class TropaController : MonoBehaviour
         }
     }
 
+    // ========================================================================
+    // CAMINHÃO MÉDICO (id 12): cura em área, sem tiro.
+    //
+    // A cura roda em qualquer ordem (quem estiver no raio recebe),
+    // o que muda é para onde ele se move:
+    // - Defender: fica no posto onde foi colocado (volta se sair
+    //   do ponto); não persegue ferido longe — cura quem vier.
+    // - Seguir (jogador): acompanha o líder; só desvia para um
+    //   ferido bem perto dele (até ~2x o raio), sem abandonar a
+    //   escolta para atravessar o mapa.
+    // - Avançar (e o resto): procura o aliado ferido mais perto
+    //   no mapa, vai até perto dele e cura a área; sem ninguém
+    //   ferido, acompanha a tropa aliada mais perto (frente) e,
+    //   sozinho, avança até perto da próxima base sem entrar nela.
+    // Embarcado não cura (o Update nem chega aqui) e a fila/card
+    // são os do catálogo, como qualquer tropa.
+    // ========================================================================
+    private void AtualizarCaminhaoMedico()
+    {
+        bool curouAlguem = CurarAliadosNoRaio();
+        cronometroEfeitoCura -= Time.deltaTime;
+        if (curouAlguem && cronometroEfeitoCura <= 0f)
+        {
+            // Efeito discreto: um anel verde baixo expandindo até o
+            // raio de cura, de tempos em tempos enquanto cura.
+            cronometroEfeitoCura = 1.2f;
+            OndaVisual.CriarOnda(transform.position,
+                new Color(0.25f, 0.95f, 0.45f), RaioCuraMedico, 0.8f);
+        }
+
+        if (ordemAtual == OrdemTropa.Defender)
+        {
+            float d = DistanciaXZ(transform.position, posicaoDefesa);
+            if (d > 0.8f)
+                MoverPara(posicaoDefesa);
+            return;
+        }
+
+        if (ordemAtual == OrdemTropa.Seguir &&
+            dono == BaseController.Dono.Jogador)
+        {
+            LiderController lider = RegistroOrbit.Lider;
+            if (lider == null) return;
+            Vector3 posLider = lider.transform.position;
+            // Ferido colado na escolta: atende sem largar o líder.
+            if (BuscarAliadoFeridoMaisPerto(out Vector3 posFerido) &&
+                DistanciaXZ(transform.position, posFerido) >
+                    DistanciaPararCura &&
+                DistanciaXZ(transform.position, posFerido) <=
+                    RaioCuraMedico * 2f)
+            {
+                MoverPara(posFerido);
+                return;
+            }
+            if (DistanciaXZ(transform.position, posLider) > 3.5f)
+                MoverPara(posLider);
+            return;
+        }
+
+        // Avançar: o ferido mais perto manda no destino.
+        if (BuscarAliadoFeridoMaisPerto(out Vector3 destinoFerido))
+        {
+            if (DistanciaXZ(transform.position, destinoFerido) >
+                DistanciaPararCura)
+                MoverPara(destinoFerido);
+            else
+                VirarSuavePara(destinoFerido - transform.position);
+            return;
+        }
+
+        // Ninguém ferido: acompanha a tropa aliada mais perto
+        // (outro médico não conta, senão dois se seguem em círculo).
+        TropaController aliada = null;
+        float menorDist2 = float.MaxValue;
+        foreach (TropaController t in RegistroOrbit.Tropas)
+        {
+            if (t == null || t == this || t.dono != dono ||
+                t.sendoCarregada || t.tipoTropa == IdTropaMedico)
+                continue;
+            float dx = t.transform.position.x - transform.position.x;
+            float dz = t.transform.position.z - transform.position.z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < menorDist2) { menorDist2 = d2; aliada = t; }
+        }
+        if (aliada != null)
+        {
+            if (menorDist2 > 4.5f * 4.5f)
+                MoverPara(aliada.transform.position);
+            return;
+        }
+
+        // Sozinho no mapa: chega perto da frente e espera ali
+        // (não entra na base nem atira nela).
+        BaseController baseAlvo = BuscarProximaBaseParaConquistar();
+        if (baseAlvo != null &&
+            DistanciaXZ(transform.position, baseAlvo.transform.position) > 8f)
+            MoverPara(baseAlvo.transform.position);
+    }
+
+    private static float DistanciaXZ(Vector3 a, Vector3 b)
+    {
+        float dx = a.x - b.x;
+        float dz = a.z - b.z;
+        return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
+    // Aliado ferido mais perto: tropa do mesmo dono no chão
+    // (embarcada não) ou o líder do mesmo lado pousado. Ele mesmo
+    // fica fora (não se cura). Distância ao quadrado, sem raiz
+    // por candidato, igual ao BuscarAlvoNoAlcance.
+    private bool BuscarAliadoFeridoMaisPerto(out Vector3 posicao)
+    {
+        posicao = transform.position;
+        bool achou = false;
+        float menorDist2 = float.MaxValue;
+        float meuX = transform.position.x;
+        float meuZ = transform.position.z;
+
+        foreach (TropaController t in RegistroOrbit.Tropas)
+        {
+            if (t == null || t == this || t.dono != dono ||
+                t.sendoCarregada || t.vidaAtual >= t.vidaMaxima - 0.5f)
+                continue;
+            float dx = t.transform.position.x - meuX;
+            float dz = t.transform.position.z - meuZ;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < menorDist2)
+            {
+                menorDist2 = d2;
+                posicao = t.transform.position;
+                achou = true;
+            }
+        }
+
+        // Líder do mesmo lado, pousado e ferido (voando ele está
+        // fora do alcance do caminhão de chão).
+        if (dono == BaseController.Dono.Jogador)
+        {
+            LiderController lider = RegistroOrbit.Lider;
+            if (lider != null && !lider.estaMorto && !lider.estaVoando &&
+                lider.vidaAtual < lider.vidaMaxima - 0.5f)
+            {
+                float dx = lider.transform.position.x - meuX;
+                float dz = lider.transform.position.z - meuZ;
+                if (dx * dx + dz * dz < menorDist2)
+                {
+                    posicao = lider.transform.position;
+                    achou = true;
+                }
+            }
+        }
+        else if (dono == BaseController.Dono.Inimigo)
+        {
+            InimigoIA liderIni = RegistroOrbit.Inimigo;
+            if (liderIni != null && !liderIni.estaMorto &&
+                liderIni.gameObject.activeInHierarchy &&
+                !liderIni.estaVoando &&
+                liderIni.vidaAtual < liderIni.vidaMaxima - 0.5f)
+            {
+                float dx = liderIni.transform.position.x - meuX;
+                float dz = liderIni.transform.position.z - meuZ;
+                if (dx * dx + dz * dz < menorDist2)
+                {
+                    posicao = liderIni.transform.position;
+                    achou = true;
+                }
+            }
+        }
+        return achou;
+    }
+
+    // Cura contínua: FracaoCuraMedicoPorSegundo da vida máxima de
+    // cada aliado no raio, por segundo. Devolve se alguém recebeu
+    // cura neste quadro (para o efeito visual).
+    private bool CurarAliadosNoRaio()
+    {
+        bool curou = false;
+        float raio2 = RaioCuraMedico * RaioCuraMedico;
+        float meuX = transform.position.x;
+        float meuZ = transform.position.z;
+        float dt = Time.deltaTime;
+
+        foreach (TropaController t in RegistroOrbit.Tropas)
+        {
+            if (t == null || t == this || t.dono != dono ||
+                t.sendoCarregada || t.vidaAtual >= t.vidaMaxima)
+                continue;
+            float dx = t.transform.position.x - meuX;
+            float dz = t.transform.position.z - meuZ;
+            if (dx * dx + dz * dz > raio2) continue;
+            t.vidaAtual = Mathf.Min(t.vidaMaxima,
+                t.vidaAtual + t.vidaMaxima *
+                    FracaoCuraMedicoPorSegundo * dt);
+            curou = true;
+        }
+
+        if (dono == BaseController.Dono.Jogador)
+        {
+            LiderController lider = RegistroOrbit.Lider;
+            if (lider != null && !lider.estaMorto && !lider.estaVoando &&
+                lider.vidaAtual < lider.vidaMaxima &&
+                DistanciaXZ(transform.position,
+                    lider.transform.position) <= RaioCuraMedico)
+            {
+                lider.vidaAtual = Mathf.Min(lider.vidaMaxima,
+                    lider.vidaAtual + lider.vidaMaxima *
+                        FracaoCuraMedicoPorSegundo * dt);
+                curou = true;
+            }
+        }
+        else if (dono == BaseController.Dono.Inimigo)
+        {
+            InimigoIA liderIni = RegistroOrbit.Inimigo;
+            if (liderIni != null && !liderIni.estaMorto &&
+                liderIni.gameObject.activeInHierarchy &&
+                !liderIni.estaVoando &&
+                liderIni.vidaAtual < liderIni.vidaMaxima &&
+                DistanciaXZ(transform.position,
+                    liderIni.transform.position) <= RaioCuraMedico)
+            {
+                liderIni.vidaAtual = Mathf.Min(liderIni.vidaMaxima,
+                    liderIni.vidaAtual + liderIni.vidaMaxima *
+                        FracaoCuraMedicoPorSegundo * dt);
+                curou = true;
+            }
+        }
+        return curou;
+    }
+
     private void AjustarAlturaNoRelevo()
     {
         // Segue o relevo gerado do mapa (morros/estradas). Sem terreno
@@ -194,7 +449,7 @@ public class TropaController : MonoBehaviour
         get
         {
             int tipo = tipoTropa < 0 ? 0 : tipoTropa;
-            bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
+            bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9 || tipo == IdTropaMedico;
             return pesado ? 0.65f : 0.45f;
         }
     }
@@ -262,7 +517,7 @@ public class TropaController : MonoBehaviour
         direcao.y = 0f;
         if (direcao.sqrMagnitude <= 0.01f) return;
         int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, ArquivosModeloPorTipo.Length - 1);
-        bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
+        bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9 || tipo == IdTropaMedico;
         float grausPorSegundo = tipo == 5 ? 640f : (pesado ? 340f : 520f);
         transform.rotation = GirarSuave(transform.rotation,
             Quaternion.LookRotation(direcao.normalized),
@@ -380,6 +635,7 @@ public class TropaController : MonoBehaviour
 
     private void AtirarEm(Vector3 alvoPos)
     {
+        if (tipoTropa == IdTropaMedico) return; // suporte: nunca atira
         // Batedora ET e Soldado atiram da ponta da arma na mão (o
         // soldado, da mão enquanto a arma não existe); as demais, do
         // centro do corpo, como sempre.
@@ -450,13 +706,15 @@ public class TropaController : MonoBehaviour
         "Modelos3D/Tropa_8_CanhaoOrbital",     // 8 (era Tropa_Orbital)
         "Modelos3D/Tropa_9_TitaDestruidor",    // 9 (era Tropa_Tita)
         "Modelos3D/Tropa_10_RoverBlindado",    // 10 Rover (era Chao_0)
-        "Modelos3D/Tropa_11_ET"                // 11 ET (Soldados/;
+        "Modelos3D/Tropa_11_ET",               // 11 ET (Soldados/;
                                                // antigo Personagem_1_*)
+        "Modelos3D/Tropa_12_CaminhaoMedico"    // 12 Caminhão Médico
+                                               // (Soldados/)
     };
 
     private static readonly float[] AlturaAlvoPorTipo =
     {
-        1.30f, 1.45f, 1.05f, 1.35f, 1.95f, 1.25f, 1.60f, 1.75f, 1.85f, 2.45f, 1.10f, 1.65f
+        1.30f, 1.45f, 1.05f, 1.35f, 1.95f, 1.25f, 1.60f, 1.75f, 1.85f, 2.45f, 1.10f, 1.65f, 1.25f
     };
 
     private static readonly Color[] CoresPorTipo =
@@ -472,7 +730,8 @@ public class TropaController : MonoBehaviour
         new Color(0.55f, 0.45f, 0.25f), // 8 Orbital: dourado escuro
         new Color(0.38f, 0.22f, 0.22f), // 9 Titã: vermelho escuro
         new Color(0.85f, 0.88f, 0.92f), // 10 Rover: branco da Vanguarda
-        new Color(0.30f, 0.68f, 0.66f)  // 11 Batedora ET: verde-água ET
+        new Color(0.30f, 0.68f, 0.66f), // 11 Batedora ET: verde-água ET
+        new Color(0.93f, 0.95f, 0.96f)  // 12 Caminhão Médico: branco
     };
 
     public static Color CorDoTipo(int tipo)
@@ -489,7 +748,7 @@ public class TropaController : MonoBehaviour
     // (tanque/walker são largos e baixos; titã é o maior de todos).
     private static readonly float[] DiametroSombraPorTipo =
     {
-        1.00f, 0.95f, 1.50f, 1.45f, 1.70f, 1.05f, 0.95f, 1.55f, 1.50f, 2.10f, 1.45f, 1.05f
+        1.00f, 0.95f, 1.50f, 1.45f, 1.70f, 1.05f, 0.95f, 1.55f, 1.50f, 2.10f, 1.45f, 1.05f, 1.65f
     };
 
     public static float DiametroSombraDoTipo(int tipo)
@@ -662,7 +921,7 @@ public class TropaController : MonoBehaviour
             dt * (alvoIntensidade > intensidadeAndar ? 5f : 3.5f));
 
         int tipo = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, ArquivosModeloPorTipo.Length - 1);
-        bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9;
+        bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9 || tipo == IdTropaMedico;
         bool corredor = tipo == 5;
 
         // Um ciclo = dois passos. Os comprimentos são maiores que a
@@ -1172,6 +1431,72 @@ public class TropaController : MonoBehaviour
                 Rifle(raiz, new Vector3(0.14f, 1.08f, 0.38f), 0.85f, escuro);
                 Parte(raiz, "Ponta_Plasma", PrimitiveType.Sphere, new Vector3(0.14f, 1.10f, 0.86f),
                     new Vector3(0.10f, 0.10f, 0.10f), new Color(0.35f, 0.95f, 0.90f), true, false);
+                break;
+
+            case 12: // Caminhão Médico sem FBX: baú branco, cruz verde
+                     // nas laterais/teto, cruz vermelha atrás, sem arma
+                Color verdeMedico = new Color(0.10f, 0.72f, 0.30f);
+                Color vermelhoMedico = new Color(0.88f, 0.16f, 0.16f);
+                Parte(raiz, "Chassi", PrimitiveType.Cube, new Vector3(0f, 0.32f, 0f),
+                    new Vector3(0.88f, 0.18f, 1.85f), escuro);
+                Parte(raiz, "Bau", PrimitiveType.Cube, new Vector3(0f, 0.80f, -0.30f),
+                    new Vector3(0.95f, 0.80f, 1.18f), corpo);
+                Parte(raiz, "Teto_Bau", PrimitiveType.Cube, new Vector3(0f, 1.22f, -0.30f),
+                    new Vector3(0.98f, 0.07f, 1.22f), corpo * 0.92f);
+                Parte(raiz, "Cabine", PrimitiveType.Cube, new Vector3(0f, 0.68f, 0.60f),
+                    new Vector3(0.88f, 0.62f, 0.56f), corpo);
+                Parte(raiz, "ParaBrisa_Faccao", PrimitiveType.Cube, new Vector3(0f, 0.84f, 0.89f),
+                    new Vector3(0.72f, 0.32f, 0.05f), faccao, true);
+                Parte(raiz, "Grade", PrimitiveType.Cube, new Vector3(0f, 0.46f, 0.90f),
+                    new Vector3(0.68f, 0.20f, 0.05f), escuro);
+                Parte(raiz, "Farol_Esq", PrimitiveType.Sphere, new Vector3(-0.33f, 0.52f, 0.91f),
+                    new Vector3(0.13f, 0.13f, 0.07f), new Color(1f, 0.92f, 0.55f), true, false);
+                Parte(raiz, "Farol_Dir", PrimitiveType.Sphere, new Vector3(0.33f, 0.52f, 0.91f),
+                    new Vector3(0.13f, 0.13f, 0.07f), new Color(1f, 0.92f, 0.55f), true, false);
+                // Faixa da facção em volta do baú (azul jogador/vermelho inimigo).
+                Parte(raiz, "Faixa_Faccao", PrimitiveType.Cube, new Vector3(0f, 0.50f, -0.30f),
+                    new Vector3(0.97f, 0.13f, 1.20f), faccao);
+                // Cruz verde nas duas laterais do baú.
+                foreach (float ladoX in new[] { -0.49f, 0.49f })
+                {
+                    Parte(raiz, "Cruz_Lateral_V", PrimitiveType.Cube,
+                        new Vector3(ladoX, 0.88f, -0.30f),
+                        new Vector3(0.03f, 0.46f, 0.16f), verdeMedico, true, false);
+                    Parte(raiz, "Cruz_Lateral_H", PrimitiveType.Cube,
+                        new Vector3(ladoX, 0.88f, -0.30f),
+                        new Vector3(0.03f, 0.16f, 0.46f), verdeMedico, true, false);
+                }
+                // Cruz verde no teto (lê de cima, câmera do jogo).
+                Parte(raiz, "Cruz_Teto_V", PrimitiveType.Cube, new Vector3(0f, 1.27f, -0.30f),
+                    new Vector3(0.16f, 0.03f, 0.52f), verdeMedico, true, false);
+                Parte(raiz, "Cruz_Teto_H", PrimitiveType.Cube, new Vector3(0f, 1.27f, -0.30f),
+                    new Vector3(0.52f, 0.03f, 0.16f), verdeMedico, true, false);
+                // Cruz vermelha na traseira.
+                Parte(raiz, "Cruz_Traseira_V", PrimitiveType.Cube, new Vector3(0f, 0.88f, -0.90f),
+                    new Vector3(0.16f, 0.46f, 0.03f), vermelhoMedico, true, false);
+                Parte(raiz, "Cruz_Traseira_H", PrimitiveType.Cube, new Vector3(0f, 0.88f, -0.90f),
+                    new Vector3(0.46f, 0.16f, 0.03f), vermelhoMedico, true, false);
+                // Sirene verde/vermelha no teto da cabine.
+                Parte(raiz, "Sirene_Base", PrimitiveType.Cube, new Vector3(0f, 1.02f, 0.60f),
+                    new Vector3(0.42f, 0.07f, 0.16f), escuro);
+                Parte(raiz, "Sirene_Verde", PrimitiveType.Sphere, new Vector3(-0.12f, 1.10f, 0.60f),
+                    new Vector3(0.14f, 0.12f, 0.14f), verdeMedico, true, false);
+                Parte(raiz, "Sirene_Vermelha", PrimitiveType.Sphere, new Vector3(0.12f, 1.10f, 0.60f),
+                    new Vector3(0.14f, 0.12f, 0.14f), vermelhoMedico, true, false);
+                foreach (float ladoX in new[] { -0.48f, 0.48f })
+                    foreach (float rodaZ in new[] { -0.60f, 0.58f })
+                    {
+                        Parte(raiz, "Roda", PrimitiveType.Cylinder,
+                            new Vector3(ladoX, 0.24f, rodaZ),
+                            new Vector3(0.44f, 0.11f, 0.44f),
+                            new Vector3(0f, 0f, 90f), escuro);
+                        Parte(raiz, "Calota", PrimitiveType.Cylinder,
+                            new Vector3(ladoX * 1.08f, 0.24f, rodaZ),
+                            new Vector3(0.20f, 0.12f, 0.20f),
+                            new Vector3(0f, 0f, 90f), metal, false, false);
+                    }
+                Parte(raiz, "ParaChoque_Traseiro", PrimitiveType.Cube, new Vector3(0f, 0.34f, -0.95f),
+                    new Vector3(0.90f, 0.14f, 0.08f), metal);
                 break;
 
             default: // 0 Soldado Recruta: o clássico de capacete e rifle

@@ -114,11 +114,13 @@ public class BarraVida3D : MonoBehaviour
                 larguraBarra = 2.8f;
             }
             else if (liderJog != null || liderIni != null) { alturaOffset = 1.75f; larguraBarra = 2.0f; }
+            else if (tropa != null && tropa.tipoTropa == TropaController.IdTropaMedico) { alturaOffset = 1.60f; larguraBarra = 1.50f; }
             else if (tropa != null && tropa.tipoTropa >= 4) { alturaOffset = 2.15f; larguraBarra = 1.55f; }
             else if (guarda != null) { alturaOffset = 1.15f; larguraBarra = 1.2f; }
             else { alturaOffset = 1.05f; larguraBarra = 1.3f; }
         }
-        else if (tropa != null && tropa.tipoTropa >= 4 && alturaOffset < 2f)
+        else if (tropa != null && tropa.tipoTropa >= 4 &&
+                 tropa.tipoTropa != TropaController.IdTropaMedico && alturaOffset < 2f)
         {
             alturaOffset = 2.15f;
         }

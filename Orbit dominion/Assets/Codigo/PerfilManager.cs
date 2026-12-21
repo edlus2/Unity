@@ -155,6 +155,14 @@ public class PerfilManager : MonoBehaviour
         // Atirador em custo/alcance, mais rápida que os dois.
         // Números ajustáveis pelo Edlu.
         catalogoTropas.Add(new DadosTropaCatalogo { id = 11, nome = "ET", nomeCurto = "ET", classificacao = "Soldado", custoEnergiaPartida = 75, tempoConstrucao = 4.0f, precoLoja = 300, vidaBase = 80f, danoBase = 18f, velocidade = 5.4f, alcance = 8.5f, cadencia = 0.9f, escala = new Vector3(0.6f, 0.6f, 0.6f) });
+        // Caminhão Médico (21/12): suporte puro, NÃO atira
+        // (danoBase 0). Colocado no chão, procura o aliado ferido
+        // mais perto, vai até ele e cura todos os aliados no raio
+        // (alcance = raio de cura; a taxa %/s fica no
+        // TropaController). Vida de veículo leve (aguenta chegar
+        // na frente, mas precisa de escolta), velocidade entre o
+        // Tanque e o Rover. Números provisórios, ajustáveis.
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 12, nome = "Caminhão Médico", nomeCurto = "Médico", classificacao = "Suporte", custoEnergiaPartida = 110, tempoConstrucao = 5.5f, precoLoja = 350, vidaBase = 140f, danoBase = 0f, velocidade = 4.8f, alcance = 5.5f, cadencia = 1.0f, escala = new Vector3(1.0f, 0.7f, 1.2f) });
     }
 
     public void CarregarPerfil()

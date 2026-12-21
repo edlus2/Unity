@@ -47,7 +47,7 @@ public class HUDXbox : MonoBehaviour
     // catálogo). Sem o arquivo lá, vale o ícone destes campos e, sem
     // ele também, o quadrado colorido de sempre. Skins não mudam.
     public Texture2D[] iconesPersonagens = new Texture2D[10];
-    public Texture2D[] iconesSoldados = new Texture2D[12];
+    public Texture2D[] iconesSoldados = new Texture2D[13]; // ids 0..12
     public Texture2D[] iconesSkins = new Texture2D[10];
 
     private int abaBolsa = 0; // 0 = Personagem, 1 = Soldados, 2 = Skins
@@ -511,6 +511,9 @@ public class HUDXbox : MonoBehaviour
             ? ObterImagemResources("Modelos3D/Retratos/" + nomeNovo) : null;
         if (retrato == null)
             retrato = ObterImagemResources("Modelos3D/Retratos/Tropa_" + tropaId);
+        // Caminhão Médico (tropa 12): retrato próprio
+        // Retratos/Tropa_12_CaminhaoMedico.png quando existir;
+        // sem ele, emblema verde da paleta (sem reaproveitar outro).
         // Batedora ET (tropa 11) reaproveita o retrato do personagem
         // 1 enquanto não houver retrato próprio Tropa_11_ET.
         if (retrato == null && tropaId == SoldadoETOrbit.IdTropa)
@@ -4907,9 +4910,17 @@ public class HUDXbox : MonoBehaviour
         GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), vida.ToString(), stLinhaDir);
 
         yLinha += hLinha;
-        DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Ataque", "⚔ Ataque:", stLinhaEsq);
-        stLinhaDir.normal.textColor = new Color(1f, 0.42f, 0.35f);
-        GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), ataque.ToString(), stLinhaDir);
+        bool ehMedicoTip = tropa.id == TropaController.IdTropaMedico;
+        DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Ataque",
+            ehMedicoTip ? "✚ Cura:" : "⚔ Ataque:", stLinhaEsq);
+        stLinhaDir.normal.textColor = ehMedicoTip
+            ? new Color(0.30f, 0.95f, 0.50f)
+            : new Color(1f, 0.42f, 0.35f);
+        GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha),
+            ehMedicoTip
+                ? Mathf.RoundToInt(
+                    TropaController.FracaoCuraMedicoPorSegundo * 100f) + "%/s"
+                : ataque.ToString(), stLinhaDir);
 
         yLinha += hLinha;
         DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Escudo", "🛡 Defesa:", stLinhaEsq);
@@ -8580,7 +8591,8 @@ public class HUDXbox : MonoBehaviour
             new Color(0.85f, 0.35f, 0.25f), new Color(0.45f, 0.95f, 0.30f),
             new Color(0.25f, 0.90f, 0.85f), new Color(0.65f, 0.40f, 0.95f),
             new Color(0.95f, 0.85f, 0.30f), new Color(0.95f, 0.30f, 0.55f),
-            new Color(0.40f, 0.75f, 0.85f), new Color(0.30f, 0.95f, 0.80f)
+            new Color(0.40f, 0.75f, 0.85f), new Color(0.30f, 0.95f, 0.80f),
+            new Color(0.25f, 0.90f, 0.45f) // 12 Caminhão Médico: verde
         };
 
         if (abaBolsa == 0)
@@ -8955,9 +8967,14 @@ public class HUDXbox : MonoBehaviour
                     + " de energia e leva "
                     + tr.tempoConstrucao.ToString("0.#",
                         CultureInfo.InvariantCulture)
-                    + "s para construir. Alcance "
-                    + tr.alcance.ToString("0.#",
-                        CultureInfo.InvariantCulture) + ".";
+                    + "s para construir. "
+                    + (tr.id == TropaController.IdTropaMedico
+                        ? "Não atira: cura aliados em "
+                            + tr.alcance.ToString("0.#",
+                                CultureInfo.InvariantCulture) + "m."
+                        : "Alcance "
+                            + tr.alcance.ToString("0.#",
+                                CultureInfo.InvariantCulture) + ".");
                 detEquipado = equipados[focoGradeIndex];
                 detTextoBotao = detEquipado
                     ? textoPlaquinha[focoGradeIndex]
@@ -8968,8 +8985,21 @@ public class HUDXbox : MonoBehaviour
                 detFracoes[1] = tr.velocidade / 7.2f;
                 detValores[1] = tr.velocidade.ToString("0.#",
                     CultureInfo.InvariantCulture);
-                detFracoes[2] = tr.danoBase / 62f;
-                detValores[2] = Mathf.RoundToInt(tr.danoBase).ToString();
+                if (tr.id == TropaController.IdTropaMedico)
+                {
+                    // Barra de "dano" do médico mostra a cura %/s.
+                    detFracoes[2] =
+                        TropaController.FracaoCuraMedicoPorSegundo / 0.15f;
+                    detValores[2] = Mathf.RoundToInt(
+                        TropaController.FracaoCuraMedicoPorSegundo
+                            * 100f) + "%/s";
+                }
+                else
+                {
+                    detFracoes[2] = tr.danoBase / 62f;
+                    detValores[2] =
+                        Mathf.RoundToInt(tr.danoBase).ToString();
+                }
                 float escudos = tr.vidaBase * 0.5f;
                 detFracoes[3] = escudos / 200f;
                 detValores[3] = Mathf.RoundToInt(escudos).ToString();
@@ -9484,7 +9514,8 @@ public class HUDXbox : MonoBehaviour
             new Color(0.85f, 0.35f, 0.25f), new Color(0.45f, 0.95f, 0.30f),
             new Color(0.25f, 0.90f, 0.85f), new Color(0.65f, 0.40f, 0.95f),
             new Color(0.95f, 0.85f, 0.30f), new Color(0.95f, 0.30f, 0.55f),
-            new Color(0.40f, 0.75f, 0.85f), new Color(0.30f, 0.95f, 0.80f)
+            new Color(0.40f, 0.75f, 0.85f), new Color(0.30f, 0.95f, 0.80f),
+            new Color(0.25f, 0.90f, 0.45f) // 12 Caminhão Médico: verde
         };
 
         if (abaLoja == 0)

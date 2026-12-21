@@ -78,10 +78,10 @@ public static class ModeloOrbit
 
         // Na ordem do catálogo: Soldado, Atirador, Tanque, Artilharia,
         // Colosso, Corredor, Sniper, Walker, Orbital, Titã, Rover,
-        // Batedora ET.
+        // ET, Caminhão Médico.
         public static readonly float[] TropaPorTipo =
         {
-            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
         // Acesso protegido: tipo novo sem entrada na tabela gira 0
@@ -236,8 +236,12 @@ public static class ModeloOrbit
         "Tropa_8_CanhaoOrbital",     // 8 Canhão Orbital (era Tropa_Orbital)
         "Tropa_9_TitaDestruidor",    // 9 Titã Destruidor (era Tropa_Tita)
         "Tropa_10_RoverBlindado",    // 10 Rover Blindado (era Chao_0)
-        "Tropa_11_ET"                // 11 ET (soldado, em Soldados/;
+        "Tropa_11_ET",               // 11 ET (soldado, em Soldados/;
                                      // nome antigo no alias abaixo)
+        "Tropa_12_CaminhaoMedico"    // 12 Caminhão Médico (suporte,
+                                     // em Soldados/; textura
+                                     // Texturas/Soldados/
+                                     // Tropa_12_CaminhaoMedico_Color)
     };
 
     private static readonly string[] NomesAntigosTropaPorTipo =
@@ -249,7 +253,8 @@ public static class ModeloOrbit
         // A tropa 11 é o Tropa_11_ET em Soldados/; o alias mantém o
         // nome antigo Personagem_1_BatedoraET (Personagens/) e a
         // textura antiga como reserva durante a troca de pasta.
-        NomePersonagemBatedoraET
+        NomePersonagemBatedoraET,
+        "Tropa_CaminhaoMedico"       // 12, sem número (reserva)
     };
 
     // Retratos (Modelos3D/Retratos/): Lider_<id>_<Nome> e o mesmo nome
@@ -944,6 +949,9 @@ public static class ModeloOrbit
             case "Base_Casinha": cor = new Color(0.55f, 0.62f, 0.70f); return true;
             case "NaveLider":
             case NomeNavePadrao: cor = new Color(0.75f, 0.80f, 0.88f); return true;
+            case "Tropa_12_CaminhaoMedico":
+            case "Tropa_CaminhaoMedico":
+                cor = new Color(0.92f, 0.94f, 0.95f); return true;
             default:
                 if (nomeModelo.StartsWith("Tropa_"))
                 {
