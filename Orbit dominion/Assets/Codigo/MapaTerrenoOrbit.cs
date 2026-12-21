@@ -1408,6 +1408,32 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                : 0.06f;
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", suavidadeTerreno);
         if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", suavidadeTerreno);
+
+        // Detalhe repetido em escala real (licao dos Terrain Layers,
+        // 21/12): a textura assada cobre o mapa inteiro (1024 px em
+        // ~232 m na qualidade Baixa = ~22 cm/px, por isso o chao
+        // parecia generico de perto). O detail map do URP Lit repete
+        // a cada 5 m com 512 px (~1 cm/px) por cima da pintura macro
+        // (terra/cratera/estrada/rocha continuam mandando no desenho
+        // grande, como o splatmap do Terrain). Uma passada so, sem
+        // geometria nova: custo de 2 amostras de textura no Xbox.
+        CriarMapasDetalheChao(indiceMapa, semente, pixelsExternos,
+                              externaLargura, externaAltura,
+                              out Texture2D detalheAlbedo, out Texture2D detalheNormal);
+        if (material.HasProperty("_DetailAlbedoMap"))
+        {
+            material.SetTexture("_DetailAlbedoMap", detalheAlbedo);
+            material.SetTextureScale("_DetailAlbedoMap",
+                new Vector2(larguraTotal / 5f, comprimentoTotal / 5f));
+        }
+        if (material.HasProperty("_DetailNormalMap"))
+            material.SetTexture("_DetailNormalMap", detalheNormal);
+        if (material.HasProperty("_DetailNormalMapScale"))
+            material.SetFloat("_DetailNormalMapScale",
+                indiceMapa == 3 ? 0.45f : 0.75f); // Pantano liso, resto aspero
+        if (material.HasProperty("_DetailAlbedoMapScale"))
+            material.SetFloat("_DetailAlbedoMapScale", 1f);
+        material.EnableKeyword("_DETAIL_MULX2");
         aoProgredir?.Invoke(1f, "Chão pronto!");
         aoConcluir?.Invoke(material);
     }
@@ -1441,6 +1467,91 @@ public class MapaTerrenoOrbit : MonoBehaviour
         normal.SetPixels(pixelsNormal);
         normal.Apply(false, true);
         return normal;
+    }
+
+
+    // Mapas de detalhe repetiveis (tileaveis) do chao: albedo neutro
+    // em torno de 0,5 (o URP multiplica por 2) + normal do mesmo
+    // relevo fino. Com textura externa do bioma, o detalhe sai da
+    // luminancia dela (fotografico, sem mudar a cor macro pintada);
+    // sem ela, ruido periodico por bioma. 512x512 repetindo a cada
+    // 5 m: detalhe de ~1 cm/px mesmo na qualidade Baixa do Xbox.
+    private static void CriarMapasDetalheChao(
+        int indiceMapa, int semente, Color[] pixelsExternos,
+        int externaLargura, int externaAltura,
+        out Texture2D detalheAlbedo, out Texture2D detalheNormal)
+    {
+        const int tamanho = 512;
+        Color[] pixels = new Color[tamanho * tamanho];
+        float[] relevo = new float[tamanho * tamanho];
+        for (int py = 0; py < tamanho; py++)
+        {
+            for (int px = 0; px < tamanho; px++)
+            {
+                float u = px / (float)tamanho;
+                float v = py / (float)tamanho;
+                // Ruido periodico em 3 escalas (periodos inteiros =
+                // emenda invisivel na repeticao).
+                float fino = RuidoPeriodico(u * 48f, v * 48f, 48, semente + 6101);
+                float medio = RuidoPeriodico(u * 16f, v * 16f, 16, semente + 6202);
+                float graoCelula = Hash(px / 2, py / 2, semente + 6303);
+                float altura = medio * 0.55f + fino * 0.35f + graoCelula * 0.10f;
+                Color cor;
+                if (pixelsExternos != null)
+                {
+                    Color externa = AmostrarTexturaRepetida(
+                        pixelsExternos, externaLargura, externaAltura, u, v);
+                    float lum = externa.r * 0.299f + externa.g * 0.587f
+                              + externa.b * 0.114f;
+                    float valor = Mathf.Clamp(0.5f + (lum - 0.45f) * 0.85f
+                                              + (fino - 0.5f) * 0.10f, 0.20f, 0.82f);
+                    // Um toque da cor da textura, sem tingir o macro.
+                    Color matiz = lum > 0.03f
+                        ? Color.Lerp(Color.white, externa * (1f / lum), 0.22f)
+                        : Color.white;
+                    cor = matiz * valor;
+                    altura = altura * 0.45f + lum * 0.55f;
+                }
+                else
+                {
+                    float valor = Mathf.Clamp(
+                        0.5f + (altura - 0.5f) * 0.62f, 0.22f, 0.80f);
+                    cor = new Color(valor, valor, valor);
+                }
+                cor.a = 1f;
+                pixels[py * tamanho + px] = cor;
+                relevo[py * tamanho + px] = altura;
+            }
+        }
+        detalheAlbedo = new Texture2D(tamanho, tamanho, TextureFormat.RGB24, true);
+        detalheAlbedo.name = "Detalhe_Chao_Mapa" + (indiceMapa + 1);
+        detalheAlbedo.wrapMode = TextureWrapMode.Repeat;
+        detalheAlbedo.anisoLevel = 8;
+        detalheAlbedo.SetPixels(pixels);
+        detalheAlbedo.Apply(false, true);
+        detalheNormal = CriarNormalMap(relevo, tamanho, tamanho, 1.6f, true);
+        detalheNormal.name = "DetalheNormal_Chao_Mapa" + (indiceMapa + 1);
+    }
+
+    // Ruido de valor periodico: a grade de hashes da a volta no
+    // periodo, entao a textura repete sem emenda.
+    private static float RuidoPeriodico(float x, float z, int periodo, int semente)
+    {
+        int ix = Mathf.FloorToInt(x);
+        int iz = Mathf.FloorToInt(z);
+        float fx = x - ix;
+        float fz = z - iz;
+        float sx = fx * fx * (3f - 2f * fx);
+        float sz = fz * fz * (3f - 2f * fz);
+        int x0 = ((ix % periodo) + periodo) % periodo;
+        int x1 = (x0 + 1) % periodo;
+        int z0 = ((iz % periodo) + periodo) % periodo;
+        int z1 = (z0 + 1) % periodo;
+        float a = Hash(x0, z0, semente);
+        float b = Hash(x1, z0, semente);
+        float c = Hash(x0, z1, semente);
+        float d = Hash(x1, z1, semente);
+        return Mathf.Lerp(Mathf.Lerp(a, b, sx), Mathf.Lerp(c, d, sx), sz);
     }
 
     // Nome do bioma nos arquivos de textura externa do chão.
