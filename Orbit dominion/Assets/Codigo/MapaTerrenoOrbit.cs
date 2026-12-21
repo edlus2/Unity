@@ -1299,12 +1299,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 if (trechos.Count > 0)
                 {
                     float distEstrada = DistanciaAteEstrada(ponto, trechos, out _, null);
-                    float larguraAcostamento = meiaLargura + 1.9f + (meso - 0.5f) * 1.7f;
+                    float larguraAcostamento = meiaLargura + 2.5f + (meso - 0.5f) * 2.8f
+                                             + (warp - 0.5f) * 1.2f;
                     if (distEstrada < larguraAcostamento + 1.2f)
                     {
                         float pesoAcostamento = 1f - Mathf.SmoothStep(larguraAcostamento - 0.6f, larguraAcostamento + 1.2f, distEstrada);
                         Color acostamento = Color.Lerp(corTerraEscura, corTerra, Mathf.Clamp01(meso + (micro - 0.5f) * 0.4f));
-                        acostamento *= 0.90f + estrias * 0.18f;
+                        acostamento *= 0.88f + estrias * 0.22f;
+                        // Mato voltando no acostamento longe da fita,
+                        // em manchas (transicao terra -> grama).
+                        float matoAcost = Mathf.SmoothStep(meiaLargura + 0.7f,
+                                larguraAcostamento, distEstrada)
+                            * Mathf.SmoothStep(0.42f, 0.74f, meso);
+                        acostamento = Color.Lerp(acostamento,
+                            corTufo * (0.55f + micro * 0.4f), matoAcost * 0.65f);
                         float marcaPneu = Mathf.Exp(-Mathf.Pow((distEstrada - (meiaLargura + 0.65f)) / 0.34f, 2f));
                         sulcoPneu = marcaPneu;
                         acostamento *= 1f - marcaPneu * 0.22f;
@@ -2084,7 +2092,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static IEnumerator CriarMaterialEstradaRotina(
         int indiceMapa,
         System.Action<float, string> aoProgredir,
-        System.Action<Material> aoConcluir)
+        System.Action<Material, Material> aoConcluir)
     {
         float inicioTrecho = Time.realtimeSinceStartup;
         PaletaBioma(indiceMapa, out _, out _, out _, out Color corEstrada, out _);
@@ -2098,9 +2106,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // código em placas quadradas com junta escura, no tom do
         // bioma, repetindo a cada 9 m.
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
-        int largura = qualidade >= 1 ? 512 : 256;
+        // Estrada v3 (foto 21/12: fita lisa de borda dura): textura
+        // maior, RGBA p/ a borda dissolver no acostamento/grama.
+        int largura = qualidade >= 2 ? 1024 : qualidade == 1 ? 768 : 512;
         int altura = largura;
-        Texture2D textura = new Texture2D(largura, altura, TextureFormat.RGB24, true);
+        Texture2D textura = new Texture2D(largura, altura, TextureFormat.RGBA32, true);
         textura.name = "Textura_Estrada_Mapa" + (indiceMapa + 1);
         textura.wrapMode = TextureWrapMode.Repeat;
         textura.anisoLevel = qualidade >= 1 ? 8 : 4;
@@ -2108,6 +2118,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Color faixa = new Color(0.90f, 0.89f, 0.83f);
         Color[] pixels = new Color[largura * altura];
         float[] relevoEstrada = new float[largura * altura];
+        float[] brilhoEstrada = new float[largura * altura]; // smoothness por pixel
         for (int py = 0; py < altura; py++)
         {
             float v = py / (float)altura; // ao longo da estrada
@@ -2115,14 +2126,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 float u = px / (float)largura; // 0 e 1 = bordas, 0.5 = centro
                 float grao = Hash(px, py, 20240 + indiceMapa);
-                float meso = RuidoFbm(u * 10f, v * 10f, 606 + indiceMapa, 3);
-                float micro = RuidoFbm(u * 60f, v * 60f, 707 + indiceMapa, 2);
+                float meso = 0.65f * RuidoPeriodicoXY(u * 8f, v * 8f, 8, 8, 606 + indiceMapa)
+                           + 0.35f * RuidoPeriodicoXY(u * 20f, v * 20f, 20, 20, 616 + indiceMapa);
+                float micro = 0.6f * RuidoPeriodicoXY(u * 48f, v * 48f, 48, 48, 707 + indiceMapa)
+                            + 0.4f * RuidoPeriodicoXY(u * 110f, v * 110f, 110, 110, 717 + indiceMapa);
+                float manchaGrande = RuidoPeriodicoXY(u * 4f, v * 4f, 4, 4, 727 + indiceMapa);
 
                 Color corBaseEstrada = asfalto ? corEstrada
                     : Color.Lerp(corTerraEscura, corTerra, 0.55f); // terra batida
-                Color cor = corBaseEstrada * (0.82f + meso * 0.36f);
-                cor *= 0.92f + micro * 0.16f;
-                cor *= 0.94f + grao * 0.12f;
+                Color cor = corBaseEstrada * (0.74f + meso * 0.52f);
+                cor *= 0.80f + manchaGrande * 0.42f; // trechos claros/escuros ao longo
+                cor *= 0.88f + micro * 0.26f;
+                cor *= 0.92f + grao * 0.16f;
+                brilhoEstrada[py * largura + px] = asfalto ? 0.10f : 0.06f;
 
                 // Quadradinhos (so asfalto Lua/Cratera): 2 placas na largura
                 // de cada repetição (placa ~2,5 x 2,25 m), cada uma com
@@ -2165,6 +2181,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // Manchas de óleo e remendos mais escuros.
                     float oleo = Mathf.SmoothStep(0.62f, 0.86f, RuidoFbm(u * 6f, v * 6f, 909 + indiceMapa, 3));
                     cor *= 1f - oleo * 0.34f;
+                    brilhoEstrada[py * largura + px] += oleo * 0.30f;
                     float remendo = Mathf.SmoothStep(0.66f, 0.72f, RuidoFbm(u * 4f, v * 4f, 111 + indiceMapa, 2));
                     cor = Color.Lerp(cor, corEstrada * 0.78f, remendo * 0.35f);
 
@@ -2190,8 +2207,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                    Mathf.Exp(-Mathf.Pow((u - c2) / 0.055f, 2f));
                     float trilhoFora = Mathf.Exp(-Mathf.Pow((u - (c1 - 0.13f)) / 0.045f, 2f)) +
                                         Mathf.Exp(-Mathf.Pow((u - (c2 + 0.13f)) / 0.045f, 2f));
-                    float garra = 0.5f + 0.5f * Mathf.Sin(v * 340f + Mathf.Abs(u - 0.5f) * 40f);
-                    float lama = Mathf.SmoothStep(0.58f, 0.85f, RuidoFbm(u * 5f, v * 5f, 919 + indiceMapa, 3));
+                    // Garras do pneu: barras transversais a cada ~28 cm
+                    // (repeticao de 14 m = 50 barras, sem emenda).
+                    float garra = 0.5f + 0.5f * Mathf.Sin(v * 314.16f + Mathf.Abs(u - 0.5f) * 26f);
+                    float lama = Mathf.SmoothStep(0.54f, 0.84f,
+                        RuidoPeriodicoXY(u * 5f, v * 5f, 5, 5, 919 + indiceMapa));
                     if (indiceMapa == 1) lama *= 0.35f;      // Deserto: areia seca, pouca lama
                     if (indiceMapa == 3) lama = Mathf.Clamp01(lama * 1.35f); // Pantano: barro molhado
                     cor = Color.Lerp(cor, corTerraEscura * 0.62f, lama * 0.55f);
@@ -2201,9 +2221,26 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     if (indiceMapa == 3) // poca rasa brilhando no sulco
                         cor = Color.Lerp(cor, new Color(0.32f, 0.44f, 0.40f),
                                          lama * Mathf.Clamp01(trilho) * 0.35f);
-                    cor = Color.Lerp(cor, corTerraEscura * (0.58f + garra * 0.16f), Mathf.Clamp01(trilho) * 0.88f);
-                    cor = Color.Lerp(cor, corTerraEscura * 0.70f, Mathf.Clamp01(trilhoFora) * 0.45f);
-                    relevoEstrada[py * largura + px] -= Mathf.Clamp01(trilho) * (0.85f + garra * 0.45f) + lama * 0.25f;
+                    cor = Color.Lerp(cor, corTerraEscura * (0.46f + garra * 0.34f), Mathf.Clamp01(trilho) * 0.92f);
+                    cor = Color.Lerp(cor, corTerraEscura * 0.66f, Mathf.Clamp01(trilhoFora) * 0.55f);
+                    // Bermas claras de terra solta ao lado de cada sulco.
+                    float berma = Mathf.Exp(-Mathf.Pow((u - (c1 - 0.085f)) / 0.030f, 2f))
+                                + Mathf.Exp(-Mathf.Pow((u - (c1 + 0.085f)) / 0.030f, 2f))
+                                + Mathf.Exp(-Mathf.Pow((u - (c2 - 0.085f)) / 0.030f, 2f))
+                                + Mathf.Exp(-Mathf.Pow((u - (c2 + 0.085f)) / 0.030f, 2f));
+                    cor = Color.Lerp(cor, corTerra * 1.22f, Mathf.Clamp01(berma) * 0.38f * (1f - lama));
+                    relevoEstrada[py * largura + px] -= Mathf.Clamp01(trilho) * (1.05f + garra * 0.55f) + lama * 0.30f;
+                    relevoEstrada[py * largura + px] += Mathf.Clamp01(berma) * 0.35f;
+                    // Sulco polido/lama brilha mais que a terra seca.
+                    brilhoEstrada[py * largura + px] += Mathf.Clamp01(trilho) * (0.10f + lama * 0.38f)
+                                                      + lama * 0.16f;
+                    // Rachaduras de terra seca (linhas de ruido) fora do sulco.
+                    float linhaRachadura = Mathf.Abs(
+                        RuidoPeriodicoXY(u * 16f, v * 44f, 16, 44, 929 + indiceMapa) - 0.5f) * 2f;
+                    float rachaduraTerra = (1f - Mathf.SmoothStep(0.03f, 0.10f, linhaRachadura))
+                                         * (1f - lama) * (1f - Mathf.Clamp01(trilho));
+                    cor *= 1f - rachaduraTerra * 0.38f;
+                    relevoEstrada[py * largura + px] -= rachaduraTerra * 0.40f;
                     // Crista clara de terra solta entre/ao lado dos sulcos.
                     float crista = Mathf.Exp(-Mathf.Pow((u - 0.5f) / 0.10f, 2f));
                     cor = Color.Lerp(cor, corTerra * 1.08f, crista * 0.30f * (1f - lama));
@@ -2211,22 +2248,35 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     cor = Color.Lerp(cor, corTerraEscura * 0.65f, bordaTerra * 0.65f);
                     float centroMato = Mathf.Exp(-Mathf.Pow((u - 0.5f) / 0.07f, 2f))
                                      * Mathf.SmoothStep(0.48f, 0.78f, meso);
-                    cor = Color.Lerp(cor, corTufo * 0.65f, centroMato * 0.55f);
+                    cor = Color.Lerp(cor, corTufo * 0.60f, centroMato * 0.72f);
                     // Mato/grama invadindo as bordas de forma irregular.
                     float distBordaMato = Mathf.Min(u, 1f - u)
                         + (RuidoFbm(v * 18f, u * 4f, 626 + indiceMapa, 2) - 0.5f) * 0.10f;
                     float matoBorda = 1f - Mathf.SmoothStep(0.0f, 0.13f, distBordaMato);
                     cor = Color.Lerp(cor, corTufo * (0.55f + micro * 0.35f), matoBorda * 0.75f);
-                    if (Hash(px + 601, py + 907, 40440 + indiceMapa) > 0.993f)
-                        cor = Color.Lerp(cor, new Color(0.55f, 0.52f, 0.48f), 0.75f);
+                    // Cascalho: pedrinhas claras/escuras com sombra curta.
+                    float pedraCelula = Hash(px * 70 / largura, py * 196 / altura, 40440 + indiceMapa);
+                    if (pedraCelula > 0.962f)
+                    {
+                        cor = Color.Lerp(cor, new Color(0.56f, 0.53f, 0.48f), 0.55f);
+                        relevoEstrada[py * largura + px] += 0.30f;
+                    }
+                    else if (pedraCelula < 0.028f)
+                        cor *= 0.74f;
+                    float pedraGrande = Hash(px * 26 / largura, py * 72 / altura, 40550 + indiceMapa);
+                    if (pedraGrande > 0.972f)
+                    {
+                        cor = Color.Lerp(cor, new Color(0.50f, 0.47f, 0.43f), 0.80f);
+                        relevoEstrada[py * largura + px] += 0.55f;
+                    }
                 }
 
                 // Terra invadindo as bordas (máscara irregular) + poeira.
                 float distanciaBorda = Mathf.Min(u, 1f - u);
                 // Longe da borda a invasão é sempre 0: nem calcula o ruído.
-                float invasao = distanciaBorda >= 0.16f ? 0f
-                    : 1f - Mathf.SmoothStep(0f, 0.10f,
-                        distanciaBorda + (RuidoFbm(u * 24f, v * 24f, 414 + indiceMapa, 2) - 0.5f) * 0.07f);
+                float invasao = distanciaBorda >= 0.20f ? 0f
+                    : 1f - Mathf.SmoothStep(0f, 0.13f,
+                        distanciaBorda + (RuidoPeriodicoXY(u * 6f, v * 36f, 6, 36, 414 + indiceMapa) - 0.5f) * 0.10f);
                 if (invasao > 0f)
                 {
                     Color terra = Color.Lerp(corTerraEscura, corTerra, meso) * (0.88f + micro * 0.24f);
@@ -2238,6 +2288,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     cor = Color.Lerp(cor, corTerra, poeira * 0.32f);
 
                 relevoEstrada[py * largura + px] += micro * 0.45f + meso * 0.25f + grao * 0.20f;
+                // Borda dissolve (alfa irregular): nada de faixa
+                // recortada sobre a grama (foto 21/12).
+                float limiarBorda = asfalto ? 0.035f
+                    : 0.05f + RuidoPeriodicoXY(0.5f, v * 28f, 1, 28, 424 + indiceMapa) * 0.07f;
+                cor.a = Mathf.SmoothStep(0f, limiarBorda + 0.045f, distanciaBorda);
                 pixels[py * largura + px] = cor;
             }
 
@@ -2307,7 +2362,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 pixels[i] = new Color(
                     Mathf.Clamp01(p.r / Mathf.Max(tintaEstrada.r, 0.05f)),
                     Mathf.Clamp01(p.g / Mathf.Max(tintaEstrada.g, 0.05f)),
-                    Mathf.Clamp01(p.b / Mathf.Max(tintaEstrada.b, 0.05f)), 1f);
+                    Mathf.Clamp01(p.b / Mathf.Max(tintaEstrada.b, 0.05f)), p.a);
             }
         }
         textura.filterMode = FilterMode.Bilinear;
@@ -2330,18 +2385,131 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.color = tintaEstrada;
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", tintaEstrada);
         if (material.HasProperty("_Color")) material.SetColor("_Color", tintaEstrada);
-        Texture2D normalEstrada = CriarNormalMap(relevoEstrada, largura, altura, 2.2f, true);
+        Texture2D normalEstrada = CriarNormalMap(relevoEstrada, largura, altura, 3.1f, true);
         normalEstrada.name = "Normal_Estrada_Mapa" + (indiceMapa + 1);
         if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normalEstrada);
         if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
         material.EnableKeyword("_NORMALMAP");
-        float suavidadeEstrada = indiceMapa == 3 ? 0.28f  // lama molhada
-                               : indiceMapa == 2 ? 0.04f  // regolito fosco
-                               : 0.08f;
-        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", suavidadeEstrada);
-        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", suavidadeEstrada);
+        // Smoothness por pixel (lama/oleo brilham, terra seca nao):
+        // _MetallicGlossMap do URP Lit, R=metalico 0, A=smoothness.
+        Texture2D mapaBrilho = new Texture2D(largura, altura, TextureFormat.RGBA32, true);
+        mapaBrilho.name = "Brilho_Estrada_Mapa" + (indiceMapa + 1);
+        mapaBrilho.wrapMode = TextureWrapMode.Repeat;
+        Color[] pixelsBrilho = new Color[largura * altura];
+        for (int i = 0; i < pixelsBrilho.Length; i++)
+            pixelsBrilho[i] = new Color(0f, 0f, 0f, Mathf.Clamp01(brilhoEstrada[i]));
+        mapaBrilho.SetPixels(pixelsBrilho);
+        mapaBrilho.Apply(false, true);
+        if (material.HasProperty("_MetallicGlossMap"))
+            material.SetTexture("_MetallicGlossMap", mapaBrilho);
+        if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
+        material.EnableKeyword("_METALLICSPECGLOSSMAP");
+        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 1f);
+        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 1f);
+        TornarTransparente(material, 2990); // alfa da borda dissolve
+        Material materialAcostamento = CriarMaterialAcostamento(
+            indiceMapa, asfalto, corTerra, corTerraEscura, corTufo, qualidade);
         aoProgredir?.Invoke(1f, "Estradas prontas!");
-        aoConcluir?.Invoke(material);
+        aoConcluir?.Invoke(material, materialAcostamento);
+    }
+
+    // Material transparente do URP Lit (alfa da textura manda).
+    private static void TornarTransparente(Material material, int fila)
+    {
+        if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 1f);
+        if (material.HasProperty("_Blend")) material.SetFloat("_Blend", 0f);
+        if (material.HasProperty("_SrcBlend"))
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        if (material.HasProperty("_DstBlend"))
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.DisableKeyword("_ALPHATEST_ON");
+        material.renderQueue = fila;
+    }
+
+    // Acostamento v3: faixa propria de cada lado da estrada, terra
+    // batida com cascalho e mato invadindo, alfa 0 na borda de fora
+    // (dissolve na grama) e 1 encostando na fita. u: 0=fora, 1=dentro.
+    private static Material CriarMaterialAcostamento(int indiceMapa, bool asfalto,
+        Color corTerra, Color corTerraEscura, Color corTufo, int qualidade)
+    {
+        int largura = qualidade >= 1 ? 256 : 128;
+        int altura = largura * 2;
+        Texture2D textura = new Texture2D(largura, altura, TextureFormat.RGBA32, true);
+        textura.name = "Textura_Acostamento_Mapa" + (indiceMapa + 1);
+        textura.wrapMode = TextureWrapMode.Repeat;
+        textura.anisoLevel = qualidade >= 1 ? 8 : 4;
+        Color[] pixels = new Color[largura * altura];
+        float[] relevo = new float[largura * altura];
+        for (int py = 0; py < altura; py++)
+        {
+            float v = py / (float)altura;
+            for (int px = 0; px < largura; px++)
+            {
+                float u = px / (float)largura;
+                float meso = RuidoPeriodicoXY(u * 6f, v * 18f, 6, 18, 515 + indiceMapa);
+                float micro = RuidoPeriodicoXY(u * 30f, v * 90f, 30, 90, 525 + indiceMapa);
+                Color cor = Color.Lerp(corTerraEscura, corTerra,
+                    Mathf.Clamp01(meso * 0.7f + micro * 0.45f));
+                cor *= 0.84f + micro * 0.32f;
+                // Mato invadindo de fora para dentro, em manchas.
+                float mato = (1f - Mathf.SmoothStep(0.05f, 0.72f, u))
+                           * Mathf.SmoothStep(0.38f, 0.72f, meso);
+                if (asfalto) mato *= 0.35f; // Lua/Cratera: poeira, nao grama
+                cor = Color.Lerp(cor, corTufo * (0.55f + micro * 0.4f), mato * 0.85f);
+                // Cascalho espalhado.
+                float pedra = Hash(px * 34 / largura, py * 150 / altura, 535 + indiceMapa);
+                if (pedra > 0.94f)
+                {
+                    cor = Color.Lerp(cor, new Color(0.56f, 0.53f, 0.49f), 0.7f);
+                    relevo[py * largura + px] += 0.35f;
+                }
+                else if (pedra < 0.05f) cor *= 0.66f;
+                // Trilha escura encostando na estrada (roda fora da fita).
+                float trilha = Mathf.Exp(-Mathf.Pow((u - 0.88f) / 0.07f, 2f));
+                cor *= 1f - trilha * 0.30f;
+                relevo[py * largura + px] += micro * 0.4f - trilha * 0.35f + mato * 0.25f;
+                float limiar = 0.10f + RuidoPeriodicoXY(0.5f, v * 24f, 1, 24, 545 + indiceMapa) * 0.35f;
+                cor.a = Mathf.SmoothStep(0f, limiar + 0.30f, u) * 0.96f;
+                pixels[py * largura + px] = cor;
+            }
+        }
+        // Normaliza pela tinta de terra (sem textura = terra, nunca branco).
+        Color tinta = Color.Lerp(corTerra, Color.white, 0.18f);
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            Color p = pixels[i];
+            pixels[i] = new Color(
+                Mathf.Clamp01(p.r / Mathf.Max(tinta.r, 0.05f)),
+                Mathf.Clamp01(p.g / Mathf.Max(tinta.g, 0.05f)),
+                Mathf.Clamp01(p.b / Mathf.Max(tinta.b, 0.05f)), p.a);
+        }
+        textura.filterMode = FilterMode.Bilinear;
+        textura.SetPixels(pixels);
+        textura.Apply(false, true);
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        Material material = new Material(shader)
+            { name = "Material_Acostamento_Mapa" + (indiceMapa + 1) };
+        material.mainTexture = textura;
+        if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", textura);
+        if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", textura);
+        material.mainTextureScale = Vector2.one;
+        material.mainTextureOffset = Vector2.zero;
+        if (material.HasProperty("_BaseMap_ST"))
+            material.SetVector("_BaseMap_ST", new Vector4(1f, 1f, 0f, 0f));
+        material.color = tinta;
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", tinta);
+        if (material.HasProperty("_Color")) material.SetColor("_Color", tinta);
+        Texture2D normal = CriarNormalMap(relevo, largura, altura, 2.4f, true);
+        normal.name = "Normal_Acostamento_Mapa" + (indiceMapa + 1);
+        if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normal);
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
+        material.EnableKeyword("_NORMALMAP");
+        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.05f);
+        TornarTransparente(material, 2980); // abaixo da fita da estrada
+        return material;
     }
 
     // Aleatório determinístico simples (LCG) para as rachaduras.
@@ -2655,7 +2823,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         List<Vector3> casinhas, List<Vector2[]> trechos)
     {
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
-        int alvo = qualidade >= 2 ? 1800 : qualidade == 1 ? 1200 : 700;
+        int alvo = qualidade >= 2 ? 2200 : qualidade == 1 ? 1500 : 900;
 
         // Grupos por cor: 0 pedra clara, 1 pedra escura,
         // 2 vegetacao, 3 especial (cristal Lua / brasa Cratera).
@@ -2723,7 +2891,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             Vector2 ponto = new Vector2(x, z);
             if (trechos.Count > 0 &&
                 DistanciaAteEstrada(ponto, trechos, out _, null) <
-                    larguraEstrada * 0.5f + 1.1f) continue;
+                    larguraEstrada * 0.5f + 0.30f) continue;
             bool pertoCasinha = false;
             foreach (Vector3 casinha in casinhas)
                 if (Vector2.Distance(ponto,
@@ -2763,6 +2931,56 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                          posicao, escala, giro, rng);
             }
             colocados++;
+        }
+
+        // Passe extra junto a estrada (foto 21/12: acostamento
+        // pelado): tufos e pedrinhas encostados na fita, dos dois
+        // lados, seguindo a curva. Sem colisor, so visual.
+        int alvoEstrada = qualidade >= 2 ? 520 : qualidade == 1 ? 380 : 260;
+        int colocadosEstrada = 0;
+        for (int tentativa = 0;
+             tentativa < alvoEstrada * 4 && colocadosEstrada < alvoEstrada
+             && trechos.Count > 0; tentativa++)
+        {
+            Vector2[] trecho = trechos[rng.Next(trechos.Count)];
+            if (trecho.Length < 2) continue;
+            int seg = rng.Next(trecho.Length - 1);
+            float tSeg = (float)rng.NextDouble();
+            Vector2 centro = Vector2.Lerp(trecho[seg], trecho[seg + 1], tSeg);
+            Vector2 direcao = trecho[seg + 1] - trecho[seg];
+            if (direcao.sqrMagnitude < 0.01f) continue;
+            direcao = direcao.normalized;
+            Vector2 perpendicular = new Vector2(-direcao.y, direcao.x);
+            float lado = rng.NextDouble() < 0.5 ? 1f : -1f;
+            float afastamento = larguraEstrada * 0.5f + 0.35f
+                + Mathf.Pow((float)rng.NextDouble(), 1.5f) * 1.9f;
+            Vector2 ponto = centro + perpendicular * (lado * afastamento);
+            bool pertoCasinha = false;
+            foreach (Vector3 casinha in casinhas)
+                if (Vector2.Distance(ponto,
+                        new Vector2(casinha.x, casinha.z)) < 8.5f)
+                    pertoCasinha = true;
+            if (pertoCasinha) continue;
+            if (indiceMapa == 1 && Mathf.Abs(ponto.x) < 21.5f &&
+                Mathf.Abs(ponto.y) > 5f) continue; // canion da ponte
+            float solo = AlturaSolo(new Vector3(ponto.x, 0f, ponto.y));
+            Vector3 posicao = new Vector3(ponto.x, solo, ponto.y);
+            float giro = (float)rng.NextDouble() * Mathf.PI * 2f;
+            if (rng.NextDouble() < pTufo + 0.25f && pTufo > 0f)
+            {
+                float escala = 0.45f + (float)rng.NextDouble() * 0.45f;
+                AdicionarTufoDetalhe(vertices[2], indices[2],
+                                     posicao, escala, giro, rng);
+            }
+            else
+            {
+                int grupo = rng.NextDouble() < pClara ? 0 : 1;
+                float escala = 0.13f + Mathf.Pow(
+                    (float)rng.NextDouble(), 1.4f) * 0.40f;
+                AdicionarPedrinhaDetalhe(vertices[grupo], indices[grupo],
+                                         posicao, escala, giro, rng);
+            }
+            colocadosEstrada++;
         }
 
         string[] nomes = { "Detalhe_PedraClara", "Detalhe_PedraEscura",
@@ -2886,9 +3104,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         aoProgredir?.Invoke(0f, "Asfaltando as estradas...");
         Material matEstrada = null;
+        Material matAcostamento = null;
         IEnumerator rotinaMaterial = CriarMaterialEstradaRotina(
             indiceMapa, FaixaProgresso(aoProgredir, 0f, 0.7f),
-            material => matEstrada = material);
+            (material, materialAcostamento) => { matEstrada = material; matAcostamento = materialAcostamento; });
         while (rotinaMaterial.MoveNext())
             yield return rotinaMaterial.Current;
 
@@ -2901,14 +3120,25 @@ public class MapaTerrenoOrbit : MonoBehaviour
             for (int seg = 0; seg + 1 < trecho.Length; seg++)
             {
                 float compSeg = Vector2.Distance(trecho[seg], trecho[seg + 1]);
-                int sub = Mathf.Max(1, Mathf.CeilToInt(compSeg / 3f));
+                int sub = Mathf.Max(1, Mathf.CeilToInt(compSeg / 2f));
                 for (int k = (seg == 0 ? 0 : 1); k <= sub; k++)
                     centros.Add(Vector2.Lerp(trecho[seg], trecho[seg + 1],
                         k / (float)sub));
             }
+            // Secao transversal v3: colunas com coroa no centro e
+            // sulcos rebaixados onde o pneu passa (relevo de verdade,
+            // a luz lateral desenha), bordas ondulando por lado.
+            float[] colunas = { -1f, -0.80f, -0.60f, -0.42f, -0.20f, 0f,
+                                 0.20f, 0.42f, 0.60f, 0.80f, 1f };
             List<Vector3> vertices = new List<Vector3>();
             List<Vector2> uvsEstrada = new List<Vector2>();
             List<int> triangulos = new List<int>();
+            // Acostamentos: faixa de cada lado, do fim da fita ate
+            // 1,7 m para fora, alfa dissolvendo na grama.
+            List<Vector3> verticesAcost = new List<Vector3>();
+            List<Vector2> uvsAcost = new List<Vector2>();
+            List<int> triangulosAcost = new List<int>();
+            float[] colunasAcost = { 0f, 0.35f, 0.70f, 1f }; // 0=fora, 1=encosta
             float percorrido = 0f;
             for (int sIdx = 0; sIdx < centros.Count; sIdx++)
             {
@@ -2923,24 +3153,79 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 Vector2 perpendicular = new Vector2(-direcao.y, direcao.x);
                 if (sIdx > 0)
                     percorrido += Vector2.Distance(centros[sIdx - 1], centro);
-                // Bordas irregulares: largura ondula devagar por lado,
-                // sem virar faixa reta recortada (foto 2, 20/12).
                 float ondEsq = 1f + 0.10f * Mathf.Sin(percorrido * 0.33f + numero * 1.7f)
                                   + 0.05f * Mathf.Sin(percorrido * 0.91f + 2.1f);
                 float ondDir = 1f + 0.10f * Mathf.Sin(percorrido * 0.29f + 4.2f + numero)
                                   + 0.05f * Mathf.Sin(percorrido * 0.83f + 0.7f);
-                Vector2 esquerda = centro + perpendicular * (larguraEstrada * 0.5f * ondEsq);
-                Vector2 direita = centro - perpendicular * (larguraEstrada * 0.5f * ondDir);
-                vertices.Add(new Vector3(esquerda.x, AlturaSolo(new Vector3(esquerda.x, 0f, esquerda.y)) + 0.07f, esquerda.y));
-                vertices.Add(new Vector3(direita.x, AlturaSolo(new Vector3(direita.x, 0f, direita.y)) + 0.07f, direita.y));
-                float vEstrada = percorrido / 9f; // textura repete a cada 9 m
-                uvsEstrada.Add(new Vector2(0f, vEstrada));
-                uvsEstrada.Add(new Vector2(1f, vEstrada));
+                float meia = larguraEstrada * 0.5f;
+                float vEstrada = percorrido / 14f; // textura repete a cada 14 m
+                for (int c = 0; c < colunas.Length; c++)
+                {
+                    float t = colunas[c]; // -1 esquerda .. 1 direita
+                    float ond = t < 0f ? ondEsq : ondDir;
+                    Vector2 pos = centro + perpendicular * (t * meia * ond);
+                    float coroa = 0.055f * (1f - t * t);
+                    float sulco = 0.050f * Mathf.Exp(
+                        -Mathf.Pow((Mathf.Abs(t) - 0.42f) / 0.17f, 2f));
+                    float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y))
+                            + 0.075f + coroa - sulco;
+                    vertices.Add(new Vector3(pos.x, y, pos.y));
+                    uvsEstrada.Add(new Vector2((t + 1f) * 0.5f, vEstrada));
+                }
                 if (sIdx + 1 < centros.Count)
                 {
-                    int i = sIdx * 2;
-                    triangulos.Add(i); triangulos.Add(i + 2); triangulos.Add(i + 1);
-                    triangulos.Add(i + 1); triangulos.Add(i + 2); triangulos.Add(i + 3);
+                    int baseIdx = sIdx * colunas.Length;
+                    for (int c = 0; c + 1 < colunas.Length; c++)
+                    {
+                        int i = baseIdx + c;
+                        triangulos.Add(i); triangulos.Add(i + colunas.Length); triangulos.Add(i + 1);
+                        triangulos.Add(i + 1); triangulos.Add(i + colunas.Length);
+                        triangulos.Add(i + colunas.Length + 1);
+                    }
+                }
+                // Acostamento dos dois lados (esquerdo e direito).
+                for (int lado = 0; lado < 2; lado++)
+                {
+                    float sinal = lado == 0 ? 1f : -1f;
+                    float ond = lado == 0 ? ondEsq : ondDir;
+                    for (int c = 0; c < colunasAcost.Length; c++)
+                    {
+                        float uAcost = colunasAcost[c];
+                        float distCentro = meia * ond - 0.25f
+                            + (1f - uAcost) * 1.95f;
+                        Vector2 pos = centro + perpendicular * (sinal * distCentro);
+                        float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y))
+                                + 0.045f + uAcost * 0.02f;
+                        verticesAcost.Add(new Vector3(pos.x, y, pos.y));
+                        uvsAcost.Add(new Vector2(uAcost, vEstrada));
+                    }
+                }
+                if (sIdx + 1 < centros.Count)
+                {
+                    int colunasPorTrecho = colunasAcost.Length * 2;
+                    int baseIdx = sIdx * colunasPorTrecho;
+                    for (int lado = 0; lado < 2; lado++)
+                    {
+                        for (int c = 0; c + 1 < colunasAcost.Length; c++)
+                        {
+                            int i = baseIdx + lado * colunasAcost.Length + c;
+                            // Lado direito espelha a ordem dos triangulos.
+                            if (lado == 0)
+                            {
+                                triangulosAcost.Add(i); triangulosAcost.Add(i + colunasPorTrecho);
+                                triangulosAcost.Add(i + 1);
+                                triangulosAcost.Add(i + 1); triangulosAcost.Add(i + colunasPorTrecho);
+                                triangulosAcost.Add(i + colunasPorTrecho + 1);
+                            }
+                            else
+                            {
+                                triangulosAcost.Add(i); triangulosAcost.Add(i + 1);
+                                triangulosAcost.Add(i + colunasPorTrecho);
+                                triangulosAcost.Add(i + 1); triangulosAcost.Add(i + colunasPorTrecho + 1);
+                                triangulosAcost.Add(i + colunasPorTrecho);
+                            }
+                        }
+                    }
                 }
             }
 
@@ -2949,15 +3234,36 @@ public class MapaTerrenoOrbit : MonoBehaviour
             malha.SetUVs(0, uvsEstrada);
             malha.SetTriangles(triangulos, 0);
             malha.RecalculateNormals();
-            // Tangentes: sem elas o normal map dos sulcos pode iluminar
-            // errado/lavar a fita no URP Lit.
             malha.RecalculateTangents();
             malha.RecalculateBounds();
 
             GameObject estrada = new GameObject("Estrada_" + numero);
             estrada.transform.SetParent(pai, false);
             estrada.AddComponent<MeshFilter>().sharedMesh = malha;
-            estrada.AddComponent<MeshRenderer>().sharedMaterial = matEstrada;
+            MeshRenderer renderEstrada = estrada.AddComponent<MeshRenderer>();
+            renderEstrada.sharedMaterial = matEstrada;
+            renderEstrada.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderEstrada.receiveShadows = true;
+
+            if (matAcostamento != null)
+            {
+                Mesh malhaAcost = new Mesh { name = "Acostamento_" + numero };
+                malhaAcost.SetVertices(verticesAcost);
+                malhaAcost.SetUVs(0, uvsAcost);
+                malhaAcost.SetTriangles(triangulosAcost, 0);
+                malhaAcost.RecalculateNormals();
+                malhaAcost.RecalculateTangents();
+                malhaAcost.RecalculateBounds();
+                GameObject acostamento = new GameObject("Acostamento_" + numero);
+                acostamento.transform.SetParent(pai, false);
+                acostamento.AddComponent<MeshFilter>().sharedMesh = malhaAcost;
+                MeshRenderer renderAcost = acostamento.AddComponent<MeshRenderer>();
+                renderAcost.sharedMaterial = matAcostamento;
+                renderAcost.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderAcost.receiveShadows = true;
+            }
 
             // Postes de luz alternando os lados, seguindo a curva.
             GameObject grupoPostes = CriarGrupo(pai, "Postes_Estrada_" + numero);
