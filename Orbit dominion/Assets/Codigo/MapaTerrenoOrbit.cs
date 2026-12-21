@@ -255,6 +255,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
             aoProgredir?.Invoke(0.97f, "Soltando as nuvens...");
         }
 
+        // 4c) Micro-detalhes do chao (pedrinhas/tufos/cristais
+        // fundidos em poucas malhas, estilo Paint Details do
+        // Terrain): relevo de verdade de perto, sem objeto por
+        // item nem colisor. So com decoracoes ligadas (cenario
+        // manual continua mandando sozinho).
+        if (gerarDecoracoes)
+        {
+            GameObject grupoDetalhes = CriarGrupo(raiz.transform, "04c_DetalhesChao");
+            GerarDetalhesMiudosChao(grupoDetalhes.transform, indiceMapa,
+                tamanhoMapa, semente, larguraEstrada, posicoesCasinhas,
+                trechosEstrada);
+        }
+
         // 4b) Estruturas do relevo especial: ponte do Mapa 2 e
         // barranco de pedras da cratera do Mapa 5.
         GameObject grupoEstruturas = CriarGrupo(raiz.transform, "04b_Estruturas");
@@ -1195,6 +1208,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // Encosta íngreme vira rocha exposta do bioma, com estratos.
                 float altDir = alturasPx[py * texLargura + Mathf.Min(px + 3, texLargura - 1)];
                 float altCima = alturasPx[Mathf.Min(py + 3, texAltura - 1) * texLargura + px];
+                float altEsq = alturasPx[py * texLargura + Mathf.Max(px - 3, 0)];
+                float altBaixo = alturasPx[Mathf.Max(py - 3, 0) * texLargura + px];
+                // Curvatura: vale/fundo de cratera escurece (AO assado),
+                // crista clareia — profundidade sem custo em tempo real.
+                float curvaturaSolo = altDir + altCima + altEsq + altBaixo - 4f * altura;
                 float inclinacao = (Mathf.Abs(altDir - altura) + Mathf.Abs(altCima - altura)) / (passoPx * 3f);
                 float pesoRocha = Mathf.Clamp01((inclinacao - 0.42f) * 1.5f);
                 if (pesoRocha > 0f)
@@ -1326,21 +1344,31 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     - pesoTerra * 0.18f - sulcoPneu * 0.55f + pesoRocha * 0.35f
                     + relevoBioma;
 
-                // Textura externa repetida (12 m por repetição), modulada pela
-                // variação grande do código para não parecer papel de parede.
+                // Textura externa em DUAS escalas (12 m + 5,3 m girada
+                // ~37 graus, misturadas pelo ruido macro): a repeticao
+                // some, como o Terrain mistura layers (21/12 v2).
+                // Modulada pela variacao grande do codigo.
                 if (pixelsExternos != null)
                 {
                     float pesoExterna = 0.88f * (1f - Mathf.Clamp01(pesoCodigo));
                     if (pesoExterna > 0.01f)
                     {
-                        Color externa = AmostrarTexturaRepetida(pixelsExternos, externaLargura, externaAltura,
+                        Color externaA = AmostrarTexturaRepetida(pixelsExternos, externaLargura, externaAltura,
                                                                 mundoX / 12f, mundoZ / 12f);
+                        Color externaB = AmostrarTexturaRepetida(pixelsExternos, externaLargura, externaAltura,
+                                                                (mundoX * 0.80f - mundoZ * 0.60f) / 5.3f,
+                                                                (mundoX * 0.60f + mundoZ * 0.80f) / 5.3f);
+                        Color externa = Color.Lerp(externaA, externaB, 0.28f + macro * 0.30f);
                         externa *= (0.80f + macro * 0.40f) * (1f - 0.18f * Mathf.SmoothStep(0.55f, 0.86f, sombraMancha));
                         cor = Color.Lerp(cor, externa, pesoExterna);
                         float lumExterna = externa.r * 0.299f + externa.g * 0.587f + externa.b * 0.114f;
                         relevoDetalhe[py * texLargura + px] += (lumExterna - 0.45f) * 0.45f * pesoExterna;
                     }
                 }
+
+                // AO assado pela curvatura do relevo (vale escuro,
+                // crista clara), suave para nao sujar a pintura.
+                cor *= 1f + Mathf.Clamp(curvaturaSolo * 0.55f, -0.20f, 0.13f);
 
                 // Acabamento fotográfico: dessatura um pouco, contraste suave.
                 float luminancia = cor.r * 0.299f + cor.g * 0.587f + cor.b * 0.114f;
@@ -1424,13 +1452,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             material.SetTexture("_DetailAlbedoMap", detalheAlbedo);
             material.SetTextureScale("_DetailAlbedoMap",
-                new Vector2(larguraTotal / 5f, comprimentoTotal / 5f));
+                new Vector2(larguraTotal / 4f, comprimentoTotal / 4f));
         }
         if (material.HasProperty("_DetailNormalMap"))
             material.SetTexture("_DetailNormalMap", detalheNormal);
         if (material.HasProperty("_DetailNormalMapScale"))
             material.SetFloat("_DetailNormalMapScale",
-                indiceMapa == 3 ? 0.45f : 0.75f); // Pantano liso, resto aspero
+                indiceMapa == 3 ? 0.55f : 0.95f); // Pantano liso, resto aspero
         if (material.HasProperty("_DetailAlbedoMapScale"))
             material.SetFloat("_DetailAlbedoMapScale", 1f);
         material.EnableKeyword("_DETAIL_MULX2");
@@ -1470,18 +1498,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
     }
 
 
-    // Mapas de detalhe repetiveis (tileaveis) do chao: albedo neutro
-    // em torno de 0,5 (o URP multiplica por 2) + normal do mesmo
-    // relevo fino. Com textura externa do bioma, o detalhe sai da
-    // luminancia dela (fotografico, sem mudar a cor macro pintada);
-    // sem ela, ruido periodico por bioma. 512x512 repetindo a cada
-    // 5 m: detalhe de ~1 cm/px mesmo na qualidade Baixa do Xbox.
+    // Mapas de detalhe repetiveis (tileaveis) do chao v2 (21/12):
+    // albedo neutro em torno de 0,5 (o URP multiplica por 2) + normal
+    // do mesmo relevo fino, com MICRO-ESTRUTURA por bioma desenhada
+    // por codigo (laminas de grama, ondulacao de areia, pedrinhas da
+    // Lua, rachaduras de lama, placas/brasa vulcanica) somada a
+    // luminancia da textura externa quando existe. Repete a cada
+    // 4 m: 1024 px na Media/Alta (~4 mm/px), 512 na Baixa do Xbox.
     private static void CriarMapasDetalheChao(
         int indiceMapa, int semente, Color[] pixelsExternos,
         int externaLargura, int externaAltura,
         out Texture2D detalheAlbedo, out Texture2D detalheNormal)
     {
-        const int tamanho = 512;
+        int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
+        int tamanho = qualidade >= 1 ? 1024 : 512;
         Color[] pixels = new Color[tamanho * tamanho];
         float[] relevo = new float[tamanho * tamanho];
         for (int py = 0; py < tamanho; py++)
@@ -1494,30 +1524,93 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // emenda invisivel na repeticao).
                 float fino = RuidoPeriodico(u * 48f, v * 48f, 48, semente + 6101);
                 float medio = RuidoPeriodico(u * 16f, v * 16f, 16, semente + 6202);
+                float micro = RuidoPeriodico(u * 96f, v * 96f, 96, semente + 6350);
                 float graoCelula = Hash(px / 2, py / 2, semente + 6303);
-                float altura = medio * 0.55f + fino * 0.35f + graoCelula * 0.10f;
-                Color cor;
+                float altura = medio * 0.50f + fino * 0.32f + micro * 0.12f
+                             + graoCelula * 0.06f;
+                float valor;
+                Color matiz = Color.white;
                 if (pixelsExternos != null)
                 {
                     Color externa = AmostrarTexturaRepetida(
                         pixelsExternos, externaLargura, externaAltura, u, v);
                     float lum = externa.r * 0.299f + externa.g * 0.587f
                               + externa.b * 0.114f;
-                    float valor = Mathf.Clamp(0.5f + (lum - 0.45f) * 0.85f
-                                              + (fino - 0.5f) * 0.10f, 0.20f, 0.82f);
+                    valor = 0.5f + (lum - 0.45f) * 0.85f
+                          + (fino - 0.5f) * 0.10f;
                     // Um toque da cor da textura, sem tingir o macro.
-                    Color matiz = lum > 0.03f
-                        ? Color.Lerp(Color.white, externa * (1f / lum), 0.22f)
-                        : Color.white;
-                    cor = matiz * valor;
+                    if (lum > 0.03f)
+                        matiz = Color.Lerp(Color.white,
+                            externa * (1f / lum), 0.22f);
                     altura = altura * 0.45f + lum * 0.55f;
                 }
                 else
                 {
-                    float valor = Mathf.Clamp(
-                        0.5f + (altura - 0.5f) * 0.62f, 0.22f, 0.80f);
-                    cor = new Color(valor, valor, valor);
+                    valor = 0.5f + (altura - 0.5f) * 0.62f;
                 }
+
+                // Micro-estrutura do bioma (o que faltava p/ nao
+                // parecer ruido generico de perto).
+                if (indiceMapa == 0)
+                {
+                    // Planicie: laminas de grama esticadas num eixo.
+                    float lamina = Mathf.SmoothStep(0.55f, 0.85f,
+                        RuidoPeriodicoXY(u * 160f, v * 40f, 160, 40,
+                                         semente + 6404));
+                    altura += lamina * 0.34f;
+                    valor += (lamina - 0.5f) * 0.17f;
+                    matiz = Color.Lerp(matiz, new Color(0.88f, 1f, 0.78f),
+                                       lamina * 0.55f);
+                }
+                else if (indiceMapa == 1)
+                {
+                    // Deserto: ondulacao de areia deformada pelo ruido.
+                    float onda = 0.5f + 0.5f * Mathf.Sin(
+                        (u * 26f + v * 7f + (medio - 0.5f) * 1.4f)
+                        * Mathf.PI * 2f);
+                    altura += (onda - 0.5f) * 0.30f;
+                    valor += (onda - 0.5f) * 0.13f;
+                    matiz = Color.Lerp(matiz, new Color(1f, 0.94f, 0.84f), 0.5f);
+                }
+                else if (indiceMapa == 2)
+                {
+                    // Lua: pedrinhas (celulas) com tom proprio.
+                    CelulaPeriodica(u, v, 28, semente + 6505,
+                                    out float f1, out _, out float idCelula);
+                    float pedra = 1f - Mathf.SmoothStep(0.16f, 0.42f, f1);
+                    altura += pedra * 0.40f;
+                    valor += (idCelula - 0.5f) * 0.15f + pedra * 0.07f;
+                    matiz = Color.Lerp(matiz, new Color(0.92f, 0.96f, 1f), 0.5f);
+                }
+                else if (indiceMapa == 3)
+                {
+                    // Pantano: rachaduras de lama + manchas de alga.
+                    CelulaPeriodica(u, v, 22, semente + 6606,
+                                    out _, out float borda, out _);
+                    float rachadura = 1f - Mathf.SmoothStep(0.02f, 0.10f, borda);
+                    altura -= rachadura * 0.45f;
+                    valor -= rachadura * 0.28f;
+                    float alga = Mathf.SmoothStep(0.60f, 0.85f, medio);
+                    matiz = Color.Lerp(matiz, new Color(0.88f, 1f, 0.84f),
+                                       alga * 0.55f);
+                }
+                else
+                {
+                    // Cratera: placas de basalto, rachadura com brasa
+                    // esparsa so em alguns trechos.
+                    CelulaPeriodica(u, v, 24, semente + 6707,
+                                    out _, out float borda, out float idCelula);
+                    float rachadura = 1f - Mathf.SmoothStep(0.02f, 0.11f, borda);
+                    altura -= rachadura * 0.40f;
+                    valor += (idCelula - 0.5f) * 0.13f - rachadura * 0.24f;
+                    float brasa = rachadura * Mathf.SmoothStep(0.76f, 0.94f,
+                        RuidoPeriodico(u * 12f, v * 12f, 12, semente + 6808));
+                    matiz = Color.Lerp(matiz, new Color(1f, 0.42f, 0.16f),
+                                       brasa * 0.9f);
+                    valor = Mathf.Lerp(valor, 0.95f, brasa * 0.8f);
+                }
+
+                Color cor = matiz * Mathf.Clamp(valor, 0.18f, 0.92f);
                 cor.a = 1f;
                 pixels[py * tamanho + px] = cor;
                 relevo[py * tamanho + px] = altura;
@@ -1529,8 +1622,70 @@ public class MapaTerrenoOrbit : MonoBehaviour
         detalheAlbedo.anisoLevel = 8;
         detalheAlbedo.SetPixels(pixels);
         detalheAlbedo.Apply(false, true);
-        detalheNormal = CriarNormalMap(relevo, tamanho, tamanho, 1.6f, true);
+        detalheNormal = CriarNormalMap(relevo, tamanho, tamanho, 1.9f, true);
         detalheNormal.name = "DetalheNormal_Chao_Mapa" + (indiceMapa + 1);
+    }
+
+    // Celula de Voronoi periodica: distancia (em celulas) ao ponto
+    // mais perto (f1), largura da borda entre celulas (f2-f1, p/
+    // rachadura) e um tom estavel por celula (id 0..1).
+    private static void CelulaPeriodica(float u, float v, int celulas,
+        int semente, out float f1, out float borda, out float idCelula)
+    {
+        int cx = Mathf.FloorToInt(u * celulas);
+        int cy = Mathf.FloorToInt(v * celulas);
+        float melhor = 1e9f;
+        float segunda = 1e9f;
+        idCelula = 0f;
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int ncx = cx + dx;
+                int ncy = cy + dy;
+                int hx = ((ncx % celulas) + celulas) % celulas;
+                int hy = ((ncy % celulas) + celulas) % celulas;
+                float px = (ncx + Hash(hx, hy, semente)) / celulas;
+                float py = (ncy + Hash(hx, hy, semente + 71)) / celulas;
+                float ddx = (u - px) * celulas;
+                float ddy = (v - py) * celulas;
+                float d = ddx * ddx + ddy * ddy;
+                if (d < melhor)
+                {
+                    segunda = melhor;
+                    melhor = d;
+                    idCelula = Hash(hx, hy, semente + 137);
+                }
+                else if (d < segunda)
+                {
+                    segunda = d;
+                }
+            }
+        }
+        f1 = Mathf.Sqrt(melhor);
+        borda = Mathf.Sqrt(segunda) - f1;
+    }
+
+    // Ruido periodico com periodo diferente por eixo (laminas
+    // esticadas): a grade da a volta nos dois periodos.
+    private static float RuidoPeriodicoXY(float x, float z,
+        int periodoX, int periodoZ, int semente)
+    {
+        int ix = Mathf.FloorToInt(x);
+        int iz = Mathf.FloorToInt(z);
+        float fx = x - ix;
+        float fz = z - iz;
+        float sx = fx * fx * (3f - 2f * fx);
+        float sz = fz * fz * (3f - 2f * fz);
+        int x0 = ((ix % periodoX) + periodoX) % periodoX;
+        int x1 = (x0 + 1) % periodoX;
+        int z0 = ((iz % periodoZ) + periodoZ) % periodoZ;
+        int z1 = (z0 + 1) % periodoZ;
+        float a = Hash(x0, z0, semente);
+        float b = Hash(x1, z0, semente);
+        float c = Hash(x0, z1, semente);
+        float d = Hash(x1, z1, semente);
+        return Mathf.Lerp(Mathf.Lerp(a, b, sx), Mathf.Lerp(c, d, sx), sz);
     }
 
     // Ruido de valor periodico: a grade de hashes da a volta no
@@ -2487,6 +2642,242 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (col != null) Destroy(col);
         }
         ObstaculosOrbit.RegistrarDecoracao(posicao, escala * 0.85f);
+    }
+
+    // Micro-detalhes do chao fundidos (Paint Details do Terrain,
+    // 21/12 v2): pedrinhas, tufos de grama e cristais/brasa
+    // pequenos espalhados em manchas, longe de estrada e bases,
+    // todos fundidos em ate 4 malhas (1 por cor) — sem objeto por
+    // item, sem colisor, sem sombra projetada: relevo de verdade
+    // de perto custando poucos milhares de triangulos no Xbox.
+    private static void GerarDetalhesMiudosChao(Transform pai, int indiceMapa,
+        Vector2 tamanhoMapa, int semente, float larguraEstrada,
+        List<Vector3> casinhas, List<Vector2[]> trechos)
+    {
+        int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
+        int alvo = qualidade >= 2 ? 1800 : qualidade == 1 ? 1200 : 700;
+
+        // Grupos por cor: 0 pedra clara, 1 pedra escura,
+        // 2 vegetacao, 3 especial (cristal Lua / brasa Cratera).
+        Color[] cores;
+        float pTufo, pEspecial, pClara;
+        switch (indiceMapa)
+        {
+            case 1: // Deserto
+                cores = new[] { new Color(0.72f, 0.56f, 0.38f),
+                                new Color(0.58f, 0.42f, 0.28f),
+                                new Color(0.55f, 0.50f, 0.28f),
+                                new Color(0.72f, 0.56f, 0.38f) };
+                pTufo = 0.28f; pEspecial = 0f; pClara = 0.74f;
+                break;
+            case 2: // Lua
+                cores = new[] { new Color(0.58f, 0.60f, 0.68f),
+                                new Color(0.40f, 0.42f, 0.50f),
+                                new Color(0.58f, 0.60f, 0.68f),
+                                new Color(0.45f, 0.75f, 0.95f) };
+                pTufo = 0f; pEspecial = 0.18f; pClara = 0.58f;
+                break;
+            case 3: // Pantano
+                cores = new[] { new Color(0.42f, 0.40f, 0.32f),
+                                new Color(0.30f, 0.28f, 0.22f),
+                                new Color(0.28f, 0.46f, 0.24f),
+                                new Color(0.42f, 0.40f, 0.32f) };
+                pTufo = 0.58f; pEspecial = 0f; pClara = 0.82f;
+                break;
+            case 4: // Cratera
+                cores = new[] { new Color(0.46f, 0.38f, 0.34f),
+                                new Color(0.28f, 0.23f, 0.21f),
+                                new Color(0.28f, 0.23f, 0.21f),
+                                new Color(1f, 0.38f, 0.12f) };
+                pTufo = 0f; pEspecial = 0.15f; pClara = 0.42f;
+                break;
+            default: // 0 Planicie
+                cores = new[] { new Color(0.52f, 0.50f, 0.44f),
+                                new Color(0.40f, 0.36f, 0.30f),
+                                new Color(0.30f, 0.48f, 0.20f),
+                                new Color(0.52f, 0.50f, 0.44f) };
+                pTufo = 0.55f; pEspecial = 0f; pClara = 0.80f;
+                break;
+        }
+
+        List<Vector3>[] vertices = new List<Vector3>[4];
+        List<int>[] indices = new List<int>[4];
+        for (int g = 0; g < 4; g++)
+        {
+            vertices[g] = new List<Vector3>();
+            indices[g] = new List<int>();
+        }
+
+        System.Random rng = new System.Random(
+            semente * 31 + indiceMapa * 977 + 20261221);
+        int colocados = 0;
+        for (int tentativa = 0;
+             tentativa < alvo * 6 && colocados < alvo; tentativa++)
+        {
+            float x = ((float)rng.NextDouble() - 0.5f) * (tamanhoMapa.x - 6f);
+            float z = ((float)rng.NextDouble() - 0.5f) * (tamanhoMapa.y - 6f);
+            // Densidade em manchas (nao e sorteio uniforme).
+            float mancha = Hash(Mathf.FloorToInt(x / 14f),
+                                Mathf.FloorToInt(z / 14f), semente + 7171);
+            if (rng.NextDouble() > 0.22f + mancha * 0.78f) continue;
+            Vector2 ponto = new Vector2(x, z);
+            if (trechos.Count > 0 &&
+                DistanciaAteEstrada(ponto, trechos, out _, null) <
+                    larguraEstrada * 0.5f + 1.1f) continue;
+            bool pertoCasinha = false;
+            foreach (Vector3 casinha in casinhas)
+                if (Vector2.Distance(ponto,
+                        new Vector2(casinha.x, casinha.z)) < 10.5f)
+                    pertoCasinha = true;
+            if (pertoCasinha) continue;
+            // Mapa 2 (ponte): nada flutuando no canion.
+            if (indiceMapa == 1 && Mathf.Abs(x) < 21.5f &&
+                Mathf.Abs(z) > 5f) continue;
+            float solo = AlturaSolo(new Vector3(x, 0f, z));
+            float inclinacao = Mathf.Max(
+                Mathf.Abs(AlturaSolo(new Vector3(x + 0.7f, 0f, z)) - solo),
+                Mathf.Abs(AlturaSolo(new Vector3(x, 0f, z + 0.7f)) - solo));
+            if (inclinacao > 0.6f) continue;
+
+            float sorteio = (float)rng.NextDouble();
+            float giro = (float)rng.NextDouble() * Mathf.PI * 2f;
+            Vector3 posicao = new Vector3(x, solo, z);
+            if (sorteio < pTufo)
+            {
+                float escala = 0.38f + (float)rng.NextDouble() * 0.38f;
+                AdicionarTufoDetalhe(vertices[2], indices[2],
+                                     posicao, escala, giro, rng);
+            }
+            else if (sorteio < pTufo + pEspecial)
+            {
+                float escala = 0.22f + (float)rng.NextDouble() * 0.30f;
+                AdicionarCristalDetalhe(vertices[3], indices[3],
+                                        posicao, escala, giro, rng);
+            }
+            else
+            {
+                int grupo = sorteio < pClara ? 0 : 1;
+                float escala = 0.14f + Mathf.Pow(
+                    (float)rng.NextDouble(), 1.6f) * 0.42f;
+                AdicionarPedrinhaDetalhe(vertices[grupo], indices[grupo],
+                                         posicao, escala, giro, rng);
+            }
+            colocados++;
+        }
+
+        string[] nomes = { "Detalhe_PedraClara", "Detalhe_PedraEscura",
+                           "Detalhe_Vegetacao", "Detalhe_Especial" };
+        for (int g = 0; g < 4; g++)
+        {
+            if (indices[g].Count == 0) continue;
+            Mesh malha = new Mesh { name = nomes[g] };
+            malha.SetVertices(vertices[g]);
+            malha.SetTriangles(indices[g], 0);
+            malha.RecalculateNormals();
+            malha.RecalculateBounds();
+            GameObject objeto = new GameObject(nomes[g]);
+            objeto.transform.SetParent(pai, false);
+            objeto.AddComponent<MeshFilter>().sharedMesh = malha;
+            MeshRenderer render = objeto.AddComponent<MeshRenderer>();
+            Material material = MaterialEstrutura(cores[g]);
+            if (material.HasProperty("_Smoothness"))
+                material.SetFloat("_Smoothness", 0f);
+            if (material.HasProperty("_Cull"))
+                material.SetFloat("_Cull", 0f); // tufo dos dois lados
+            if (g == 3 && material.HasProperty("_EmissionColor"))
+            {
+                material.SetColor("_EmissionColor", cores[g] * 0.55f);
+                material.EnableKeyword("_EMISSION");
+            }
+            render.sharedMaterial = material;
+            render.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            render.receiveShadows = true;
+        }
+    }
+
+    // Pedrinha angular (octaedro achatado e torto) fundida na malha.
+    private static void AdicionarPedrinhaDetalhe(List<Vector3> vertices,
+        List<int> indices, Vector3 posicao, float escala, float giro,
+        System.Random rng)
+    {
+        int inicio = vertices.Count;
+        float rx = escala * (0.7f + (float)rng.NextDouble() * 0.5f);
+        float rz = escala * (0.7f + (float)rng.NextDouble() * 0.5f);
+        float ry = escala * 0.42f;
+        Vector3 centro = posicao + Vector3.up * (ry * 0.35f);
+        vertices.Add(centro + Vector3.up * ry);          // topo
+        vertices.Add(centro - Vector3.up * ry);          // baixo
+        for (int i = 0; i < 4; i++)
+        {
+            float angulo = giro + i * Mathf.PI * 0.5f
+                         + ((float)rng.NextDouble() - 0.5f) * 0.5f;
+            float raio = 0.8f + (float)rng.NextDouble() * 0.4f;
+            vertices.Add(centro + new Vector3(
+                Mathf.Cos(angulo) * rx * raio,
+                ((float)rng.NextDouble() - 0.5f) * ry * 0.5f,
+                Mathf.Sin(angulo) * rz * raio));
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            int a = inicio + 2 + i;
+            int b = inicio + 2 + (i + 1) % 4;
+            indices.Add(inicio); indices.Add(b); indices.Add(a);
+            indices.Add(inicio + 1); indices.Add(a); indices.Add(b);
+        }
+    }
+
+    // Tufo de grama: 7 laminas triangulares inclinadas (material
+    // dos dois lados), fundido na malha da vegetacao.
+    private static void AdicionarTufoDetalhe(List<Vector3> vertices,
+        List<int> indices, Vector3 posicao, float escala, float giro,
+        System.Random rng)
+    {
+        for (int i = 0; i < 7; i++)
+        {
+            float angulo = giro + i * (Mathf.PI * 2f / 7f)
+                         + ((float)rng.NextDouble() - 0.5f) * 0.6f;
+            Vector3 direcao = new Vector3(Mathf.Cos(angulo), 0f,
+                                          Mathf.Sin(angulo));
+            Vector3 lado = new Vector3(-direcao.z, 0f, direcao.x);
+            float largura = 0.035f + escala * 0.05f;
+            float altura = escala * (0.7f + (float)rng.NextDouble() * 0.6f);
+            Vector3 baseCentro = posicao + direcao * escala * 0.12f
+                               - Vector3.up * 0.03f;
+            int inicio = vertices.Count;
+            vertices.Add(baseCentro - lado * largura);
+            vertices.Add(baseCentro + lado * largura);
+            vertices.Add(baseCentro + direcao * escala * 0.35f
+                         + Vector3.up * altura);
+            indices.Add(inicio); indices.Add(inicio + 1);
+            indices.Add(inicio + 2);
+        }
+    }
+
+    // Cristal/brasa pequeno: cone de 5 lados inclinado, fundido.
+    private static void AdicionarCristalDetalhe(List<Vector3> vertices,
+        List<int> indices, Vector3 posicao, float escala, float giro,
+        System.Random rng)
+    {
+        int inicio = vertices.Count;
+        Vector3 ponta = posicao + new Vector3(
+            ((float)rng.NextDouble() - 0.5f) * escala * 0.5f,
+            escala * 1.15f,
+            ((float)rng.NextDouble() - 0.5f) * escala * 0.5f);
+        vertices.Add(ponta);
+        for (int i = 0; i < 5; i++)
+        {
+            float angulo = giro + i * (Mathf.PI * 2f / 5f);
+            vertices.Add(posicao + new Vector3(
+                Mathf.Cos(angulo) * escala * 0.34f, -0.04f,
+                Mathf.Sin(angulo) * escala * 0.34f));
+        }
+        for (int i = 0; i < 5; i++)
+        {
+            indices.Add(inicio);
+            indices.Add(inicio + 1 + (i + 1) % 5);
+            indices.Add(inicio + 1 + i);
+        }
     }
 
     private static IEnumerator GerarEstradasRotina(
