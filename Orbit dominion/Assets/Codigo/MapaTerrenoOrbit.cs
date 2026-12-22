@@ -2674,7 +2674,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     estradaExtLargura, estradaExtAltura, 3.2f, true);
                 normalFotoEstrada.name =
                     "NormalFoto_Estrada_Mapa" + (indiceMapa + 1);
-                Debug.Log("[Orbit] Estrada v9: foto original direta "
+                Debug.Log("[Orbit] Estrada v10: foto original direta "
                     + texturaFotoEstrada.width + "x"
                     + texturaFotoEstrada.height
                     + " (Mapa " + (indiceMapa + 1) + ")");
@@ -2683,7 +2683,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Texture2D texturaEstradaFinal =
             texturaFotoEstrada != null ? texturaFotoEstrada : textura;
         if (!asfalto && texturaFotoEstrada == null)
-            Debug.LogWarning("[Orbit] Estrada v9: SEM foto (pixels="
+            Debug.LogWarning("[Orbit] Estrada v10: SEM foto (pixels="
                 + (pixelsEstradaExterna != null) + ") usando gerada por codigo com sulcos em geometria");
 
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
@@ -2737,6 +2737,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.08f);
         }
         if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
+        // v10: dois lados por seguranca (fita fina no chao).
+        if (material.HasProperty("_Cull")) material.SetFloat("_Cull", 0f);
         if (texturaFotoEstrada != null)
         {
             // v9: foto JPG e opaca; recorte alfa desligado p/ nao
@@ -3485,6 +3487,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
         if (m.HasProperty("_Color")) m.SetColor("_Color", cor);
         if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.05f);
+        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f); // v10
         TornarTransparente(m, 2460);
         return m;
     }
@@ -3493,7 +3496,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         if (matSulcoEstrada == null)
             matSulcoEstrada = MaterialFaixaEstrada(
-                new Color(0.16f, 0.10f, 0.05f, 0.78f), "Material_SulcoEstrada");
+                new Color(0.13f, 0.08f, 0.04f, 0.88f), "Material_SulcoEstrada");
         if (matCentroEstrada == null)
             matCentroEstrada = MaterialFaixaEstrada(
                 new Color(0.13f, 0.30f, 0.08f, 0.45f), "Material_CentroEstrada");
@@ -3526,15 +3529,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 {
                     float t = c == 0 ? -1f : 1f;
                     Vector2 pos = centro + perp * (desloc + ond + t * meiaFaixa);
-                    float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y)) + 0.145f;
+                    float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y)) + 0.17f;
                     verts.Add(new Vector3(pos.x, y, pos.y));
                     uvs.Add(new Vector2(c, percorrido / 7f));
                 }
                 if (i + 1 < centros.Count)
                 {
                     int b = i * 2;
-                    tris.Add(b); tris.Add(b + 2); tris.Add(b + 1);
-                    tris.Add(b + 1); tris.Add(b + 2); tris.Add(b + 3);
+                    // v10: ordem invertida — a antiga deixava a face
+                    // virada p/ BAIXO (perp = (-dir.y, dir.x) gira ao
+                    // contrario do terreno) e o Unity descartava a
+                    // faixa inteira no culling. Era o "nada ainda".
+                    tris.Add(b); tris.Add(b + 1); tris.Add(b + 2);
+                    tris.Add(b + 1); tris.Add(b + 3); tris.Add(b + 2);
                 }
             }
             Mesh malha = new Mesh { name = "SulcoEstrada_" + numero };
@@ -3631,9 +3638,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     for (int c = 0; c + 1 < colunas.Length; c++)
                     {
                         int i = baseIdx + c;
-                        triangulos.Add(i); triangulos.Add(i + colunas.Length); triangulos.Add(i + 1);
-                        triangulos.Add(i + 1); triangulos.Add(i + colunas.Length);
-                        triangulos.Add(i + colunas.Length + 1);
+                        // v10: mesma inversao dos sulcos. A fita nascia
+                        // de costas (normal p/ baixo) e era descartada;
+                        // o que aparecia era so a pintura do chao +
+                        // acostamento, por isso a foto nunca aparecia.
+                        triangulos.Add(i); triangulos.Add(i + 1); triangulos.Add(i + colunas.Length);
+                        triangulos.Add(i + 1); triangulos.Add(i + colunas.Length + 1);
+                        triangulos.Add(i + colunas.Length);
                     }
                 }
                 // Acostamento dos dois lados (esquerdo e direito).
