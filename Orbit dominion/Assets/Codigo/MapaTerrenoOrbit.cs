@@ -676,6 +676,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         foreach (Vector3 c in casinhas)
             pontos.Add(new Vector2(c.x, c.z));
 
+        Vector2[] frentes = FrentesDasBases(pontos);
         // Prim: conecta tudo com o menor caminho total.
         List<int> ligados = new List<int> { 0 };
         while (ligados.Count < pontos.Count)
@@ -697,36 +698,87 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 }
             }
             if (melhorPara < 0) break;
-            trechos.Add(CurvarTrecho(pontos[melhorDe], pontos[melhorPara], indiceMapa));
+            trechos.Add(CurvarTrecho(pontos[melhorDe], pontos[melhorPara], indiceMapa,
+                frentes[melhorDe], frentes[melhorPara]));
             ligados.Add(melhorPara);
         }
         return trechos;
     }
 
-    // Estrada curva (referências AirMech 20/12): Bézier quadrática com
-    // controle deslocado de lado, determinístico pelas pontas. Mapa 2
-    // (ponte) fica reto para cruzar o cânion só pela ponte.
-    private static Vector2[] CurvarTrecho(Vector2 a, Vector2 b, int indiceMapa)
+    // Estrada v13 (22/12): curva humana em S (Bezier cubica), saindo
+    // pela FRENTE de cada base e chegando pela frente da outra, com
+    // desvio lateral leve como quem contorna uma pedra no caminho.
+    // Antes era quadratica de um controle so e trechos curtos saiam
+    // retos de centro a centro. Mapa 2 (ponte) continua reto.
+    private static Vector2[] CurvarTrecho(Vector2 a, Vector2 b, int indiceMapa,
+        Vector2 frenteA, Vector2 frenteB)
     {
         float comprimento = Vector2.Distance(a, b);
-        if (indiceMapa == 1 || comprimento < 24f)
+        if (indiceMapa == 1 || comprimento < 8f)
             return new[] { a, b };
         Vector2 direcao = (b - a) / comprimento;
         Vector2 perpendicular = new Vector2(-direcao.y, direcao.x);
         float sorteio = Hash(Mathf.RoundToInt(a.x * 3f + b.x),
                              Mathf.RoundToInt(a.y * 3f + b.y), 777001);
-        float desvio = Mathf.Clamp(comprimento * 0.16f, 5f, 13f) *
-                       (sorteio < 0.5f ? -1f : 1f);
-        Vector2 controle = (a + b) * 0.5f + perpendicular * desvio;
-        int pontos = 10;
+        float sinal = sorteio < 0.5f ? -1f : 1f;
+        // Tangente de saida/chegada: frente da base manda, mas sem
+        // virar de costas para o destino (evita loop quando o posto
+        // olha para o centro e a estrada vai para o lado oposto).
+        Vector2 tangenteA = frenteA * 1.5f + direcao;
+        tangenteA = tangenteA.sqrMagnitude > 0.01f
+            ? tangenteA.normalized : direcao;
+        Vector2 tangenteB = frenteB * 1.5f - direcao;
+        tangenteB = tangenteB.sqrMagnitude > 0.01f
+            ? tangenteB.normalized : -direcao;
+        float alcance = Mathf.Clamp(comprimento * 0.30f, 6f, 22f);
+        float desvio = Mathf.Clamp(comprimento * 0.11f, 3.5f, 10f) * sinal;
+        Vector2 controle1 = a + tangenteA * alcance
+                          + perpendicular * desvio;
+        Vector2 controle2 = b + tangenteB * alcance
+                          - perpendicular * desvio * 0.8f;
+        int pontos = 18;
         Vector2[] curva = new Vector2[pontos + 1];
         for (int i = 0; i <= pontos; i++)
         {
             float t = i / (float)pontos;
             float u = 1f - t;
-            curva[i] = u * u * a + 2f * u * t * controle + t * t * b;
+            curva[i] = u * u * u * a
+                     + 3f * u * u * t * controle1
+                     + 3f * u * t * t * controle2
+                     + t * t * t * b;
         }
         return curva;
+    }
+
+    // Frente inferida de cada base (mesma regra do GameManager):
+    // centrais (par mais distante) olham uma para a outra; postos
+    // olham para o centro do mapa; posto no centro olha p/ a
+    // central mais perto.
+    private static Vector2[] FrentesDasBases(List<Vector2> pontos)
+    {
+        Vector2[] frentes = new Vector2[pontos.Count];
+        int centralA = 0, centralB = pontos.Count - 1;
+        float maior = -1f;
+        for (int i = 0; i < pontos.Count; i++)
+        for (int j = i + 1; j < pontos.Count; j++)
+        {
+            float d = Vector2.Distance(pontos[i], pontos[j]);
+            if (d > maior) { maior = d; centralA = i; centralB = j; }
+        }
+        for (int i = 0; i < pontos.Count; i++)
+        {
+            Vector2 alvo;
+            if (i == centralA) alvo = pontos[centralB];
+            else if (i == centralB) alvo = pontos[centralA];
+            else if (pontos[i].magnitude < 6f)
+                alvo = Vector2.Distance(pontos[i], pontos[centralA])
+                     < Vector2.Distance(pontos[i], pontos[centralB])
+                     ? pontos[centralA] : pontos[centralB];
+            else alvo = Vector2.zero;
+            Vector2 f = alvo - pontos[i];
+            frentes[i] = f.sqrMagnitude > 0.01f ? f.normalized : Vector2.right;
+        }
+        return frentes;
     }
 
     // Chamada por pixel na textura do chão (milhões de vezes na entrada
@@ -1597,7 +1649,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
         if (!fotoDireta && material.HasProperty("_BumpMap"))
             material.SetTexture("_BumpMap", normalTerreno);
-        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.35f); // v13
         material.EnableKeyword("_NORMALMAP");
         float suavidadeTerreno = indiceMapa == 3 ? 0.22f   // Pantano encharcado reflete
                                : indiceMapa == 2 ? 0.03f   // Lua fosca
@@ -2713,7 +2765,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             : CriarNormalMap(relevoEstrada, largura, altura, 3.1f, true);
         normalEstrada.name = "Normal_Estrada_Mapa" + (indiceMapa + 1);
         if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normalEstrada);
-        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.35f); // v13
         material.EnableKeyword("_NORMALMAP");
         // Smoothness por pixel (lama/oleo brilham, terra seca nao):
         // _MetallicGlossMap do URP Lit, R=metalico 0, A=smoothness.
@@ -2759,7 +2811,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // liso dos dois lados). A borda da foto ja e grama/terra e
         // dissolve no chao sem faixa lateral.
         Material materialAcostamento = null;
-        Debug.Log("[Orbit] Estrada v12: sem acostamento lateral (Mapa "
+        Debug.Log("[Orbit] Estrada v13: curvas em S pela frente das bases, brilho igual (Mapa "
             + (indiceMapa + 1) + ")");
         aoProgredir?.Invoke(1f, "Estradas prontas!");
         aoConcluir?.Invoke(material, materialAcostamento);
@@ -3470,7 +3522,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
             }
             Mesh malha = new Mesh { name = "SulcoEstrada_" + numero };
             malha.SetVertices(verts); malha.SetUVs(0, uvs);
-            malha.SetTriangles(tris, 0); malha.RecalculateNormals();
+            malha.SetTriangles(tris, 0);
+            Vector3[] normaisSulco = new Vector3[verts.Count];
+            for (int n = 0; n < normaisSulco.Length; n++)
+                normaisSulco[n] = Vector3.up; // v13: mesmo brilho
+            malha.normals = normaisSulco;
             malha.RecalculateBounds();
             GameObject obj = new GameObject("SulcoEstrada_" + numero);
             obj.transform.SetParent(pai, false);
@@ -3542,8 +3598,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     float t = colunas[c]; // -1 esquerda .. 1 direita
                     float ond = t < 0f ? ondEsq : ondDir;
                     Vector2 pos = centro + perpendicular * (t * meia * ond);
-                    float coroa = 0.055f * (1f - t * t);
-                    float sulco = 0.050f * Mathf.Exp(
+                    float coroa = 0.028f * (1f - t * t);
+                    float sulco = 0.026f * Mathf.Exp(
                         -Mathf.Pow((Mathf.Abs(t) - 0.42f) / 0.17f, 2f));
                     float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y))
                             + 0.075f + coroa - sulco;
@@ -3571,7 +3627,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
             malha.SetVertices(vertices);
             malha.SetUVs(0, uvsEstrada);
             malha.SetTriangles(triangulos, 0);
-            malha.RecalculateNormals();
+            // v13: normal sempre p/ cima. Com a normal do relevo, o
+            // trecho alinhado com o sol saia claro e o perpendicular
+            // escuro (foto 22/12) — a foto da estrada ja traz o sulco.
+            Vector3[] normaisEstrada = new Vector3[vertices.Count];
+            for (int n = 0; n < normaisEstrada.Length; n++)
+                normaisEstrada[n] = Vector3.up;
+            malha.normals = normaisEstrada;
             malha.RecalculateTangents();
             malha.RecalculateBounds();
 
@@ -3585,6 +3647,30 @@ public class MapaTerrenoOrbit : MonoBehaviour
             renderEstrada.receiveShadows = true;
             if (indiceMapa != 2 && indiceMapa != 4)
                 CriarSulcosEstrada(pai, centros, larguraEstrada, numero);
+
+            // v13: pedra grande encostada na curva (o motivo do
+            // desvio, pedido 22/12): 1-2 por trecho longo, do lado
+            // de fora da dobra, sem invadir a fita nem a base.
+            if (centros.Count > 14)
+            {
+                System.Random rngPedra = new System.Random(20261222 + numero * 977 + indiceMapa * 131);
+                foreach (float fracao in new[] { 0.36f, 0.68f })
+                {
+                    if (rngPedra.NextDouble() < 0.35) continue;
+                    int idxPedra = Mathf.Clamp(Mathf.RoundToInt(
+                        fracao * (centros.Count - 1)), 1, centros.Count - 2);
+                    Vector2 dirPedra = (centros[idxPedra + 1] - centros[idxPedra - 1]).normalized;
+                    Vector2 perpPedra = new Vector2(-dirPedra.y, dirPedra.x);
+                    float ladoPedra = rngPedra.NextDouble() < 0.5 ? 1f : -1f;
+                    Vector2 posPedra2 = centros[idxPedra] + perpPedra * ladoPedra
+                        * (larguraEstrada * 0.5f + 2.6f);
+                    Vector3 posPedra = new Vector3(posPedra2.x,
+                        AlturaSolo(new Vector3(posPedra2.x, 0f, posPedra2.y)) + 0.3f,
+                        posPedra2.y);
+                    PedraBarranco(pai, posPedra,
+                        1.8f + (float)rngPedra.NextDouble() * 1.2f, rngPedra);
+                }
+            }
 
             // Postes de luz alternando os lados, seguindo a curva.
             GameObject grupoPostes = CriarGrupo(pai, "Postes_Estrada_" + numero);
