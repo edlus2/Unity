@@ -1099,6 +1099,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // Altura fina p/ normal map PBR gerado (grama/terra/sulco de pneu):
         // a luz lateral passa a desenhar relevo no chao, sem textura externa.
         float[] relevoDetalhe = new float[texLargura * texAltura];
+        // v6: onde a pintura por codigo manda (terra/cratera/rocha/
+        // acostamento), guardado por pixel p/ codificar a pintura
+        // macro no detail map (ver material abaixo).
+        float[] pesosCodigo = new float[texLargura * texAltura];
         for (int py = 0; py < texAltura; py++)
         {
             float mundoZ = -comprimentoTotal * 0.5f + (py / (float)(texAltura - 1)) * comprimentoTotal;
@@ -1436,6 +1440,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 cor.b = Mathf.Clamp01((cor.b - 0.5f) * 1.14f + 0.5f);
 
                 pixels[py * texLargura + px] = cor * matiz;
+                pesosCodigo[py * texLargura + px] = pesoCodigo;
             }
 
             if ((py & 7) == 0 && TrechoEstourou(inicioTrecho))
@@ -1481,11 +1486,102 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
         Material material = new Material(shader) { name = "Material_Terreno_Mapa" + (indiceMapa + 1) };
-        material.mainTexture = textura;
-        if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", textura);
-        if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", textura);
+
+        // v6 (foto 21/12 noite, "nada ainda"): inversao de papeis.
+        // Ate o v5 a foto entrava ASSADA na textura do mapa inteiro
+        // (1024 px em ~232 m = folha vira media oliva) e o detail
+        // map so modulava brilho por cima — a foto nunca aparecia.
+        // Agora a foto e o _BaseMap, tileada direto no material a
+        // cada ~6 m (1024 px em 6 m = folha de verdade), e a
+        // pintura macro (terra, cratera, rocha, acostamento,
+        // manchas) vai codificada no _DetailAlbedoMap em escala
+        // do mapa inteiro: o URP faz albedo = foto * 2 * detail,
+        // entao detail = 0,5 neutro onde e grama (foto manda) e
+        // detail = corMacro / (2 * mediaDaFoto) onde a pintura
+        // manda (terra/cratera voltam na cor certa, com a textura
+        // da foto modulando). Se a variante _DETAIL_MULX2 for
+        // cortada no build do Xbox, sobra a foto tileada pura —
+        // ainda muito melhor que o oliva assado. Sem foto externa,
+        // fica o caminho antigo (assada + detail generico).
+        bool fotoDireta = pixelsExternos != null
+            && material.HasProperty("_DetailAlbedoMap");
+        float repeticaoFoto = indiceMapa == 0 ? 6f : 7f;
+        Texture2D texturaBase = textura;
+        Texture2D macroCodificada = null;
+        if (fotoDireta)
+        {
+            // Media da foto: referencia p/ codificar a macro.
+            Color mediaFoto = Color.black;
+            for (int i = 0; i < pixelsExternos.Length; i++)
+                mediaFoto += pixelsExternos[i];
+            mediaFoto /= Mathf.Max(1, pixelsExternos.Length);
+            float lumMediaFoto = Mathf.Max(0.05f,
+                mediaFoto.r * 0.299f + mediaFoto.g * 0.587f
+                + mediaFoto.b * 0.114f);
+            Color[] pixelsMacro = new Color[pixels.Length];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                Color assada = pixels[i];
+                float lumAssada = assada.r * 0.299f
+                    + assada.g * 0.587f + assada.b * 0.114f;
+                // Grama: neutro com a variacao grande de valor da
+                // pintura (mancha de vale/sombra), sem puxar o tom.
+                float neutro = Mathf.Clamp(
+                    0.5f * lumAssada / lumMediaFoto, 0.30f, 0.74f);
+                // Pintura manda: cor macro dividida pela foto.
+                Color codificada = new Color(
+                    Mathf.Clamp01(assada.r
+                        / (2f * Mathf.Max(mediaFoto.r, 0.04f))),
+                    Mathf.Clamp01(assada.g
+                        / (2f * Mathf.Max(mediaFoto.g, 0.04f))),
+                    Mathf.Clamp01(assada.b
+                        / (2f * Mathf.Max(mediaFoto.b, 0.04f))));
+                float peso = Mathf.SmoothStep(0.15f, 0.75f,
+                    pesosCodigo[i]);
+                pixelsMacro[i] = Color.Lerp(
+                    new Color(neutro, neutro, neutro), codificada, peso);
+                pixelsMacro[i].a = 1f;
+            }
+            macroCodificada = new Texture2D(texLargura, texAltura,
+                TextureFormat.RGB24, true);
+            macroCodificada.name = "Macro_Terreno_Mapa" + (indiceMapa + 1);
+            macroCodificada.wrapMode = TextureWrapMode.Clamp;
+            macroCodificada.anisoLevel = qualidade >= 1 ? 8 : 4;
+            macroCodificada.SetPixels(pixelsMacro);
+            macroCodificada.Apply(false, true);
+
+            texturaBase = new Texture2D(externaLargura, externaAltura,
+                TextureFormat.RGB24, true);
+            texturaBase.name = "Foto_Chao_Mapa" + (indiceMapa + 1);
+            texturaBase.wrapMode = TextureWrapMode.Repeat;
+            texturaBase.anisoLevel = 8;
+            texturaBase.filterMode = FilterMode.Trilinear;
+            texturaBase.SetPixels(pixelsExternos);
+            texturaBase.Apply(false, true);
+            Debug.Log("[Orbit] Chao v6: foto tileada direta a cada "
+                + repeticaoFoto + " m (Mapa " + (indiceMapa + 1) + ")");
+        }
+        material.mainTexture = texturaBase;
+        if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texturaBase);
+        if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", texturaBase);
+        if (fotoDireta)
+        {
+            // UV da malha e 0..1 no mapa inteiro: escala = quantas
+            // vezes a foto repete. O _BumpMap usa o mesmo UV do
+            // _BaseMap no URP, por isso o normal tileavel entra
+            // nele (abaixo) e o normal macro vai no detail.
+            Vector2 escalaFoto = new Vector2(
+                larguraTotal / repeticaoFoto,
+                comprimentoTotal / repeticaoFoto);
+            material.mainTextureScale = escalaFoto;
+            material.mainTextureOffset = Vector2.zero;
+            if (material.HasProperty("_BaseMap_ST"))
+                material.SetVector("_BaseMap_ST",
+                    new Vector4(escalaFoto.x, escalaFoto.y, 0f, 0f));
+        }
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
-        if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normalTerreno);
+        if (!fotoDireta && material.HasProperty("_BumpMap"))
+            material.SetTexture("_BumpMap", normalTerreno);
         if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
         material.EnableKeyword("_NORMALMAP");
         float suavidadeTerreno = indiceMapa == 3 ? 0.22f   // Pantano encharcado reflete
@@ -1506,19 +1602,33 @@ public class MapaTerrenoOrbit : MonoBehaviour
         CriarMapasDetalheChao(indiceMapa, semente, pixelsExternos,
                               externaLargura, externaAltura,
                               out Texture2D detalheAlbedo, out Texture2D detalheNormal);
-        if (material.HasProperty("_DetailAlbedoMap"))
+        if (fotoDireta)
+        {
+            // Normal tileavel da foto no _BumpMap (mesmo UV tileado
+            // do _BaseMap); normal macro no detail. O URP calcula
+            // detailUv = uvDoBase * _DetailAlbedoMap_ST, entao a
+            // escala do detail e o INVERSO da escala da foto para
+            // a macro cobrir o mapa inteiro uma vez so.
+            if (material.HasProperty("_BumpMap"))
+                material.SetTexture("_BumpMap", detalheNormal);
+            material.SetTexture("_DetailAlbedoMap", macroCodificada);
+            material.SetTextureScale("_DetailAlbedoMap",
+                new Vector2(repeticaoFoto / larguraTotal,
+                            repeticaoFoto / comprimentoTotal));
+            material.SetTextureOffset("_DetailAlbedoMap", Vector2.zero);
+            if (material.HasProperty("_DetailNormalMap"))
+                material.SetTexture("_DetailNormalMap", normalTerreno);
+        }
+        else if (material.HasProperty("_DetailAlbedoMap"))
         {
             material.SetTexture("_DetailAlbedoMap", detalheAlbedo);
-            // v5: repete a cada 5,5 m na Planicie (a folha da foto
-            // fica em tamanho legivel da camera de jogo; a cada 3 m
-            // ela virava ruido e sumia no mip). Outros biomas 4 m.
             float repeticaoDetalhe = indiceMapa == 0 ? 5.5f : 4f;
             material.SetTextureScale("_DetailAlbedoMap",
                 new Vector2(larguraTotal / repeticaoDetalhe,
                             comprimentoTotal / repeticaoDetalhe));
+            if (material.HasProperty("_DetailNormalMap"))
+                material.SetTexture("_DetailNormalMap", detalheNormal);
         }
-        if (material.HasProperty("_DetailNormalMap"))
-            material.SetTexture("_DetailNormalMap", detalheNormal);
         if (material.HasProperty("_DetailNormalMapScale"))
             material.SetFloat("_DetailNormalMapScale",
                 indiceMapa == 3 ? 0.55f : 1.15f); // Pantano liso, resto aspero
@@ -2508,15 +2618,76 @@ public class MapaTerrenoOrbit : MonoBehaviour
         textura.SetPixels(pixels);
         textura.Apply(false, true);
 
+        // v6: estrada fotografica DIRETA no material, na resolucao
+        // da foto (1024), tileada pelo UV da fita (u atravessa,
+        // v repete a cada 7 m). Ate o v5 a foto era reamostrada
+        // na textura gerada (512 na Baixa) e o sulco lavava.
+        // Alfa de borda irregular entra na propria foto p/ o
+        // recorte dissolver na grama. Sem foto, fica a gerada.
+        Texture2D texturaFotoEstrada = null;
+        Texture2D normalFotoEstrada = null;
+        if (pixelsEstradaExterna != null)
+        {
+            Color[] pixelsFoto = new Color[pixelsEstradaExterna.Length];
+            float[] relevoFoto = new float[pixelsEstradaExterna.Length];
+            for (int py = 0; py < estradaExtAltura; py++)
+            {
+                float vFoto = py / (float)estradaExtAltura;
+                for (int px = 0; px < estradaExtLargura; px++)
+                {
+                    float uFoto = px / (float)estradaExtLargura;
+                    Color foto = pixelsEstradaExterna[
+                        py * estradaExtLargura + px];
+                    if (indiceMapa == 1) // Deserto: areia sobre o barro
+                        foto = Color.Lerp(foto,
+                            new Color(0.78f, 0.60f, 0.38f), 0.45f);
+                    else if (indiceMapa == 3) // Pantano: barro molhado
+                        foto *= new Color(0.72f, 0.80f, 0.66f);
+                    // Contraste p/ o sulco sobreviver ao mip.
+                    foto.r = Mathf.Clamp01((foto.r - 0.5f) * 1.28f + 0.5f);
+                    foto.g = Mathf.Clamp01((foto.g - 0.5f) * 1.28f + 0.5f);
+                    foto.b = Mathf.Clamp01((foto.b - 0.5f) * 1.28f + 0.5f);
+                    float distBordaFoto = Mathf.Min(uFoto, 1f - uFoto);
+                    float limiarFoto = 0.05f + RuidoPeriodicoXY(
+                        0.5f, vFoto * 28f, 1, 28,
+                        424 + indiceMapa) * 0.07f;
+                    foto.a = Mathf.SmoothStep(0f,
+                        limiarFoto + 0.045f, distBordaFoto);
+                    pixelsFoto[py * estradaExtLargura + px] = foto;
+                    relevoFoto[py * estradaExtLargura + px] =
+                        foto.r * 0.299f + foto.g * 0.587f
+                        + foto.b * 0.114f;
+                }
+            }
+            texturaFotoEstrada = new Texture2D(estradaExtLargura,
+                estradaExtAltura, TextureFormat.RGBA32, true);
+            texturaFotoEstrada.name =
+                "Foto_Estrada_Mapa" + (indiceMapa + 1);
+            texturaFotoEstrada.wrapMode = TextureWrapMode.Repeat;
+            texturaFotoEstrada.anisoLevel = 8;
+            texturaFotoEstrada.filterMode = FilterMode.Trilinear;
+            texturaFotoEstrada.SetPixels(pixelsFoto);
+            texturaFotoEstrada.Apply(false, true);
+            normalFotoEstrada = CriarNormalMap(relevoFoto,
+                estradaExtLargura, estradaExtAltura, 2.6f, true);
+            normalFotoEstrada.name =
+                "NormalFoto_Estrada_Mapa" + (indiceMapa + 1);
+            Debug.Log("[Orbit] Estrada v6: foto direta tileada "
+                + estradaExtLargura + "x" + estradaExtAltura
+                + " (Mapa " + (indiceMapa + 1) + ")");
+        }
+        Texture2D texturaEstradaFinal =
+            texturaFotoEstrada != null ? texturaFotoEstrada : textura;
+
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
         Material material = new Material(shader) { name = "Material_Estrada_Mapa" + (indiceMapa + 1) };
         // URP Lit usa _BaseMap; liga todos os nomes + transform 1:1
         // explicito, e a cor base e a tinta de terra (nunca branca
         // na estrada de terra).
-        material.mainTexture = textura;
-        if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", textura);
-        if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", textura);
+        material.mainTexture = texturaEstradaFinal;
+        if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texturaEstradaFinal);
+        if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", texturaEstradaFinal);
         material.mainTextureScale = Vector2.one;
         material.mainTextureOffset = Vector2.zero;
         if (material.HasProperty("_BaseMap_ST"))
@@ -2524,7 +2695,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.color = tintaEstrada;
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", tintaEstrada);
         if (material.HasProperty("_Color")) material.SetColor("_Color", tintaEstrada);
-        Texture2D normalEstrada = CriarNormalMap(relevoEstrada, largura, altura, 3.1f, true);
+        Texture2D normalEstrada = normalFotoEstrada != null
+            ? normalFotoEstrada
+            : CriarNormalMap(relevoEstrada, largura, altura, 3.1f, true);
         normalEstrada.name = "Normal_Estrada_Mapa" + (indiceMapa + 1);
         if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normalEstrada);
         if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
@@ -2539,12 +2712,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
             pixelsBrilho[i] = new Color(0f, 0f, 0f, Mathf.Clamp01(brilhoEstrada[i]));
         mapaBrilho.SetPixels(pixelsBrilho);
         mapaBrilho.Apply(false, true);
-        if (material.HasProperty("_MetallicGlossMap"))
-            material.SetTexture("_MetallicGlossMap", mapaBrilho);
+        if (texturaFotoEstrada == null)
+        {
+            if (material.HasProperty("_MetallicGlossMap"))
+                material.SetTexture("_MetallicGlossMap", mapaBrilho);
+            material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 1f);
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 1f);
+        }
+        else
+        {
+            // Foto manda: brilho uniforme de terra seca, sem mapa
+            // de gloss na resolucao errada lavando o sulco.
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.08f);
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.08f);
+        }
         if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
-        material.EnableKeyword("_METALLICSPECGLOSSMAP");
-        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 1f);
-        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 1f);
         TornarRecorteAlfa(material); // borda irregular opaca, sem lavar sulco
         Material materialAcostamento = CriarMaterialAcostamento(
             indiceMapa, asfalto, corTerra, corTerraEscura, corTufo, qualidade);
