@@ -2674,7 +2674,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     estradaExtLargura, estradaExtAltura, 3.2f, true);
                 normalFotoEstrada.name =
                     "NormalFoto_Estrada_Mapa" + (indiceMapa + 1);
-                Debug.Log("[Orbit] Estrada v8: foto original direta "
+                Debug.Log("[Orbit] Estrada v9: foto original direta "
                     + texturaFotoEstrada.width + "x"
                     + texturaFotoEstrada.height
                     + " (Mapa " + (indiceMapa + 1) + ")");
@@ -2682,6 +2682,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
         Texture2D texturaEstradaFinal =
             texturaFotoEstrada != null ? texturaFotoEstrada : textura;
+        if (!asfalto && texturaFotoEstrada == null)
+            Debug.LogWarning("[Orbit] Estrada v9: SEM foto (pixels="
+                + (pixelsEstradaExterna != null) + ") usando gerada por codigo com sulcos em geometria");
 
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
@@ -2734,7 +2737,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.08f);
         }
         if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
-        TornarRecorteAlfa(material); // borda irregular opaca, sem lavar sulco
+        if (texturaFotoEstrada != null)
+        {
+            // v9: foto JPG e opaca; recorte alfa desligado p/ nao
+            // depender de alfa/importacao. Bordas da foto ja sao grama.
+            if (material.HasProperty("_AlphaClip")) material.SetFloat("_AlphaClip", 0f);
+            if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 0f);
+            material.DisableKeyword("_ALPHATEST_ON");
+            material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = -1;
+            texturaFotoEstrada.filterMode = FilterMode.Trilinear;
+        }
+        else TornarRecorteAlfa(material); // gerada: borda irregular opaca
         Material materialAcostamento = CriarMaterialAcostamento(
             indiceMapa, asfalto, corTerra, corTerraEscura, corTufo, qualidade);
         aoProgredir?.Invoke(1f, "Estradas prontas!");
@@ -3443,6 +3457,100 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
     }
 
+    // v9: sulcos em geometria (foto 21/12 21:59 estrada lisa):
+    // duas faixas escuras translucidas + centro de mato seguindo a
+    // curva, visiveis mesmo se a textura da foto nao carregar.
+    private static Material matSulcoEstrada;
+    private static Material matCentroEstrada;
+    private static Material MaterialFaixaEstrada(Color cor, string nome)
+    {
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (sh == null) sh = Shader.Find("Standard");
+        Material m = new Material(sh) { name = nome };
+        // Gradiente alfa: borda suave, centro forte.
+        Texture2D grad = new Texture2D(64, 4, TextureFormat.RGBA32, false);
+        Color[] px = new Color[64 * 4];
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 64; x++)
+        {
+            float u = x / 63f;
+            float a = Mathf.Sin(u * Mathf.PI);
+            px[y * 64 + x] = new Color(1f, 1f, 1f, a * a);
+        }
+        grad.SetPixels(px); grad.Apply();
+        grad.wrapMode = TextureWrapMode.Clamp;
+        m.mainTexture = grad;
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", grad);
+        if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", grad);
+        m.color = cor;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", cor);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.05f);
+        TornarTransparente(m, 2460);
+        return m;
+    }
+    private static void CriarSulcosEstrada(Transform pai,
+        List<Vector2> centros, float larguraEstrada, int numero)
+    {
+        if (matSulcoEstrada == null)
+            matSulcoEstrada = MaterialFaixaEstrada(
+                new Color(0.16f, 0.10f, 0.05f, 0.78f), "Material_SulcoEstrada");
+        if (matCentroEstrada == null)
+            matCentroEstrada = MaterialFaixaEstrada(
+                new Color(0.13f, 0.30f, 0.08f, 0.45f), "Material_CentroEstrada");
+        float meia = larguraEstrada * 0.5f;
+        // (deslocamento, meia-largura da faixa, material)
+        var faixas = new (float, float, Material)[]
+        {
+            (-meia * 0.36f, 0.46f, matSulcoEstrada),
+            ( meia * 0.36f, 0.46f, matSulcoEstrada),
+            (0f, 0.34f, matCentroEstrada),
+        };
+        foreach (var (desloc, meiaFaixa, mat) in faixas)
+        {
+            List<Vector3> verts = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<int> tris = new List<int>();
+            float percorrido = 0f;
+            for (int i = 0; i < centros.Count; i++)
+            {
+                Vector2 centro = centros[i];
+                Vector2 dir = i + 1 < centros.Count ? centros[i + 1] - centro
+                    : centro - centros[i - 1];
+                if (i > 0 && i + 1 < centros.Count) dir = centros[i + 1] - centros[i - 1];
+                dir = dir.sqrMagnitude > 0.001f ? dir.normalized : Vector2.right;
+                Vector2 perp = new Vector2(-dir.y, dir.x);
+                if (i > 0) percorrido += Vector2.Distance(centros[i - 1], centro);
+                // Ondulacao leve p/ nao parecer faixa pintada reta.
+                float ond = Mathf.Sin(percorrido * 0.55f + numero * 2.3f + desloc) * 0.07f;
+                for (int c = 0; c < 2; c++)
+                {
+                    float t = c == 0 ? -1f : 1f;
+                    Vector2 pos = centro + perp * (desloc + ond + t * meiaFaixa);
+                    float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y)) + 0.145f;
+                    verts.Add(new Vector3(pos.x, y, pos.y));
+                    uvs.Add(new Vector2(c, percorrido / 7f));
+                }
+                if (i + 1 < centros.Count)
+                {
+                    int b = i * 2;
+                    tris.Add(b); tris.Add(b + 2); tris.Add(b + 1);
+                    tris.Add(b + 1); tris.Add(b + 2); tris.Add(b + 3);
+                }
+            }
+            Mesh malha = new Mesh { name = "SulcoEstrada_" + numero };
+            malha.SetVertices(verts); malha.SetUVs(0, uvs);
+            malha.SetTriangles(tris, 0); malha.RecalculateNormals();
+            malha.RecalculateBounds();
+            GameObject obj = new GameObject("SulcoEstrada_" + numero);
+            obj.transform.SetParent(pai, false);
+            obj.AddComponent<MeshFilter>().sharedMesh = malha;
+            MeshRenderer r = obj.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = true;
+        }
+    }
+
     private static IEnumerator GerarEstradasRotina(
         Transform pai, int indiceMapa, float larguraEstrada, List<Vector2[]> trechos,
         System.Action<float, string> aoProgredir)
@@ -3536,8 +3644,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     for (int c = 0; c < colunasAcost.Length; c++)
                     {
                         float uAcost = colunasAcost[c];
-                        float distCentro = meia * ond - 0.25f
-                            + (1f - uAcost) * 1.95f;
+                        float distCentro = meia * ond + 0.05f
+                            + (1f - uAcost) * 1.70f;
                         Vector2 pos = centro + perpendicular * (sinal * distCentro);
                         float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y))
                                 + 0.045f + uAcost * 0.02f;
@@ -3590,6 +3698,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
             renderEstrada.shadowCastingMode =
                 UnityEngine.Rendering.ShadowCastingMode.Off;
             renderEstrada.receiveShadows = true;
+            if (indiceMapa != 2 && indiceMapa != 4)
+                CriarSulcosEstrada(pai, centros, larguraEstrada, numero);
 
             if (matAcostamento != null)
             {
