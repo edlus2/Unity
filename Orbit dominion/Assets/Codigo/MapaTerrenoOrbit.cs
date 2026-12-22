@@ -1412,9 +1412,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                                                 (mundoX * 0.80f - mundoZ * 0.60f) / 3.7f,
                                                                 (mundoX * 0.60f + mundoZ * 0.80f) / 3.7f);
                         Color externa = Color.Lerp(externaA, externaB, 0.28f + macro * 0.30f);
-                        externa *= (0.68f + macro * 0.58f)
-                                 * (1f - 0.30f * Mathf.SmoothStep(0.52f, 0.86f, sombraMancha))
-                                 * (0.90f + micro * 0.20f);
+                        // v5: modulacao suave — a de antes (0,68+0,58*macro)
+                        // clareava/esverdeava a foto ate virar oliva liso
+                        // na textura assada de baixa resolucao (foto 21/12).
+                        externa *= (0.86f + macro * 0.26f)
+                                 * (1f - 0.18f * Mathf.SmoothStep(0.52f, 0.86f, sombraMancha))
+                                 * (0.94f + micro * 0.12f);
                         cor = Color.Lerp(cor, externa, pesoExterna);
                         float lumExterna = externa.r * 0.299f + externa.g * 0.587f + externa.b * 0.114f;
                         relevoDetalhe[py * texLargura + px] += (lumExterna - 0.45f) * 0.45f * pesoExterna;
@@ -1506,8 +1509,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_DetailAlbedoMap"))
         {
             material.SetTexture("_DetailAlbedoMap", detalheAlbedo);
+            // v5: repete a cada 5,5 m na Planicie (a folha da foto
+            // fica em tamanho legivel da camera de jogo; a cada 3 m
+            // ela virava ruido e sumia no mip). Outros biomas 4 m.
+            float repeticaoDetalhe = indiceMapa == 0 ? 5.5f : 4f;
             material.SetTextureScale("_DetailAlbedoMap",
-                new Vector2(larguraTotal / 3f, comprimentoTotal / 3f));
+                new Vector2(larguraTotal / repeticaoDetalhe,
+                            comprimentoTotal / repeticaoDetalhe));
         }
         if (material.HasProperty("_DetailNormalMap"))
             material.SetTexture("_DetailNormalMap", detalheNormal);
@@ -1591,13 +1599,34 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         pixelsExternos, externaLargura, externaAltura, u, v);
                     float lum = externa.r * 0.299f + externa.g * 0.587f
                               + externa.b * 0.114f;
-                    valor = 0.5f + (lum - 0.45f) * 1.20f
-                          + (fino - 0.5f) * 0.10f;
-                    // Um toque da cor da textura, sem tingir o macro.
-                    if (lum > 0.03f)
-                        matiz = Color.Lerp(Color.white,
-                            externa * (1f / lum), 0.38f);
-                    altura = altura * 0.45f + lum * 0.55f;
+                    // v5: o detail E a foto. O URP multiplica
+                    // base * 2 * detail; normalizando a foto p/
+                    // media ~0,5, o resultado de perto e a textura
+                    // fotografica (folha, trevo, florzinha), nao so
+                    // a luminancia dela com um toque de cor — era
+                    // por isso que o chao enviado "nao aparecia":
+                    // na textura assada (1024-2048 px no mapa
+                    // inteiro) a foto vira media oliva, e o detail
+                    // antigo so modulava brilho.
+                    float ganho = indiceMapa == 0 ? 1.70f : 1.45f;
+                    Color foto = new Color(
+                        Mathf.Clamp01(externa.r * ganho),
+                        Mathf.Clamp01(externa.g * ganho),
+                        Mathf.Clamp01(externa.b * ganho));
+                    // Contraste suave p/ a folha nao lavar no mip.
+                    foto.r = Mathf.Clamp01((foto.r - 0.5f) * 1.15f + 0.5f);
+                    foto.g = Mathf.Clamp01((foto.g - 0.5f) * 1.15f + 0.5f);
+                    foto.b = Mathf.Clamp01((foto.b - 0.5f) * 1.15f + 0.5f);
+                    // Mistura com a luminancia normalizada: foto pura
+                    // no MULX2 satura verde neon (simulacao 21/12);
+                    // 0,65 mantem a cor da folha sem estourar.
+                    float cinza = Mathf.Clamp01(
+                        (Mathf.Clamp01(lum * ganho) - 0.5f) * 1.15f + 0.5f);
+                    foto = Color.Lerp(new Color(cinza, cinza, cinza),
+                                      foto, indiceMapa == 0 ? 0.65f : 0.5f);
+                    valor = 1f;
+                    matiz = foto;
+                    altura = altura * 0.35f + lum * 0.65f;
                 }
                 else
                 {
@@ -1613,9 +1642,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         RuidoPeriodicoXY(u * 160f, v * 40f, 160, 40,
                                          semente + 6404));
                     altura += lamina * 0.34f;
-                    valor += (lamina - 0.5f) * 0.17f;
-                    matiz = Color.Lerp(matiz, new Color(0.88f, 1f, 0.78f),
-                                       lamina * 0.55f);
+                    if (pixelsExternos == null)
+                    {
+                        valor += (lamina - 0.5f) * 0.17f;
+                        matiz = Color.Lerp(matiz, new Color(0.88f, 1f, 0.78f),
+                                           lamina * 0.55f);
+                    }
+                    else
+                    {
+                        // Com foto, a lamina so da relevo/brilho leve.
+                        matiz *= 0.92f + lamina * 0.16f;
+                    }
                 }
                 else if (indiceMapa == 1)
                 {
@@ -1665,7 +1702,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     valor = Mathf.Lerp(valor, 0.95f, brasa * 0.8f);
                 }
 
-                Color cor = matiz * Mathf.Clamp(valor, 0.18f, 0.92f);
+                Color cor = pixelsExternos != null
+                    ? matiz
+                    : matiz * Mathf.Clamp(valor, 0.18f, 0.92f);
                 cor.a = 1f;
                 pixels[py * tamanho + px] = cor;
                 relevo[py * tamanho + px] = altura;
@@ -1785,7 +1824,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
         largura = 0;
         altura = 0;
         Texture2D original = Resources.Load<Texture2D>(caminho);
-        if (original == null) return null;
+        if (original == null)
+        {
+            // Diagnostico (foto 21/12: "nao vi o chao enviado"):
+            // se a textura nao estiver no projeto, o Console diz o
+            // caminho exato que faltou, em vez de cair calado p/ o
+            // generico por codigo.
+            Debug.LogWarning("[Orbit] Textura externa nao encontrada: Resources/"
+                + caminho + " (usando pintura por codigo)");
+            return null;
+        }
+        Debug.Log("[Orbit] Textura externa carregada: Resources/" + caminho
+            + " (" + original.width + "x" + original.height + ")");
 
         largura = original.width;
         altura = original.height;
@@ -2361,7 +2411,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                             new Color(0.78f, 0.60f, 0.38f), 0.45f);
                     else if (indiceMapa == 3) // Pantano: barro molhado escuro
                         externaEstrada *= new Color(0.72f, 0.80f, 0.66f);
-                    cor = Color.Lerp(cor, externaEstrada * 0.92f, 0.90f);
+                    // v5: contraste p/ o sulco escuro sobreviver ao
+                    // mip/distancia, e a foto manda quase sozinha.
+                    externaEstrada.r = Mathf.Clamp01((externaEstrada.r - 0.5f) * 1.25f + 0.5f);
+                    externaEstrada.g = Mathf.Clamp01((externaEstrada.g - 0.5f) * 1.25f + 0.5f);
+                    externaEstrada.b = Mathf.Clamp01((externaEstrada.b - 0.5f) * 1.25f + 0.5f);
+                    cor = Color.Lerp(cor, externaEstrada, 0.97f);
                     float lumEstrada = externaEstrada.r * 0.299f
                         + externaEstrada.g * 0.587f + externaEstrada.b * 0.114f;
                     relevoEstrada[py * largura + px] += (lumEstrada - 0.42f) * 0.9f;
@@ -2431,9 +2486,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // textura e normalizada por ela (pixel / tinta): com textura, o
         // produto e o mesmo barro marrom com sulcos; sem textura, a
         // estrada continua marrom, nunca branca/creme.
-        Color tintaEstrada = asfalto ? Color.white
+        // Com foto externa, tinta branca: dividir a foto pela
+        // tinta de terra e multiplicar de volta so lavava o
+        // contraste do sulco (foto 21/12, estrada lisa). Sem
+        // foto, continua a protecao anti-estrada-branca.
+        Color tintaEstrada = asfalto || pixelsEstradaExterna != null
+            ? Color.white
             : Color.Lerp(corTerra, Color.white, 0.18f);
-        if (!asfalto)
+        if (!asfalto && pixelsEstradaExterna == null)
         {
             for (int i = 0; i < pixels.Length; i++)
             {
@@ -3254,7 +3314,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float ondDir = 1f + 0.10f * Mathf.Sin(percorrido * 0.29f + 4.2f + numero)
                                   + 0.05f * Mathf.Sin(percorrido * 0.83f + 0.7f);
                 float meia = larguraEstrada * 0.5f;
-                float vEstrada = percorrido / 14f; // textura repete a cada 14 m
+                float vEstrada = percorrido / 7f; // v5: repete a cada 7 m (14 esticava o sulco)
                 for (int c = 0; c < colunas.Length; c++)
                 {
                     float t = colunas[c]; // -1 esquerda .. 1 direita
