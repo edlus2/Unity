@@ -2629,63 +2629,56 @@ public class MapaTerrenoOrbit : MonoBehaviour
         textura.SetPixels(pixels);
         textura.Apply(false, true);
 
-        // v6: estrada fotografica DIRETA no material, na resolucao
-        // da foto (1024), tileada pelo UV da fita (u atravessa,
-        // v repete a cada 7 m). Ate o v5 a foto era reamostrada
-        // na textura gerada (512 na Baixa) e o sulco lavava.
-        // Alfa de borda irregular entra na propria foto p/ o
-        // recorte dissolver na grama. Sem foto, fica a gerada.
+        // v8 (foto 21/12 21:45: grama boa, estrada lisa marrom):
+        // mesmo bug do chao v6. A foto era recriada dos pixels
+        // lidos via Blit+ReadPixels (valores LINEARES): o
+        // contraste em volta de 0,5 esmagava tudo p/ baixo e o
+        // SetPixels numa textura sRGB convertia de novo — sulco
+        // escuro e mato do centro viravam marrom liso. Correcao
+        // igual a do chao v7: foto ORIGINAL de Resources direto
+        // no _BaseMap, sem tocar nos pixels. As bordas da foto ja
+        // sao grama, entao a fita dissolve na grama do chao sem
+        // precisar de alfa. Deserto/Pantano tingem pelo _BaseColor.
+        // Os pixels lidos servem so p/ o normal (relevo relativo,
+        // sem cor). Sem foto, fica a textura gerada por codigo.
         Texture2D texturaFotoEstrada = null;
         Texture2D normalFotoEstrada = null;
+        Color tintaFotoEstrada = Color.white;
         if (pixelsEstradaExterna != null)
         {
-            Color[] pixelsFoto = new Color[pixelsEstradaExterna.Length];
-            float[] relevoFoto = new float[pixelsEstradaExterna.Length];
-            for (int py = 0; py < estradaExtAltura; py++)
+            texturaFotoEstrada = Resources.Load<Texture2D>(
+                "Modelos3D/Texturas/Estrada/Estrada_"
+                + NomeBiomaTextura(indiceMapa));
+            if (texturaFotoEstrada == null && indiceMapa != 0)
+                texturaFotoEstrada = Resources.Load<Texture2D>(
+                    "Modelos3D/Texturas/Estrada/Estrada_Planicie");
+            if (texturaFotoEstrada != null)
             {
-                float vFoto = py / (float)estradaExtAltura;
-                for (int px = 0; px < estradaExtLargura; px++)
+                texturaFotoEstrada.wrapMode = TextureWrapMode.Repeat;
+                texturaFotoEstrada.anisoLevel = 8;
+                if (indiceMapa == 1) // Deserto: areia clara sobre o barro
+                    tintaFotoEstrada = new Color(1.35f, 1.05f, 0.62f);
+                else if (indiceMapa == 3) // Pantano: barro molhado escuro
+                    tintaFotoEstrada = new Color(0.58f, 0.74f, 0.52f);
+                float[] relevoFoto = new float[pixelsEstradaExterna.Length];
+                for (int i = 0; i < pixelsEstradaExterna.Length; i++)
                 {
-                    float uFoto = px / (float)estradaExtLargura;
-                    Color foto = pixelsEstradaExterna[
-                        py * estradaExtLargura + px];
-                    if (indiceMapa == 1) // Deserto: areia sobre o barro
-                        foto = Color.Lerp(foto,
-                            new Color(0.78f, 0.60f, 0.38f), 0.45f);
-                    else if (indiceMapa == 3) // Pantano: barro molhado
-                        foto *= new Color(0.72f, 0.80f, 0.66f);
-                    // Contraste p/ o sulco sobreviver ao mip.
-                    foto.r = Mathf.Clamp01((foto.r - 0.5f) * 1.28f + 0.5f);
-                    foto.g = Mathf.Clamp01((foto.g - 0.5f) * 1.28f + 0.5f);
-                    foto.b = Mathf.Clamp01((foto.b - 0.5f) * 1.28f + 0.5f);
-                    float distBordaFoto = Mathf.Min(uFoto, 1f - uFoto);
-                    float limiarFoto = 0.05f + RuidoPeriodicoXY(
-                        0.5f, vFoto * 28f, 1, 28,
-                        424 + indiceMapa) * 0.07f;
-                    foto.a = Mathf.SmoothStep(0f,
-                        limiarFoto + 0.045f, distBordaFoto);
-                    pixelsFoto[py * estradaExtLargura + px] = foto;
-                    relevoFoto[py * estradaExtLargura + px] =
-                        foto.r * 0.299f + foto.g * 0.587f
-                        + foto.b * 0.114f;
+                    Color pxFoto = pixelsEstradaExterna[i];
+                    float lumFoto = pxFoto.r * 0.299f
+                        + pxFoto.g * 0.587f + pxFoto.b * 0.114f;
+                    // Raiz expande o relevo dos valores lineares
+                    // (sulco escuro = fundo, crista clara = alto).
+                    relevoFoto[i] = Mathf.Sqrt(Mathf.Clamp01(lumFoto));
                 }
+                normalFotoEstrada = CriarNormalMap(relevoFoto,
+                    estradaExtLargura, estradaExtAltura, 3.2f, true);
+                normalFotoEstrada.name =
+                    "NormalFoto_Estrada_Mapa" + (indiceMapa + 1);
+                Debug.Log("[Orbit] Estrada v8: foto original direta "
+                    + texturaFotoEstrada.width + "x"
+                    + texturaFotoEstrada.height
+                    + " (Mapa " + (indiceMapa + 1) + ")");
             }
-            texturaFotoEstrada = new Texture2D(estradaExtLargura,
-                estradaExtAltura, TextureFormat.RGBA32, true);
-            texturaFotoEstrada.name =
-                "Foto_Estrada_Mapa" + (indiceMapa + 1);
-            texturaFotoEstrada.wrapMode = TextureWrapMode.Repeat;
-            texturaFotoEstrada.anisoLevel = 8;
-            texturaFotoEstrada.filterMode = FilterMode.Trilinear;
-            texturaFotoEstrada.SetPixels(pixelsFoto);
-            texturaFotoEstrada.Apply(false, true);
-            normalFotoEstrada = CriarNormalMap(relevoFoto,
-                estradaExtLargura, estradaExtAltura, 2.6f, true);
-            normalFotoEstrada.name =
-                "NormalFoto_Estrada_Mapa" + (indiceMapa + 1);
-            Debug.Log("[Orbit] Estrada v6: foto direta tileada "
-                + estradaExtLargura + "x" + estradaExtAltura
-                + " (Mapa " + (indiceMapa + 1) + ")");
         }
         Texture2D texturaEstradaFinal =
             texturaFotoEstrada != null ? texturaFotoEstrada : textura;
@@ -2703,9 +2696,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.mainTextureOffset = Vector2.zero;
         if (material.HasProperty("_BaseMap_ST"))
             material.SetVector("_BaseMap_ST", new Vector4(1f, 1f, 0f, 0f));
-        material.color = tintaEstrada;
-        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", tintaEstrada);
-        if (material.HasProperty("_Color")) material.SetColor("_Color", tintaEstrada);
+        Color tintaFinalEstrada = texturaFotoEstrada != null
+            ? tintaFotoEstrada : tintaEstrada;
+        material.color = tintaFinalEstrada;
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", tintaFinalEstrada);
+        if (material.HasProperty("_Color")) material.SetColor("_Color", tintaFinalEstrada);
         Texture2D normalEstrada = normalFotoEstrada != null
             ? normalFotoEstrada
             : CriarNormalMap(relevoEstrada, largura, altura, 3.1f, true);
@@ -2805,7 +2800,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float mato = (1f - Mathf.SmoothStep(0.05f, 0.72f, u))
                            * Mathf.SmoothStep(0.38f, 0.72f, meso);
                 if (asfalto) mato *= 0.35f; // Lua/Cratera: poeira, nao grama
-                cor = Color.Lerp(cor, corTufo * (0.55f + micro * 0.4f), mato * 0.85f);
+                cor = Color.Lerp(cor, corTufo * (0.55f + micro * 0.4f), mato * 0.92f);
                 // Cascalho espalhado.
                 float pedra = Hash(px * 34 / largura, py * 150 / altura, 535 + indiceMapa);
                 if (pedra > 0.94f)
@@ -2818,8 +2813,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float trilha = Mathf.Exp(-Mathf.Pow((u - 0.88f) / 0.07f, 2f));
                 cor *= 1f - trilha * 0.30f;
                 relevo[py * largura + px] += micro * 0.4f - trilha * 0.35f + mato * 0.25f;
-                float limiar = 0.10f + RuidoPeriodicoXY(0.5f, v * 24f, 1, 24, 545 + indiceMapa) * 0.35f;
-                cor.a = Mathf.SmoothStep(0f, limiar + 0.30f, u) * 0.96f;
+                float limiar = 0.42f + RuidoPeriodicoXY(0.5f, v * 24f, 1, 24, 545 + indiceMapa) * 0.42f;
+                cor.a = Mathf.SmoothStep(0f, limiar + 0.34f, u) * 0.92f;
                 pixels[py * largura + px] = cor;
             }
         }
