@@ -2819,19 +2819,17 @@ public class HUDXbox : MonoBehaviour
             new Color(0.02f, 0.05f, 0.10f, 0f),
             new Color(0.02f, 0.05f, 0.10f, veuBase), 16);
 
-        float alturaPainelBarra = 168f;
-        float larguraPainelBarra = Mathf.Min(1060f, w - 72f);
-        Rect painelBarra = new Rect(
-            (w - larguraPainelBarra) / 2f,
-            h - alturaPainelBarra - 26f,
-            larguraPainelBarra, alturaPainelBarra);
+        // Sem quadro embaixo (pedido 22/12): so a barra e a dica.
+        float larguraBarra = Mathf.Min(920f, w - 160f);
+        Rect barra = new Rect((w - larguraBarra) / 2f, h - 104f,
+            larguraBarra, 20f);
 
         // Retrato da nave (reserva) grande entre o título e a barra,
         // com brilho ciano suave atrás.
         if (arteCarregamento != null && !arteCarregamentoTelaCheia)
         {
-            Rect areaNave = new Rect(w * 0.10f, 126f, w * 0.80f,
-                Mathf.Max(120f, painelBarra.y - 142f));
+            Rect areaNave = new Rect(w * 0.10f, 238f, w * 0.80f,
+                Mathf.Max(120f, barra.y - 260f));
             if (texBrilhoCircular != null)
             {
                 float pulso = OpcoesOrbit.reduzirClaroes
@@ -2852,104 +2850,85 @@ public class HUDXbox : MonoBehaviour
                 ScaleMode.ScaleToFit, true);
         }
 
-        // Título no topo, placa de vidro larga com linha ciano.
-        float larguraTitulo = Mathf.Min(760f, w - 72f);
-        Rect capsulaTitulo = new Rect((w - larguraTitulo) / 2f, 24f,
-            larguraTitulo, 86f);
-        DesenharPainelVidroEscuro(capsulaTitulo, corCiano);
-        DesenharCantoneiras(capsulaTitulo,
-            new Color(0.35f, 0.92f, 1f, 0.90f), 20f, 3f);
-        GUI.color = new Color(corCiano.r, corCiano.g, corCiano.b, 0.85f);
-        GUI.DrawTexture(new Rect(capsulaTitulo.center.x - 90f,
-            capsulaTitulo.yMax - 5f, 180f, 3f), texBranca);
-        GUI.color = Color.white;
-
-        GUIStyle estiloTituloCarga = CriarEstiloLobby(estiloHeaderTexto);
-        estiloTituloCarga.fontSize =
-            Mathf.RoundToInt(30f * OpcoesOrbit.FatorTexto);
-        estiloTituloCarga.alignment = TextAnchor.MiddleCenter;
-        estiloTituloCarga.normal.textColor = Color.white;
-        string pontinhos = OpcoesOrbit.reduzirClaroes ? ""
-            : new string('.', 1 +
-                Mathf.FloorToInt(Time.unscaledTime * 2f) % 3);
-        DesenharLabelLobby(
-            new Rect(capsulaTitulo.x + 12f, capsulaTitulo.y + 8f,
-                capsulaTitulo.width - 24f, 40f),
-            (GameManager.Instance.CarregandoParaLobby
-                ? "VOLTANDO AO LOBBY"
-                : "CARREGANDO A PARTIDA") + pontinhos,
-            estiloTituloCarga);
+        // Titulo: placa desenhada (imagem, escrita ja pintada, sem
+        // pontinhos — pedido 22/12). Sem o arquivo extraido, cai
+        // para a placa de vidro com texto, tambem sem pontinhos.
+        Texture2D placaTitulo = ObterImagemResources(
+            GameManager.Instance.CarregandoParaLobby
+                ? "Modelos3D/Carregamento/Placa_VoltandoLobby"
+                : "Modelos3D/Carregamento/Placa_CarregandoPartida");
+        float larguraTitulo = Mathf.Min(700f, w - 72f);
+        float alturaTitulo = placaTitulo != null
+            ? larguraTitulo * 0.25f : 72f;
+        Rect capsulaTitulo = new Rect((w - larguraTitulo) / 2f, 16f,
+            larguraTitulo, alturaTitulo);
+        if (placaTitulo != null)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(capsulaTitulo, placaTitulo,
+                ScaleMode.StretchToFill, true);
+        }
+        else
+        {
+            DesenharPainelVidroEscuro(capsulaTitulo, corCiano);
+            DesenharCantoneiras(capsulaTitulo,
+                new Color(0.35f, 0.92f, 1f, 0.90f), 20f, 3f);
+            GUIStyle estiloTituloCarga =
+                CriarEstiloLobby(estiloHeaderTexto);
+            estiloTituloCarga.fontSize =
+                Mathf.RoundToInt(30f * OpcoesOrbit.FatorTexto);
+            estiloTituloCarga.alignment = TextAnchor.MiddleCenter;
+            estiloTituloCarga.normal.textColor = Color.white;
+            DesenharLabelLobby(capsulaTitulo,
+                GameManager.Instance.CarregandoParaLobby
+                    ? "VOLTANDO AO LOBBY" : "CARREGANDO A PARTIDA",
+                estiloTituloCarga);
+        }
 
         GUIStyle estiloSubtituloCarga =
             CriarEstiloLobby(estiloHeaderTexto);
         estiloSubtituloCarga.fontSize =
-            Mathf.RoundToInt(13f * OpcoesOrbit.FatorTexto);
-        estiloSubtituloCarga.fontStyle = FontStyle.Normal;
+            Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
+        estiloSubtituloCarga.fontStyle = FontStyle.Bold;
         estiloSubtituloCarga.alignment = TextAnchor.MiddleCenter;
         estiloSubtituloCarga.normal.textColor =
             new Color(0.62f, 0.92f, 1f);
         string subtitulo = GameManager.Instance.DescricaoCarregamento;
         if (!string.IsNullOrEmpty(nomeNaveCarregamento))
-            subtitulo += "  •  " + nomeNaveCarregamento;
+            subtitulo += "  \u2022  " + nomeNaveCarregamento;
         AjustarFonteParaCaber(estiloSubtituloCarga, subtitulo,
-            capsulaTitulo.width - 24f, 9);
+            larguraTitulo, 9);
         DesenharLabelLobby(
-            new Rect(capsulaTitulo.x + 12f, capsulaTitulo.y + 50f,
-                capsulaTitulo.width - 24f, 24f),
+            new Rect(capsulaTitulo.x, capsulaTitulo.yMax + 6f,
+                capsulaTitulo.width, 24f),
             subtitulo, estiloSubtituloCarga);
 
-        // Painel da barra + dica, embaixo.
-        DesenharPainelVidroEscuro(painelBarra, corCiano);
-        DesenharCantoneiras(painelBarra,
-            new Color(0.35f, 0.92f, 1f, 0.90f), 24f, 3f);
-        GUI.color = new Color(corCiano.r, corCiano.g, corCiano.b, 0.55f);
-        GUI.DrawTexture(new Rect(painelBarra.x + 24f, painelBarra.y + 2f,
-            painelBarra.width - 48f, 2f), texBranca);
-        GUI.color = Color.white;
-        float margemPainel = 28f;
-        float larguraUtil = painelBarra.width - margemPainel * 2f;
-
-        // Etapa atual à esquerda, porcentagem à direita.
-        GUIStyle estiloEtapa = new GUIStyle(estiloHeaderTexto);
-        estiloEtapa.fontSize =
-            Mathf.RoundToInt(14f * OpcoesOrbit.FatorTexto);
-        estiloEtapa.fontStyle = FontStyle.Normal;
-        estiloEtapa.alignment = TextAnchor.MiddleLeft;
-        estiloEtapa.normal.textColor = new Color(0.80f, 0.94f, 1f);
-        GUI.Label(new Rect(painelBarra.x + margemPainel,
-                painelBarra.y + 10f, larguraUtil - 80f, 24f),
-            GameManager.Instance.EtapaCarregamento, estiloEtapa);
-
-        GUIStyle estiloPorcentagem = new GUIStyle(estiloHeaderTexto);
-        estiloPorcentagem.fontSize =
-            Mathf.RoundToInt(17f * OpcoesOrbit.FatorTexto);
-        estiloPorcentagem.alignment = TextAnchor.MiddleRight;
-        estiloPorcentagem.normal.textColor = Color.white;
-        GUI.Label(new Rect(painelBarra.x + margemPainel,
-                painelBarra.y + 8f, larguraUtil, 26f),
-            Mathf.RoundToInt(progressoExibidoCarregamento * 100f) + "%",
-            estiloPorcentagem);
-
-        // Barra: trilho escuro discreto, preenchimento ciano com brilho
-        // no topo e borda ciano discreta (sem amarelo permanente).
-        Rect barra = new Rect(painelBarra.x + margemPainel,
-            painelBarra.y + 44f, larguraUtil, 28f);
-        GUI.color = new Color(0.02f, 0.08f, 0.14f, 0.85f);
-        GUI.DrawTexture(barra, texBranca);
+        // Barra mais bonita, sem quadro em volta: halo ciano suave
+        // atras, trilho de vidro escuro, preenchimento em gradiente
+        // com brilho no topo, varredura de luz e ponta brilhando.
+        if (texBrilhoCircular != null && !OpcoesOrbit.reduzirClaroes)
+        {
+            GUI.color = new Color(corCiano.r, corCiano.g, corCiano.b,
+                0.16f);
+            GUI.DrawTexture(new Rect(barra.x - 30f, barra.y - 26f,
+                barra.width + 60f, barra.height + 52f),
+                texBrilhoCircular);
+        }
+        DesenharGradienteVertical(barra,
+            new Color(0.05f, 0.14f, 0.24f, 0.88f),
+            new Color(0.01f, 0.05f, 0.10f, 0.88f), 6);
         float larguraPreenchida =
             (barra.width - 6f) * progressoExibidoCarregamento;
         if (larguraPreenchida > 0.5f)
         {
             DesenharGradienteVertical(new Rect(barra.x + 3f, barra.y + 3f,
                     larguraPreenchida, barra.height - 6f),
-                new Color(0.45f, 0.96f, 1f), new Color(0.05f, 0.62f, 0.95f),
+                new Color(0.62f, 0.98f, 1f), new Color(0.04f, 0.55f, 0.98f),
                 8);
-            // Segmentos: risquinhos escuros a cada ~46px.
-            GUI.color = new Color(0.02f, 0.08f, 0.14f, 0.55f);
-            for (float sx = barra.x + 49f;
-                 sx < barra.x + 3f + larguraPreenchida; sx += 46f)
-                GUI.DrawTexture(new Rect(sx, barra.y + 3f, 3f,
-                    barra.height - 6f), texBranca);
+            // Brilho fino no topo do preenchimento.
+            GUI.color = new Color(1f, 1f, 1f, 0.45f);
+            GUI.DrawTexture(new Rect(barra.x + 3f, barra.y + 3f,
+                larguraPreenchida, 3f), texBranca);
             // Varredura de luz correndo pela parte preenchida.
             if (!OpcoesOrbit.reduzirClaroes && larguraPreenchida > 60f)
             {
@@ -2997,9 +2976,17 @@ public class HUDXbox : MonoBehaviour
         estiloDica.wordWrap = true;
         estiloDica.normal.textColor =
             new Color(0.90f, 0.97f, 1f, alphaDica);
-        GUI.Label(new Rect(painelBarra.x + margemPainel,
-                barra.yMax + 12f, larguraUtil,
-                painelBarra.yMax - barra.yMax - 20f),
+        Rect areaDica = new Rect(barra.x - 40f, barra.yMax + 14f,
+            barra.width + 80f, 44f);
+        Color corDica = estiloDica.normal.textColor;
+        estiloDica.normal.textColor =
+            new Color(0f, 0f, 0f, 0.75f * alphaDica);
+        GUI.Label(new Rect(areaDica.x + 1f, areaDica.y + 1f,
+                areaDica.width, areaDica.height),
+            "DICA: " + DicasCarregamento[dicaCarregamentoIndice],
+            estiloDica);
+        estiloDica.normal.textColor = corDica;
+        GUI.Label(areaDica,
             "DICA: " + DicasCarregamento[dicaCarregamentoIndice],
             estiloDica);
 
