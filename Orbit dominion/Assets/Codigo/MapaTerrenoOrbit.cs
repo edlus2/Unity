@@ -1567,9 +1567,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // CINZA (multiplicador igual nos 3 canais, impossivel
         // gerar rosa) e foto ORIGINAL de Resources direto no
         // _BaseMap (sem recriar dos pixels, sem dupla conversao).
-        // So a Planicie (grama); os outros biomas ficam no
-        // caminho assado antigo, que nao tinha o problema.
-        bool fotoDireta = indiceMapa == 0 && pixelsExternos != null
+        // v14 (22/12, pedido do Edlu): padrao da Planicie p/
+        // todos os biomas — foto original tileada direta +
+        // detail cinza. Sem foto do bioma, caminho assado.
+        bool fotoDireta = pixelsExternos != null
             && material.HasProperty("_DetailAlbedoMap");
         float repeticaoFoto = indiceMapa == 0 ? 6f : 7f;
         Texture2D texturaBase = textura;
@@ -1625,7 +1626,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             texturaBase.name = "Foto_Chao_Mapa" + (indiceMapa + 1);
             texturaBase.wrapMode = TextureWrapMode.Repeat;
             texturaBase.anisoLevel = 8;
-            Debug.Log("[Orbit] Chao v7: foto original tileada direta a cada "
+            Debug.Log("[Orbit] Chao v14: foto original tileada direta a cada "
                 + repeticaoFoto + " m (Mapa " + (indiceMapa + 1) + ")");
         }
         material.mainTexture = texturaBase;
@@ -2372,7 +2373,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         PaletaBioma(indiceMapa, out _, out _, out _, out Color corEstrada, out _);
         CoresDetalheBioma(indiceMapa, out Color corTerra, out Color corTerraEscura,
                           out _, out _, out Color corTufo, out _);
-        bool asfalto = indiceMapa == 2 || indiceMapa == 4; // Planicie = terra batida c/ pneu (foto 20/12)
+        bool asfalto = false; // v14: todos os biomas com estrada fotografica de sulcos (Lua/Cratera saem das placas)
 
         // Estrada de quadradinhos (placas/tiles, pedido 19/12): a
         // textura externa Chao_Estrada*.jpg saiu de cena — era o
@@ -2713,9 +2714,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 texturaFotoEstrada.wrapMode = TextureWrapMode.Repeat;
                 texturaFotoEstrada.anisoLevel = 8;
                 if (indiceMapa == 1) // Deserto: areia clara sobre o barro
-                    tintaFotoEstrada = new Color(1.35f, 1.05f, 0.62f);
+                    tintaFotoEstrada = new Color(1.05f, 1.0f, 0.92f); // v14 foto propria
                 else if (indiceMapa == 3) // Pantano: barro molhado escuro
-                    tintaFotoEstrada = new Color(0.58f, 0.74f, 0.52f);
+                    tintaFotoEstrada = new Color(0.92f, 1.0f, 0.92f); // v14 foto propria
+                else if (indiceMapa == 2) // Lua: poeira cinza azulada
+                    tintaFotoEstrada = new Color(0.88f, 0.92f, 1.02f);
+                else if (indiceMapa == 4) // Cratera: basalto escuro
+                    tintaFotoEstrada = new Color(0.92f, 0.86f, 0.86f);
                 float[] relevoFoto = new float[pixelsEstradaExterna.Length];
                 for (int i = 0; i < pixelsEstradaExterna.Length; i++)
                 {
@@ -2811,7 +2816,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // liso dos dois lados). A borda da foto ja e grama/terra e
         // dissolve no chao sem faixa lateral.
         Material materialAcostamento = null;
-        Debug.Log("[Orbit] Estrada v13: curvas em S pela frente das bases, brilho igual (Mapa "
+        Debug.Log("[Orbit] Estrada v14: curvas em S pela frente das bases, brilho igual (Mapa "
             + (indiceMapa + 1) + ")");
         aoProgredir?.Invoke(1f, "Estradas prontas!");
         aoConcluir?.Invoke(material, materialAcostamento);
