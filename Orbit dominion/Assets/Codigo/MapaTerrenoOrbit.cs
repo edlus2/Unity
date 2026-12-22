@@ -1503,44 +1503,39 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // cortada no build do Xbox, sobra a foto tileada pura —
         // ainda muito melhor que o oliva assado. Sem foto externa,
         // fica o caminho antigo (assada + detail generico).
-        bool fotoDireta = pixelsExternos != null
+        // v7 (foto 21/12 21:40, chao ROSA): a codificacao v6
+        // dividia a pintura (numeros ~sRGB) pela media da foto
+        // lida via Blit+ReadPixels (valores LINEARES, ex. grama
+        // media linear 0,037/0,085/0,005): R e B saturavam em 1
+        // e o detail virava rosa/magenta. Correcao: detail so
+        // CINZA (multiplicador igual nos 3 canais, impossivel
+        // gerar rosa) e foto ORIGINAL de Resources direto no
+        // _BaseMap (sem recriar dos pixels, sem dupla conversao).
+        // So a Planicie (grama); os outros biomas ficam no
+        // caminho assado antigo, que nao tinha o problema.
+        bool fotoDireta = indiceMapa == 0 && pixelsExternos != null
             && material.HasProperty("_DetailAlbedoMap");
         float repeticaoFoto = indiceMapa == 0 ? 6f : 7f;
         Texture2D texturaBase = textura;
         Texture2D macroCodificada = null;
         if (fotoDireta)
         {
-            // Media da foto: referencia p/ codificar a macro.
-            Color mediaFoto = Color.black;
-            for (int i = 0; i < pixelsExternos.Length; i++)
-                mediaFoto += pixelsExternos[i];
-            mediaFoto /= Mathf.Max(1, pixelsExternos.Length);
-            float lumMediaFoto = Mathf.Max(0.05f,
-                mediaFoto.r * 0.299f + mediaFoto.g * 0.587f
-                + mediaFoto.b * 0.114f);
+            // Detail CINZA: so a variacao grande de valor da
+            // pintura macro (mancha de vale/sombra/terra mais
+            // escura), sem cor nenhuma. A textura detail e sRGB,
+            // entao o neutro (2 * linear = 1) fica em ~0,73.
             Color[] pixelsMacro = new Color[pixels.Length];
             for (int i = 0; i < pixels.Length; i++)
             {
                 Color assada = pixels[i];
                 float lumAssada = assada.r * 0.299f
                     + assada.g * 0.587f + assada.b * 0.114f;
-                // Grama: neutro com a variacao grande de valor da
-                // pintura (mancha de vale/sombra), sem puxar o tom.
                 float neutro = Mathf.Clamp(
-                    0.5f * lumAssada / lumMediaFoto, 0.30f, 0.74f);
-                // Pintura manda: cor macro dividida pela foto.
-                Color codificada = new Color(
-                    Mathf.Clamp01(assada.r
-                        / (2f * Mathf.Max(mediaFoto.r, 0.04f))),
-                    Mathf.Clamp01(assada.g
-                        / (2f * Mathf.Max(mediaFoto.g, 0.04f))),
-                    Mathf.Clamp01(assada.b
-                        / (2f * Mathf.Max(mediaFoto.b, 0.04f))));
+                    0.58f + 0.35f * lumAssada, 0.60f, 0.86f);
                 float peso = Mathf.SmoothStep(0.15f, 0.75f,
                     pesosCodigo[i]);
-                pixelsMacro[i] = Color.Lerp(
-                    new Color(neutro, neutro, neutro), codificada, peso);
-                pixelsMacro[i].a = 1f;
+                neutro = Mathf.Lerp(neutro, neutro * 0.88f, peso);
+                pixelsMacro[i] = new Color(neutro, neutro, neutro, 1f);
             }
             macroCodificada = new Texture2D(texLargura, texAltura,
                 TextureFormat.RGB24, true);
@@ -1550,15 +1545,31 @@ public class MapaTerrenoOrbit : MonoBehaviour
             macroCodificada.SetPixels(pixelsMacro);
             macroCodificada.Apply(false, true);
 
-            texturaBase = new Texture2D(externaLargura, externaAltura,
-                TextureFormat.RGB24, true);
+            // Foto ORIGINAL direto no material: a textura do
+            // Inspector (grama verde da foto dele) sem passar
+            // por Blit/ReadPixels/SetPixels, que convertiam o
+            // espaco de cor duas vezes e matavam o verde.
+            texturaBase = Resources.Load<Texture2D>(
+                "Modelos3D/Texturas/Chao/Chao_"
+                + NomeBiomaTextura(indiceMapa));
+            if (texturaBase == null)
+                texturaBase = Resources.Load<Texture2D>(
+                    "Modelos3D/Texturas/Chao_"
+                    + NomeBiomaTextura(indiceMapa));
+            if (texturaBase == null)
+            {
+                texturaBase = new Texture2D(externaLargura, externaAltura,
+                    TextureFormat.RGB24, true);
+                texturaBase.wrapMode = TextureWrapMode.Repeat;
+                texturaBase.anisoLevel = 8;
+                texturaBase.filterMode = FilterMode.Trilinear;
+                texturaBase.SetPixels(pixelsExternos);
+                texturaBase.Apply(false, true);
+            }
             texturaBase.name = "Foto_Chao_Mapa" + (indiceMapa + 1);
             texturaBase.wrapMode = TextureWrapMode.Repeat;
             texturaBase.anisoLevel = 8;
-            texturaBase.filterMode = FilterMode.Trilinear;
-            texturaBase.SetPixels(pixelsExternos);
-            texturaBase.Apply(false, true);
-            Debug.Log("[Orbit] Chao v6: foto tileada direta a cada "
+            Debug.Log("[Orbit] Chao v7: foto original tileada direta a cada "
                 + repeticaoFoto + " m (Mapa " + (indiceMapa + 1) + ")");
         }
         material.mainTexture = texturaBase;
@@ -1617,7 +1628,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                             repeticaoFoto / comprimentoTotal));
             material.SetTextureOffset("_DetailAlbedoMap", Vector2.zero);
             if (material.HasProperty("_DetailNormalMap"))
-                material.SetTexture("_DetailNormalMap", normalTerreno);
+                material.SetTexture("_DetailNormalMap", null);
         }
         else if (material.HasProperty("_DetailAlbedoMap"))
         {
