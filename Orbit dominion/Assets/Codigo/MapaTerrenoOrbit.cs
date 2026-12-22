@@ -389,8 +389,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 ambienteChao = new Color(0.24f, 0.16f, 0.14f);
                 break;
             default: // 0 Planície: dia claro e limpo
-                corSol = new Color(1f, 0.93f, 0.80f);
-                intensidadeSol = 1.42f;
+                corSol = new Color(1f, 0.97f, 0.90f);
+                intensidadeSol = 1.30f;
                 forcaSombra = 0.92f;
                 anguloSol = new Vector3(38f, -42f, 0f); // sol lateral (foto referencia)
                 corNeblina = new Color(0.72f, 0.84f, 0.95f);
@@ -401,9 +401,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 exposicaoCeu = 1.12f;
                 espessuraAtmosfera = 0.90f;
                 tamanhoSolCeu = 0.045f;
-                ambienteCeu = new Color(0.45f, 0.58f, 0.72f);
-                ambienteMeio = new Color(0.48f, 0.54f, 0.50f);
-                ambienteChao = new Color(0.30f, 0.36f, 0.26f);
+                ambienteCeu = new Color(0.38f, 0.52f, 0.66f);
+                ambienteMeio = new Color(0.40f, 0.50f, 0.42f);
+                ambienteChao = new Color(0.24f, 0.34f, 0.20f);
                 break;
         }
 
@@ -1162,8 +1162,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // de uma cor so visto de longe (foto 21/12).
                     cor = Color.Lerp(cor, new Color(0.13f, 0.32f, 0.12f),
                         Mathf.SmoothStep(0.52f, 0.85f, sombraMancha) * 0.55f);
-                    cor = Color.Lerp(cor, new Color(0.54f, 0.52f, 0.25f),
-                        Mathf.SmoothStep(0.62f, 0.90f, seco) * 0.34f);
+                    cor = Color.Lerp(cor, new Color(0.45f, 0.48f, 0.20f),
+                        Mathf.SmoothStep(0.68f, 0.92f, seco) * 0.20f);
                     cor = Color.Lerp(cor, new Color(0.25f, 0.50f, 0.18f),
                         Mathf.SmoothStep(0.56f, 0.86f, macro) * 0.40f);
                     // Clareiras de terra rala dentro da grama.
@@ -1213,7 +1213,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // Manchas orgânicas de terra batida, borda irregular (warp) e
                 // transição suave, com franja de grama rala ao redor.
                 float campoTerra = macro + (warp - 0.5f) * 0.22f + (micro - 0.5f) * 0.06f;
-                float pesoTerra = Mathf.SmoothStep(0.52f, 0.66f, campoTerra); // terra batida visivel (fotos 20-21/12)
+                float pesoTerra = Mathf.SmoothStep(indiceMapa == 0 ? 0.60f : 0.52f, indiceMapa == 0 ? 0.74f : 0.66f, campoTerra); // Planicie: menos terra lavando a grama (foto 21/12 noite)
                 if (pesoTerra > 0f)
                 {
                     float tTerra = Mathf.Clamp01(meso * 0.6f + micro * 0.5f);
@@ -1398,15 +1398,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // externa lavava a pintura macro e o chao ficava
                     // um tom so (foto 21/12). Agora ela da o grao e
                     // quem manda no desenho grande e a pintura.
-                    float pesoExterna = 0.60f * (1f - Mathf.Clamp01(pesoCodigo))
-                                      * (0.72f + meso * 0.50f);
+                    // v4: textura fotografica nova (grama densa da
+                    // referencia) manda de novo; o v3 baixou p/ 0,60
+                    // e a pintura por codigo deixou o chao oliva liso.
+                    float pesoBaseExterna = indiceMapa == 0 ? 0.94f : 0.82f;
+                    float pesoExterna = pesoBaseExterna * (1f - Mathf.Clamp01(pesoCodigo))
+                                      * (0.80f + meso * 0.36f);
                     if (pesoExterna > 0.01f)
                     {
                         Color externaA = AmostrarTexturaRepetida(pixelsExternos, externaLargura, externaAltura,
-                                                                mundoX / 12f, mundoZ / 12f);
+                                                                mundoX / 7f, mundoZ / 7f);
                         Color externaB = AmostrarTexturaRepetida(pixelsExternos, externaLargura, externaAltura,
-                                                                (mundoX * 0.80f - mundoZ * 0.60f) / 5.3f,
-                                                                (mundoX * 0.60f + mundoZ * 0.80f) / 5.3f);
+                                                                (mundoX * 0.80f - mundoZ * 0.60f) / 3.7f,
+                                                                (mundoX * 0.60f + mundoZ * 0.80f) / 3.7f);
                         Color externa = Color.Lerp(externaA, externaB, 0.28f + macro * 0.30f);
                         externa *= (0.68f + macro * 0.58f)
                                  * (1f - 0.30f * Mathf.SmoothStep(0.52f, 0.86f, sombraMancha))
@@ -1587,12 +1591,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         pixelsExternos, externaLargura, externaAltura, u, v);
                     float lum = externa.r * 0.299f + externa.g * 0.587f
                               + externa.b * 0.114f;
-                    valor = 0.5f + (lum - 0.45f) * 0.85f
+                    valor = 0.5f + (lum - 0.45f) * 1.20f
                           + (fino - 0.5f) * 0.10f;
                     // Um toque da cor da textura, sem tingir o macro.
                     if (lum > 0.03f)
                         matiz = Color.Lerp(Color.white,
-                            externa * (1f / lum), 0.22f);
+                            externa * (1f / lum), 0.38f);
                     altura = altura * 0.45f + lum * 0.55f;
                 }
                 else
@@ -2115,9 +2119,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 rocha = new Color(0.22f, 0.17f, 0.16f);
                 break;
             default: // 0 Planície: grama rica da referência, asfalto escuro
-                baixa = new Color(0.17f, 0.33f, 0.13f);
-                media = new Color(0.26f, 0.45f, 0.18f);
-                alta = new Color(0.42f, 0.55f, 0.24f);
+                baixa = new Color(0.10f, 0.27f, 0.09f);
+                media = new Color(0.17f, 0.40f, 0.13f);
+                alta = new Color(0.30f, 0.50f, 0.18f);
                 estrada = new Color(0.205f, 0.205f, 0.215f);
                 rocha = new Color(0.47f, 0.45f, 0.41f);
                 break;
@@ -2158,6 +2162,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
         textura.wrapMode = TextureWrapMode.Repeat;
         textura.anisoLevel = qualidade >= 1 ? 8 : 4;
 
+        // v4: estrada fotografica de terra (sulcos escuros + mato
+        // no centro, referencia 21/12) se o arquivo existir; sem
+        // ele, fica a gerada por codigo. Deserto/Pantano reaproveitam
+        // a da Planicie tingida pelo bioma no material.
+        Color[] pixelsEstradaExterna = null;
+        int estradaExtLargura = 0, estradaExtAltura = 0;
+        if (!asfalto)
+        {
+            pixelsEstradaExterna = CarregarPixelsTexturaExterna(
+                "Modelos3D/Texturas/Estrada/Estrada_" + NomeBiomaTextura(indiceMapa),
+                out estradaExtLargura, out estradaExtAltura);
+            if (pixelsEstradaExterna == null && indiceMapa != 0)
+                pixelsEstradaExterna = CarregarPixelsTexturaExterna(
+                    "Modelos3D/Texturas/Estrada/Estrada_Planicie",
+                    out estradaExtLargura, out estradaExtAltura);
+        }
         Color faixa = new Color(0.90f, 0.89f, 0.83f);
         Color[] pixels = new Color[largura * altura];
         float[] relevoEstrada = new float[largura * altura];
@@ -2330,6 +2350,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 if (poeira > 0f)
                     cor = Color.Lerp(cor, corTerra, poeira * 0.32f);
 
+                if (pixelsEstradaExterna != null)
+                {
+                    // u atravessa a estrada, v repete ao longo dela.
+                    Color externaEstrada = AmostrarTexturaRepetida(
+                        pixelsEstradaExterna, estradaExtLargura,
+                        estradaExtAltura, u, v);
+                    if (indiceMapa == 1) // Deserto: areia sobre o barro
+                        externaEstrada = Color.Lerp(externaEstrada,
+                            new Color(0.78f, 0.60f, 0.38f), 0.45f);
+                    else if (indiceMapa == 3) // Pantano: barro molhado escuro
+                        externaEstrada *= new Color(0.72f, 0.80f, 0.66f);
+                    cor = Color.Lerp(cor, externaEstrada * 0.92f, 0.90f);
+                    float lumEstrada = externaEstrada.r * 0.299f
+                        + externaEstrada.g * 0.587f + externaEstrada.b * 0.114f;
+                    relevoEstrada[py * largura + px] += (lumEstrada - 0.42f) * 0.9f;
+                }
                 relevoEstrada[py * largura + px] += micro * 0.45f + meso * 0.25f + grao * 0.20f;
                 // Borda dissolve (alfa irregular): nada de faixa
                 // recortada sobre a grama (foto 21/12).
@@ -2449,7 +2485,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.EnableKeyword("_METALLICSPECGLOSSMAP");
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 1f);
         if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 1f);
-        TornarTransparente(material, 2990); // alfa da borda dissolve
+        TornarRecorteAlfa(material); // borda irregular opaca, sem lavar sulco
         Material materialAcostamento = CriarMaterialAcostamento(
             indiceMapa, asfalto, corTerra, corTerraEscura, corTufo, qualidade);
         aoProgredir?.Invoke(1f, "Estradas prontas!");
@@ -2469,6 +2505,21 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         material.DisableKeyword("_ALPHATEST_ON");
         material.renderQueue = fila;
+    }
+
+    // Recorte alfa (alpha test) do URP Lit: borda irregular sem
+    // virar transparente — o transparente lavava os sulcos e
+    // brigava na ordenacao com a sombra (foto 21/12 noite).
+    private static void TornarRecorteAlfa(Material material)
+    {
+        if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 0f);
+        if (material.HasProperty("_AlphaClip")) material.SetFloat("_AlphaClip", 1f);
+        if (material.HasProperty("_Cutoff")) material.SetFloat("_Cutoff", 0.38f);
+        if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 1f);
+        material.EnableKeyword("_ALPHATEST_ON");
+        material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.SetOverrideTag("RenderType", "TransparentCutout");
+        material.renderQueue = 2450;
     }
 
     // Acostamento v3: faixa propria de cada lado da estrada, terra
@@ -2551,7 +2602,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 1f);
         material.EnableKeyword("_NORMALMAP");
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.05f);
-        TornarTransparente(material, 2980); // abaixo da fita da estrada
+        TornarRecorteAlfa(material); // acostamento opaco recortado na grama
         return material;
     }
 
@@ -2866,7 +2917,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         List<Vector3> casinhas, List<Vector2[]> trechos)
     {
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
-        int alvo = qualidade >= 2 ? 3200 : qualidade == 1 ? 2200 : 1400;
+        int alvo = qualidade >= 2 ? 5600 : qualidade == 1 ? 4000 : 2700; // denso como a referencia, fundido
 
         // Grupos por cor: 0 pedra clara, 1 pedra escura,
         // 2 vegetacao, 3 especial (cristal Lua / brasa Cratera).
@@ -2905,9 +2956,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             default: // 0 Planicie
                 cores = new[] { new Color(0.52f, 0.50f, 0.44f),
                                 new Color(0.40f, 0.36f, 0.30f),
-                                new Color(0.21f, 0.40f, 0.15f),
-                                new Color(0.52f, 0.50f, 0.44f) };
-                pTufo = 0.62f; pEspecial = 0f; pClara = 0.80f;
+                                new Color(0.16f, 0.36f, 0.12f),
+                                new Color(0.92f, 0.88f, 0.62f) }; // florzinha
+                pTufo = 0.66f; pEspecial = 0.05f; pClara = 0.86f;
                 break;
         }
 
@@ -2955,7 +3006,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             Vector3 posicao = new Vector3(x, solo, z);
             if (sorteio < pTufo)
             {
-                float escala = 0.38f + (float)rng.NextDouble() * 0.38f;
+                float escala = 0.46f + (float)rng.NextDouble() * 0.46f;
                 AdicionarTufoDetalhe(vertices[2], indices[2],
                                      posicao, escala, giro, rng);
             }
@@ -2979,7 +3030,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // Passe extra junto a estrada (foto 21/12: acostamento
         // pelado): tufos e pedrinhas encostados na fita, dos dois
         // lados, seguindo a curva. Sem colisor, so visual.
-        int alvoEstrada = qualidade >= 2 ? 520 : qualidade == 1 ? 380 : 260;
+        int alvoEstrada = qualidade >= 2 ? 950 : qualidade == 1 ? 720 : 520;
         int colocadosEstrada = 0;
         for (int tentativa = 0;
              tentativa < alvoEstrada * 4 && colocadosEstrada < alvoEstrada
@@ -3011,7 +3062,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             float giro = (float)rng.NextDouble() * Mathf.PI * 2f;
             if (rng.NextDouble() < pTufo + 0.25f && pTufo > 0f)
             {
-                float escala = 0.45f + (float)rng.NextDouble() * 0.45f;
+                float escala = 0.52f + (float)rng.NextDouble() * 0.52f;
                 AdicionarTufoDetalhe(vertices[2], indices[2],
                                      posicao, escala, giro, rng);
             }
@@ -3045,7 +3096,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 material.SetFloat("_Smoothness", 0f);
             if (material.HasProperty("_Cull"))
                 material.SetFloat("_Cull", 0f); // tufo dos dois lados
-            if (g == 3 && material.HasProperty("_EmissionColor"))
+            if (g == 3 && (indiceMapa == 2 || indiceMapa == 4)
+                && material.HasProperty("_EmissionColor"))
             {
                 material.SetColor("_EmissionColor", cores[g] * 0.55f);
                 material.EnableKeyword("_EMISSION");
@@ -3655,15 +3707,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
             materialSombraContato.mainTexture = textura;
             if (materialSombraContato.HasProperty("_BaseMap"))
                 materialSombraContato.SetTexture("_BaseMap", textura);
-            materialSombraContato.SetOverrideTag("RenderType", "Transparent");
-            materialSombraContato.SetInt("_SrcBlend",
-                (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            materialSombraContato.SetInt("_DstBlend",
-                (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            materialSombraContato.SetInt("_ZWrite", 0);
-            if (urp && materialSombraContato.HasProperty("_Surface"))
-                materialSombraContato.SetFloat("_Surface", 1f);
-            materialSombraContato.renderQueue = 2930;
+            // Sem a keyword _SURFACE_TYPE_TRANSPARENT o URP desenha
+            // o disco OPACO: era o retangulo preto da foto 21/12.
+            TornarTransparente(materialSombraContato, 2930);
+            if (materialSombraContato.HasProperty("_BaseColor"))
+                materialSombraContato.SetColor("_BaseColor", Color.white);
         }
         GameObject disco = GameObject.CreatePrimitive(PrimitiveType.Plane);
         disco.name = "Sombra_Contato";
