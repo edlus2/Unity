@@ -24,12 +24,21 @@ public static class PosProcessamentoOrbit
     private static Bloom bloom;
     private static ColorAdjustments cor;
     private static Camera cameraConfigurada;
+    private static int assinaturaAplicada = int.MinValue;
 
-    // Chamado a cada quadro pelo HUD (barato: só refaz algo quando a
-    // câmera principal troca ou na primeira vez) e ao salvar opções.
+    // Chamado a cada quadro pelo HUD e ao salvar opções. Com a
+    // assinatura em cache, quadro normal não faz nada: antes era
+    // Camera.main (busca por tag) + escrita nos parâmetros do
+    // Volume a cada quadro, sem nada ter mudado.
     public static void Aplicar()
     {
         OpcoesOrbit.GarantirCarregado();
+        int assinatura = OpcoesOrbit.qualidadeGrafica * 2 +
+            (OpcoesOrbit.reduzirClaroes ? 1 : 0);
+        if (assinatura == assinaturaAplicada &&
+            objetoVolume != null && cameraConfigurada != null)
+            return;
+        assinaturaAplicada = assinatura;
         GarantirVolume();
         GarantirCamera();
 

@@ -61,6 +61,9 @@ public class TropaController : MonoBehaviour
     // não-empilha; o líder tem o campo dele no LiderController/
     // InimigoIA).
     public float instanteUltimaCuraMedico = -999f;
+    // Morte já contada (conquista Caçador): o Destroy é adiado
+    // e tiros no mesmo quadro não contam a mesma tropa 2 vezes.
+    private bool morteJaContada = false;
     // Para a esta distância do ferido (dentro do raio, sem
     // empurrar o aliado) e fica curando quem estiver em volta.
     private const float DistanciaPararCura = 3.4f;
@@ -106,7 +109,43 @@ public class TropaController : MonoBehaviour
     private bool sombraVisivel = true;
     private float diametroSombra = 1f;
 
-    void OnEnable() { RegistroOrbit.Registrar(this); }
+    // Posição em cache (atualizada no início do Update): as buscas
+    // de alvo/impacto de todas as outras unidades leem daqui em vez
+    // de transform.position (chamada nativa) por candidato. Pode
+    // estar um quadro atrás — irrelevante para alcance/impacto.
+    public Vector3 posicaoCache;
+
+    // Busca de alvo/base em tick escalonado (desempenho Xbox): antes
+    // cada tropa varria TODAS as tropas a cada quadro (exército
+    // grande = custo quadrático). Agora o alvo encontrado fica em
+    // cache e só é revalidado (dono/embarque/distância, barato);
+    // a varredura completa roda no máximo a cada ~0,15 s por tropa,
+    // desencontrada entre elas. Reação a inimigo novo atrasa no
+    // máximo esse tick — o tiro e o movimento não mudam.
+    private TropaController alvoTropaCache;
+    private GuardaNeutro alvoGuardaCache;
+    private Transform alvoLiderCache;
+    private float proximaBuscaAlvo = 0f;
+    private BaseController baseAlvoCache;
+    private float proximaBuscaBase = 0f;
+    // Médico: destino (ferido/aliada) também em tick.
+    private TropaController feridoTropaCache;
+    private Transform feridoLiderCache;
+    private float proximaBuscaFerido = 0f;
+    private TropaController aliadaCache;
+    private float proximaBuscaAliada = 0f;
+
+    void OnEnable()
+    {
+        posicaoCache = transform.position;
+        // Fase do tick pelo id: o exército não varre todo junto.
+        float fase = (GetInstanceID() & 15) * 0.01f;
+        proximaBuscaAlvo = Time.time + fase;
+        proximaBuscaBase = Time.time + fase;
+        proximaBuscaFerido = Time.time + fase;
+        proximaBuscaAliada = Time.time + fase;
+        RegistroOrbit.Registrar(this);
+    }
     void OnDisable() { RegistroOrbit.Remover(this); }
 
     void Start()
@@ -125,6 +164,7 @@ public class TropaController : MonoBehaviour
 
     void Update()
     {
+        posicaoCache = transform.position;
         if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo()) return;
 
         AtualizarAnimacaoVisual();
@@ -168,7 +208,7 @@ public class TropaController : MonoBehaviour
         }
 
         // 1. Atira em qualquer inimigo dentro do alcance sem sair do posto se estiver em Defender!
-        Transform alvoUnidade = BuscarAlvoNoAlcance();
+        Transform alvoUnidade = ObterAlvoNoAlcance();
         if (alvoUnidade != null)
         {
             VirarSuavePara(alvoUnidade.position - transform.position);
@@ -306,22 +346,31 @@ public class TropaController : MonoBehaviour
 
         // Ninguém ferido: acompanha a tropa aliada mais perto
         // (outro médico não conta, senão dois se seguem em círculo).
-        TropaController aliada = null;
-        float menorDist2 = float.MaxValue;
-        foreach (TropaController t in RegistroOrbit.Tropas)
+        // Busca em tick de 0,3 s com cache validado (ver alvo).
+        if (aliadaCache != null &&
+            (aliadaCache.dono != dono || aliadaCache.sendoCarregada))
+            aliadaCache = null;
+        if (aliadaCache == null && Time.time >= proximaBuscaAliada)
         {
-            if (t == null || t == this || t.dono != dono ||
-                t.sendoCarregada || t.tipoTropa == IdTropaMedico)
-                continue;
-            float dx = t.transform.position.x - transform.position.x;
-            float dz = t.transform.position.z - transform.position.z;
-            float d2 = dx * dx + dz * dz;
-            if (d2 < menorDist2) { menorDist2 = d2; aliada = t; }
+            proximaBuscaAliada = Time.time + 0.3f;
+            float menorDist2 = float.MaxValue;
+            foreach (TropaController t in RegistroOrbit.Tropas)
+            {
+                if (t == null || t == this || t.dono != dono ||
+                    t.sendoCarregada || t.tipoTropa == IdTropaMedico)
+                    continue;
+                float dx = t.posicaoCache.x - posicaoCache.x;
+                float dz = t.posicaoCache.z - posicaoCache.z;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < menorDist2) { menorDist2 = d2; aliadaCache = t; }
+            }
         }
-        if (aliada != null)
+        if (aliadaCache != null)
         {
-            if (menorDist2 > 4.5f * 4.5f)
-                MoverPara(aliada.transform.position);
+            float dxA = aliadaCache.transform.position.x - transform.position.x;
+            float dzA = aliadaCache.transform.position.z - transform.position.z;
+            if (dxA * dxA + dzA * dzA > 4.5f * 4.5f)
+                MoverPara(aliadaCache.transform.position);
             return;
         }
 
@@ -343,33 +392,59 @@ public class TropaController : MonoBehaviour
     // Aliado ferido mais perto: tropa do mesmo dono no chão
     // (embarcada não) ou o líder do mesmo lado pousado. Ele mesmo
     // fica fora (não se cura). Distância ao quadrado, sem raiz
-    // por candidato, igual ao BuscarAlvoNoAlcance.
+    // por candidato, igual ao ObterAlvoNoAlcance.
     private bool BuscarAliadoFeridoMaisPerto(out Vector3 posicao)
     {
         posicao = transform.position;
+        // Cache validado + varredura em tick de 0,3 s (antes varria
+        // todas as tropas a cada quadro por médico). A posição
+        // devolvida é a atual do ferido em cache, não a da busca.
+        if (feridoTropaCache != null &&
+            (feridoTropaCache.dono != dono ||
+             feridoTropaCache.sendoCarregada ||
+             feridoTropaCache.vidaAtual >=
+                 feridoTropaCache.vidaMaxima - 0.5f))
+            feridoTropaCache = null;
+        if (feridoLiderCache != null && !LiderFeridoValido())
+            feridoLiderCache = null;
+        if (feridoTropaCache != null)
+        {
+            posicao = feridoTropaCache.transform.position;
+            return true;
+        }
+        if (feridoLiderCache != null)
+        {
+            posicao = feridoLiderCache.position;
+            return true;
+        }
+        if (Time.time < proximaBuscaFerido) return false;
+        proximaBuscaFerido = Time.time + 0.3f;
+
         bool achou = false;
         float menorDist2 = float.MaxValue;
-        float meuX = transform.position.x;
-        float meuZ = transform.position.z;
+        float meuX = posicaoCache.x;
+        float meuZ = posicaoCache.z;
 
         foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t == this || t.dono != dono ||
                 t.sendoCarregada || t.vidaAtual >= t.vidaMaxima - 0.5f)
                 continue;
-            float dx = t.transform.position.x - meuX;
-            float dz = t.transform.position.z - meuZ;
+            float dx = t.posicaoCache.x - meuX;
+            float dz = t.posicaoCache.z - meuZ;
             float d2 = dx * dx + dz * dz;
             if (d2 < menorDist2)
             {
                 menorDist2 = d2;
-                posicao = t.transform.position;
+                feridoTropaCache = t;
                 achou = true;
             }
         }
 
         // Líder do mesmo lado, pousado e ferido (voando ele está
         // fora do alcance do caminhão de chão).
+        Transform liderFerido = null;
+        float distLider2 = float.MaxValue;
         if (dono == BaseController.Dono.Jogador)
         {
             LiderController lider = RegistroOrbit.Lider;
@@ -378,11 +453,8 @@ public class TropaController : MonoBehaviour
             {
                 float dx = lider.transform.position.x - meuX;
                 float dz = lider.transform.position.z - meuZ;
-                if (dx * dx + dz * dz < menorDist2)
-                {
-                    posicao = lider.transform.position;
-                    achou = true;
-                }
+                distLider2 = dx * dx + dz * dz;
+                liderFerido = lider.transform;
             }
         }
         else if (dono == BaseController.Dono.Inimigo)
@@ -395,14 +467,42 @@ public class TropaController : MonoBehaviour
             {
                 float dx = liderIni.transform.position.x - meuX;
                 float dz = liderIni.transform.position.z - meuZ;
-                if (dx * dx + dz * dz < menorDist2)
-                {
-                    posicao = liderIni.transform.position;
-                    achou = true;
-                }
+                distLider2 = dx * dx + dz * dz;
+                liderFerido = liderIni.transform;
             }
         }
+        if (liderFerido != null && distLider2 < menorDist2)
+        {
+            feridoTropaCache = null;
+            feridoLiderCache = liderFerido;
+            posicao = liderFerido.position;
+            return true;
+        }
+        if (achou && feridoTropaCache != null)
+            posicao = feridoTropaCache.transform.position;
         return achou;
+    }
+
+    private bool LiderFeridoValido()
+    {
+        if (dono == BaseController.Dono.Jogador)
+        {
+            LiderController lider = RegistroOrbit.Lider;
+            return lider != null && !lider.estaMorto &&
+                !lider.estaVoando &&
+                lider.vidaAtual < lider.vidaMaxima - 0.5f &&
+                feridoLiderCache == lider.transform;
+        }
+        if (dono == BaseController.Dono.Inimigo)
+        {
+            InimigoIA liderIni = RegistroOrbit.Inimigo;
+            return liderIni != null && !liderIni.estaMorto &&
+                liderIni.gameObject.activeInHierarchy &&
+                !liderIni.estaVoando &&
+                liderIni.vidaAtual < liderIni.vidaMaxima - 0.5f &&
+                feridoLiderCache == liderIni.transform;
+        }
+        return false;
     }
 
     // Cura contínua: FracaoCuraMedicoPorSegundo da vida máxima de
@@ -411,9 +511,13 @@ public class TropaController : MonoBehaviour
     private bool CurarAliadosNoRaio()
     {
         bool curou = false;
+        // Vida realmente restaurada neste quadro (conquista
+        // Anjo da Guarda): só conta o Médico do jogador e só
+        // o que faltava para encher, sem excesso.
+        float curaAplicada = 0f;
         float raio2 = RaioCuraMedico * RaioCuraMedico;
-        float meuX = transform.position.x;
-        float meuZ = transform.position.z;
+        float meuX = posicaoCache.x;
+        float meuZ = posicaoCache.z;
         float dt = Time.deltaTime;
 
         foreach (TropaController t in RegistroOrbit.Tropas)
@@ -424,12 +528,14 @@ public class TropaController : MonoBehaviour
                 // a cura não empilha.
                 t.instanteUltimaCuraMedico >= Time.time - 0.001f)
                 continue;
-            float dx = t.transform.position.x - meuX;
-            float dz = t.transform.position.z - meuZ;
+            float dx = t.posicaoCache.x - meuX;
+            float dz = t.posicaoCache.z - meuZ;
             if (dx * dx + dz * dz > raio2) continue;
+            float vidaAntes = t.vidaAtual;
             t.vidaAtual = Mathf.Min(t.vidaMaxima,
                 t.vidaAtual + t.vidaMaxima *
                     FracaoCuraMedicoPorSegundo * dt);
+            curaAplicada += t.vidaAtual - vidaAntes;
             t.instanteUltimaCuraMedico = Time.time;
             curou = true;
         }
@@ -443,9 +549,11 @@ public class TropaController : MonoBehaviour
                 DistanciaXZ(transform.position,
                     lider.transform.position) <= RaioCuraMedico)
             {
+                float vidaAntesLider = lider.vidaAtual;
                 lider.vidaAtual = Mathf.Min(lider.vidaMaxima,
                     lider.vidaAtual + lider.vidaMaxima *
                         FracaoCuraMedicoPorSegundo * dt);
+                curaAplicada += lider.vidaAtual - vidaAntesLider;
                 lider.instanteUltimaCuraMedico = Time.time;
                 curou = true;
             }
@@ -468,6 +576,8 @@ public class TropaController : MonoBehaviour
                 curou = true;
             }
         }
+        if (dono == BaseController.Dono.Jogador && curaAplicada > 0f)
+            ProgressoOrbit.RegistrarCuraMedico(curaAplicada);
         return curou;
     }
 
@@ -579,47 +689,81 @@ public class TropaController : MonoBehaviour
         return Quaternion.RotateTowards(atual, alvo, passo);
     }
 
-    // Roda a cada quadro para cada tropa: lê o RegistroOrbit (sem
-    // FindObjectsByType) e compara distância ao quadrado (sem raiz
-    // quadrada por candidato). Mesma regra de alvo de sempre: tropa
-    // adversária mais perto no alcance, senão guarda, senão o líder
-    // adversário pousado.
-    private Transform BuscarAlvoNoAlcance()
+    // Alvo no alcance com cache + tick (ver campos no topo): o
+    // alvo em cache é revalidado a cada quadro (morreu, embarcou,
+    // trocou de dono, saiu do alcance, líder decolou/morreu) e a
+    // varredura completa — tropa adversária mais perto no alcance,
+    // senão guarda, senão o líder adversário pousado, mesma regra
+    // de sempre — roda no máximo a cada ~0,15 s por tropa.
+    private Transform ObterAlvoNoAlcance()
     {
-        Transform melhor = null;
-        float menorDist2 = alcanceAtaque * alcanceAtaque;
-        float meuX = transform.position.x;
-        float meuZ = transform.position.z;
+        float alcance2 = alcanceAtaque * alcanceAtaque;
+        float meuX = posicaoCache.x;
+        float meuZ = posicaoCache.z;
 
+        if (alvoTropaCache != null)
+        {
+            if (alvoTropaCache.dono != dono &&
+                !alvoTropaCache.sendoCarregada)
+            {
+                float dx = alvoTropaCache.posicaoCache.x - meuX;
+                float dz = alvoTropaCache.posicaoCache.z - meuZ;
+                if (dx * dx + dz * dz <= alcance2)
+                    return alvoTropaCache.transform;
+            }
+            alvoTropaCache = null;
+        }
+        if (alvoGuardaCache != null)
+        {
+            float dx = alvoGuardaCache.posicaoCache.x - meuX;
+            float dz = alvoGuardaCache.posicaoCache.z - meuZ;
+            if (dx * dx + dz * dz <= alcance2)
+                return alvoGuardaCache.transform;
+            alvoGuardaCache = null;
+        }
+        if (alvoLiderCache != null)
+        {
+            if (LiderAlvoValido())
+            {
+                float dx = alvoLiderCache.position.x - meuX;
+                float dz = alvoLiderCache.position.z - meuZ;
+                if (dx * dx + dz * dz <= alcance2)
+                    return alvoLiderCache;
+            }
+            alvoLiderCache = null;
+        }
+
+        if (Time.time < proximaBuscaAlvo) return null;
+        proximaBuscaAlvo = Time.time + 0.15f;
+
+        float menorDist2 = alcance2;
         foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t.dono == dono || t.sendoCarregada) continue;
-            float dx = t.transform.position.x - meuX;
-            float dz = t.transform.position.z - meuZ;
+            float dx = t.posicaoCache.x - meuX;
+            float dz = t.posicaoCache.z - meuZ;
             float d2 = dx * dx + dz * dz;
             if (d2 <= menorDist2)
             {
                 menorDist2 = d2;
-                melhor = t.transform;
+                alvoTropaCache = t;
             }
         }
-
-        if (melhor != null) return melhor;
+        if (alvoTropaCache != null) return alvoTropaCache.transform;
 
         foreach (GuardaNeutro g in RegistroOrbit.Guardas)
         {
             if (g == null) continue;
-            float dx = g.transform.position.x - meuX;
-            float dz = g.transform.position.z - meuZ;
+            float dx = g.posicaoCache.x - meuX;
+            float dz = g.posicaoCache.z - meuZ;
             float d2 = dx * dx + dz * dz;
             if (d2 <= menorDist2)
             {
                 menorDist2 = d2;
-                melhor = g.transform;
+                alvoGuardaCache = g;
             }
         }
-
-        if (melhor != null) return melhor;
+        if (alvoGuardaCache != null) return alvoGuardaCache.transform;
 
         if (dono == BaseController.Dono.Inimigo)
         {
@@ -628,7 +772,8 @@ public class TropaController : MonoBehaviour
             {
                 float dx = liderJog.transform.position.x - meuX;
                 float dz = liderJog.transform.position.z - meuZ;
-                if (dx * dx + dz * dz <= menorDist2) melhor = liderJog.transform;
+                if (dx * dx + dz * dz <= menorDist2)
+                    alvoLiderCache = liderJog.transform;
             }
         }
         else if (dono == BaseController.Dono.Jogador)
@@ -638,11 +783,31 @@ public class TropaController : MonoBehaviour
             {
                 float dx = liderIni.transform.position.x - meuX;
                 float dz = liderIni.transform.position.z - meuZ;
-                if (dx * dx + dz * dz <= menorDist2) melhor = liderIni.transform;
+                if (dx * dx + dz * dz <= menorDist2)
+                    alvoLiderCache = liderIni.transform;
             }
         }
+        return alvoLiderCache;
+    }
 
-        return melhor;
+    private bool LiderAlvoValido()
+    {
+        if (dono == BaseController.Dono.Inimigo)
+        {
+            LiderController liderJog = RegistroOrbit.Lider;
+            return liderJog != null && !liderJog.estaMorto &&
+                !liderJog.estaVoando &&
+                alvoLiderCache == liderJog.transform;
+        }
+        if (dono == BaseController.Dono.Jogador)
+        {
+            InimigoIA liderIni = RegistroOrbit.Inimigo;
+            return liderIni != null && !liderIni.estaMorto &&
+                liderIni.gameObject.activeInHierarchy &&
+                !liderIni.estaVoando &&
+                alvoLiderCache == liderIni.transform;
+        }
+        return false;
     }
 
     // Posição do líder do próprio lado (para a ordem Seguir dos
@@ -679,8 +844,18 @@ public class TropaController : MonoBehaviour
             baseObjetivoIA.dono != dono)
             return baseObjetivoIA;
 
+        // Cache de 0,4 s validado a cada quadro: se a base-alvo foi
+        // dominada pelo meu lado (ou sumiu), rebusca na hora; senão
+        // a tropa marchando não revarre as bases todo quadro.
+        if (baseAlvoCache != null &&
+            baseAlvoCache.gameObject.activeInHierarchy &&
+            baseAlvoCache.dono != dono &&
+            Time.time < proximaBuscaBase)
+            return baseAlvoCache;
+        proximaBuscaBase = Time.time + 0.4f;
+
         BaseController melhorPosto = null;
-        float menorDistPosto = 9999f;
+        float menorDistPosto2 = float.MaxValue;
         BaseController baseCentralInimiga = null;
 
         foreach (BaseController b in GameManager.Instance.todasAsBases)
@@ -693,16 +868,19 @@ public class TropaController : MonoBehaviour
             }
             else
             {
-                float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(b.transform.position.x, b.transform.position.z));
-                if (d < menorDistPosto)
+                float dx = b.transform.position.x - posicaoCache.x;
+                float dz = b.transform.position.z - posicaoCache.z;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < menorDistPosto2)
                 {
-                    menorDistPosto = d;
+                    menorDistPosto2 = d2;
                     melhorPosto = b;
                 }
             }
         }
 
-        return (melhorPosto != null) ? melhorPosto : baseCentralInimiga;
+        baseAlvoCache = (melhorPosto != null) ? melhorPosto : baseCentralInimiga;
+        return baseAlvoCache;
     }
 
     private void AtirarEm(Vector3 alvoPos)
@@ -736,6 +914,12 @@ public class TropaController : MonoBehaviour
         vidaAtual -= quantia;
         if (vidaAtual <= 0f)
         {
+            if (!morteJaContada)
+            {
+                morteJaContada = true;
+                if (dono == BaseController.Dono.Inimigo)
+                    ProgressoOrbit.RegistrarInimigoDerrotado();
+            }
             float escalaExplosao = (tipoTropa >= 4 && tipoTropa != SoldadoETOrbit.IdTropa) ? 1.5f : 1f;
             EfeitosOrbit.Explosao(transform.position + Vector3.up * 0.4f, escalaExplosao);
             OndaVisual.CriarOnda(transform.position, Color.yellow, 2.5f, 0.25f);
@@ -1028,6 +1212,13 @@ public class TropaController : MonoBehaviour
         float senoPasso = Mathf.Sin(faseBalanco);
         float fatorBob = senoPasso * senoPasso * intensidadeAndar;
 
+        // Longe demais da câmera para estar na tela (borda visível
+        // no zoom máximo fica a ~81 m; 95 m é margem segura): o
+        // bob/sombra não são escritos neste quadro. Intensidade,
+        // fase e relógio do tiro acima continuam atualizando, então
+        // ao voltar para a tela a animação retoma sem salto.
+        if (LongeDaCamera()) return;
+
         // Sombra de contato: some enquanto carregada e encolhe no topo do
         // bob (a tropa "descola" do chão), esticando um pouco ao andar.
         if (sombraContato != null)
@@ -1098,6 +1289,21 @@ public class TropaController : MonoBehaviour
             -recuoTiro * amplitudeRecuo * compZ);
         visualTropa.localRotation = Quaternion.Euler(
             inclinacaoFrente, giroOmbros, inclinacaoLateral);
+    }
+
+    private static Camera cameraCacheVisual;
+
+    // Verdadeiro quando a tropa está certamente fora da tela.
+    // Câmera cacheada (Camera.main busca por tag a cada acesso).
+    private bool LongeDaCamera()
+    {
+        if (cameraCacheVisual == null)
+            cameraCacheVisual = Camera.main;
+        if (cameraCacheVisual == null) return false;
+        Vector3 cam = cameraCacheVisual.transform.position;
+        float dx = posicaoCache.x - cam.x;
+        float dz = posicaoCache.z - cam.z;
+        return dx * dx + dz * dz > 95f * 95f;
     }
 
     // Curva do recuo (0..1): empurrão rápido para trás, retorno suave e

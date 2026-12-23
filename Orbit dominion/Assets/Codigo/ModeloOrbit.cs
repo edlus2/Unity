@@ -887,10 +887,34 @@ public static class ModeloOrbit
             }
         }
 
+        // Desempenho (Xbox/Baixa): decoração e tropa FBX não projetam
+        // sombra do sol na qualidade Baixa. São os modelos que mais
+        // repetem (Pinheiro/Ruína de ~30 mil triângulos, ~160
+        // decorações no mapa) e a sombra deles redesenhava tudo de
+        // novo no mapa de sombras; o disco de sombra de contato que
+        // já existe sob cada um mantém o modelo assentado no chão.
+        // Média/Alta não mudam; nave, base e personagem de chão
+        // continuam projetando em qualquer qualidade.
+        OpcoesOrbit.GarantirCarregado();
+        bool semSombraSol = OpcoesOrbit.qualidadeGrafica <= 0 &&
+            opcoes.nomeModelo != null &&
+            (opcoes.nomeModelo.StartsWith("Decoracao_") ||
+             opcoes.nomeModelo.StartsWith("Tropa_"));
+
         foreach (Renderer r in instancia.GetComponentsInChildren<Renderer>(true))
         {
             if (r == null || r is ParticleSystemRenderer) continue;
-            Material[] materiais = r.materials;
+            if (semSombraSol)
+                r.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+            // sharedMaterials, nunca r.materials: ler .materials clona
+            // um material novo para CADA instância (cada pinheiro,
+            // cada tropa), quebrando o reaproveitamento/batching e
+            // pagando a clonagem no nascimento da tropa. Quando a
+            // textura/cor de reserva precisa entrar, entra num clone
+            // ÚNICO em cache por material+textura, compartilhado por
+            // todas as instâncias do mesmo modelo.
+            Material[] materiais = r.sharedMaterials;
             bool mudou = false;
             for (int m = 0; m < materiais.Length; m++)
             {
@@ -910,29 +934,85 @@ public static class ModeloOrbit
 
                 if (textura != null)
                 {
-                    if (material.HasProperty("_BaseMap"))
-                        material.SetTexture("_BaseMap", textura);
-                    if (material.HasProperty("_MainTex"))
-                        material.SetTexture("_MainTex", textura);
-                    // Cor base branca para a textura aparecer como ela é
-                    // (o tingimento de facção mistura depois, se houver).
-                    if (material.HasProperty("_BaseColor"))
-                        material.SetColor("_BaseColor", Color.white);
-                    else if (material.HasProperty("_Color"))
-                        material.SetColor("_Color", Color.white);
+                    materiais[m] = MaterialComTextura(material, textura);
                     mudou = true;
                 }
                 else if (CorReservaModelo(opcoes.nomeModelo, out Color reserva))
                 {
-                    if (material.HasProperty("_BaseColor"))
-                        material.SetColor("_BaseColor", reserva);
-                    else if (material.HasProperty("_Color"))
-                        material.SetColor("_Color", reserva);
+                    materiais[m] = MaterialComCor(material, reserva);
                     mudou = true;
                 }
             }
-            if (mudou) r.materials = materiais;
+            if (mudou) r.sharedMaterials = materiais;
         }
+    }
+
+    // Clones únicos por (material de origem + textura/cor aplicada):
+    // 30 pinheiros dividem o mesmo material em vez de 30 cópias.
+    private static readonly Dictionary<string, Material>
+        cacheMateriaisTextura = new Dictionary<string, Material>();
+
+    private static Material MaterialComTextura(
+        Material origem, Texture2D textura)
+    {
+        string chave = origem.GetInstanceID() + "|tex|" +
+            textura.GetInstanceID();
+        if (cacheMateriaisTextura.TryGetValue(chave, out Material pronto)
+            && pronto != null)
+            return pronto;
+        Material material = new Material(origem);
+        if (material.HasProperty("_BaseMap"))
+            material.SetTexture("_BaseMap", textura);
+        if (material.HasProperty("_MainTex"))
+            material.SetTexture("_MainTex", textura);
+        // Cor base branca para a textura aparecer como ela é
+        // (o tingimento de facção mistura depois, se houver).
+        if (material.HasProperty("_BaseColor"))
+            material.SetColor("_BaseColor", Color.white);
+        else if (material.HasProperty("_Color"))
+            material.SetColor("_Color", Color.white);
+        cacheMateriaisTextura[chave] = material;
+        return material;
+    }
+
+    private static Material MaterialComCor(Material origem, Color cor)
+    {
+        string chave = origem.GetInstanceID() + "|cor|" +
+            cor.r.ToString("F3") + "," + cor.g.ToString("F3") + "," +
+            cor.b.ToString("F3") + "," + cor.a.ToString("F3");
+        if (cacheMateriaisTextura.TryGetValue(chave, out Material pronto)
+            && pronto != null)
+            return pronto;
+        Material material = new Material(origem);
+        if (material.HasProperty("_BaseColor"))
+            material.SetColor("_BaseColor", cor);
+        else if (material.HasProperty("_Color"))
+            material.SetColor("_Color", cor);
+        cacheMateriaisTextura[chave] = material;
+        return material;
+    }
+
+    // Material tingido em cache, para o Tingir (ModeloOrbitCores-
+    // Originais): todas as tropas do mesmo tipo e facção dividem o
+    // mesmo material em vez de cada uma clonar o seu. A chave leva
+    // o material de origem e a cor final já misturada.
+    internal static Material MaterialTingido(Material origem, Color corFinal)
+    {
+        string chave = origem.GetInstanceID() + "|tint|" +
+            corFinal.r.ToString("F3") + "," +
+            corFinal.g.ToString("F3") + "," +
+            corFinal.b.ToString("F3") + "," +
+            corFinal.a.ToString("F3");
+        if (cacheMateriaisTextura.TryGetValue(chave, out Material pronto)
+            && pronto != null)
+            return pronto;
+        Material material = new Material(origem);
+        if (material.HasProperty("_BaseColor"))
+            material.SetColor("_BaseColor", corFinal);
+        else if (material.HasProperty("_Color"))
+            material.SetColor("_Color", corFinal);
+        cacheMateriaisTextura[chave] = material;
+        return material;
     }
 
     // Cor aproximada de cada modelo, só para o caso de a textura solta
@@ -1096,7 +1176,11 @@ public static class ModeloOrbit
         if (mr != null)
         {
             mr.sharedMaterial = emissivo ? MaterialEmissivo(cor) : MaterialCor(cor);
-            mr.shadowCastingMode = projetarSombra
+            // Peça emissiva (brilho) não projeta sombra na Baixa:
+            // é detalhe pequeno e o mapa de sombras do Xbox agradece.
+            bool sombra = projetarSombra &&
+                !(emissivo && OpcoesOrbit.qualidadeGrafica <= 0);
+            mr.shadowCastingMode = sombra
                 ? UnityEngine.Rendering.ShadowCastingMode.On
                 : UnityEngine.Rendering.ShadowCastingMode.Off;
         }
@@ -1137,7 +1221,9 @@ public static class ModeloOrbit
         obj.AddComponent<MeshFilter>().sharedMesh = malha;
         MeshRenderer mr = obj.AddComponent<MeshRenderer>();
         mr.sharedMaterial = emissivo ? MaterialEmissivo(cor) : MaterialCor(cor);
-        mr.shadowCastingMode = projetarSombra
+        bool sombra = projetarSombra &&
+            !(emissivo && OpcoesOrbit.qualidadeGrafica <= 0);
+        mr.shadowCastingMode = sombra
             ? UnityEngine.Rendering.ShadowCastingMode.On
             : UnityEngine.Rendering.ShadowCastingMode.Off;
         return obj;
@@ -1215,7 +1301,9 @@ public class ModeloOrbitCoresOriginais : MonoBehaviour
         temMaterialFaccao = false;
         for (int i = 0; i < renderizadores.Length; i++)
         {
-            Material[] materiais = renderizadores[i].materials;
+            // sharedMaterials: ler .materials clonava um material
+            // por tropa/base só para ler a cor original.
+            Material[] materiais = renderizadores[i].sharedMaterials;
             coresOriginais[i] = new Color[materiais.Length];
             ehMaterialFaccao[i] = new bool[materiais.Length];
             for (int m = 0; m < materiais.Length; m++)
@@ -1232,14 +1320,37 @@ public class ModeloOrbitCoresOriginais : MonoBehaviour
         }
     }
 
+    // Materiais de origem (antes de qualquer tingimento), para o
+    // cache de tingidos partir sempre do mesmo material-base.
+    private Material[][] materiaisOriginais;
+    private Color ultimaCorAplicada = Color.clear;
+    private float ultimaForcaAplicada = -1f;
+
     public void Aplicar(Color corFaccao, float forca)
     {
         if (renderizadores == null) return;
+        // Mesmo tingimento já aplicado: nada a refazer (captura de
+        // base repetindo a mesma cor, vitrine, etc.).
+        if (ultimaForcaAplicada >= 0f &&
+            ultimaCorAplicada == corFaccao &&
+            Mathf.Abs(ultimaForcaAplicada - forca) < 0.0001f)
+            return;
+        ultimaCorAplicada = corFaccao;
+        ultimaForcaAplicada = forca;
+        if (materiaisOriginais == null)
+        {
+            materiaisOriginais = new Material[renderizadores.Length][];
+            for (int i = 0; i < renderizadores.Length; i++)
+                materiaisOriginais[i] = renderizadores[i] != null
+                    ? renderizadores[i].sharedMaterials
+                    : new Material[0];
+        }
         for (int i = 0; i < renderizadores.Length; i++)
         {
             if (renderizadores[i] == null) continue;
-            Material[] materiais = renderizadores[i].materials;
-            for (int m = 0; m < materiais.Length && m < coresOriginais[i].Length; m++)
+            Material[] origem = materiaisOriginais[i];
+            Material[] materiais = new Material[origem.Length];
+            for (int m = 0; m < origem.Length && m < coresOriginais[i].Length; m++)
             {
                 Color original = coresOriginais[i][m];
                 Color misturada;
@@ -1262,8 +1373,19 @@ public class ModeloOrbitCoresOriginais : MonoBehaviour
                     misturada = Color.Lerp(original, corFaccao, forca);
                 }
                 misturada.a = original.a;
-                EscreverCor(materiais[m], misturada);
+                // Material tingido compartilhado em cache: tropas do
+                // mesmo tipo/facção dividem um só (antes cada uma
+                // clonava o seu via .materials). Sem mudança de cor,
+                // fica o material de origem mesmo.
+                materiais[m] = origem[m] == null ||
+                        misturada == original
+                    ? origem[m]
+                    : ModeloOrbit.MaterialTingido(origem[m], misturada);
             }
+            for (int m = coresOriginais[i].Length;
+                 m < origem.Length; m++)
+                materiais[m] = origem[m];
+            renderizadores[i].sharedMaterials = materiais;
         }
     }
 
@@ -1275,10 +1397,4 @@ public class ModeloOrbitCoresOriginais : MonoBehaviour
         return Color.white;
     }
 
-    private static void EscreverCor(Material material, Color cor)
-    {
-        if (material == null) return;
-        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", cor);
-        else if (material.HasProperty("_Color")) material.SetColor("_Color", cor);
-    }
 }

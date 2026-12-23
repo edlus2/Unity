@@ -2974,12 +2974,26 @@ public class MapaTerrenoOrbit : MonoBehaviour
         return posicao;
     }
 
+    // Cache por cor quantizada: ponte/muretas/pedras de barranco
+    // criavam um material novo por caixa (dezenas por mapa),
+    // quebrando o reaproveitamento entre peças iguais.
+    private static readonly Dictionary<Color, Material>
+        cacheMateriaisEstrutura = new Dictionary<Color, Material>();
+
     private static Material MaterialEstrutura(Color cor)
     {
+        Color chave = new Color(
+            Mathf.Round(cor.r * 32f) / 32f,
+            Mathf.Round(cor.g * 32f) / 32f,
+            Mathf.Round(cor.b * 32f) / 32f, 1f);
+        if (cacheMateriaisEstrutura.TryGetValue(chave, out Material pronto)
+            && pronto != null)
+            return pronto;
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
         Material m = new Material(shader);
-        m.color = cor;
+        m.color = chave;
+        cacheMateriaisEstrutura[chave] = m;
         return m;
     }
 
@@ -3141,10 +3155,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (mr != null)
             {
                 float tom = 0.85f + (float)rng.NextDouble() * 0.35f;
-                Material m = MaterialEstrutura(
+                // Material compartilhado em cache: não ajustar
+                // _Smoothness aqui (mexeria em todas as peças).
+                mr.sharedMaterial = MaterialEstrutura(
                     new Color(0.36f * tom, 0.30f * tom, 0.28f * tom));
-                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0f);
-                mr.sharedMaterial = m;
             }
             Collider col = pedra.GetComponent<Collider>();
             if (col != null) Destroy(col);

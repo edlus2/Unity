@@ -201,6 +201,10 @@ public class BaseController : MonoBehaviour
                     if (tropasProntasNaBase.Count < MAX_TROPAS_PRONTAS)
                     {
                         tropasProntasNaBase.Add(tropaEmConstrucao);
+                        // Conquista/progresso: construção do
+                        // jogador concluída (cancelada e creep
+                        // automático não passam por aqui).
+                        ProgressoOrbit.RegistrarTropaCriada();
                         OndaVisual.CriarOnda(transform.position + Vector3.up, Color.green, 5f, 0.45f);
                         // Tropa pronta esperando na base: ding próprio,
                         // diferente do som de encomendar (Compra).
@@ -740,6 +744,10 @@ public class BaseController : MonoBehaviour
             vidaMaxima += 300f;
             vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + 300f);
             AtualizarStatusPorNivel();
+            // Conquista/progresso: evolução paga com sucesso
+            // (só o jogador evolui base hoje; guarda por dono).
+            if (dono == Dono.Jogador)
+                ProgressoOrbit.RegistrarBaseEvoluida();
             SonsOrbit.Tocar(SonsOrbit.Som.Compra, 0.8f);
             EfeitosOrbit.AnelCaptura(transform.position, Color.yellow, 6f);
             OndaVisual.CriarOnda(transform.position, Color.yellow, 7f, 0.4f);

@@ -493,6 +493,16 @@ public class BarraVida3D : MonoBehaviour
             return;
         }
 
+        // Longe demais da câmera para estar na tela (margem além
+        // da borda visível no zoom máximo, ~81 m): esconde e não
+        // atualiza posição/peças neste quadro. Ao voltar, o
+        // AtualizarVisual retoma do percentual exibido.
+        if (LongeDaCamera())
+        {
+            DefinirVisibilidade(false);
+            return;
+        }
+
         DefinirVisibilidade(true);
 
         if (transform.parent != null)
@@ -509,6 +519,21 @@ public class BarraVida3D : MonoBehaviour
             AtualizarVisual(percentualManual, false);
         else
             AtualizarVisual(ObterPercentualVida(), false);
+    }
+
+    private static Camera cameraCacheBarra;
+
+    private bool LongeDaCamera()
+    {
+        if (cameraCacheBarra == null)
+            cameraCacheBarra = Camera.main;
+        if (cameraCacheBarra == null || transform.parent == null)
+            return false;
+        Vector3 cam = cameraCacheBarra.transform.position;
+        Vector3 pos = transform.parent.position;
+        float dx = pos.x - cam.x;
+        float dz = pos.z - cam.z;
+        return dx * dx + dz * dz > 95f * 95f;
     }
 
     private float ObterPercentualVida()

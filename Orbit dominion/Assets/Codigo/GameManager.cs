@@ -472,32 +472,37 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // Executa DEPOIS do movimento: tropas/guardas acompanham o relevo.
-    // Só age quando há terreno de verdade (gerado ou Terrain exclusivo do
-    // mapa) — no chão plano antigo ninguém flutua nem afunda.
+    // Executa DEPOIS do movimento. No terreno gerado, tropas e
+    // guardas já acompanham o relevo no próprio Update
+    // (AjustarAlturaNoRelevo, mesma fórmula) — repetir a varredura
+    // aqui custava uma segunda passagem por todas as unidades a
+    // cada quadro. Só no Terrain exclusivo do mapa (manual, sem
+    // terreno gerado) esta passagem continua necessária, porque o
+    // AjustarAlturaNoRelevo delas só conhece o terreno gerado.
     void LateUpdate()
     {
         if (!jogoEmAndamento) return;
         if (!MapaTerrenoOrbit.TerrenoAtivo && terrainExclusivoAtivo == null) return;
 
-        foreach (TropaController t in RegistroOrbit.Tropas)
+        if (terrainExclusivoAtivo != null)
         {
-            if (t == null || t.sendoCarregada) continue;
-            Vector3 p = t.transform.position;
-            // Acompanha o chão aos poucos: sem queda brusca ao sair da
-            // ponte / descer a cratera (foto 19/12).
-            p.y = Mathf.MoveTowards(p.y, AlturaSoloAtual(p) + 0.5f,
-                3.5f * Time.deltaTime);
-            t.transform.position = p;
-        }
+            foreach (TropaController t in RegistroOrbit.Tropas)
+            {
+                if (t == null || t.sendoCarregada) continue;
+                Vector3 p = t.transform.position;
+                p.y = Mathf.MoveTowards(p.y, AlturaSoloAtual(p) + 0.5f,
+                    3.5f * Time.deltaTime);
+                t.transform.position = p;
+            }
 
-        foreach (GuardaNeutro g in RegistroOrbit.Guardas)
-        {
-            if (g == null) continue;
-            Vector3 p = g.transform.position;
-            p.y = Mathf.MoveTowards(p.y, AlturaSoloAtual(p) + 0.5f,
-                3.5f * Time.deltaTime);
-            g.transform.position = p;
+            foreach (GuardaNeutro g in RegistroOrbit.Guardas)
+            {
+                if (g == null) continue;
+                Vector3 p = g.transform.position;
+                p.y = Mathf.MoveTowards(p.y, AlturaSoloAtual(p) + 0.5f,
+                    3.5f * Time.deltaTime);
+                g.transform.position = p;
+            }
         }
 
         // Líderes: o movimento já mira a altura do relevo; aqui só impede
@@ -528,13 +533,25 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    // Contagem com cache de 0,25 s: era varrida a cada quadro no
+    // Update da Sobrevivência E a cada OnGUI pelo título do modo.
+    // O fim da onda atrasa no máximo esse tick. LancarOnda-
+    // Sobrevivencia invalida o cache para a onda nova não nascer
+    // "já vencida" com a contagem zerada do preparo.
+    private int inimigosVivosCache = 0;
+    private float proximaContagemInimigos = 0f;
+
     private int ContarInimigosVivosNaArena()
     {
+        if (Time.time < proximaContagemInimigos)
+            return inimigosVivosCache;
+        proximaContagemInimigos = Time.time + 0.25f;
         int vivos = 0;
         foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t != null && t.dono == BaseController.Dono.Inimigo) vivos++;
         }
+        inimigosVivosCache = vivos;
         return vivos;
     }
 
@@ -542,13 +559,32 @@ public class GameManager : MonoBehaviour
     private static readonly string[] NomesDificuldade =
         { "Fácil", "Normal", "Avançado" };
 
+    // Título em cache: o HUD pede por OnGUI (2+ vezes por quadro)
+    // e a string só muda quando um destes campos muda.
+    private string tituloModoCache = null;
+    private ModoJogo tituloModoCacheModo;
+    private int tituloModoCacheA = int.MinValue;
+    private int tituloModoCacheB = int.MinValue;
+    private int tituloModoCacheC = int.MinValue;
+    private bool tituloModoCachePreparo = false;
+
     public string ObterTituloModoAtual()
     {
         string[] nomesDif = NomesDificuldade;
         if (modoSelecionado == ModoJogo.CampanhaFases)
         {
+            if (tituloModoCache != null &&
+                tituloModoCacheModo == modoSelecionado &&
+                tituloModoCacheA == faseCampanhaAtual &&
+                tituloModoCacheB == dificuldadeAtual)
+                return tituloModoCache;
             string tagChefe = (faseCampanhaAtual == 5) ? " [MINI-CHEFE]" : (faseCampanhaAtual == 10 ? " [CHEFE FINAL]" : "");
-            return "CAMPANHA (" + nomesDif[dificuldadeAtual] + ") — FASE " + faseCampanhaAtual + "/10" + tagChefe;
+            tituloModoCache = "CAMPANHA (" + nomesDif[dificuldadeAtual] + ") — FASE " + faseCampanhaAtual + "/10" + tagChefe;
+            tituloModoCacheModo = modoSelecionado;
+            tituloModoCacheA = faseCampanhaAtual;
+            tituloModoCacheB = dificuldadeAtual;
+            tituloModoCacheC = int.MinValue;
+            return tituloModoCache;
         }
         if (modoSelecionado == ModoJogo.Sobrevivencia)
         {
@@ -556,12 +592,48 @@ public class GameManager : MonoBehaviour
             {
                 int segPrep = Mathf.CeilToInt(tempoPreparoRestante);
                 int proxOnda = ondaAtual + 1;
-                return "PREPARO ONDA " + proxOnda + "/" + totalOndasSobrevivencia + " (" + segPrep + "s) — POSICIONE SEUS SOLDADOS! [View/Enter: Iniciar Já]";
+                if (tituloModoCache != null &&
+                    tituloModoCacheModo == modoSelecionado &&
+                    tituloModoCacheA == proxOnda &&
+                    tituloModoCacheB == segPrep &&
+                    tituloModoCacheC == totalOndasSobrevivencia &&
+                    tituloModoCachePreparo)
+                    return tituloModoCache;
+                tituloModoCache = "PREPARO ONDA " + proxOnda + "/" + totalOndasSobrevivencia + " (" + segPrep + "s) — POSICIONE SEUS SOLDADOS! [View/Enter: Iniciar Já]";
+                tituloModoCacheModo = modoSelecionado;
+                tituloModoCacheA = proxOnda;
+                tituloModoCacheB = segPrep;
+                tituloModoCacheC = totalOndasSobrevivencia;
+                tituloModoCachePreparo = true;
+                return tituloModoCache;
             }
             int vivos = ContarInimigosVivosNaArena();
-            return "SOBREVIVÊNCIA (Mapa " + (mapaSobrevivenciaAtual + 1) + ") — ONDA " + ondaAtual + "/" + totalOndasSobrevivencia + " (Inimigos: " + vivos + ")";
+            if (tituloModoCache != null &&
+                tituloModoCacheModo == modoSelecionado &&
+                tituloModoCacheA == ondaAtual &&
+                tituloModoCacheB == vivos &&
+                tituloModoCacheC == mapaSobrevivenciaAtual &&
+                !tituloModoCachePreparo)
+                return tituloModoCache;
+            tituloModoCache = "SOBREVIVÊNCIA (Mapa " + (mapaSobrevivenciaAtual + 1) + ") — ONDA " + ondaAtual + "/" + totalOndasSobrevivencia + " (Inimigos: " + vivos + ")";
+            tituloModoCacheModo = modoSelecionado;
+            tituloModoCacheA = ondaAtual;
+            tituloModoCacheB = vivos;
+            tituloModoCacheC = mapaSobrevivenciaAtual;
+            tituloModoCachePreparo = false;
+            return tituloModoCache;
         }
-        return "LIVRE — Mapa " + (mapaBatalhaLivreAtual + 1) + " (" + nomesDif[dificuldadeAtual] + ")";
+        if (tituloModoCache != null &&
+            tituloModoCacheModo == modoSelecionado &&
+            tituloModoCacheA == mapaBatalhaLivreAtual &&
+            tituloModoCacheB == dificuldadeAtual)
+            return tituloModoCache;
+        tituloModoCache = "LIVRE — Mapa " + (mapaBatalhaLivreAtual + 1) + " (" + nomesDif[dificuldadeAtual] + ")";
+        tituloModoCacheModo = modoSelecionado;
+        tituloModoCacheA = mapaBatalhaLivreAtual;
+        tituloModoCacheB = dificuldadeAtual;
+        tituloModoCacheC = int.MinValue;
+        return tituloModoCache;
     }
 
     public void IniciarModoBatalhaLivre(int mapaIndex, int dificuldade)
@@ -630,6 +702,11 @@ public class GameManager : MonoBehaviour
     {
         if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
+
+        // Contadores de conquista/progresso salvam com trava
+        // durante a partida; entrar em outra (próxima fase sem
+        // passar pelo lobby) grava o que ficou pendente.
+        ProgressoOrbit.SalvarAgora();
 
         Carregando = true;
         CarregandoParaLobby = false;
@@ -1327,6 +1404,7 @@ public class GameManager : MonoBehaviour
 
     private void LancarOndaSobrevivencia()
     {
+        proximaContagemInimigos = 0f; // força recontar já com a onda em campo
         List<BaseController> portais = new List<BaseController>();
         foreach (BaseController b in todasAsBases)
             if (b != null && b.dono == BaseController.Dono.Inimigo) portais.Add(b);
@@ -1430,6 +1508,10 @@ public class GameManager : MonoBehaviour
         // desmontar por cima de uma geração em andamento.
         if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
+
+        // Contadores de conquista/progresso salvam com trava
+        // durante a partida; sair para o lobby grava o resto.
+        ProgressoOrbit.SalvarAgora();
 
         Carregando = true;
         CarregandoParaLobby = true;

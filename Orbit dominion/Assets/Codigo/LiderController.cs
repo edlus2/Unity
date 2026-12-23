@@ -729,6 +729,7 @@ public class LiderController : MonoBehaviour
 
     private void UsarPoder1TiroTriplo()
     {
+        ProgressoOrbit.RegistrarPoderUsado();
         Vector3 dirCentral = direcaoMiraAtual.sqrMagnitude > 0.01f ? direcaoMiraAtual : transform.forward;
         Vector3 dirEsq = Quaternion.Euler(0f, -18f, 0f) * dirCentral;
         Vector3 dirDir = Quaternion.Euler(0f, 18f, 0f) * dirCentral;
@@ -744,6 +745,7 @@ public class LiderController : MonoBehaviour
 
     private void UsarPoder2Especial()
     {
+        ProgressoOrbit.RegistrarPoderUsado();
         SonsOrbit.Tocar(SonsOrbit.Som.Poder, 0.8f);
         // Balanceamento 22/12: curas 30/25/40% -> 24/20/28% (o
         // tipo 2 curava mais que os outros E ainda atirava em

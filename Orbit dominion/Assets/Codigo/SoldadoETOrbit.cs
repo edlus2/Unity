@@ -64,6 +64,9 @@ public class SoldadoETOrbit : MonoBehaviour
 
     // Playables: mixer com idle (agree), walk e shoot.
     private PlayableGraph grafo;
+    private bool grafoPausadoLonge = false;
+    private float proximaChecagemDistancia = 0f;
+    private static Camera cameraCacheAnimacao;
     private AnimationMixerPlayable mixer;
     private AnimationClipPlayable tocadorIdle;
     private AnimationClipPlayable tocadorWalk;
@@ -324,6 +327,37 @@ public class SoldadoETOrbit : MonoBehaviour
     void Update()
     {
         if (!grafo.IsValid()) return;
+        // Longe demais da câmera para estar na tela (margem além
+        // da borda visível no zoom máximo, ~81 m): pausa o grafo
+        // de animação em vez de avaliar clips/ossos de soldados
+        // que ninguém vê (creeps do outro lado do mapa). Checagem
+        // a cada 0,25 s; ao voltar, retoma de onde parou. O tiro
+        // continua saindo da mão (osso segue a raiz da tropa).
+        if (Time.time >= proximaChecagemDistancia)
+        {
+            proximaChecagemDistancia = Time.time + 0.25f;
+            if (cameraCacheAnimacao == null)
+                cameraCacheAnimacao = Camera.main;
+            bool longe = false;
+            if (cameraCacheAnimacao != null && tropa != null)
+            {
+                Vector3 cam = cameraCacheAnimacao.transform.position;
+                float dx = tropa.posicaoCache.x - cam.x;
+                float dz = tropa.posicaoCache.z - cam.z;
+                longe = dx * dx + dz * dz > 95f * 95f;
+            }
+            if (longe && !grafoPausadoLonge)
+            {
+                grafoPausadoLonge = true;
+                grafo.Stop();
+            }
+            else if (!longe && grafoPausadoLonge)
+            {
+                grafoPausadoLonge = false;
+                grafo.Play();
+            }
+        }
+        if (grafoPausadoLonge) return;
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 

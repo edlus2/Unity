@@ -28,7 +28,15 @@ public class GuardaNeutro : MonoBehaviour
     private Quaternion rumoDesejado = Quaternion.identity;
     private bool rumoDefinido = false;
 
-    void OnEnable() { RegistroOrbit.Registrar(this); }
+    // Posição em cache para as buscas de alvo/impacto (ver
+    // TropaController.posicaoCache).
+    public Vector3 posicaoCache;
+
+    void OnEnable()
+    {
+        posicaoCache = transform.position;
+        RegistroOrbit.Registrar(this);
+    }
     void OnDisable() { RegistroOrbit.Remover(this); }
 
     void Start()
@@ -79,6 +87,7 @@ public class GuardaNeutro : MonoBehaviour
 
     void Update()
     {
+        posicaoCache = transform.position;
         if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo()) return;
 
         // Respiração/balanço parado no posto + recuo ao atirar (mesma
@@ -165,16 +174,20 @@ public class GuardaNeutro : MonoBehaviour
         Transform melhorAlvo = null;
         float menorDist = alcance;
 
+        float menorDist2 = menorDist * menorDist;
         foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t.dono == BaseController.Dono.Neutro || t.sendoCarregada) continue;
-            float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
-            if (d <= menorDist)
+            float dx = t.posicaoCache.x - posicaoCache.x;
+            float dz = t.posicaoCache.z - posicaoCache.z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 <= menorDist2)
             {
-                menorDist = d;
+                menorDist2 = d2;
                 melhorAlvo = t.transform;
             }
         }
+        menorDist = Mathf.Sqrt(menorDist2);
 
         if (melhorAlvo != null) return melhorAlvo;
 

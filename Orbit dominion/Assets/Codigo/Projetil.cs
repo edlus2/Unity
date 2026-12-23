@@ -558,8 +558,10 @@ public class Projetil : MonoBehaviour
         foreach (TropaController tropa in RegistroOrbit.Tropas)
         {
             if (tropa == null || tropa.dono == dono || tropa.sendoCarregada) continue;
-            float dx = tropa.transform.position.x - posProj2D.x;
-            float dz = tropa.transform.position.z - posProj2D.y;
+            // posicaoCache: sem chamada nativa por candidato em
+            // cada subpasso de cada projétil vivo.
+            float dx = tropa.posicaoCache.x - posProj2D.x;
+            float dz = tropa.posicaoCache.z - posProj2D.y;
             if (dx * dx + dz * dz <= 1.1f * 1.1f)
             {
                 tropa.ReceberDano(dano);
@@ -574,8 +576,8 @@ public class Projetil : MonoBehaviour
             foreach (GuardaNeutro guarda in RegistroOrbit.Guardas)
             {
                 if (guarda == null) continue;
-                float dx = guarda.transform.position.x - posProj2D.x;
-                float dz = guarda.transform.position.z - posProj2D.y;
+                float dx = guarda.posicaoCache.x - posProj2D.x;
+                float dz = guarda.posicaoCache.z - posProj2D.y;
                 if (dx * dx + dz * dz <= 1.25f * 1.25f)
                 {
                     guarda.ReceberDano(dano);

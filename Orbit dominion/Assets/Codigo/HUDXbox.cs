@@ -53,6 +53,7 @@ public class HUDXbox : MonoBehaviour
     private int abaBolsa = 0; // 0 = Personagem, 1 = Soldados, 2 = Skins
     private int abaLoja = 0;  // 0 = Personagem, 1 = Soldados, 2 = Skins
     private int filtroConquistas = 0; // 0 = Todas, 1 = Em progresso, 2 = Concluídas
+    private Vector2 scrollPosConquistas = Vector2.zero; // rolagem da grade (20 conquistas)
     private int slotBolsaSelecionado = 0;
     private int slotAbertoParaTroca = -1;
 
@@ -256,6 +257,44 @@ public class HUDXbox : MonoBehaviour
         "[V] repete a última encomenda de soldado; [Backspace] cancela a última da fila e devolve a energia.",
         "Sua base central solta soldadinhos automáticos que marcham para os postos avançados. Cure-se sobre um posto avançado seu, sem apanhar por 3 segundos."
     };
+
+    // ---- Dicas contextuais na batalha (sem tela/modo novo) ----
+    // Ensinam dentro da HUD que ja existe: uma plaquinha discreta de
+    // vidro escuro/moldura ciano acima dos cards, uma dica por vez,
+    // so quando o contexto aparece (soldado pronto, base perto com
+    // energia p/ evoluir, posto avancado perto etc.). Ao fazer a
+    // acao uma vez, a dica e marcada aprendida no save (chaves novas
+    // "Orbit_Dica_*", sem opcao nova de menu) e nunca mais volta.
+    // Teto de seguranca: so nas 3 primeiras partidas contadas a
+    // partir da primeira vez que o sistema roda (base salva), para
+    // nao virar ruido de quem ja joga. Prompts pelo ultimo
+    // dispositivo (Btn), textos curtos em pt-BR, mesmas informacoes
+    // do Como Jogar e das dicas de carregamento.
+    // Indices: 0 transformar, 1 criar tropa, 2 embarcar/soltar,
+    // 3 dominar Posto Avancado, 4 poderes, 5 evoluir base, 6 ordens.
+    private const int QtdDicasContextuais = 7;
+    private const float TempoMaximoDicaPorPartida = 9f;
+    private const float PausaEntreDicas = 4f;
+    // Dica de carregamento correspondente a cada dica contextual
+    // (indices de DicasCarregamento/DicasCarregamentoPc).
+    private static readonly int[] DicaCarregamentoDaContextual =
+        { 3, 1, 4, 0, 5, 6, 2 };
+    private bool dicasContextuaisCarregadas = false;
+    private int dicasAprendidasMascara = 0;
+    private int dicasPartidasBase = 0;
+    private int sorteioDicasPartida = -1;
+    private float inicioDicasPartida = 0f;
+    private int dicaAtual = -1;
+    private float dicaAtualDesde = 0f;
+    private float proximaDicaEm = 0f;
+    private readonly float[] dicaTempoMostradoNaPartida =
+        new float[QtdDicasContextuais];
+    // Buffers reaproveitados (OnGUI roda varias vezes por quadro;
+    // nada de alocar array a cada chamada no Xbox).
+    private readonly bool[] dicaAprendeuBuffer =
+        new bool[QtdDicasContextuais];
+    private readonly int[] dicaPrioridadeBuffer =
+        new int[QtdDicasContextuais];
 
     void Start()
     {
@@ -1525,14 +1564,27 @@ public class HUDXbox : MonoBehaviour
         }
 
         // Conquistas: [Y] no controle / [Q/E] no teclado gira o
-        // filtro (Todas / Em progresso / Concluídas); voltar é
-        // [B]/ESC ou LB/RB nas abas (tratado acima).
+        // filtro (Todas / Em progresso / Concluídas) e D-pad
+        // cima/baixo rola a grade (20 conquistas; no mouse é a
+        // roda, pela ScrollView). Voltar é [B]/ESC ou LB/RB
+        // nas abas (tratado acima). Nenhum botão novo.
         if (telaAtual == TelaMenu.Conquistas)
         {
             if (CategoriaAnteriorPressionada())
+            {
                 filtroConquistas = (filtroConquistas + 2) % 3;
+                scrollPosConquistas = Vector2.zero;
+            }
             else if (CategoriaProximaPressionada())
+            {
                 filtroConquistas = (filtroConquistas + 1) % 3;
+                scrollPosConquistas = Vector2.zero;
+            }
+            if (dir.y < 0f)
+                scrollPosConquistas.y += 96f;
+            else if (dir.y > 0f)
+                scrollPosConquistas.y =
+                    Mathf.Max(0f, scrollPosConquistas.y - 96f);
             return;
         }
 
@@ -2372,6 +2424,9 @@ public class HUDXbox : MonoBehaviour
 
         if (GameManager.Instance == null) return;
         PerfilManager perfil = GarantirPerfil();
+        // Conquista baseada em dado que o save já tinha
+        // desbloqueia ao abrir (com aviso), sem esperar evento.
+        ProgressoOrbit.VerificarConquistasAgora();
         CriarEstilos();
         InicializarBrilhosLobby();
 
@@ -2432,6 +2487,7 @@ public class HUDXbox : MonoBehaviour
             }
 
             DesenharMenusPrincipais(w, h, perfil);
+            DesenharToastConquista(w, h, h - 58f);
 
             ultimaPosMouse = Input.mousePosition;
             GUI.matrix = matrizAnterior;
@@ -2673,6 +2729,11 @@ public class HUDXbox : MonoBehaviour
                 "Progresso Salvo",
                 estiloFimRodape);
 
+            // Conquista/patente da vitória aparece aqui também
+            // (antes o aviso só existia na batalha e expirava
+            // atrás deste painel).
+            DesenharToastConquista(w, h, h - 58f);
+
             ultimaPosMouse = Input.mousePosition;
             GUI.matrix = matrizAnterior;
             return;
@@ -2697,6 +2758,27 @@ public class HUDXbox : MonoBehaviour
         progressoExibidoCarregamento = 0f;
         dicaCarregamentoIndice =
             Random.Range(0, DicasCarregamento.Length);
+        // Entrando na partida (nao voltando ao lobby), a primeira
+        // dica do carregamento e a da proxima acao que o jogador
+        // ainda nao aprendeu na batalha; as trocas seguintes seguem
+        // aleatorias como antes. Quem ja aprendeu tudo (ou passou
+        // do teto de partidas) continua so no sorteio de sempre.
+        if (!GameManager.Instance.CarregandoParaLobby)
+        {
+            GarantirDicasContextuaisCarregadas();
+            if (DicasContextuaisAtivas())
+            {
+                for (int i = 0; i < QtdDicasContextuais; i++)
+                {
+                    if ((dicasAprendidasMascara & (1 << i)) == 0)
+                    {
+                        dicaCarregamentoIndice =
+                            DicaCarregamentoDaContextual[i];
+                        break;
+                    }
+                }
+            }
+        }
         proximaTrocaDicaCarregamento = Time.unscaledTime + 2.5f;
 
         arteCarregamento = null;
@@ -3189,6 +3271,9 @@ public class HUDXbox : MonoBehaviour
     // e só depois pede o próximo, então reconfigurar o mesmo objeto não
     // muda nada na tela — só para de alocar GUIStyle a cada texto.
     private GUIStyle estiloTextoBatalhaCache;
+    private static readonly RectOffset RectOffsetZero =
+        new RectOffset(0, 0, 0, 0);
+    private readonly int[] qtdVivaPorTipo = new int[16];
 
     private GUIStyle EstiloTextoBatalha(int tamanhoBase, Color cor,
         bool negrito = true)
@@ -3200,8 +3285,10 @@ public class HUDXbox : MonoBehaviour
         estilo.fontStyle = negrito ? FontStyle.Bold : FontStyle.Normal;
         estilo.alignment = TextAnchor.MiddleLeft;
         estilo.normal.textColor = cor;
-        estilo.padding = new RectOffset(0, 0, 0, 0);
-        estilo.margin = new RectOffset(0, 0, 0, 0);
+        // RectOffset em cache: alocar dois por texto desenhado, a
+        // cada OnGUI, era lixo constante no Xbox.
+        estilo.padding = RectOffsetZero;
+        estilo.margin = RectOffsetZero;
         estilo.clipping = TextClipping.Overflow;
         estilo.wordWrap = false;
         return estilo;
@@ -6895,41 +6982,52 @@ public class HUDXbox : MonoBehaviour
         int recordeOndas = Mathf.Max(perfil.recordeOndasSobrevivencia,
             ProgressoOrbit.melhorOnda);
         // Só dados reais do save (ProgressoOrbit + PerfilManager).
+        // Coleção mostra a compra REAL, não o "tudo liberado" do
+        // modo de teste (que continua valendo na Bolsa/Loja).
         string[] titulosStats =
         {
-            "Partidas", "Sequência: " + ProgressoOrbit.sequenciaVitorias,
+            "Partidas: " + ProgressoOrbit.partidas,
+            "Sequência: " + ProgressoOrbit.sequenciaVitorias,
             "Campanha",
-            "Sobrevivência", "Moedas Ganhas: " + ProgressoOrbit.moedasGanhasTotal,
+            "Sobrevivência",
+            "Moedas Ganhas: " + ProgressoOrbit.moedasGanhasTotal,
             "Postos Dominados: " + ProgressoOrbit.basesDominadas,
-            "Coleção", "Conquistas: " +
+            "Tropas Criadas: " + ProgressoOrbit.tropasCriadas,
+            "Cura do Médico: " + ProgressoOrbit.curaMedicoTotal,
+            "Conquistas: " +
                 ProgressoOrbit.TotalConquistasDesbloqueadas + "/" +
-                ProgressoOrbit.Conquistas.Count,
-            "Livre"
+                ProgressoOrbit.Conquistas.Count
         };
         string[] detalhesStats =
         {
             "Vitórias: " + ProgressoOrbit.vitorias +
-                "  •  Derrotas: " + ProgressoOrbit.derrotas,
-            "Maior: " + ProgressoOrbit.maiorSequencia,
-            ProgressoOrbit.fasesLabirintoVencidas + " fases vencidas  •  " +
-                perfil.TotalFasesLabirintoLiberadas() + "/30 liberadas",
-            "Recorde: " + recordeOndas + " ondas",
-            "Saldo atual: " + perfil.moedas,
+                "  •  Derrotas: " + ProgressoOrbit.derrotas +
+                "  •  Livre: " + ProgressoOrbit.vitoriasLivre,
+            "Maior sequência: " + ProgressoOrbit.maiorSequencia,
+            perfil.FasesCampanhaConcluidasDistintas() +
+                "/30 fases concluídas  •  " +
+                ProgressoOrbit.fasesLabirintoVencidas + " vitórias",
+            "Recorde: " + recordeOndas + " ondas  •  Vitórias: " +
+                ProgressoOrbit.vitoriasSobrevivencia,
+            "Saldo atual: " + perfil.moedas + " moedas",
             "postos avançados no total",
-            "Personagens: " + perfil.QuantidadeLideresComprados() + "/" +
-                perfil.catalogoLideres.Count + "  •  Soldados: " +
-                perfil.QuantidadeTropasCompradas() + "/" +
+            "Poderes usados: " + ProgressoOrbit.poderesUsados +
+                "  •  Bases evoluídas: " +
+                ProgressoOrbit.basesEvoluidas,
+            "Inimigos derrotados: " +
+                ProgressoOrbit.inimigosDerrotados,
+            "Personagens: " + perfil.QuantidadeLideresCompradosReais() +
+                "/" + perfil.catalogoLideres.Count +
+                "  •  Soldados: " +
+                perfil.QuantidadeTropasCompradasReais() + "/" +
                 perfil.catalogoTropas.Count + "  •  Skins: " +
-                perfil.QuantidadeSkinsCompradas() + "/" +
-                perfil.catalogoSkins.Count,
-            "desbloqueadas",
-            "Vitórias: " + ProgressoOrbit.vitoriasLivre
+                perfil.QuantidadeSkinsCompradasReais() + "/30"
         };
         string[] iconesStats =
         {
             "Icone_Jogar", "Icone_Energia", "Icone_Conquista",
-            "Icone_Tempo", "Icone_Moeda", "Icone_Energia",
-            "Icone_Bolsa", "Icone_Conquista", "Icone_Jogar"
+            "Icone_Tempo", "Icone_Moeda", "Icone_Escudo",
+            "Icone_Ataque", "Icone_Vida", "Icone_Conquista"
         };
 
         float espCard = 8f;
@@ -7056,11 +7154,13 @@ public class HUDXbox : MonoBehaviour
     }
 
     // Tela CONQUISTAS no layout da referência do Edlu: título +
-    // COMPLETAS n/12 + % + barra no topo, filtros TODAS / EM
+    // COMPLETAS n/total + % + barra no topo, filtros TODAS / EM
     // PROGRESSO / CONCLUÍDAS funcionais ([Y] no controle, [Q/E] no
-    // teclado e clique do mouse) e grade de 2 colunas com as 12
+    // teclado e clique do mouse) e grade de 2 colunas com as
     // conquistas reais (emblema, nome, descrição, recompensa,
     // barra segmentada real, atual/meta e CONCLUÍDA verde).
+    // São 20: a grade rola (roda do mouse / D-pad cima-baixo)
+    // com card em altura legível, igual à Bolsa/Loja.
     // Dados/nomes/valores são os do ProgressoOrbit, sem inventar.
     // Padrão visual nosso, sem Voltar grande e sem cortar.
     private void DesenharTelaConquistas(float w, float h, PerfilManager perfil)
@@ -7148,7 +7248,10 @@ public class HUDXbox : MonoBehaviour
                 : new Color(0.72f, 0.84f, 0.94f);
             GUI.Label(areaFiltro, nomesFiltro[i], stFiltro);
             if (BotaoComSom(areaFiltro, GUIContent.none, GUIStyle.none))
+            {
                 filtroConquistas = i;
+                scrollPosConquistas = Vector2.zero;
+            }
             filtroX += largFiltro + 12f;
         }
 
@@ -7166,12 +7269,12 @@ public class HUDXbox : MonoBehaviour
         float gradeH = janela.yMax - 14f - gradeY;
         int linhas = Mathf.Max(1, (filtradas.Count + 1) / 2);
         float espGrade = 10f;
-        float largCard = (conteudoW - espGrade) / 2f;
-        float altCard = Mathf.Min(100f,
-            (gradeH - espGrade * (linhas - 1)) / linhas);
-        float inicioGradeY = gradeY + Mathf.Max(0f,
-            (gradeH - (linhas * altCard +
-                espGrade * (linhas - 1))) / 2f);
+        // Card em altura fixa legível; o que passar da janela
+        // rola (16 px reservados para a barra de rolagem).
+        float largCard = (conteudoW - 16f - espGrade) / 2f;
+        float altCard = 86f;
+        float alturaConteudoGrade =
+            linhas * altCard + (linhas - 1) * espGrade;
 
         if (filtradas.Count == 0)
         {
@@ -7208,6 +7311,11 @@ public class HUDXbox : MonoBehaviour
         stContagem.alignment = TextAnchor.MiddleRight;
         stContagem.normal.textColor = Color.white;
 
+        scrollPosConquistas = GUI.BeginScrollView(
+            new Rect(conteudoX, gradeY, conteudoW, gradeH),
+            scrollPosConquistas,
+            new Rect(0f, 0f, conteudoW - 16f, alturaConteudoGrade));
+
         for (int i = 0; i < filtradas.Count; i++)
         {
             ProgressoOrbit.Conquista c = filtradas[i];
@@ -7215,8 +7323,8 @@ public class HUDXbox : MonoBehaviour
             int coluna = i % 2;
             int linha = i / 2;
             Rect card = new Rect(
-                conteudoX + coluna * (largCard + espGrade),
-                inicioGradeY + linha * (altCard + espGrade),
+                coluna * (largCard + espGrade),
+                linha * (altCard + espGrade),
                 largCard, altCard);
 
             DesenharPlacaConquista(card, feita);
@@ -7288,8 +7396,14 @@ public class HUDXbox : MonoBehaviour
             if (!DesenharIconeKit(new Rect(areaRecompensa.x,
                     areaRecompensa.y + 2f, 20f, 20f), "Icone_Moeda"))
                 areaRecompensa.x -= 24f;
+            // No teste tudo já está liberado: a recompensa
+            // credita no saldo real (vale quando o grátis
+            // desligar), e o card diz isso em vez de prometer
+            // compra agora.
             GUI.Label(areaRecompensa,
-                "+" + c.recompensaMoedas + " MOEDAS", stRecompensa);
+                "+" + c.recompensaMoedas +
+                (PerfilManager.TudoGratisParaTeste
+                    ? " NO SALDO" : " MOEDAS"), stRecompensa);
 
             stDesc.wordWrap = false;
             AjustarFonteParaCaber(stDesc, c.descricao, largTexto, 9);
@@ -7302,10 +7416,15 @@ public class HUDXbox : MonoBehaviour
                 new Rect(textoX, barraY,
                     largTexto - contagemW - 10f, barraH),
                 c.meta > 0 ? c.Progresso / (float)c.meta : 0f, feita);
+            // Concluída mostra meta/meta mesmo se a fonte do
+            // progresso depois cair (ex.: Colecionador).
             GUI.Label(new Rect(card.xMax - 16f - contagemW,
                 barraY - 5f, contagemW, 22f),
-                c.Progresso + " / " + c.meta, stContagem);
+                (feita ? c.meta : c.Progresso) + " / " + c.meta,
+                stContagem);
         }
+
+        GUI.EndScrollView();
     }
 
     // Placa do kit desenhado para os cards/filtros das Conquistas;
@@ -9864,6 +9983,18 @@ public class HUDXbox : MonoBehaviour
         DesenharMinimapa(12f, h - 166f, 216f, 154f, lider);
 
         string tropaAtual = lider.ObterNomeTropaAtual();
+
+        // Quantidade viva por tipo numa passagem só (antes cada um
+        // dos 5 cards varria todas as tropas, a cada OnGUI).
+        System.Array.Clear(qtdVivaPorTipo, 0, qtdVivaPorTipo.Length);
+        foreach (TropaController tc in RegistroOrbit.Tropas)
+        {
+            if (tc != null && tc.dono == BaseController.Dono.Jogador
+                && !tc.ehCreepAutomatico &&
+                tc.tipoTropa >= 0 && tc.tipoTropa < qtdVivaPorTipo.Length)
+                qtdVivaPorTipo[tc.tipoTropa]++;
+        }
+
         float largCard = 104f;
         float inicioX = w - 12f - 5f * largCard - 4f * 6f - 2f * 98f - 12f;
         float posY = h - 96f;
@@ -9947,14 +10078,11 @@ public class HUDXbox : MonoBehaviour
                     CultureInfo.InvariantCulture) + "s",
                 stTempoBatalha);
 
-            // Quantidade viva dessa tropa em campo (canto do retrato).
-            int qtdViva = 0;
-            foreach (TropaController tc in RegistroOrbit.Tropas)
-            {
-                if (tc != null && tc.dono == BaseController.Dono.Jogador
-                    && tc.tipoTropa == tSlot.id && !tc.ehCreepAutomatico)
-                    qtdViva++;
-            }
+            // Quantidade viva dessa tropa em campo (canto do retrato),
+            // da contagem única feita antes do laço dos cards.
+            int qtdViva = (tSlot.id >= 0 &&
+                    tSlot.id < qtdVivaPorTipo.Length)
+                ? qtdVivaPorTipo[tSlot.id] : 0;
             GUIStyle stQtd = EstiloTextoBatalha(12, Color.white);
             stQtd.alignment = TextAnchor.MiddleCenter;
             Rect areaQtd = new Rect(areaCard.x + 3f, areaCard.y + 40f, 26f, 18f);
@@ -10023,6 +10151,10 @@ public class HUDXbox : MonoBehaviour
 
         // Flash de dano + vinheta de vida baixa (respeita "reduzir clarões").
         DesenharFlashDanoBatalha(w, h, lider);
+
+        // Dica contextual discreta (primeiras partidas, some ao
+        // aprender a acao). Antes da pausa para o painel cobrir.
+        DesenharDicasContextuais(w, h, perfil, lider, baseJog);
 
         if (jogoPausado)
         {
@@ -10611,6 +10743,367 @@ public class HUDXbox : MonoBehaviour
         return cache;
     }
 
+    // ---- Dicas contextuais (ver campos junto das dicas de
+    // carregamento). Tudo aqui e leitura de estado real do jogo:
+    // nenhuma regra muda, nenhuma tela/opcao nova.
+    private void GarantirDicasContextuaisCarregadas()
+    {
+        if (dicasContextuaisCarregadas) return;
+        dicasContextuaisCarregadas = true;
+        ProgressoOrbit.GarantirCarregado();
+        dicasAprendidasMascara =
+            PlayerPrefs.GetInt("Orbit_Dica_Aprendidas", 0);
+        dicasPartidasBase =
+            PlayerPrefs.GetInt("Orbit_Dica_PartidasBase", -1);
+        if (dicasPartidasBase < 0)
+        {
+            // Primeira vez do sistema neste save: o teto de 3
+            // partidas conta daqui (vale p/ jogador novo e p/ quem
+            // ja tinha progresso antes das dicas existirem).
+            dicasPartidasBase = ProgressoOrbit.partidas;
+            PlayerPrefs.SetInt("Orbit_Dica_PartidasBase",
+                dicasPartidasBase);
+            PlayerPrefs.Save();
+        }
+    }
+
+    private bool DicasContextuaisAtivas()
+    {
+        GarantirDicasContextuaisCarregadas();
+        if (dicasAprendidasMascara
+            >= (1 << QtdDicasContextuais) - 1)
+            return false;
+        return ProgressoOrbit.partidas - dicasPartidasBase < 3;
+    }
+
+    private void MarcarDicaAprendida(int indice)
+    {
+        if ((dicasAprendidasMascara & (1 << indice)) != 0) return;
+        dicasAprendidasMascara |= 1 << indice;
+        PlayerPrefs.SetInt("Orbit_Dica_Aprendidas",
+            dicasAprendidasMascara);
+        PlayerPrefs.Save();
+    }
+
+    private static float DistanciaXZ(Vector3 a, Vector3 b)
+    {
+        float dx = a.x - b.x;
+        float dz = a.z - b.z;
+        return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
+    // Fecha a dica atual (aprendeu, contexto sumiu ou estourou o
+    // tempo dela nesta partida) e agenda a pausa ate a proxima.
+    private void EncerrarDicaAtual(float agora)
+    {
+        if (dicaAtual < 0) return;
+        dicaTempoMostradoNaPartida[dicaAtual] +=
+            Mathf.Max(0f, agora - dicaAtualDesde);
+        dicaAtual = -1;
+        proximaDicaEm = agora + PausaEntreDicas;
+    }
+
+    private void DesenharDicasContextuais(float w, float h,
+        PerfilManager perfil, LiderController lider,
+        BaseController baseCentralJog)
+    {
+        if (lider == null || GameManager.Instance == null) return;
+        GarantirDicasContextuaisCarregadas();
+
+        float agora = Time.time;
+        // Partida nova (o GameManager troca o sorteio a cada
+        // entrada/saida): zera o tempo mostrado e o relogio local.
+        if (sorteioDicasPartida
+            != GameManager.Instance.SorteioCarregamento)
+        {
+            sorteioDicasPartida =
+                GameManager.Instance.SorteioCarregamento;
+            inicioDicasPartida = agora;
+            dicaAtual = -1;
+            proximaDicaEm = agora + 2f;
+            for (int i = 0; i < QtdDicasContextuais; i++)
+                dicaTempoMostradoNaPartida[i] = 0f;
+        }
+        float decorrido = Mathf.Max(0f, agora - inicioDicasPartida);
+        bool sobrevivencia = GameManager.modoSelecionado
+            == GameManager.ModoJogo.Sobrevivencia;
+
+        // ---- Estado real p/ contexto e aprendizado ----
+        bool temPostoDoJogador = false;
+        bool postoAlvoPerto = false;
+        bool inimigoPerto = false;
+        BaseController baseEvoluivelPerto = null;
+        if (GameManager.Instance.todasAsBases != null)
+        {
+            foreach (BaseController b
+                in GameManager.Instance.todasAsBases)
+            {
+                if (b == null) continue;
+                float dist = DistanciaXZ(
+                    lider.transform.position, b.transform.position);
+                if (b.dono == BaseController.Dono.Jogador)
+                {
+                    if (!b.ehBaseCentral) temPostoDoJogador = true;
+                    if (b.nivelBase < 3 && dist <= 9f
+                        && GameManager.Instance.recursosJogador
+                            >= BaseController.CustoEvolucao(b.nivelBase)
+                        && (baseEvoluivelPerto == null
+                            || dist < DistanciaXZ(
+                                lider.transform.position,
+                                baseEvoluivelPerto.transform.position)))
+                        baseEvoluivelPerto = b;
+                }
+                else
+                {
+                    if (!b.ehBaseCentral && dist <= 24f)
+                        postoAlvoPerto = true;
+                    if (b.dono == BaseController.Dono.Inimigo
+                        && dist <= 30f)
+                        inimigoPerto = true;
+                }
+            }
+        }
+        InimigoIA inimigo = RegistroOrbit.Inimigo;
+        if (inimigo != null && DistanciaXZ(lider.transform.position,
+                inimigo.transform.position) <= 30f)
+            inimigoPerto = true;
+
+        int tropasVivasJogador = 0;
+        bool tropaPertoParaEmbarcar = false;
+        foreach (TropaController tc in RegistroOrbit.Tropas)
+        {
+            if (tc == null || tc.dono != BaseController.Dono.Jogador
+                || tc.ehCreepAutomatico || tc.sendoCarregada)
+                continue;
+            tropasVivasJogador++;
+            if (DistanciaXZ(lider.transform.position,
+                    tc.transform.position) <= 14f)
+                tropaPertoParaEmbarcar = true;
+        }
+
+        bool construindoOuFila = baseCentralJog != null
+            && (baseCentralJog.construindoTropa
+                || baseCentralJog.filaEsperaConstrucao.Count > 0);
+        int prontasNaBase = baseCentralJog != null
+            ? baseCentralJog.tropasProntasNaBase.Count : 0;
+        int embarcadas = lider.tropasCarregadas != null
+            ? lider.tropasCarregadas.Count : 0;
+        bool algumaBaseEvoluida = false;
+        if (GameManager.Instance.todasAsBases != null)
+        {
+            foreach (BaseController b
+                in GameManager.Instance.todasAsBases)
+            {
+                if (b != null
+                    && b.dono == BaseController.Dono.Jogador
+                    && b.nivelBase > 1)
+                {
+                    algumaBaseEvoluida = true;
+                    break;
+                }
+            }
+        }
+
+        // Aprendeu = fez a acao (observado na partida). Vale mesmo
+        // se a dica nem chegou a aparecer: quem ja sabe nao e
+        // incomodado depois.
+        dicaAprendeuBuffer[0] = !lider.estaVoando; // pousou
+        dicaAprendeuBuffer[1] = construindoOuFila // criou tropa
+            || prontasNaBase > 0 || tropasVivasJogador > 0
+            || embarcadas > 0;
+        dicaAprendeuBuffer[2] = embarcadas > 0;    // embarcou
+        dicaAprendeuBuffer[3] = temPostoDoJogador; // dominou posto
+        dicaAprendeuBuffer[4] =                    // usou poder
+            lider.FracaoCooldownPoder1 > 0f
+            || lider.FracaoCooldownPoder2 > 0f;
+        dicaAprendeuBuffer[5] = algumaBaseEvoluida; // evoluiu base
+        dicaAprendeuBuffer[6] =                    // mudou ordem
+            lider.ObterOrdemAtualTexto() != "AVANÇAR";
+        for (int i = 0; i < QtdDicasContextuais; i++)
+            if (dicaAprendeuBuffer[i]) MarcarDicaAprendida(i);
+
+        if (!DicasContextuaisAtivas() || jogoPausado || lider.estaMorto)
+        {
+            // Sem desenhar: pausa/morte so escondem; o relogio da
+            // dica e Time.time (para na pausa) e a morte e curta.
+            return;
+        }
+        // Toast de conquista ocupa a mesma faixa: ele manda.
+        if (!string.IsNullOrEmpty(ProgressoOrbit.toastConquista)
+            && Time.unscaledTime < ProgressoOrbit.toastAteQuando)
+            return;
+
+        // ---- Contexto de cada dica (prioridade maior vence) ----
+        int custoMinimoSlot = int.MaxValue;
+        if (perfil != null)
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                DadosTropaCatalogo slot = perfil.ObterTropaNoSlot(i);
+                if (slot != null)
+                    custoMinimoSlot = Mathf.Min(custoMinimoSlot,
+                        slot.custoEnergiaPartida);
+            }
+        }
+        int[] prioridade = dicaPrioridadeBuffer;
+        System.Array.Clear(prioridade, 0, prioridade.Length);
+        // 0 transformar: comeco da partida, ainda voando.
+        if (decorrido >= 2f && lider.estaVoando)
+            prioridade[0] = 45;
+        // 1 criar tropa: tem energia p/ o card mais barato e nada
+        // na fila/pronto (senao a dica util e a de embarcar).
+        if (decorrido >= 10f && !construindoOuFila
+            && prontasNaBase == 0
+            && GameManager.Instance.recursosJogador
+                >= custoMinimoSlot)
+            prioridade[1] = 40;
+        // 2 embarcar: soldado pronto na base ou tropa viva perto,
+        // com vaga na nave.
+        if (embarcadas < LiderController.MAX_TROPAS_CARREGADAS
+            && (prontasNaBase > 0
+                || (lider.estaVoando && tropaPertoParaEmbarcar)))
+            prioridade[2] = 55;
+        // 3 dominar: posto alvo perto (urgente) ou lembrete do
+        // objetivo depois de um tempo. Sobrevivencia e defender a
+        // base das ondas: sem essa dica la.
+        if (!sobrevivencia && postoAlvoPerto)
+            prioridade[3] = 50;
+        else if (!sobrevivencia && decorrido >= 50f)
+            prioridade[3] = 20;
+        // 4 poderes: inimigo perto (urgente) ou lembrete tardio,
+        // com pelo menos um poder pronto.
+        bool poderPronto = lider.ObterCooldownPoder1() == "PRONTO"
+            || lider.ObterCooldownPoder2() == "PRONTO";
+        if (poderPronto && inimigoPerto)
+            prioridade[4] = 35;
+        else if (poderPronto && decorrido >= 75f)
+            prioridade[4] = 15;
+        // 5 evoluir: do lado de base propria evoluvivel e com
+        // energia p/ pagar (o botao so funciona a ate 6,5 m).
+        if (baseEvoluivelPerto != null && decorrido >= 20f)
+            prioridade[5] = 60;
+        // 6 ordens: ja tem tropas em campo p/ comandar.
+        if (decorrido >= 40f && tropasVivasJogador >= 2)
+            prioridade[6] = 25;
+
+        // Dica atual continua enquanto o contexto valer, nao tiver
+        // sido aprendida e nao estourar o tempo dela na partida.
+        if (dicaAtual >= 0)
+        {
+            float mostrado = dicaTempoMostradoNaPartida[dicaAtual]
+                + (agora - dicaAtualDesde);
+            if (prioridade[dicaAtual] <= 0
+                || (dicasAprendidasMascara & (1 << dicaAtual)) != 0
+                || mostrado >= TempoMaximoDicaPorPartida)
+                EncerrarDicaAtual(agora);
+        }
+        if (dicaAtual < 0)
+        {
+            if (agora < proximaDicaEm) return;
+            int melhor = -1;
+            for (int i = 0; i < QtdDicasContextuais; i++)
+            {
+                if (prioridade[i] <= 0) continue;
+                if ((dicasAprendidasMascara & (1 << i)) != 0)
+                    continue;
+                if (dicaTempoMostradoNaPartida[i]
+                    >= TempoMaximoDicaPorPartida)
+                    continue;
+                if (melhor < 0 || prioridade[i] > prioridade[melhor])
+                    melhor = i;
+            }
+            if (melhor < 0) return;
+            dicaAtual = melhor;
+            dicaAtualDesde = agora;
+        }
+
+        string texto = TextoDicaContextual(dicaAtual,
+            baseEvoluivelPerto);
+        if (string.IsNullOrEmpty(texto)) return;
+
+        // ---- Plaquinha discreta acima dos cards (padrao unico:
+        // vidro escuro, moldura ciano, sem dourado, sem sombra) ----
+        float restante = TempoMaximoDicaPorPartida
+            - dicaTempoMostradoNaPartida[dicaAtual]
+            - (agora - dicaAtualDesde);
+        float alpha = OpcoesOrbit.reduzirClaroes
+            ? 1f
+            : Mathf.Min(
+                Mathf.Clamp01((agora - dicaAtualDesde) / 0.3f),
+                Mathf.Clamp01(restante / 0.6f));
+        float largDica = Mathf.Clamp(w - 470f, 460f, 680f);
+        Rect placa = new Rect((w - largDica) / 2f, h - 178f,
+            largDica, 42f);
+        Color corAnt = GUI.color;
+        GUI.color = OpcoesOrbit.altoContraste
+            ? new Color(0.02f, 0.05f, 0.09f, 0.98f * alpha)
+            : new Color(0.04f, 0.10f, 0.18f, 0.92f * alpha);
+        GUI.DrawTexture(placa, texBranca);
+        GUI.color = new Color(0.30f, 0.90f, 1f, 0.55f * alpha);
+        GUI.DrawTexture(new Rect(placa.x, placa.y, placa.width, 3f),
+            texBranca);
+        GUI.color = corAnt;
+        DesenharBordaRetangulo(placa,
+            new Color(0.30f, 0.85f, 1f, 0.65f * alpha), 1.5f);
+
+        GUIStyle estiloDica = EstiloTextoBatalha(14,
+            new Color(0.90f, 0.97f, 1f, alpha), false);
+        estiloDica.alignment = TextAnchor.MiddleCenter;
+        string textoCompleto = "DICA · " + texto;
+        EncolherFonteParaCaber(estiloDica, textoCompleto,
+            placa.width - 28f, 10);
+        GUI.Label(new Rect(placa.x + 14f, placa.y,
+                placa.width - 28f, placa.height),
+            textoCompleto, estiloDica);
+    }
+
+    // Texto curto de cada dica, prompt pelo ultimo dispositivo
+    // (mesmo mapeamento da pausa/Como Jogar/carregamento).
+    private string TextoDicaContextual(int indice,
+        BaseController baseEvoluivelPerto)
+    {
+        switch (indice)
+        {
+            case 0:
+                return Btn(
+                    "[A] pousa: no chão você atira no chão e nos Postos Avançados. [A] de novo voa.",
+                    "[ESPAÇO] pousa: no chão você atira no chão e nos Postos Avançados. [ESPAÇO] de novo voa.");
+            case 1:
+                return Btn(
+                    "[D-pad ↑] cria o soldado do card aceso. Ele fica pronto na sua base central.",
+                    "[Z] cria o soldado do card aceso (ou clique no card). Ele fica pronto na base central.");
+            case 2:
+                return Btn(
+                    "[RB] embarca os soldados prontos: voe até a base central. Aperte de novo no campo para soltar.",
+                    "[F] embarca os soldados prontos: voe até a base central. Aperte de novo no campo para soltar.");
+            case 3:
+                return Btn(
+                    "Domine o Posto Avançado: pouse com [A] e atire até a vida zerar. Ele rende energia para você.",
+                    "Domine o Posto Avançado: pouse com [ESPAÇO] e atire até a vida zerar. Ele rende energia para você.");
+            case 4:
+                return Btn(
+                    "[B] tiro triplo · [Y] poder especial. Guarde o especial para grupos e bases.",
+                    "[R] tiro triplo · [T] poder especial. Guarde o especial para grupos e bases.");
+            case 5:
+                if (baseEvoluivelPerto == null) return "";
+                string nomeBase = baseEvoluivelPerto.ehBaseCentral
+                    ? "a base central" : "o Posto Avançado";
+                int custo = BaseController.CustoEvolucao(
+                    baseEvoluivelPerto.nivelBase);
+                return Btn(
+                    "[L3] evolui " + nomeBase + " por " + custo
+                        + " de energia: rende mais e fica mais forte.",
+                    "[E] evolui " + nomeBase + " por " + custo
+                        + " de energia: rende mais e fica mais forte.");
+            case 6:
+                return Btn(
+                    "[D-pad ↓] muda a ordem das tropas: Avançar, Seguir ou Defender.",
+                    "[1] [2] [3] dão a ordem das tropas: Avançar, Seguir ou Defender.");
+            default:
+                return "";
+        }
+    }
+
     private void DesenharAlertasBatalha(float w, float h, LiderController lider)
     {
         // Contagem de renascimento (5 segundos, bem visível no centro)
@@ -10820,22 +11313,40 @@ public class HUDXbox : MonoBehaviour
             }
         }
 
-        // Aviso de conquista desbloqueada
-        if (!string.IsNullOrEmpty(ProgressoOrbit.toastConquista) &&
-            Time.unscaledTime < ProgressoOrbit.toastAteQuando)
-        {
-            Rect toast = new Rect((w - 620f) / 2f, h - 158f, 620f, 40f);
-            Color corAnt = GUI.color;
-            GUI.color = new Color(0.10f, 0.08f, 0.02f, 0.90f);
-            GUI.DrawTexture(toast, texBranca);
-            GUI.color = corAnt;
-            DesenharBordaRetangulo(toast, new Color(1f, 0.85f, 0.25f, 0.95f), 2f);
+        DesenharToastConquista(w, h, h - 158f);
+    }
 
-            GUIStyle estiloToast = new GUIStyle(estiloHeaderTexto);
-            estiloToast.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
-            estiloToast.normal.textColor = new Color(1f, 0.90f, 0.40f);
-            GUI.Label(toast, "★ " + ProgressoOrbit.toastConquista + " ★", estiloToast);
-        }
+    // Aviso discreto de conquista desbloqueada / nova patente:
+    // pílula de vidro escuro com moldura ciano (padrão visual,
+    // sem dourado permanente e sem sombra de texto), uma por
+    // vez pela fila do ProgressoOrbit. Vale no menu, no fim de
+    // partida e na batalha — nenhuma tela nova.
+    private void DesenharToastConquista(float w, float h, float y)
+    {
+        ProgressoOrbit.AvancarToastSeExpirou();
+        if (string.IsNullOrEmpty(ProgressoOrbit.toastConquista) ||
+            Time.unscaledTime >= ProgressoOrbit.toastAteQuando)
+            return;
+
+        float largToast = Mathf.Min(620f, w - 32f);
+        Rect toast = new Rect((w - largToast) / 2f,
+            Mathf.Min(y, h - 48f), largToast, 40f);
+        Color corAnt = GUI.color;
+        GUI.color = new Color(0.03f, 0.10f, 0.16f, 0.92f);
+        GUI.DrawTexture(toast, texBranca);
+        GUI.color = corAnt;
+        DesenharBordaRetangulo(toast,
+            new Color(0.30f, 0.90f, 1f, 0.95f), 2f);
+
+        GUIStyle estiloToast = CriarEstiloLobby(estiloHeaderTexto);
+        estiloToast.fontSize =
+            Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
+        estiloToast.alignment = TextAnchor.MiddleCenter;
+        estiloToast.normal.textColor = new Color(0.85f, 0.97f, 1f);
+        string textoToast = "★ " + ProgressoOrbit.toastConquista + " ★";
+        AjustarFonteParaCaber(estiloToast, textoToast,
+            largToast - 24f, 11);
+        GUI.Label(toast, textoToast, estiloToast);
     }
 
     private void DesenharMinimapa(float mapX, float mapY, float mapW, float mapH, LiderController lider)
@@ -11051,6 +11562,8 @@ public class HUDXbox : MonoBehaviour
         float tamPonto, int segmentos)
     {
         if (raio <= 0f || segmentos < 4) return;
+        if (OpcoesOrbit.qualidadeGrafica <= 0)
+            segmentos = Mathf.Max(8, segmentos / 2);
         Color corAnt = GUI.color;
         GUI.color = cor;
         for (int i = 0; i < segmentos; i++)
@@ -11067,10 +11580,15 @@ public class HUDXbox : MonoBehaviour
     // Ponto do minimapa com borda escura para destacar do fundo.
     private void DesenharPontoMinimapa(Vector2 centro, float tamanho, Color cor)
     {
-        GUI.color = new Color(0.03f, 0.05f, 0.08f, 0.95f);
-        float tamBorda = tamanho + 2.5f;
-        GUI.DrawTexture(new Rect(centro.x - tamBorda / 2f, centro.y - tamBorda / 2f,
-            tamBorda, tamBorda), texBranca);
+        // Na Baixa, sem a borda escura: metade dos DrawTexture do
+        // minimapa (um por tropa, a cada OnGUI) no Xbox.
+        if (OpcoesOrbit.qualidadeGrafica > 0)
+        {
+            GUI.color = new Color(0.03f, 0.05f, 0.08f, 0.95f);
+            float tamBorda = tamanho + 2.5f;
+            GUI.DrawTexture(new Rect(centro.x - tamBorda / 2f, centro.y - tamBorda / 2f,
+                tamBorda, tamBorda), texBranca);
+        }
         GUI.color = cor;
         GUI.DrawTexture(new Rect(centro.x - tamanho / 2f, centro.y - tamanho / 2f,
             tamanho, tamanho), texBranca);

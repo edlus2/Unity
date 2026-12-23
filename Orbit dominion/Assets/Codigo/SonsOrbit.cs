@@ -1403,8 +1403,46 @@ public static class SonsOrbit
 // repassa o quadro para o SonsOrbit cuidar do fade da camada de ataque.
 public class SonsOrbitDriver : MonoBehaviour
 {
+    // Contador de FPS discreto, SÓ no log do Console (nenhuma UI
+    // nova): a cada 5 s de batalha, uma linha com FPS médio, pior
+    // quadro da janela, qualidade gráfica e tropas em campo. É a
+    // régua para conferir a fluidez no Xbox sem achismo — no PC,
+    // aparece no Console do Unity durante o Play.
+    private float janelaFps = 0f;
+    private int quadrosFps = 0;
+    private float piorQuadroMs = 0f;
+
     void Update()
     {
         SonsOrbit.AtualizarIntensidadeMusica();
+
+        bool emBatalha = GameManager.Instance != null &&
+            GameManager.Instance.JogoEstaAtivo();
+        if (!emBatalha)
+        {
+            janelaFps = 0f;
+            quadrosFps = 0;
+            piorQuadroMs = 0f;
+            return;
+        }
+        float dt = Time.unscaledDeltaTime;
+        if (dt <= 0f) return;
+        janelaFps += dt;
+        quadrosFps++;
+        float ms = dt * 1000f;
+        if (ms > piorQuadroMs) piorQuadroMs = ms;
+        if (janelaFps >= 5f)
+        {
+            float fpsMedio = quadrosFps / janelaFps;
+            Debug.Log("[Orbit FPS] media " +
+                fpsMedio.ToString("0.0") +
+                " | pior quadro " + piorQuadroMs.ToString("0") +
+                " ms | qualidade " + OpcoesOrbit.qualidadeGrafica +
+                " (0 Baixa/1 Media/2 Alta) | tropas " +
+                RegistroOrbit.Tropas.Count);
+            janelaFps = 0f;
+            quadrosFps = 0;
+            piorQuadroMs = 0f;
+        }
     }
 }

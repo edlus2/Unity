@@ -288,6 +288,30 @@ public class PerfilManager : MonoBehaviour
         TudoGratisParaTeste ? catalogoSkins.Count : skinsCompradas.Count;
     public int QuantidadeTropasCompradas() =>
         TudoGratisParaTeste ? catalogoTropas.Count : tropasCompradas.Count;
+
+    // Coleção REAL do save, ignorando o modo de teste: é o que
+    // conquista (Colecionador) e a tela de Progresso mostram,
+    // para o "tudo liberado" não fingir coleção completa nem
+    // desbloquear conquista sozinho. Skins contam só as
+    // personalizadas (1..3), sem as 10 padrão.
+    public int QuantidadeLideresCompradosReais() => lideresComprados.Count;
+    public int QuantidadeTropasCompradasReais() => tropasCompradas.Count;
+    public int QuantidadeSkinsCompradasReais() =>
+        catalogoSkins.FindAll(s => s.numeroSkin > 0 &&
+            skinsCompradas.Contains(s.id)).Count;
+
+    // Fases distintas da Campanha já concluídas (0..30), pelo
+    // save: nível fechado vale 10; senão, as fases antes da
+    // liberada atual. Repetir fase não infla este número.
+    public int FasesCampanhaConcluidasDistintas()
+    {
+        int total = 0;
+        for (int n = 0; n < 3; n++)
+            total += nivelCampanhaConcluido[n]
+                ? 10
+                : Mathf.Clamp(faseCampanhaDesbloqueada[n] - 1, 0, 9);
+        return total;
+    }
     public void DesbloquearSkinGratis(int id) { if (!skinsCompradas.Contains(id)) { skinsCompradas.Add(id); SalvarPerfil(); } }
     public void DesbloquearTropaGratis(int id) { if (!tropasCompradas.Contains(id)) { tropasCompradas.Add(id); SalvarPerfil(); } }
 
