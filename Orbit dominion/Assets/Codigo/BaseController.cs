@@ -1230,26 +1230,16 @@ public class BaseController : MonoBehaviour
     {
         if (t.Find("Pad_Base") != null) return;
         int bioma = Mathf.Clamp(MapaTerrenoOrbit.IndiceMapaAtual, 0, 4);
-        float largura = ehBaseCentral ? 8.8f : 7.2f;
-        float profundidade = ehBaseCentral ? 7.6f : 6.2f;
+        float largura = ehBaseCentral ? 7.5f : 6.1f;
+        float profundidade = ehBaseCentral ? 6.5f : 5.3f;
 
         GameObject pad = new GameObject("Pad_Base");
         pad.transform.SetParent(t, false);
         Transform pt = pad.transform;
 
-        // Avental de terra dissolvendo no chao (alfa irregular).
-        GameObject avental = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        avental.name = "Pad_AventalTerra";
-        Destroy(avental.GetComponent<Collider>());
-        avental.transform.SetParent(pt, false);
-        avental.transform.localPosition = new Vector3(0f, 0.015f, 0f);
-        avental.transform.localScale = new Vector3(
-            (largura + 5.2f) / 10f, 1f, (profundidade + 5.2f) / 10f);
-        MeshRenderer mrAvental = avental.GetComponent<MeshRenderer>();
-        mrAvental.sharedMaterial = MaterialAventalPad(bioma);
-        mrAvental.shadowCastingMode =
-            UnityEngine.Rendering.ShadowCastingMode.Off;
-        mrAvental.receiveShadows = true;
+        // Sem avental de terra (23/12, pedido do Edlu): o retangulo
+        // marrom sobrava na frente/atras de todas as bases. A laje
+        // agora fica rente ao modelo da base.
 
         // Saia da fundacao: faixa escura enterrada, aparece onde o
         // terreno desce e da peso de construcao assentada.
@@ -1261,7 +1251,7 @@ public class BaseController : MonoBehaviour
         // Plinto onde a base assenta (a base nasce no solo e emerge
         // dele, parecendo parafusada na fundacao).
         CriarPrismaPad(pt, "Pad_Plintho",
-            (ehBaseCentral ? 7.5f : 6.1f), (ehBaseCentral ? 6.5f : 5.3f),
+            (ehBaseCentral ? 7.1f : 5.8f), (ehBaseCentral ? 6.1f : 5.0f),
             0.21f, 0.05f, 0.16f, MaterialPadBioma(bioma, false));
 
         // Faixa emissiva da faccao contornando a laje (cor do dono).
@@ -1304,13 +1294,13 @@ public class BaseController : MonoBehaviour
         // Rampa frontal (+Z local = frente da base) descendo da laje
         // para a estrada, com bordas laterais baixas.
         ModeloOrbit.Parte(pt, "Pad_Rampa", PrimitiveType.Cube,
-            new Vector3(0f, 0.045f, profundidade * 0.5f + 0.62f),
-            new Vector3(2.5f, 0.10f, 1.75f), new Vector3(9f, 0f, 0f),
+            new Vector3(0f, 0.045f, profundidade * 0.5f + 0.38f),
+            new Vector3(2.5f, 0.10f, 1.15f), new Vector3(9f, 0f, 0f),
             new Color(0.38f, 0.40f, 0.43f));
         for (int sx = -1; sx <= 1; sx += 2)
             ModeloOrbit.Parte(pt, "Pad_RampaBorda", PrimitiveType.Cube,
-                new Vector3(sx * 1.32f, 0.10f, profundidade * 0.5f + 0.62f),
-                new Vector3(0.14f, 0.20f, 1.75f), new Vector3(9f, 0f, 0f),
+                new Vector3(sx * 1.32f, 0.10f, profundidade * 0.5f + 0.38f),
+                new Vector3(0.14f, 0.20f, 1.15f), new Vector3(9f, 0f, 0f),
                 metalPad);
     }
 

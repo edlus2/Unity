@@ -4523,12 +4523,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Transform t = lagoa.transform;
 
         // Margem de areia/lama molhada dissolvendo na grama.
-        GameObject margem = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        margem.name = "Margem_Lagoa";
-        Destroy(margem.GetComponent<Collider>());
+        // Forma irregular na geometria (23/12, foto do Edlu): antes era
+        // um Plane quadrado e a poca saia quadrada na grama.
+        GameObject margem = CriarDiscoIrregularLagoa(
+            "Margem_Lagoa", 3.55f, 2.85f, numero * 13 + 7, 0.20f);
         margem.transform.SetParent(t, false);
         margem.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-        margem.transform.localScale = new Vector3(0.68f, 1f, 0.54f);
         MeshRenderer mrMargem = margem.GetComponent<MeshRenderer>();
         mrMargem.sharedMaterial = MaterialDiscoLagoa(pantano, false);
         mrMargem.shadowCastingMode =
@@ -4537,31 +4537,27 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         // Agua com profundidade pintada e brilho animado (AguaOrbit
         // anima a cor do material; a textura radial fica).
-        GameObject agua = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        agua.name = "Agua_Lagoa";
-        Destroy(agua.GetComponent<Collider>());
+        GameObject agua = CriarDiscoIrregularLagoa(
+            "Agua_Lagoa", 2.95f, 2.32f, numero * 13 + 7, 0.20f);
         agua.transform.SetParent(t, false);
         agua.transform.localPosition = new Vector3(0f, 0.07f, 0f);
-        agua.transform.localScale = new Vector3(0.56f, 1f, 0.44f);
         MeshRenderer mrAgua = agua.GetComponent<MeshRenderer>();
-        Color corAgua = pantano
-            ? new Color(0.55f, 0.85f, 0.78f, 0.92f)
-            : new Color(0.75f, 0.92f, 1f, 0.92f);
+        // Branco: a cor/profundidade ja vem da textura radial; tingir
+        // de azul claro por cima lavava a agua (foto 23/12).
+        Color corAgua = new Color(1f, 1f, 1f, 0.96f);
         mrAgua.sharedMaterial = MaterialDiscoLagoa(pantano, true);
         mrAgua.shadowCastingMode =
             UnityEngine.Rendering.ShadowCastingMode.Off;
         mrAgua.receiveShadows = false;
         AguaOrbit animacao = agua.AddComponent<AguaOrbit>();
         animacao.corBase = corAgua;
-        animacao.escalaBase = agua.transform.localScale;
+        animacao.escalaBase = Vector3.one;
 
         // Reflexo claro deslizando sobre a agua.
-        GameObject reflexo = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        reflexo.name = "Reflexo_Agua";
-        Destroy(reflexo.GetComponent<Collider>());
+        GameObject reflexo = CriarDiscoIrregularLagoa(
+            "Reflexo_Agua", 1.30f, 0.60f, numero * 29 + 3, 0.30f);
         reflexo.transform.SetParent(t, false);
         reflexo.transform.localPosition = new Vector3(-0.9f, 0.11f, 0.5f);
-        reflexo.transform.localScale = new Vector3(0.26f, 1f, 0.12f);
         MeshRenderer mrReflexo = reflexo.GetComponent<MeshRenderer>();
         mrReflexo.sharedMaterial = ModeloOrbit.MaterialTransparente(
             new Color(1f, 1f, 1f, 0.22f));
@@ -4570,7 +4566,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         mrReflexo.receiveShadows = false;
         AguaOrbit animReflexo = reflexo.AddComponent<AguaOrbit>();
         animReflexo.corBase = new Color(1f, 1f, 1f, 0.22f);
-        animReflexo.escalaBase = reflexo.transform.localScale;
+        animReflexo.escalaBase = Vector3.one;
         animReflexo.deslizar = true;
 
         // Pedras e junco na margem (todos os biomas com lagoa).
@@ -4616,6 +4612,72 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     new Color(0.24f, 0.52f, 0.30f), false, false);
             }
         }
+    }
+
+    // Disco de margem/agua com contorno natural: aneis com raio
+    // variando por angulo (ruido suave + lobulos), UV radial para a
+    // textura de profundidade casar com a forma. Sem collider.
+    private static GameObject CriarDiscoIrregularLagoa(
+        string nome, float raioX, float raioZ, int semente,
+        float irregularidade)
+    {
+        const int segmentos = 40;
+        const int aneis = 4;
+        var vertices = new List<Vector3> { Vector3.zero };
+        var uvs = new List<Vector2> { new Vector2(0.5f, 0.5f) };
+        var triangulos = new List<int>();
+        float fase1 = semente * 0.37f;
+        float fase2 = semente * 0.91f + 2.1f;
+        for (int anel = 1; anel <= aneis; anel++)
+        {
+            float fracao = anel / (float)aneis;
+            for (int i = 0; i < segmentos; i++)
+            {
+                float angulo = i / (float)segmentos * Mathf.PI * 2f;
+                float onda = Mathf.Sin(angulo * 3f + fase1) * 0.55f
+                           + Mathf.Sin(angulo * 5f + fase2) * 0.30f
+                           + Mathf.Sin(angulo * 8f + fase1 * 2f) * 0.15f;
+                float raio = fracao * (1f + onda * irregularidade
+                    * fracao);
+                float x = Mathf.Cos(angulo) * raioX * raio;
+                float z = Mathf.Sin(angulo) * raioZ * raio;
+                vertices.Add(new Vector3(x, 0f, z));
+                uvs.Add(new Vector2(0.5f + Mathf.Cos(angulo) * fracao * 0.5f,
+                                    0.5f + Mathf.Sin(angulo) * fracao * 0.5f));
+            }
+        }
+        for (int i = 0; i < segmentos; i++)
+        {
+            int j = (i + 1) % segmentos;
+            triangulos.Add(0);
+            triangulos.Add(1 + j);
+            triangulos.Add(1 + i);
+        }
+        for (int anel = 0; anel < aneis - 1; anel++)
+        {
+            int iniA = 1 + anel * segmentos;
+            int iniB = iniA + segmentos;
+            for (int i = 0; i < segmentos; i++)
+            {
+                int j = (i + 1) % segmentos;
+                triangulos.Add(iniA + i);
+                triangulos.Add(iniB + j);
+                triangulos.Add(iniB + i);
+                triangulos.Add(iniA + i);
+                triangulos.Add(iniA + j);
+                triangulos.Add(iniB + j);
+            }
+        }
+        Mesh malha = new Mesh { name = nome };
+        malha.SetVertices(vertices);
+        malha.SetUVs(0, uvs);
+        malha.SetTriangles(triangulos, 0);
+        malha.RecalculateNormals();
+        malha.RecalculateBounds();
+        GameObject obj = new GameObject(nome);
+        obj.AddComponent<MeshFilter>().sharedMesh = malha;
+        obj.AddComponent<MeshRenderer>();
+        return obj;
     }
 
     private static readonly Dictionary<int, Material> materiaisLagoa =
@@ -4695,7 +4757,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
             (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
         material.SetInt("_ZWrite", 0);
         if (urp && material.HasProperty("_Surface"))
+        {
             material.SetFloat("_Surface", 1f);
+            // Sem a keyword o URP ignora o alfa da textura e a poca
+            // vira um quadrado chapado (foto 23/12).
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.DisableKeyword("_ALPHATEST_ON");
+        }
         if (material.HasProperty("_Smoothness"))
             material.SetFloat("_Smoothness", agua ? 0.92f : 0.25f);
         material.renderQueue = agua ? 2960 : 2940;
