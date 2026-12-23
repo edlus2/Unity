@@ -53,7 +53,7 @@ public class HUDXbox : MonoBehaviour
     private int abaBolsa = 0; // 0 = Personagem, 1 = Soldados, 2 = Skins
     private int abaLoja = 0;  // 0 = Personagem, 1 = Soldados, 2 = Skins
     private int filtroConquistas = 0; // 0 = Todas, 1 = Em progresso, 2 = Concluídas
-    private Vector2 scrollPosConquistas = Vector2.zero; // rolagem da grade (20 conquistas)
+    private Vector2 scrollPosConquistas = Vector2.zero; // rolagem da grade (20 famílias)
     private int slotBolsaSelecionado = 0;
     private int slotAbertoParaTroca = -1;
 
@@ -410,6 +410,28 @@ public class HUDXbox : MonoBehaviour
     private Texture2D ObterBotaoDesenhado(string nome)
     {
         return ObterImagemResources("Modelos3D/Botoes/" + nome);
+    }
+
+    // Emblema da conquista (kit de emblemas, 23/12): primeiro o
+    // da família no nível atual, PNG individual em
+    // Resources/Modelos3D/Botoes/Conquista_<familia>_<1-5>.png
+    // (losangos embaixo = nível; branco/cinza tingível, o card
+    // tinge dourado/ciano). Sem ele (pacote não extraído), cai
+    // para o emblema antigo Conquista_<idEmblema>.png; sem
+    // nenhum, null e quem chamou usa o ícone/estrela de sempre.
+    private Texture2D ObterEmblemaConquista(string idFamilia,
+        int nivel, string idEmblema)
+    {
+        if (!string.IsNullOrEmpty(idFamilia) && nivel >= 1)
+        {
+            Texture2D porNivel = ObterBotaoDesenhado(
+                "Conquista_" + idFamilia + "_" +
+                Mathf.Clamp(nivel, 1, 5));
+            if (porNivel != null) return porNivel;
+        }
+        if (!string.IsNullOrEmpty(idEmblema))
+            return ObterBotaoDesenhado("Conquista_" + idEmblema);
+        return null;
     }
 
     // Ícones das patentes (sistema de 25: Recruta/Elite/Tenente/
@@ -1564,8 +1586,9 @@ public class HUDXbox : MonoBehaviour
         }
 
         // Conquistas: [Y] no controle / [Q/E] no teclado gira o
-        // filtro (Todas / Em progresso / Concluídas) e D-pad
-        // cima/baixo rola a grade (20 conquistas; no mouse é a
+        // filtro (Todas / Em progresso / Concluídas = família
+        // no Nv. 5) e D-pad cima/baixo rola a grade (20
+        // famílias; no mouse é a
         // roda, pela ScrollView). Voltar é [B]/ESC ou LB/RB
         // nas abas (tratado acima). Nenhum botão novo.
         if (telaAtual == TelaMenu.Conquistas)
@@ -1638,9 +1661,14 @@ public class HUDXbox : MonoBehaviour
                 }
                 else if (focoEscolherModo == 1)
                 {
-                    difSelecionada = 0;
-                    focoTorreNivel = 0;
-                    faseSelecionada = perfil.faseCampanhaDesbloqueada[0];
+                    // Continua de onde parou: maior nível já
+                    // liberado, na fase atual dele (antes sempre
+                    // voltava ao Fácil e exigia trocar de aba).
+                    difSelecionada = perfil.NivelTorreEstaLiberado(2) ? 2
+                        : (perfil.NivelTorreEstaLiberado(1) ? 1 : 0);
+                    focoTorreNivel = difSelecionada;
+                    faseSelecionada = Mathf.Clamp(
+                        perfil.faseCampanhaDesbloqueada[difSelecionada], 1, 10);
                     telaAtual = TelaMenu.PrepCampanha;
                 }
                 else if (focoEscolherModo == 2)
@@ -1797,29 +1825,19 @@ public class HUDXbox : MonoBehaviour
                 return;
             }
 
-            int maxDesbloqueada = perfil.faseCampanhaDesbloqueada[difSelecionada];
+            int maxDesbloqueada = Mathf.Clamp(
+                perfil.faseCampanhaDesbloqueada[Mathf.Clamp(difSelecionada, 0, 2)], 1, 10);
 
+            // Seta só anda na grade: na borda ela para (antes
+            // pulava de nível e perdia a fase escolhida). Trocar
+            // de nível é LB/RB ou clique na aba.
             if (dir.x > 0f)
             {
                 if (faseSelecionada < maxDesbloqueada) faseSelecionada++;
-                else if (perfil.NivelTorreEstaLiberado((difSelecionada + 1) % 3))
-                {
-                    difSelecionada = (difSelecionada + 1) % 3;
-                    faseSelecionada = perfil.faseCampanhaDesbloqueada[difSelecionada];
-                }
             }
             else if (dir.x < 0f)
             {
                 if (faseSelecionada > 1) faseSelecionada--;
-                else
-                {
-                    int ant = (difSelecionada + 2) % 3;
-                    if (perfil.NivelTorreEstaLiberado(ant))
-                    {
-                        difSelecionada = ant;
-                        faseSelecionada = perfil.faseCampanhaDesbloqueada[difSelecionada];
-                    }
-                }
             }
             else if (dir.y < 0f)
             {
@@ -5286,7 +5304,7 @@ public class HUDXbox : MonoBehaviour
                 ScaleMode.ScaleToFit, true);
         DesenharLabelLobby(new Rect(xNums + 26f, 32f, 92f, 26f),
             ProgressoOrbit.TotalConquistasDesbloqueadas + "/" +
-            ProgressoOrbit.Conquistas.Count, stNum);
+            ProgressoOrbit.TotalNiveisConquistas, stNum);
 
         // Patente: ícone + nome + barrinha de XP até a próxima.
         float largPat = 210f;
@@ -5793,8 +5811,11 @@ public class HUDXbox : MonoBehaviour
                 3,
                 ObterArteModo(1, imgCardTorreFases)))
             {
-                difSelecionada = 0;
-                faseSelecionada = perfil.faseCampanhaDesbloqueada[0];
+                // Continua de onde parou (maior nível liberado).
+                difSelecionada = perfil.NivelTorreEstaLiberado(2) ? 2
+                    : (perfil.NivelTorreEstaLiberado(1) ? 1 : 0);
+                faseSelecionada = Mathf.Clamp(
+                    perfil.faseCampanhaDesbloqueada[difSelecionada], 1, 10);
                 telaAtual = TelaMenu.PrepCampanha;
             }
 
@@ -6292,7 +6313,14 @@ public class HUDXbox : MonoBehaviour
                     : (niveis[n] + " [BLOQUEADO]"), stNiv);
             }
 
-            string dicaDesbloqueio = !perfil.NivelTorreEstaLiberado(1)
+            string dicaDesbloqueio =
+                (perfil.nivelCampanhaConcluido[difSelecionada] &&
+                 difSelecionada < 2)
+                ? "Nível concluído! O " +
+                  niveis[difSelecionada + 1].Substring(3) +
+                  " já está liberado — troque na aba acima" +
+                  Btn(" (LB/RB).", ".")
+                : !perfil.NivelTorreEstaLiberado(1)
                 ? "Complete a Fase 10 do Modo Fácil para liberar o Modo Normal!"
                 : (!perfil.NivelTorreEstaLiberado(2)
                     ? "Complete a Fase 10 do Modo Normal para liberar o Modo Avançado!"
@@ -6307,7 +6335,8 @@ public class HUDXbox : MonoBehaviour
             stDica.normal.textColor = new Color(1f, 0.88f, 0.45f);
             GUI.Label(rDica, "⚠ " + dicaDesbloqueio, stDica);
 
-            int maxDesbloqueada = perfil.faseCampanhaDesbloqueada[difSelecionada];
+            int maxDesbloqueada = Mathf.Clamp(
+                perfil.faseCampanhaDesbloqueada[Mathf.Clamp(difSelecionada, 0, 2)], 1, 10);
             string[] nomesCenarios = { "Planície", "Deserto", "Base Lunar", "Pântano", "Cratera" };
             float gradeY = janelaTorre.y + 114f;
             float rodapeH = 62f;
@@ -6324,7 +6353,10 @@ public class HUDXbox : MonoBehaviour
                 bool selecionada = (faseSelecionada == f);
                 bool ehMiniChefe = (f == 5);
                 bool ehChefeFinal = (f == 10);
-                int idxMapa = (f - 1) % 5;
+                bool faseConcluida =
+                    perfil.FaseCampanhaJaConcluida(difSelecionada, f);
+                // Mesmo mapa que a batalha gera (regra única).
+                int idxMapa = GameManager.IndiceMapaCampanha(f);
                 Rect rFase = new Rect(
                     janelaTorre.x + pad + col * (largCardFase + espacoCard),
                     gradeY + lin * (altCardFase + espacoCard),
@@ -6376,8 +6408,12 @@ public class HUDXbox : MonoBehaviour
                         meioY + meioH * 0.72f + 1f, rFase.width - 20f,
                         Mathf.Max(20f, meioH * 0.28f - 2f));
                     DesenharPecaKit("PilulaRecompensa", rPilFase);
+                    // Valor real da vitória (com bônus de chefe;
+                    // repetir fase concluída paga 40%).
                     GUI.Label(rPilFase,
-                        "Recompensa: +" + (100 + difSelecionada * 60 + f * 25) +
+                        (faseConcluida ? "Repetir: +" : "Recompensa: +") +
+                        GameManager.RecompensaMoedasCampanha(
+                            difSelecionada, f, !faseConcluida) +
                         " Moedas", stRecompFase);
                 }
                 else if (texCadeado != null)
@@ -6415,9 +6451,13 @@ public class HUDXbox : MonoBehaviour
                 string txtSelo = !liberada
                     ? ("BLOQUEADA" + (ehMiniChefe ? " • MINI-CHEFE"
                         : (ehChefeFinal ? " • CHEFE FINAL" : "")))
-                    : (ehChefeFinal ? "CHEFE FINAL"
-                        : (ehMiniChefe ? "MINI-CHEFE"
-                        : (selecionada ? "► PRONTA" : "LIBERADA")));
+                    : (ehChefeFinal
+                        ? (faseConcluida ? "CHEFE FINAL ✓" : "CHEFE FINAL")
+                        : (ehMiniChefe
+                            ? (faseConcluida ? "MINI-CHEFE ✓" : "MINI-CHEFE")
+                            : (faseConcluida
+                                ? (selecionada ? "► CONCLUÍDA" : "✓ CONCLUÍDA")
+                                : (selecionada ? "► PRONTA" : "LIBERADA"))));
                 GUI.Label(rSelo, txtSelo, stSelo);
             }
 
@@ -6996,7 +7036,7 @@ public class HUDXbox : MonoBehaviour
             "Cura do Médico: " + ProgressoOrbit.curaMedicoTotal,
             "Conquistas: " +
                 ProgressoOrbit.TotalConquistasDesbloqueadas + "/" +
-                ProgressoOrbit.Conquistas.Count
+                ProgressoOrbit.TotalNiveisConquistas + " níveis"
         };
         string[] detalhesStats =
         {
@@ -7092,16 +7132,30 @@ public class HUDXbox : MonoBehaviour
             DesenharPlacaProgresso(card, false);
             GUI.Label(new Rect(card.x + 16f, card.center.y - 16f,
                 card.width - 32f, 32f),
-                "Todas as conquistas desbloqueadas! ★", stConqNome);
+                "Todas as famílias no nível 5! ★", stConqNome);
         }
         for (int i = 0; i < proximas.Count; i++)
         {
-            ProgressoOrbit.Conquista c = proximas[i];
+            ProgressoOrbit.FamiliaConquista c = proximas[i];
             Rect card = new Rect(xConq,
                 yCards + i * (altConq + espCard), largConq, altConq);
             DesenharPlacaProgresso(card, false);
             float textoConqX = card.x + 14f;
-            if (DesenharIconeKit(new Rect(card.x + 12f,
+            // Emblema próprio da família/nível; sem o PNG,
+            // ícone genérico de conquista do kit.
+            Texture2D emblemaProxima = ObterEmblemaConquista(
+                c.id, c.NivelAtual, c.idEmblema);
+            if (emblemaProxima != null)
+            {
+                Color corAntP = GUI.color;
+                GUI.color = new Color(0.65f, 0.88f, 1f);
+                GUI.DrawTexture(new Rect(card.x + 12f,
+                    card.y + 12f, 26f, 26f), emblemaProxima,
+                    ScaleMode.ScaleToFit, true);
+                GUI.color = corAntP;
+                textoConqX = card.x + 48f;
+            }
+            else if (DesenharIconeKit(new Rect(card.x + 12f,
                 card.y + 12f, 26f, 26f), "Icone_Conquista"))
                 textoConqX = card.x + 48f;
             // Tres faixas proprias dentro do card: nome+numero,
@@ -7110,19 +7164,24 @@ public class HUDXbox : MonoBehaviour
             float faixaNome = Mathf.Clamp(card.height * 0.36f, 20f, 28f);
             float faixaBarra = 11f;
             GUI.Label(new Rect(textoConqX, card.y + 3f,
-                card.xMax - textoConqX - 92f, faixaNome),
-                c.nome, stConqNome);
-            GUI.Label(new Rect(card.xMax - 88f, card.y + 3f, 76f,
-                faixaNome), c.Progresso + " / " + c.meta, stConqNum);
+                card.xMax - textoConqX - 132f, faixaNome),
+                c.nome + "  Nv. " + c.NivelAtual + "/5", stConqNome);
+            GUI.Label(new Rect(card.xMax - 128f, card.y + 3f, 116f,
+                faixaNome),
+                c.Progresso + "/" + c.MetaAtual + " • " +
+                c.PercentualAtual + "%", stConqNum);
             float barraY = card.y + 5f + faixaNome;
             DesenharBarraProgresso(new Rect(card.x + 14f, barraY,
                 card.width - 28f, faixaBarra),
-                c.meta > 0 ? c.Progresso / (float)c.meta : 0f,
+                c.FracaoAtual,
                 new Color(0.25f, 0.90f, 0.45f));
             GUI.Label(new Rect(textoConqX, barraY + faixaBarra + 3f,
                 card.xMax - textoConqX - 12f,
                 Mathf.Max(14f, card.yMax - barraY - faixaBarra - 7f)),
-                c.descricao, stConqDesc);
+                c.DescricaoAtual + "  (+" +
+                c.ProximoNivel.recompensaXp + " XP, +" +
+                c.ProximoNivel.recompensaMoedas + " moedas)",
+                stConqDesc);
         }
     }
 
@@ -7154,13 +7213,14 @@ public class HUDXbox : MonoBehaviour
     }
 
     // Tela CONQUISTAS no layout da referência do Edlu: título +
-    // COMPLETAS n/total + % + barra no topo, filtros TODAS / EM
-    // PROGRESSO / CONCLUÍDAS funcionais ([Y] no controle, [Q/E] no
-    // teclado e clique do mouse) e grade de 2 colunas com as
-    // conquistas reais (emblema, nome, descrição, recompensa,
-    // barra segmentada real, atual/meta e CONCLUÍDA verde).
-    // São 20: a grade rola (roda do mouse / D-pad cima-baixo)
-    // com card em altura legível, igual à Bolsa/Loja.
+    // NÍVEIS COMPLETOS n/100 + % + barra no topo, filtros TODAS
+    // / EM PROGRESSO / CONCLUÍDAS (família no Nv. 5) funcionais
+    // ([Y] no controle, [Q/E] no teclado e clique do mouse) e
+    // grade de 2 colunas com as 20 famílias (emblema, nome,
+    // nível atual, descrição da próxima meta, recompensa em XP
+    // + moedas, bolinhas dos níveis, barra segmentada real,
+    // atual/meta e %). A grade rola (roda do mouse / D-pad
+    // cima-baixo) com card em altura legível, igual à Bolsa/Loja.
     // Dados/nomes/valores são os do ProgressoOrbit, sem inventar.
     // Padrão visual nosso, sem Voltar grande e sem cortar.
     private void DesenharTelaConquistas(float w, float h, PerfilManager perfil)
@@ -7175,7 +7235,7 @@ public class HUDXbox : MonoBehaviour
         DesenharCantoneiras(janela,
             new Color(0.35f, 0.92f, 1f, 0.85f), 26f, 3f);
 
-        int total = ProgressoOrbit.Conquistas.Count;
+        int total = ProgressoOrbit.TotalNiveisConquistas;
         int completas = ProgressoOrbit.TotalConquistasDesbloqueadas;
         float fracao = total > 0 ? completas / (float)total : 0f;
         int percentual = Mathf.RoundToInt(fracao * 100f);
@@ -7210,9 +7270,14 @@ public class HUDXbox : MonoBehaviour
         stCompletas.fontSize = 16;
         stCompletas.alignment = TextAnchor.MiddleLeft;
         stCompletas.normal.textColor = new Color(0.85f, 0.94f, 1f);
+        AjustarFonteParaCaber(stCompletas,
+            "NÍVEIS COMPLETOS: 100 / 100  (20/20 famílias no Nv. 5)",
+            largCompletas - 64f, 11);
         GUI.Label(new Rect(completasX, janela.y + 8f,
             largCompletas - 64f, 24f),
-            "COMPLETAS: " + completas + " / " + total, stCompletas);
+            "NÍVEIS COMPLETOS: " + completas + " / " + total +
+            "  (" + ProgressoOrbit.TotalFamiliasConcluidas +
+            "/20 famílias no Nv. 5)", stCompletas);
         GUIStyle stPercentual = CriarEstiloLobby(estiloHeaderTexto);
         stPercentual.fontSize = 14;
         stPercentual.alignment = TextAnchor.MiddleCenter;
@@ -7257,11 +7322,12 @@ public class HUDXbox : MonoBehaviour
 
         // ---------- grade 2 colunas ----------
         var filtradas = new System.Collections.Generic.List<
-            ProgressoOrbit.Conquista>();
-        foreach (ProgressoOrbit.Conquista c in ProgressoOrbit.Conquistas)
+            ProgressoOrbit.FamiliaConquista>();
+        foreach (ProgressoOrbit.FamiliaConquista c in
+            ProgressoOrbit.Conquistas)
         {
-            if (filtroConquistas == 1 && c.Desbloqueada) continue;
-            if (filtroConquistas == 2 && !c.Desbloqueada) continue;
+            if (filtroConquistas == 1 && c.Concluida) continue;
+            if (filtroConquistas == 2 && !c.Concluida) continue;
             filtradas.Add(c);
         }
 
@@ -7272,7 +7338,7 @@ public class HUDXbox : MonoBehaviour
         // Card em altura fixa legível; o que passar da janela
         // rola (16 px reservados para a barra de rolagem).
         float largCard = (conteudoW - 16f - espGrade) / 2f;
-        float altCard = 86f;
+        float altCard = 96f;
         float alturaConteudoGrade =
             linhas * altCard + (linhas - 1) * espGrade;
 
@@ -7285,8 +7351,8 @@ public class HUDXbox : MonoBehaviour
             GUI.Label(new Rect(conteudoX, gradeY + gradeH / 2f - 20f,
                 conteudoW, 40f),
                 filtroConquistas == 2
-                    ? "Nenhuma conquista concluída ainda — a primeira está perto!"
-                    : "Todas as conquistas concluídas! ★", stVazio);
+                    ? "Nenhuma família no nível 5 ainda — siga evoluindo!"
+                    : "Todas as famílias no nível 5! ★", stVazio);
             return;
         }
 
@@ -7310,6 +7376,11 @@ public class HUDXbox : MonoBehaviour
         stContagem.fontSize = 14;
         stContagem.alignment = TextAnchor.MiddleRight;
         stContagem.normal.textColor = Color.white;
+        GUIStyle stNiveis = CriarEstiloLobby(estiloHeaderTexto);
+        stNiveis.fontSize = 13;
+        stNiveis.fontStyle = FontStyle.Normal;
+        stNiveis.alignment = TextAnchor.MiddleLeft;
+        stNiveis.normal.textColor = new Color(0.82f, 0.90f, 1f);
 
         scrollPosConquistas = GUI.BeginScrollView(
             new Rect(conteudoX, gradeY, conteudoW, gradeH),
@@ -7318,8 +7389,8 @@ public class HUDXbox : MonoBehaviour
 
         for (int i = 0; i < filtradas.Count; i++)
         {
-            ProgressoOrbit.Conquista c = filtradas[i];
-            bool feita = c.Desbloqueada;
+            ProgressoOrbit.FamiliaConquista c = filtradas[i];
+            bool feita = c.Concluida;
             int coluna = i % 2;
             int linha = i / 2;
             Rect card = new Rect(
@@ -7338,14 +7409,15 @@ public class HUDXbox : MonoBehaviour
                     new Color(0.40f, 1f, 0.55f, 0.90f), 2f);
             }
 
-            // Emblema próprio da conquista (kit); sem o PNG, ícone
-            // de conquista do kit / estrela (fallback).
+            // Emblema da família no nível atual (kit de
+            // emblemas; fallback p/ o PNG antigo da família);
+            // sem PNG, ícone de conquista do kit (fallback).
             float ladoEmblema = Mathf.Min(altCard - 14f, 68f);
             Rect areaEmblema = new Rect(card.x + 14f,
                 card.center.y - ladoEmblema / 2f,
                 ladoEmblema, ladoEmblema);
-            Texture2D emblema =
-                ObterBotaoDesenhado("Conquista_" + c.id);
+            Texture2D emblema = ObterEmblemaConquista(
+                c.id, c.NivelAtual, c.idEmblema);
             float textoX = card.x + 16f;
             if (emblema != null)
             {
@@ -7364,63 +7436,106 @@ public class HUDXbox : MonoBehaviour
             }
             float largTexto = card.xMax - textoX - 16f;
 
-            // Layout proporcional a altura do card: nome, descricao
-            // e barra em faixas proprias, sem sobrepor em tela baixa.
-            float nomeH = Mathf.Clamp(altCard * 0.30f, 18f, 26f);
+            // Quatro faixas próprias no card de 96: nome+nível e
+            // recompensa, descrição da próxima meta, bolinhas
+            // dos níveis + próxima meta, barra + atual/meta e %.
+            float nomeH = 24f;
             float nomeY = card.y + 4f;
+            float descY = nomeY + nomeH + 1f;
+            float descH = 19f;
+            float niveisY = descY + descH + 2f;
+            float niveisH = 18f;
             float barraH = 11f;
             float barraY = card.yMax - barraH - 8f;
-            float descY = nomeY + nomeH + 1f;
-            float descH = Mathf.Max(14f, barraY - descY - 4f);
-            stDesc.fontSize = altCard < 82f ? 11 : 13;
-            stRecompensa.fontSize = altCard < 82f ? 12 : 14;
-            stContagem.fontSize = altCard < 82f ? 12 : 14;
+            stDesc.fontSize = 13;
+            stRecompensa.fontSize = 13;
+            stContagem.fontSize = 14;
 
-            // Linha do nome: estrela + nome | CONCLUÍDA | recompensa.
-            float recompensaW = 150f;
-            stNome.fontSize = altCard < 82f ? 15 : 17;
+            // Linha do nome: estrela + família + nível atual |
+            // recompensa do próximo nível (XP + moedas; no
+            // teste as moedas creditam no saldo real).
+            float recompensaW = 196f;
+            string textoNome = (feita ? "★ " : "☆ ") + c.nome +
+                "  Nv. " + c.NivelAtual + "/5";
+            stNome.fontSize = 17;
             stNome.normal.textColor = Color.white;
-            AjustarFonteParaCaber(stNome,
-                (feita ? "★ " : "☆ ") + c.nome,
-                largTexto - recompensaW - 124f, 10);
+            AjustarFonteParaCaber(stNome, textoNome,
+                largTexto - recompensaW - 10f, 10);
             GUI.Label(new Rect(textoX, nomeY,
-                largTexto - recompensaW - 118f, nomeH),
-                (feita ? "★ " : "☆ ") + c.nome, stNome);
-            if (feita)
-                GUI.Label(new Rect(card.xMax - 16f - recompensaW - 118f,
-                    nomeY, 112f, nomeH),
-                    "✓ CONCLUÍDA", stConcluida);
+                largTexto - recompensaW - 10f, nomeH),
+                textoNome, stNome);
             Rect areaRecompensa = new Rect(
                 card.xMax - 16f - recompensaW, nomeY,
                 recompensaW, nomeH);
-            if (!DesenharIconeKit(new Rect(areaRecompensa.x,
-                    areaRecompensa.y + 2f, 20f, 20f), "Icone_Moeda"))
-                areaRecompensa.x -= 24f;
-            // No teste tudo já está liberado: a recompensa
-            // credita no saldo real (vale quando o grátis
-            // desligar), e o card diz isso em vez de prometer
-            // compra agora.
-            GUI.Label(areaRecompensa,
-                "+" + c.recompensaMoedas +
-                (PerfilManager.TudoGratisParaTeste
-                    ? " NO SALDO" : " MOEDAS"), stRecompensa);
+            if (feita)
+            {
+                GUI.Label(areaRecompensa, "✓ CONCLUÍDA",
+                    stConcluida);
+            }
+            else
+            {
+                if (!DesenharIconeKit(new Rect(areaRecompensa.x,
+                        areaRecompensa.y + 2f, 20f, 20f),
+                        "Icone_Moeda"))
+                    areaRecompensa.x -= 24f;
+                string textoRecompensa = "+" +
+                    c.ProximoNivel.recompensaXp + " XP • +" +
+                    c.ProximoNivel.recompensaMoedas +
+                    (PerfilManager.TudoGratisParaTeste
+                        ? " NO SALDO" : " MOEDAS");
+                AjustarFonteParaCaber(stRecompensa,
+                    textoRecompensa, recompensaW - 24f, 10);
+                GUI.Label(areaRecompensa, textoRecompensa,
+                    stRecompensa);
+            }
 
             stDesc.wordWrap = false;
-            AjustarFonteParaCaber(stDesc, c.descricao, largTexto, 9);
+            AjustarFonteParaCaber(stDesc, c.DescricaoAtual,
+                largTexto, 9);
             GUI.Label(new Rect(textoX, descY, largTexto, descH),
-                c.descricao, stDesc);
+                c.DescricaoAtual, stDesc);
 
-            // Barra segmentada real + atual/meta.
-            float contagemW = 96f;
+            // Bolinhas dos 5 níveis (cheias = já desbloqueados)
+            // + texto da próxima meta.
+            float bolinha = 13f;
+            float espBolinha = 5f;
+            Color corAntB = GUI.color;
+            for (int n = 0; n < c.niveis.Length; n++)
+            {
+                Rect areaBolinha = new Rect(
+                    textoX + n * (bolinha + espBolinha),
+                    niveisY + (niveisH - 9f) / 2f, bolinha, 9f);
+                GUI.color = n < c.NivelConcluido
+                    ? new Color(0.35f, 0.95f, 0.50f)
+                    : (n == c.NivelConcluido
+                        ? new Color(0.30f, 0.85f, 1f)
+                        : new Color(0.10f, 0.22f, 0.34f, 0.95f));
+                GUI.DrawTexture(areaBolinha, texBranca);
+            }
+            GUI.color = corAntB;
+            float textoNiveisX = textoX +
+                c.niveis.Length * (bolinha + espBolinha) + 8f;
+            stNiveis.fontSize = 13;
+            string textoNiveis = feita
+                ? "Família completa: meta final " + c.MetaAtual
+                : c.NivelConcluido + "/5 níveis • próximo Nv. " +
+                    c.NivelAtual + ": meta " + c.MetaAtual;
+            AjustarFonteParaCaber(stNiveis, textoNiveis,
+                card.xMax - 16f - textoNiveisX, 9);
+            GUI.Label(new Rect(textoNiveisX, niveisY,
+                card.xMax - 16f - textoNiveisX, niveisH),
+                textoNiveis, stNiveis);
+
+            // Barra segmentada real + atual/meta e porcentagem.
+            float contagemW = 150f;
             DesenharBarraSegmentadaConquista(
                 new Rect(textoX, barraY,
                     largTexto - contagemW - 10f, barraH),
-                c.meta > 0 ? c.Progresso / (float)c.meta : 0f, feita);
-            // Concluída mostra meta/meta mesmo se a fonte do
-            // progresso depois cair (ex.: Colecionador).
+                c.FracaoAtual, feita);
             GUI.Label(new Rect(card.xMax - 16f - contagemW,
                 barraY - 5f, contagemW, 22f),
-                (feita ? c.meta : c.Progresso) + " / " + c.meta,
+                c.Progresso + " / " + c.MetaAtual + " • " +
+                c.PercentualAtual + "%",
                 stContagem);
         }
 
@@ -7935,7 +8050,7 @@ public class HUDXbox : MonoBehaviour
         string[] descModo =
         {
             "5 mapas, escolha a dificuldade.",
-            "Fases progressivas, mini-chefe na 5 e chefe final na 10.",
+            "10 fases por nível, bioma novo a cada fase, mini-chefe na 5 e chefe final na 10.",
             "Defenda sua base de ondas e bata recordes."
         };
         float altModo = (cardModos.height - altCab - 28f) / 3f;

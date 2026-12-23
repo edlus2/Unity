@@ -1488,6 +1488,10 @@ public class InimigoIA : MonoBehaviour
         {
             vidaAtual = 0f;
             estaMorto = true;
+            // Conquista: nave inimiga derrubada (só o lado do
+            // jogador atinge o líder inimigo; a trava de
+            // estaMorto no topo conta uma vez por morte).
+            ProgressoOrbit.RegistrarNaveInimigaDerrubada();
             tempoRestanteRenascimento = tempoRenascimento;
             recuandoParaCurar = false;
             EfeitosOrbit.ExplosaoGrande(transform.position, new Color(1f, 0.40f, 0.18f));

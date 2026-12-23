@@ -188,8 +188,14 @@ public class PerfilManager : MonoBehaviour
         moedas = PlayerPrefs.GetInt("Perfil_Moedas", 300);
         for (int n = 0; n < 3; n++)
         {
-            faseCampanhaDesbloqueada[n] = PlayerPrefs.GetInt("Perfil_Campanha_" + n, 1);
+            // Save fora da faixa (antigo/corrompido) é corrigido
+            // na leitura: fase liberada sempre 1..10, e nível
+            // concluído libera a Fase 10 para replay.
+            faseCampanhaDesbloqueada[n] = Mathf.Clamp(
+                PlayerPrefs.GetInt("Perfil_Campanha_" + n, 1), 1, 10);
             nivelCampanhaConcluido[n] = PlayerPrefs.GetInt("Perfil_Campanha_Conc_" + n, 0) == 1;
+            if (nivelCampanhaConcluido[n])
+                faseCampanhaDesbloqueada[n] = 10;
         }
         recordeOndasSobrevivencia = PlayerPrefs.GetInt("Perfil_RecordeOndas", 0);
         liderEquipadoId = PlayerPrefs.GetInt("Perfil_LiderEquipado", 0);
@@ -250,6 +256,9 @@ public class PerfilManager : MonoBehaviour
 
     public bool NivelTorreEstaLiberado(int nivelIndex)
     {
+        if (nivelCampanhaConcluido == null ||
+            nivelCampanhaConcluido.Length < 3)
+            nivelCampanhaConcluido = new bool[3];
         if (nivelIndex <= 0) return true;
         if (nivelIndex == 1) return nivelCampanhaConcluido[0];
         if (nivelIndex == 2) return nivelCampanhaConcluido[1];
@@ -258,12 +267,49 @@ public class PerfilManager : MonoBehaviour
 
     public void RegistrarVitoriaFaseTorre(int nivelIndex, int faseVencida)
     {
+        nivelIndex = Mathf.Clamp(nivelIndex, 0, 2);
+        faseVencida = Mathf.Clamp(faseVencida, 1, 10);
+        if (faseCampanhaDesbloqueada == null ||
+            faseCampanhaDesbloqueada.Length < 3)
+            faseCampanhaDesbloqueada = new int[3] { 1, 1, 1 };
+        if (nivelCampanhaConcluido == null ||
+            nivelCampanhaConcluido.Length < 3)
+            nivelCampanhaConcluido = new bool[3];
         if (faseVencida >= faseCampanhaDesbloqueada[nivelIndex] && faseVencida < 10)
             faseCampanhaDesbloqueada[nivelIndex] = faseVencida + 1;
         if (faseVencida == 10)
+        {
             nivelCampanhaConcluido[nivelIndex] = true;
+            // Fechar o nível libera a Fase 10 para replay (antes
+            // podia ficar concluído com a grade travada atrás).
+            faseCampanhaDesbloqueada[nivelIndex] = 10;
+        }
         SalvarPerfil();
     }
+
+    // Esta fase deste nível já foi vencida alguma vez? (pelo
+    // save: fases antes da liberada, ou a 10 com nível fechado).
+    // Decide recompensa cheia x repetição e os textos de fim.
+    public bool FaseCampanhaJaConcluida(int nivelIndex, int fase)
+    {
+        nivelIndex = Mathf.Clamp(nivelIndex, 0, 2);
+        fase = Mathf.Clamp(fase, 1, 10);
+        if (nivelCampanhaConcluido != null &&
+            nivelIndex < nivelCampanhaConcluido.Length &&
+            nivelCampanhaConcluido[nivelIndex])
+            return true;
+        if (faseCampanhaDesbloqueada == null ||
+            nivelIndex >= faseCampanhaDesbloqueada.Length)
+            return false;
+        return fase < Mathf.Clamp(
+            faseCampanhaDesbloqueada[nivelIndex], 1, 10);
+    }
+
+    // Posse REAL gravada no save, ignorando o tudo-grátis de
+    // teste: é o que o brinde de chefe confere antes de gravar
+    // o desbloqueio (senão, no teste, ele nunca era gravado).
+    public bool PossuiSkinReal(int id) => skinsCompradas.Contains(id);
+    public bool PossuiTropaReal(int id) => tropasCompradas.Contains(id);
 
     public void AdicionarMoedas(int qtd) { moedas += qtd; SalvarPerfil(); }
 
@@ -312,6 +358,9 @@ public class PerfilManager : MonoBehaviour
                 : Mathf.Clamp(faseCampanhaDesbloqueada[n] - 1, 0, 9);
         return total;
     }
+    // Desbloqueio sem compra (recompensa de chefe/conquista):
+    // grava no save real mesmo no teste com tudo grátis.
+    public void DesbloquearLiderGratis(int id) { if (!lideresComprados.Contains(id)) { lideresComprados.Add(id); SalvarPerfil(); } }
     public void DesbloquearSkinGratis(int id) { if (!skinsCompradas.Contains(id)) { skinsCompradas.Add(id); SalvarPerfil(); } }
     public void DesbloquearTropaGratis(int id) { if (!tropasCompradas.Contains(id)) { tropasCompradas.Add(id); SalvarPerfil(); } }
 

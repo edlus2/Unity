@@ -27,6 +27,27 @@ public static class ProgressoOrbit
     public static int basesEvoluidas = 0;       // evoluções de base do jogador pagas com sucesso
     public static int inimigosDerrotados = 0;   // tropas inimigas destruídas (qualquer fonte do lado do jogador)
     public static int vitoriasSobrevivencia = 0; // Sobrevivência vencida (todas as ondas)
+
+    // Contadores das famílias de conquista (23/12): chaves
+    // novas, padrão 0, sem estimar o passado. Posto capturado
+    // de neutro/inimigo vem do BaseController (dono anterior),
+    // central inimiga derrubada idem (antes do fim da partida),
+    // guarda neutro só conta se o tiro era do lado do jogador
+    // (Projetil passa o dono) e nave inimiga derrubada é a
+    // morte do líder inimigo (só o lado do jogador o atinge).
+    public static int basesNeutrasDerrotadas = 0;   // postos que eram neutros
+    public static int basesInimigasDerrotadas = 0;  // postos que eram do inimigo
+    public static int basesCentraisDerrotadas = 0;  // centrais inimigas derrubadas
+    public static int guardasNeutrosDerrotados = 0; // guardas de posto neutro
+    public static int navesInimigasDerrubadas = 0;  // mortes do líder inimigo
+
+    // "Derrotar bases" (exemplo do Edlu): posto neutro + posto
+    // inimigo + central inimiga. Os postos reusam o contador
+    // antigo basesDominadas (já contava neutra+inimiga), então
+    // quem já jogou não recomeça do zero nesta família; os
+    // contadores separados acima só contam daqui para frente.
+    public static int BasesDerrotadasTotal =>
+        basesDominadas + basesCentraisDerrotadas;
     private static float curaMedicoAcumulada = 0f; // fração da cura, p/ não perder os decimais
     private static float ultimoSaveContadores = -999f;
 
@@ -74,24 +95,103 @@ public static class ProgressoOrbit
     }
 
     private static bool carregado = false;
-    private static readonly HashSet<string> conquistasDesbloqueadas = new HashSet<string>();
 
-    public class Conquista
+    // ---- Conquistas por família (23/12, pedido do Edlu) ----
+    // 20 famílias, cada uma evolui do nível 1 ao 5 (metas
+    // crescentes sobre o MESMO contador real). São 100 níveis
+    // de conquista no total; para chegar às 100 famílias que
+    // ele quer no futuro, basta acrescentar linhas em
+    // MontarConquistas (candidatas: partidas jogadas, tropas
+    // embarcadas, coleção de soldados/skins, XP total...),
+    // sem mexer em save, grade ou toast: tudo lê a lista.
+    //
+    // Recompensa de cada nível: XP + moedas, maior conforme a
+    // dificuldade da família e o nível. O tipo de recompensa
+    // já prevê o futuro que ele pediu (conquista liberar
+    // nave/personagem/soldado/skin): basta pôr o tipo e o id
+    // no nível; hoje TODOS os níveis são XP+moedas e nada é
+    // liberado por conquista além do que já existe (o teste
+    // com tudo grátis continua igual).
+    public enum TipoRecompensaConquista
     {
-        public string id;
-        public string nome;
-        public string descricao;
-        public int meta;
-        public int recompensaMoedas;
-        public System.Func<int> progressoAtual;
-
-        public bool Desbloqueada => conquistasDesbloqueadas.Contains(id);
-        public int Progresso => Mathf.Min(progressoAtual != null ? progressoAtual() : 0, meta);
+        XpEMoedas,
+        DesbloqueioNave,       // id = líder/nave do catálogo
+        DesbloqueioPersonagem, // id = líder/personagem (mesmo catálogo hoje)
+        DesbloqueioSoldado,    // id = tropa do catálogo
+        DesbloqueioSkin        // id = skin do catálogo
     }
 
-    private static List<Conquista> listaConquistas;
+    public class NivelConquista
+    {
+        public int meta;
+        public int recompensaXp;
+        public int recompensaMoedas;
+        public TipoRecompensaConquista tipoRecompensa =
+            TipoRecompensaConquista.XpEMoedas;
+        public int idDesbloqueio = -1;      // só p/ tipos de desbloqueio
+        public string nomeDesbloqueio = ""; // texto do aviso futuro
+    }
 
-    public static List<Conquista> Conquistas
+    public class FamiliaConquista
+    {
+        public string id;
+        public string idEmblema; // PNG Conquista_<idEmblema> do kit
+        public string nome;
+        // Modelo com {0} = meta do próximo nível (ou a final).
+        public string descricaoModelo;
+        public NivelConquista[] niveis; // sempre 5, metas crescentes
+        public System.Func<int> progressoAtual;
+
+        // Contador real, sem teto (pode passar da meta final).
+        public int ProgressoBruto =>
+            progressoAtual != null ? progressoAtual() : 0;
+
+        // Nível mais alto já desbloqueado/recompensado (0..5).
+        public int NivelConcluido =>
+            niveisDesbloqueados.TryGetValue(id, out int n) ? n : 0;
+
+        public bool Concluida => NivelConcluido >= niveis.Length;
+
+        // Nível em andamento (o da próxima meta); na família
+        // fechada, continua 5.
+        public int NivelAtual =>
+            Concluida ? niveis.Length : NivelConcluido + 1;
+
+        public NivelConquista ProximoNivel =>
+            Concluida ? null : niveis[NivelConcluido];
+
+        // Meta que a grade mostra: a do próximo nível, ou a
+        // final quando a família já fechou.
+        public int MetaAtual => Concluida
+            ? niveis[niveis.Length - 1].meta
+            : ProximoNivel.meta;
+
+        // Atual com teto na meta mostrada (12/20, não 37/20).
+        public int Progresso =>
+            Mathf.Min(ProgressoBruto, MetaAtual);
+
+        public float FracaoAtual => MetaAtual > 0
+            ? Mathf.Clamp01(ProgressoBruto / (float)MetaAtual)
+            : 0f;
+
+        // Porcentagem da próxima meta; piso, para 19/20 ser
+        // 95% e nunca 100% antes de desbloquear de verdade.
+        public int PercentualAtual => Concluida
+            ? 100
+            : Mathf.Min(100,
+                Mathf.FloorToInt(FracaoAtual * 100f));
+
+        public string DescricaoAtual =>
+            string.Format(descricaoModelo, MetaAtual);
+    }
+
+    // Nível recompensado por família (save novo, ver abaixo).
+    private static readonly Dictionary<string, int>
+        niveisDesbloqueados = new Dictionary<string, int>();
+
+    private static List<FamiliaConquista> listaConquistas;
+
+    public static List<FamiliaConquista> Conquistas
     {
         get
         {
@@ -101,57 +201,225 @@ public static class ProgressoOrbit
         }
     }
 
+    // Total de níveis de conquista (20 famílias x 5 = 100).
+    public static int TotalNiveisConquistas
+    {
+        get
+        {
+            int total = 0;
+            foreach (FamiliaConquista f in Conquistas)
+                total += f.niveis.Length;
+            return total;
+        }
+    }
+
+    // Tabela das 20 famílias: metas 1..5 / XP 1..5 / moedas
+    // 1..5. Ajustar dificuldade/recompensa é mexer só aqui.
     private static void MontarConquistas()
     {
-        listaConquistas = new List<Conquista>
+        listaConquistas = new List<FamiliaConquista>
         {
-            Nova("primeira_vitoria", "Primeira Vitória", "Vença a primeira partida", 1, 50, () => vitorias),
-            Nova("veterano", "Veterano", "Vença 10 partidas", 10, 150, () => vitorias),
-            Nova("imparavel", "Imparável", "Vença 5 partidas seguidas", 5, 200, () => maiorSequencia),
-            Nova("dominador", "Dominador", "Domine 10 postos avançados", 10, 100, () => basesDominadas),
-            Nova("senhor_das_bases", "Senhor das Bases", "Domine 50 postos avançados", 50, 300, () => basesDominadas),
-            Nova("explorador_labirinto", "Explorador da Campanha", "Vença 5 fases da Campanha", 5, 150, () => fasesLabirintoVencidas),
-            Nova("mestre_labirinto", "Mestre da Campanha", "Vença 20 fases da Campanha", 20, 400, () => fasesLabirintoVencidas),
-            Nova("sobrevivente", "Sobrevivente", "Chegue à onda 5 no modo Sobrevivência", 5, 100, () => melhorOnda),
-            Nova("muralha_viva", "Muralha Viva", "Chegue à onda 10 no modo Sobrevivência", 10, 300, () => melhorOnda),
-            Nova("batalha_livre_5", "Dono do Campo", "Vença 5 partidas no modo Livre", 5, 120, () => vitoriasLivre),
-            Nova("magnata", "Magnata", "Ganhe 5000 moedas no total", 5000, 250, () => moedasGanhasTotal),
+            Familia("derrotar_bases", "senhor_das_bases", "Derrotar Bases",
+                "Derrote {0} bases (postos neutros/inimigos + central)",
+                new[] { 20, 50, 100, 200, 400 },
+                new[] { 25, 50, 100, 200, 400 },
+                new[] { 100, 200, 350, 600, 1000 },
+                () => BasesDerrotadasTotal),
+            Familia("vitorias", "primeira_vitoria", "Vitórias",
+                "Vença {0} partidas",
+                new[] { 1, 10, 25, 50, 100 },
+                new[] { 15, 40, 80, 160, 320 },
+                new[] { 50, 150, 300, 500, 900 },
+                () => vitorias),
+            Familia("sequencia_vitorias", "imparavel",
+                "Sequência de Vitórias",
+                "Vença {0} partidas seguidas",
+                new[] { 3, 5, 8, 12, 20 },
+                new[] { 20, 45, 90, 180, 360 },
+                new[] { 80, 180, 350, 600, 1000 },
+                () => maiorSequencia),
+            Familia("vitorias_livre", "batalha_livre_5",
+                "Dono do Campo (Livre)",
+                "Vença {0} partidas no modo Livre",
+                new[] { 3, 10, 20, 40, 75 },
+                new[] { 15, 40, 80, 160, 320 },
+                new[] { 60, 150, 300, 550, 900 },
+                () => vitoriasLivre),
+            Familia("campanha_fases", "explorador_labirinto",
+                "Campanha: Fases Vencidas",
+                "Vença {0} fases da Campanha (vale repetir)",
+                new[] { 5, 15, 30, 60, 120 },
+                new[] { 20, 50, 100, 200, 400 },
+                new[] { 80, 200, 400, 700, 1100 },
+                () => fasesLabirintoVencidas),
+            Familia("campanha_distintas", "lenda_campanha",
+                "Campanha: Exploração",
+                "Complete {0} fases distintas da Campanha (de 30)",
+                new[] { 5, 10, 15, 22, 30 },
+                new[] { 25, 60, 120, 240, 480 },
+                new[] { 100, 250, 500, 800, 1500 },
+                () => PerfilManager.Instance != null
+                    ? PerfilManager.Instance
+                        .FasesCampanhaConcluidasDistintas() : 0),
+            Familia("sobrevivencia_onda", "sobrevivente",
+                "Sobrevivência: Recorde de Onda",
+                "Chegue à onda {0} no modo Sobrevivência",
+                new[] { 2, 4, 6, 8, 10 },
+                new[] { 10, 25, 50, 100, 200 },
+                new[] { 50, 100, 200, 350, 600 },
+                () => melhorOnda),
+            Familia("sobrevivencia_vitorias", "ultima_onda",
+                "Sobrevivência: Vitórias",
+                "Vença a Sobrevivência {0} vez(es) (todas as ondas)",
+                new[] { 1, 3, 5, 10, 20 },
+                new[] { 50, 100, 200, 350, 600 },
+                new[] { 200, 350, 600, 1000, 1800 },
+                () => vitoriasSobrevivencia),
+            Familia("bases_neutras", "dominador",
+                "Postos Neutros Derrotados",
+                "Derrote {0} postos avançados neutros",
+                new[] { 10, 25, 50, 100, 200 },
+                new[] { 20, 45, 90, 180, 360 },
+                new[] { 80, 180, 350, 600, 1000 },
+                () => basesNeutrasDerrotadas),
+            Familia("bases_inimigas", "dominador",
+                "Postos Inimigos Retomados",
+                "Retome {0} postos avançados do inimigo",
+                new[] { 5, 15, 30, 60, 120 },
+                new[] { 25, 60, 120, 240, 480 },
+                new[] { 100, 220, 450, 750, 1300 },
+                () => basesInimigasDerrotadas),
+            Familia("bases_centrais", "senhor_das_bases",
+                "Bases Centrais Derrotadas",
+                "Derrube {0} base(s) central(is) inimiga(s)",
+                new[] { 1, 5, 15, 30, 60 },
+                new[] { 30, 75, 150, 300, 550 },
+                new[] { 120, 300, 550, 900, 1600 },
+                () => basesCentraisDerrotadas),
+            Familia("tropas_criadas", "exercito",
+                "Exército em Marcha",
+                "Crie {0} tropas na base central",
+                new[] { 10, 50, 150, 400, 1000 },
+                new[] { 10, 30, 70, 140, 280 },
+                new[] { 40, 120, 250, 450, 800 },
+                () => tropasCriadas),
+            Familia("inimigos_derrotados", "cacador", "Caçador",
+                "Derrote {0} tropas inimigas",
+                new[] { 25, 100, 300, 800, 2000 },
+                new[] { 15, 40, 85, 170, 340 },
+                new[] { 50, 150, 300, 550, 950 },
+                () => inimigosDerrotados),
+            Familia("guardas_neutros", "cacador",
+                "Guardas Neutros Derrotados",
+                "Derrote {0} guardas de postos neutros",
+                new[] { 10, 30, 75, 150, 300 },
+                new[] { 10, 30, 70, 140, 280 },
+                new[] { 50, 130, 280, 500, 900 },
+                () => guardasNeutrosDerrotados),
+            Familia("nave_inimiga", "poder_total",
+                "Derrubar a Nave Inimiga",
+                "Derrube a nave inimiga {0} vez(es)",
+                new[] { 1, 5, 15, 40, 100 },
+                new[] { 20, 50, 110, 220, 420 },
+                new[] { 80, 200, 400, 700, 1200 },
+                () => navesInimigasDerrubadas),
+            Familia("poderes_usados", "poder_total", "Poder Total",
+                "Use os poderes da nave {0} vezes",
+                new[] { 5, 25, 75, 200, 500 },
+                new[] { 10, 30, 70, 140, 280 },
+                new[] { 40, 120, 250, 450, 800 },
+                () => poderesUsados),
+            Familia("cura_medico", "anjo_da_guarda",
+                "Anjo da Guarda",
+                "Cure {0} de vida com o Caminhão Médico",
+                new[] { 250, 1000, 3000, 8000, 20000 },
+                new[] { 15, 40, 85, 170, 340 },
+                new[] { 50, 150, 320, 600, 1000 },
+                () => curaMedicoTotal),
+            Familia("bases_evoluidas", "fortaleza", "Fortaleza",
+                "Evolua bases {0} vezes",
+                new[] { 3, 10, 25, 60, 150 },
+                new[] { 15, 40, 85, 170, 340 },
+                new[] { 50, 150, 300, 550, 950 },
+                () => basesEvoluidas),
+            Familia("moedas_ganhas", "magnata", "Magnata",
+                "Ganhe {0} moedas no total (prêmios de partida)",
+                new[] { 1000, 5000, 15000, 40000, 100000 },
+                new[] { 15, 40, 85, 170, 340 },
+                new[] { 50, 150, 300, 550, 950 },
+                () => moedasGanhasTotal),
             // Colecionador conta a compra REAL (save), não o
-            // "tudo liberado" do modo de teste: antes ele
-            // desbloqueava sozinho no primeiro evento. No teste
-            // o progresso fica parado — é o honesto, e a
-            // descrição diz isso. Quem já desbloqueou mantém.
-            Nova("colecionador", "Colecionador", "Tenha 5 personagens (compra real)", 5, 200,
-                () => PerfilManager.Instance != null ? PerfilManager.Instance.QuantidadeLideresCompradosReais() : 0),
-            // Novas (22/12): só evento que o código registra de
-            // verdade — construção concluída, poder acionado,
-            // cura aplicada, evolução paga, tropa inimiga
-            // destruída, Sobrevivência vencida e fases distintas
-            // da Campanha (pelo save do PerfilManager).
-            Nova("primeira_tropa", "Primeira Tropa", "Crie a primeira tropa na base", 1, 30, () => tropasCriadas),
-            Nova("exercito", "Exército em Marcha", "Crie 50 tropas", 50, 200, () => tropasCriadas),
-            Nova("poder_total", "Poder Total", "Use os poderes da nave 25 vezes", 25, 150, () => poderesUsados),
-            Nova("anjo_da_guarda", "Anjo da Guarda", "Cure 1000 de vida com o Caminhão Médico", 1000, 200, () => curaMedicoTotal),
-            Nova("fortaleza", "Fortaleza", "Evolua bases 10 vezes", 10, 150, () => basesEvoluidas),
-            Nova("cacador", "Caçador", "Derrote 100 tropas inimigas", 100, 200, () => inimigosDerrotados),
-            Nova("ultima_onda", "Última Onda", "Vença a Sobrevivência (todas as ondas)", 1, 400, () => vitoriasSobrevivencia),
-            Nova("lenda_campanha", "Lenda da Campanha", "Complete as 30 fases da Campanha", 30, 500,
-                () => PerfilManager.Instance != null ? PerfilManager.Instance.FasesCampanhaConcluidasDistintas() : 0),
+            // "tudo liberado" do teste: no teste o progresso
+            // fica parado — é o honesto, e a descrição diz.
+            Familia("colecionador", "colecionador", "Colecionador",
+                "Tenha {0} naves/personagens (compra real)",
+                new[] { 2, 4, 6, 8, 10 },
+                new[] { 20, 50, 110, 220, 420 },
+                new[] { 80, 200, 400, 700, 1200 },
+                () => PerfilManager.Instance != null
+                    ? PerfilManager.Instance
+                        .QuantidadeLideresCompradosReais() : 0),
         };
     }
 
-    private static Conquista Nova(string id, string nome, string descricao, int meta, int recompensa, System.Func<int> progresso)
+    private static FamiliaConquista Familia(
+        string id, string idEmblema, string nome,
+        string descricaoModelo, int[] metas, int[] xpPorNivel,
+        int[] moedasPorNivel, System.Func<int> progresso)
     {
-        return new Conquista
+        NivelConquista[] niveis = new NivelConquista[metas.Length];
+        for (int i = 0; i < metas.Length; i++)
+        {
+            niveis[i] = new NivelConquista
+            {
+                meta = metas[i],
+                recompensaXp = xpPorNivel[i],
+                recompensaMoedas = moedasPorNivel[i]
+                // tipoRecompensa/idDesbloqueio: futuro (ver
+                // TipoRecompensaConquista). Hoje, XP+moedas.
+            };
+        }
+        return new FamiliaConquista
         {
             id = id,
+            idEmblema = idEmblema,
             nome = nome,
-            descricao = descricao,
-            meta = meta,
-            recompensaMoedas = recompensa,
+            descricaoModelo = descricaoModelo,
+            niveis = niveis,
             progressoAtual = progresso
         };
     }
+
+    // Migração das 20 conquistas antigas (save
+    // "Orbit_Conquista_<id>"): quem já tinha desbloqueado (e
+    // recebido as moedas) entra na família nova com os níveis
+    // cuja meta a conquista antiga já cobria, SEM pagar de
+    // novo. Nível novo cuja meta já passou mas a antiga não
+    // cobria (ex.: Derrotar Bases Nv.1 = 20, antiga era 10)
+    // paga normalmente na primeira verificação. As chaves
+    // antigas ficam no save, intocadas.
+    private static readonly (string familia, string antiga, int nivel)[]
+        MigracaoConquistasAntigas =
+    {
+        ("derrotar_bases", "senhor_das_bases", 2),
+        ("vitorias", "primeira_vitoria", 1),
+        ("vitorias", "veterano", 2),
+        ("sequencia_vitorias", "imparavel", 2),
+        ("vitorias_livre", "batalha_livre_5", 1),
+        ("campanha_fases", "explorador_labirinto", 1),
+        ("campanha_fases", "mestre_labirinto", 2),
+        ("campanha_distintas", "lenda_campanha", 5),
+        ("sobrevivencia_onda", "sobrevivente", 2),
+        ("sobrevivencia_onda", "muralha_viva", 5),
+        ("sobrevivencia_vitorias", "ultima_onda", 1),
+        ("tropas_criadas", "exercito", 2),
+        ("inimigos_derrotados", "cacador", 2),
+        ("poderes_usados", "poder_total", 2),
+        ("cura_medico", "anjo_da_guarda", 2),
+        ("bases_evoluidas", "fortaleza", 2),
+        ("moedas_ganhas", "magnata", 2),
+        ("colecionador", "colecionador", 2),
+    };
 
     public static void GarantirCarregado()
     {
@@ -175,14 +443,44 @@ public static class ProgressoOrbit
         basesEvoluidas = PlayerPrefs.GetInt("Orbit_Prog_BasesEvoluidas", 0);
         inimigosDerrotados = PlayerPrefs.GetInt("Orbit_Prog_InimigosDerrotados", 0);
         vitoriasSobrevivencia = PlayerPrefs.GetInt("Orbit_Prog_VitoriasSobrevivencia", 0);
+        basesNeutrasDerrotadas = PlayerPrefs.GetInt("Orbit_Prog_BasesNeutrasDerrotadas", 0);
+        basesInimigasDerrotadas = PlayerPrefs.GetInt("Orbit_Prog_BasesInimigasDerrotadas", 0);
+        basesCentraisDerrotadas = PlayerPrefs.GetInt("Orbit_Prog_BasesCentraisDerrotadas", 0);
+        guardasNeutrosDerrotados = PlayerPrefs.GetInt("Orbit_Prog_GuardasNeutrosDerrotados", 0);
+        navesInimigasDerrubadas = PlayerPrefs.GetInt("Orbit_Prog_NavesInimigasDerrubadas", 0);
 
-        conquistasDesbloqueadas.Clear();
+        // Nível recompensado por família: chave nova
+        // "Orbit_ConquistaFam_<id>_Nivel" (0..5). Sem a chave
+        // (save antigo), semeia pela migração das conquistas
+        // antigas e grava já, para não semear de novo depois.
+        niveisDesbloqueados.Clear();
         if (listaConquistas == null) MontarConquistas();
-        foreach (Conquista c in listaConquistas)
+        bool semeouMigracao = false;
+        foreach (FamiliaConquista f in listaConquistas)
         {
-            if (PlayerPrefs.GetInt("Orbit_Conquista_" + c.id, 0) == 1)
-                conquistasDesbloqueadas.Add(c.id);
+            string chave = "Orbit_ConquistaFam_" + f.id + "_Nivel";
+            if (PlayerPrefs.HasKey(chave))
+            {
+                niveisDesbloqueados[f.id] = Mathf.Clamp(
+                    PlayerPrefs.GetInt(chave, 0), 0, f.niveis.Length);
+            }
+            else
+            {
+                int nivel = 0;
+                foreach (var m in MigracaoConquistasAntigas)
+                {
+                    if (m.familia == f.id &&
+                        PlayerPrefs.GetInt(
+                            "Orbit_Conquista_" + m.antiga, 0) == 1)
+                        nivel = Mathf.Max(nivel, m.nivel);
+                }
+                niveisDesbloqueados[f.id] =
+                    Mathf.Clamp(nivel, 0, f.niveis.Length);
+                PlayerPrefs.SetInt(chave, niveisDesbloqueados[f.id]);
+                semeouMigracao = true;
+            }
         }
+        if (semeouMigracao) PlayerPrefs.Save();
     }
 
     private static void Salvar()
@@ -204,6 +502,11 @@ public static class ProgressoOrbit
         PlayerPrefs.SetInt("Orbit_Prog_BasesEvoluidas", basesEvoluidas);
         PlayerPrefs.SetInt("Orbit_Prog_InimigosDerrotados", inimigosDerrotados);
         PlayerPrefs.SetInt("Orbit_Prog_VitoriasSobrevivencia", vitoriasSobrevivencia);
+        PlayerPrefs.SetInt("Orbit_Prog_BasesNeutrasDerrotadas", basesNeutrasDerrotadas);
+        PlayerPrefs.SetInt("Orbit_Prog_BasesInimigasDerrotadas", basesInimigasDerrotadas);
+        PlayerPrefs.SetInt("Orbit_Prog_BasesCentraisDerrotadas", basesCentraisDerrotadas);
+        PlayerPrefs.SetInt("Orbit_Prog_GuardasNeutrosDerrotados", guardasNeutrosDerrotados);
+        PlayerPrefs.SetInt("Orbit_Prog_NavesInimigasDerrubadas", navesInimigasDerrubadas);
         PlayerPrefs.Save();
         ultimoSaveContadores = Time.unscaledTime;
     }
@@ -366,9 +669,10 @@ public static class ProgressoOrbit
     // ---- Registros de jogo ----
     // XP num lugar só: se cruzar o limiar da patente, avisa na
     // mesma fila discreta das conquistas (antes a patente subia
-    // em silêncio). Fontes de XP continuam as de sempre:
-    // +10 posto dominado, +100 vitória, +30 derrota. Conquista
-    // NÃO dá XP (só moedas) — patente é só pelo jogo jogado.
+    // em silêncio). Fontes de XP do jogo: +10 posto dominado,
+    // +100 vitória, +30 derrota; desde 23/12 cada nível de
+    // conquista também recompensa XP (pedido do Edlu), pela
+    // mesma porta, então a patente avisa do mesmo jeito.
     private static void AdicionarXp(int quantidade)
     {
         int patenteAntes = IndicePatente;
@@ -379,14 +683,39 @@ public static class ProgressoOrbit
                 NomePatenteIndice(patenteDepois));
     }
 
-    public static void RegistrarCapturaCasinha()
+    public static void RegistrarCapturaCasinha() =>
+        RegistrarCapturaCasinha(false, false);
+
+    // Posto tomado pelo jogador: eraNeutro/eraInimigo é o dono
+    // ANTES da captura (BaseController). Sem essa informação
+    // (chamada antiga), só o total de dominadas conta.
+    public static void RegistrarCapturaCasinha(
+        bool eraNeutro, bool eraInimigo)
     {
         GarantirCarregado();
         basesDominadas++;
+        if (eraNeutro) basesNeutrasDerrotadas++;
+        if (eraInimigo) basesInimigasDerrotadas++;
         AdicionarXp(10);
         Salvar();
         VerificarConquistas();
     }
+
+    // Central inimiga derrubada pelo jogador (BaseController,
+    // antes de o GameManager fechar a partida): entra no
+    // "Derrotar Bases" e na família das centrais.
+    public static void RegistrarBaseCentralDerrotada() =>
+        RegistrarContador(ref basesCentraisDerrotadas);
+
+    // Guarda de posto neutro morto por tiro do lado do
+    // jogador (Projetil informa o dono; guarda morto pelo
+    // inimigo não conta).
+    public static void RegistrarGuardaNeutroDerrotado() =>
+        RegistrarContador(ref guardasNeutrosDerrotados);
+
+    // Líder inimigo morto (só o lado do jogador o atinge).
+    public static void RegistrarNaveInimigaDerrubada() =>
+        RegistrarContador(ref navesInimigasDerrubadas);
 
     // Contadores frequentes: incrementa, verifica conquista na
     // hora (desbloqueio grava já) e salva o contador com trava
@@ -444,8 +773,12 @@ public static class ProgressoOrbit
     }
 
     // modo: 0 = Livre, 1 = Campanha, 2 = Sobrevivência
-    // (vitoria = resistiu a todas as ondas).
-    public static void RegistrarFimDePartida(bool vitoria, int modo, int moedasGanhas, int ondaAlcancada)
+    // (vitoria = resistiu a todas as ondas). Na Campanha o XP
+    // acompanha fase/dificuldade (vitória: Fase 1 Fácil = 78,
+    // Fase 10 Avançado = 200; derrota: 22..50) em vez dos 100/30
+    // fixos de sempre — patente sobe pelo tamanho do feito.
+    public static void RegistrarFimDePartida(bool vitoria, int modo, int moedasGanhas, int ondaAlcancada,
+        int faseCampanha = 0, int dificuldadeCampanha = 0)
     {
         GarantirCarregado();
         partidas++;
@@ -456,7 +789,10 @@ public static class ProgressoOrbit
             vitorias++;
             sequenciaVitorias++;
             maiorSequencia = Mathf.Max(maiorSequencia, sequenciaVitorias);
-            AdicionarXp(100);
+            AdicionarXp(modo == 1 && faseCampanha > 0
+                ? 70 + Mathf.Clamp(faseCampanha, 1, 10) * 8
+                    + Mathf.Clamp(dificuldadeCampanha, 0, 2) * 15
+                : 100);
             if (modo == 0) vitoriasLivre++;
             if (modo == 1) fasesLabirintoVencidas++;
             if (modo == 2) vitoriasSobrevivencia++;
@@ -465,7 +801,10 @@ public static class ProgressoOrbit
         {
             derrotas++;
             sequenciaVitorias = 0;
-            AdicionarXp(30);
+            AdicionarXp(modo == 1 && faseCampanha > 0
+                ? 20 + Mathf.Clamp(faseCampanha, 1, 10) * 2
+                    + Mathf.Clamp(dificuldadeCampanha, 0, 2) * 5
+                : 30);
         }
 
         if (modo == 2 && ondaAlcancada > melhorOnda)
@@ -475,41 +814,57 @@ public static class ProgressoOrbit
         VerificarConquistas();
     }
 
+    // Níveis de conquista já desbloqueados (0..100): é o
+    // número que lobby/Progresso/CONQUISTAS mostram.
     public static int TotalConquistasDesbloqueadas
     {
         get
         {
-            GarantirCarregado();
-            return conquistasDesbloqueadas.Count;
+            int total = 0;
+            foreach (FamiliaConquista f in Conquistas)
+                total += f.NivelConcluido;
+            return total;
         }
     }
 
-    // Conquistas ainda não desbloqueadas, ordenadas pelas mais perto de completar.
-    public static List<Conquista> ConquistasQuaseProntas(int quantidade)
+    // Famílias fechadas no nível 5 (0..20).
+    public static int TotalFamiliasConcluidas
     {
-        List<Conquista> pendentes = new List<Conquista>();
-        foreach (Conquista c in Conquistas)
+        get
         {
-            if (!c.Desbloqueada) pendentes.Add(c);
+            int total = 0;
+            foreach (FamiliaConquista f in Conquistas)
+                if (f.Concluida) total++;
+            return total;
+        }
+    }
+
+    // Famílias ainda não fechadas, ordenadas pela mais perto
+    // da próxima meta (porcentagem; empate, falta menos).
+    public static List<FamiliaConquista> ConquistasQuaseProntas(
+        int quantidade)
+    {
+        List<FamiliaConquista> pendentes =
+            new List<FamiliaConquista>();
+        foreach (FamiliaConquista f in Conquistas)
+        {
+            if (!f.Concluida) pendentes.Add(f);
         }
         pendentes.Sort((a, b) =>
         {
-            float pa = a.meta > 0 ? a.Progresso / (float)a.meta : 0f;
-            float pb = b.meta > 0 ? b.Progresso / (float)b.meta : 0f;
-            int porFracao = pb.CompareTo(pa);
+            int porFracao = b.FracaoAtual.CompareTo(a.FracaoAtual);
             if (porFracao != 0) return porFracao;
-            // Empate (ex.: várias em 0): a que falta menos
-            // aparece primeiro, em vez de ordem arbitrária.
-            return (a.meta - a.Progresso).CompareTo(b.meta - b.Progresso);
+            return (a.MetaAtual - a.Progresso)
+                .CompareTo(b.MetaAtual - b.Progresso);
         });
         if (pendentes.Count > quantidade)
-            pendentes.RemoveRange(quantidade, pendentes.Count - quantidade);
+            pendentes.RemoveRange(quantidade,
+                pendentes.Count - quantidade);
         return pendentes;
     }
 
     // Verificação fora dos eventos (o HUD chama com o perfil
-    // pronto): conquista nova baseada em dado que o save antigo
-    // já tinha (vitórias, fases distintas...) desbloqueia ao
+    // pronto): nível cuja meta o save já tinha desbloqueia ao
     // abrir o jogo, sem esperar o próximo evento. Sem perfil,
     // não marca nada — senão a recompensa se perderia.
     public static void VerificarConquistasAgora()
@@ -519,35 +874,122 @@ public static class ProgressoOrbit
         VerificarConquistas();
     }
 
+    // Recompensa de desbloqueio (futuro): hoje nenhum nível
+    // usa estes tipos; quando o Edlu mandar uma conquista
+    // liberar nave/personagem/soldado/skin, é só configurar
+    // tipo+id no nível e isto aplica no save real (mesmo no
+    // teste com tudo grátis, fica registrado para quando o
+    // grátis desligar). Id fora do catálogo é ignorado.
+    private static void AplicarDesbloqueioConquista(
+        NivelConquista nivel)
+    {
+        PerfilManager perfil = PerfilManager.Instance;
+        if (perfil == null || nivel.idDesbloqueio < 0) return;
+        switch (nivel.tipoRecompensa)
+        {
+            case TipoRecompensaConquista.DesbloqueioNave:
+            case TipoRecompensaConquista.DesbloqueioPersonagem:
+                if (perfil.catalogoLideres.Exists(
+                        x => x.id == nivel.idDesbloqueio))
+                    perfil.DesbloquearLiderGratis(nivel.idDesbloqueio);
+                break;
+            case TipoRecompensaConquista.DesbloqueioSoldado:
+                if (perfil.catalogoTropas.Exists(
+                        x => x.id == nivel.idDesbloqueio))
+                    perfil.DesbloquearTropaGratis(nivel.idDesbloqueio);
+                break;
+            case TipoRecompensaConquista.DesbloqueioSkin:
+                if (perfil.catalogoSkins.Exists(
+                        x => x.id == nivel.idDesbloqueio))
+                    perfil.DesbloquearSkinGratis(nivel.idDesbloqueio);
+                break;
+        }
+    }
+
     private static void VerificarConquistas()
     {
         if (PerfilManager.Instance == null) return;
         if (listaConquistas == null) MontarConquistas();
         bool tocouSom = false;
-        foreach (Conquista c in listaConquistas)
+
+        // Passadas até estabilizar: o XP da recompensa pode
+        // fechar outro nível na mesma verificação (família
+        // futura de XP) e vários níveis da mesma família podem
+        // cair juntos (meta antiga já passada na migração).
+        for (int passada = 0; passada < 10; passada++)
         {
-            if (c.Desbloqueada) continue;
-            if (c.Progresso >= c.meta)
+            var desbloqueios =
+                new List<(FamiliaConquista familia, int nivel,
+                    NivelConquista dados)>();
+            foreach (FamiliaConquista f in listaConquistas)
             {
-                conquistasDesbloqueadas.Add(c.id);
-                PlayerPrefs.SetInt("Orbit_Conquista_" + c.id, 1);
-                PlayerPrefs.Save();
-                // Recompensa: credita no saldo REAL mesmo no
-                // modo de teste (TudoGratisParaTeste só libera
-                // as compras, não zera nem ignora o saldo) —
-                // quando o Edlu desligar o grátis, as moedas
-                // das conquistas estão lá. O aviso diz "no
-                // saldo" para não prometer compra agora.
-                if (c.recompensaMoedas > 0)
-                    PerfilManager.Instance.AdicionarMoedas(c.recompensaMoedas);
-                EnfileirarToast("CONQUISTA: " + c.nome +
-                    "  (+" + c.recompensaMoedas + " moedas no saldo)");
-                if (!tocouSom)
+                int nivel = f.NivelConcluido;
+                while (nivel < f.niveis.Length &&
+                       f.ProgressoBruto >= f.niveis[nivel].meta)
                 {
-                    SonsOrbit.Tocar(SonsOrbit.Som.Captura, 0.9f);
-                    tocouSom = true;
+                    desbloqueios.Add((f, nivel + 1, f.niveis[nivel]));
+                    nivel++;
+                }
+                if (nivel != f.NivelConcluido)
+                {
+                    niveisDesbloqueados[f.id] = nivel;
+                    PlayerPrefs.SetInt(
+                        "Orbit_ConquistaFam_" + f.id + "_Nivel", nivel);
                 }
             }
+            if (desbloqueios.Count == 0) break;
+
+            int totalXp = 0;
+            int totalMoedas = 0;
+            foreach (var d in desbloqueios)
+            {
+                totalXp += d.dados.recompensaXp;
+                totalMoedas += d.dados.recompensaMoedas;
+                AplicarDesbloqueioConquista(d.dados);
+            }
+            PlayerPrefs.Save();
+            // Recompensa em lote: moedas creditam no saldo REAL
+            // mesmo no teste (TudoGratisParaTeste só libera as
+            // compras) — quando o grátis desligar, estão lá.
+            if (totalMoedas > 0)
+                PerfilManager.Instance.AdicionarMoedas(totalMoedas);
+
+            // Toast na fila de sempre: até 4 níveis, um aviso
+            // por nível; enxurrada (migração/save antigo) vira
+            // um resumo só, para a fila não durar minutos.
+            if (desbloqueios.Count <= 4)
+            {
+                foreach (var d in desbloqueios)
+                {
+                    string aviso = "CONQUISTA: " + d.familia.nome +
+                        " Nv. " + d.nivel + "/" +
+                        d.familia.niveis.Length +
+                        "  (+" + d.dados.recompensaXp + " XP, +" +
+                        d.dados.recompensaMoedas +
+                        " moedas no saldo)";
+                    if (!string.IsNullOrEmpty(
+                            d.dados.nomeDesbloqueio))
+                        aviso += " — liberou " +
+                            d.dados.nomeDesbloqueio;
+                    EnfileirarToast(aviso);
+                }
+            }
+            else
+            {
+                EnfileirarToast("CONQUISTAS: " +
+                    desbloqueios.Count +
+                    " níveis desbloqueados  (+" + totalXp +
+                    " XP, +" + totalMoedas + " moedas no saldo)");
+            }
+            if (!tocouSom)
+            {
+                SonsOrbit.Tocar(SonsOrbit.Som.Captura, 0.9f);
+                tocouSom = true;
+            }
+            // XP depois do aviso da conquista: se subir de
+            // patente, o aviso dela entra logo atrás na fila.
+            if (totalXp > 0) AdicionarXp(totalXp);
+            Salvar();
         }
     }
 }

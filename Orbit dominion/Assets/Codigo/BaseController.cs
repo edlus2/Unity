@@ -677,11 +677,18 @@ public class BaseController : MonoBehaviour
         if (dono == Dono.Jogador && GameManager.Instance != null)
             GameManager.Instance.RegistrarBaseSobAtaque(this);
 
+        bool estavaViva = vidaAtual > 0f;
         vidaAtual -= quantia;
         if (vidaAtual <= 0f)
         {
             if (ehBaseCentral)
             {
+                // Conquista: central inimiga derrubada pelo
+                // jogador conta uma vez (antes de o GameManager
+                // fechar a partida e verificar as conquistas).
+                if (estavaViva && dono == Dono.Inimigo &&
+                    atacante == Dono.Jogador)
+                    ProgressoOrbit.RegistrarBaseCentralDerrotada();
                 vidaAtual = 0f;
                 EfeitosOrbit.ExplosaoGrande(transform.position + Vector3.up * 1.5f);
                 SonsOrbit.TocarPosicional(SonsOrbit.Som.ExplosaoGrande, 1f,
@@ -692,6 +699,8 @@ public class BaseController : MonoBehaviour
             else
             {
                 bool eraDoJogador = dono == Dono.Jogador;
+                bool eraNeutro = dono == Dono.Neutro;
+                bool eraInimigo = dono == Dono.Inimigo;
                 dono = atacante;
                 vidaAtual = vidaMaxima;
                 AtualizarStatusPorNivel();
@@ -705,7 +714,10 @@ public class BaseController : MonoBehaviour
                 {
                     // Dominou uma casinha!
                     SonsOrbit.Tocar(SonsOrbit.Som.Captura, 0.9f);
-                    ProgressoOrbit.RegistrarCapturaCasinha();
+                    // Dono anterior alimenta as famílias de
+                    // posto neutro / posto inimigo retomado.
+                    ProgressoOrbit.RegistrarCapturaCasinha(
+                        eraNeutro, eraInimigo);
                 }
                 else if (eraDoJogador)
                 {

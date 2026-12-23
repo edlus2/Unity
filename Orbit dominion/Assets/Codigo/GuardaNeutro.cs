@@ -239,7 +239,16 @@ public class GuardaNeutro : MonoBehaviour
         p.tiroAereo = false;
     }
 
-    public void ReceberDano(float quantia)
+    private bool morteJaContada = false;
+
+    public void ReceberDano(float quantia) =>
+        ReceberDano(quantia, BaseController.Dono.Neutro);
+
+    // atacante: quem atirou (Projetil). Conquista de guardas
+    // neutros só conta morte pelo lado do jogador; guarda
+    // morto pelo inimigo (ele também ataca posto neutro) não.
+    public void ReceberDano(float quantia,
+        BaseController.Dono atacante)
     {
         vidaAtual -= quantia;
         if (barraVida != null)
@@ -247,6 +256,12 @@ public class GuardaNeutro : MonoBehaviour
 
         if (vidaAtual <= 0f)
         {
+            if (!morteJaContada)
+            {
+                morteJaContada = true;
+                if (atacante == BaseController.Dono.Jogador)
+                    ProgressoOrbit.RegistrarGuardaNeutroDerrotado();
+            }
             EfeitosOrbit.Explosao(transform.position + Vector3.up * 0.4f, 1f,
                 new Color(1f, 0.8f, 0.2f));
             OndaVisual.CriarOnda(transform.position, new Color(1f, 0.8f, 0.1f), 3.5f, 0.35f);

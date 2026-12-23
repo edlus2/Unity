@@ -107,6 +107,44 @@ public class GameManager : MonoBehaviour
     public static int faseCampanhaAtual = 1;
     public static int mapaSobrevivenciaAtual = 0;
 
+    // ---- Campanha: regras num lugar só (HUD e partida leem daqui,
+    // para o card da preparação nunca prometer bioma/recompensa
+    // diferentes dos da batalha) ----
+    public const int TotalFasesCampanha = 10;
+
+    // Fase -> mapa/bioma: 1 Planície, 2 Deserto, 3 Base Lunar,
+    // 4 Pântano, 5 Cratera (mini-chefe), 6..10 repete a volta e
+    // o chefe final (10) cai na Cratera de novo. Antes era
+    // fase % 5: a Fase 1 caía no Deserto e os chefes (5/10) na
+    // Planície, diferente do card da tela de preparação.
+    public static int IndiceMapaCampanha(int fase) =>
+        (Mathf.Clamp(fase, 1, TotalFasesCampanha) - 1) % 5;
+
+    // Marcador das fases de chefe (5 mini, 10 final): hoje é a
+    // base/IA/comandante reforçados; chefe de verdade (modelo
+    // próprio, 6 chefes) é plano futuro estacionado do Edlu —
+    // quando ele mandar, é aqui que o gancho entra (os campos
+    // cenaMiniChefeCampanha/cenaChefeCampanha já existem, vazios).
+    public static bool EhFaseChefeCampanha(int fase) =>
+        fase == 5 || fase == TotalFasesCampanha;
+
+    // Moedas da vitória na Campanha: base por dificuldade/fase +
+    // bônus de chefe. Repetir fase já concluída paga 40%
+    // (arredondado de 5 em 5): avançar vale mais que farmar a
+    // Fase 1, e o card mostra este mesmo número.
+    public static int RecompensaMoedasCampanha(
+        int dificuldade, int fase, bool primeiraVez)
+    {
+        int dif = Mathf.Clamp(dificuldade, 0, 2);
+        int f = Mathf.Clamp(fase, 1, TotalFasesCampanha);
+        int total = 100 + dif * 60 + f * 25;
+        if (f == 5) total += 150;
+        else if (f == TotalFasesCampanha) total += 350;
+        if (!primeiraVez)
+            total = Mathf.Max(25, Mathf.RoundToInt(total * 0.4f / 5f) * 5);
+        return total;
+    }
+
     [Header("Nomes das Cenas Opcionais (Deixe vazio para usar Gerador de Mapas 3D)")]
     public string[] cenasBatalhaLivre = new string[5];
     public string cenaMiniChefeCampanha = "";
@@ -254,7 +292,8 @@ public class GameManager : MonoBehaviour
 
     public void IniciarProximaFaseLabirinto()
     {
-        if (modoSelecionado == ModoJogo.CampanhaFases && faseCampanhaAtual < 10)
+        if (modoSelecionado == ModoJogo.CampanhaFases &&
+            faseCampanhaAtual < TotalFasesCampanha)
             IniciarModoCampanha(dificuldadeAtual, faseCampanhaAtual + 1);
     }
 
@@ -578,8 +617,8 @@ public class GameManager : MonoBehaviour
                 tituloModoCacheA == faseCampanhaAtual &&
                 tituloModoCacheB == dificuldadeAtual)
                 return tituloModoCache;
-            string tagChefe = (faseCampanhaAtual == 5) ? " [MINI-CHEFE]" : (faseCampanhaAtual == 10 ? " [CHEFE FINAL]" : "");
-            tituloModoCache = "CAMPANHA (" + nomesDif[dificuldadeAtual] + ") — FASE " + faseCampanhaAtual + "/10" + tagChefe;
+            string tagChefe = (faseCampanhaAtual == 5) ? " [MINI-CHEFE]" : (faseCampanhaAtual == TotalFasesCampanha ? " [CHEFE FINAL]" : "");
+            tituloModoCache = "CAMPANHA (" + nomesDif[Mathf.Clamp(dificuldadeAtual, 0, 2)] + ") — FASE " + faseCampanhaAtual + "/" + TotalFasesCampanha + tagChefe;
             tituloModoCacheModo = modoSelecionado;
             tituloModoCacheA = faseCampanhaAtual;
             tituloModoCacheB = dificuldadeAtual;
@@ -659,8 +698,12 @@ public class GameManager : MonoBehaviour
         if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
         modoSelecionado = ModoJogo.CampanhaFases;
-        dificuldadeAtual = nivelDificuldade;
-        faseCampanhaAtual = fase;
+        // Trava de sanidade: fase/dificuldade fora da faixa (save
+        // antigo, chamada errada) não podem quebrar título, IA
+        // nem o registro de desbloqueio.
+        dificuldadeAtual = Mathf.Clamp(nivelDificuldade, 0, 2);
+        faseCampanhaAtual = Mathf.Clamp(fase, 1, TotalFasesCampanha);
+        fase = faseCampanhaAtual;
 
         if (fase == 5 && !string.IsNullOrEmpty(cenaMiniChefeCampanha))
         {
@@ -693,6 +736,21 @@ public class GameManager : MonoBehaviour
         IniciarPartidaComPerfil();
     }
 
+    // " • Mapa 5: Cratera" da fase atual (vazio se a configuração
+    // do mapa ainda não existir): a tela de carregamento mostra
+    // o bioma que a batalha vai gerar de verdade.
+    private string NomeMapaCampanhaAtual()
+    {
+        GarantirConfiguracoesDos5Mapas();
+        int idx = IndiceMapaCampanha(faseCampanhaAtual);
+        if (configuracoesDos5Mapas == null ||
+            idx >= configuracoesDos5Mapas.Length ||
+            configuracoesDos5Mapas[idx] == null ||
+            string.IsNullOrEmpty(configuracoesDos5Mapas[idx].nomeMapa))
+            return "";
+        return " • " + configuracoesDos5Mapas[idx].nomeMapa;
+    }
+
     // Ponto único de entrada de partida (Livre, Labirinto, Onda e
     // Próxima Fase passam por aqui): liga a tela de carregamento na
     // hora e gera a partida em etapas na corrotina abaixo. O HUD lê
@@ -714,7 +772,11 @@ public class GameManager : MonoBehaviour
         EtapaCarregamento = "Preparando a partida...";
         DescricaoCarregamento =
             modoSelecionado == ModoJogo.CampanhaFases
-                ? "Modo Campanha — Fase " + faseCampanhaAtual + "/10"
+                ? "Modo Campanha — Fase " + faseCampanhaAtual + "/" +
+                  TotalFasesCampanha + NomeMapaCampanhaAtual() +
+                  (faseCampanhaAtual == 5 ? " (Mini-Chefe)"
+                   : faseCampanhaAtual == TotalFasesCampanha
+                       ? " (Chefe Final)" : "")
                 : modoSelecionado == ModoJogo.Sobrevivencia
                     ? "Modo Sobrevivência — Mapa " + (mapaSobrevivenciaAtual + 1)
                     : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
@@ -802,6 +864,21 @@ public class GameManager : MonoBehaviour
             if (b.dono == BaseController.Dono.Neutro && !b.ehBaseCentral)
             {
                 b.CriarDefensoresNeutros(4);
+                // Campanha: guarda do posto acompanha a fase
+                // (+5% de vida/dano por fase; Fase 10 = +45%).
+                // Antes era o mesmo guarda da Fase 1 até a 10.
+                if (modoSelecionado == ModoJogo.CampanhaFases)
+                {
+                    float multGuarda = 1f +
+                        (faseCampanhaAtual - 1) * 0.05f;
+                    foreach (GuardaNeutro g in b.defensoresVivos)
+                    {
+                        if (g == null) continue;
+                        g.vidaMaxima *= multGuarda;
+                        g.vidaAtual = g.vidaMaxima;
+                        g.dano *= multGuarda;
+                    }
+                }
             }
 
             if (Time.realtimeSinceStartup - inicioTrecho > 0.012f)
@@ -853,16 +930,25 @@ public class GameManager : MonoBehaviour
                 liderIni.transform.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
                 liderIni.AplicarFaccao(faccaoInimigo, matIni);
 
+                // Dificuldade crescente sem degrau absurdo: antes
+                // a Fase 10 multiplicava 1,75x por cima de tudo
+                // (comandante com 4,55x de vida e 637 de energia
+                // inicial no Avançado — exército instantâneo).
+                // Agora a fase soma 0,09 e o chefe multiplica
+                // 1,15x (mini) / 1,25x (final); a energia inicial
+                // acompanha só 60% do multiplicador.
                 float multDif = 1f + dificuldadeAtual * 0.35f;
                 if (modoSelecionado == ModoJogo.CampanhaFases)
                 {
-                    multDif += (faseCampanhaAtual - 1) * 0.1f;
-                    if (faseCampanhaAtual == 5) multDif *= 1.35f;
-                    if (faseCampanhaAtual == 10) multDif *= 1.75f;
+                    multDif += (faseCampanhaAtual - 1) * 0.09f;
+                    if (faseCampanhaAtual == 5) multDif *= 1.15f;
+                    if (faseCampanhaAtual == TotalFasesCampanha)
+                        multDif *= 1.25f;
                 }
                 liderIni.vidaMaxima = 280f * multDif;
                 liderIni.vidaAtual = liderIni.vidaMaxima;
-                recursosInimigo = Mathf.RoundToInt(140 * multDif);
+                recursosInimigo = Mathf.RoundToInt(
+                    140f * (1f + (multDif - 1f) * 0.6f));
                 // IA inimiga: zera intenção/objetivos/recargas da
                 // partida anterior e relê dificuldade/fase atuais.
                 liderIni.ReiniciarParaPartida();
@@ -930,7 +1016,7 @@ public class GameManager : MonoBehaviour
 
         int temaMapa = (modoSelecionado == ModoJogo.BatalhaLivre) ? mapaBatalhaLivreAtual
                      : (modoSelecionado == ModoJogo.Sobrevivencia) ? mapaSobrevivenciaAtual
-                     : (faseCampanhaAtual % 5);
+                     : IndiceMapaCampanha(faseCampanhaAtual);
 
         int idxMapa = Mathf.Clamp(temaMapa, 0, configuracoesDos5Mapas.Length - 1);
         ConfiguracaoMapaIndividual cfg = configuracoesDos5Mapas[idxMapa];
@@ -1051,8 +1137,14 @@ public class GameManager : MonoBehaviour
                 {
                     b.gameObject.SetActive(true);
                     b.dono = BaseController.Dono.Neutro;
-                    b.vidaMaxima = 450f;
-                    b.vidaAtual = 450f;
+                    // Campanha: posto neutro aguenta mais a cada
+                    // fase (+4%/fase, Fase 10 = 612). Dominado, a
+                    // vida cheia vale para quem tomou (os dois
+                    // lados) — fora da Campanha volta aos 450.
+                    b.vidaMaxima = modoSelecionado == ModoJogo.CampanhaFases
+                        ? 450f * (1f + (faseCampanhaAtual - 1) * 0.04f)
+                        : 450f;
+                    b.vidaAtual = b.vidaMaxima;
                     b.defensoresVivos.Clear();
                 }
             }
@@ -1123,7 +1215,18 @@ public class GameManager : MonoBehaviour
                 baseCentralInimiga.gameObject.SetActive(true);
                 baseCentralInimiga.dono = BaseController.Dono.Inimigo;
                 baseCentralInimiga.transform.position = new Vector3(distBase, 0.5f, 0f);
-                float multBase = (modoSelecionado == ModoJogo.CampanhaFases && (faseCampanhaAtual == 5 || faseCampanhaAtual == 10)) ? 1.6f : 1f;
+                // Base central inimiga da Campanha cresce com a
+                // fase (+3,5%/fase) com reforço extra nos chefes,
+                // em vez de pular de 2500 para 4000 só na 5 e na
+                // 10: Fase 5 = 3175, Fase 10 = 3838.
+                float multBase = 1f;
+                if (modoSelecionado == ModoJogo.CampanhaFases)
+                {
+                    multBase = 1f + (faseCampanhaAtual - 1) * 0.035f;
+                    if (faseCampanhaAtual == 5) multBase += 0.13f;
+                    else if (faseCampanhaAtual == TotalFasesCampanha)
+                        multBase += 0.22f;
+                }
                 baseCentralInimiga.vidaMaxima = 2500f * multBase;
                 baseCentralInimiga.vidaAtual = baseCentralInimiga.vidaMaxima;
             }
@@ -1590,29 +1693,40 @@ public class GameManager : MonoBehaviour
             int moedasGanhas = 120 + dificuldadeAtual * 50;
             string textoExtraBrinde = "";
 
+            bool primeiraVezCampanha = false;
             if (modoSelecionado == ModoJogo.CampanhaFases)
             {
-                moedasGanhas = 100 + (dificuldadeAtual * 60) + (faseCampanhaAtual * 25);
+                // Primeira vez x repetição decide recompensa e
+                // textos (antes repetir anunciava "próxima fase
+                // liberada" e "nível desbloqueado" de novo).
+                primeiraVezCampanha =
+                    !PerfilManager.Instance.FaseCampanhaJaConcluida(
+                        dificuldadeAtual, faseCampanhaAtual);
+                moedasGanhas = RecompensaMoedasCampanha(
+                    dificuldadeAtual, faseCampanhaAtual,
+                    primeiraVezCampanha);
 
+                // Brinde confere a posse REAL do save: no modo de
+                // teste (tudo grátis) PossuiSkin/PossuiTropa já
+                // respondem "sim" e o desbloqueio nunca era
+                // gravado — ao desligar o grátis, o brinde sumia.
                 if (faseCampanhaAtual == 5)
                 {
-                    moedasGanhas += 150;
-                    if (!PerfilManager.Instance.PossuiSkin(3))
+                    if (!PerfilManager.Instance.PossuiSkinReal(3))
                     {
                         PerfilManager.Instance.DesbloquearSkinGratis(3);
-                        textoExtraBrinde = "\nRECOMPENSA DO MINI-CHEFE: Skin 'Ouro Imperial' desbloqueada!";
+                        textoExtraBrinde = "\nRECOMPENSA DO MINI-CHEFE: Skin Imperial da Vanguarda Estelar desbloqueada!";
                     }
                 }
-                else if (faseCampanhaAtual == 10)
+                else if (faseCampanhaAtual == TotalFasesCampanha)
                 {
-                    moedasGanhas += 350;
-                    if (!PerfilManager.Instance.PossuiTropa(5))
+                    if (!PerfilManager.Instance.PossuiTropaReal(5))
                     {
                         PerfilManager.Instance.DesbloquearTropaGratis(5);
-                        textoExtraBrinde = "\nRECOMPENSA DO CHEFE FINAL: Tropa exclusiva 'Corredor Mutante' desbloqueada!";
+                        textoExtraBrinde = "\nRECOMPENSA DO CHEFE FINAL: Tropa exclusiva Corredor Mutante desbloqueada!";
                     }
                     string[] nomesNiveis = { "Fácil", "Normal", "Avançado" };
-                    if (dificuldadeAtual < 2)
+                    if (primeiraVezCampanha && dificuldadeAtual < 2)
                         textoExtraBrinde += "\nNÍVEL DESBLOQUEADO: Modo " + nomesNiveis[dificuldadeAtual + 1] + " agora está liberado!";
                 }
 
@@ -1620,11 +1734,17 @@ public class GameManager : MonoBehaviour
             }
 
             PerfilManager.Instance.AdicionarMoedas(moedasGanhas);
-            proximaFaseDisponivel = (modoSelecionado == ModoJogo.CampanhaFases && faseCampanhaAtual < 10);
+            proximaFaseDisponivel = (modoSelecionado == ModoJogo.CampanhaFases && faseCampanhaAtual < TotalFasesCampanha);
 
             string detalhe = modoSelecionado == ModoJogo.CampanhaFases
-                ? "Modo Campanha — Fase " + faseCampanhaAtual + "/10" +
-                  (proximaFaseDisponivel ? "\nPróxima fase liberada: " + (faseCampanhaAtual + 1) : "\nVocê fechou este nível da Campanha!")
+                ? "Modo Campanha — Fase " + faseCampanhaAtual + "/" + TotalFasesCampanha +
+                  (proximaFaseDisponivel
+                      ? (primeiraVezCampanha
+                          ? "\nPróxima fase liberada: " + (faseCampanhaAtual + 1)
+                          : "\nPróxima fase: " + (faseCampanhaAtual + 1) + " (já liberada; repetir paga 40%)")
+                      : (primeiraVezCampanha
+                          ? "\nVocê fechou este nível da Campanha!"
+                          : "\nNível já concluído (repetir paga 40%)."))
                 : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
             detalhe += "\nPostos avançados dominados (total): " + ProgressoOrbit.basesDominadas;
 
@@ -1632,7 +1752,14 @@ public class GameManager : MonoBehaviour
         }
         else if (donoDaBaseDestruida == BaseController.Dono.Jogador)
         {
-            int moedasConsolacao = (modoSelecionado == ModoJogo.Sobrevivencia) ? (ondaAtual * 45) : 35;
+            // Consolação da Campanha acompanha fase/dificuldade
+            // (Fase 1 Fácil = 28, Fase 10 Avançado = 75): cair
+            // no chefe não paga o mesmo que cair na estreia.
+            int moedasConsolacao = (modoSelecionado == ModoJogo.Sobrevivencia)
+                ? (ondaAtual * 45)
+                : (modoSelecionado == ModoJogo.CampanhaFases
+                    ? 25 + faseCampanhaAtual * 3 + dificuldadeAtual * 10
+                    : 35);
             if (modoSelecionado == ModoJogo.Sobrevivencia && ondaAtual > PerfilManager.Instance.recordeOndasSobrevivencia)
                 PerfilManager.Instance.recordeOndasSobrevivencia = ondaAtual;
 
@@ -1642,7 +1769,10 @@ public class GameManager : MonoBehaviour
                 ? "Modo Sobrevivência — Mapa " + (mapaSobrevivenciaAtual + 1) + "  •  Resistiu até a onda " + ondaAtual + "/" + totalOndasSobrevivencia +
                   "\nRecorde de ondas: " + Mathf.Max(PerfilManager.Instance.recordeOndasSobrevivencia, ProgressoOrbit.melhorOnda)
                 : modoSelecionado == ModoJogo.CampanhaFases
-                    ? "Modo Campanha — Fase " + faseCampanhaAtual + "/10\nDomine os postos avançados antes de atacar a base central."
+                    ? "Modo Campanha — Fase " + faseCampanhaAtual + "/" + TotalFasesCampanha +
+                      (EhFaseChefeCampanha(faseCampanhaAtual)
+                          ? "\nChefe reforçado: domine os postos, evolua sua base e só então ataque a central."
+                          : "\nDomine os postos avançados antes de atacar a base central.")
                     : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
 
             FinalizarPartida(
@@ -1664,7 +1794,9 @@ public class GameManager : MonoBehaviour
 
         int modo = modoSelecionado == ModoJogo.CampanhaFases ? 1
                  : modoSelecionado == ModoJogo.Sobrevivencia ? 2 : 0;
-        ProgressoOrbit.RegistrarFimDePartida(vitoria, modo, moedasGanhas, ondaAtual);
+        ProgressoOrbit.RegistrarFimDePartida(vitoria, modo, moedasGanhas, ondaAtual,
+            modo == 1 ? faseCampanhaAtual : 0,
+            modo == 1 ? dificuldadeAtual : 0);
         SonsOrbit.Tocar(vitoria ? SonsOrbit.Som.Vitoria : SonsOrbit.Som.Derrota, 0.95f);
 
         // Golpe final em câmera lenta breve; ao terminar, congela em 0

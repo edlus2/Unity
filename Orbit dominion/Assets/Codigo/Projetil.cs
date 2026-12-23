@@ -580,7 +580,7 @@ public class Projetil : MonoBehaviour
                 float dz = guarda.posicaoCache.z - posProj2D.y;
                 if (dx * dx + dz * dz <= 1.25f * 1.25f)
                 {
-                    guarda.ReceberDano(dano);
+                    guarda.ReceberDano(dano, dono);
                     Impacto();
                     return;
                 }
