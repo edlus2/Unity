@@ -128,6 +128,10 @@ public class TropaController : MonoBehaviour
     private float proximaBuscaAlvo = 0f;
     private BaseController baseAlvoCache;
     private float proximaBuscaBase = 0f;
+    // Sobrevivência, ordem Avançar do jogador: inimigo perseguido
+    // (não há base para conquistar; ver o passo 4 do Update).
+    private TropaController alvoPerseguicaoCache;
+    private float proximaBuscaPerseguicao = 0f;
     // Médico: destino (ferido/aliada) também em tick.
     private TropaController feridoTropaCache;
     private Transform feridoLiderCache;
@@ -264,6 +268,50 @@ public class TropaController : MonoBehaviour
                     cronometroAtaque = 0f;
                     AtirarEm(baseAlvo.transform.position);
                 }
+            }
+            return;
+        }
+
+        // Sobrevivência (jogador): não há base para conquistar —
+        // os portais são invulneráveis e a central inimiga nem
+        // entra em campo. Antes a tropa em Avançar marchava até
+        // o portal e atirava nele para sempre (o projétil ignora
+        // portal neste modo). Agora Avançar caça o inimigo vivo
+        // mais perto; sem inimigo (preparo), fica onde está.
+        if (dono == BaseController.Dono.Jogador &&
+            GameManager.modoSelecionado ==
+                GameManager.ModoJogo.Sobrevivencia)
+        {
+            if (alvoPerseguicaoCache == null ||
+                alvoPerseguicaoCache.dono == dono ||
+                alvoPerseguicaoCache.sendoCarregada ||
+                Time.time >= proximaBuscaPerseguicao)
+            {
+                proximaBuscaPerseguicao = Time.time + 0.4f;
+                alvoPerseguicaoCache = null;
+                float menorDist2 = float.MaxValue;
+                foreach (TropaController t in RegistroOrbit.Tropas)
+                {
+                    if (t == null || t.dono == dono ||
+                        t.sendoCarregada) continue;
+                    float dx = t.posicaoCache.x - posicaoCache.x;
+                    float dz = t.posicaoCache.z - posicaoCache.z;
+                    float d2 = dx * dx + dz * dz;
+                    if (d2 < menorDist2)
+                    {
+                        menorDist2 = d2;
+                        alvoPerseguicaoCache = t;
+                    }
+                }
+            }
+            if (alvoPerseguicaoCache != null)
+            {
+                Vector3 destino = alvoPerseguicaoCache.transform.position;
+                float distAlvo = DistanciaXZ(transform.position, destino);
+                if (distAlvo > alcanceAtaque * 0.85f)
+                    MoverPara(destino);
+                else
+                    VirarSuavePara(destino - transform.position);
             }
         }
     }
@@ -861,6 +909,13 @@ public class TropaController : MonoBehaviour
         foreach (BaseController b in GameManager.Instance.todasAsBases)
         {
             if (b == null || !b.gameObject.activeInHierarchy || b.dono == dono) continue;
+            // Sobrevivência: posto não-central é portal de
+            // invasão invulnerável, não objetivo (tropa do
+            // jogador e Médico em Avançar iam até ele e ficavam
+            // atirando/parados no ponto de nascimento da horda).
+            if (GameManager.modoSelecionado ==
+                    GameManager.ModoJogo.Sobrevivencia &&
+                !b.ehBaseCentral) continue;
 
             if (b.ehBaseCentral)
             {

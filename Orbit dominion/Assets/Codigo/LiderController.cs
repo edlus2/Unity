@@ -358,6 +358,9 @@ public class LiderController : MonoBehaviour
         if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo())
         {
             jogoAtivoAnterior = false;
+            // Gesto do [R3] nao atravessa menu/fim de partida.
+            tempoSegurandoR3 = 0f;
+            r3JaCancelou = false;
             return;
         }
 
@@ -391,6 +394,9 @@ public class LiderController : MonoBehaviour
         // Morto: contagem visível de 5 segundos e renasce na base central.
         if (estaMorto)
         {
+            // Soltar o [R3] morto nao repete/cancela ao renascer.
+            tempoSegurandoR3 = 0f;
+            r3JaCancelou = false;
             tempoRestanteRenascimento -= Time.deltaTime;
             int segundoAtual = Mathf.CeilToInt(Mathf.Max(0f, tempoRestanteRenascimento));
             if (segundoAtual != ultimoSegundoContagem && segundoAtual > 0)
@@ -444,27 +450,44 @@ public class LiderController : MonoBehaviour
 
         float moveX = 0f;
         float moveZ = 0f;
-        if (Input.GetKey(KeyCode.A)) moveX -= 1f;
-        if (Input.GetKey(KeyCode.D)) moveX += 1f;
-        if (Input.GetKey(KeyCode.W)) moveZ += 1f;
-        if (Input.GetKey(KeyCode.S)) moveZ -= 1f;
+        // WASD e setas (as setas ja navegam nos menus; na batalha
+        // nao tinham funcao e o jogador de teclado as espera).
+        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) moveX -= 1f;
+        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) moveX += 1f;
+        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) moveZ += 1f;
+        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) moveZ -= 1f;
 
-        if (Mathf.Abs(moveX) < 0.01f && Mathf.Abs(moveZ) < 0.01f)
+        bool usandoTecladoMov = Mathf.Abs(moveX) > 0.01f
+            || Mathf.Abs(moveZ) > 0.01f;
+        if (!usandoTecladoMov)
         {
             moveX = Input.GetAxis("Horizontal");
             moveZ = Input.GetAxis("Vertical");
+            // Zona morta de 0,18 tambem no eixo legado: deriva
+            // pequena do analogico nao arrasta a nave sozinha
+            // nem bloqueia a reserva pelo InputSystem abaixo
+            // (antes qualquer deriva != 0 desligava a reserva).
+            if (moveX * moveX + moveZ * moveZ < 0.18f * 0.18f)
+            {
+                moveX = 0f;
+                moveZ = 0f;
+            }
         }
 
         // Reserva: analogico esquerdo pelo InputSystem, se o eixo
-        // legado nao responder (mesmo stick, zona morta de 0,18).
-        if (Mathf.Abs(moveX) < 0.01f && Mathf.Abs(moveZ) < 0.01f
+        // legado nao responder (mesmo stick, zona morta de 0,18
+        // com reescala para o fim do curso continuar valendo 1).
+        if (!usandoTecladoMov && moveX == 0f && moveZ == 0f
             && Gamepad.current != null)
         {
             Vector2 stickEsq = Gamepad.current.leftStick.ReadValue();
-            if (stickEsq.magnitude > 0.18f)
+            float magStick = stickEsq.magnitude;
+            if (magStick > 0.18f)
             {
-                moveX = stickEsq.x;
-                moveZ = stickEsq.y;
+                float escalaStick = Mathf.Min(1f,
+                    (magStick - 0.18f) / (0.82f * magStick));
+                moveX = stickEsq.x * escalaStick;
+                moveZ = stickEsq.y * escalaStick;
             }
         }
 
@@ -576,7 +599,10 @@ public class LiderController : MonoBehaviour
         Vector2 stickDireito = LerSegundoAnalogicoExclusivo();
         bool atirandoComStickDireito = (stickDireito.magnitude > 0.25f);
 
-        bool clicandoMouse = Input.GetMouseButton(0);
+        // Clique em card/PAUSA do HUD nao e tiro: sem isto o
+        // mesmo clique encomendava o soldado E atirava.
+        bool clicandoMouse = Input.GetMouseButton(0)
+            && !HUDXbox.mouseSobreHudBatalha;
         Gamepad controleTiro = Gamepad.current;
         bool apertandoTeclaTiro = Input.GetKey(KeyCode.J) || Input.GetKey(KeyCode.JoystickButton2)
             || (controleTiro != null && controleTiro.buttonWest.isPressed);
@@ -585,7 +611,8 @@ public class LiderController : MonoBehaviour
         {
             direcaoMiraAtual = new Vector3(stickDireito.x, 0f, stickDireito.y).normalized;
         }
-        else if (Gamepad.current == null || MouseMexeuParaMira())
+        else if (clicandoMouse || Gamepad.current == null
+            || MouseMexeuParaMira())
         {
             // Sem controle, ou mouse mexendo de verdade: mira do
             // mouse. No Xbox (sem mouse), soltar o analogico direito

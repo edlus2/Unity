@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public class TelaInicialAnimada : MonoBehaviour
@@ -63,6 +64,9 @@ public class TelaInicialAnimada : MonoBehaviour
     void Awake()
     {
         telaInicialAberta = true;
+        // No Xbox (controle ligado, sem mouse) o prompt ja nasce
+        // [A]; antes nascia [Enter] ate mexer no analogico.
+        usandoControle = Gamepad.current != null;
         OpcoesOrbit.GarantirCarregado();
         SonsOrbit.IniciarMusica();
     }
@@ -611,19 +615,35 @@ public class TelaInicialAnimada : MonoBehaviour
 
         if (!telaInicialAberta) return;
 
-        // Detecta se o jogador mexeu no controle ou no mouse
-        if (Mathf.Abs(Input.GetAxisRaw("Vertical")) > 0.2f || Mathf.Abs(Input.GetAxisRaw("Horizontal")) > 0.2f || Input.GetKeyDown(KeyCode.JoystickButton0))
-            usandoControle = true;
-        else if (Mathf.Abs(Input.GetAxisRaw("Mouse X")) > 0.05f || Mathf.Abs(Input.GetAxisRaw("Mouse Y")) > 0.05f
+        // Detecta o ultimo dispositivo. O analogico vai pelo
+        // InputSystem: os eixos legados Horizontal/Vertical
+        // tambem sao WASD/setas, entao o teclado era lido como
+        // controle e o prompt mostrava [A] para quem usa PC.
+        Gamepad controleInicio = Gamepad.current;
+        bool tocouControle = Input.GetKeyDown(KeyCode.JoystickButton0)
+            || (controleInicio != null
+                && (controleInicio.buttonSouth.wasPressedThisFrame
+                    || controleInicio.dpad.up.wasPressedThisFrame
+                    || controleInicio.dpad.down.wasPressedThisFrame
+                    || controleInicio.dpad.left.wasPressedThisFrame
+                    || controleInicio.dpad.right.wasPressedThisFrame
+                    || controleInicio.leftStick.ReadValue().sqrMagnitude > 0.12f
+                    || controleInicio.rightStick.ReadValue().sqrMagnitude > 0.12f));
+        bool tocouPc = Mathf.Abs(Input.GetAxisRaw("Mouse X")) > 0.05f
+            || Mathf.Abs(Input.GetAxisRaw("Mouse Y")) > 0.05f
+            || Input.GetMouseButtonDown(0)
             || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
             || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.DownArrow)
             || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)
             || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.A)
-            || Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.D))
-            usandoControle = false;
+            || Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.D);
+        if (tocouControle) usandoControle = true;
+        else if (tocouPc) usandoControle = false;
 
-        // 1. Iniciar pelo Teclado (Enter) ou Controle Xbox (Botão A)
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.JoystickButton0))
+        // 1. Iniciar pelo Teclado (Enter) ou Controle Xbox (Botão A,
+        // legado E InputSystem, como nos menus)
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.JoystickButton0)
+            || (controleInicio != null && controleInicio.buttonSouth.wasPressedThisFrame))
         {
             BotaoIniciarJogo();
             return;

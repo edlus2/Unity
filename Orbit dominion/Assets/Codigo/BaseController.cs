@@ -227,9 +227,16 @@ public class BaseController : MonoBehaviour
             }
         }
 
-        // 4. Defesa automática da torre da base
+        // 4. Defesa automática da torre da base. Na
+        // Sobrevivência o portal de invasão (posto inimigo
+        // invulnerável) não atira: era uma torre que o jogador
+        // não podia derrubar guardando o ponto de nascimento.
         cronometroTorre += Time.deltaTime;
-        if (dono != Dono.Neutro && cronometroTorre >= cadenciaTorre)
+        bool portalSobrevivencia =
+            GameManager.modoSelecionado ==
+                GameManager.ModoJogo.Sobrevivencia && !ehBaseCentral;
+        if (dono != Dono.Neutro && !portalSobrevivencia &&
+            cronometroTorre >= cadenciaTorre)
         {
             AtirarEmInimigoProximo();
         }

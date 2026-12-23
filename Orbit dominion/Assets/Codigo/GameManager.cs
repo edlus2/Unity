@@ -184,6 +184,22 @@ public class GameManager : MonoBehaviour
     public float tempoPreparoInicial = 25f;
     public float tempoPreparoEntreOndas = 15f;
     public float tempoPreparoRestante = 25f;
+    // Bônus de energia da última onda vencida (o HUD mostra no
+    // preparo seguinte; 0 no preparo inicial).
+    public int bonusEnergiaUltimaOnda = 0;
+    // Total de inimigos da onda atual (com chefes) e fila de
+    // nascimento escalonado: a onda inteira nascia num quadro só
+    // (30 FBX de uma vez na onda 10 = engasgo no Xbox e bolo
+    // grudado no portal). Agora entra 1 a cada 0,3 s; quem ainda
+    // não nasceu conta como restante, então a onda nunca fecha
+    // no meio do nascimento.
+    public int totalInimigosOndaAtual = 0;
+    private readonly List<int> tiposPendentesOnda =
+        new List<int>(32);
+    private readonly List<BaseController> portaisPendentesOnda =
+        new List<BaseController>(32);
+    private float cronometroSpawnOnda = 0f;
+    private const float IntervaloSpawnOnda = 0.3f;
 
     [Header("Bases do Mapa")]
     public BaseController[] todasAsBases;
@@ -457,29 +473,52 @@ public class GameManager : MonoBehaviour
             {
                 tempoPreparoRestante -= Time.deltaTime;
 
-                // [View] no controle (ou Enter) inicia a onda ja;
-                // com a pausa aberta (timeScale 0) nao dispara.
+                // [View] no controle (ou Enter) inicia a onda ja.
+                // A trava é o deltaTime, não o timeScale: o Enter
+                // que confirma CONTINUAR na pausa despausa no HUD
+                // e, se este Update rodasse depois no mesmo quadro,
+                // o mesmo toque lançava a onda sem querer. No
+                // quadro em que despausa o deltaTime ainda é 0.
                 Gamepad controlePreparo = Gamepad.current;
+                // Enter do teclado numerico e [View] pelo legado
+                // tambem valem (mesmo padrao dual dos outros botoes).
                 bool iniciarJa = Input.GetKeyDown(KeyCode.Return)
+                    || Input.GetKeyDown(KeyCode.KeypadEnter)
+                    || Input.GetKeyDown(KeyCode.JoystickButton6)
                     || (controlePreparo != null
                         && controlePreparo.selectButton.wasPressedThisFrame);
                 if (tempoPreparoRestante <= 0f
-                    || (iniciarJa && Time.timeScale > 0f))
+                    || (iniciarJa && Time.deltaTime > 0f))
                 {
-                    emFaseDePreparo = false;
                     ondaAtual++;
-                    ProgressoOrbit.RegistrarOndaAlcancada(ondaAtual);
-                    SonsOrbit.Tocar(SonsOrbit.Som.Alerta, 0.8f);
-                    LancarOndaSobrevivencia();
+                    if (LancarOndaSobrevivencia())
+                    {
+                        emFaseDePreparo = false;
+                        ProgressoOrbit.RegistrarOndaAlcancada(ondaAtual);
+                        SonsOrbit.Tocar(SonsOrbit.Som.Alerta, 0.8f);
+                    }
+                    else
+                    {
+                        // Sem portal em campo (cena sem posto): não
+                        // finge onda vazia vencida nem entrega a
+                        // vitória de graça; volta ao preparo e
+                        // tenta de novo em 5 s.
+                        ondaAtual--;
+                        tempoPreparoRestante = 5f;
+                        Debug.LogWarning("[Orbit] Sobrevivência sem " +
+                            "portal de invasão em campo; onda adiada.");
+                    }
                 }
                 return;
             }
+
+            ProcessarSpawnOndaPendente();
 
             cronometroRenda += Time.deltaTime;
             if (cronometroRenda >= 1f)
             {
                 cronometroRenda = 0f;
-                recursosJogador += 14;
+                recursosJogador += RendaSobrevivenciaPorSegundo();
             }
 
             int inimigosVivos = ContarInimigosVivosNaArena();
@@ -493,10 +532,11 @@ public class GameManager : MonoBehaviour
                 else
                 {
                     int bonusOnda = 100 + ondaAtual * 30;
+                    bonusEnergiaUltimaOnda = bonusOnda;
                     recursosJogador += bonusOnda;
                     SonsOrbit.Tocar(SonsOrbit.Som.Compra, 0.7f);
                     emFaseDePreparo = true;
-                    tempoPreparoRestante = tempoPreparoEntreOndas;
+                    tempoPreparoRestante = Mathf.Max(1f, tempoPreparoEntreOndas);
                     OndaVisual.CriarOnda(Vector3.zero, Color.green, 14f, 0.5f);
                 }
             }
@@ -580,10 +620,13 @@ public class GameManager : MonoBehaviour
     private int inimigosVivosCache = 0;
     private float proximaContagemInimigos = 0f;
 
+    // Restantes da onda = vivos em campo + ainda na fila de
+    // nascimento escalonado. É esta conta que fecha a onda e que
+    // o HUD mostra (barra vermelha/cartão/título).
     private int ContarInimigosVivosNaArena()
     {
         if (Time.time < proximaContagemInimigos)
-            return inimigosVivosCache;
+            return inimigosVivosCache + tiposPendentesOnda.Count;
         proximaContagemInimigos = Time.time + 0.25f;
         int vivos = 0;
         foreach (TropaController t in RegistroOrbit.Tropas)
@@ -591,7 +634,56 @@ public class GameManager : MonoBehaviour
             if (t != null && t.dono == BaseController.Dono.Inimigo) vivos++;
         }
         inimigosVivosCache = vivos;
-        return vivos;
+        return vivos + tiposPendentesOnda.Count;
+    }
+
+    public int InimigosRestantesSobrevivencia() =>
+        ContarInimigosVivosNaArena();
+
+    // Renda da Sobrevivência: a da base central nos outros modos
+    // (18, +50% por nível: 18/27/36), só durante a onda — no
+    // preparo continua 0, para esperar não virar farm e o
+    // [View]/Enter seguir valendo. Antes era 14 fixo: menos que
+    // a central do Livre e evoluir a base não rendia nada aqui
+    // (sem postos para dominar, a central é a única renda).
+    public int RendaSobrevivenciaPorSegundo()
+    {
+        if (todasAsBases != null)
+        {
+            foreach (BaseController b in todasAsBases)
+            {
+                if (b != null && b.ehBaseCentral &&
+                    b.dono == BaseController.Dono.Jogador)
+                    return 18 + 9 * (Mathf.Clamp(b.nivelBase, 1, 3) - 1);
+            }
+        }
+        return 18;
+    }
+
+    // Nascimento escalonado da onda (1 a cada 0,3 s, na ordem e
+    // nos portais sorteados no lançamento).
+    private void ProcessarSpawnOndaPendente()
+    {
+        if (tiposPendentesOnda.Count == 0) return;
+        cronometroSpawnOnda += Time.deltaTime;
+        while (tiposPendentesOnda.Count > 0 &&
+               cronometroSpawnOnda >= IntervaloSpawnOnda)
+        {
+            cronometroSpawnOnda -= IntervaloSpawnOnda;
+            int tipo = tiposPendentesOnda[0];
+            BaseController portal = portaisPendentesOnda[0];
+            tiposPendentesOnda.RemoveAt(0);
+            portaisPendentesOnda.RemoveAt(0);
+            if (portal != null)
+                portal.SpawnarUnidadePorTipo(tipo);
+        }
+    }
+
+    private void LimparOndaPendente()
+    {
+        tiposPendentesOnda.Clear();
+        portaisPendentesOnda.Clear();
+        cronometroSpawnOnda = 0f;
     }
 
     // Sem alocar array novo a cada chamada (o HUD chama por OnGUI).
@@ -638,7 +730,10 @@ public class GameManager : MonoBehaviour
                     tituloModoCacheC == totalOndasSobrevivencia &&
                     tituloModoCachePreparo)
                     return tituloModoCache;
-                tituloModoCache = "PREPARO ONDA " + proxOnda + "/" + totalOndasSobrevivencia + " (" + segPrep + "s) — POSICIONE SEUS SOLDADOS! [View/Enter: Iniciar Já]";
+                // Sem prompt aqui: a caixa de preparo do HUD já
+                // mostra [View] ou [Enter] pelo último dispositivo;
+                // este título mostrava os dois sempre.
+                tituloModoCache = "PREPARO ONDA " + proxOnda + "/" + totalOndasSobrevivencia + " (" + segPrep + "s) — POSICIONE SEUS SOLDADOS!";
                 tituloModoCacheModo = modoSelecionado;
                 tituloModoCacheA = proxOnda;
                 tituloModoCacheB = segPrep;
@@ -723,10 +818,16 @@ public class GameManager : MonoBehaviour
         if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
         modoSelecionado = ModoJogo.Sobrevivencia;
-        mapaSobrevivenciaAtual = mapaIndex;
+        mapaSobrevivenciaAtual = Mathf.Clamp(mapaIndex, 0, 4);
+        mapaIndex = mapaSobrevivenciaAtual;
+        totalOndasSobrevivencia =
+            Mathf.Max(1, totalOndasSobrevivencia);
         ondaAtual = 0;
         emFaseDePreparo = true;
-        tempoPreparoRestante = tempoPreparoInicial;
+        tempoPreparoRestante = Mathf.Max(1f, tempoPreparoInicial);
+        bonusEnergiaUltimaOnda = 0;
+        totalInimigosOndaAtual = 0;
+        LimparOndaPendente();
 
         if (cenasSobrevivencia != null && mapaIndex < cenasSobrevivencia.Length && !string.IsNullOrEmpty(cenasSobrevivencia[mapaIndex]))
         {
@@ -1182,7 +1283,12 @@ public class GameManager : MonoBehaviour
                     new Vector3( distBase, 0.5f, -distPostoZ)
                 };
 
-                int qtdPortais = Mathf.Clamp(2 + mapaSobrevivenciaAtual, 2, 4);
+                // Frentes por mapa como a tela de preparação
+                // promete (2/2/3/3/4): antes era 2+mapa (2/3/4/4/4)
+                // e os Mapas 2–4 cercavam por mais lados do que o
+                // card dizia, com a mesma quantidade de inimigos.
+                int qtdPortais = mapaSobrevivenciaAtual <= 1 ? 2
+                    : mapaSobrevivenciaAtual >= 4 ? 4 : 3;
 
                 for (int i = 0; i < qtdPortais; i++)
                 {
@@ -1505,41 +1611,54 @@ public class GameManager : MonoBehaviour
         DefinirProgressoCarregamento(0.84f, "Modelos do mapa prontos!");
     }
 
-    private void LancarOndaSobrevivencia()
+    // Devolve false sem portal em campo (quem chama adia a onda
+    // em vez de vencer uma onda vazia). A composição entra na
+    // fila de nascimento escalonado, na mesma ordem de antes.
+    private bool LancarOndaSobrevivencia()
     {
         proximaContagemInimigos = 0f; // força recontar já com a onda em campo
         List<BaseController> portais = new List<BaseController>();
         foreach (BaseController b in todasAsBases)
             if (b != null && b.dono == BaseController.Dono.Inimigo) portais.Add(b);
 
-        if (portais.Count == 0) return;
+        if (portais.Count == 0) return false;
 
         int totalInimigos = 2 + ondaAtual * 2 + (ondaAtual / 2);
 
         // Composição variada por onda (antes: sorteio só entre os
         // tipos 0..4): padrão fixo que gira, com linha/ET rápido,
         // atiradores de alcance, pesados e, da onda 6, Caminhão
-        // Médico curando a horda (teto de 1, 2 nas ondas finais,
+        // Médico curando a horda (teto de 1, 2 na onda final,
         // para não virar parede de cura). A QUANTIDADE total da
         // onda não muda; só quem vem. Ids do catálogo: 0 Soldado,
         // 1 Atirador, 2 Tanque, 3 Artilharia, 4 Colosso, 6 Sniper,
         // 7 Walker, 8 Orbital, 9 Titã, 10 Rover, 11 ET, 12 Médico.
+        // Revisão 23/12 (picos de HP da onda): a 3 estreava 2
+        // Tanques de uma vez (HP 440 -> 845, +92%) e agora estreia
+        // 1 (710); a 7 tinha 4 Walkers (2370) e fica com 3 (2215);
+        // a 9 tinha 4 Colossos (3350) e fica com 3 (3250). Totais
+        // de inimigos iguais; só um pesado de cada vira linha.
         int[] padraoOnda;
         switch (ondaAtual)
         {
             case 1:  padraoOnda = new int[] { 0, 0, 11, 0 }; break;
             case 2:  padraoOnda = new int[] { 0, 1, 0, 11 }; break;
-            case 3:  padraoOnda = new int[] { 0, 11, 2, 1, 0 }; break;
+            case 3:  padraoOnda = new int[] { 0, 11, 1, 0, 2 }; break;
             case 4:  padraoOnda = new int[] { 0, 10, 1, 11, 2 }; break;
             case 5:  padraoOnda = new int[] { 0, 6, 2, 11, 1, 10 }; break;
             case 6:  padraoOnda = new int[] { 0, 3, 11, 2, 12, 1 }; break;
-            case 7:  padraoOnda = new int[] { 7, 0, 6, 11, 3, 2 }; break;
+            case 7:  padraoOnda = new int[] { 0, 7, 6, 11, 3, 2 }; break;
             case 8:  padraoOnda = new int[] { 0, 8, 11, 7, 1, 12, 3 }; break;
-            case 9:  padraoOnda = new int[] { 4, 0, 6, 11, 7, 3, 10 }; break;
+            case 9:  padraoOnda = new int[] { 7, 0, 6, 11, 4, 3, 10 }; break;
             default: padraoOnda = new int[] { 7, 0, 8, 11, 6, 3, 12, 2 }; break;
         }
         int maxMedicosOnda = ondaAtual >= 9 ? 2 : 1;
         int medicosNaOnda = 0;
+
+        LimparOndaPendente();
+        // Primeiro nascimento já no quadro seguinte; depois, 1 a
+        // cada IntervaloSpawnOnda (ver ProcessarSpawnOndaPendente).
+        cronometroSpawnOnda = IntervaloSpawnOnda;
 
         for (int i = 0; i < totalInimigos; i++)
         {
@@ -1552,7 +1671,8 @@ public class GameManager : MonoBehaviour
                 else
                     medicosNaOnda++;
             }
-            portalEscolhido.SpawnarUnidadePorTipo(tipo);
+            tiposPendentesOnda.Add(tipo);
+            portaisPendentesOnda.Add(portalEscolhido);
         }
 
         if (ondaAtual == 5 || ondaAtual == 10)
@@ -1562,10 +1682,16 @@ public class GameManager : MonoBehaviour
             {
                 // Onda final: 1 Titã liderando 2 Colossos (mesma
                 // quantidade de chefes de antes, chefe de verdade).
+                // Chefes entram por último na fila: chegam atrás
+                // da horda, não grudados nela no portal.
                 int tipoChefe = (ondaAtual == 10 && c == 0) ? 9 : 4;
-                portais[c % portais.Count].SpawnarUnidadePorTipo(tipoChefe);
+                tiposPendentesOnda.Add(tipoChefe);
+                portaisPendentesOnda.Add(portais[c % portais.Count]);
             }
         }
+
+        totalInimigosOndaAtual = tiposPendentesOnda.Count;
+        return true;
     }
 
     private void GerarRendaDasBases()
@@ -1611,6 +1737,9 @@ public class GameManager : MonoBehaviour
         // desmontar por cima de uma geração em andamento.
         if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
+        // Fila de nascimento da onda morre com a partida (sair no
+        // meio da onda não pode vazar inimigo para a próxima).
+        LimparOndaPendente();
 
         // Contadores de conquista/progresso salvam com trava
         // durante a partida; sair para o lobby grava o resto.
@@ -1785,6 +1914,9 @@ public class GameManager : MonoBehaviour
 
     private void FinalizarPartida(string mensagem, bool vitoria, int moedasGanhas, string detalhe)
     {
+        // Derrota no meio do nascimento escalonado: a fila não
+        // continua atrás da tela de fim.
+        LimparOndaPendente();
         jogoEmAndamento = false;
         partidaFinalizada = true;
         mensagemFinal = mensagem;

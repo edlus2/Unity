@@ -776,7 +776,11 @@ public static class ProgressoOrbit
     // (vitoria = resistiu a todas as ondas). Na Campanha o XP
     // acompanha fase/dificuldade (vitória: Fase 1 Fácil = 78,
     // Fase 10 Avançado = 200; derrota: 22..50) em vez dos 100/30
-    // fixos de sempre — patente sobe pelo tamanho do feito.
+    // fixos de sempre — patente sobe pelo tamanho do feito. Na
+    // Sobrevivência idem: vitória = 130 e derrota acompanha a
+    // onda alcançada (20 + 4/onda: cair na 1 = 24, na 10 = 60;
+    // antes era 100/30 fixos, cair na última onda valia o mesmo
+    // XP que cair na primeira).
     public static void RegistrarFimDePartida(bool vitoria, int modo, int moedasGanhas, int ondaAlcancada,
         int faseCampanha = 0, int dificuldadeCampanha = 0)
     {
@@ -792,7 +796,7 @@ public static class ProgressoOrbit
             AdicionarXp(modo == 1 && faseCampanha > 0
                 ? 70 + Mathf.Clamp(faseCampanha, 1, 10) * 8
                     + Mathf.Clamp(dificuldadeCampanha, 0, 2) * 15
-                : 100);
+                : modo == 2 ? 130 : 100);
             if (modo == 0) vitoriasLivre++;
             if (modo == 1) fasesLabirintoVencidas++;
             if (modo == 2) vitoriasSobrevivencia++;
@@ -804,7 +808,9 @@ public static class ProgressoOrbit
             AdicionarXp(modo == 1 && faseCampanha > 0
                 ? 20 + Mathf.Clamp(faseCampanha, 1, 10) * 2
                     + Mathf.Clamp(dificuldadeCampanha, 0, 2) * 5
-                : 30);
+                : modo == 2
+                    ? 20 + Mathf.Clamp(ondaAlcancada, 0, 10) * 4
+                    : 30);
         }
 
         if (modo == 2 && ondaAlcancada > melhorOnda)

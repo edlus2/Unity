@@ -179,6 +179,10 @@ public class HUDXbox : MonoBehaviour
 
     private float tempoProximoNav = 0f;
     private Vector3 ultimaPosMouse;
+    // Mouse sobre card/PAUSA da HUD de batalha (atualizado no
+    // OnGUI): o LiderController le para o clique no HUD nao
+    // virar tiro. Estatico para nao buscar o HUD por quadro.
+    public static bool mouseSobreHudBatalha = false;
 
     // Vitrine 3D: a nave NAO gira mais 360. Fica quase retinha,
     // bico para a esquerda e um pouco para o meio (frente visivel
@@ -224,7 +228,7 @@ public class HUDXbox : MonoBehaviour
         "No controle, [D-pad ←→] troca o card do soldado e [D-pad ↑] cria o soldado selecionado.",
         "[D-pad ↓] alterna a ordem das tropas: Avançar, Seguir ou Defender. O nome da ordem aparece no HUD.",
         "[A] voa e pousa: voando você atira em naves; pousado, atira no chão e nos postos avançados.",
-        "[RB] pega e solta até 5 soldados de uma vez. Embarque na base central e solte direto no campo.",
+        "[RB] pega um soldado por toque (até 5 embarcados) e solta todos de uma vez. Embarque na base central.",
         "[B] é o tiro triplo e [Y] é o poder especial do seu personagem. Guarde o especial para a base inimiga.",
         "Perto de um posto avançado seu, [L3] evolui a base: ela rende mais energia e fica mais forte.",
         "Zoom da câmera: [LT] aproxima e [RT] afasta. [Start] pausa a partida e [B] continua.",
@@ -246,7 +250,7 @@ public class HUDXbox : MonoBehaviour
         "No teclado, [TAB] ou o scroll troca o card do soldado e [Z] (ou [4]–[8]) cria o soldado selecionado.",
         "As teclas [1], [2] e [3] dão as ordens das tropas: Avançar, Seguir ou Defender. O nome da ordem aparece no HUD.",
         "[ESPAÇO] voa e pousa: voando você atira em naves; pousado, atira no chão e nos postos avançados.",
-        "[F] pega e solta até 5 soldados de uma vez. Embarque na base central e solte direto no campo.",
+        "[F] pega um soldado por toque (até 5 embarcados) e solta todos de uma vez. Embarque na base central.",
         "[R] é o tiro triplo e [T] é o poder especial do seu personagem. Guarde o especial para a base inimiga.",
         "Perto de um posto avançado seu, [E] evolui a base: ela rende mais energia e fica mais forte.",
         "Zoom da câmera: o scroll aproxima e afasta. [ESC] pausa e continua a partida.",
@@ -323,6 +327,10 @@ public class HUDXbox : MonoBehaviour
         slotAbertoParaTroca = -1;
         confirmandoCompra = false;
         indiceBotaoLobby = 0;
+        // Foco do fim de partida nao vaza para a proxima: sem
+        // isto, um fim sem proxima fase (foco forcado no Lobby)
+        // deixava o [A] do fim seguinte indo ao lobby.
+        focoFim = 0;
         telaAtual = TelaMenu.Lobby;
         if (GameManager.Instance != null) GameManager.Instance.AtualizarVisualVitrineLider();
     }
@@ -713,9 +721,19 @@ public class HUDXbox : MonoBehaviour
             int idx = Mathf.Clamp(focoGradeIndex, 0,
                 perfil.catalogoLideres.Count - 1);
             DadosLider lider = perfil.catalogoLideres[idx];
-            caminho = ModeloOrbit.CaminhoModeloVooLider(lider.id);
+            // Prévia com a skin lembrada desta nave (FBX da
+            // skin ou nave tingida), igual à vitrine da Bolsa.
+            DadosSkin skinLider = perfil.ObterSkinDoLider(lider.id);
+            int numeroSkinLider = skinLider != null
+                ? skinLider.numeroSkin : 0;
+            string caminhoSkinLider = ModeloOrbit
+                .CaminhoModeloSkinLider(lider.id, numeroSkinLider);
+            caminho = caminhoSkinLider
+                ?? ModeloOrbit.CaminhoModeloVooLider(lider.id);
             giro = ModeloOrbit.AjusteGiro.GiroVoo(lider.id);
-            chave = "loja-lider-" + lider.id;
+            chave = "loja-lider-" + lider.id + "-skin-" + numeroSkinLider;
+            aplicarTint = numeroSkinLider > 0 && caminhoSkinLider == null;
+            corTint = skinLider != null ? skinLider.corSkin : Color.white;
             nomeItem = lider.nome;
         }
         else if (abaLoja == 1)
@@ -1162,6 +1180,20 @@ public class HUDXbox : MonoBehaviour
         if (Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W)) y = 1f;
         if (Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S)) y = -1f;
 
+        // Reserva do analogico esquerdo pelo InputSystem (mesmo
+        // padrao do movimento na batalha): se o eixo legado nao
+        // responder no UWP, o analogico ainda navega nos menus.
+        if (Mathf.Abs(x) < 0.35f && Mathf.Abs(y) < 0.35f
+            && controleMenu != null)
+        {
+            Vector2 stickMenu = controleMenu.leftStick.ReadValue();
+            if (stickMenu.magnitude > 0.35f)
+            {
+                x = stickMenu.x;
+                y = stickMenu.y;
+            }
+        }
+
         if (Mathf.Abs(x) < 0.35f) x = 0f;
         if (Mathf.Abs(y) < 0.35f) y = 0f;
 
@@ -1367,10 +1399,10 @@ public class HUDXbox : MonoBehaviour
                 || c.dpad.down.wasPressedThisFrame
                 || c.dpad.left.wasPressedThisFrame
                 || c.dpad.right.wasPressedThisFrame
-                || c.leftStick.ReadValue().sqrMagnitude > 0.12f
-                || c.rightStick.ReadValue().sqrMagnitude > 0.12f
-                || c.leftTrigger.ReadValue() > 0.35f
-                || c.rightTrigger.ReadValue() > 0.35f;
+                || c.leftStick.ReadValue().sqrMagnitude > 0.04f
+                || c.rightStick.ReadValue().sqrMagnitude > 0.04f
+                || c.leftTrigger.ReadValue() > 0.2f
+                || c.rightTrigger.ReadValue() > 0.2f;
             if (tocou) ultimoFoiControle = true;
         }
 
@@ -1394,6 +1426,9 @@ public class HUDXbox : MonoBehaviour
     void Update()
     {
         AtualizarDispositivo();
+        if (GameManager.Instance == null
+            || !GameManager.Instance.JogoEstaAtivo())
+            mouseSobreHudBatalha = false;
         PosProcessamentoOrbit.Aplicar();
         if (TelaInicialAnimada.telaInicialAberta) return;
         if (GameManager.Instance == null) return;
@@ -1742,6 +1777,9 @@ public class HUDXbox : MonoBehaviour
                     else TrocarProximaSkinDesbloqueada(perfil);
                 }
                 dir.x = 0f;
+                // Diagonal (analogico/WASD): um gesto, uma acao.
+                // Sem isto trocava o personagem E movia o foco.
+                dir.y = 0f;
             }
             if (dir.y < 0f)
             {
@@ -1902,6 +1940,7 @@ public class HUDXbox : MonoBehaviour
                     else TrocarProximaSkinDesbloqueada(perfil);
                 }
                 dir.x = 0f;
+                dir.y = 0f; // diagonal: um gesto, uma acao
             }
             if (focoSobrevivencia <= 4)
             {
@@ -1988,6 +2027,11 @@ public class HUDXbox : MonoBehaviour
             }
 
             int totalItens = ObterTotalItensBolsa(perfil, abaBolsa);
+            // focoGradeIndex é compartilhado Bolsa/Loja: nunca
+            // deixar o índice fora da grade atual (confirmar
+            // morto ou salto ao trocar de tela/categoria).
+            if (totalItens > 0)
+                focoGradeIndex = Mathf.Clamp(focoGradeIndex, 0, totalItens - 1);
 
             if (abaBolsa == 1 && focoNaBarraSlotsBolsa)
             {
@@ -2008,6 +2052,10 @@ public class HUDXbox : MonoBehaviour
                 {
                     if (focoGradeIndex + 4 < totalItens)
                         focoGradeIndex += 4;
+                    // Última fileira incompleta (ex.: 13 tropas):
+                    // descer cai no último item, não trava.
+                    else if (focoGradeIndex / 4 < (totalItens - 1) / 4)
+                        focoGradeIndex = totalItens - 1;
                     else if (abaBolsa == 1)
                         focoNaBarraSlotsBolsa = true;
                 }
@@ -2016,9 +2064,14 @@ public class HUDXbox : MonoBehaviour
                     focoGradeIndex -= 4;
                 }
 
-                // Ajusta rolagem automaticamente conforme linha focada
-                int linhaFocada = focoGradeIndex / 4;
-                scrollPos.y = Mathf.Max(0f, (linhaFocada - 1) * 190f);
+                // Rolagem acompanha o foco so quando o direcional
+                // move: sobrescrever todo quadro matava a roda do
+                // mouse na Bolsa (snap de volta imediato).
+                if (dir.x != 0f || dir.y != 0f)
+                {
+                    int linhaFocada = focoGradeIndex / 4;
+                    scrollPos.y = Mathf.Max(0f, (linhaFocada - 1) * 190f);
+                }
 
                 if (confirmar)
                 {
@@ -2043,7 +2096,11 @@ public class HUDXbox : MonoBehaviour
 
                 if (confirmar)
                 {
-                    if (focoPopupCompra == 0 && perfil.moedas >= compraItemPreco)
+                    // Sem saldo, [A] no SIM (desabilitado) não
+                    // fecha o popup como se fosse NÃO.
+                    if (focoPopupCompra == 0 && perfil.moedas < compraItemPreco)
+                        return;
+                    if (focoPopupCompra == 0)
                     {
                         if (compraTipoAba == 0)
                         {
@@ -2088,18 +2145,29 @@ public class HUDXbox : MonoBehaviour
 
             int totalItens = ObterTotalItensLoja(perfil, abaLoja);
             if (totalItens > 0)
+                focoGradeIndex = Mathf.Clamp(focoGradeIndex, 0, totalItens - 1);
+            if (totalItens > 0)
             {
                 if (dir.x > 0f) focoGradeIndex = (focoGradeIndex + 1) % totalItens;
                 else if (dir.x < 0f) focoGradeIndex = (focoGradeIndex - 1 + totalItens) % totalItens;
+                // Última fileira incompleta (12 soldados): descer
+                // cai no último item, não trava no meio da grade.
                 else if (dir.y < 0f && focoGradeIndex + 5 < totalItens) focoGradeIndex += 5;
+                else if (dir.y < 0f && focoGradeIndex / 5 < (totalItens - 1) / 5)
+                    focoGradeIndex = totalItens - 1;
                 else if (dir.y > 0f && focoGradeIndex - 5 >= 0) focoGradeIndex -= 5;
 
-                int linhaFocada = focoGradeIndex / 5;
-                scrollPos.y = Mathf.Max(0f, (linhaFocada - 1) * 330f);
+                // Idem Bolsa: so no passo do direcional, senao a
+                // roda do mouse nao rola a Loja.
+                if (dir.x != 0f || dir.y != 0f)
+                {
+                    int linhaFocada = focoGradeIndex / 5;
+                    scrollPos.y = Mathf.Max(0f, (linhaFocada - 1) * 330f);
+                }
 
                 if (confirmar)
                 {
-                    AbrirConfirmacaoItemLoja(perfil, abaLoja, focoGradeIndex);
+                    ExecutarAcaoItemLoja(perfil, abaLoja, focoGradeIndex);
                 }
             }
         }
@@ -2147,8 +2215,9 @@ public class HUDXbox : MonoBehaviour
                 if (!perfil.PossuiTropa(tr.id)) continue;
                 if (idx == indice)
                 {
-                    if (ObterSlotOndeTropaEstaEquipada(perfil, tr.id) == -1)
-                        perfil.EquiparTropaNoSlot(slotBolsaSelecionado, tr.id);
+                    // Já no esquadrão: troca de posição com a da
+                    // posição selecionada (swap no PerfilManager).
+                    perfil.EquiparTropaNoSlot(slotBolsaSelecionado, tr.id);
                     return;
                 }
                 idx++;
@@ -2179,6 +2248,82 @@ public class HUDXbox : MonoBehaviour
         foreach (var tr in perfil.catalogoTropas)
             if (tr.precoLoja < 9999) count++;
         return count;
+    }
+
+    // Ação do item focado/clicado na Loja. Sem posse: abre a
+    // confirmação de compra de sempre. Com posse (compra real
+    // ou tudo liberado no teste): nave/skin equipa direto aqui
+    // mesmo — antes, no modo de teste, a Loja inteira era um
+    // beco sem saída ("COMPRADO" em tudo e clique morto).
+    // Soldado com posse vai para a Bolsa já focado nele, para
+    // o Edlu escolher a posição do esquadrão (equipar daqui
+    // sobrescreveria uma posição sem ele ver qual).
+    private void ExecutarAcaoItemLoja(PerfilManager perfil, int aba, int indice)
+    {
+        int id = -1;
+        bool possui = false;
+        bool equipado = false;
+        if (aba == 0 && indice >= 0 && indice < perfil.catalogoLideres.Count)
+        {
+            id = perfil.catalogoLideres[indice].id;
+            possui = perfil.PossuiLider(id);
+            equipado = perfil.liderEquipadoId == id;
+        }
+        else if (aba == 1)
+        {
+            int idx = 0;
+            foreach (var tr in perfil.catalogoTropas)
+            {
+                if (tr.precoLoja >= 9999) continue;
+                if (idx == indice)
+                {
+                    id = tr.id;
+                    possui = perfil.PossuiTropa(id);
+                    equipado =
+                        ObterSlotOndeTropaEstaEquipada(perfil, id) != -1;
+                    break;
+                }
+                idx++;
+            }
+        }
+        else if (aba == 2 && indice >= 0 &&
+            indice < perfil.SkinsDoLiderEquipado().Count)
+        {
+            id = perfil.SkinsDoLiderEquipado()[indice].id;
+            possui = perfil.PossuiSkin(id);
+            equipado = perfil.skinEquipadaId == id;
+        }
+        if (id < 0 || equipado) return;
+        if (!possui)
+        {
+            AbrirConfirmacaoItemLoja(perfil, aba, indice);
+            return;
+        }
+        if (aba == 0)
+        {
+            perfil.EquiparLider(id);
+            GameManager.Instance.AtualizarVisualVitrineLider();
+        }
+        else if (aba == 2)
+        {
+            perfil.EquiparSkin(id);
+            GameManager.Instance.AtualizarVisualVitrineLider();
+        }
+        else
+        {
+            int focoBolsa = 0;
+            foreach (var tr in perfil.catalogoTropas)
+            {
+                if (!perfil.PossuiTropa(tr.id)) continue;
+                if (tr.id == id) break;
+                focoBolsa++;
+            }
+            if (!TrocarAbaDeslizante(TelaMenu.Bolsa)) return;
+            abaBolsa = 1;
+            focoGradeIndex = focoBolsa;
+            focoNaBarraSlotsBolsa = false;
+            scrollPos = Vector2.zero;
+        }
     }
 
     private void AbrirConfirmacaoItemLoja(PerfilManager perfil, int aba, int indice)
@@ -3610,7 +3755,8 @@ public class HUDXbox : MonoBehaviour
 
     private bool DesenharBotaoCustomizado(Rect area, Texture2D textura, string texto, bool focado, int indiceFocoModo)
     {
-        bool hover = area.Contains(Event.current.mousePosition);
+        bool hover = !ultimoFoiControle
+            && area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu() && indiceFocoModo >= 0)
             focoEscolherModo = indiceFocoModo;
 
@@ -3682,7 +3828,8 @@ public class HUDXbox : MonoBehaviour
     private bool DesenharBotaoVoltarDesenhado(Rect area, bool focado,
         int indiceFocoModo)
     {
-        bool hover = area.Contains(Event.current.mousePosition);
+        bool hover = !ultimoFoiControle
+            && area.Contains(Event.current.mousePosition);
         // Escrita já pintada na imagem (B no controle, ESC no PC):
         // só desenha a peça certa, sem texto por cima e sem achatar.
         string nomePintado = ultimoFoiControle
@@ -4318,7 +4465,10 @@ public class HUDXbox : MonoBehaviour
         GUIStyle stOndas = new GUIStyle(stRodape);
         stOndas.normal.textColor = new Color(1f, 0.82f, 0.30f);
         string txtFrentes = descFrentes.ToUpper();
-        string txtOndas = "|   ONDAS INFINITAS";
+        // São 10 ondas com vitória no fim, não infinitas.
+        int totalOndasPreview = GameManager.Instance != null
+            ? GameManager.Instance.totalOndasSobrevivencia : 10;
+        string txtOndas = "|   " + totalOndasPreview + " ONDAS";
         conteudoMedirTexto.text = txtFrentes;
         float largFrentes = stRodape.CalcSize(conteudoMedirTexto).x;
         conteudoMedirTexto.text = txtOndas;
@@ -4472,7 +4622,8 @@ public class HUDXbox : MonoBehaviour
     private int DesenharSeletorModoLivre(Rect area, string titulo,
         string nome, string pilula, int indiceFoco, float recuoEsquerda)
     {
-        bool hover = area.Contains(Event.current.mousePosition);
+        bool hover = !ultimoFoiControle
+            && area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu()) focoBatalhaLivre = indiceFoco;
         bool focado = (focoBatalhaLivre == indiceFoco);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
@@ -4609,7 +4760,8 @@ public class HUDXbox : MonoBehaviour
 
     private int DesenharBotaoSeletorLateral(Rect area, string titulo, string subtitulo, int indiceFoco, bool focadoForcado = false, float recuoEsquerda = 0f)
     {
-        bool hover = area.Contains(Event.current.mousePosition);
+        bool hover = !ultimoFoiControle
+            && area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu() && indiceFoco >= 0) focoBatalhaLivre = indiceFoco;
         bool focado = focadoForcado || (indiceFoco >= 0 && focoBatalhaLivre == indiceFoco);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
@@ -4643,7 +4795,8 @@ public class HUDXbox : MonoBehaviour
     private bool DesenharBotaoPausa(Rect area, string pecaBase,
         string texto, string letraControle, string promptPc, bool focado)
     {
-        bool hover = area.Contains(Event.current.mousePosition);
+        bool hover = !ultimoFoiControle
+            && area.Contains(Event.current.mousePosition);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
         Texture2D placa = (hover || focado)
             ? (ObterBotaoDesenhado(pecaBase + "_Focado")
@@ -4696,7 +4849,8 @@ public class HUDXbox : MonoBehaviour
     // Botao dourado do fim de partida (peca do kit); fallback codigo.
     private bool DesenharBotaoLobbyDourado(Rect area, string texto, bool focado)
     {
-        bool hover = area.Contains(Event.current.mousePosition);
+        bool hover = !ultimoFoiControle
+            && area.Contains(Event.current.mousePosition);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
         Texture2D placa = (hover || focado)
             ? (ObterBotaoDesenhado("BotaoLobbyDourado_Focado") ??
@@ -4733,7 +4887,8 @@ public class HUDXbox : MonoBehaviour
 
     private bool DesenharBotaoIniciarDestaque(Rect area, string texto, bool focado)
     {
-        bool hover = area.Contains(Event.current.mousePosition);
+        bool hover = !ultimoFoiControle
+            && area.Contains(Event.current.mousePosition);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
         Texture2D placa = (hover || focado)
             ? (ObterBotaoDesenhado("BotaoIniciar_Focado") ??
@@ -4816,6 +4971,10 @@ public class HUDXbox : MonoBehaviour
         float tipH = 146f;
         float tipX = Mathf.Clamp(rectSlot.center.x - tipW * 0.5f, 20f, larguraTela - tipW - 20f);
         float tipY = rectSlot.y - tipH - 8f;
+        // Card na fileira de cima (Loja no controle): tooltip
+        // nasce abaixo do card em vez de sair da tela/cobrir
+        // a barra de abas.
+        if (tipY < 8f) tipY = rectSlot.yMax + 8f;
 
         Rect rTip = new Rect(tipX, tipY, tipW, tipH);
         Color corAnt = GUI.color;
@@ -4848,8 +5007,8 @@ public class HUDXbox : MonoBehaviour
         int ataque = Mathf.RoundToInt(tropa.danoBase);
         string alcance = tropa.alcance.ToString("0.#",
             CultureInfo.InvariantCulture) + "m";
-        string velocidade = (tropa.velocidade >= 5f) ? "Rápida"
-            : (tropa.velocidade >= 3.8f ? "Média" : "Pesada");
+        string velocidade = tropa.velocidade.ToString("0.#",
+            CultureInfo.InvariantCulture);
 
         GUIStyle stLinhaEsq = new GUIStyle(estiloHeaderTexto);
         stLinhaEsq.fontSize = 12;
@@ -4866,7 +5025,9 @@ public class HUDXbox : MonoBehaviour
 
         DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Energia", "⚡ Energia:", stLinhaEsq);
         stLinhaDir.normal.textColor = new Color(1f, 0.85f, 0.25f);
-        GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), energia + " (" + tropa.tempoConstrucao.ToString("F0") + "s)", stLinhaDir);
+        // Tempo com a casa decimal real (F0 arredondava 4,5s
+        // do Atirador/Rover para "4s" e 5,5s do Médico p/ "6s").
+        GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), energia + " (" + tropa.tempoConstrucao.ToString("0.#", CultureInfo.InvariantCulture) + "s)", stLinhaDir);
 
         yLinha += hLinha;
         DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Vida", "♥ Vida:", stLinhaEsq);
@@ -4880,14 +5041,23 @@ public class HUDXbox : MonoBehaviour
         stLinhaDir.normal.textColor = ehMedicoTip
             ? new Color(0.30f, 0.95f, 0.50f)
             : new Color(1f, 0.42f, 0.35f);
+        // Dano por tiro + dano por segundo real (dano/cadência):
+        // só o dano/tiro escondia que o Sniper (34 a cada 1,5s)
+        // bate menos por segundo que o número sugere.
+        string textoAtaque = ataque.ToString();
+        if (tropa.cadencia > 0f)
+            textoAtaque += " (" + (tropa.danoBase / tropa.cadencia)
+                .ToString("0.#", CultureInfo.InvariantCulture) + "/s)";
         GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha),
             ehMedicoTip
                 ? Mathf.RoundToInt(
                     TropaController.FracaoCuraMedicoPorSegundo * 100f) + "%/s"
-                : ataque.ToString(), stLinhaDir);
+                : textoAtaque, stLinhaDir);
 
         yLinha += hLinha;
-        DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Escudo", "◎ Alcance:", stLinhaEsq);
+        // No Médico o "alcance" do catálogo é o raio de cura.
+        DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Escudo",
+            ehMedicoTip ? "◎ Raio cura:" : "◎ Alcance:", stLinhaEsq);
         stLinhaDir.normal.textColor = new Color(0.40f, 0.80f, 1f);
         GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), alcance, stLinhaDir);
 
@@ -6590,9 +6760,16 @@ public class HUDXbox : MonoBehaviour
             GUIStyle stRec = new GUIStyle(estiloHeaderTexto);
             stRec.fontSize = 13;
             stRec.normal.textColor = new Color(1f, 0.88f, 0.35f);
+            // Recorde é o maior dos dois saves (sair no meio da
+            // onda grava só o do ProgressoOrbit) e a recompensa
+            // mostrada é a real deste mapa (vitória 500 + 100 por
+            // mapa; o "+25 por onda" antigo não existia no código).
             GUI.Label(rRecorde,
-                "★ RECORDE GLOBAL: " + perfil.recordeOndasSobrevivencia +
-                " ONDAS\n+25 Moedas por Onda Sobrevivida", stRec);
+                "★ RECORDE: " + Mathf.Max(
+                    perfil.recordeOndasSobrevivencia,
+                    ProgressoOrbit.melhorOnda) +
+                " ONDAS\nVitória neste mapa: " +
+                (500 + mapaSobSelecionado * 100) + " moedas", stRec);
 
             // ---------- centro: arena ----------
             float centroX = painelEsq.xMax + 14f;
@@ -8084,7 +8261,7 @@ public class HUDXbox : MonoBehaviour
             "VOAR & COMBATE", stSecao, escala);
         string[] teclasVoar =
         {
-            "ESPAÇO / A", "F / RB", "R / B", "T / Y", "LT / RT", "L3 / E"
+            "ESPAÇO / A", "F / RB", "R / B", "T / Y", "LT/RT / Scroll", "L3 / E"
         };
         string[] textosVoar =
         {
@@ -8131,7 +8308,7 @@ public class HUDXbox : MonoBehaviour
             "COMANDO DE SOLDADOS", stSecao, escala);
         string[] teclasComando =
         {
-            "D-pad ◀ ▶", "D-pad ▲ / 4–8", "R3 / V", "D-pad ▼", "Q / LB"
+            "D-pad / TAB", "D-pad ▲ / Z, 4–8", "R3 / V", "D-pad ▼ / 1–3", "Q / LB"
         };
         string[] textosComando =
         {
@@ -8174,12 +8351,12 @@ public class HUDXbox : MonoBehaviour
         float altLinhaMenu = (cardComando.yMax - 14f - y3) / 3f;
         DesenharLinhaGuia(new Rect(cardComando.x + 14f, y3,
             colW - 28f, altLinhaMenu - 6f), "LB / RB",
-            "Trocar abas do topo; na Bolsa/Loja, [Y] troca a categoria.",
+            "Trocar abas do topo; na Bolsa/Loja/Conquistas, [Y] ou [Q/E] troca a categoria/filtro.",
             stTexto, escala);
         DesenharLinhaGuia(new Rect(cardComando.x + 14f,
             y3 + altLinhaMenu, colW - 28f, altLinhaMenu - 6f),
             "D-pad / Analógico",
-            "Navegar, [A] Confirmar, [B] Voltar.", stTexto, escala);
+            "Navegar (WASD/setas no PC), [A/Enter] Confirmar, [B/ESC] Voltar.", stTexto, escala);
         DesenharLinhaGuia(new Rect(cardComando.x + 14f,
             y3 + altLinhaMenu * 2f, colW - 28f, altLinhaMenu - 6f),
             "Start / ESC",
@@ -8282,24 +8459,17 @@ public class HUDXbox : MonoBehaviour
             texto, stLinha);
     }
 
-    // Raridade derivada do preço de loja (não existe campo de
-    // raridade no catálogo): 0 = COMUM, até 250 = RARA,
-    // até 650 = ÉPICA, acima = LENDÁRIA.
-    private string RaridadePorPreco(int preco)
-    {
-        if (preco <= 0) return "COMUM";
-        if (preco <= 250) return "RARA";
-        if (preco <= 650) return "ÉPICA";
-        return "LENDÁRIA";
-    }
+    // Raridade derivada do preço (não existe campo no
+    // catálogo), UMA escala só para Bolsa e Loja: antes o
+    // mesmo item era RARA/ÉPICA na Bolsa e COMUM/RARO na Loja
+    // (ex.: Rover 250, Sniper 300, Titã 850). A escala que
+    // fica é a da Loja (referência do Edlu), em
+    // RaridadeLojaPorPreco/CorRaridadeLoja.
+    private string RaridadePorPreco(int preco) =>
+        RaridadeLojaPorPreco(preco);
 
-    private Color CorRaridade(string raridade)
-    {
-        if (raridade == "LENDÁRIA") return new Color(1f, 0.82f, 0.25f);
-        if (raridade == "ÉPICA") return new Color(0.78f, 0.45f, 1f);
-        if (raridade == "RARA") return new Color(0.30f, 0.80f, 1f);
-        return new Color(0.72f, 0.84f, 0.94f);
-    }
+    private Color CorRaridade(string raridade) =>
+        CorRaridadeLoja(raridade);
 
     // Barra de atributo da coluna de detalhes: rótulo, 10 blocos
     // segmentados e o valor real à direita (igual à referência).
@@ -8346,7 +8516,7 @@ public class HUDXbox : MonoBehaviour
     // [n/total] em grade 4 colunas com retrato/nome/EQUIPADO e
     // cadeado nos slots vazios; direita = DETALHES DO ITEM com
     // vitrine, classe·raridade, 4 barras com valores reais do
-    // catálogo (ESCUDOS é derivado da vida, não há campo),
+    // catálogo/código (sem atributo inventado),
     // descrição, botão verde EQUIPADO/EQUIPAR e rodapé pequeno
     // A SELECIONAR / B VOLTAR. Padrão visual do kit desenhado
     // (CardBolsa/BotaoEquipar/Cadeado/BotaoPadrao em
@@ -8381,6 +8551,7 @@ public class HUDXbox : MonoBehaviour
         List<string> textoPlaquinha = new List<string>();
         List<Color> coresEmblema = new List<Color>();
         List<Texture2D> icones = new List<Texture2D>();
+        List<Color> tintsIcone = new List<Color>();
         List<DadosTropaCatalogo> tropasRef = new List<DadosTropaCatalogo>();
         int totalCatalogo = 0;
 
@@ -8417,6 +8588,7 @@ public class HUDXbox : MonoBehaviour
                 coresEmblema.Add(paletaPersonagens[
                     Mathf.Clamp(l.id, 0, paletaPersonagens.Length - 1)]);
                 icones.Add(ObterRetratoLider(l.id));
+                tintsIcone.Add(Color.white);
                 tropasRef.Add(null);
             }
         }
@@ -8437,6 +8609,7 @@ public class HUDXbox : MonoBehaviour
                 coresEmblema.Add(paletaSoldados[
                     Mathf.Clamp(tr.id, 0, paletaSoldados.Length - 1)]);
                 icones.Add(ObterRetratoTropa(tr.id));
+                tintsIcone.Add(Color.white);
                 tropasRef.Add(tr);
             }
         }
@@ -8452,8 +8625,10 @@ public class HUDXbox : MonoBehaviour
                 equipados.Add(eq);
                 textoPlaquinha.Add(eq ? "EQUIPADO" : "");
                 coresEmblema.Add(sk.corSkin);
-                icones.Add((iconesSkins != null && sk.id >= 0
-                    && sk.id < iconesSkins.Length) ? iconesSkins[sk.id] : null);
+                icones.Add(ObterRetratoLider(perfil.liderEquipadoId));
+                tintsIcone.Add(sk.numeroSkin > 0
+                    ? Color.Lerp(Color.white, sk.corSkin, 0.55f)
+                    : Color.white);
                 tropasRef.Add(null);
             }
         }
@@ -8493,7 +8668,7 @@ public class HUDXbox : MonoBehaviour
 
         string[] categorias =
         {
-            "1. NAVES / PERSONAGEM", "2. SOLDADOS", "3. SKINS / COSMÉTICOS"
+            "1. NAVES / PERSONAGEM", "2. SOLDADOS", "3. SKINS DA NAVE"
         };
         for (int c = 0; c < 3; c++)
         {
@@ -8722,13 +8897,17 @@ public class HUDXbox : MonoBehaviour
             colDir.width - 28f, 1.5f), texBranca);
         GUI.color = Color.white;
 
-        // Dados do item focado (valores reais do catálogo;
-        // ESCUDOS derivado da vida — não há campo de escudo).
+        // Dados do item focado (só valores reais do catálogo/
+        // código: nada de atributo inventado tipo "escudos").
         string detNome = "—";
         string detClasseRaridade = "";
         string detDescricao = "";
         string detTextoBotao = "EQUIPAR";
         bool detEquipado = false;
+        bool detPodeEquipar = false;
+        Color detTintRetrato = Color.white;
+        string[] detRotulos =
+            { "BLINDAGEM", "VELOCIDADE", "POTÊNCIA", "VEL. CHÃO" };
         Texture2D detRetrato = null;
         float[] detFracoes = new float[4];
         string[] detValores = { "", "", "", "" };
@@ -8745,9 +8924,13 @@ public class HUDXbox : MonoBehaviour
                     ? "NAVE DE ASSALTO" : l.faccaoTag.ToUpper();
                 detClasseRaridade = classe + "  •  "
                     + RaridadePorPreco(l.preco);
+                DadosSkin skinDoFocado = perfil.ObterSkinDoLider(l.id);
                 detDescricao = "Poder especial: " + l.descricaoPoder2
-                    + ". Skin atual: " + skinEq.nome + ".";
+                    + ". Skin desta nave: "
+                    + (skinDoFocado != null ? skinDoFocado.nome : "Padrão")
+                    + ".";
                 detEquipado = equipados[focoGradeIndex];
+                detPodeEquipar = !detEquipado;
                 detTextoBotao = detEquipado ? "EQUIPADO" : "EQUIPAR";
                 detRetrato = ObterRetratoLider(l.id);
                 detFracoes[0] = l.vidaMaxima / 540f;
@@ -8757,9 +8940,13 @@ public class HUDXbox : MonoBehaviour
                     CultureInfo.InvariantCulture);
                 detFracoes[2] = l.danoTiro / 48f;
                 detValores[2] = Mathf.RoundToInt(l.danoTiro).ToString();
-                float escudos = l.vidaMaxima * 0.6f;
-                detFracoes[3] = escudos / 324f;
-                detValores[3] = Mathf.RoundToInt(escudos).ToString();
+                // 4ª barra era "ESCUDOS" inventado (60% da vida,
+                // atributo que não existe): velocidade de chão
+                // real do LiderController (voo x 0,62).
+                float velChao = l.velocidadeVoo * 0.62f;
+                detFracoes[3] = velChao / (18.5f * 0.62f);
+                detValores[3] = velChao.ToString("0.#",
+                    CultureInfo.InvariantCulture);
             }
         }
         else if (ids.Count > 0 && abaBolsa == 1)
@@ -8784,9 +8971,13 @@ public class HUDXbox : MonoBehaviour
                             + tr.alcance.ToString("0.#",
                                 CultureInfo.InvariantCulture) + ".");
                 detEquipado = equipados[focoGradeIndex];
-                detTextoBotao = detEquipado
-                    ? textoPlaquinha[focoGradeIndex]
-                    : ("EQUIPAR NA POSIÇÃO " + (slotBolsaSelecionado + 1));
+                int slotJaDet = ObterSlotOndeTropaEstaEquipada(perfil, tr.id);
+                detPodeEquipar = slotJaDet != slotBolsaSelecionado;
+                detTextoBotao = !detPodeEquipar
+                    ? "EQUIPADO"
+                    : ((slotJaDet != -1 ? "MOVER P/ POSIÇÃO "
+                        : "EQUIPAR NA POSIÇÃO ")
+                        + (slotBolsaSelecionado + 1));
                 detRetrato = ObterRetratoTropa(tr.id);
                 detFracoes[0] = tr.vidaBase / 380f;
                 detValores[0] = Mathf.RoundToInt(tr.vidaBase).ToString();
@@ -8796,6 +8987,7 @@ public class HUDXbox : MonoBehaviour
                 if (tr.id == TropaController.IdTropaMedico)
                 {
                     // Barra de "dano" do médico mostra a cura %/s.
+                    detRotulos[2] = "CURA";
                     detFracoes[2] =
                         TropaController.FracaoCuraMedicoPorSegundo / 0.15f;
                     detValores[2] = Mathf.RoundToInt(
@@ -8804,13 +8996,22 @@ public class HUDXbox : MonoBehaviour
                 }
                 else
                 {
-                    detFracoes[2] = tr.danoBase / 58f;
-                    detValores[2] =
-                        Mathf.RoundToInt(tr.danoBase).ToString();
+                    // Dano por segundo real (dano/cadência), não
+                    // só dano/tiro: compara Sniper x Atirador etc.
+                    detRotulos[2] = "DANO/S";
+                    float dps = tr.cadencia > 0f
+                        ? tr.danoBase / tr.cadencia : tr.danoBase;
+                    detFracoes[2] = dps / 46f; // Titã: maior DPS
+                    detValores[2] = dps.ToString("0.#",
+                        CultureInfo.InvariantCulture);
                 }
-                float escudos = tr.vidaBase * 0.5f;
-                detFracoes[3] = escudos / 190f;
-                detValores[3] = Mathf.RoundToInt(escudos).ToString();
+                // 4ª barra era "ESCUDOS" inventado (50% da vida):
+                // alcance real (no Médico, o raio de cura).
+                detRotulos[3] = tr.id == TropaController.IdTropaMedico
+                    ? "RAIO CURA" : "ALCANCE";
+                detFracoes[3] = tr.alcance / 15f;
+                detValores[3] = tr.alcance.ToString("0.#",
+                    CultureInfo.InvariantCulture) + "m";
             }
         }
         else if (ids.Count > 0)
@@ -8826,8 +9027,10 @@ public class HUDXbox : MonoBehaviour
                 detDescricao = "Visual aplicado à nave equipada ("
                     + liderEq.nome + "). As barras são as da nave.";
                 detEquipado = equipados[focoGradeIndex];
+                detPodeEquipar = !detEquipado;
                 detTextoBotao = detEquipado ? "EQUIPADO" : "EQUIPAR";
                 detRetrato = icones[focoGradeIndex];
+                detTintRetrato = tintsIcone[focoGradeIndex];
                 detFracoes[0] = liderEq.vidaMaxima / 540f;
                 detValores[0] =
                     Mathf.RoundToInt(liderEq.vidaMaxima).ToString();
@@ -8837,14 +9040,18 @@ public class HUDXbox : MonoBehaviour
                 detFracoes[2] = liderEq.danoTiro / 48f;
                 detValores[2] =
                     Mathf.RoundToInt(liderEq.danoTiro).ToString();
-                float escudos = liderEq.vidaMaxima * 0.6f;
-                detFracoes[3] = escudos / 324f;
-                detValores[3] = Mathf.RoundToInt(escudos).ToString();
+                float velChaoSkin = liderEq.velocidadeVoo * 0.62f;
+                detFracoes[3] = velChaoSkin / (18.5f * 0.62f);
+                detValores[3] = velChaoSkin.ToString("0.#",
+                    CultureInfo.InvariantCulture);
             }
         }
 
-        // Vitrine do item focado: nave equipada gira em 3D nas
-        // abas Naves/Skins; soldado mostra o retrato grande.
+        // Vitrine do item focado: o 3D é a nave EQUIPADA, então
+        // só entra quando o focado é ela (ou a skin equipada);
+        // nave/skin focada diferente mostra o retrato dela
+        // (skin tingida), senão o detalhe mentia a prévia.
+        // Soldado mostra o retrato grande, como sempre.
         float altVitrineDir = Mathf.Clamp(colDir.height * 0.27f,
             118f, 260f);
         Rect areaVitrineDir = new Rect(colDir.x + 18f, colDir.y + 46f,
@@ -8877,8 +9084,8 @@ public class HUDXbox : MonoBehaviour
                 GUI.color = Color.white;
             }
 
-            Texture texVitrineDir = (abaBolsa == 1)
-                ? null : ObterTexturaVitrine3D();
+            Texture texVitrineDir = (abaBolsa != 1 && detEquipado)
+                ? ObterTexturaVitrine3D() : null;
             if (texVitrineDir != null)
             {
                 GUI.DrawTexture(areaVitrineDir, texVitrineDir,
@@ -8886,8 +9093,10 @@ public class HUDXbox : MonoBehaviour
             }
             else if (detRetrato != null)
             {
+                GUI.color = detTintRetrato;
                 GUI.DrawTexture(areaVitrineDir, detRetrato,
                     ScaleMode.ScaleToFit);
+                GUI.color = Color.white;
             }
             else if (ids.Count > 0)
             {
@@ -8926,14 +9135,12 @@ public class HUDXbox : MonoBehaviour
             new Color(0.30f, 0.85f, 1f, 0.70f), 1.2f);
         DesenharLabelLobby(rClasse, detClasseRaridade, stDetClasse);
 
-        string[] rotulosBarras =
-            { "BLINDAGEM", "VELOCIDADE", "POTÊNCIA", "ESCUDOS" };
         float yBarra = yDet + 66f;
         for (int b = 0; b < 4; b++)
         {
             DesenharBarraDetalheBolsa(new Rect(colDir.x + 18f,
                 yBarra + b * 30f, colDir.width - 36f, 26f),
-                rotulosBarras[b], detFracoes[b], detValores[b]);
+                detRotulos[b], detFracoes[b], detValores[b]);
         }
 
         GUIStyle stDetDesc = CriarEstiloLobby(estiloHeaderTexto);
@@ -8955,13 +9162,13 @@ public class HUDXbox : MonoBehaviour
         bool hoverEquipar = btnEquipar.Contains(Event.current.mousePosition);
         bool clicouEquipar = BotaoComSom(btnEquipar,
             GUIContent.none, GUIStyle.none);
-        Texture2D placaEquipar = (hoverEquipar && !detEquipado)
+        Texture2D placaEquipar = (hoverEquipar && detPodeEquipar)
             ? (ObterBotaoDesenhado("BotaoEquipar_Focado")
                 ?? ObterBotaoDesenhado("BotaoEquipar_Normal"))
             : ObterBotaoDesenhado("BotaoEquipar_Normal");
         if (placaEquipar != null)
         {
-            GUI.color = detEquipado
+            GUI.color = !detPodeEquipar
                 ? new Color(0.75f, 0.85f, 0.80f, 0.92f) : Color.white;
             GUI.DrawTexture(btnEquipar, placaEquipar,
                 ScaleMode.StretchToFill, true);
@@ -8969,7 +9176,7 @@ public class HUDXbox : MonoBehaviour
         }
         else
         {
-            GUI.color = detEquipado
+            GUI.color = !detPodeEquipar
                 ? new Color(0.08f, 0.42f, 0.24f, 0.95f)
                 : (hoverEquipar
                     ? new Color(0.12f, 0.62f, 0.34f, 0.97f)
@@ -8979,15 +9186,15 @@ public class HUDXbox : MonoBehaviour
             DesenharBordaRetangulo(btnEquipar,
                 new Color(0.35f, 1f, 0.60f, 0.90f), 1.8f);
         }
-        DesenharBordaFoco(btnEquipar, hoverEquipar && !detEquipado);
+        DesenharBordaFoco(btnEquipar, hoverEquipar && detPodeEquipar);
         GUIStyle stEquipar = CriarEstiloLobby(estiloHeaderTexto);
         stEquipar.fontSize = 17;
-        stEquipar.normal.textColor = detEquipado
+        stEquipar.normal.textColor = !detPodeEquipar
             ? new Color(0.75f, 1f, 0.85f) : Color.white;
         AjustarFonteParaCaber(stEquipar, detTextoBotao,
             btnEquipar.width - 24f, 11);
         DesenharLabelLobby(btnEquipar, detTextoBotao, stEquipar);
-        if (clicouEquipar && ids.Count > 0 && !detEquipado)
+        if (clicouEquipar && ids.Count > 0 && detPodeEquipar)
             ExecutarAcaoItemBolsa(perfil, abaBolsa, focoGradeIndex);
 
         // Rodapé pequeno: A SELECIONAR / B VOLTAR (sem Voltar grande)
@@ -9042,6 +9249,11 @@ public class HUDXbox : MonoBehaviour
         float alturaConteudo = totalLinhas * (altCard + espaco) + 18f;
         float xGrade = Mathf.Max(0f, (viewPortBolsa.width - 16f
             - (colunas * largCard + (colunas - 1) * espaco)) / 2f);
+        // Passo fixo do controle (190px/linha) pode passar do
+        // conteúdo e cortar a grade: prende no máximo real
+        // (4 fileiras cabem inteiras = rolagem zero).
+        scrollPos.y = Mathf.Clamp(scrollPos.y, 0f,
+            Mathf.Max(0f, alturaConteudo - viewPortBolsa.height));
         scrollPos = GUI.BeginScrollView(viewPortBolsa, scrollPos,
             new Rect(0f, 0f, viewPortBolsa.width - 16f,
                 alturaConteudo));
@@ -9149,8 +9361,10 @@ public class HUDXbox : MonoBehaviour
                 rectCard.height - altFaixaNome - 18f);
             if (icones[i] != null)
             {
+                GUI.color = tintsIcone[i];
                 GUI.DrawTexture(areaRetrato, icones[i],
                     ScaleMode.ScaleToFit);
+                GUI.color = Color.white;
             }
             else
             {
@@ -9205,7 +9419,12 @@ public class HUDXbox : MonoBehaviour
 
             DesenharBordaFoco(rectCard, focadoCard);
 
-            if (clicouCard && !equipados[i])
+            // Tropa já equipada em outra posição: clique move
+            // (troca de posição), igual ao botão de detalhes.
+            bool podeClicarCard = !equipados[i] || (abaBolsa == 1 &&
+                ObterSlotOndeTropaEstaEquipada(perfil, ids[i])
+                    != slotBolsaSelecionado);
+            if (clicouCard && podeClicarCard)
                 ExecutarAcaoItemBolsa(perfil, abaBolsa, i);
         }
 
@@ -9248,10 +9467,10 @@ public class HUDXbox : MonoBehaviour
             area.width - lado - 8f, area.height), texto, stTexto);
     }
 
-    // Raridade da LOJA derivada do preço (selo no topo do card,
-    // igual à referência): até 250 COMUM, até 500 RARO, até 700
-    // ÉPICO, até 1300 LENDÁRIO, acima MÍTICO. (A Bolsa mantém a
-    // escala dela em RaridadePorPreco.)
+    // Raridade derivada do preço (selo no topo do card da
+    // Loja, igual à referência; a Bolsa usa a mesma escala):
+    // até 250 COMUM, até 500 RARO, até 700 ÉPICO, até 1300
+    // LENDÁRIO, acima MÍTICO (Corredor exclusivo, 9999).
     private string RaridadeLojaPorPreco(int preco)
     {
         if (preco <= 250) return "COMUM";
@@ -9303,8 +9522,14 @@ public class HUDXbox : MonoBehaviour
         List<string> classes = new List<string>();
         List<int> precos = new List<int>();
         List<bool> comprados = new List<bool>();
+        // Posse REAL (save) x só liberado no teste, e equipado:
+        // o card diz EQUIPADO / NA COLEÇÃO / LIBERADO (TESTE),
+        // em vez de "COMPRADO" cinza em tudo no modo de teste.
+        List<bool> reais = new List<bool>();
+        List<bool> equipadosLoja = new List<bool>();
         List<Color> coresEmblema = new List<Color>();
         List<Texture2D> icones = new List<Texture2D>();
+        List<Color> tintsIcone = new List<Color>();
         List<DadosTropaCatalogo> tropasRef = new List<DadosTropaCatalogo>();
 
         Color[] paletaPersonagens =
@@ -9332,13 +9557,22 @@ public class HUDXbox : MonoBehaviour
             {
                 ids.Add(l.id);
                 nomes.Add(l.nome);
-                classes.Add(l.faccaoTag == "Inicial"
-                    ? "NAVE DE ASSALTO" : l.faccaoTag.ToUpper());
+                // Stats reais na vitrine (antes a Loja não
+                // mostrava número nenhum da nave, nem no mouse).
+                classes.Add((l.faccaoTag == "Inicial"
+                    ? "NAVE DE ASSALTO" : l.faccaoTag.ToUpper())
+                    + "  •  VIDA " + Mathf.RoundToInt(l.vidaMaxima)
+                    + "  •  DANO " + Mathf.RoundToInt(l.danoTiro)
+                    + "  •  VEL " + l.velocidadeVoo.ToString("0.#",
+                        CultureInfo.InvariantCulture));
                 precos.Add(l.preco);
                 comprados.Add(perfil.PossuiLider(l.id));
+                reais.Add(perfil.PossuiLiderReal(l.id));
+                equipadosLoja.Add(perfil.liderEquipadoId == l.id);
                 coresEmblema.Add(paletaPersonagens[
                     Mathf.Clamp(l.id, 0, paletaPersonagens.Length - 1)]);
                 icones.Add(ObterRetratoLider(l.id));
+                tintsIcone.Add(Color.white);
                 tropasRef.Add(null);
             }
         }
@@ -9349,13 +9583,19 @@ public class HUDXbox : MonoBehaviour
                 if (tr.precoLoja >= 9999) continue;
                 ids.Add(tr.id);
                 nomes.Add(tr.nomeCurto);
-                classes.Add(string.IsNullOrEmpty(tr.classificacao)
-                    ? "SOLDADO" : tr.classificacao.ToUpper());
+                classes.Add((string.IsNullOrEmpty(tr.classificacao)
+                    ? "SOLDADO" : tr.classificacao.ToUpper())
+                    + "  •  " + tr.custoEnergiaPartida + " ENERGIA"
+                    + "  •  VIDA " + Mathf.RoundToInt(tr.vidaBase));
                 precos.Add(tr.precoLoja);
                 comprados.Add(perfil.PossuiTropa(tr.id));
+                reais.Add(perfil.PossuiTropaReal(tr.id));
+                equipadosLoja.Add(
+                    ObterSlotOndeTropaEstaEquipada(perfil, tr.id) != -1);
                 coresEmblema.Add(paletaSoldados[
                     Mathf.Clamp(tr.id, 0, paletaSoldados.Length - 1)]);
                 icones.Add(ObterRetratoTropa(tr.id));
+                tintsIcone.Add(Color.white);
                 tropasRef.Add(tr);
             }
         }
@@ -9365,12 +9605,24 @@ public class HUDXbox : MonoBehaviour
             {
                 ids.Add(sk.id);
                 nomes.Add(sk.nome);
-                classes.Add("SKIN / COSMÉTICO");
+                // De qual nave é a skin (só as 4 da equipada
+                // aparecem; sem o nome, trocar de nave trocava
+                // a grade sem explicação).
+                classes.Add("SKIN DE "
+                    + perfil.ObterLiderEquipado().nome.ToUpper());
                 precos.Add(sk.preco);
                 comprados.Add(perfil.PossuiSkin(sk.id));
+                reais.Add(perfil.PossuiSkinReal(sk.id));
+                equipadosLoja.Add(perfil.skinEquipadaId == sk.id);
                 coresEmblema.Add(sk.corSkin);
-                icones.Add((iconesSkins != null && sk.id >= 0
-                    && sk.id < iconesSkins.Length) ? iconesSkins[sk.id] : null);
+                // iconesSkins era do sistema antigo (10 skins,
+                // índice = id): com id novo (0..93) quase tudo
+                // caía no emblema vazio. Retrato da nave
+                // equipada tingido com a cor da skin.
+                icones.Add(ObterRetratoLider(perfil.liderEquipadoId));
+                tintsIcone.Add(sk.numeroSkin > 0
+                    ? Color.Lerp(Color.white, sk.corSkin, 0.55f)
+                    : Color.white);
                 tropasRef.Add(null);
             }
         }
@@ -9396,7 +9648,7 @@ public class HUDXbox : MonoBehaviour
 
         string[] categorias =
         {
-            "1. PERSONAGEM", "2. SOLDADOS", "3. SKINS / COSMÉTICOS"
+            "1. PERSONAGEM", "2. SOLDADOS", "3. SKINS DA NAVE"
         };
         for (int c = 0; c < 3; c++)
         {
@@ -9526,12 +9778,18 @@ public class HUDXbox : MonoBehaviour
                 GUIStyle stClasseVit = CriarEstiloLobby(estiloHeaderTexto);
                 stClasseVit.fontSize = 11;
                 stClasseVit.normal.textColor = new Color(0.62f, 0.88f, 1f);
+                AjustarFonteParaCaber(stClasseVit, classes[focado],
+                    boxVitrine.width - 20f, 8);
                 DesenharLabelLobby(new Rect(boxVitrine.x + 10f,
                     infoY + 22f, boxVitrine.width - 20f, 18f),
                     classes[focado], stClasseVit);
 
-                string textoVit = comprados[focado]
-                    ? "✓ COMPRADO" : (precos[focado] + " MOEDAS");
+                string textoVit = equipadosLoja[focado]
+                    ? "✓ EQUIPADO"
+                    : (comprados[focado]
+                        ? (reais[focado]
+                            ? "✓ NA COLEÇÃO" : "✓ LIBERADO (TESTE)")
+                        : (precos[focado] + " MOEDAS"));
                 Color corVit = comprados[focado]
                     ? new Color(0.35f, 1f, 0.55f)
                     : (perfil.moedas >= precos[focado]
@@ -9563,9 +9821,13 @@ public class HUDXbox : MonoBehaviour
         stSaldoTit.fontSize = 11;
         stSaldoTit.alignment = TextAnchor.MiddleLeft;
         stSaldoTit.normal.textColor = new Color(0.72f, 0.90f, 1f);
+        string tituloSaldo = PerfilManager.TudoGratisParaTeste
+            ? "MODO TESTE — TUDO LIBERADO" : "SALDO DISPONÍVEL";
+        AjustarFonteParaCaber(stSaldoTit, tituloSaldo,
+            boxMoedas.width - 66f, 8);
         DesenharLabelLobby(new Rect(boxMoedas.x + 56f,
             boxMoedas.y + 8f, boxMoedas.width - 66f, 18f),
-            "SALDO DISPONÍVEL", stSaldoTit);
+            tituloSaldo, stSaldoTit);
         GUIStyle stSaldo = CriarEstiloLobby(estiloHeaderTexto);
         stSaldo.fontSize = 19;
         stSaldo.alignment = TextAnchor.MiddleLeft;
@@ -9616,7 +9878,15 @@ public class HUDXbox : MonoBehaviour
 
         DadosTropaCatalogo tropaHoverLoja = null;
         Rect rectHoverLojaTela = Rect.zero;
+        // Tooltip do focado no controle (sem mouse não havia
+        // stats do soldado na Loja; jogo é primeiro videogame).
+        DadosTropaCatalogo tropaFocadaLoja = null;
+        Rect rectFocadoLojaTela = Rect.zero;
 
+        // Passo fixo do controle (330px/linha) pode passar do
+        // conteúdo e cortar a grade: prende no máximo real.
+        scrollPos.y = Mathf.Clamp(scrollPos.y, 0f,
+            Mathf.Max(0f, alturaConteudo - viewPortLoja.height));
         scrollPos = GUI.BeginScrollView(viewPortLoja, scrollPos,
             new Rect(0f, 0f, viewPortLoja.width - 16f,
                 alturaConteudo));
@@ -9654,6 +9924,14 @@ public class HUDXbox : MonoBehaviour
                     viewPortLoja.y + rectCard.y - scrollPos.y,
                     rectCard.width, rectCard.height);
             }
+            if (focoGradeIndex == i && abaLoja == 1 && tropasRef[i] != null)
+            {
+                tropaFocadaLoja = tropasRef[i];
+                rectFocadoLojaTela = new Rect(
+                    viewPortLoja.x + rectCard.x - scrollPos.x,
+                    viewPortLoja.y + rectCard.y - scrollPos.y,
+                    rectCard.width, rectCard.height);
+            }
 
             bool clicouCard = BotaoComSom(rectCard,
                 GUIContent.none, GUIStyle.none);
@@ -9662,11 +9940,12 @@ public class HUDXbox : MonoBehaviour
                 ? texCardFocado : texCardNormal;
             if (placaCard != null)
             {
-                GUI.color = jaComprado
-                    ? new Color(0.75f, 0.82f, 0.90f, 1f) : Color.white;
+                // Sem apagar o card de quem já tem: no teste
+                // tudo ficava cinza/desabilitado. O estado vai
+                // no selo e na faixa de baixo.
+                GUI.color = Color.white;
                 GUI.DrawTexture(rectCard, placaCard,
                     ScaleMode.StretchToFill, true);
-                GUI.color = Color.white;
             }
             else
             {
@@ -9689,7 +9968,12 @@ public class HUDXbox : MonoBehaviour
             stSelo.fontSize = 11;
             stSelo.normal.textColor = jaComprado
                 ? new Color(0.35f, 1f, 0.55f) : corRar;
-            string textoSelo = jaComprado ? "COMPRADO" : raridade;
+            string textoSelo = equipadosLoja[i] ? "EQUIPADO"
+                : (jaComprado
+                    ? (reais[i] ? "NA COLEÇÃO" : "LIBERADO (TESTE)")
+                    : raridade);
+            AjustarFonteParaCaber(stSelo, textoSelo,
+                rectCard.width - 52f, 8);
             float largSelo = Mathf.Min(rectCard.width - 24f,
                 stSelo.CalcSize(new GUIContent(textoSelo)).x + 28f);
             Rect rSelo = new Rect(rectCard.center.x - largSelo / 2f,
@@ -9709,9 +9993,7 @@ public class HUDXbox : MonoBehaviour
                 rectCard.height - 40f - altNome - altPreco - 16f);
             if (icones[i] != null)
             {
-                GUI.color = jaComprado
-                    ? new Color(0.62f, 0.66f, 0.72f, 0.90f)
-                    : Color.white;
+                GUI.color = tintsIcone[i];
                 GUI.DrawTexture(areaRetrato, icones[i],
                     ScaleMode.ScaleToFit);
                 GUI.color = Color.white;
@@ -9737,8 +10019,7 @@ public class HUDXbox : MonoBehaviour
                 rectCard.width - 12f, altNome);
             GUIStyle stNomeCard = CriarEstiloLobby(estiloHeaderTexto);
             stNomeCard.fontSize = 12;
-            stNomeCard.normal.textColor = jaComprado
-                ? new Color(0.72f, 0.78f, 0.84f) : Color.white;
+            stNomeCard.normal.textColor = Color.white;
             AjustarFonteParaCaber(stNomeCard, nomes[i],
                 faixaNome.width - 8f, 9);
             DesenharLabelLobby(faixaNome, nomes[i], stNomeCard);
@@ -9762,8 +10043,12 @@ public class HUDXbox : MonoBehaviour
                 ? new Color(0.35f, 1f, 0.55f)
                 : (podePagar ? new Color(1f, 0.90f, 0.35f)
                     : new Color(1f, 0.45f, 0.40f));
-            string textoPreco = jaComprado
-                ? "✓ COMPRADO" : (precos[i] + " MOEDAS");
+            string textoPreco = equipadosLoja[i]
+                ? "✓ EQUIPADO"
+                : (jaComprado
+                    ? (reais[i]
+                        ? "✓ NA COLEÇÃO" : "✓ LIBERADO (TESTE)")
+                    : (precos[i] + " MOEDAS"));
             AjustarFonteParaCaber(stPreco, textoPreco,
                 rPreco.width - 30f, 9);
             DesenharLabelLobby(rPreco, textoPreco, stPreco);
@@ -9773,8 +10058,11 @@ public class HUDXbox : MonoBehaviour
 
             DesenharBordaFoco(rectCard, focadoCard);
 
-            // Plaquinha COMPRAR sobre a borda de baixo do focado
-            if (focadoCard && !jaComprado)
+            // Plaquinha de ação sobre a borda de baixo do
+            // focado: COMPRAR (sem posse), EQUIPAR (nave/skin
+            // com posse) ou BOLSA (soldado com posse, p/
+            // escolher a posição). Equipado: faixa já diz.
+            if (focadoCard && !equipadosLoja[i])
             {
                 Rect rComprar = new Rect(rectCard.center.x - 58f,
                     rectCard.yMax - 13f, 116f, 26f);
@@ -9795,19 +10083,18 @@ public class HUDXbox : MonoBehaviour
                 GUIStyle stComprar = CriarEstiloLobby(estiloHeaderTexto);
                 stComprar.fontSize = 12;
                 stComprar.normal.textColor = Color.white;
+                string acaoPlaquinha = !jaComprado ? "COMPRAR"
+                    : (abaLoja == 1 ? "BOLSA" : "EQUIPAR");
+                string textoPlaquinhaLoja =
+                    Btn("A  ", "Enter  ") + acaoPlaquinha;
+                AjustarFonteParaCaber(stComprar, textoPlaquinhaLoja,
+                    rComprar.width - 12f, 9);
                 DesenharLabelLobby(rComprar,
-                    Btn("A  COMPRAR", "Enter  COMPRAR"), stComprar);
+                    textoPlaquinhaLoja, stComprar);
             }
 
-            if (clicouCard && !jaComprado && !confirmandoCompra)
-            {
-                confirmandoCompra = true;
-                focoPopupCompra = 0;
-                compraTipoAba = abaLoja;
-                compraItemId = ids[i];
-                compraItemNome = nomes[i];
-                compraItemPreco = precos[i];
-            }
+            if (clicouCard && !confirmandoCompra)
+                ExecutarAcaoItemLoja(perfil, abaLoja, i);
         }
 
         GUI.EndScrollView();
@@ -9815,6 +10102,10 @@ public class HUDXbox : MonoBehaviour
         if (tropaHoverLoja != null && !confirmandoCompra)
             DesenharTooltipAtributosTropa(rectHoverLojaTela,
                 tropaHoverLoja, w);
+        else if (ultimoFoiControle && tropaFocadaLoja != null
+            && !confirmandoCompra)
+            DesenharTooltipAtributosTropa(rectFocadoLojaTela,
+                tropaFocadaLoja, w);
 
         // Popup de Confirmação de Compra
         if (confirmandoCompra)
@@ -9939,6 +10230,7 @@ public class HUDXbox : MonoBehaviour
 
     private void DesenharHUDBatalha(float w, float h, PerfilManager perfil)
     {
+        mouseSobreHudBatalha = false;
         LiderController lider = RegistroOrbit.Lider;
         if (lider == null) return;
 
@@ -9967,7 +10259,43 @@ public class HUDXbox : MonoBehaviour
         bool modoOndaTopo =
             GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia;
         if (modoOndaTopo)
-            rendaPorSegundo = GameManager.Instance.emFaseDePreparo ? 0 : 14;
+            rendaPorSegundo = GameManager.Instance.emFaseDePreparo
+                ? 0
+                : GameManager.Instance.RendaSobrevivenciaPorSegundo();
+
+        // Sobrevivência: sem base central inimiga, a barra
+        // vermelha do topo era uma faixa vazia. Agora ela mostra
+        // a onda: cheia no lançamento, esvaziando conforme os
+        // inimigos restantes (em campo + ainda nascendo) caem.
+        int restantesOndaTopo = 0;
+        int totalOndaTopo = 0;
+        float fracaoOndaTopo = 0f;
+        string textoOndaTopo = null;
+        if (modoOndaTopo)
+        {
+            totalOndaTopo =
+                GameManager.Instance.totalInimigosOndaAtual;
+            restantesOndaTopo = GameManager.Instance
+                .InimigosRestantesSobrevivencia();
+            if (GameManager.Instance.emFaseDePreparo)
+            {
+                fracaoOndaTopo = 1f;
+                textoOndaTopo = "PRÓXIMA ONDA " +
+                    (GameManager.Instance.ondaAtual + 1) + "/" +
+                    GameManager.Instance.totalOndasSobrevivencia;
+            }
+            else
+            {
+                fracaoOndaTopo = totalOndaTopo > 0
+                    ? Mathf.Clamp01((float)restantesOndaTopo /
+                        totalOndaTopo)
+                    : 0f;
+                textoOndaTopo = "ONDA " +
+                    GameManager.Instance.ondaAtual + "/" +
+                    GameManager.Instance.totalOndasSobrevivencia +
+                    "  •  " + restantesOndaTopo + " inimigos";
+            }
+        }
 
         float centroTopo = w * 0.5f;
         float largPlacaEnergia = 150f;
@@ -9980,7 +10308,8 @@ public class HUDXbox : MonoBehaviour
         DesenharBarraFortaleza(
             new Rect(centroTopo + largPlacaEnergia * 0.5f + 8f,
                 12f, largBarraFortaleza, 20f),
-            baseCentralIniTopo, false);
+            baseCentralIniTopo, false,
+            modoOndaTopo ? fracaoOndaTopo : -1f, textoOndaTopo);
 
         // Placa central: energia atual grande + renda por segundo.
         Rect placaEnergia = new Rect(centroTopo - largPlacaEnergia * 0.5f,
@@ -10028,10 +10357,12 @@ public class HUDXbox : MonoBehaviour
             null,
             modoOndaTopo ? "Ondas Inimigas" : "Comandante Inimigo",
             modoOndaTopo
-                ? "Onda " + Mathf.Max(1, GameManager.Instance.ondaAtual)
+                ? textoOndaTopo
                 : "Base central inimiga",
-            (inimigoTopo != null && inimigoTopo.vidaMaxima > 0f)
-                ? inimigoTopo.vidaAtual / inimigoTopo.vidaMaxima : 0f,
+            modoOndaTopo
+                ? fracaoOndaTopo
+                : (inimigoTopo != null && inimigoTopo.vidaMaxima > 0f)
+                    ? inimigoTopo.vidaAtual / inimigoTopo.vidaMaxima : 0f,
             false);
 
         // Tropas embarcadas: só um contador discreto abaixo do cartão
@@ -10053,9 +10384,19 @@ public class HUDXbox : MonoBehaviour
         if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia && GameManager.Instance.emFaseDePreparo)
         {
             int proxOnda = GameManager.Instance.ondaAtual + 1;
-            GUI.Box(new Rect((w - 520f) / 2f, statusY, 520f, 34f),
+            // Bônus da onda vencida entra no texto (antes a
+            // energia subia sem aviso nenhum).
+            string textoBonusOnda =
+                GameManager.Instance.bonusEnergiaUltimaOnda > 0
+                    ? "   •   +" +
+                      GameManager.Instance.bonusEnergiaUltimaOnda +
+                      " energia da onda " +
+                      GameManager.Instance.ondaAtual
+                    : "";
+            GUI.Box(new Rect((w - 640f) / 2f, statusY, 640f, 34f),
                 "PREPARO — ONDA " + proxOnda + " em " + Mathf.CeilToInt(GameManager.Instance.tempoPreparoRestante)
-                + "s   " + Btn("[View] iniciar já", "[Enter] iniciar já"),
+                + "s   " + Btn("[View] iniciar já", "[Enter] iniciar já")
+                + textoBonusOnda,
                 estiloCardSelecionado);
             statusY += 42f;
         }
@@ -10086,7 +10427,10 @@ public class HUDXbox : MonoBehaviour
             }
         }
 
-        if (BotaoComSom(new Rect(w - 162f, 76f, 150f, 30f), Btn("PAUSA [Start]", "PAUSA [ESC]")))
+        Rect rectPausaHud = new Rect(w - 162f, 76f, 150f, 30f);
+        if (rectPausaHud.Contains(Event.current.mousePosition))
+            mouseSobreHudBatalha = true;
+        if (BotaoComSom(rectPausaHud, Btn("PAUSA [Start]", "PAUSA [ESC]")))
             AlternarPausa();
 
         // Fila de construção vertical à esquerda (estilo referência).
@@ -10120,6 +10464,8 @@ public class HUDXbox : MonoBehaviour
             DadosTropaCatalogo tSlot = perfil.ObterTropaNoSlot(i);
             bool selecionada = tropaAtual.StartsWith((i + 1).ToString());
             Rect areaCard = new Rect(inicioX + i * (largCard + 8f), posY, largCard, altCard);
+            if (areaCard.Contains(Event.current.mousePosition))
+                mouseSobreHudBatalha = true;
 
             if (!jogoPausado && BotaoComSom(areaCard, GUIContent.none, GUIStyle.none))
             {
@@ -10336,7 +10682,7 @@ public class HUDXbox : MonoBehaviour
                 { "Ordens (Avançar/Seguir/Def.)", "[D-Pad ▼] / [1] [2] [3]" },
                 { "Evoluir Base", "[L3] / [E]" },
                 { "Sobrevivência (Pronto)", "[View] Inicia onda / [Enter]" },
-                { "Pausa / Voltar", "[Start / ESC] · Continuar: [A] / [B]" },
+                { "Pausa / Continuar", "[Start/ESC] pausa · [B/ESC] continua" },
             };
             float yCol = caixaPausa.y + 132f;
             float largCol = (caixaPausa.width - 110f) / 2f;
@@ -10408,7 +10754,7 @@ public class HUDXbox : MonoBehaviour
             if (btnSair.Contains(Event.current.mousePosition)
                 && MouseMexeu()) focoPausa = 1;
             if (DesenharBotaoPausa(btnSair, "BotaoSairLobby",
-                "SAIR PARA O LOBBY", "B", "[ESC]", focoPausa == 1))
+                "SAIR PARA O LOBBY", "A", "[Enter]", focoPausa == 1))
             {
                 Time.timeScale = 1f;
                 jogoPausado = false;
@@ -10430,13 +10776,18 @@ public class HUDXbox : MonoBehaviour
 
     // Barra de vida de uma fortaleza (topo, estilo referência):
     // azul a sua (enche da direita para a esquerda, rumo ao centro),
-    // vermelha a inimiga. Sem base central (Onda), barra vazia.
+    // vermelha a inimiga. Na Sobrevivência (sem central inimiga)
+    // quem chama passa fracaoManual/textoManual com o progresso
+    // da onda, em vez da faixa vazia de antes.
     private void DesenharBarraFortaleza(Rect area, BaseController baseCentral,
-        bool doJogador)
+        bool doJogador, float fracaoManual = -1f,
+        string textoManual = null)
     {
-        float fracao = (baseCentral != null && baseCentral.vidaMaxima > 0f)
-            ? Mathf.Clamp01(baseCentral.vidaAtual / baseCentral.vidaMaxima)
-            : 0f;
+        float fracao = fracaoManual >= 0f
+            ? Mathf.Clamp01(fracaoManual)
+            : (baseCentral != null && baseCentral.vidaMaxima > 0f)
+                ? Mathf.Clamp01(baseCentral.vidaAtual / baseCentral.vidaMaxima)
+                : 0f;
         Color corAnt = GUI.color;
         GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.88f);
         GUI.DrawTexture(area, texBranca);
@@ -10454,13 +10805,15 @@ public class HUDXbox : MonoBehaviour
             OpcoesOrbit.altoContraste
                 ? new Color(1f, 1f, 1f, 0.90f)
                 : new Color(0.75f, 0.90f, 1f, 0.55f), 1.5f);
-        if (baseCentral != null)
+        if (textoManual != null || baseCentral != null)
         {
             GUIStyle stVida = EstiloTextoBatalha(11, Color.white);
             stVida.alignment = TextAnchor.MiddleCenter;
             GUI.Label(area,
-                Mathf.CeilToInt(Mathf.Max(0f, baseCentral.vidaAtual)) + "/" +
-                Mathf.CeilToInt(baseCentral.vidaMaxima), stVida);
+                textoManual != null
+                    ? textoManual
+                    : Mathf.CeilToInt(Mathf.Max(0f, baseCentral.vidaAtual)) + "/" +
+                      Mathf.CeilToInt(baseCentral.vidaMaxima), stVida);
         }
     }
 
@@ -11189,8 +11542,8 @@ public class HUDXbox : MonoBehaviour
                     "[Z] cria o soldado do card aceso (ou clique no card). Ele fica pronto na base central.");
             case 2:
                 return Btn(
-                    "[RB] embarca os soldados prontos: voe até a base central. Aperte de novo no campo para soltar.",
-                    "[F] embarca os soldados prontos: voe até a base central. Aperte de novo no campo para soltar.");
+                    "[RB] embarca um soldado pronto por toque (até 5): voe até a base central. No campo, solta todos.",
+                    "[F] embarca um soldado pronto por toque (até 5): voe até a base central. No campo, solta todos.");
             case 3:
                 return Btn(
                     "Domine o Posto Avançado: pouse com [A] e atire até a vida zerar. Ele rende energia para você.",

@@ -228,6 +228,43 @@ public class PerfilManager : MonoBehaviour
 
         for (int s = 0; s < 5; s++)
             slotsTropasEquipadas[s] = PlayerPrefs.GetInt("Slot_Tropa_" + s, s);
+
+        // Save antigo/corrompido ou fim do modo de teste (item
+        // só liberado, sem compra real): equipado fora do
+        // catálogo/sem posse volta ao padrão, em vez de deixar
+        // Bolsa/Loja de skins vazias (SkinsDoLiderEquipado sem
+        // itens) e a batalha com nave/skin/tropa que não é do
+        // jogador. No modo de teste Possui* é true p/ tudo do
+        // catálogo, então nada muda para o Edlu testar.
+        moedas = Mathf.Max(0, moedas);
+        if (!PossuiLider(liderEquipadoId)) liderEquipadoId = 0;
+        for (int i = 0; i < 10; i++)
+            if (!PossuiSkin(skinEquipadaPorLider[i]))
+                skinEquipadaPorLider[i] = i * 10;
+        skinEquipadaId = skinEquipadaPorLider[
+            Mathf.Clamp(liderEquipadoId, 0, 9)];
+
+        // Esquadrão: posição com tropa repetida, fora do
+        // catálogo ou sem posse ganha a primeira tropa possuída
+        // que ainda não está no esquadrão (as 5 iniciais são
+        // sempre possuídas, então sempre há substituta).
+        HashSet<int> tropasNoEsquadrao = new HashSet<int>();
+        for (int s = 0; s < 5; s++)
+        {
+            int cand = slotsTropasEquipadas[s];
+            if (catalogoTropas.Exists(x => x.id == cand) &&
+                PossuiTropa(cand) && !tropasNoEsquadrao.Contains(cand))
+            {
+                tropasNoEsquadrao.Add(cand);
+                continue;
+            }
+            DadosTropaCatalogo substituta = catalogoTropas.Find(
+                x => PossuiTropa(x.id) &&
+                    !tropasNoEsquadrao.Contains(x.id));
+            slotsTropasEquipadas[s] =
+                substituta != null ? substituta.id : s;
+            tropasNoEsquadrao.Add(slotsTropasEquipadas[s]);
+        }
     }
 
     public void SalvarPerfil()
@@ -308,6 +345,7 @@ public class PerfilManager : MonoBehaviour
     // Posse REAL gravada no save, ignorando o tudo-grátis de
     // teste: é o que o brinde de chefe confere antes de gravar
     // o desbloqueio (senão, no teste, ele nunca era gravado).
+    public bool PossuiLiderReal(int id) => lideresComprados.Contains(id);
     public bool PossuiSkinReal(int id) => skinsCompradas.Contains(id);
     public bool PossuiTropaReal(int id) => tropasCompradas.Contains(id);
 
@@ -440,19 +478,38 @@ public class PerfilManager : MonoBehaviour
     }
     public void EquiparTropaNoSlot(int slotIndex, int tropaId)
     {
-        if (slotIndex >= 0 && slotIndex < 5 && PossuiTropa(tropaId))
-        {
-            slotsTropasEquipadas[slotIndex] = tropaId;
-            SalvarPerfil();
-        }
+        if (slotIndex < 0 || slotIndex >= 5 || !PossuiTropa(tropaId))
+            return;
+        // Tropa que já está no esquadrão troca de posição com a
+        // da posição alvo (antes a Bolsa ignorava o clique e
+        // não dava para reordenar o esquadrão; e nenhum caminho
+        // pode duplicar a mesma tropa em duas posições).
+        int posicaoAtual = -1;
+        for (int i = 0; i < 5; i++)
+            if (slotsTropasEquipadas[i] == tropaId) posicaoAtual = i;
+        if (posicaoAtual == slotIndex) return;
+        if (posicaoAtual >= 0)
+            slotsTropasEquipadas[posicaoAtual] =
+                slotsTropasEquipadas[slotIndex];
+        slotsTropasEquipadas[slotIndex] = tropaId;
+        SalvarPerfil();
     }
 
     public DadosLider ObterLiderEquipado() => catalogoLideres.Find(x => x.id == liderEquipadoId) ?? catalogoLideres[0];
-    public DadosSkin ObterSkinEquipada()
+    // Skin lembrada de um personagem qualquer (não só o
+    // equipado): a Bolsa mostra a skin da nave focada, não a
+    // da nave equipada.
+    public DadosSkin ObterSkinDoLider(int liderId)
     {
-        int id = skinEquipadaPorLider[Mathf.Clamp(liderEquipadoId, 0, 9)];
-        return catalogoSkins.Find(x => x.id == id && x.liderId == liderEquipadoId)
-            ?? catalogoSkins.Find(x => x.liderId == liderEquipadoId && x.numeroSkin == 0);
+        int id = skinEquipadaPorLider[Mathf.Clamp(liderId, 0, 9)];
+        return catalogoSkins.Find(x => x.id == id && x.liderId == liderId)
+            ?? catalogoSkins.Find(x => x.liderId == liderId && x.numeroSkin == 0);
     }
-    public DadosTropaCatalogo ObterTropaNoSlot(int slot) => catalogoTropas.Find(x => x.id == slotsTropasEquipadas[slot]) ?? catalogoTropas[slot];
+    public DadosSkin ObterSkinEquipada() => ObterSkinDoLider(liderEquipadoId);
+    public DadosTropaCatalogo ObterTropaNoSlot(int slot)
+    {
+        int s = Mathf.Clamp(slot, 0, 4);
+        return catalogoTropas.Find(x => x.id == slotsTropasEquipadas[s])
+            ?? catalogoTropas[s];
+    }
 }
