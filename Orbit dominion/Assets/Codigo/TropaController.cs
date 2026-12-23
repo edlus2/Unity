@@ -13,6 +13,27 @@ public class TropaController : MonoBehaviour
     // obedece as ordens do jogador nem entra na fila de construcao.
     public bool ehCreepAutomatico = false;
 
+    // ---- Ganchos da IA inimiga (comandante, InimigoIA) ----
+    // Base que o comandante mandou atacar/capturar. Null (padrão,
+    // tropas do jogador e creeps sem ordem) = comportamento de
+    // sempre: posto não-dominado mais perto, depois a central.
+    // Se a base indicada já virar do mesmo dono, volta ao padrão.
+    public BaseController baseObjetivoIA;
+
+    // Ponto de guarda atual (lido pela IA para não reordenar à toa).
+    public Vector3 PontoDefesaAtual => posicaoDefesa;
+
+    // Ordem Defender num ponto escolhido por quem comanda (ex.:
+    // defender um posto ameaçado, recuar ferido para perto do
+    // Médico). O Start fixa o ponto no nascimento; ordens do
+    // comandante vêm depois, no tick de decisão dele.
+    public void DefinirPontoDefesa(Vector3 ponto)
+    {
+        posicaoDefesa = ponto;
+        defesaDefinida = true;
+        ordemAtual = OrdemTropa.Defender;
+    }
+
     [Header("Atributos de Combate")]
     public float vidaMaxima = 100f;
     public float vidaAtual = 100f;
@@ -27,14 +48,19 @@ public class TropaController : MonoBehaviour
     // Não atira: procura o aliado ferido mais perto, vai até ele
     // e cura TODOS os aliados dentro do raio (tropas do mesmo
     // dono + líder pousado do mesmo lado; ele mesmo não se cura,
-    // precisa de escolta). Números provisórios p/ o Edlu ajustar
-    // jogando: raio igual ao alcance do catálogo (5,5 m) e cura
-    // de 6% da vida máxima de cada aliado por segundo (um Soldado
-    // de 55 volta do zero em ~17 s parado no raio; o Titã, idem,
-    // porque é percentual).
+    // precisa de escolta). Raio igual ao alcance do catálogo
+    // (5,5 m). Balanceamento 22/12: cura 6%/s -> 4,5%/s e NÃO
+    // empilha entre médicos (antes 2 médicos = 12%/s, vida cheia
+    // em ~8 s, e um Titã curava 24/s -- mais que o DPS de 2
+    // Soldados). Agora: vida cheia em ~22 s parado no raio, o
+    // Titã cura ~17/s e o segundo médico só cobre outro lugar.
     public const int IdTropaMedico = 12;
     public const float RaioCuraMedico = 5.5f;
-    public const float FracaoCuraMedicoPorSegundo = 0.06f;
+    public const float FracaoCuraMedicoPorSegundo = 0.045f;
+    // Último quadro em que um Médico curou ESTA tropa (trava do
+    // não-empilha; o líder tem o campo dele no LiderController/
+    // InimigoIA).
+    public float instanteUltimaCuraMedico = -999f;
     // Para a esta distância do ferido (dentro do raio, sem
     // empurrar o aliado) e fica curando quem estiver em volta.
     private const float DistanciaPararCura = 3.4f;
@@ -164,13 +190,15 @@ public class TropaController : MonoBehaviour
             return;
         }
 
-        // 3. Ordem Seguir
-        if (ordemAtual == OrdemTropa.Seguir && dono == BaseController.Dono.Jogador)
+        // 3. Ordem Seguir: escolta o líder do próprio lado (jogador
+        // ou comandante inimigo, que usa isto para escolta no
+        // ataque à central/defesa).
+        if (ordemAtual == OrdemTropa.Seguir)
         {
-            LiderController lider = RegistroOrbit.Lider;
-            if (lider != null)
+            Vector3? posLider = PosicaoLiderDoLado();
+            if (posLider.HasValue)
             {
-                Vector3 destino = new Vector3(lider.transform.position.x, transform.position.y, lider.transform.position.z);
+                Vector3 destino = new Vector3(posLider.Value.x, transform.position.y, posLider.Value.z);
                 float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(destino.x, destino.z));
                 if (d > 3.5f)
                     MoverPara(destino);
@@ -228,6 +256,7 @@ public class TropaController : MonoBehaviour
             cronometroEfeitoCura = 1.2f;
             OndaVisual.CriarOnda(transform.position,
                 new Color(0.25f, 0.95f, 0.45f), RaioCuraMedico, 0.8f);
+            EfeitosOrbit.Cura(transform.position, RaioCuraMedico);
             // Pulso sonoro junto do anel, só do Médico do jogador
             // (o do inimigo não polui a mixagem); trava de 0,9 s no
             // SonsOrbit segura vários médicos curando juntos.
@@ -244,12 +273,11 @@ public class TropaController : MonoBehaviour
             return;
         }
 
-        if (ordemAtual == OrdemTropa.Seguir &&
-            dono == BaseController.Dono.Jogador)
+        if (ordemAtual == OrdemTropa.Seguir)
         {
-            LiderController lider = RegistroOrbit.Lider;
-            if (lider == null) return;
-            Vector3 posLider = lider.transform.position;
+            Vector3? liderDoLado = PosicaoLiderDoLado();
+            if (!liderDoLado.HasValue) return;
+            Vector3 posLider = liderDoLado.Value;
             // Ferido colado na escolta: atende sem largar o líder.
             if (BuscarAliadoFeridoMaisPerto(out Vector3 posFerido) &&
                 DistanciaXZ(transform.position, posFerido) >
@@ -391,7 +419,10 @@ public class TropaController : MonoBehaviour
         foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t == this || t.dono != dono ||
-                t.sendoCarregada || t.vidaAtual >= t.vidaMaxima)
+                t.sendoCarregada || t.vidaAtual >= t.vidaMaxima ||
+                // Outro médico já curou esta tropa neste quadro:
+                // a cura não empilha.
+                t.instanteUltimaCuraMedico >= Time.time - 0.001f)
                 continue;
             float dx = t.transform.position.x - meuX;
             float dz = t.transform.position.z - meuZ;
@@ -399,6 +430,7 @@ public class TropaController : MonoBehaviour
             t.vidaAtual = Mathf.Min(t.vidaMaxima,
                 t.vidaAtual + t.vidaMaxima *
                     FracaoCuraMedicoPorSegundo * dt);
+            t.instanteUltimaCuraMedico = Time.time;
             curou = true;
         }
 
@@ -407,12 +439,14 @@ public class TropaController : MonoBehaviour
             LiderController lider = RegistroOrbit.Lider;
             if (lider != null && !lider.estaMorto && !lider.estaVoando &&
                 lider.vidaAtual < lider.vidaMaxima &&
+                lider.instanteUltimaCuraMedico < Time.time - 0.001f &&
                 DistanciaXZ(transform.position,
                     lider.transform.position) <= RaioCuraMedico)
             {
                 lider.vidaAtual = Mathf.Min(lider.vidaMaxima,
                     lider.vidaAtual + lider.vidaMaxima *
                         FracaoCuraMedicoPorSegundo * dt);
+                lider.instanteUltimaCuraMedico = Time.time;
                 curou = true;
             }
         }
@@ -423,12 +457,14 @@ public class TropaController : MonoBehaviour
                 liderIni.gameObject.activeInHierarchy &&
                 !liderIni.estaVoando &&
                 liderIni.vidaAtual < liderIni.vidaMaxima &&
+                liderIni.instanteUltimaCuraMedico < Time.time - 0.001f &&
                 DistanciaXZ(transform.position,
                     liderIni.transform.position) <= RaioCuraMedico)
             {
                 liderIni.vidaAtual = Mathf.Min(liderIni.vidaMaxima,
                     liderIni.vidaAtual + liderIni.vidaMaxima *
                         FracaoCuraMedicoPorSegundo * dt);
+                liderIni.instanteUltimaCuraMedico = Time.time;
                 curou = true;
             }
         }
@@ -609,9 +645,39 @@ public class TropaController : MonoBehaviour
         return melhor;
     }
 
+    // Posição do líder do próprio lado (para a ordem Seguir dos
+    // dois lados), ou null se ele não existe/está morto/inativo.
+    private Vector3? PosicaoLiderDoLado()
+    {
+        if (dono == BaseController.Dono.Jogador)
+        {
+            LiderController lider = RegistroOrbit.Lider;
+            if (lider != null && !lider.estaMorto)
+                return lider.transform.position;
+        }
+        else if (dono == BaseController.Dono.Inimigo)
+        {
+            InimigoIA liderIni = RegistroOrbit.Inimigo;
+            if (liderIni != null && !liderIni.estaMorto &&
+                liderIni.gameObject.activeInHierarchy)
+                return liderIni.transform.position;
+        }
+        return null;
+    }
+
     private BaseController BuscarProximaBaseParaConquistar()
     {
         if (GameManager.Instance.todasAsBases == null) return null;
+
+        // Objetivo indicado pelo comandante inimigo (foco de
+        // captura, segunda frente ou empurrão direto na central):
+        // manda enquanto a base não for do mesmo dono. Sem
+        // indicação (jogador, creep sem ordem), vale o padrão
+        // abaixo, igual a antes.
+        if (baseObjetivoIA != null &&
+            baseObjetivoIA.gameObject.activeInHierarchy &&
+            baseObjetivoIA.dono != dono)
+            return baseObjetivoIA;
 
         BaseController melhorPosto = null;
         float menorDistPosto = 9999f;

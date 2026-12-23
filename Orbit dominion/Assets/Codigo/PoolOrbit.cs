@@ -197,11 +197,21 @@ public class PoolOrbitDriver : MonoBehaviour
     {
         fila.Clear();
 
+        // Na qualidade Baixa (Xbox) pré-aquece metade: menos objetos
+        // criados na entrada e menos memória parada; os tetos das
+        // pilhas continuam os mesmos, então o tiroteio reusando não
+        // muda — só os primeiros tiros criam sob demanda, como antes.
+        OpcoesOrbit.GarantirCarregado();
+        float fatorPreaquecimento =
+            OpcoesOrbit.qualidadeGrafica <= 0 ? 0.5f : 1f;
+        System.Func<int, int> qtd = quantidade =>
+            Mathf.Max(3, Mathf.RoundToInt(quantidade * fatorPreaquecimento));
+
         // Projéteis primeiro (são os primeiros a sair na batalha).
         fila.Add(new TarefaPreaquecimento
         {
             chave = Projetil.ChavePoolEsfera,
-            quantidade = Projetil.PreaquecerEsfera,
+            quantidade = qtd(Projetil.PreaquecerEsfera),
             maximoGuardado = Projetil.MaximoPoolEsfera,
             criar = Projetil.CriarEsferaParaPool
         });
@@ -215,7 +225,7 @@ public class PoolOrbitDriver : MonoBehaviour
             fila.Add(new TarefaPreaquecimento
             {
                 chave = Projetil.ChavePoolPrefab(prefab),
-                quantidade = Projetil.PreaquecerPrefab,
+                quantidade = qtd(Projetil.PreaquecerPrefab),
                 maximoGuardado = Projetil.MaximoPoolPrefab,
                 criar = () => Projetil.CriarPrefabParaPool(prefab)
             });
@@ -225,30 +235,39 @@ public class PoolOrbitDriver : MonoBehaviour
         fila.Add(new TarefaPreaquecimento
         {
             chave = EfeitosOrbit.ChavePoolParticulas,
-            quantidade = EfeitosOrbit.PreaquecerParticulas,
+            quantidade = qtd(EfeitosOrbit.PreaquecerParticulas),
             maximoGuardado = EfeitosOrbit.MaximoPoolParticulas,
             criar = EfeitosOrbit.CriarParticulasParaPool
         });
         fila.Add(new TarefaPreaquecimento
         {
             chave = EfeitosOrbit.ChavePoolExpansao,
-            quantidade = EfeitosOrbit.PreaquecerExpansao,
+            quantidade = qtd(EfeitosOrbit.PreaquecerExpansao),
             maximoGuardado = EfeitosOrbit.MaximoPoolExpansao,
             criar = EfeitosOrbit.CriarExpansaoParaPool
         });
         fila.Add(new TarefaPreaquecimento
         {
             chave = EfeitosOrbit.ChavePoolDestroco,
-            quantidade = EfeitosOrbit.PreaquecerDestroco,
+            quantidade = qtd(EfeitosOrbit.PreaquecerDestroco),
             maximoGuardado = EfeitosOrbit.MaximoPoolDestroco,
             criar = EfeitosOrbit.CriarDestrocoParaPool
+        });
+
+        // Discos de onda (poder/captura/pouso/morte/cura).
+        fila.Add(new TarefaPreaquecimento
+        {
+            chave = OndaVisual.ChavePool,
+            quantidade = qtd(OndaVisual.Preaquecer),
+            maximoGuardado = OndaVisual.MaximoPool,
+            criar = OndaVisual.CriarParaPool
         });
 
         // Bolinhas de cura da base central.
         fila.Add(new TarefaPreaquecimento
         {
             chave = FeixeCuraBase.ChavePool,
-            quantidade = FeixeCuraBase.Preaquecer,
+            quantidade = qtd(FeixeCuraBase.Preaquecer),
             maximoGuardado = FeixeCuraBase.MaximoPool,
             criar = FeixeCuraBase.CriarParaPool
         });

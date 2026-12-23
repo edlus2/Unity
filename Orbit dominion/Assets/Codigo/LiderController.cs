@@ -60,7 +60,15 @@ public class LiderController : MonoBehaviour
     [Header("Poderes do Líder")]
     public int tipoPoder2 = 0;
     public float cooldownPoder1 = 6f;
-    public float cooldownPoder2 = 12f;
+    // Balanceamento 22/12: 15 s (a cena tinha 10 s serializado,
+    // entao o AplicarDadosDoPerfil forca 6/15 a cada partida --
+    // igual vida/dano, que ja vinham do catalogo). Com 10 s, o
+    // Poder 2 tipo 2 curava 40% a cada 10 s (4%/s sustentado) e
+    // o lider praticamente nao morria apertando o botao.
+    public float cooldownPoder2 = 15f;
+    // Ultimo quadro em que um Caminhao Medico curou este lider:
+    // a cura de varios medicos nao empilha (TropaController).
+    public float instanteUltimaCuraMedico = -999f;
     private float timerPoder1 = 0f;
     private float timerPoder2 = 0f;
     private float timerTurbo = 0f;
@@ -285,6 +293,12 @@ public class LiderController : MonoBehaviour
             vidaAtual = vidaMaxima;
             danoTiro = dadosLider.danoTiro;
             tipoPoder2 = dadosLider.tipoPoder2;
+            // Cooldowns mandam daqui, nao do Inspector/cena (a
+            // cena guardava Poder 2 = 10 s, fora do balanceamento).
+            cooldownPoder1 = 6f;
+            cooldownPoder2 = 15f;
+            timerPoder1 = 0f;
+            timerPoder2 = 0f;
         }
 
         // Aplica o material/cor do jogador apenas na malha raiz (sem sobrescrever a textura da Zumbi_Nave)
@@ -725,21 +739,28 @@ public class LiderController : MonoBehaviour
         DispararProjetil(dirDir, danoTiro * 1.2f);
 
         OndaVisual.CriarOnda(transform.position, Color.yellow, 4.5f, 0.35f);
+        EfeitosOrbit.Poder(transform.position, Color.yellow, 4.5f);
     }
 
     private void UsarPoder2Especial()
     {
         SonsOrbit.Tocar(SonsOrbit.Som.Poder, 0.8f);
+        // Balanceamento 22/12: curas 30/25/40% -> 24/20/28% (o
+        // tipo 2 curava mais que os outros E ainda atirava em
+        // volta; agora cada tipo tem um papel: 0 = fuga/turbo,
+        // 1 = area + cura da tropa, 2 = maior cura + rajada).
         if (tipoPoder2 == 0)
         {
             timerTurbo = 5f;
-            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + vidaMaxima * 0.30f);
+            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + vidaMaxima * 0.24f);
             OndaVisual.CriarOnda(transform.position, Color.green, 6.5f, 0.5f);
+            EfeitosOrbit.Poder(transform.position, Color.green, 6.5f);
         }
         else if (tipoPoder2 == 1)
         {
-            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + vidaMaxima * 0.25f);
+            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + vidaMaxima * 0.20f);
             OndaVisual.CriarOnda(transform.position, new Color(0.3f, 1f, 0.2f), 9f, 0.6f);
+            EfeitosOrbit.Poder(transform.position, new Color(0.3f, 1f, 0.2f), 9f);
 
             foreach (TropaController t in RegistroOrbit.Tropas)
             {
@@ -748,20 +769,21 @@ public class LiderController : MonoBehaviour
                 if (d <= 8.5f)
                 {
                     if (!estaVoando && t.dono == BaseController.Dono.Inimigo)
-                        t.ReceberDano(danoTiro * 2.5f);
+                        t.ReceberDano(danoTiro * 2.2f);
                     else if (t.dono == BaseController.Dono.Jogador)
-                        t.vidaAtual = Mathf.Min(t.vidaMaxima, t.vidaAtual + 45f);
+                        t.vidaAtual = Mathf.Min(t.vidaMaxima, t.vidaAtual + 40f);
                 }
             }
         }
         else
         {
-            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + vidaMaxima * 0.40f);
+            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + vidaMaxima * 0.28f);
             OndaVisual.CriarOnda(transform.position, Color.cyan, 8f, 0.5f);
+            EfeitosOrbit.Poder(transform.position, Color.cyan, 8f);
             for (int i = 0; i < 8; i++)
             {
                 Vector3 dir = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
-                DispararProjetil(dir, danoTiro * 1.1f);
+                DispararProjetil(dir, danoTiro * 0.95f);
             }
         }
     }
@@ -1087,7 +1109,8 @@ public class LiderController : MonoBehaviour
                 // Sem energia ou ja no nivel maximo: som de negado,
                 // para no controle nao parecer que o botao falhou.
                 if (b.nivelBase >= 3
-                    || GameManager.Instance.recursosJogador < 150 * b.nivelBase)
+                    || GameManager.Instance.recursosJogador
+                        < BaseController.CustoEvolucao(b.nivelBase))
                     SonsOrbit.Tocar(SonsOrbit.Som.Negado, 0.5f);
                 else
                     b.EvoluirBase();

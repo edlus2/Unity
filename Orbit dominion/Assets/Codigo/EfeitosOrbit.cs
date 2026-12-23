@@ -7,8 +7,9 @@ using UnityEngine;
 // Partículas geradas por código: rastro do motor (reage à velocidade real
 // da nave, com luzes de ponta de asa e balanço de pouso/decolagem),
 // explosões (núcleo, chamas, onda de choque, destroços e fumaça), fumaça
-// de dano, faíscas de impacto, anel de captura, flash de impacto e poeira
-// de pouso/decolagem. Tudo com
+// de dano, faíscas de impacto, anel de captura, flash de impacto, poeira
+// de pouso/decolagem e os estouros de poder/cura do líder e do Médico.
+// Tudo com
 // limite de quantidade para não pesar e respeitando as opções de
 // acessibilidade (reduzir clarões) e a qualidade gráfica escolhida nas
 // Opções (OpcoesOrbit: qualidadeGrafica 0 = Baixa corta camadas extras,
@@ -308,6 +309,16 @@ public static class EfeitosOrbit
         // Onda de choque: esfera achatada expandindo + anel fino no chão.
         OndaChoqueInterna(posicao, chama, raioOnda, duracaoOnda, ondaComAnel);
 
+        // Eco atrasado nas explosões grandes (base/líder): segundo anel
+        // mais largo e fraco correndo atrás do primeiro, dando peso ao
+        // estouro sem partícula nova. Na Baixa fica só a onda principal
+        // (menos overdraw transparente no Xbox).
+        if (escala >= 1.6f && !QualidadeBaixa)
+            CriarAnelChao(posicao, chama, raioOnda * 1.25f,
+                          duracaoOnda * 1.5f,
+                          0.32f * (0.40f + 0.60f * brilho),
+                          0.16f, true, 0.14f);
+
         // Destroços sólidos com gravidade (quicam no solo e somem).
         CriarDestrocos(posicao, escala, chama);
 
@@ -487,7 +498,10 @@ public static class EfeitosOrbit
                       0.65f * brilho, 0f, true, 0.10f);
     }
 
-    // Poeira ao pousar/decolar (e em explosões grandes).
+    // Poeira ao pousar/decolar (e em explosões grandes): nuvem achatada
+    // rente ao chão + anel de poeira correndo para fora, como o ar do
+    // motor varrendo o solo. O anel só entra fora da Baixa e em poeira
+    // de verdade (escala >= 0,8); o resto é o burst de sempre.
     public static void Poeira(Vector3 posicaoSolo, float escala = 1f)
     {
         CriarBurst(posicaoSolo + Vector3.up * 0.25f, new ConfigBurst
@@ -503,15 +517,99 @@ public static class EfeitosOrbit
             achatarVertical = 0.25f,
             crescer = 1.9f
         });
+
+        if (escala >= 0.8f && !QualidadeBaixa)
+            CriarAnelChao(posicaoSolo, new Color(0.78f, 0.70f, 0.56f),
+                          3.6f * escala, 0.55f, 0.30f, 0.05f, true, 0.10f);
     }
 
+    // Estouro do poder do líder (tiro triplo e especial): coluna de
+    // faíscas subindo na cor do poder + anel no chão com eco + flash
+    // suave no centro. Antes o poder era só o disco da OndaVisual e
+    // passava despercebido no meio do tiroteio. Na Baixa ficam o burst
+    // menor (Qtd) e o anel principal, sem eco nem flash.
+    public static void Poder(Vector3 posicao, Color cor, float raio = 5f)
+    {
+        OpcoesOrbit.GarantirCarregado();
+        float brilho = 0.45f + 0.55f * OpcoesOrbit.FatorClaroes;
+
+        CriarBurst(posicao + Vector3.up * 0.4f, new ConfigBurst
+        {
+            quantidade = Qtd(30),
+            duracaoVida = 0.65f,
+            velocidade = 3.4f,
+            tamanho = 0.15f,
+            corInicio = new Color(1f, 1f, 1f, 0.95f * brilho),
+            corMeio = new Color(cor.r, cor.g, cor.b, 0.90f * brilho),
+            corFim = new Color(cor.r, cor.g, cor.b, 0f),
+            gravidade = -0.9f, // sobe, como energia escapando da nave
+            raioEmissao = 0.85f,
+            hemisferio = true,
+            esticar = true,
+            comprimentoEsticar = 2.4f
+        });
+
+        float alfaAnel = 0.70f * brilho;
+        CriarAnelChao(posicao, cor, raio, 0.55f, alfaAnel, 0f, false, 0.20f);
+        if (QualidadeBaixa) return;
+        CriarAnelChao(posicao, cor, raio * 0.72f, 0.55f,
+                      alfaAnel * 0.5f, 0.12f, true, 0.24f);
+        FlashImpacto(posicao + Vector3.up * 0.6f, cor, 1.9f);
+    }
+
+    private static float ultimoEfeitoCura = -1f;
+
+    // Cura em área (Caminhão Médico): pontinhos verdes subindo devagar
+    // dentro do raio curado, por cima do anel que quem chama já faz.
+    // Com trava de frequência (quem chama repete a cada 1,2 s) e fora
+    // da Baixa, onde fica só o anel de sempre.
+    public static void Cura(Vector3 posicao, float raio)
+    {
+        if (QualidadeBaixa) return;
+        if (Time.time - ultimoEfeitoCura < 0.9f) return;
+        ultimoEfeitoCura = Time.time;
+        OpcoesOrbit.GarantirCarregado();
+        float brilho = 0.50f + 0.50f * OpcoesOrbit.FatorClaroes;
+        Color verde = new Color(0.30f, 1f, 0.50f);
+        float y = MapaTerrenoOrbit.AlturaSolo(posicao) + 0.35f;
+
+        CriarBurst(new Vector3(posicao.x, y, posicao.z), new ConfigBurst
+        {
+            quantidade = Qtd(16),
+            duracaoVida = 0.95f,
+            velocidade = 1.15f,
+            tamanho = 0.13f,
+            corInicio = new Color(0.85f, 1f, 0.88f, 0.90f * brilho),
+            corMeio = new Color(verde.r, verde.g, verde.b, 0.80f * brilho),
+            corFim = new Color(verde.r, verde.g, verde.b, 0f),
+            gravidade = -0.55f, // flutua para cima, sem pressa
+            raioEmissao = Mathf.Max(0.6f, raio * 0.55f),
+            achatarVertical = 0.20f,
+            esticar = true,
+            comprimentoEsticar = 1.6f
+        });
+    }
+
+    private static float ultimoFlashPequeno = -1f;
+
     // Flash de impacto: esfera de luz que expande rápido e some
-    // (respeita clarões e o teto de expansões transparentes).
+    // (respeita clarões e o teto de expansões transparentes). O flash
+    // pequeno de tiro (raio < 1,1) tem trava de frequência: em tiroteio
+    // pesado dezenas de esferas transparentes empilhadas viram clarão
+    // contínuo e overdraw no Xbox; as faíscas continuam marcando cada
+    // acerto. Flash de explosão/poder/dano no líder (raio maior) nunca
+    // é cortado.
     public static void FlashImpacto(Vector3 posicao, Color cor, float raio = 1.2f)
     {
         OpcoesOrbit.GarantirCarregado();
         float alfa = 0.55f * OpcoesOrbit.FatorClaroes;
         if (alfa <= 0.02f) return;
+        if (raio < 1.1f)
+        {
+            float intervalo = QualidadeBaixa ? 0.07f : 0.04f;
+            if (Time.time - ultimoFlashPequeno < intervalo) return;
+            ultimoFlashPequeno = Time.time;
+        }
         CriarEsferaExpansao(posicao, cor, raio * 0.35f, raio * 2f,
                             0.22f, alfa, 1f, 1.6f, 0f);
     }
@@ -612,6 +710,26 @@ public static class EfeitosOrbit
             esticar = true,
             comprimentoEsticar = 1.5f
         });
+
+        // Coluna estreita subindo do centro + flash suave: dominar o
+        // posto (ou renascer) se lê de longe, mesmo com a câmera longe.
+        // Alfa baixo para não virar clarão; fora da Baixa só.
+        CriarBurst(new Vector3(posicao.x, y, posicao.z), new ConfigBurst
+        {
+            quantidade = Qtd(14),
+            duracaoVida = 0.80f,
+            velocidade = 3.6f,
+            tamanho = 0.16f,
+            corInicio = new Color(1f, 1f, 1f, 0.75f),
+            corMeio = new Color(cor.r, cor.g, cor.b, 0.65f),
+            corFim = new Color(cor.r, cor.g, cor.b, 0f),
+            gravidade = -1.1f,
+            raioEmissao = 0.55f,
+            hemisferio = true,
+            esticar = true,
+            comprimentoEsticar = 2.8f
+        });
+        FlashImpacto(new Vector3(posicao.x, y + 0.8f, posicao.z), cor, 2.4f);
     }
 
     // Um anel plano no chão (grosso ou fino) expandindo e sumindo.
@@ -1024,6 +1142,14 @@ public static class EfeitosOrbit
     }
 
     private static Material materialParticula;
+
+    // Mesmo material macio das partículas para o rastro do projétil
+    // (Projetil): Sprites/Default respeita a cor/alfa do gradiente do
+    // TrailRenderer e a bolinha suave vira um risco macio, sem asset.
+    internal static Material MaterialRastroProjetil()
+    {
+        return MaterialParticula();
+    }
 
     private static Material MaterialParticula()
     {
@@ -1656,8 +1782,12 @@ public class RastroMotorOrbit : MonoBehaviour
         bool visivel = intensidadeMotorSuave > 0.03f;
         if (brilhoMotor.activeSelf != visivel)
             brilhoMotor.SetActive(visivel);
-        if (haloMotor != null && haloMotor.activeSelf != visivel)
-            haloMotor.SetActive(visivel);
+        // Na qualidade Baixa o halo transparente do motor fica desligado
+        // (é overdraw colado na nave o tempo todo, igual aos halos das
+        // asas); o núcleo emissivo continua marcando o motor.
+        bool haloVisivel = visivel && OpcoesOrbit.qualidadeGrafica > 0;
+        if (haloMotor != null && haloMotor.activeSelf != haloVisivel)
+            haloMotor.SetActive(haloVisivel);
         if (!visivel) return;
 
         float fator = FatorMotor;
@@ -1934,7 +2064,9 @@ public class FumacaDanoOrbit : MonoBehaviour
 {
     private Func<float> percentualVida;
     private ParticleSystem particulas;
+    private Transform emissorFumaca;
     private float escala = 1f;
+    private float cronometroBrasas = 0f;
 
     public void Inicializar(Func<float> percentual, Vector3 offsetLocal, float escalaFumaca)
     {
@@ -1944,6 +2076,7 @@ public class FumacaDanoOrbit : MonoBehaviour
         GameObject emissor = new GameObject("Efeito_FumacaDano");
         emissor.transform.SetParent(transform, false);
         emissor.transform.localPosition = offsetLocal;
+        emissorFumaca = emissor.transform;
 
         particulas = emissor.AddComponent<ParticleSystem>();
         EfeitosOrbit.ConfigurarSistema(
@@ -1981,10 +2114,22 @@ public class FumacaDanoOrbit : MonoBehaviour
             return;
         }
 
-        // Quanto menor a vida, mais fumaça (e umas brasas de vez em quando).
+        // Quanto menor a vida, mais fumaça.
         float intensidade = 1f - (pct / 0.30f);
         OpcoesOrbit.GarantirCarregado();
         float taxaBase = OpcoesOrbit.qualidadeGrafica <= 0 ? 7f : 14f;
         emissao.rateOverTime = taxaBase * (0.35f + intensidade);
+
+        // Vida crítica (< 16%): brasinhas estalam de vez em quando no
+        // meio da fumaça (fora da Baixa e com a trava global das
+        // faíscas, então nunca vira chuva de sistemas).
+        cronometroBrasas -= Time.deltaTime;
+        if (pct < 0.16f && cronometroBrasas <= 0f &&
+            OpcoesOrbit.qualidadeGrafica > 0 && emissorFumaca != null)
+        {
+            cronometroBrasas = UnityEngine.Random.Range(0.45f, 0.95f);
+            EfeitosOrbit.Faiscas(emissorFumaca.position,
+                                 new Color(1f, 0.55f, 0.15f), 3);
+        }
     }
 }

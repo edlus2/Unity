@@ -46,6 +46,16 @@ public class Projetil : MonoBehaviour
     private MeshRenderer renderizadorBrilho;
     private float escalaBrilhoBase = 2.1f;
     private float fasePulso = 0f;
+    private float amplitudePulso = 0.20f;
+    // Rastro macio atrás do tiro-esfera (criado uma vez na fábrica do
+    // pool; o projétil de prefab mantém o rastro que já tiver). O
+    // gradiente e as chaves são reusados a cada tiro, sem alocar.
+    private TrailRenderer rastroProprio;
+    private readonly Gradient gradienteRastro = new Gradient();
+    private readonly GradientColorKey[] chavesCorRastro =
+        new GradientColorKey[2];
+    private readonly GradientAlphaKey[] chavesAlfaRastro =
+        new GradientAlphaKey[2];
 
     // Estado do pool/reuso.
     private long chavePool = 0;      // 0 = fora do pool (objeto da cena)
@@ -109,7 +119,20 @@ public class Projetil : MonoBehaviour
         esfera.name = "Projetil_Esfera";
         Destroy(esfera.GetComponent<Collider>());
         esfera.transform.localScale = Vector3.one * 0.35f;
+        // Rastro antes do Projetil: o Awake dele já captura o
+        // TrailRenderer no cache de rastros (limpeza a cada reuso).
+        // Cor/largura/tempo certos são aplicados no Ativar de cada tiro.
+        TrailRenderer rastro = esfera.AddComponent<TrailRenderer>();
+        rastro.time = 0.14f;
+        rastro.startWidth = 0.17f;
+        rastro.endWidth = 0.02f;
+        rastro.minVertexDistance = 0.08f;
+        rastro.material = EfeitosOrbit.MaterialRastroProjetil();
+        rastro.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+        rastro.receiveShadows = false;
         Projetil p = esfera.AddComponent<Projetil>();
+        p.rastroProprio = rastro;
         p.chavePool = ChavePoolEsfera;
         p.maximoPool = MaximoPoolEsfera;
         p.CapturarPadroes();
@@ -236,12 +259,44 @@ public class Projetil : MonoBehaviour
                         : dono == BaseController.Dono.Inimigo ? new Color(1f, 0.35f, 0.2f)
                         : new Color(1f, 0.8f, 0.15f);
         }
+        // Direção normalizada uma vez aqui (antes o Update normalizava
+        // a cada quadro para cada tiro vivo).
+        direcao = direcao.sqrMagnitude > 0.0001f
+            ? direcao.normalized : Vector3.forward;
         AplicarVisualBrilho();
+        ConfigurarRastro();
         gameObject.SetActive(true);
         LimparRastrosEParticulas();
         if (sistemasFilhos != null)
             for (int i = 0; i < sistemasFilhos.Length; i++)
                 if (sistemasFilhos[i] != null) sistemasFilhos[i].Play();
+    }
+
+    // Rastro do tiro-esfera na cor da facção, afinando e sumindo na
+    // ponta: o tiro se lê como risco de energia, não bolinha solta.
+    // Na Baixa é mais curto e fraco (menos overdraw no Xbox) e
+    // "reduzir clarões" amortece o alfa. Prefab sem rastro próprio
+    // (rastroProprio null) fica como o prefab já era.
+    private void ConfigurarRastro()
+    {
+        if (rastroProprio == null) return;
+        OpcoesOrbit.GarantirCarregado();
+        bool baixa = OpcoesOrbit.qualidadeGrafica <= 0;
+        float escalaRaiz = Mathf.Max(0.01f, Mathf.Abs(transform.lossyScale.x));
+        rastroProprio.time = baixa ? 0.09f : 0.14f;
+        rastroProprio.startWidth = Mathf.Clamp(escalaRaiz * 0.55f, 0.12f, 0.30f);
+        rastroProprio.endWidth = 0.02f;
+        float alfa = 0.50f * (0.40f + 0.60f * OpcoesOrbit.FatorClaroes)
+                   * (baixa ? 0.7f : 1f);
+        chavesCorRastro[0] = new GradientColorKey(
+            new Color(corProjetil.r, corProjetil.g, corProjetil.b), 0f);
+        chavesCorRastro[1] = chavesCorRastro[0];
+        chavesCorRastro[1].time = 1f;
+        chavesAlfaRastro[0] = new GradientAlphaKey(alfa, 0f);
+        chavesAlfaRastro[1] = new GradientAlphaKey(0f, 1f);
+        gradienteRastro.SetKeys(chavesCorRastro, chavesAlfaRastro);
+        rastroProprio.colorGradient = gradienteRastro;
+        rastroProprio.emitting = true;
     }
 
     // Fim do tiro (impacto ou tempo de vida): volta para a pilha em vez
@@ -260,12 +315,19 @@ public class Projetil : MonoBehaviour
     }
 
     // Núcleo emissivo + halo transparente pulsante ao redor do tiro.
+    // Com "reduzir clarões" o núcleo emite menos, o halo fica mais
+    // fraco e o pulso quase para; na Baixa o halo também enfraquece
+    // (dezenas de esferas transparentes voando = overdraw no Xbox).
     private void AplicarVisualBrilho()
     {
+        OpcoesOrbit.GarantirCarregado();
+        float fatorClaroes = OpcoesOrbit.FatorClaroes;
+        amplitudePulso = 0.20f * (0.35f + 0.65f * fatorClaroes);
         MeshRenderer mr = renderizadorPrincipal;
         if (mr != null && mr.transform == transform)
         {
-            mr.material = ModeloOrbit.MaterialEmissivo(corProjetil, 1.7f);
+            mr.material = ModeloOrbit.MaterialEmissivo(
+                corProjetil, 1.15f + 0.55f * fatorClaroes);
         }
         else if (mr != null)
         {
@@ -288,10 +350,12 @@ public class Projetil : MonoBehaviour
             brilhoProjetil.localScale = Vector3.one * escalaBrilhoBase;
             if (renderizadorBrilho != null)
             {
+                float alfaHalo = 0.28f * (0.45f + 0.55f * fatorClaroes)
+                    * (OpcoesOrbit.qualidadeGrafica <= 0 ? 0.65f : 1f);
                 renderizadorBrilho.sharedMaterial =
                     ModeloOrbit.MaterialTransparente(
                         new Color(corProjetil.r, corProjetil.g,
-                                  corProjetil.b, 0.28f));
+                                  corProjetil.b, alfaHalo));
                 renderizadorBrilho.shadowCastingMode =
                     UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderizadorBrilho.receiveShadows = false;
@@ -399,21 +463,33 @@ public class Projetil : MonoBehaviour
         if (brilhoProjetil != null)
         {
             fasePulso += Time.deltaTime * 22f;
-            float pulso = escalaBrilhoBase * (1f + 0.20f * Mathf.Sin(fasePulso));
+            float pulso = escalaBrilhoBase *
+                (1f + amplitudePulso * Mathf.Sin(fasePulso));
             brilhoProjetil.localScale = Vector3.one * pulso;
         }
 
-        transform.position += direcao.normalized * velocidade * Time.deltaTime;
-
-        // Tiro de chão acompanha o relevo (não enterra no morro nem flutua).
-        if (!tiroAereo)
+        // Anda em subpassos de no máximo ~0,55 m conferindo impacto em
+        // cada um: em quadro lento no Xbox (tiro de torre a 32 m/s =
+        // mais de 1 m por quadro) o tiro não atravessa a tropa sem
+        // acertar. Em quadro normal é um passo só, igual a antes.
+        float distanciaQuadro = velocidade * Time.deltaTime;
+        int subpassos = Mathf.Clamp(
+            Mathf.CeilToInt(distanciaQuadro / 0.55f), 1, 4);
+        Vector3 passo = direcao * (distanciaQuadro / subpassos);
+        for (int i = 0; i < subpassos && emUso; i++)
         {
-            Vector3 p = transform.position;
-            p.y = Mathf.Lerp(p.y, MapaTerrenoOrbit.AlturaSolo(p) + 0.8f, Time.deltaTime * 14f);
-            transform.position = p;
-        }
+            transform.position += passo;
 
-        VerificarImpactoPorProximidade();
+            // Tiro de chão acompanha o relevo (não enterra no morro nem flutua).
+            if (!tiroAereo)
+            {
+                Vector3 p = transform.position;
+                p.y = Mathf.Lerp(p.y, MapaTerrenoOrbit.AlturaSolo(p) + 0.8f, Time.deltaTime * 14f);
+                transform.position = p;
+            }
+
+            VerificarImpactoPorProximidade();
+        }
 
         // Tempo de vida contado aqui (antes era Destroy(gameObject,
         // tempoVida) no Start): acabou, volta para a pilha sem efeito,
@@ -443,8 +519,9 @@ public class Projetil : MonoBehaviour
                     bool iniVoando = liderIni.estaVoando && !liderIni.estaMorto;
                     if (iniVoando)
                     {
-                        float dist = Vector2.Distance(posProj2D, new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
-                        if (dist <= 1.6f)
+                        float dxL = liderIni.transform.position.x - posProj2D.x;
+                        float dzL = liderIni.transform.position.z - posProj2D.y;
+                        if (dxL * dxL + dzL * dzL <= 1.6f * 1.6f)
                         {
                             liderIni.ReceberDano(dano);
                             Impacto();
@@ -458,8 +535,9 @@ public class Projetil : MonoBehaviour
                 LiderController liderJog = RegistroOrbit.Lider;
                 if (liderJog != null && !liderJog.estaMorto && liderJog.estaVoando)
                 {
-                    float dist = Vector2.Distance(posProj2D, new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
-                    if (dist <= 1.6f)
+                    float dxL = liderJog.transform.position.x - posProj2D.x;
+                    float dzL = liderJog.transform.position.z - posProj2D.y;
+                    if (dxL * dxL + dzL * dzL <= 1.6f * 1.6f)
                     {
                         liderJog.ReceberDano(dano);
                         Impacto();
@@ -516,8 +594,9 @@ public class Projetil : MonoBehaviour
                 bool iniNoChao = !liderIni.estaVoando && !liderIni.estaMorto;
                 if (iniNoChao)
                 {
-                    float dist = Vector2.Distance(posProj2D, new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
-                    if (dist <= 1.6f)
+                    float dxL = liderIni.transform.position.x - posProj2D.x;
+                    float dzL = liderIni.transform.position.z - posProj2D.y;
+                    if (dxL * dxL + dzL * dzL <= 1.6f * 1.6f)
                     {
                         liderIni.ReceberDano(dano);
                         Impacto();
@@ -531,8 +610,9 @@ public class Projetil : MonoBehaviour
             LiderController liderJog = RegistroOrbit.Lider;
             if (liderJog != null && !liderJog.estaMorto && !liderJog.estaVoando)
             {
-                float dist = Vector2.Distance(posProj2D, new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
-                if (dist <= 1.6f)
+                float dxL = liderJog.transform.position.x - posProj2D.x;
+                float dzL = liderJog.transform.position.z - posProj2D.y;
+                if (dxL * dxL + dzL * dzL <= 1.6f * 1.6f)
                 {
                     liderJog.ReceberDano(dano);
                     Impacto();
@@ -549,8 +629,9 @@ public class Projetil : MonoBehaviour
                 if (b == null || !b.gameObject.activeInHierarchy || b.dono == dono) continue;
                 if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia && !b.ehBaseCentral) continue;
 
-                float dist = Vector2.Distance(posProj2D, new Vector2(b.transform.position.x, b.transform.position.z));
-                if (dist <= 2.3f)
+                float dxB = b.transform.position.x - posProj2D.x;
+                float dzB = b.transform.position.z - posProj2D.y;
+                if (dxB * dxB + dzB * dzB <= 2.3f * 2.3f)
                 {
                     b.ReceberDano(dano, dono);
                     Impacto();

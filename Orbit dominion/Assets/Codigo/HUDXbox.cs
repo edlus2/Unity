@@ -4733,12 +4733,18 @@ public class HUDXbox : MonoBehaviour
             tituloTip += "  •  " + tropa.classificacao.ToUpper();
         GUI.Label(new Rect(rTip.x + 8f, rTip.y + 6f, rTip.width - 16f, 22f), tituloTip, stNomeTip);
 
-        // Valores de combate (calculados proporcionalmente ao perfil da tropa para exibição clara)
+        // Valores de combate REAIS do catálogo (balanceamento
+        // 22/12: antes vida/ataque/defesa eram inventados a partir
+        // do custo de energia e não batiam com a tropa em campo).
+        // "Defesa" não existe como atributo: a linha mostra o
+        // alcance (rótulo trocado abaixo).
         int energia = tropa.custoEnergiaPartida;
-        int vida = Mathf.RoundToInt(80 + energia * 2.4f);
-        int ataque = Mathf.RoundToInt(12 + energia * 0.45f);
-        int defesa = Mathf.RoundToInt(5 + energia * 0.22f);
-        string velocidade = (energia <= 60) ? "Rápida" : (energia <= 110 ? "Média" : "Pesada");
+        int vida = Mathf.RoundToInt(tropa.vidaBase);
+        int ataque = Mathf.RoundToInt(tropa.danoBase);
+        string alcance = tropa.alcance.ToString("0.#",
+            CultureInfo.InvariantCulture) + "m";
+        string velocidade = (tropa.velocidade >= 5f) ? "Rápida"
+            : (tropa.velocidade >= 3.8f ? "Média" : "Pesada");
 
         GUIStyle stLinhaEsq = new GUIStyle(estiloHeaderTexto);
         stLinhaEsq.fontSize = 12;
@@ -4776,9 +4782,9 @@ public class HUDXbox : MonoBehaviour
                 : ataque.ToString(), stLinhaDir);
 
         yLinha += hLinha;
-        DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Escudo", "🛡 Defesa:", stLinhaEsq);
+        DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Escudo", "◎ Alcance:", stLinhaEsq);
         stLinhaDir.normal.textColor = new Color(0.40f, 0.80f, 1f);
-        GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), defesa.ToString(), stLinhaDir);
+        GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), alcance, stLinhaDir);
 
         yLinha += hLinha;
         GUI.Label(new Rect(rTip.x + 12f, yLinha, 130f, hLinha), "» Velocidade:", stLinhaEsq);
@@ -8548,7 +8554,7 @@ public class HUDXbox : MonoBehaviour
                     ? textoPlaquinha[focoGradeIndex]
                     : ("EQUIPAR NA POSIÇÃO " + (slotBolsaSelecionado + 1));
                 detRetrato = ObterRetratoTropa(tr.id);
-                detFracoes[0] = tr.vidaBase / 400f;
+                detFracoes[0] = tr.vidaBase / 380f;
                 detValores[0] = Mathf.RoundToInt(tr.vidaBase).ToString();
                 detFracoes[1] = tr.velocidade / 7.2f;
                 detValores[1] = tr.velocidade.ToString("0.#",
@@ -8564,12 +8570,12 @@ public class HUDXbox : MonoBehaviour
                 }
                 else
                 {
-                    detFracoes[2] = tr.danoBase / 62f;
+                    detFracoes[2] = tr.danoBase / 58f;
                     detValores[2] =
                         Mathf.RoundToInt(tr.danoBase).ToString();
                 }
                 float escudos = tr.vidaBase * 0.5f;
-                detFracoes[3] = escudos / 200f;
+                detFracoes[3] = escudos / 190f;
                 detValores[3] = Mathf.RoundToInt(escudos).ToString();
             }
         }

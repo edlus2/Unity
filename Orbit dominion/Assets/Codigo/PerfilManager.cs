@@ -99,10 +99,10 @@ public class PerfilManager : MonoBehaviour
         catalogoLideres.Clear();
         catalogoLideres.Add(new DadosLider { id = 0, nome = "Vanguarda Estelar", faccaoTag = "Inicial", descricaoPoder2 = "Turbo + Cura Média", preco = 0, velocidadeVoo = 14f, vidaMaxima = 280f, danoTiro = 22f, tipoPoder2 = 0 });
         catalogoLideres.Add(new DadosLider { id = 1, nome = "Nave Batedora ET", faccaoTag = "ET", descricaoPoder2 = "Super Velocidade + Cura", preco = 250, velocidadeVoo = 17.5f, vidaMaxima = 240f, danoTiro = 20f, tipoPoder2 = 0 });
-        catalogoLideres.Add(new DadosLider { id = 2, nome = "Mutante Alado Zumbi", faccaoTag = "Zumbi", descricaoPoder2 = "Nuvem Tóxica + Cura Horda", preco = 250, velocidadeVoo = 13f, vidaMaxima = 360f, danoTiro = 26f, tipoPoder2 = 1 });
+        catalogoLideres.Add(new DadosLider { id = 2, nome = "Mutante Alado Zumbi", faccaoTag = "Zumbi", descricaoPoder2 = "Nuvem Tóxica + Cura Horda", preco = 250, velocidadeVoo = 13f, vidaMaxima = 340f, danoTiro = 26f, tipoPoder2 = 1 });
         catalogoLideres.Add(new DadosLider { id = 3, nome = "Comandante Grey", faccaoTag = "ET", descricaoPoder2 = "Sobrecarga + Cura", preco = 450, velocidadeVoo = 16f, vidaMaxima = 290f, danoTiro = 30f, tipoPoder2 = 2 });
         catalogoLideres.Add(new DadosLider { id = 4, nome = "Colosso Infectado", faccaoTag = "Zumbi", descricaoPoder2 = "Veneno Mortal + Regeneração", preco = 450, velocidadeVoo = 11.5f, vidaMaxima = 450f, danoTiro = 32f, tipoPoder2 = 1 });
-        catalogoLideres.Add(new DadosLider { id = 5, nome = "Interceptor Ciborgue", faccaoTag = "Mecha", descricaoPoder2 = "Propulsão Máxima + Reparo", preco = 650, velocidadeVoo = 18.5f, vidaMaxima = 310f, danoTiro = 28f, tipoPoder2 = 0 });
+        catalogoLideres.Add(new DadosLider { id = 5, nome = "Interceptor Ciborgue", faccaoTag = "Mecha", descricaoPoder2 = "Propulsão Máxima + Reparo", preco = 650, velocidadeVoo = 18.5f, vidaMaxima = 330f, danoTiro = 28f, tipoPoder2 = 0 });
         catalogoLideres.Add(new DadosLider { id = 6, nome = "Rainha Enxame", faccaoTag = "Zumbi", descricaoPoder2 = "Esporos Ácidos + Cura Massiva", preco = 800, velocidadeVoo = 14f, vidaMaxima = 420f, danoTiro = 35f, tipoPoder2 = 1 });
         catalogoLideres.Add(new DadosLider { id = 7, nome = "Arconte Plasmático", faccaoTag = "ET", descricaoPoder2 = "Fúria de Plasma + Escudo", preco = 950, velocidadeVoo = 16.5f, vidaMaxima = 360f, danoTiro = 40f, tipoPoder2 = 2 });
         catalogoLideres.Add(new DadosLider { id = 8, nome = "Titã Mecânico X-9", faccaoTag = "Mecha", descricaoPoder2 = "Blindagem Pesada + Reparo", preco = 1200, velocidadeVoo = 12.5f, vidaMaxima = 540f, danoTiro = 42f, tipoPoder2 = 2 });
@@ -136,17 +136,29 @@ public class PerfilManager : MonoBehaviour
                     corSkin = coresSkin[n]
                 });
 
+        // Balanceamento 22/12 (DPS = danoBase/cadencia; eficiencia
+        // comparada por energia): Corredor era a tropa mais
+        // eficiente do jogo (22,5 DPS por 65) e o Tita dominava
+        // vida E dano por energia (400/52 por 260) -- os dois
+        // ficaram mais caros/lentos. Tanque, Artilharia e Colosso
+        // eram dominados por Rover/Orbital/Walker (mais caros e
+        // piores) e ganharam vida/dano. Sniper apagava o Atirador
+        // (+50% DPS e +33% alcance por +22% de custo): Sniper
+        // caiu um pouco e Atirador subiu. Soldado (base/creep),
+        // Walker, Rover (95/4,5s combinados) e Medico (110/5,5s)
+        // ficaram como estavam; a cura do Medico caiu no
+        // TropaController (6%/s -> 4,5%/s, sem empilhar).
         catalogoTropas.Clear();
         catalogoTropas.Add(new DadosTropaCatalogo { id = 0, nome = "Soldado Recruta", nomeCurto = "Soldado", custoEnergiaPartida = 50, tempoConstrucao = 3.0f, precoLoja = 0, vidaBase = 55f, danoBase = 12f, velocidade = 5.2f, alcance = 6.5f, cadencia = 1.0f, escala = new Vector3(0.6f, 0.6f, 0.6f) });
-        catalogoTropas.Add(new DadosTropaCatalogo { id = 1, nome = "Atirador Preciso", nomeCurto = "Atirador", custoEnergiaPartida = 90, tempoConstrucao = 4.5f, precoLoja = 0, vidaBase = 65f, danoBase = 22f, velocidade = 4.5f, alcance = 10.5f, cadencia = 1.3f, escala = new Vector3(0.55f, 0.95f, 0.55f) });
-        catalogoTropas.Add(new DadosTropaCatalogo { id = 2, nome = "Tanque Blindado", nomeCurto = "Tanque", custoEnergiaPartida = 130, tempoConstrucao = 6.0f, precoLoja = 0, vidaBase = 160f, danoBase = 20f, velocidade = 3.5f, alcance = 7.0f, cadencia = 1.2f, escala = new Vector3(1.1f, 0.65f, 1.1f) });
-        catalogoTropas.Add(new DadosTropaCatalogo { id = 3, nome = "Artilharia Pesada", nomeCurto = "Artilharia", custoEnergiaPartida = 170, tempoConstrucao = 7.5f, precoLoja = 0, vidaBase = 95f, danoBase = 42f, velocidade = 3.0f, alcance = 12.0f, cadencia = 1.8f, escala = new Vector3(0.95f, 0.95f, 1.2f) });
-        catalogoTropas.Add(new DadosTropaCatalogo { id = 4, nome = "Colosso de Cerco", nomeCurto = "Colosso", custoEnergiaPartida = 220, tempoConstrucao = 9.0f, precoLoja = 0, vidaBase = 280f, danoBase = 36f, velocidade = 2.8f, alcance = 8.0f, cadencia = 1.1f, escala = new Vector3(1.4f, 1.3f, 1.4f) });
-        catalogoTropas.Add(new DadosTropaCatalogo { id = 5, nome = "Corredor Mutante (Exclusivo)", nomeCurto = "Corredor", custoEnergiaPartida = 65, tempoConstrucao = 3.5f, precoLoja = 9999, vidaBase = 80f, danoBase = 18f, velocidade = 7.2f, alcance = 5.5f, cadencia = 0.8f, escala = new Vector3(0.65f, 0.7f, 0.65f) });
-        catalogoTropas.Add(new DadosTropaCatalogo { id = 6, nome = "Sniper Alienígena", nomeCurto = "Sniper ET", custoEnergiaPartida = 110, tempoConstrucao = 5.0f, precoLoja = 300, vidaBase = 75f, danoBase = 38f, velocidade = 4.3f, alcance = 14.0f, cadencia = 1.5f, escala = new Vector3(0.55f, 1.1f, 0.55f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 1, nome = "Atirador Preciso", nomeCurto = "Atirador", custoEnergiaPartida = 90, tempoConstrucao = 4.5f, precoLoja = 0, vidaBase = 70f, danoBase = 24f, velocidade = 4.5f, alcance = 10.5f, cadencia = 1.3f, escala = new Vector3(0.55f, 0.95f, 0.55f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 2, nome = "Tanque Blindado", nomeCurto = "Tanque", custoEnergiaPartida = 130, tempoConstrucao = 6.0f, precoLoja = 0, vidaBase = 190f, danoBase = 24f, velocidade = 3.8f, alcance = 7.0f, cadencia = 1.2f, escala = new Vector3(1.1f, 0.65f, 1.1f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 3, nome = "Artilharia Pesada", nomeCurto = "Artilharia", custoEnergiaPartida = 160, tempoConstrucao = 7.5f, precoLoja = 0, vidaBase = 110f, danoBase = 48f, velocidade = 3.0f, alcance = 12.0f, cadencia = 1.8f, escala = new Vector3(0.95f, 0.95f, 1.2f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 4, nome = "Colosso de Cerco", nomeCurto = "Colosso", custoEnergiaPartida = 205, tempoConstrucao = 9.0f, precoLoja = 0, vidaBase = 310f, danoBase = 40f, velocidade = 2.8f, alcance = 8.0f, cadencia = 1.1f, escala = new Vector3(1.4f, 1.3f, 1.4f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 5, nome = "Corredor Mutante (Exclusivo)", nomeCurto = "Corredor", custoEnergiaPartida = 85, tempoConstrucao = 4.0f, precoLoja = 9999, vidaBase = 80f, danoBase = 18f, velocidade = 7.2f, alcance = 5.5f, cadencia = 0.8f, escala = new Vector3(0.65f, 0.7f, 0.65f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 6, nome = "Sniper Alienígena", nomeCurto = "Sniper ET", custoEnergiaPartida = 120, tempoConstrucao = 5.0f, precoLoja = 300, vidaBase = 75f, danoBase = 34f, velocidade = 4.3f, alcance = 14.0f, cadencia = 1.5f, escala = new Vector3(0.55f, 1.1f, 0.55f) });
         catalogoTropas.Add(new DadosTropaCatalogo { id = 7, nome = "Walker de Plasma", nomeCurto = "Walker", custoEnergiaPartida = 150, tempoConstrucao = 6.5f, precoLoja = 450, vidaBase = 210f, danoBase = 30f, velocidade = 4.0f, alcance = 8.5f, cadencia = 1.0f, escala = new Vector3(1.1f, 1.0f, 1.1f) });
-        catalogoTropas.Add(new DadosTropaCatalogo { id = 8, nome = "Canhão Orbital", nomeCurto = "Orbital", custoEnergiaPartida = 200, tempoConstrucao = 8.0f, precoLoja = 600, vidaBase = 130f, danoBase = 62f, velocidade = 2.6f, alcance = 15.0f, cadencia = 2.0f, escala = new Vector3(1.15f, 1.1f, 1.3f) });
-        catalogoTropas.Add(new DadosTropaCatalogo { id = 9, nome = "Titã Destruidor", nomeCurto = "Titã", custoEnergiaPartida = 260, tempoConstrucao = 10.0f, precoLoja = 850, vidaBase = 400f, danoBase = 52f, velocidade = 3.1f, alcance = 9.0f, cadencia = 1.0f, escala = new Vector3(1.6f, 1.5f, 1.6f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 8, nome = "Canhão Orbital", nomeCurto = "Orbital", custoEnergiaPartida = 200, tempoConstrucao = 8.0f, precoLoja = 600, vidaBase = 130f, danoBase = 58f, velocidade = 2.6f, alcance = 15.0f, cadencia = 2.0f, escala = new Vector3(1.15f, 1.1f, 1.3f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 9, nome = "Titã Destruidor", nomeCurto = "Titã", custoEnergiaPartida = 295, tempoConstrucao = 11.0f, precoLoja = 850, vidaBase = 380f, danoBase = 46f, velocidade = 3.1f, alcance = 9.0f, cadencia = 1.0f, escala = new Vector3(1.6f, 1.5f, 1.6f) });
         catalogoTropas.Add(new DadosTropaCatalogo { id = 10, nome = "Rover Blindado", nomeCurto = "Rover", custoEnergiaPartida = 95, tempoConstrucao = 4.5f, precoLoja = 250, vidaBase = 130f, danoBase = 20f, velocidade = 5.6f, alcance = 7.0f, cadencia = 1.0f, escala = new Vector3(1.0f, 0.6f, 1.2f) });
         // ET (19/12): o personagem ET animado vira soldado comprável
         // com a arma na mão (SoldadoETOrbit). Nome só "ET" e
@@ -154,7 +166,7 @@ public class PerfilManager : MonoBehaviour
         // o líder id 1). Tropa leve de tiro: entre o Soldado e o
         // Atirador em custo/alcance, mais rápida que os dois.
         // Números ajustáveis pelo Edlu.
-        catalogoTropas.Add(new DadosTropaCatalogo { id = 11, nome = "ET", nomeCurto = "ET", classificacao = "Soldado", custoEnergiaPartida = 75, tempoConstrucao = 4.0f, precoLoja = 300, vidaBase = 80f, danoBase = 18f, velocidade = 5.4f, alcance = 8.5f, cadencia = 0.9f, escala = new Vector3(0.6f, 0.6f, 0.6f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 11, nome = "ET", nomeCurto = "ET", classificacao = "Soldado", custoEnergiaPartida = 80, tempoConstrucao = 4.0f, precoLoja = 300, vidaBase = 80f, danoBase = 17f, velocidade = 5.4f, alcance = 8.5f, cadencia = 0.9f, escala = new Vector3(0.6f, 0.6f, 0.6f) });
         // Caminhão Médico (21/12): suporte puro, NÃO atira
         // (danoBase 0). Colocado no chão, procura o aliado ferido
         // mais perto, vai até ele e cura todos os aliados no raio

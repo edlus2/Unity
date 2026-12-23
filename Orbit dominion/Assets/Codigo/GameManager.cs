@@ -786,6 +786,9 @@ public class GameManager : MonoBehaviour
                 liderIni.vidaMaxima = 280f * multDif;
                 liderIni.vidaAtual = liderIni.vidaMaxima;
                 recursosInimigo = Mathf.RoundToInt(140 * multDif);
+                // IA inimiga: zera intenção/objetivos/recargas da
+                // partida anterior e relê dificuldade/fase atuais.
+                liderIni.ReiniciarParaPartida();
             }
         }
 
@@ -1332,11 +1335,42 @@ public class GameManager : MonoBehaviour
 
         int totalInimigos = 2 + ondaAtual * 2 + (ondaAtual / 2);
 
+        // Composição variada por onda (antes: sorteio só entre os
+        // tipos 0..4): padrão fixo que gira, com linha/ET rápido,
+        // atiradores de alcance, pesados e, da onda 6, Caminhão
+        // Médico curando a horda (teto de 1, 2 nas ondas finais,
+        // para não virar parede de cura). A QUANTIDADE total da
+        // onda não muda; só quem vem. Ids do catálogo: 0 Soldado,
+        // 1 Atirador, 2 Tanque, 3 Artilharia, 4 Colosso, 6 Sniper,
+        // 7 Walker, 8 Orbital, 9 Titã, 10 Rover, 11 ET, 12 Médico.
+        int[] padraoOnda;
+        switch (ondaAtual)
+        {
+            case 1:  padraoOnda = new int[] { 0, 0, 11, 0 }; break;
+            case 2:  padraoOnda = new int[] { 0, 1, 0, 11 }; break;
+            case 3:  padraoOnda = new int[] { 0, 11, 2, 1, 0 }; break;
+            case 4:  padraoOnda = new int[] { 0, 10, 1, 11, 2 }; break;
+            case 5:  padraoOnda = new int[] { 0, 6, 2, 11, 1, 10 }; break;
+            case 6:  padraoOnda = new int[] { 0, 3, 11, 2, 12, 1 }; break;
+            case 7:  padraoOnda = new int[] { 7, 0, 6, 11, 3, 2 }; break;
+            case 8:  padraoOnda = new int[] { 0, 8, 11, 7, 1, 12, 3 }; break;
+            case 9:  padraoOnda = new int[] { 4, 0, 6, 11, 7, 3, 10 }; break;
+            default: padraoOnda = new int[] { 7, 0, 8, 11, 6, 3, 12, 2 }; break;
+        }
+        int maxMedicosOnda = ondaAtual >= 9 ? 2 : 1;
+        int medicosNaOnda = 0;
+
         for (int i = 0; i < totalInimigos; i++)
         {
             BaseController portalEscolhido = portais[i % portais.Count];
-            int tipoMaximo = Mathf.Clamp((ondaAtual - 1) / 2, 0, 4);
-            int tipo = Random.Range(0, tipoMaximo + 1);
+            int tipo = padraoOnda[i % padraoOnda.Length];
+            if (tipo == TropaController.IdTropaMedico)
+            {
+                if (medicosNaOnda >= maxMedicosOnda)
+                    tipo = 11; // médico extra vira ET de linha
+                else
+                    medicosNaOnda++;
+            }
             portalEscolhido.SpawnarUnidadePorTipo(tipo);
         }
 
@@ -1344,7 +1378,12 @@ public class GameManager : MonoBehaviour
         {
             int qtdChefes = (ondaAtual == 10) ? 3 : 1;
             for (int c = 0; c < qtdChefes; c++)
-                portais[c % portais.Count].SpawnarUnidadePorTipo(4);
+            {
+                // Onda final: 1 Titã liderando 2 Colossos (mesma
+                // quantidade de chefes de antes, chefe de verdade).
+                int tipoChefe = (ondaAtual == 10 && c == 0) ? 9 : 4;
+                portais[c % portais.Count].SpawnarUnidadePorTipo(tipoChefe);
+            }
         }
     }
 
@@ -1353,7 +1392,13 @@ public class GameManager : MonoBehaviour
         foreach (BaseController b in todasAsBases)
         {
             if (b == null) continue;
-            int ganho = (b.ehBaseCentral ? 18 : 10) * b.nivelBase;
+            // Balanceamento 22/12: renda +50% por nível da base
+            // (antes dobrava/triplicava: central nível 3 = 54/s,
+            // um Titã a cada ~5 s de renda). Central 18/27/36,
+            // posto 10/15/20 por segundo.
+            int ganhoBase = b.ehBaseCentral ? 18 : 10;
+            int ganho = ganhoBase
+                + ganhoBase / 2 * (Mathf.Clamp(b.nivelBase, 1, 3) - 1);
             if (b.dono == BaseController.Dono.Jogador) recursosJogador += ganho;
             else if (b.dono == BaseController.Dono.Inimigo) recursosInimigo += ganho;
         }

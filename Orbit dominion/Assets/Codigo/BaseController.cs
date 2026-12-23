@@ -587,7 +587,12 @@ public class BaseController : MonoBehaviour
             }
         }
 
-        float danoDisparo = (ehBaseCentral ? danoTorreBaseCentral : danoTorrePosto) * nivelBase;
+        // Balanceamento 22/12: torre +50% por nível (antes dobrava
+        // e triplicava: central nível 3 = 135 a cada 1,1 s, matava
+        // quase toda tropa num tiro só). Central 45/67,5/90,
+        // posto 18/27/36.
+        float danoDisparo = (ehBaseCentral ? danoTorreBaseCentral : danoTorrePosto)
+            * (1f + (Mathf.Clamp(nivelBase, 1, 3) - 1) * 0.5f);
         Vector3 origem = transform.position + Vector3.up * 0.9f;
 
         if (alvoAlvo != null)
@@ -714,16 +719,26 @@ public class BaseController : MonoBehaviour
         }
     }
 
+    // Custo de evoluir do nível atual para o próximo. Um lugar só
+    // (o LiderController usa o mesmo para o som de negado).
+    // Balanceamento 22/12: 150/300 -> 200/400. Antes evoluir a
+    // central se pagava em ~8 s só de renda extra (e ainda curava
+    // a base inteira); era sempre a primeira compra da partida.
+    public static int CustoEvolucao(int nivelAtual) => 200 * nivelAtual;
+
     public void EvoluirBase()
     {
         if (nivelBase >= 3) return;
-        int custoUpgrade = 150 * nivelBase;
+        int custoUpgrade = CustoEvolucao(nivelBase);
         if (GameManager.Instance.recursosJogador >= custoUpgrade)
         {
             GameManager.Instance.recursosJogador -= custoUpgrade;
             nivelBase++;
-            vidaMaxima += 400f;
-            vidaAtual = vidaMaxima;
+            // +300 de vida máxima e cura só esse bônus (antes
+            // +400 e vida cheia: evoluir com a base quase caindo
+            // apagava todo o dano do ataque).
+            vidaMaxima += 300f;
+            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + 300f);
             AtualizarStatusPorNivel();
             SonsOrbit.Tocar(SonsOrbit.Som.Compra, 0.8f);
             EfeitosOrbit.AnelCaptura(transform.position, Color.yellow, 6f);
