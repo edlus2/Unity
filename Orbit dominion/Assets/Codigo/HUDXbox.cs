@@ -643,9 +643,30 @@ public class HUDXbox : MonoBehaviour
         return resultado;
     }
 
+    // Artes dos especiais (zip OrbitDominion_Especiais, extraido
+    // dentro de Orbit dominion): nomes reais dos 20 arquivos em
+    // Modelos3D/Especiais/. Tabela explicita porque o nome do
+    // personagem 1 no arquivo (NaveBatedoraET) difere do catalogo.
+    private static readonly string[] NomesEspecialPorLider =
+    {
+        "Especial_0_VanguardaEstelar", "Especial_1_NaveBatedoraET",
+        "Especial_2_MutanteAladoZumbi", "Especial_3_ComandanteGrey",
+        "Especial_4_ColossoInfectado", "Especial_5_InterceptorCiborgue",
+        "Especial_6_RainhaEnxame", "Especial_7_ArcontePlasmatico",
+        "Especial_8_TitaMecanicoX9", "Especial_9_ImperadorGalactico"
+    };
+
     private Texture2D ObterImagemPoderSemCache(int liderId, int numeroPoder)
     {
-        // Nome novo Poder_<id>_<Nome>_<n>; antigo Poder_<id>_<n> depois.
+        // 1) Arte do especial do personagem/poder (Especiais/).
+        if (liderId >= 0 && liderId < NomesEspecialPorLider.Length)
+        {
+            Texture2D especial = ObterImagemResources(
+                "Modelos3D/Especiais/" + NomesEspecialPorLider[liderId] +
+                "_" + numeroPoder);
+            if (especial != null) return especial;
+        }
+        // 2) Nome Poder_<id>_<Nome>_<n> em Poderes/; antigo depois.
         string nomeNovo = ModeloOrbit.NomeArquivoPoderLider(
             liderId, numeroPoder);
         Texture2D imagem = (nomeNovo != null)
@@ -654,6 +675,7 @@ public class HUDXbox : MonoBehaviour
         imagem = ObterImagemResources(
             "Modelos3D/Poderes/Poder_" + liderId + "_" + numeroPoder);
         if (imagem != null) return imagem;
+        // 3) Geral Poder_1/_2; sem nada, null (caixa de sempre).
         return ObterImagemResources("Modelos3D/Poderes/Poder_" + numeroPoder);
     }
 
@@ -10717,10 +10739,13 @@ public class HUDXbox : MonoBehaviour
 
         Rect caixaPoder1 = new Rect(w - 208f, posY, 96f, altCard);
         Rect caixaPoder2 = new Rect(w - 108f, posY, 96f, altCard);
+        DadosLider dadosEq = perfil.ObterLiderEquipado();
         DesenharCaixaPoder(caixaPoder1, perfil.liderEquipadoId, 1,
-            Btn("PODER 1 [B]", "PODER 1 [R]"), "TIRO TRIPLO", cd1);
+            Btn("PODER 1 [B]", "PODER 1 [R]"),
+            dadosEq.descricaoPoder1.ToUpperInvariant(), cd1);
         DesenharCaixaPoder(caixaPoder2, perfil.liderEquipadoId, 2,
-            Btn("PODER 2 [Y]", "PODER 2 [T]"), "ESPECIAL", cd2);
+            Btn("PODER 2 [Y]", "PODER 2 [T]"),
+            dadosEq.descricaoPoder2.ToUpperInvariant(), cd2);
 
         // Acabamento dos poderes: borda (dourada quando pronto) e barrinha
         // de recarga no rodapé da própria caixa.
