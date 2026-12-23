@@ -291,6 +291,17 @@ public class InimigoIA : MonoBehaviour
     // comandante e reusado) e rele dificuldade/modo/fase atuais.
     public void ReiniciarParaPartida()
     {
+        // Se ele morreu na partida anterior e ela acabou antes
+        // dos 5 s, os renderers ficaram desligados
+        // (DefinirVisivel(false) na morte) e ninguém religava:
+        // comandante invisível atirando na partida seguinte.
+        DefinirVisivel(true);
+        timerInvulneravel = 0f;
+        instanteUltimoDano = -999f;
+        instanteUltimaCuraMedico = -999f;
+        estavaVoando = true;
+        velocidadeVerticalSuave = 0f;
+        inclinacaoCurvaSuave = 0f;
         AtualizarParametrosDificuldade();
         intencaoAtual = IntencaoIA.Capturar;
         baseObjetivoAtual = null;
@@ -950,6 +961,25 @@ public class InimigoIA : MonoBehaviour
     {
         BaseController baseCentralIni = ObterMinhaBaseCentral();
         if (baseCentralIni == null) return;
+
+        // Evoluir a própria central com o excedente (Normal em
+        // diante; Fácil continua casual): exército de pé e
+        // energia sobrando além de uma reserva para reforço.
+        // Sem isto o jogador evoluía renda/torre/vida e a IA
+        // ficava no nível 1 a partida inteira.
+        if (nivelIA >= 1f && baseCentralIni.nivelBase < 3)
+        {
+            int tropasMinimas = baseCentralIni.nivelBase == 1
+                ? (nivelIA >= 2f ? 5 : 6)
+                : (nivelIA >= 2f ? 8 : 9);
+            int reserva = nivelIA >= 2f ? 80 : 120;
+            if (qtdTropasCompradas >= tropasMinimas &&
+                GameManager.Instance.recursosInimigo >=
+                    BaseController.CustoEvolucao(
+                        baseCentralIni.nivelBase) + reserva &&
+                baseCentralIni.EvoluirBaseInimiga())
+                return;
+        }
         if (qtdTropasCompradas >= maxTropasCompradas) return;
         if (PerfilManager.Instance == null ||
             PerfilManager.Instance.catalogoTropas.Count == 0) return;
@@ -1010,9 +1040,13 @@ public class InimigoIA : MonoBehaviour
             case 10: return nivelIA >= 0.5f;
             case 3: case 6: return nivelIA >= 1f;
             case 12: return nivelIA >= 1f || qtdTropasCompradas >= 8;
-            case 7: case 4: return nivelIA >= 1.5f;
-            case 8: return nivelIA >= 2.2f;
-            case 9: return nivelIA >= 2.8f;
+            // Walker/Colosso entram já no Normal e Orbital/Titã
+            // no Avançado do Livre (antes só apareciam em fase
+            // alta da Campanha: no Livre o exército inimigo
+            // nunca tinha os pesados que o jogador tem).
+            case 7: case 4: return nivelIA >= 1f;
+            case 8: return nivelIA >= 2f;
+            case 9: return nivelIA >= 2f;
             default: return false; // 5 exclusivo e desconhecidos
         }
     }
@@ -1033,6 +1067,10 @@ public class InimigoIA : MonoBehaviour
                     nivelIA >= 1f) ? 2 : 1;
                 if (qtdMedicosInimigos >= maxMedicos) continue;
             }
+            // Orbital/Titã só com exército formado (não estreiam
+            // como primeira compra do Avançado).
+            if (tipo == 8 && qtdTropasCompradas < 6) continue;
+            if (tipo == 9 && qtdTropasCompradas < 8) continue;
             DadosTropaCatalogo dados = DadosDoTipo(tipo);
             if (dados == null) continue;
 

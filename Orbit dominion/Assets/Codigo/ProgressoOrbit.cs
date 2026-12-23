@@ -47,7 +47,9 @@ public static class ProgressoOrbit
     // quem já jogou não recomeça do zero nesta família; os
     // contadores separados acima só contam daqui para frente.
     public static int BasesDerrotadasTotal =>
-        basesDominadas + basesCentraisDerrotadas;
+        (int)System.Math.Min(int.MaxValue,
+            (long)Mathf.Max(0, basesDominadas) +
+            Mathf.Max(0, basesCentraisDerrotadas));
     private static float curaMedicoAcumulada = 0f; // fração da cura, p/ não perder os decimais
     private static float ultimoSaveContadores = -999f;
 
@@ -481,10 +483,52 @@ public static class ProgressoOrbit
             }
         }
         if (semeouMigracao) PlayerPrefs.Save();
+        SanearContadores();
+    }
+
+    // Contador negativo/NaN de save corrompido (ou campo público
+    // mexido por fora) é corrigido na leitura e antes de gravar:
+    // patente/conquista leem contador >= 0 e a cura acumulada
+    // finita — NaN na cura envenenava o total p/ sempre. Só
+    // levanta piso/teto, nunca reduz progresso válido.
+    private static void SanearContadores()
+    {
+        partidas = Mathf.Max(0, partidas);
+        vitorias = Mathf.Max(0, vitorias);
+        derrotas = Mathf.Max(0, derrotas);
+        vitoriasLivre = Mathf.Max(0, vitoriasLivre);
+        fasesLabirintoVencidas = Mathf.Max(0, fasesLabirintoVencidas);
+        melhorOnda = Mathf.Max(0, melhorOnda);
+        basesDominadas = Mathf.Max(0, basesDominadas);
+        moedasGanhasTotal = Mathf.Max(0, moedasGanhasTotal);
+        sequenciaVitorias = Mathf.Max(0, sequenciaVitorias);
+        maiorSequencia = Mathf.Max(
+            Mathf.Max(0, maiorSequencia), sequenciaVitorias);
+        xp = Mathf.Clamp(xp, 0, 999999999);
+        tropasCriadas = Mathf.Max(0, tropasCriadas);
+        poderesUsados = Mathf.Max(0, poderesUsados);
+        if (float.IsNaN(curaMedicoAcumulada) ||
+            float.IsInfinity(curaMedicoAcumulada) ||
+            curaMedicoAcumulada < 0f)
+            curaMedicoAcumulada = 0f;
+        curaMedicoTotal = Mathf.FloorToInt(curaMedicoAcumulada);
+        basesEvoluidas = Mathf.Max(0, basesEvoluidas);
+        inimigosDerrotados = Mathf.Max(0, inimigosDerrotados);
+        vitoriasSobrevivencia = Mathf.Max(0, vitoriasSobrevivencia);
+        basesNeutrasDerrotadas = Mathf.Max(0, basesNeutrasDerrotadas);
+        basesInimigasDerrotadas = Mathf.Max(0, basesInimigasDerrotadas);
+        basesCentraisDerrotadas = Mathf.Max(0, basesCentraisDerrotadas);
+        guardasNeutrosDerrotados = Mathf.Max(0, guardasNeutrosDerrotados);
+        navesInimigasDerrubadas = Mathf.Max(0, navesInimigasDerrubadas);
+        // Partidas nunca menor que vitórias+derrotas já gravadas.
+        long fechadas = (long)vitorias + derrotas;
+        if (fechadas > partidas)
+            partidas = (int)System.Math.Min(int.MaxValue, fechadas);
     }
 
     private static void Salvar()
     {
+        SanearContadores();
         PlayerPrefs.SetInt("Orbit_Prog_Partidas", partidas);
         PlayerPrefs.SetInt("Orbit_Prog_Vitorias", vitorias);
         PlayerPrefs.SetInt("Orbit_Prog_Derrotas", derrotas);
@@ -675,8 +719,9 @@ public static class ProgressoOrbit
     // mesma porta, então a patente avisa do mesmo jeito.
     private static void AdicionarXp(int quantidade)
     {
+        if (quantidade <= 0) return;
         int patenteAntes = IndicePatente;
-        xp += quantidade;
+        xp = (int)System.Math.Min(999999999L, (long)xp + quantidade);
         int patenteDepois = IndicePatente;
         if (patenteDepois > patenteAntes)
             EnfileirarToast("NOVA PATENTE: " +
@@ -693,9 +738,11 @@ public static class ProgressoOrbit
         bool eraNeutro, bool eraInimigo)
     {
         GarantirCarregado();
-        basesDominadas++;
-        if (eraNeutro) basesNeutrasDerrotadas++;
-        if (eraInimigo) basesInimigasDerrotadas++;
+        if (basesDominadas < int.MaxValue) basesDominadas++;
+        if (eraNeutro && basesNeutrasDerrotadas < int.MaxValue)
+            basesNeutrasDerrotadas++;
+        if (eraInimigo && basesInimigasDerrotadas < int.MaxValue)
+            basesInimigasDerrotadas++;
         AdicionarXp(10);
         Salvar();
         VerificarConquistas();
@@ -723,7 +770,7 @@ public static class ProgressoOrbit
     private static void RegistrarContador(ref int contador)
     {
         GarantirCarregado();
-        contador++;
+        if (contador < int.MaxValue) contador++;
         VerificarConquistas();
         SalvarContadoresComTrava();
     }
@@ -751,7 +798,9 @@ public static class ProgressoOrbit
     // (só o que faltava para encher, sem contar excesso).
     public static void RegistrarCuraMedico(float quantidade)
     {
-        if (quantidade <= 0f) return;
+        // NaN/Infinito passava pelo "<= 0" e envenenava o total.
+        if (quantidade <= 0f || float.IsNaN(quantidade) ||
+            float.IsInfinity(quantidade)) return;
         GarantirCarregado();
         curaMedicoAcumulada += quantidade;
         int novoTotal = Mathf.FloorToInt(curaMedicoAcumulada);
@@ -764,6 +813,7 @@ public static class ProgressoOrbit
     public static void RegistrarOndaAlcancada(int onda)
     {
         GarantirCarregado();
+        onda = Mathf.Max(0, onda);
         if (onda > melhorOnda)
         {
             melhorOnda = onda;
@@ -780,13 +830,18 @@ public static class ProgressoOrbit
     // Sobrevivência idem: vitória = 130 e derrota acompanha a
     // onda alcançada (20 + 4/onda: cair na 1 = 24, na 10 = 60;
     // antes era 100/30 fixos, cair na última onda valia o mesmo
-    // XP que cair na primeira).
+    // XP que cair na primeira). No Livre o XP acompanha a
+    // dificuldade (vitória 80/105/130, derrota 20/30/40):
+    // farmar o Fácil não rende a patente do Avançado.
     public static void RegistrarFimDePartida(bool vitoria, int modo, int moedasGanhas, int ondaAlcancada,
-        int faseCampanha = 0, int dificuldadeCampanha = 0)
+        int faseCampanha = 0, int dificuldade = 0)
     {
         GarantirCarregado();
-        partidas++;
-        moedasGanhasTotal += Mathf.Max(0, moedasGanhas);
+        modo = Mathf.Clamp(modo, 0, 2);
+        ondaAlcancada = Mathf.Max(0, ondaAlcancada);
+        if (partidas < int.MaxValue) partidas++;
+        moedasGanhasTotal = (int)System.Math.Min(int.MaxValue,
+            (long)moedasGanhasTotal + Mathf.Max(0, moedasGanhas));
 
         if (vitoria)
         {
@@ -795,8 +850,9 @@ public static class ProgressoOrbit
             maiorSequencia = Mathf.Max(maiorSequencia, sequenciaVitorias);
             AdicionarXp(modo == 1 && faseCampanha > 0
                 ? 70 + Mathf.Clamp(faseCampanha, 1, 10) * 8
-                    + Mathf.Clamp(dificuldadeCampanha, 0, 2) * 15
-                : modo == 2 ? 130 : 100);
+                    + Mathf.Clamp(dificuldade, 0, 2) * 15
+                : modo == 2 ? 130
+                : 80 + Mathf.Clamp(dificuldade, 0, 2) * 25);
             if (modo == 0) vitoriasLivre++;
             if (modo == 1) fasesLabirintoVencidas++;
             if (modo == 2) vitoriasSobrevivencia++;
@@ -807,10 +863,10 @@ public static class ProgressoOrbit
             sequenciaVitorias = 0;
             AdicionarXp(modo == 1 && faseCampanha > 0
                 ? 20 + Mathf.Clamp(faseCampanha, 1, 10) * 2
-                    + Mathf.Clamp(dificuldadeCampanha, 0, 2) * 5
+                    + Mathf.Clamp(dificuldade, 0, 2) * 5
                 : modo == 2
                     ? 20 + Mathf.Clamp(ondaAlcancada, 0, 10) * 4
-                    : 30);
+                    : 20 + Mathf.Clamp(dificuldade, 0, 2) * 10);
         }
 
         if (modo == 2 && ondaAlcancada > melhorOnda)

@@ -240,7 +240,7 @@ public class TelaInicialAnimada : MonoBehaviour
         PosicionarTextoDica(rt);
 
         textoDicaUI = objTexto.GetComponent<Text>();
-        textoDicaUI.text = textoAbaixoBotao;
+        textoDicaUI.text = IdiomaOrbit.Traduzir(textoAbaixoBotao); // idioma
         textoDicaUI.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         textoDicaUI.fontSize = Mathf.RoundToInt(18f * OpcoesOrbit.FatorTexto);
         textoDicaUI.resizeTextForBestFit = true;
@@ -709,8 +709,9 @@ public class TelaInicialAnimada : MonoBehaviour
         // "reduzir clarões" estiver ligado; amarelo no alto contraste).
         if (textoDicaUI != null)
         {
-            string textoDica = textoAbaixoBotao.Replace(
-                "[A] ou [ENTER]", usandoControle ? "[A]" : "[Enter]");
+            string textoDica = IdiomaOrbit.Traduzir(
+                textoAbaixoBotao.Replace(
+                "[A] ou [ENTER]", usandoControle ? "[A]" : "[Enter]")); // idioma
             if (textoDicaUI.text != textoDica)
                 textoDicaUI.text = textoDica;
             float alphaTexto = OpcoesOrbit.reduzirClaroes
@@ -908,7 +909,12 @@ public class TelaInicialAnimada : MonoBehaviour
 
         if (somCliqueIniciar != null)
         {
-            audioSource.PlayOneShot(somCliqueIniciar, 0.9f);
+            // Clipe próprio também respeita o "Volume dos efeitos"
+            // das Opções (antes tocava sempre em 0,9, inclusive com
+            // efeitos no mudo; o som sintetizado já respeitava).
+            OpcoesOrbit.GarantirCarregado();
+            audioSource.PlayOneShot(somCliqueIniciar,
+                0.9f * OpcoesOrbit.volumeEfeitos);
             return;
         }
 
@@ -928,6 +934,8 @@ public class TelaInicialAnimada : MonoBehaviour
         }
 
         clip.SetData(dados, 0);
-        audioSource.PlayOneShot(clip, 0.9f);
+        OpcoesOrbit.GarantirCarregado();
+        audioSource.PlayOneShot(clip,
+            0.9f * OpcoesOrbit.volumeEfeitos);
     }
 }

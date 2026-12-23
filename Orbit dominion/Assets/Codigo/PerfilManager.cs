@@ -220,6 +220,33 @@ public class PerfilManager : MonoBehaviour
         foreach (var s in catalogoSkins)
             if (s.numeroSkin == 0 || PlayerPrefs.GetInt(
                 "Skin_Comp_" + s.id, 0) == 1) skinsCompradas.Add(s.id);
+        // Migração das skins GLOBAIS antigas (ids 0..5, antes da
+        // skin por nave de 20/12): 1 Carmesim e 3 Ouro Imperial
+        // caem nas chaves novas da Vanguarda (ids 1 e 3) sozinhos;
+        // 4 Sombra Neon e 5 Titânio Branco não têm id novo e a
+        // compra sumia ao desligar o tudo-grátis. Entram como a
+        // Neon (2) e a Imperial (3) da Vanguarda — o mais perto
+        // que existe hoje. Chaves antigas ficam intocadas e isto
+        // é só união (nunca remove posse), então rodar a cada
+        // abertura não duplica nem apaga nada.
+        if (PlayerPrefs.GetInt("Skin_Comp_4", 0) == 1)
+            skinsCompradas.Add(2);
+        if (PlayerPrefs.GetInt("Skin_Comp_5", 0) == 1)
+            skinsCompradas.Add(3);
+        // Skin equipada antiga era uma só p/ todas as naves
+        // ("Perfil_SkinEquipada" 0..5) e nunca era lida no formato
+        // novo: semeia a lembrança da Vanguarda com o equivalente,
+        // só se o formato novo ainda não gravou nada p/ ela (save
+        // que já rodou o formato novo tem a chave nova e manda).
+        if (!PlayerPrefs.HasKey("Perfil_SkinLider_0") &&
+            PlayerPrefs.HasKey("Perfil_SkinEquipada"))
+        {
+            int antiga = PlayerPrefs.GetInt(
+                "Perfil_SkinEquipada", 0);
+            int[] equivalente = { 0, 1, 2, 3, 2, 3 };
+            if (antiga >= 0 && antiga < equivalente.Length)
+                skinEquipadaPorLider[0] = equivalente[antiga];
+        }
 
         tropasCompradas.Clear();
         for (int i = 0; i < 5; i++) tropasCompradas.Add(i);
@@ -229,18 +256,52 @@ public class PerfilManager : MonoBehaviour
         for (int s = 0; s < 5; s++)
             slotsTropasEquipadas[s] = PlayerPrefs.GetInt("Slot_Tropa_" + s, s);
 
-        // Save antigo/corrompido ou fim do modo de teste (item
-        // só liberado, sem compra real): equipado fora do
-        // catálogo/sem posse volta ao padrão, em vez de deixar
-        // Bolsa/Loja de skins vazias (SkinsDoLiderEquipado sem
-        // itens) e a batalha com nave/skin/tropa que não é do
-        // jogador. No modo de teste Possui* é true p/ tudo do
-        // catálogo, então nada muda para o Edlu testar.
-        moedas = Mathf.Max(0, moedas);
+        SanearPerfilEmMemoria();
+    }
+
+    // Save antigo/corrompido, fim do modo de teste (item só
+    // liberado, sem compra real) ou campo público mexido por
+    // fora (recorde, moedas): valor fora da faixa é corrigido
+    // em memória na leitura E antes de cada gravação, para um
+    // valor inválido nunca voltar ao disco nem deixar Bolsa/
+    // Loja vazias ou a batalha com nave/skin/tropa que não é
+    // do jogador. No modo de teste Possui* é true p/ tudo do
+    // catálogo, então nada muda para o Edlu testar. Nunca
+    // apaga chave nem posse real: só volta o EQUIPADO ao
+    // padrão quando ele não é válido/possuído.
+    private void SanearPerfilEmMemoria()
+    {
+        if (faseCampanhaDesbloqueada == null ||
+            faseCampanhaDesbloqueada.Length < 3)
+            faseCampanhaDesbloqueada = new int[3] { 1, 1, 1 };
+        if (nivelCampanhaConcluido == null ||
+            nivelCampanhaConcluido.Length < 3)
+            nivelCampanhaConcluido = new bool[3];
+        if (slotsTropasEquipadas == null ||
+            slotsTropasEquipadas.Length < 5)
+            slotsTropasEquipadas = new int[5] { 0, 1, 2, 3, 4 };
+        if (skinEquipadaPorLider == null ||
+            skinEquipadaPorLider.Length < 10)
+            skinEquipadaPorLider = new int[10];
+        for (int n = 0; n < 3; n++)
+        {
+            faseCampanhaDesbloqueada[n] = Mathf.Clamp(
+                faseCampanhaDesbloqueada[n], 1, 10);
+            if (nivelCampanhaConcluido[n])
+                faseCampanhaDesbloqueada[n] = 10;
+        }
+        moedas = Mathf.Clamp(moedas, 0, 999999999);
+        recordeOndasSobrevivencia =
+            Mathf.Max(0, recordeOndasSobrevivencia);
         if (!PossuiLider(liderEquipadoId)) liderEquipadoId = 0;
         for (int i = 0; i < 10; i++)
-            if (!PossuiSkin(skinEquipadaPorLider[i]))
+        {
+            DadosSkin equipada = catalogoSkins.Find(
+                x => x.id == skinEquipadaPorLider[i]);
+            if (equipada == null || equipada.liderId != i ||
+                !PossuiSkin(skinEquipadaPorLider[i]))
                 skinEquipadaPorLider[i] = i * 10;
+        }
         skinEquipadaId = skinEquipadaPorLider[
             Mathf.Clamp(liderEquipadoId, 0, 9)];
 
@@ -269,6 +330,10 @@ public class PerfilManager : MonoBehaviour
 
     public void SalvarPerfil()
     {
+        // Grava só valor saneado (ver SanearPerfilEmMemoria):
+        // array curto/nulo ou equipado inválido não quebra o
+        // save nem volta ao disco.
+        SanearPerfilEmMemoria();
         PlayerPrefs.SetInt("Perfil_Moedas", moedas);
         for (int n = 0; n < 3; n++)
         {
@@ -349,7 +414,16 @@ public class PerfilManager : MonoBehaviour
     public bool PossuiSkinReal(int id) => skinsCompradas.Contains(id);
     public bool PossuiTropaReal(int id) => tropasCompradas.Contains(id);
 
-    public void AdicionarMoedas(int qtd) { moedas += qtd; SalvarPerfil(); }
+    public void AdicionarMoedas(int qtd)
+    {
+        // Soma com teto e piso: recompensa nunca estoura o int
+        // (virando saldo negativo) nem deixa saldo negativo.
+        // Salva mesmo com qtd 0: quem chamou pode ter mexido no
+        // recorde logo antes (derrota na onda 0) e ele persiste.
+        moedas = (int)System.Math.Max(0L, System.Math.Min(
+            999999999L, (long)moedas + qtd));
+        SalvarPerfil();
+    }
 
     // ---- Labirinto (nome novo do modo de fases; os métodos "Torre" acima
     // continuam existindo para não quebrar nada — o save é o mesmo) ----
@@ -398,9 +472,12 @@ public class PerfilManager : MonoBehaviour
     }
     // Desbloqueio sem compra (recompensa de chefe/conquista):
     // grava no save real mesmo no teste com tudo grátis.
-    public void DesbloquearLiderGratis(int id) { if (!lideresComprados.Contains(id)) { lideresComprados.Add(id); SalvarPerfil(); } }
-    public void DesbloquearSkinGratis(int id) { if (!skinsCompradas.Contains(id)) { skinsCompradas.Add(id); SalvarPerfil(); } }
-    public void DesbloquearTropaGratis(int id) { if (!tropasCompradas.Contains(id)) { tropasCompradas.Add(id); SalvarPerfil(); } }
+    // Id fora do catálogo é ignorado: gravar chave órfã inflava
+    // a coleção real (conquista Colecionador) até a próxima
+    // abertura, quando a leitura a descartava em silêncio.
+    public void DesbloquearLiderGratis(int id) { if (catalogoLideres.Exists(x => x.id == id) && !lideresComprados.Contains(id)) { lideresComprados.Add(id); SalvarPerfil(); } }
+    public void DesbloquearSkinGratis(int id) { if (catalogoSkins.Exists(x => x.id == id) && !skinsCompradas.Contains(id)) { skinsCompradas.Add(id); SalvarPerfil(); } }
+    public void DesbloquearTropaGratis(int id) { if (catalogoTropas.Exists(x => x.id == id) && !tropasCompradas.Contains(id)) { tropasCompradas.Add(id); SalvarPerfil(); } }
 
     // No modo de teste tudo conta como já comprado (só ids que
     // existem no catálogo); fora dele, vale o save de sempre.
@@ -462,6 +539,9 @@ public class PerfilManager : MonoBehaviour
     public void EquiparLider(int id)
     {
         if (!PossuiLider(id)) return;
+        if (skinEquipadaPorLider == null ||
+            skinEquipadaPorLider.Length < 10)
+            skinEquipadaPorLider = new int[10];
         liderEquipadoId = id;
         // Cada nave lembra a própria skin equipada.
         skinEquipadaId = skinEquipadaPorLider[Mathf.Clamp(id, 0, 9)];
@@ -501,6 +581,9 @@ public class PerfilManager : MonoBehaviour
     // da nave equipada.
     public DadosSkin ObterSkinDoLider(int liderId)
     {
+        if (skinEquipadaPorLider == null ||
+            skinEquipadaPorLider.Length < 10)
+            skinEquipadaPorLider = new int[10];
         int id = skinEquipadaPorLider[Mathf.Clamp(liderId, 0, 9)];
         return catalogoSkins.Find(x => x.id == id && x.liderId == liderId)
             ?? catalogoSkins.Find(x => x.liderId == liderId && x.numeroSkin == 0);
@@ -509,7 +592,12 @@ public class PerfilManager : MonoBehaviour
     public DadosTropaCatalogo ObterTropaNoSlot(int slot)
     {
         int s = Mathf.Clamp(slot, 0, 4);
-        return catalogoTropas.Find(x => x.id == slotsTropasEquipadas[s])
-            ?? catalogoTropas[s];
+        if (catalogoTropas == null || catalogoTropas.Count == 0)
+            return null;
+        int id = slotsTropasEquipadas != null &&
+            s < slotsTropasEquipadas.Length
+            ? slotsTropasEquipadas[s] : s;
+        return catalogoTropas.Find(x => x.id == id)
+            ?? catalogoTropas[Mathf.Min(s, catalogoTropas.Count - 1)];
     }
 }

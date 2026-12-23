@@ -145,6 +145,18 @@ public class GameManager : MonoBehaviour
         return total;
     }
 
+    // Moedas do Modo Livre num lugar só (preparação e fim de
+    // partida leem daqui, para a pílula/faixa da tela nunca
+    // prometerem valor diferente do pago): vitória por
+    // dificuldade e consolação da derrota acompanhando a
+    // dificuldade (antes era 35 fixo: cair no Avançado pagava
+    // o mesmo que cair no Fácil).
+    public static int RecompensaMoedasLivre(int dificuldade) =>
+        120 + Mathf.Clamp(dificuldade, 0, 2) * 50;
+
+    public static int ConsolacaoMoedasLivre(int dificuldade) =>
+        25 + Mathf.Clamp(dificuldade, 0, 2) * 10;
+
     [Header("Nomes das Cenas Opcionais (Deixe vazio para usar Gerador de Mapas 3D)")]
     public string[] cenasBatalhaLivre = new string[5];
     public string cenaMiniChefeCampanha = "";
@@ -204,6 +216,15 @@ public class GameManager : MonoBehaviour
     [Header("Bases do Mapa")]
     public BaseController[] todasAsBases;
     private List<BaseController> basesOriginaisDaCena = new List<BaseController>();
+    // Identidade das duas centrais da cena (esquerda = jogador,
+    // direita = inimigo), guardada no Awake. Sem isto a partida
+    // identificava as centrais pela posição X atual — e depois
+    // de uma Sobrevivência (central do jogador movida para o
+    // centro do mapa, x = 0) o próximo Livre/Campanha tratava a
+    // central do jogador como inimiga e a deixava no meio do
+    // mapa, sem reposicionar nem reativar o dono certo.
+    private BaseController baseCentralJogadorOriginal;
+    private BaseController baseCentralInimigaOriginal;
     private List<GameObject> elementosMapaGerado = new List<GameObject>();
     private GameObject chaoPlaneOriginal;
 
@@ -319,6 +340,17 @@ public class GameManager : MonoBehaviour
         GarantirUmAudioListener();
         if (todasAsBases != null)
             basesOriginaisDaCena = new List<BaseController>(todasAsBases);
+
+        List<BaseController> centraisDaCena = new List<BaseController>();
+        foreach (BaseController b in basesOriginaisDaCena)
+            if (b != null && b.ehBaseCentral) centraisDaCena.Add(b);
+        centraisDaCena.Sort((a, b) =>
+            a.transform.position.x.CompareTo(b.transform.position.x));
+        if (centraisDaCena.Count > 0)
+            baseCentralJogadorOriginal = centraisDaCena[0];
+        if (centraisDaCena.Count > 1)
+            baseCentralInimigaOriginal =
+                centraisDaCena[centraisDaCena.Count - 1];
 
         chaoPlaneOriginal = GameObject.Find("Plane");
         GarantirConfiguracoesDos5Mapas();
@@ -762,7 +794,7 @@ public class GameManager : MonoBehaviour
             tituloModoCacheA == mapaBatalhaLivreAtual &&
             tituloModoCacheB == dificuldadeAtual)
             return tituloModoCache;
-        tituloModoCache = "LIVRE — Mapa " + (mapaBatalhaLivreAtual + 1) + " (" + nomesDif[dificuldadeAtual] + ")";
+        tituloModoCache = "LIVRE — Mapa " + (mapaBatalhaLivreAtual + 1) + " (" + nomesDif[Mathf.Clamp(dificuldadeAtual, 0, 2)] + ")";
         tituloModoCacheModo = modoSelecionado;
         tituloModoCacheA = mapaBatalhaLivreAtual;
         tituloModoCacheB = dificuldadeAtual;
@@ -777,8 +809,13 @@ public class GameManager : MonoBehaviour
         if (Carregando) return;
         CancelarCameraLentaGolpeFinal();
         modoSelecionado = ModoJogo.BatalhaLivre;
-        mapaBatalhaLivreAtual = mapaIndex;
-        dificuldadeAtual = dificuldade;
+        // Trava de sanidade igual à da Campanha/Sobrevivência:
+        // mapa/dificuldade fora da faixa quebravam o título da
+        // batalha (índice da dificuldade) e a cena opcional
+        // (índice negativo passava no teste de tamanho).
+        mapaBatalhaLivreAtual = Mathf.Clamp(mapaIndex, 0, 4);
+        mapaIndex = mapaBatalhaLivreAtual;
+        dificuldadeAtual = Mathf.Clamp(dificuldade, 0, 2);
 
         if (cenasBatalhaLivre != null && mapaIndex < cenasBatalhaLivre.Length && !string.IsNullOrEmpty(cenasBatalhaLivre[mapaIndex]))
         {
@@ -852,6 +889,23 @@ public class GameManager : MonoBehaviour
         return " • " + configuracoesDos5Mapas[idx].nomeMapa;
     }
 
+    // Nome do mapa do Livre como está na configuração dele
+    // ("Mapa 3: Base Lunar"); vazio se ainda não existir.
+    private string NomeMapaLivreAtual()
+    {
+        GarantirConfiguracoesDos5Mapas();
+        int idx = Mathf.Clamp(mapaBatalhaLivreAtual, 0, 4);
+        if (configuracoesDos5Mapas == null ||
+            idx >= configuracoesDos5Mapas.Length ||
+            configuracoesDos5Mapas[idx] == null ||
+            string.IsNullOrEmpty(configuracoesDos5Mapas[idx].nomeMapa))
+            return "Mapa " + (idx + 1);
+        return configuracoesDos5Mapas[idx].nomeMapa;
+    }
+
+    private string NomeDificuldadeAtual() =>
+        NomesDificuldade[Mathf.Clamp(dificuldadeAtual, 0, 2)];
+
     // Ponto único de entrada de partida (Livre, Labirinto, Onda e
     // Próxima Fase passam por aqui): liga a tela de carregamento na
     // hora e gera a partida em etapas na corrotina abaixo. O HUD lê
@@ -880,7 +934,8 @@ public class GameManager : MonoBehaviour
                        ? " (Chefe Final)" : "")
                 : modoSelecionado == ModoJogo.Sobrevivencia
                     ? "Modo Sobrevivência — Mapa " + (mapaSobrevivenciaAtual + 1)
-                    : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
+                    : "Modo Livre — " + NomeMapaLivreAtual() +
+                      " (" + NomeDificuldadeAtual() + ")";
         SorteioCarregamento++;
 
         // Congelado e sem partida ativa durante a geração: nenhuma
@@ -960,6 +1015,10 @@ public class GameManager : MonoBehaviour
             b.tropasProntasNaBase.Clear();
             b.filaEsperaConstrucao.Clear();
             b.vidaAtual = b.vidaMaxima;
+            // Cronômetros/última encomenda da partida anterior
+            // não vazam para esta (creep/torre nascendo no
+            // primeiro segundo, [R3] repetindo tropa velha).
+            b.ReiniciarCronometrosPartida();
             b.AtualizarStatusPorNivel();
 
             if (b.dono == BaseController.Dono.Neutro && !b.ehBaseCentral)
@@ -1007,6 +1066,7 @@ public class GameManager : MonoBehaviour
             liderJog.estaMorto = false;
             liderJog.tempoRestanteRenascimento = 0f;
             liderJog.tropasCarregadas.Clear();
+            liderJog.ReiniciarParaPartida();
             liderJog.AplicarDadosDoPerfil(liderEq, skinEq, matJog);
         }
         DefinirProgressoCarregamento(0.97f, "Posicionando os comandantes...");
@@ -1219,8 +1279,16 @@ public class GameManager : MonoBehaviour
         // 4. Posiciona Bases Centrais e Postos proporcionalmente ao novo tamanho do mapa
         List<BaseController> listaBases = new List<BaseController>(basesOriginaisDaCena);
         BaseController modeloPosto = null;
-        BaseController baseCentralJogador = null;
-        BaseController baseCentralInimiga = null;
+        // Centrais pela identidade guardada no Awake (ver campo):
+        // a posição X atual mente depois da Sobrevivência.
+        BaseController baseCentralJogador =
+            baseCentralJogadorOriginal != null &&
+            listaBases.Contains(baseCentralJogadorOriginal)
+                ? baseCentralJogadorOriginal : null;
+        BaseController baseCentralInimiga =
+            baseCentralInimigaOriginal != null &&
+            listaBases.Contains(baseCentralInimigaOriginal)
+                ? baseCentralInimigaOriginal : null;
 
         foreach (BaseController b in listaBases)
         {
@@ -1249,10 +1317,16 @@ public class GameManager : MonoBehaviour
                     b.defensoresVivos.Clear();
                 }
             }
-            else
+            else if (b != baseCentralJogador && b != baseCentralInimiga)
             {
-                if (b.transform.position.x < 0f) baseCentralJogador = b;
-                else baseCentralInimiga = b;
+                // Central fora do registro do Awake (cena mexida
+                // em tempo de execução): vale a posição X, como
+                // antes, só para quem ainda não tem dono certo.
+                if (b.transform.position.x < 0f &&
+                    baseCentralJogador == null)
+                    baseCentralJogador = b;
+                else if (baseCentralInimiga == null)
+                    baseCentralInimiga = b;
             }
         }
 
@@ -1819,7 +1893,7 @@ public class GameManager : MonoBehaviour
 
         if (donoDaBaseDestruida == BaseController.Dono.Inimigo)
         {
-            int moedasGanhas = 120 + dificuldadeAtual * 50;
+            int moedasGanhas = RecompensaMoedasLivre(dificuldadeAtual);
             string textoExtraBrinde = "";
 
             bool primeiraVezCampanha = false;
@@ -1874,7 +1948,8 @@ public class GameManager : MonoBehaviour
                       : (primeiraVezCampanha
                           ? "\nVocê fechou este nível da Campanha!"
                           : "\nNível já concluído (repetir paga 40%)."))
-                : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
+                : "Modo Livre — " + NomeMapaLivreAtual() +
+                  " (" + NomeDificuldadeAtual() + ")";
             detalhe += "\nPostos avançados dominados (total): " + ProgressoOrbit.basesDominadas;
 
             FinalizarPartida("VITÓRIA!" + textoExtraBrinde, true, moedasGanhas, detalhe);
@@ -1888,7 +1963,7 @@ public class GameManager : MonoBehaviour
                 ? (ondaAtual * 45)
                 : (modoSelecionado == ModoJogo.CampanhaFases
                     ? 25 + faseCampanhaAtual * 3 + dificuldadeAtual * 10
-                    : 35);
+                    : ConsolacaoMoedasLivre(dificuldadeAtual));
             if (modoSelecionado == ModoJogo.Sobrevivencia && ondaAtual > PerfilManager.Instance.recordeOndasSobrevivencia)
                 PerfilManager.Instance.recordeOndasSobrevivencia = ondaAtual;
 
@@ -1902,7 +1977,9 @@ public class GameManager : MonoBehaviour
                       (EhFaseChefeCampanha(faseCampanhaAtual)
                           ? "\nChefe reforçado: domine os postos, evolua sua base e só então ataque a central."
                           : "\nDomine os postos avançados antes de atacar a base central.")
-                    : "Modo Livre — Mapa " + (mapaBatalhaLivreAtual + 1);
+                    : "Modo Livre — " + NomeMapaLivreAtual() +
+                      " (" + NomeDificuldadeAtual() + ")" +
+                      "\nDomine os postos avançados e evolua suas bases antes de atacar a central inimiga.";
 
             FinalizarPartida(
                 modoSelecionado == ModoJogo.Sobrevivencia
@@ -1914,6 +1991,10 @@ public class GameManager : MonoBehaviour
 
     private void FinalizarPartida(string mensagem, bool vitoria, int moedasGanhas, string detalhe)
     {
+        // Idempotente: segundo fechamento da mesma partida não
+        // conta partida/XP/conquista de novo no save. A próxima
+        // partida zera partidaFinalizada ao iniciar.
+        if (partidaFinalizada) return;
         // Derrota no meio do nascimento escalonado: a fila não
         // continua atrás da tela de fim.
         LimparOndaPendente();
@@ -1928,7 +2009,7 @@ public class GameManager : MonoBehaviour
                  : modoSelecionado == ModoJogo.Sobrevivencia ? 2 : 0;
         ProgressoOrbit.RegistrarFimDePartida(vitoria, modo, moedasGanhas, ondaAtual,
             modo == 1 ? faseCampanhaAtual : 0,
-            modo == 1 ? dificuldadeAtual : 0);
+            modo == 2 ? 0 : dificuldadeAtual);
         SonsOrbit.Tocar(vitoria ? SonsOrbit.Som.Vitoria : SonsOrbit.Som.Derrota, 0.95f);
 
         // Golpe final em câmera lenta breve; ao terminar, congela em 0

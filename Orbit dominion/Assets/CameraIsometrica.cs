@@ -24,6 +24,13 @@ public class CameraIsometrica : MonoBehaviour
     private HUDXbox hudCache;
     private float tremidaRestante = 0f;
     private float tremidaForca = 0f;
+    // Posição suave SEM o deslocamento da tremida: o SmoothDamp
+    // parte daqui, não da posição já tremida do quadro anterior
+    // (antes o deslocamento aleatório realimentava a suavização
+    // e a tremida real ficava maior/errática que a pedida, mesmo
+    // com "reduzir tremida" ligado).
+    private Vector3 posicaoSuave;
+    private bool posicaoSuaveValida = false;
 
     // Chame em explosões/dano grande: CameraIsometrica.Tremer(0.35f).
     private static CameraIsometrica instancia;
@@ -73,6 +80,9 @@ public class CameraIsometrica : MonoBehaviour
                         new Vector3(-0.55f, 0f, -0.84f), Vector3.up)
                     * Quaternion.Euler(4f, 0f, 5f);
                 Vector3 posVitrine = alvo.position + new Vector3(0f, 3.8f, -5.8f);
+                // Na vitrine quem manda é o Lerp abaixo; ao voltar
+                // para a batalha a posição suave recomeça daqui.
+                posicaoSuaveValida = false;
                 transform.position = Vector3.Lerp(transform.position, posVitrine, Time.unscaledDeltaTime * 5f);
                 transform.LookAt(alvo.position + Vector3.up * 0.5f);
                 return;
@@ -106,16 +116,27 @@ public class CameraIsometrica : MonoBehaviour
         }
 
         float tempo = Mathf.Max(Time.deltaTime, 0.0001f);
-        transform.position = Vector3.SmoothDamp(
-            transform.position, posicaoDesejada, ref velocidadeSuave, 1f / Mathf.Max(1f, suavidade), Mathf.Infinity, tempo);
+        if (!posicaoSuaveValida)
+        {
+            posicaoSuave = transform.position;
+            posicaoSuaveValida = true;
+        }
+        posicaoSuave = Vector3.SmoothDamp(
+            posicaoSuave, posicaoDesejada, ref velocidadeSuave, 1f / Mathf.Max(1f, suavidade), Mathf.Infinity, tempo);
+        transform.position = posicaoSuave;
 
-        // Tremida de impacto (decai sozinha)
+        // Tremida de impacto: deslocamento por cima da posição
+        // suave (sem realimentar o SmoothDamp) e amplitude
+        // decaindo com o tempo restante — antes ficava em força
+        // cheia os 0,35 s inteiros e cortava de uma vez.
         if (tremidaRestante > 0f && tremidaForca > 0.001f)
         {
             tremidaRestante -= Time.unscaledDeltaTime;
-            Vector3 desloca = Random.insideUnitSphere * tremidaForca;
+            float fracao = Mathf.Clamp01(tremidaRestante / 0.35f);
+            Vector3 desloca = Random.insideUnitSphere
+                * (tremidaForca * fracao);
             desloca.y *= 0.4f;
-            transform.position += desloca;
+            transform.position = posicaoSuave + desloca;
             if (tremidaRestante <= 0f) tremidaForca = 0f;
         }
 

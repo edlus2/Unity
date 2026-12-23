@@ -19,8 +19,10 @@ public static class OpcoesOrbit
     {
         if (carregado) return;
         carregado = true;
-        volumeMusica = Mathf.Clamp01(PlayerPrefs.GetFloat("Orbit_Opcao_VolMusica", 0.55f));
-        volumeEfeitos = Mathf.Clamp01(PlayerPrefs.GetFloat("Orbit_Opcao_VolEfeitos", 0.85f));
+        volumeMusica = VolumeSaneado(
+            PlayerPrefs.GetFloat("Orbit_Opcao_VolMusica", 0.55f), 0.55f);
+        volumeEfeitos = VolumeSaneado(
+            PlayerPrefs.GetFloat("Orbit_Opcao_VolEfeitos", 0.85f), 0.85f);
         // Padrão de qualidade: Média no PC; no console (Xbox/UWP) nasce
         // na Baixa, que é bem mais leve para o Xbox One (textura do chão
         // menor, sem nuvens, menos partículas, sombra menor). Só vale
@@ -37,8 +39,29 @@ public static class OpcoesOrbit
         AplicarQualidade();
     }
 
+    // Volume NaN/Infinito de save corrompido: Clamp01 não segura
+    // NaN e ele voltava ao disco a cada Salvar. Fora do finito,
+    // vale o padrão; finito é só limitado a 0..1.
+    private static float VolumeSaneado(float valor, float padrao)
+    {
+        if (float.IsNaN(valor) || float.IsInfinity(valor))
+            return padrao;
+        return Mathf.Clamp01(valor);
+    }
+
     public static void Salvar()
     {
+        // Nunca gravar por cima das preferências salvas com os
+        // valores padrão de nascimento: se Salvar() for chamado
+        // antes de qualquer leitura, carrega primeiro (quem já
+        // carregou e mexeu nos campos não é afetado, a leitura
+        // só acontece uma vez).
+        GarantirCarregado();
+        // Grava só valor saneado, mesmo se o campo público foi
+        // mexido por fora da tela de Opções.
+        volumeMusica = VolumeSaneado(volumeMusica, 0.55f);
+        volumeEfeitos = VolumeSaneado(volumeEfeitos, 0.85f);
+        qualidadeGrafica = Mathf.Clamp(qualidadeGrafica, 0, 2);
         PlayerPrefs.SetFloat("Orbit_Opcao_VolMusica", volumeMusica);
         PlayerPrefs.SetFloat("Orbit_Opcao_VolEfeitos", volumeEfeitos);
         PlayerPrefs.SetInt("Orbit_Opcao_Qualidade", qualidadeGrafica);
@@ -73,14 +96,27 @@ public static class OpcoesOrbit
         }
     }
 
+    // Nível do QualitySettings já aplicado nesta sessão (-1 =
+    // nenhum). Salvar() chama AplicarQualidade() a cada ajuste de
+    // volume/toggle; sem este cache, cada passo de volume pagava
+    // SetQualityLevel com applyExpensiveChanges (recarrega textura
+    // e trava um instante) mesmo sem a qualidade ter mudado.
+    private static int nivelQualidadeAplicado = -1;
+
     private static void AplicarQualidade()
     {
         // Mapeia Baixa/Média/Alta para os níveis que existirem no projeto, sem estourar.
         int totalNiveis = QualitySettings.names != null ? QualitySettings.names.Length : 1;
         if (totalNiveis > 0)
         {
-            int nivel = Mathf.RoundToInt(qualidadeGrafica / 2f * (totalNiveis - 1));
-            QualitySettings.SetQualityLevel(Mathf.Clamp(nivel, 0, totalNiveis - 1), true);
+            int nivel = Mathf.Clamp(
+                Mathf.RoundToInt(qualidadeGrafica / 2f * (totalNiveis - 1)),
+                0, totalNiveis - 1);
+            if (nivel != nivelQualidadeAplicado)
+            {
+                nivelQualidadeAplicado = nivel;
+                QualitySettings.SetQualityLevel(nivel, true);
+            }
         }
         // Qualidade por codigo (sem opcao nova): anisotropica forcada
         // e LOD mais longe em Media/Alta; Baixa fica como estava
@@ -135,6 +171,9 @@ public static class OpcoesOrbit
                 pipeline.shadowCascadeCount = 2;
                 pipeline.msaaSampleCount = 1;
                 pipeline.renderScale = 1f;
+                // Sem isto, voltar de Alta/Média para Baixa mantinha
+                // o mapa de sombra das luzes extras em 2048/1024.
+                pipeline.additionalLightsShadowmapResolution = 512;
                 break;
             case 2: // Alta
                 pipeline.mainLightShadowmapResolution = 4096;
@@ -156,11 +195,24 @@ public static class OpcoesOrbit
     }
 
     // Fator aplicado aos tamanhos de fonte do HUD quando "texto maior" está ligado.
-    public static float FatorTexto => textoMaior ? 1.22f : 1f;
+    // Os fatores garantem o carregamento: quem lê o fator antes de
+    // qualquer GarantirCarregado() explícito não recebe o padrão
+    // de nascimento no lugar da preferência salva.
+    public static float FatorTexto
+    {
+        get { GarantirCarregado(); return textoMaior ? 1.22f : 1f; }
+    }
 
     // Fator da tremida de câmera / clarões (1 = normal).
-    public static float FatorTremida => reduzirTremida ? 0.25f : 1f;
-    public static float FatorClaroes => reduzirClaroes ? 0.30f : 1f;
+    public static float FatorTremida
+    {
+        get { GarantirCarregado(); return reduzirTremida ? 0.25f : 1f; }
+    }
+
+    public static float FatorClaroes
+    {
+        get { GarantirCarregado(); return reduzirClaroes ? 0.30f : 1f; }
+    }
 }
 
 // Sons 100% sintetizados por código (nenhum arquivo de áudio).

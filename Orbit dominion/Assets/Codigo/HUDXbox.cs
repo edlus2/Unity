@@ -64,7 +64,12 @@ public class HUDXbox : MonoBehaviour
     private string compraItemNome = "";
     private int compraItemPreco = 0;
 
-    private int difSelecionada = 0;
+    private int difSelecionada = 0;        // Campanha
+    // Dificuldade do Livre separada da Campanha e lembrada na
+    // sessão: antes entrar no Livre resetava para Fácil toda
+    // vez (mapa/personagem/skin/esquadra ficavam, só a
+    // dificuldade voltava) e a escolha da Campanha vazava.
+    private int difLivreSelecionada = 0;
     private int mapaLivreSelecionado = 0;
     private int mapaSobSelecionado = 0;
     private int mapaSobrevSelecionado = 0;
@@ -479,6 +484,8 @@ public class HUDXbox : MonoBehaviour
     private void DesenharTextoComIconeKit(Rect area, string nomeIcone,
         string texto, string textoComIcone, GUIStyle estilo)
     {
+        texto = IdiomaOrbit.Traduzir(texto); // idioma (IdiomaOrbit)
+        textoComIcone = IdiomaOrbit.Traduzir(textoComIcone);
         Texture2D icone = ObterIconeKit(nomeIcone);
         if (icone == null)
         {
@@ -540,7 +547,8 @@ public class HUDXbox : MonoBehaviour
     // (a copia borrava/duplicava a letra sob a escala da tela).
     private void DesenharLabelLobby(Rect area, string texto, GUIStyle estilo)
     {
-        GUI.Label(area, texto, estilo);
+        // Idioma: todo texto do lobby/menus passa por aqui.
+        GUI.Label(area, IdiomaOrbit.Traduzir(texto), estilo);
     }
 
     // Encolhe a fonte do estilo até o texto caber na largura dada
@@ -1656,7 +1664,7 @@ public class HUDXbox : MonoBehaviour
 
         if (telaAtual == TelaMenu.Opcoes)
         {
-            const int totalOpcoes = 7;
+            const int totalOpcoes = 8; // 7 de sempre + idioma
             if (voltar)
             {
                 OpcoesOrbit.Salvar();
@@ -1689,7 +1697,6 @@ public class HUDXbox : MonoBehaviour
             {
                 if (focoEscolherModo == 0)
                 {
-                    difSelecionada = 0;
                     focoBatalhaLivre = 0;
                     slotAbertoParaTroca = -1;
                     telaAtual = TelaMenu.PrepBatalhaLivre;
@@ -1833,7 +1840,7 @@ public class HUDXbox : MonoBehaviour
                 if (focoBatalhaLivre >= 0 && focoBatalhaLivre <= 4)
                     mapaLivreSelecionado = focoBatalhaLivre;
                 else if (focoBatalhaLivre >= 5 && focoBatalhaLivre <= 7)
-                    difSelecionada = focoBatalhaLivre - 5;
+                    difLivreSelecionada = focoBatalhaLivre - 5;
                 else if (focoBatalhaLivre == 8)
                     TrocarProximoLiderDesbloqueado(perfil);
                 else if (focoBatalhaLivre == 9)
@@ -1845,7 +1852,7 @@ public class HUDXbox : MonoBehaviour
                 }
                 else if (focoBatalhaLivre == 15)
                 {
-                    GameManager.Instance.IniciarModoBatalhaLivre(mapaLivreSelecionado, difSelecionada);
+                    GameManager.Instance.IniciarModoBatalhaLivre(mapaLivreSelecionado, difLivreSelecionada);
                 }
                 else if (focoBatalhaLivre == 17)
                 {
@@ -2372,10 +2379,13 @@ public class HUDXbox : MonoBehaviour
         }
     }
 
-    // 0 Música, 1 Efeitos, 2 Qualidade, 3 Tremida, 4 Clarões, 5 Texto maior, 6 Alto contraste
+    // 0 Música, 1 Efeitos, 2 Qualidade, 3 Tremida, 4 Clarões, 5 Texto maior, 6 Alto contraste, 7 Idioma
     private void AjustarOpcao(int indice, int direcao)
     {
         OpcoesOrbit.GarantirCarregado();
+        float volMusicaAntes = OpcoesOrbit.volumeMusica;
+        float volEfeitosAntes = OpcoesOrbit.volumeEfeitos;
+        int qualidadeAntes = OpcoesOrbit.qualidadeGrafica;
         switch (indice)
         {
             case 0:
@@ -2401,6 +2411,24 @@ public class HUDXbox : MonoBehaviour
                 OpcoesOrbit.altoContraste = !OpcoesOrbit.altoContraste;
                 estilosCriados = false;
                 break;
+            case 7:
+                // Idioma: gira pt-BR <-> English e salva na hora
+                // (chave propria, ver IdiomaOrbit).
+                IdiomaOrbit.Alternar(direcao);
+                break;
+        }
+        // Volume/qualidade já no limite: nada mudou, então nada de
+        // salvar/reaplicar qualidade nem clique de sucesso — o som
+        // é o de negado, para o jogador saber que bateu no teto
+        // (antes o clique igual ao de ajuste escondia o limite).
+        bool mudou = indice >= 3
+            || OpcoesOrbit.volumeMusica != volMusicaAntes
+            || OpcoesOrbit.volumeEfeitos != volEfeitosAntes
+            || OpcoesOrbit.qualidadeGrafica != qualidadeAntes;
+        if (!mudou)
+        {
+            SonsOrbit.Tocar(SonsOrbit.Som.Negado, 0.55f);
+            return;
         }
         OpcoesOrbit.Salvar();
         SonsOrbit.AtualizarVolumes();
@@ -2749,7 +2777,7 @@ public class HUDXbox : MonoBehaviour
             float embH = embW * 340f / 1024f;
             Rect rectEmblema = new Rect(boxFim.center.x - embW / 2f,
                 boxFim.y - 22f * escFim, embW, embH);
-            if (!DesenharPecaKit(vitoria ? "EmblemaVitoria" : "EmblemaDerrota",
+            if (IdiomaOrbit.EhIngles || !DesenharPecaKit(vitoria ? "EmblemaVitoria" : "EmblemaDerrota",
                     rectEmblema))
             {
                 // Fallback: placa simples na cor do resultado.
@@ -2769,7 +2797,7 @@ public class HUDXbox : MonoBehaviour
                 : new Color(0.95f, 0.58f, 0.52f);
             float tituloY = rectEmblema.y + embH * 0.30f;
             GUI.Label(new Rect(boxFim.x + 90f, tituloY, largFim - 180f, 48f * escFim),
-                vitoria ? "★ VITÓRIA! ★" : "DERROTA", estiloFimTitulo);
+                IdiomaOrbit.Traduzir(vitoria ? "★ VITÓRIA! ★" : "DERROTA"), estiloFimTitulo);
 
             GUIStyle estiloFimSub = new GUIStyle(estiloHeaderTexto);
             estiloFimSub.fontSize = Mathf.RoundToInt(17f * escFim * OpcoesOrbit.FatorTexto);
@@ -2777,7 +2805,7 @@ public class HUDXbox : MonoBehaviour
             estiloFimSub.normal.textColor = new Color(0.45f, 0.88f, 1f);
             GUI.Label(new Rect(boxFim.x + 90f, tituloY + 46f * escFim,
                     largFim - 180f, 26f * escFim),
-                vitoria ? "MISSÃO CONCLUÍDA" : "MISSÃO NÃO CONCLUÍDA", estiloFimSub);
+                IdiomaOrbit.Traduzir(vitoria ? "MISSÃO CONCLUÍDA" : "MISSÃO NÃO CONCLUÍDA"), estiloFimSub);
 
             float yFim = rectEmblema.yMax + 4f * escFim;
 
@@ -2789,7 +2817,7 @@ public class HUDXbox : MonoBehaviour
             AjustarFonteParaCaber(estiloFimModo, modoMapaFim.ToUpper(),
                 largFim - 120f, 12);
             GUI.Label(new Rect(boxFim.x + 40f, yFim, largFim - 80f, 28f * escFim),
-                modoMapaFim.ToUpper(), estiloFimModo);
+                IdiomaOrbit.Traduzir(modoMapaFim.ToUpper()), estiloFimModo);
             yFim += 36f * escFim;
 
             // Recompensa da partida (caixa dourada desenhada).
@@ -2808,7 +2836,7 @@ public class HUDXbox : MonoBehaviour
             estiloFimRotulo.normal.textColor = new Color(0.92f, 0.86f, 0.70f);
             GUI.Label(new Rect(caixaRec.x, caixaRec.y + 8f * escFim,
                     caixaRec.width, 22f * escFim),
-                "RECOMPENSA DA PARTIDA", estiloFimRotulo);
+                IdiomaOrbit.Traduzir("RECOMPENSA DA PARTIDA"), estiloFimRotulo);
 
             GUIStyle estiloFimMoedas = new GUIStyle(estiloHeaderTexto);
             estiloFimMoedas.fontSize = Mathf.RoundToInt(30f * escFim * OpcoesOrbit.FatorTexto);
@@ -2822,7 +2850,7 @@ public class HUDXbox : MonoBehaviour
             AjustarFonteParaCaber(estiloFimMoedas, txtMoedasFim,
                 caixaRec.width - 150f, 14);
             GUI.Label(new Rect(caixaRec.x, caixaRec.y + 32f * escFim,
-                    caixaRec.width, 42f * escFim), txtMoedasFim, estiloFimMoedas);
+                    caixaRec.width, 42f * escFim), IdiomaOrbit.Traduzir(txtMoedasFim), estiloFimMoedas);
             float tamMoeda = 38f * escFim;
             DesenharIconeKit(new Rect(caixaRec.x + 34f,
                 caixaRec.y + 34f * escFim, tamMoeda, tamMoeda), "Icone_Moeda");
@@ -2835,7 +2863,7 @@ public class HUDXbox : MonoBehaviour
             estiloFimSaldo.normal.textColor = new Color(1f, 0.90f, 0.52f);
             GUI.Label(new Rect(caixaRec.x, caixaRec.yMax - 34f * escFim,
                     caixaRec.width, 26f * escFim),
-                "SALDO TOTAL: " + perfil.moedas + " MOEDAS", estiloFimSaldo);
+                IdiomaOrbit.Traduzir("SALDO TOTAL: " + perfil.moedas + " MOEDAS"), estiloFimSaldo);
             yFim = caixaRec.yMax + 12f * escFim;
 
             // Estatisticas reais da partida.
@@ -2848,14 +2876,14 @@ public class HUDXbox : MonoBehaviour
                 new Color(0.35f, 0.80f, 1f, 0.45f), 1f);
             GUI.Label(new Rect(caixaStats.x, caixaStats.y + 6f * escFim,
                     caixaStats.width, 22f * escFim),
-                "ESTATÍSTICAS DE COMBATE", estiloFimRotulo);
+                IdiomaOrbit.Traduzir("ESTATÍSTICAS DE COMBATE"), estiloFimRotulo);
             GUIStyle estiloFimTexto = new GUIStyle(estiloHeaderTexto);
             estiloFimTexto.fontSize = Mathf.RoundToInt(16f * escFim * OpcoesOrbit.FatorTexto);
             estiloFimTexto.fontStyle = FontStyle.Normal;
             estiloFimTexto.alignment = TextAnchor.UpperCenter;
             GUI.Label(new Rect(caixaStats.x + 16f, caixaStats.y + 30f * escFim,
                     caixaStats.width - 32f, caixaStats.height - 36f * escFim),
-                statsFim, estiloFimTexto);
+                IdiomaOrbit.Traduzir(statsFim), estiloFimTexto);
 
             float btnY = boxFim.yMax - 86f * escFim;
             float btnH = 54f * escFim;
@@ -2889,7 +2917,7 @@ public class HUDXbox : MonoBehaviour
             estiloFimRodape.normal.textColor = new Color(0.75f, 0.85f, 0.92f);
             GUI.Label(new Rect(boxFim.x, boxFim.yMax - 26f * escFim,
                     largFim, 20f * escFim),
-                "Progresso Salvo",
+                IdiomaOrbit.Traduzir("Progresso Salvo"),
                 estiloFimRodape);
 
             // Conquista/patente da vitória aparece aqui também
@@ -3249,7 +3277,7 @@ public class HUDXbox : MonoBehaviour
         string[] dicas = ultimoFoiControle
             ? DicasCarregamento : DicasCarregamentoPc;
         GUI.Label(areaDica,
-            "DICA: " + dicas[dicaCarregamentoIndice % dicas.Length],
+            IdiomaOrbit.Traduzir("DICA: " + dicas[dicaCarregamentoIndice % dicas.Length]),
             estiloDica);
 
         GUI.color = corAnterior;
@@ -3547,14 +3575,14 @@ public class HUDXbox : MonoBehaviour
             stCanto.alignment = TextAnchor.MiddleLeft;
             stCanto.normal.textColor = new Color(0.65f, 0.88f, 1f);
             GUI.Label(new Rect(area.x + 6f * k, area.y + 3f * k,
-                area.width - 10f * k, 15f * k), rotuloCanto, stCanto);
+                area.width - 10f * k, 15f * k), IdiomaOrbit.Traduzir(rotuloCanto), stCanto);
         }
 
         GUIStyle stNome = new GUIStyle(estiloHeaderTexto);
         stNome.fontSize = Mathf.Max(10, Mathf.RoundToInt(13f * k));
         stNome.normal.textColor = corNome;
         GUI.Label(new Rect(area.x + 4f, area.y + 72f * k,
-            area.width - 8f, 20f * k), tSlot.nomeCurto, stNome);
+            area.width - 8f, 20f * k), IdiomaOrbit.Traduzir(tSlot.nomeCurto), stNome);
 
         GUI.color = new Color(0.25f, 0.85f, 1f, 0.35f);
         GUI.DrawTexture(new Rect(area.x + 10f * k, area.y + 94f * k,
@@ -3741,20 +3769,21 @@ public class HUDXbox : MonoBehaviour
 
     private bool BotaoComSom(Rect area, string texto, GUIStyle estilo)
     {
-        bool clicou = GUI.Button(area, texto, estilo);
+        bool clicou = GUI.Button(area, IdiomaOrbit.Traduzir(texto), estilo);
         if (clicou) SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.6f);
         return clicou;
     }
 
     private bool BotaoComSom(Rect area, string texto)
     {
-        bool clicou = GUI.Button(area, texto);
+        bool clicou = GUI.Button(area, IdiomaOrbit.Traduzir(texto));
         if (clicou) SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.6f);
         return clicou;
     }
 
     private bool DesenharBotaoCustomizado(Rect area, Texture2D textura, string texto, bool focado, int indiceFocoModo)
     {
+        texto = IdiomaOrbit.Traduzir(texto); // idioma
         bool hover = !ultimoFoiControle
             && area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu() && indiceFocoModo >= 0)
@@ -3838,7 +3867,9 @@ public class HUDXbox : MonoBehaviour
             ? (ObterBotaoDesenhado(nomePintado + "_Focado") ??
                ObterBotaoDesenhado(nomePintado + "_Normal"))
             : ObterBotaoDesenhado(nomePintado + "_Normal");
-        if (texPintado != null)
+        // Em English a peca pintada (VOLTAR na arte) nao serve:
+        // cai no desenho por codigo, que escreve BACK.
+        if (texPintado != null && !IdiomaOrbit.EhIngles)
         {
             if (hover && MouseMexeu() && indiceFocoModo >= 0)
                 focoEscolherModo = indiceFocoModo;
@@ -3892,7 +3923,7 @@ public class HUDXbox : MonoBehaviour
             area.y, area.width * 0.68f, area.height);
         estiloVoltar.normal.textColor = (hover || focado)
             ? new Color(0.85f, 1f, 1f) : Color.white;
-        GUI.Label(areaTextoVoltar, "VOLTAR", estiloVoltar);
+        GUI.Label(areaTextoVoltar, IdiomaOrbit.Traduzir("VOLTAR"), estiloVoltar);
         GUI.color = corAnt;
         return clicou;
     }
@@ -3914,7 +3945,8 @@ public class HUDXbox : MonoBehaviour
             ? (ObterBotaoDesenhado(nomePintado + "_Focado") ??
                ObterBotaoDesenhado(nomePintado + "_Normal"))
             : ObterBotaoDesenhado(nomePintado + "_Normal");
-        if (texPintado != null)
+        // Idem SELECIONAR pintado: em English, codigo escreve SELECT.
+        if (texPintado != null && !IdiomaOrbit.EhIngles)
         {
             Color corAntPintado = GUI.color;
             GUI.color = Color.white;
@@ -3958,7 +3990,7 @@ public class HUDXbox : MonoBehaviour
             area.y, area.width * 0.68f, area.height);
         estiloSel.normal.textColor = focado
             ? new Color(0.85f, 1f, 1f) : Color.white;
-        GUI.Label(areaTextoSel, "SELECIONAR", estiloSel);
+        GUI.Label(areaTextoSel, IdiomaOrbit.Traduzir("SELECIONAR"), estiloSel);
         GUI.color = corAnt;
         return true;
     }
@@ -3982,6 +4014,9 @@ public class HUDXbox : MonoBehaviour
 
     private bool DesenharCardModoVertical(Rect area, int indiceModo, string tituloModo, string subtitulo, string descricao, int dificuldade, Texture2D imgFundoCard)
     {
+        tituloModo = IdiomaOrbit.Traduzir(tituloModo); // idioma
+        subtitulo = IdiomaOrbit.Traduzir(subtitulo);
+        descricao = IdiomaOrbit.Traduzir(descricao);
         bool hover = area.Contains(Event.current.mousePosition);
         if (hover && MouseMexeu())
             focoEscolherModo = indiceModo;
@@ -4074,7 +4109,7 @@ public class HUDXbox : MonoBehaviour
         estiloDif.richText = true;
         estiloDif.normal.textColor = new Color(0.92f, 0.96f, 1f);
         GUI.Label(new Rect(r.x + 12f, r.yMax - 122f, r.width - 24f, 28f),
-            "Dificuldade:  " + estrelas, estiloDif);
+            IdiomaOrbit.Traduzir("Dificuldade:  ") + estrelas, estiloDif);
 
         // 7. Botao SELECIONAR dentro do card, com o prompt na frente
         // ([A] no controle, [Enter] no teclado) — nada de dica solta.
@@ -4096,7 +4131,7 @@ public class HUDXbox : MonoBehaviour
         estiloRodape.fontSize = Mathf.RoundToInt(16f * OpcoesOrbit.FatorTexto);
         estiloRodape.alignment = TextAnchor.MiddleCenter;
         estiloRodape.normal.textColor = destaque ? Color.white : new Color(0.85f, 0.93f, 1f);
-        GUI.Label(rodape, Btn("[A] SELECIONAR", "[Enter] SELECIONAR"), estiloRodape);
+        GUI.Label(rodape, IdiomaOrbit.Traduzir(Btn("[A] SELECIONAR", "[Enter] SELECIONAR")), estiloRodape);
         }
 
         // 8. Moldura do card: ciano forte no focado (com halo),
@@ -4128,7 +4163,13 @@ public class HUDXbox : MonoBehaviour
         GUI.color = new Color(corDestaque.r, corDestaque.g, corDestaque.b, 0.55f);
         GUI.DrawTexture(new Rect(area.x, area.y, area.width, 3f), texBranca);
 
-        DesenharBordaRetangulo(area, new Color(0.30f, 0.85f, 1f, 0.45f), 1.5f);
+        // Alto contraste: borda do painel bem mais presente (só
+        // escurecer o vidro de 0,94 para 0,98 quase não se via,
+        // inclusive na própria tela de Opções ao ligar a opção).
+        DesenharBordaRetangulo(area,
+            new Color(0.30f, 0.85f, 1f,
+                OpcoesOrbit.altoContraste ? 0.90f : 0.45f),
+            OpcoesOrbit.altoContraste ? 2.5f : 1.5f);
         GUI.color = corAnt;
     }
 
@@ -4230,7 +4271,7 @@ public class HUDXbox : MonoBehaviour
         stTit.alignment = TextAnchor.MiddleCenter;
         stTit.normal.textColor = new Color(0.70f, 0.97f, 1f);
         AjustarFonteParaCaber(stTit, titulo, barra.width - 150f, 13);
-        GUI.Label(barra, titulo, stTit);
+        GUI.Label(barra, IdiomaOrbit.Traduzir(titulo), stTit);
         Rect btnX = new Rect(w - margem - 44f, 11f, 44f, 44f);
         return DesenharBotaoFecharX(btnX);
     }
@@ -4320,10 +4361,11 @@ public class HUDXbox : MonoBehaviour
         GUIStyle stTopoMapa = new GUIStyle(estiloHeaderTexto);
         stTopoMapa.fontSize = 14;
         stTopoMapa.normal.textColor = new Color(0.85f, 0.96f, 1f);
-        GUI.Label(new Rect(area.x, area.y + 4f, area.width, 30f), "CENÁRIO: " + nomeMapa.ToUpper(), stTopoMapa);
+        GUI.Label(new Rect(area.x, area.y + 4f, area.width, 30f), IdiomaOrbit.Traduzir("CENÁRIO: " + nomeMapa.ToUpper()), stTopoMapa);
 
         // 5. Faixa inferior com Dificuldade e Recompensa em Moedas
-        string[] bonusMoedas = { "+120 Moedas", "+170 Moedas", "+220 Moedas" }; // recompensa real do GameManager
+        // (valor da fórmula única do GameManager, o mesmo pago
+        // na vitória; a derrota paga a consolação menor).
         // Faixa trapezio desenhada centrada (referencia); sem o PNG
         // cai na faixa escura por codigo.
         float largFaixa = Mathf.Min(area.width * 0.82f, 760f);
@@ -4348,8 +4390,9 @@ public class HUDXbox : MonoBehaviour
         stRecFaixa.normal.textColor = new Color(1f, 0.82f, 0.30f);
         string txtDifRotulo = "DIFICULDADE: ";
         string txtDifNome = nomeDif.ToUpper();
-        string txtRecFaixa = "•  RECOMPENSA: "
-            + bonusMoedas[Mathf.Clamp(difSelecionada, 0, 2)].ToUpper();
+        string txtRecFaixa = "•  VITÓRIA: +"
+            + GameManager.RecompensaMoedasLivre(difLivreSelecionada)
+            + " MOEDAS";
         conteudoMedirTexto.text = txtDifRotulo;
         float largRotulo = stRodapeMapa.CalcSize(conteudoMedirTexto).x;
         conteudoMedirTexto.text = txtDifNome;
@@ -4363,9 +4406,9 @@ public class HUDXbox : MonoBehaviour
         float xGrupo = rFaixa.center.x - largGrupo / 2f;
         float yFaixaTxt = rFaixa.y + 4f;
         GUI.Label(new Rect(xGrupo, yFaixaTxt, largRotulo + 2f, 34f),
-            txtDifRotulo, stRodapeMapa);
+            IdiomaOrbit.Traduzir(txtDifRotulo), stRodapeMapa);
         GUI.Label(new Rect(xGrupo + largRotulo, yFaixaTxt,
-            largDif + 2f, 34f), txtDifNome, stDifFaixa);
+            largDif + 2f, 34f), IdiomaOrbit.Traduzir(txtDifNome), stDifFaixa);
         DesenharTextoComIconeKit(new Rect(
             xGrupo + largRotulo + largDif + 26f, yFaixaTxt,
             largIconeRec + largRec + 2f, 34f),
@@ -4445,7 +4488,7 @@ public class HUDXbox : MonoBehaviour
         GUIStyle stTopo = new GUIStyle(estiloHeaderTexto);
         stTopo.fontSize = 14;
         stTopo.normal.textColor = new Color(1f, 0.85f, 0.75f);
-        GUI.Label(new Rect(area.x, area.y + 4f, area.width, 32f), "ARENA DE CERCO: " + nomeMapa.ToUpper(), stTopo);
+        GUI.Label(new Rect(area.x, area.y + 4f, area.width, 32f), IdiomaOrbit.Traduzir("ARENA DE CERCO: " + nomeMapa.ToUpper()), stTopo);
 
         // Faixa inferior trapezio desenhada centrada, igual ao
         // Modo Livre; sem o PNG cai na faixa escura por codigo.
@@ -4476,9 +4519,9 @@ public class HUDXbox : MonoBehaviour
         float xGrupoSob = rFaixaSob.center.x
             - (largFrentes + 26f + largOndas) / 2f;
         GUI.Label(new Rect(xGrupoSob, rFaixaSob.y + 4f,
-            largFrentes + 2f, 34f), txtFrentes, stRodape);
+            largFrentes + 2f, 34f), IdiomaOrbit.Traduzir(txtFrentes), stRodape);
         GUI.Label(new Rect(xGrupoSob + largFrentes + 26f,
-            rFaixaSob.y + 4f, largOndas + 2f, 34f), txtOndas, stOndas);
+            rFaixaSob.y + 4f, largOndas + 2f, 34f), IdiomaOrbit.Traduzir(txtOndas), stOndas);
 
         // Moldura trabalhada igual ao Modo Livre.
         DesenharBordaRetangulo(area, new Color(0.35f, 0.90f, 1f, 0.90f), 2.5f);
@@ -4661,14 +4704,14 @@ public class HUDXbox : MonoBehaviour
         stTit.alignment = TextAnchor.MiddleLeft;
         stTit.normal.textColor = new Color(0.62f, 0.78f, 0.90f);
         AjustarFonteParaCaber(stTit, titulo, textoW, 8);
-        GUI.Label(new Rect(textoX, titY, textoW, titH), titulo, stTit);
+        GUI.Label(new Rect(textoX, titY, textoW, titH), IdiomaOrbit.Traduzir(titulo), stTit);
 
         GUIStyle stNome = new GUIStyle(estiloHeaderTexto);
         stNome.fontSize = 15;
         stNome.alignment = TextAnchor.MiddleLeft;
         stNome.normal.textColor = Color.white;
         AjustarFonteParaCaber(stNome, nome, textoW, 9);
-        GUI.Label(new Rect(textoX, nomeY, textoW, nomeH), nome, stNome);
+        GUI.Label(new Rect(textoX, nomeY, textoW, nomeH), IdiomaOrbit.Traduzir(nome), stNome);
 
         if (temPilula)
         {
@@ -4683,7 +4726,7 @@ public class HUDXbox : MonoBehaviour
             GUIStyle stPil = new GUIStyle(estiloHeaderTexto);
             stPil.fontSize = 9;
             stPil.normal.textColor = new Color(0.80f, 0.92f, 1f);
-            GUI.Label(rPil, pilula, stPil);
+            GUI.Label(rPil, IdiomaOrbit.Traduzir(pilula), stPil);
         }
         return direcaoClique;
     }
@@ -4703,7 +4746,7 @@ public class HUDXbox : MonoBehaviour
         stCanto.alignment = TextAnchor.MiddleLeft;
         stCanto.normal.textColor = new Color(0.65f, 0.88f, 1f);
         GUI.Label(new Rect(area.x + 7f, area.y + 2f,
-            area.width - 14f, 14f), rotuloCanto, stCanto);
+            area.width - 14f, 14f), IdiomaOrbit.Traduzir(rotuloCanto), stCanto);
 
         float ladoRetrato = Mathf.Min(area.height - 22f,
             area.width * 0.36f);
@@ -4736,7 +4779,7 @@ public class HUDXbox : MonoBehaviour
         stNome.normal.textColor = Color.white;
         AjustarFonteParaCaber(stNome, tSlot.nomeCurto, textoW, 9);
         GUI.Label(new Rect(textoX, area.y + area.height * 0.16f,
-            textoW, area.height * 0.30f), tSlot.nomeCurto, stNome);
+            textoW, area.height * 0.30f), IdiomaOrbit.Traduzir(tSlot.nomeCurto), stNome);
 
         DesenharCustoEnergia(new Rect(area.xMax - 82f,
             area.y + area.height * 0.46f, 74f, area.height * 0.24f),
@@ -4750,7 +4793,7 @@ public class HUDXbox : MonoBehaviour
         string tempoTxt = "Tempo: " + tSlot.tempoConstrucao.ToString(
             "0.0", CultureInfo.InvariantCulture) + "s";
         GUI.Label(new Rect(textoX, area.y + area.height * 0.72f,
-            textoW, area.height * 0.24f), tempoTxt, stTempo);
+            textoW, area.height * 0.24f), IdiomaOrbit.Traduzir(tempoTxt), stTempo);
 
         DesenharBordaRetangulo(area, focado
             ? new Color(0.25f, 0.92f, 1f, 0.95f)
@@ -4778,7 +4821,7 @@ public class HUDXbox : MonoBehaviour
         stTitulo.normal.textColor = Color.white;
         AjustarFonteParaCaber(stTitulo, titulo, textoW, 9);
         GUI.Label(new Rect(textoX, area.y + area.height * 0.08f,
-            textoW, area.height * 0.42f), titulo, stTitulo);
+            textoW, area.height * 0.42f), IdiomaOrbit.Traduzir(titulo), stTitulo);
         GUIStyle stSub = new GUIStyle(estiloHeaderTexto);
         stSub.fontSize = 11;
         stSub.fontStyle = FontStyle.Normal;
@@ -4786,7 +4829,7 @@ public class HUDXbox : MonoBehaviour
         AjustarFonteParaCaber(stSub, "(" + subtitulo + ")", textoW, 8);
         GUI.Label(new Rect(textoX, area.y + area.height * 0.52f,
             textoW, area.height * 0.40f),
-            "(" + subtitulo + ")", stSub);
+            "(" + IdiomaOrbit.Traduzir(subtitulo) + ")", stSub);
         return direcaoClique;
     }
 
@@ -4795,6 +4838,7 @@ public class HUDXbox : MonoBehaviour
     private bool DesenharBotaoPausa(Rect area, string pecaBase,
         string texto, string letraControle, string promptPc, bool focado)
     {
+        texto = IdiomaOrbit.Traduzir(texto); // idioma
         bool hover = !ultimoFoiControle
             && area.Contains(Event.current.mousePosition);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
@@ -4849,6 +4893,7 @@ public class HUDXbox : MonoBehaviour
     // Botao dourado do fim de partida (peca do kit); fallback codigo.
     private bool DesenharBotaoLobbyDourado(Rect area, string texto, bool focado)
     {
+        texto = IdiomaOrbit.Traduzir(texto); // idioma
         bool hover = !ultimoFoiControle
             && area.Contains(Event.current.mousePosition);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
@@ -4887,6 +4932,7 @@ public class HUDXbox : MonoBehaviour
 
     private bool DesenharBotaoIniciarDestaque(Rect area, string texto, bool focado)
     {
+        texto = IdiomaOrbit.Traduzir(texto); // idioma
         bool hover = !ultimoFoiControle
             && area.Contains(Event.current.mousePosition);
         bool clicou = BotaoComSom(area, GUIContent.none, GUIStyle.none);
@@ -4943,6 +4989,7 @@ public class HUDXbox : MonoBehaviour
         float hLinha, string nomeIcone, string rotuloSimbolo,
         GUIStyle estilo)
     {
+        rotuloSimbolo = IdiomaOrbit.Traduzir(rotuloSimbolo); // idioma
         Texture2D icone = ObterIconeKit(nomeIcone);
         if (icone == null)
         {
@@ -4995,7 +5042,7 @@ public class HUDXbox : MonoBehaviour
         string tituloTip = tropa.nomeCurto.ToUpper();
         if (!string.IsNullOrEmpty(tropa.classificacao))
             tituloTip += "  •  " + tropa.classificacao.ToUpper();
-        GUI.Label(new Rect(rTip.x + 8f, rTip.y + 6f, rTip.width - 16f, 22f), tituloTip, stNomeTip);
+        GUI.Label(new Rect(rTip.x + 8f, rTip.y + 6f, rTip.width - 16f, 22f), IdiomaOrbit.Traduzir(tituloTip), stNomeTip);
 
         // Valores de combate REAIS do catálogo (balanceamento
         // 22/12: antes vida/ataque/defesa eram inventados a partir
@@ -5062,7 +5109,7 @@ public class HUDXbox : MonoBehaviour
         GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), alcance, stLinhaDir);
 
         yLinha += hLinha;
-        GUI.Label(new Rect(rTip.x + 12f, yLinha, 130f, hLinha), "» Velocidade:", stLinhaEsq);
+        GUI.Label(new Rect(rTip.x + 12f, yLinha, 130f, hLinha), IdiomaOrbit.Traduzir("» Velocidade:"), stLinhaEsq);
         stLinhaDir.normal.textColor = Color.white;
         GUI.Label(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), velocidade, stLinhaDir);
 
@@ -5159,6 +5206,7 @@ public class HUDXbox : MonoBehaviour
 
     private void DesenharTextoComSombra(Rect area, string texto, GUIStyle estiloBase)
     {
+        texto = IdiomaOrbit.Traduzir(texto); // idioma
         // Faixa sutil escura atrás do texto para dar leitura perfeita sem duplicar a fonte
         Color corAnt = GUI.color;
         GUI.color = new Color(0.02f, 0.05f, 0.10f, 0.55f);
@@ -5874,7 +5922,7 @@ public class HUDXbox : MonoBehaviour
             DesenharTextoComSombra(new Rect(moldura.x, moldura.y + 112f, moldura.width, 40f), "ETs  &  MUTANTES", estiloLogoSubtitulo);
 
             GUI.Label(new Rect(moldura.x + 60f, moldura.y + 165f, moldura.width - 120f, 30f),
-                "Ação • Estratégia em Tempo Real • Conquista de Bases", estiloCardNormal);
+                IdiomaOrbit.Traduzir("Ação • Estratégia em Tempo Real • Conquista de Bases"), estiloCardNormal);
 
             Rect btnIniciar = new Rect((w - 380f) / 2f, moldura.y + 225f, 380f, 64f);
             // Botão verde do kit desenhado (antes era o botão cinza
@@ -5948,7 +5996,7 @@ public class HUDXbox : MonoBehaviour
             estiloTituloModos.fontSize = Mathf.RoundToInt(34f * OpcoesOrbit.FatorTexto);
             estiloTituloModos.alignment = TextAnchor.MiddleCenter;
             estiloTituloModos.normal.textColor = new Color(0.55f, 0.97f, 1f);
-            GUI.Label(placa, "MODOS DE JOGO", estiloTituloModos);
+            GUI.Label(placa, IdiomaOrbit.Traduzir("MODOS DE JOGO"), estiloTituloModos);
 
             // 3 cards verticais de vidro escuro, centralizados.
             float largCard = 330f;
@@ -5967,7 +6015,6 @@ public class HUDXbox : MonoBehaviour
                 2,
                 ObterArteModo(0, imgCardBatalhaLivre)))
             {
-                difSelecionada = 0;
                 focoBatalhaLivre = 0;
                 telaAtual = TelaMenu.PrepBatalhaLivre;
             }
@@ -6041,7 +6088,7 @@ public class HUDXbox : MonoBehaviour
             DesenharPainelVidroEscuro(painelEsq, new Color(0.18f, 0.85f, 1f));
             DesenharCantoneiras(painelEsq, new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
             GUI.Label(new Rect(painelEsq.x, painelEsq.y + 6f, painelEsq.width, 24f),
-                "1. SELEÇÃO DE MAPA", estiloSecao);
+                IdiomaOrbit.Traduzir("1. SELEÇÃO DE MAPA"), estiloSecao);
 
             string[] nomesMapas = { "Mapa 1: Planície", "Mapa 2: Deserto", "Mapa 3: Base Lunar", "Mapa 4: Pântano", "Mapa 5: Cratera" };
             float areaMapasY = painelEsq.y + 34f;
@@ -6085,7 +6132,7 @@ public class HUDXbox : MonoBehaviour
                 AjustarFonteParaCaber(stItem, nomesMapas[m],
                     rMapa.width - 52f, 10);
                 GUI.Label(new Rect(rMapa.x + 12f, rMapa.yMax - 33f,
-                    rMapa.width - 52f, 30f), nomesMapas[m], stItem);
+                    rMapa.width - 52f, 30f), IdiomaOrbit.Traduzir(nomesMapas[m]), stItem);
                 if (selM)
                 {
                     GUIStyle stCheck = new GUIStyle(estiloHeaderTexto);
@@ -6115,8 +6162,8 @@ public class HUDXbox : MonoBehaviour
             GUIStyle stDifTit = new GUIStyle(estiloSecao);
             stDifTit.fontSize = 13;
             GUI.Label(new Rect(painelDif.x, difY, painelDif.width, 20f),
-                "DIFICULDADE", stDifTit);
-            string[] nomesDif = { "FÁCIL", "NORMAL", "DIFÍCIL" };
+                IdiomaOrbit.Traduzir("DIFICULDADE"), stDifTit);
+            string[] nomesDif = { "FÁCIL", "NORMAL", "AVANÇADO" };
             Color[] coresDif =
             {
                 new Color(0.22f, 0.90f, 0.48f),
@@ -6131,10 +6178,10 @@ public class HUDXbox : MonoBehaviour
                     difY + 26f, largDif, altDif);
                 bool hoverD = rDif.Contains(Event.current.mousePosition);
                 if (hoverD && MouseMexeu()) focoBatalhaLivre = 5 + d;
-                bool selD = (difSelecionada == d);
+                bool selD = (difLivreSelecionada == d);
                 if (BotaoComSom(rDif, GUIContent.none, GUIStyle.none))
                 {
-                    difSelecionada = d;
+                    difLivreSelecionada = d;
                     focoBatalhaLivre = 5 + d;
                 }
                 // Botao desenhado por dificuldade/estado (kit novo);
@@ -6159,11 +6206,13 @@ public class HUDXbox : MonoBehaviour
                     }
                 }
                 GUIStyle stDif = new GUIStyle(estiloHeaderTexto);
-                stDif.fontSize = 12;
                 stDif.fontSize = 13;
                 stDif.normal.textColor = selD ? Color.white
                     : coresDif[d];
-                GUI.Label(rDif, (selD ? "✓ " : "") + nomesDif[d], stDif);
+                string txtDifBtn = (selD ? "✓ " : "") + nomesDif[d];
+                AjustarFonteParaCaber(stDif, txtDifBtn,
+                    rDif.width - 6f, 9);
+                GUI.Label(rDif, IdiomaOrbit.Traduzir(txtDifBtn), stDif);
             }
             Rect rPilRec = new Rect(painelDif.x + 12f,
                 difY + 30f + altDif, painelDif.width - 24f, 30f);
@@ -6180,8 +6229,9 @@ public class HUDXbox : MonoBehaviour
             stRecomp.fontSize = 13;
             stRecomp.fontStyle = FontStyle.Normal;
             stRecomp.normal.textColor = new Color(1f, 0.88f, 0.45f);
-            string txtRecomp = "Recompensa: +"
-                + (120 + difSelecionada * 50) + " MOEDAS";
+            string txtRecomp = "Vitória: +"
+                + GameManager.RecompensaMoedasLivre(
+                    difLivreSelecionada) + " MOEDAS";
             DesenharTextoComIconeKit(rPilRec,
                 "Icone_Moeda", txtRecomp, txtRecomp, stRecomp);
 
@@ -6191,7 +6241,7 @@ public class HUDXbox : MonoBehaviour
             Rect painelCentro = new Rect(centroX, painelY, centroLarg, painelH);
             DesenharPreviewCentralBatalhaLivre(painelCentro, perfil,
                 nomesMapas[mapaLivreSelecionado],
-                nomesDif[difSelecionada], coresDif[difSelecionada]);
+                nomesDif[difLivreSelecionada], coresDif[difLivreSelecionada]);
             DesenharCantoneiras(painelCentro,
                 new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
 
@@ -6200,7 +6250,7 @@ public class HUDXbox : MonoBehaviour
             DesenharPainelVidroEscuro(painelDir, new Color(0.18f, 0.85f, 1f));
             DesenharCantoneiras(painelDir, new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
             GUI.Label(new Rect(painelDir.x, painelDir.y + 6f, painelDir.width, 24f),
-                "2. PERSONAGEM E SKIN", estiloSecao);
+                IdiomaOrbit.Traduzir("2. PERSONAGEM E SKIN"), estiloSecao);
 
             // Sem ABRIR BOLSA (pedido do Edlu): os 3 blocos que
             // sobram dividem a altura toda, sem buraco.
@@ -6256,7 +6306,7 @@ public class HUDXbox : MonoBehaviour
             stTituloSlots.normal.textColor = new Color(0.85f, 0.96f, 1f);
             GUI.Label(new Rect(painelSlots.x + 14f, painelSlots.y + 4f,
                 painelSlots.width - 28f, 20f),
-                "≫ ESQUADRA DE COMBATE",
+                IdiomaOrbit.Traduzir("≫ ESQUADRA DE COMBATE"),
                 stTituloSlots);
 
             float largSlot = (largGrupo - 36f - 4f * 12f) / 5f;
@@ -6315,7 +6365,7 @@ public class HUDXbox : MonoBehaviour
                 "INICIAR MODO LIVRE!",
                 focoBatalhaLivre == 15 || hoverIniciarBL))
                 GameManager.Instance.IniciarModoBatalhaLivre(
-                    mapaLivreSelecionado, difSelecionada);
+                    mapaLivreSelecionado, difLivreSelecionada);
 
             if (slotParaTooltip >= 0 && slotAbertoParaTroca == -1)
             {
@@ -6367,9 +6417,9 @@ public class HUDXbox : MonoBehaviour
                 stTitGav.normal.textColor = new Color(0.75f, 0.96f, 1f);
                 GUI.Label(new Rect(rGaveta.x, rGaveta.y + 8f,
                     rGaveta.width, 24f),
-                    "ESCOLHA O SOLDADO PARA A POSIÇÃO "
+                    IdiomaOrbit.Traduzir("ESCOLHA O SOLDADO PARA A POSIÇÃO "
                     + (slotAbertoParaTroca + 1)
-                    + Btn(" ([B] Fechar)", " ([ESC] Fechar)"), stTitGav);
+                    + Btn(" ([B] Fechar)", " ([ESC] Fechar)")), stTitGav);
 
                 for (int i = 0; i < disponiveis.Count; i++)
                 {
@@ -6478,9 +6528,9 @@ public class HUDXbox : MonoBehaviour
                     ? new Color(0.50f, 0.54f, 0.58f)
                     : (nivelAtivo ? Color.white
                         : new Color(0.80f, 0.86f, 0.92f));
-                GUI.Label(rNivel, nivelLiberado
+                GUI.Label(rNivel, IdiomaOrbit.Traduzir(nivelLiberado
                     ? ((nivelAtivo ? "► " : "") + niveis[n])
-                    : (niveis[n] + " [BLOQUEADO]"), stNiv);
+                    : (niveis[n] + " [BLOQUEADO]")), stNiv);
             }
 
             string dicaDesbloqueio =
@@ -6503,7 +6553,7 @@ public class HUDXbox : MonoBehaviour
             stDica.fontSize = 12;
             stDica.fontStyle = FontStyle.Normal;
             stDica.normal.textColor = new Color(1f, 0.88f, 0.45f);
-            GUI.Label(rDica, "⚠ " + dicaDesbloqueio, stDica);
+            GUI.Label(rDica, IdiomaOrbit.Traduzir("⚠ " + dicaDesbloqueio), stDica);
 
             int maxDesbloqueada = Mathf.Clamp(
                 perfil.faseCampanhaDesbloqueada[Mathf.Clamp(difSelecionada, 0, 2)], 1, 10);
@@ -6556,9 +6606,9 @@ public class HUDXbox : MonoBehaviour
                     ? new Color(0.50f, 0.54f, 0.58f) : Color.white;
                 GUI.Label(new Rect(rFase.x + 6f, rFase.y + 6f,
                     rFase.width - 12f, 24f),
-                    "FASE " + f + (liberada
+                    IdiomaOrbit.Traduzir("FASE " + f + (liberada
                         ? ": " + nomesCenarios[idxMapa].ToUpperInvariant()
-                        : ""), stNumFase);
+                        : "")), stNumFase);
 
                 float meioY = rFase.y + 34f;
                 float meioH = rFase.height - 34f - 34f;
@@ -6581,10 +6631,10 @@ public class HUDXbox : MonoBehaviour
                     // Valor real da vitória (com bônus de chefe;
                     // repetir fase concluída paga 40%).
                     GUI.Label(rPilFase,
-                        (faseConcluida ? "Repetir: +" : "Recompensa: +") +
+                        IdiomaOrbit.Traduzir((faseConcluida ? "Repetir: +" : "Recompensa: +") +
                         GameManager.RecompensaMoedasCampanha(
                             difSelecionada, f, !faseConcluida) +
-                        " Moedas", stRecompFase);
+                        " Moedas"), stRecompFase);
                 }
                 else if (texCadeado != null)
                 {
@@ -6628,7 +6678,7 @@ public class HUDXbox : MonoBehaviour
                             : (faseConcluida
                                 ? (selecionada ? "► CONCLUÍDA" : "✓ CONCLUÍDA")
                                 : (selecionada ? "► PRONTA" : "LIBERADA"))));
-                GUI.Label(rSelo, txtSelo, stSelo);
+                GUI.Label(rSelo, IdiomaOrbit.Traduzir(txtSelo), stSelo);
             }
 
             float rodapeY = janelaTorre.yMax - rodapeH + 4f;
@@ -6697,7 +6747,7 @@ public class HUDXbox : MonoBehaviour
             DesenharPainelVidroEscuro(painelEsq, new Color(0.18f, 0.85f, 1f));
             DesenharCantoneiras(painelEsq, new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
             GUI.Label(new Rect(painelEsq.x, painelEsq.y + 6f, painelEsq.width, 24f),
-                "1. MAPA DE CERCO", estiloSecao);
+                IdiomaOrbit.Traduzir("1. MAPA DE CERCO"), estiloSecao);
 
             float altRecorde = Mathf.Clamp(painelH * 0.13f, 52f, 68f);
             float mapasY = painelEsq.y + 34f;
@@ -6740,7 +6790,7 @@ public class HUDXbox : MonoBehaviour
                     : new Color(0.84f, 0.88f, 0.94f);
                 GUI.Label(new Rect(textoMapaX, rMapaSob.y + 4f,
                     rMapaSob.width - 110f, rMapaSob.height * 0.48f),
-                    (selM ? "► " : "") + nomesMapasSob[m], stTitMapa);
+                    IdiomaOrbit.Traduzir((selM ? "► " : "") + nomesMapasSob[m]), stTitMapa);
                 GUIStyle stSubMapa = new GUIStyle(estiloHeaderTexto);
                 stSubMapa.fontSize = 11;
                 stSubMapa.fontStyle = FontStyle.Normal;
@@ -6750,7 +6800,7 @@ public class HUDXbox : MonoBehaviour
                 GUI.Label(new Rect(textoMapaX,
                     rMapaSob.y + rMapaSob.height * 0.52f,
                     rMapaSob.width - 110f, rMapaSob.height * 0.42f),
-                    descFrentesSob[m], stSubMapa);
+                    IdiomaOrbit.Traduzir(descFrentesSob[m]), stSubMapa);
             }
 
             Rect rRecorde = new Rect(painelEsq.x + 12f,
@@ -6765,11 +6815,11 @@ public class HUDXbox : MonoBehaviour
             // mostrada é a real deste mapa (vitória 500 + 100 por
             // mapa; o "+25 por onda" antigo não existia no código).
             GUI.Label(rRecorde,
-                "★ RECORDE: " + Mathf.Max(
+                IdiomaOrbit.Traduzir("★ RECORDE: " + Mathf.Max(
                     perfil.recordeOndasSobrevivencia,
                     ProgressoOrbit.melhorOnda) +
                 " ONDAS\nVitória neste mapa: " +
-                (500 + mapaSobSelecionado * 100) + " moedas", stRec);
+                (500 + mapaSobSelecionado * 100) + " moedas"), stRec);
 
             // ---------- centro: arena ----------
             float centroX = painelEsq.xMax + 14f;
@@ -6786,7 +6836,7 @@ public class HUDXbox : MonoBehaviour
             DesenharPainelVidroEscuro(painelDir, new Color(0.18f, 0.85f, 1f));
             DesenharCantoneiras(painelDir, new Color(0.35f, 0.92f, 1f, 0.8f), 20f, 2.5f);
             GUI.Label(new Rect(painelDir.x, painelDir.y + 6f, painelDir.width, 24f),
-                "2. DEFESA E ESQUADRA", estiloSecao);
+                IdiomaOrbit.Traduzir("2. DEFESA E ESQUADRA"), estiloSecao);
 
             float altSeletor = Mathf.Clamp(painelH * 0.13f, 52f, 72f);
             Rect rBtnLiderSob = new Rect(painelDir.x + 12f,
@@ -6828,7 +6878,7 @@ public class HUDXbox : MonoBehaviour
             float esquadraTitY = rBtnSkinSob.yMax + 10f;
             GUI.Label(new Rect(painelDir.x + 12f, esquadraTitY,
                 painelDir.width - 24f, 20f),
-                "ESQUADRA EQUIPADA (5 POSIÇÕES)", stSubEsquadra);
+                IdiomaOrbit.Traduzir("ESQUADRA EQUIPADA (5 POSIÇÕES)"), stSubEsquadra);
 
             float linhasY = esquadraTitY + 24f;
             // Sem EDITAR ESQUADRA NA BOLSA (pedido do Edlu): as 5
@@ -6864,7 +6914,7 @@ public class HUDXbox : MonoBehaviour
                 stLinha.normal.textColor = Color.white;
                 GUI.Label(new Rect(nomeX, rLinhaSlot.y,
                         rLinhaSlot.xMax - 78f - nomeX, rLinhaSlot.height),
-                    (s + 1) + ". " + trS.nomeCurto, stLinha);
+                    IdiomaOrbit.Traduzir((s + 1) + ". " + trS.nomeCurto), stLinha);
                 DesenharCustoEnergia(new Rect(rLinhaSlot.xMax - 76f,
                     rLinhaSlot.y + 4f, 70f, rLinhaSlot.height - 8f),
                     trS.custoEnergiaPartida, 12);
@@ -7062,10 +7112,10 @@ public class HUDXbox : MonoBehaviour
         GUI.Label(new Rect(textoTopoX, barraXp.yMax + 5f,
             barraXp.width,
             Mathf.Max(16f, cardTopo.yMax - barraXp.yMax - 9f)),
-            ProgressoOrbit.PatenteMaxima
+            IdiomaOrbit.Traduzir(ProgressoOrbit.PatenteMaxima
                 ? "Patente máxima alcançada: General Nv. 5!"
                 : "Faltam " + ProgressoOrbit.XpParaProximaPatente +
-                    " XP para " + ProgressoOrbit.NomeProximaPatente,
+                    " XP para " + ProgressoOrbit.NomeProximaPatente),
             stFaltam);
         y += altTopo + 10f;
 
@@ -7149,16 +7199,16 @@ public class HUDXbox : MonoBehaviour
             GUI.Label(new Rect(textoCelX,
                 celula.y + altCelula * 0.06f, largTextoCel,
                 altCelula * 0.44f),
-                (iconeCelula != null ? "" : (alcancada ? "★ " : "☆ ")) +
-                ProgressoOrbit.NomePatenteIndice(i), stCelulaNome);
+                IdiomaOrbit.Traduzir((iconeCelula != null ? "" : (alcancada ? "★ " : "☆ ")) +
+                ProgressoOrbit.NomePatenteIndice(i)), stCelulaNome);
             stCelulaXp.normal.textColor = alcancada
                 ? new Color(0.70f, 0.95f, 0.85f)
                 : new Color(0.55f, 0.65f, 0.78f, 0.90f);
             GUI.Label(new Rect(textoCelX,
                 celula.y + altCelula * 0.52f, largTextoCel,
                 altCelula * 0.42f),
-                ProgressoOrbit.XpNecessarioPatenteIndice(i) + " XP" +
-                (atual ? "  • ATUAL" : ""), stCelulaXp);
+                IdiomaOrbit.Traduzir(ProgressoOrbit.XpNecessarioPatenteIndice(i) + " XP" +
+                (atual ? "  • ATUAL" : "")), stCelulaXp);
 
             if (!alcancada)
             {
@@ -7277,11 +7327,11 @@ public class HUDXbox : MonoBehaviour
             float faixaTitCard = Mathf.Clamp(card.height * 0.46f, 20f, 28f);
             GUI.Label(new Rect(textoCardX, card.y + 3f,
                 card.xMax - textoCardX - 8f, faixaTitCard),
-                titulosStats[i], stCardTitulo);
+                IdiomaOrbit.Traduzir(titulosStats[i]), stCardTitulo);
             GUI.Label(new Rect(card.x + 12f, card.y + 3f + faixaTitCard,
                 card.width - 24f,
                 Mathf.Max(14f, card.height - faixaTitCard - 7f)),
-                detalhesStats[i], stCardDetalhe);
+                IdiomaOrbit.Traduzir(detalhesStats[i]), stCardDetalhe);
         }
 
         // Próximas conquistas: as mais perto de completar, barra real.
@@ -7309,7 +7359,7 @@ public class HUDXbox : MonoBehaviour
             DesenharPlacaProgresso(card, false);
             GUI.Label(new Rect(card.x + 16f, card.center.y - 16f,
                 card.width - 32f, 32f),
-                "Todas as famílias no nível 5! ★", stConqNome);
+                IdiomaOrbit.Traduzir("Todas as famílias no nível 5! ★"), stConqNome);
         }
         for (int i = 0; i < proximas.Count; i++)
         {
@@ -7342,7 +7392,7 @@ public class HUDXbox : MonoBehaviour
             float faixaBarra = 11f;
             GUI.Label(new Rect(textoConqX, card.y + 3f,
                 card.xMax - textoConqX - 132f, faixaNome),
-                c.nome + "  Nv. " + c.NivelAtual + "/5", stConqNome);
+                IdiomaOrbit.Traduzir(c.nome + "  Nv. " + c.NivelAtual + "/5"), stConqNome);
             GUI.Label(new Rect(card.xMax - 128f, card.y + 3f, 116f,
                 faixaNome),
                 c.Progresso + "/" + c.MetaAtual + " • " +
@@ -7355,9 +7405,9 @@ public class HUDXbox : MonoBehaviour
             GUI.Label(new Rect(textoConqX, barraY + faixaBarra + 3f,
                 card.xMax - textoConqX - 12f,
                 Mathf.Max(14f, card.yMax - barraY - faixaBarra - 7f)),
-                c.DescricaoAtual + "  (+" +
+                IdiomaOrbit.Traduzir(c.DescricaoAtual + "  (+" +
                 c.ProximoNivel.recompensaXp + " XP, +" +
-                c.ProximoNivel.recompensaMoedas + " moedas)",
+                c.ProximoNivel.recompensaMoedas + " moedas)"),
                 stConqDesc);
         }
     }
@@ -7452,9 +7502,9 @@ public class HUDXbox : MonoBehaviour
             largCompletas - 64f, 11);
         GUI.Label(new Rect(completasX, janela.y + 8f,
             largCompletas - 64f, 24f),
-            "NÍVEIS COMPLETOS: " + completas + " / " + total +
+            IdiomaOrbit.Traduzir("NÍVEIS COMPLETOS: " + completas + " / " + total +
             "  (" + ProgressoOrbit.TotalFamiliasConcluidas +
-            "/20 famílias no Nv. 5)", stCompletas);
+            "/20 famílias no Nv. 5)"), stCompletas);
         GUIStyle stPercentual = CriarEstiloLobby(estiloHeaderTexto);
         stPercentual.fontSize = 14;
         stPercentual.alignment = TextAnchor.MiddleCenter;
@@ -7488,7 +7538,7 @@ public class HUDXbox : MonoBehaviour
             stFiltro.normal.textColor = selecionado
                 ? Color.white
                 : new Color(0.72f, 0.84f, 0.94f);
-            GUI.Label(areaFiltro, nomesFiltro[i], stFiltro);
+            GUI.Label(areaFiltro, IdiomaOrbit.Traduzir(nomesFiltro[i]), stFiltro);
             if (BotaoComSom(areaFiltro, GUIContent.none, GUIStyle.none))
             {
                 filtroConquistas = i;
@@ -7527,9 +7577,9 @@ public class HUDXbox : MonoBehaviour
             stVazio.normal.textColor = new Color(0.85f, 0.93f, 1f);
             GUI.Label(new Rect(conteudoX, gradeY + gradeH / 2f - 20f,
                 conteudoW, 40f),
-                filtroConquistas == 2
+                IdiomaOrbit.Traduzir(filtroConquistas == 2
                     ? "Nenhuma família no nível 5 ainda — siga evoluindo!"
-                    : "Todas as famílias no nível 5! ★", stVazio);
+                    : "Todas as famílias no nível 5! ★"), stVazio);
             return;
         }
 
@@ -7640,13 +7690,13 @@ public class HUDXbox : MonoBehaviour
                 largTexto - recompensaW - 10f, 10);
             GUI.Label(new Rect(textoX, nomeY,
                 largTexto - recompensaW - 10f, nomeH),
-                textoNome, stNome);
+                IdiomaOrbit.Traduzir(textoNome), stNome);
             Rect areaRecompensa = new Rect(
                 card.xMax - 16f - recompensaW, nomeY,
                 recompensaW, nomeH);
             if (feita)
             {
-                GUI.Label(areaRecompensa, "✓ CONCLUÍDA",
+                GUI.Label(areaRecompensa, IdiomaOrbit.Traduzir("✓ CONCLUÍDA"),
                     stConcluida);
             }
             else
@@ -7662,7 +7712,7 @@ public class HUDXbox : MonoBehaviour
                         ? " NO SALDO" : " MOEDAS");
                 AjustarFonteParaCaber(stRecompensa,
                     textoRecompensa, recompensaW - 24f, 10);
-                GUI.Label(areaRecompensa, textoRecompensa,
+                GUI.Label(areaRecompensa, IdiomaOrbit.Traduzir(textoRecompensa),
                     stRecompensa);
             }
 
@@ -7670,7 +7720,7 @@ public class HUDXbox : MonoBehaviour
             AjustarFonteParaCaber(stDesc, c.DescricaoAtual,
                 largTexto, 9);
             GUI.Label(new Rect(textoX, descY, largTexto, descH),
-                c.DescricaoAtual, stDesc);
+                IdiomaOrbit.Traduzir(c.DescricaoAtual), stDesc);
 
             // Bolinhas dos 5 níveis (cheias = já desbloqueados)
             // + texto da próxima meta.
@@ -7701,7 +7751,7 @@ public class HUDXbox : MonoBehaviour
                 card.xMax - 16f - textoNiveisX, 9);
             GUI.Label(new Rect(textoNiveisX, niveisY,
                 card.xMax - 16f - textoNiveisX, niveisH),
-                textoNiveis, stNiveis);
+                IdiomaOrbit.Traduzir(textoNiveis), stNiveis);
 
             // Barra segmentada real + atual/meta e porcentagem.
             float contagemW = 150f;
@@ -7826,7 +7876,7 @@ public class HUDXbox : MonoBehaviour
 
 
 
-        // ---------- dados reais (as 7 opções de sempre) ----------
+        // ---------- dados reais (7 de sempre + idioma) ----------
         string[] nomesQualidade = { "Baixa", "Média", "Alta" };
         string[] rotulos =
         {
@@ -7836,7 +7886,8 @@ public class HUDXbox : MonoBehaviour
             "Reduzir tremida da câmera",
             "Reduzir clarões",
             "Texto maior",
-            "Alto contraste"
+            "Alto contraste",
+            "Idioma / Language"
         };
         bool[] ligados =
         {
@@ -7844,7 +7895,8 @@ public class HUDXbox : MonoBehaviour
             OpcoesOrbit.reduzirTremida,
             OpcoesOrbit.reduzirClaroes,
             OpcoesOrbit.textoMaior,
-            OpcoesOrbit.altoContraste
+            OpcoesOrbit.altoContraste,
+            false // idioma: segmentos, nao toggle
         };
         float[] volumes =
         {
@@ -7858,16 +7910,16 @@ public class HUDXbox : MonoBehaviour
         float topoConteudo = janela.y + 56f;
         float rodapeH = 10f;
         float alturaUtil = janela.yMax - rodapeH - topoConteudo;
-        // 3 cabeçalhos de seção + 7 linhas + respiros; a linha
-        // encolhe em tela baixa para caber inteira, sem cortar.
+        // 4 cabeçalhos de seção + 8 linhas (idioma entrou) +
+        // respiros; a linha encolhe em tela baixa p/ caber.
         float altSecao = Mathf.Clamp(alturaUtil * 0.066f, 24f, 30f);
         float espLinha = 8f;
         float espSecao = 14f;
         float altLinha = Mathf.Clamp(
-            (alturaUtil - altSecao * 3f - espLinha * 4f -
-                espSecao * 2f) / 7f, 28f, 60f);
-        float alturaTotal = altSecao * 3f + altLinha * 7f +
-            espLinha * 4f + espSecao * 2f;
+            (alturaUtil - altSecao * 4f - espLinha * 4f -
+                espSecao * 3f) / 8f, 22f, 60f);
+        float alturaTotal = altSecao * 4f + altLinha * 8f +
+            espLinha * 4f + espSecao * 3f;
         float y = topoConteudo +
             Mathf.Max(0f, (alturaUtil - alturaTotal) / 2f);
 
@@ -7887,13 +7939,13 @@ public class HUDXbox : MonoBehaviour
         stSegmento.alignment = TextAnchor.MiddleCenter;
 
         string[] secoes = { "ÁUDIO", "VÍDEO & GRÁFICOS",
-            "ACESSIBILIDADE & CONFORTO" };
-        int[] linhasPorSecao = { 2, 1, 4 };
+            "ACESSIBILIDADE & CONFORTO", "IDIOMA / LANGUAGE" };
+        int[] linhasPorSecao = { 2, 1, 4, 1 };
         int indice = 0;
         for (int s = 0; s < secoes.Length; s++)
         {
             // Plaquinha da seção + linha até a direita (referência).
-            float largPlaquinha = s == 2 ? 300f : 210f;
+            float largPlaquinha = s == 2 ? 300f : s == 3 ? 260f : 210f;
             Rect plaquinha = new Rect(conteudoX, y, largPlaquinha,
                 altSecao - 4f);
             Texture2D texPlaquinha =
@@ -7925,7 +7977,12 @@ public class HUDXbox : MonoBehaviour
             for (int l = 0; l < linhasPorSecao[s]; l++, indice++)
             {
                 Rect linha = new Rect(conteudoX, y, conteudoW, altLinha);
-                bool hover = linha.Contains(Event.current.mousePosition);
+                // Hover só conta no mouse/teclado (como nas outras
+                // telas): com o controle mandando, o mouse parado
+                // sobre uma linha acendia uma segunda linha além da
+                // focada e o jogador não sabia onde estava.
+                bool hover = !ultimoFoiControle
+                    && linha.Contains(Event.current.mousePosition);
                 if (hover && MouseMexeu()) focoOpcoes = indice;
                 bool focado = focoOpcoes == indice;
 
@@ -7976,6 +8033,21 @@ public class HUDXbox : MonoBehaviour
                             AjustarOpcao(indice, -1);
                         }
                     }
+                    else if (indice == 7)
+                    {
+                        // Idioma em segmentos (pt-BR | English);
+                        // clique no segmento escolhe, no rotulo volta.
+                        int segmento = Mathf.Clamp(Mathf.FloorToInt(
+                            (clique.x - controleX) /
+                            (controleW /
+                                IdiomaOrbit.QuantidadeDisponivel)),
+                            0, IdiomaOrbit.QuantidadeDisponivel - 1);
+                        if (clique.x >= controleX)
+                            IdiomaOrbit.Definir(
+                                (IdiomaOrbitTipo)segmento);
+                        else
+                            AjustarOpcao(indice, -1);
+                    }
                     else
                     {
                         AjustarOpcao(indice, 1);
@@ -7986,8 +8058,12 @@ public class HUDXbox : MonoBehaviour
                 if (focado) DesenharCantoneiras(linha,
                     new Color(0.45f, 0.97f, 1f, 0.95f), 18f, 3f);
 
+                // No alto contraste a linha focada ganha o amarelo
+                // claro do resto do jogo: branco contra azul quase
+                // branco não distinguia o foco nessa tela.
                 stRotulo.normal.textColor = focado
-                    ? Color.white
+                    ? (OpcoesOrbit.altoContraste
+                        ? new Color(1f, 0.95f, 0.35f) : Color.white)
                     : new Color(0.90f, 0.95f, 1f);
                 DesenharLabelLobby(new Rect(linha.x + 22f, linha.y,
                     controleX - linha.x - 30f, linha.height),
@@ -8037,8 +8113,10 @@ public class HUDXbox : MonoBehaviour
                     float segW = controleW / 3f;
                     for (int q = 0; q < 3; q++)
                     {
+                        float altSegQ = Mathf.Min(34f, altLinha - 2f);
                         Rect seg = new Rect(controleX + q * segW,
-                            linha.center.y - 17f, segW - 4f, 34f);
+                            linha.center.y - altSegQ / 2f,
+                            segW - 4f, altSegQ);
                         bool escolhido =
                             OpcoesOrbit.qualidadeGrafica == q;
                         Color corAntQ = GUI.color;
@@ -8055,9 +8133,47 @@ public class HUDXbox : MonoBehaviour
                         stSegmento.normal.textColor = escolhido
                             ? Color.white
                             : new Color(0.72f, 0.84f, 0.94f);
-                        GUI.Label(seg, escolhido
+                        GUI.Label(seg, IdiomaOrbit.Traduzir(escolhido
                             ? "◀ " + nomesQualidade[q] + " ▶"
-                            : nomesQualidade[q], stSegmento);
+                            : nomesQualidade[q]), stSegmento);
+                    }
+                }
+                else if (indice == 7)
+                {
+                    // Idioma: segmentos com o nome no proprio
+                    // idioma; espanhol depois entra sozinho aqui
+                    // ao subir QuantidadeDisponivel (IdiomaOrbit).
+                    float segW = controleW /
+                        IdiomaOrbit.QuantidadeDisponivel;
+                    float altSeg = Mathf.Min(34f, altLinha - 2f);
+                    for (int q = 0;
+                        q < IdiomaOrbit.QuantidadeDisponivel; q++)
+                    {
+                        Rect seg = new Rect(controleX + q * segW,
+                            linha.center.y - altSeg / 2f,
+                            segW - 4f, altSeg);
+                        bool escolhido =
+                            (int)IdiomaOrbit.Atual == q;
+                        Color corAntI = GUI.color;
+                        GUI.color = escolhido
+                            ? new Color(0.10f, 0.42f, 0.58f, 0.98f)
+                            : new Color(0.05f, 0.13f, 0.22f, 0.92f);
+                        GUI.DrawTexture(seg, texBranca);
+                        GUI.color = Color.white;
+                        DesenharBordaRetangulo(seg, escolhido
+                            ? new Color(0.45f, 0.97f, 1f, 0.98f)
+                            : new Color(0.30f, 0.70f, 0.90f, 0.40f),
+                            escolhido ? 2f : 1.2f);
+                        GUI.color = corAntI;
+                        stSegmento.normal.textColor = escolhido
+                            ? Color.white
+                            : new Color(0.72f, 0.84f, 0.94f);
+                        string nomeIdioma =
+                            IdiomaOrbit.NomeExibicao(
+                                (IdiomaOrbitTipo)q);
+                        GUI.Label(seg, escolhido
+                            ? "◀ " + nomeIdioma + " ▶"
+                            : nomeIdioma, stSegmento);
                     }
                 }
                 else
@@ -8086,8 +8202,8 @@ public class HUDXbox : MonoBehaviour
                     GUI.color = corAntT;
                     GUI.Label(new Rect(pilula.xMax + 18f, linha.y,
                         controleW - 84f, linha.height),
-                        "◀ " + (ligado ? "LIGADO" : "DESLIGADO") +
-                        " ▶", stValor);
+                        IdiomaOrbit.Traduzir("◀ " + (ligado ? "LIGADO" : "DESLIGADO") +
+                        " ▶"), stValor);
                 }
 
                 y += altLinha + (l < linhasPorSecao[s] - 1
@@ -8270,7 +8386,7 @@ public class HUDXbox : MonoBehaviour
             "Tiro triplo.",
             "Poder especial do personagem.",
             "Zoom da câmera (LT aproxima, RT afasta).",
-            "Evoluir posto avançado próximo."
+            "Evoluir base central ou posto avançado próximo."
         };
         float altLinhaVoar = (cardVoar.height - altCab - 28f) / 6f;
         for (int i = 0; i < 6; i++)
@@ -8451,7 +8567,7 @@ public class HUDXbox : MonoBehaviour
         DesenharBordaRetangulo(caixinha,
             new Color(0.45f, 0.92f, 1f, 0.85f), 1.5f);
         GUI.color = corAnt;
-        GUI.Label(caixinha, tecla, stTecla);
+        GUI.Label(caixinha, IdiomaOrbit.Traduzir(tecla), stTecla);
         GUIStyle stLinha = CriarEstiloLobby(stTexto);
         stLinha.alignment = TextAnchor.MiddleLeft;
         DesenharLabelLobby(new Rect(caixinha.xMax + 12f, linha.y + 4f,
@@ -10124,7 +10240,7 @@ public class HUDXbox : MonoBehaviour
             stTitPop.fontSize = 18;
             stTitPop.normal.textColor = temSaldo ? Color.white : new Color(1f, 0.45f, 0.40f);
             GUI.Label(new Rect(popup.x + 20f, popup.y + 18f, popup.width - 40f, 30f),
-                temSaldo ? "CONFIRMAR AQUISIÇÃO" : "MOEDAS INSUFICIENTES", stTitPop);
+                IdiomaOrbit.Traduzir(temSaldo ? "CONFIRMAR AQUISIÇÃO" : "MOEDAS INSUFICIENTES"), stTitPop);
 
             GUIStyle stDescPop = new GUIStyle(estiloHeaderTexto);
             stDescPop.fontSize = 14;
@@ -10133,7 +10249,7 @@ public class HUDXbox : MonoBehaviour
             string pergunta = temSaldo
                 ? ("Deseja gastar " + compraItemPreco + " moedas\npara desbloquear \"" + compraItemNome + "\"?")
                 : ("Este item custa " + compraItemPreco + " moedas,\nmas você possui apenas " + perfil.moedas + " moedas.");
-            GUI.Label(new Rect(popup.x + 24f, popup.y + 62f, popup.width - 48f, 84f), pergunta, stDescPop);
+            GUI.Label(new Rect(popup.x + 24f, popup.y + 62f, popup.width - 48f, 84f), IdiomaOrbit.Traduzir(pergunta), stDescPop);
 
             Rect btnSim = new Rect(popup.x + 45f, popup.y + 190f, 262f, 56f);
             if (btnSim.Contains(Event.current.mousePosition) && MouseMexeu()) focoPopupCompra = 0;
@@ -10334,14 +10450,14 @@ public class HUDXbox : MonoBehaviour
         stRendaTopo.alignment = TextAnchor.MiddleCenter;
         GUI.Label(new Rect(placaEnergia.x, placaEnergia.y + 27f,
                 placaEnergia.width, 17f),
-            "+" + rendaPorSegundo + "/s  ENERGIA", stRendaTopo);
+            IdiomaOrbit.Traduzir("+" + rendaPorSegundo + "/s  ENERGIA"), stRendaTopo);
 
         // Título do modo discreto abaixo da placa central.
         GUIStyle stModoTopo = EstiloTextoBatalha(11,
             new Color(0.80f, 0.92f, 1f, 0.90f), false);
         stModoTopo.alignment = TextAnchor.MiddleCenter;
         GUI.Label(new Rect(centroTopo - 220f, 54f, 440f, 18f),
-            GameManager.Instance.ObterTituloModoAtual(), stModoTopo);
+            IdiomaOrbit.Traduzir(GameManager.Instance.ObterTituloModoAtual()), stModoTopo);
 
         // Cartões dos cantos superiores.
         ProgressoOrbit.GarantirCarregado();
@@ -10374,9 +10490,9 @@ public class HUDXbox : MonoBehaviour
             GUIStyle stEmb = EstiloTextoBatalha(11,
                 new Color(0.75f, 0.94f, 1f, 0.95f), false);
             GUI.Label(new Rect(12f, 72f, 220f, 16f),
-                "EMBARCADAS " + embarcadas + "/5"
+                IdiomaOrbit.Traduzir("EMBARCADAS " + embarcadas + "/5"
                 + (embarcadas > 0
-                    ? "  (-" + (embarcadas * 8) + "% vel.)" : ""), stEmb);
+                    ? "  (-" + (embarcadas * 8) + "% vel.)" : "")), stEmb);
         }
 
         float statusY = 82f;
@@ -10394,9 +10510,9 @@ public class HUDXbox : MonoBehaviour
                       GameManager.Instance.ondaAtual
                     : "";
             GUI.Box(new Rect((w - 640f) / 2f, statusY, 640f, 34f),
-                "PREPARO — ONDA " + proxOnda + " em " + Mathf.CeilToInt(GameManager.Instance.tempoPreparoRestante)
+                IdiomaOrbit.Traduzir("PREPARO — ONDA " + proxOnda + " em " + Mathf.CeilToInt(GameManager.Instance.tempoPreparoRestante)
                 + "s   " + Btn("[View] iniciar já", "[Enter] iniciar já")
-                + textoBonusOnda,
+                + textoBonusOnda),
                 estiloCardSelecionado);
             statusY += 42f;
         }
@@ -10420,8 +10536,8 @@ public class HUDXbox : MonoBehaviour
             if (baseJog.tropasProntasNaBase.Count > 0)
             {
                 GUI.Box(new Rect((w - 380f) / 2f, statusY, 380f, 32f),
-                    "★ PRONTOS " + baseJog.tropasProntasNaBase.Count + "/5 — "
-                    + Btn("[RB] embarcar", "[F] embarcar"),
+                    IdiomaOrbit.Traduzir("★ PRONTOS " + baseJog.tropasProntasNaBase.Count + "/5 — "
+                    + Btn("[RB] embarcar", "[F] embarcar")),
                     estiloPoderPronto);
                 statusY += 38f;
             }
@@ -10519,7 +10635,7 @@ public class HUDXbox : MonoBehaviour
                 selecionada ? Color.yellow : Color.white);
             EncolherFonteParaCaber(stNomeBatalha, nomeCardBatalha, textoW, 8);
             GUI.Label(new Rect(textoX, areaCard.y + 7f, textoW, 20f),
-                nomeCardBatalha, stNomeBatalha);
+                IdiomaOrbit.Traduzir(nomeCardBatalha), stNomeBatalha);
 
             DesenharCustoEnergia(
                 new Rect(textoX - 6f, areaCard.y + 28f, textoW + 6f, 17f),
@@ -10565,7 +10681,7 @@ public class HUDXbox : MonoBehaviour
                 areaCard.width - 8f, 8);
             GUI.Label(new Rect(areaCard.x + 4f, areaCard.y + 62f,
                 areaCard.width - 8f, 17f),
-                rodapeCardBatalha, stTeclaBatalha);
+                IdiomaOrbit.Traduzir(rodapeCardBatalha), stTeclaBatalha);
 
             if (selecionada)
             {
@@ -10588,9 +10704,9 @@ public class HUDXbox : MonoBehaviour
             new Color(0.82f, 0.93f, 1f, 0.92f), false);
         stDicaBatalha.alignment = TextAnchor.MiddleRight;
         GUI.Label(new Rect(240f, posY - 24f, w - 252f, 20f),
-            lider.ObterOrdemAtualTexto() + "  "
+            IdiomaOrbit.Traduzir(lider.ObterOrdemAtualTexto() + "  "
             + Btn("[D-Pad ↓] ordem · [D-Pad ↑] criar · [RB] embarcar/soltar · [R3] repetir",
-                  "[1/2/3] ordem · [Z] criar · [F] embarcar/soltar · [V] repetir"),
+                  "[1/2/3] ordem · [Z] criar · [F] embarcar/soltar · [V] repetir")),
             stDicaBatalha);
 
         string cd1 = lider.ObterCooldownPoder1();
@@ -10642,7 +10758,7 @@ public class HUDXbox : MonoBehaviour
             stTitPausa.alignment = TextAnchor.MiddleCenter;
             stTitPausa.normal.textColor = new Color(0.65f, 0.95f, 1f);
             GUI.Label(new Rect(caixaPausa.x + 20f, caixaPausa.y + 14f,
-                caixaPausa.width - 40f, 52f), "JOGO PAUSADO", stTitPausa);
+                caixaPausa.width - 40f, 52f), IdiomaOrbit.Traduzir("JOGO PAUSADO"), stTitPausa);
 
             Rect rFaixaPausa = new Rect(
                 caixaPausa.x + caixaPausa.width * 0.24f,
@@ -10658,7 +10774,7 @@ public class HUDXbox : MonoBehaviour
             stFaixaPausa.normal.textColor = new Color(0.75f, 0.97f, 1f);
             AjustarFonteParaCaber(stFaixaPausa,
                 "CONTROLES XBOX E TECLADO", rFaixaPausa.width - 90f, 11);
-            GUI.Label(rFaixaPausa, "CONTROLES XBOX E TECLADO",
+            GUI.Label(rFaixaPausa, IdiomaOrbit.Traduzir("CONTROLES XBOX E TECLADO"),
                 stFaixaPausa);
 
             // Controles REAIS conferidos no codigo (LiderController,
@@ -10697,9 +10813,9 @@ public class HUDXbox : MonoBehaviour
             stSecPausa.alignment = TextAnchor.MiddleLeft;
             stSecPausa.normal.textColor = new Color(0.65f, 0.95f, 1f);
             GUI.Label(new Rect(xEsq, yCol, largCol, 30f),
-                "COMBATE & MOVIMENTAÇÃO", stSecPausa);
+                IdiomaOrbit.Traduzir("COMBATE & MOVIMENTAÇÃO"), stSecPausa);
             GUI.Label(new Rect(xDir, yCol, largCol, 30f),
-                "GESTÃO DE TROPAS & SISTEMA", stSecPausa);
+                IdiomaOrbit.Traduzir("GESTÃO DE TROPAS & SISTEMA"), stSecPausa);
             GUI.color = new Color(0.30f, 0.85f, 1f, 0.35f);
             GUI.DrawTexture(new Rect(xEsq, yCol + 32f, largCol, 1.5f),
                 texBranca);
@@ -10726,13 +10842,13 @@ public class HUDXbox : MonoBehaviour
                 {
                     float yL = yCol + 42f + i * altLinha;
                     GUI.Label(new Rect(xCol, yL, largCol * 0.46f,
-                        altLinha), col[i, 0], stRotPausa);
+                        altLinha), IdiomaOrbit.Traduzir(col[i, 0]), stRotPausa);
                     GUIStyle stV = new GUIStyle(stValPausa);
                     stV.wordWrap = false;
                     AjustarFonteParaCaber(stV, col[i, 1],
                         largCol * 0.54f, 10);
                     GUI.Label(new Rect(xCol + largCol * 0.46f, yL,
-                        largCol * 0.54f, altLinha), col[i, 1], stV);
+                        largCol * 0.54f, altLinha), IdiomaOrbit.Traduzir(col[i, 1]), stV);
                 }
             }
 
@@ -10769,7 +10885,7 @@ public class HUDXbox : MonoBehaviour
             stRodPausa.normal.textColor = new Color(0.75f, 0.85f, 0.95f);
             GUI.Label(new Rect(caixaPausa.x + 20f,
                 caixaPausa.yMax - 42f, caixaPausa.width - 40f, 26f),
-                "O jogo salva automaticamente",
+                IdiomaOrbit.Traduzir("O jogo salva automaticamente"),
                 stRodPausa);
         }
     }
@@ -10811,7 +10927,7 @@ public class HUDXbox : MonoBehaviour
             stVida.alignment = TextAnchor.MiddleCenter;
             GUI.Label(area,
                 textoManual != null
-                    ? textoManual
+                    ? IdiomaOrbit.Traduzir(textoManual)
                     : Mathf.CeilToInt(Mathf.Max(0f, baseCentral.vidaAtual)) + "/" +
                       Mathf.CeilToInt(baseCentral.vidaMaxima), stVida);
         }
@@ -10846,7 +10962,7 @@ public class HUDXbox : MonoBehaviour
         stNome.alignment = doJogador
             ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
         EncolherFonteParaCaber(stNome, nome, textoW, 9);
-        GUI.Label(new Rect(textoX, area.y + 4f, textoW, 20f), nome, stNome);
+        GUI.Label(new Rect(textoX, area.y + 4f, textoW, 20f), IdiomaOrbit.Traduzir(nome), stNome);
         GUIStyle stDetalhe = EstiloTextoBatalha(11,
             new Color(0.75f, 0.90f, 1f), false);
         stDetalhe.alignment = stNome.alignment;
@@ -10867,7 +10983,7 @@ public class HUDXbox : MonoBehaviour
         EncolherFonteParaCaber(stDetalhe, detalhe,
             textoW - deslocaDetalhe, 8);
         GUI.Label(new Rect(textoX + deslocaDetalhe, area.y + 23f,
-            textoW - deslocaDetalhe, 17f), detalhe, stDetalhe);
+            textoW - deslocaDetalhe, 17f), IdiomaOrbit.Traduzir(detalhe), stDetalhe);
         Rect barraVida = new Rect(textoX, area.y + 43f, textoW, 11f);
         Color corAnt = GUI.color;
         GUI.color = new Color(0.02f, 0.04f, 0.08f, 0.90f);
@@ -10897,7 +11013,7 @@ public class HUDXbox : MonoBehaviour
         float tam = 56f;
         GUIStyle stFilaTitulo = EstiloTextoBatalha(10,
             new Color(0.75f, 0.92f, 1f, 0.90f));
-        GUI.Label(new Rect(x, y - 18f, 120f, 16f), "CONSTRUÇÃO", stFilaTitulo);
+        GUI.Label(new Rect(x, y - 18f, 120f, 16f), IdiomaOrbit.Traduzir("CONSTRUÇÃO"), stFilaTitulo);
         for (int i = 0; i < 5; i++)
         {
             Rect vaga = new Rect(x, y + i * (tam + 6f), tam, tam);
@@ -10984,7 +11100,7 @@ public class HUDXbox : MonoBehaviour
                     : dados.nomeCurto;
             EncolherFonteParaCaber(stVaga, textoVaga, tam - 4f, 8);
             GUI.Label(new Rect(vaga.x + 2f, vaga.yMax - 19f, tam - 4f, 17f),
-                textoVaga, stVaga);
+                IdiomaOrbit.Traduzir(textoVaga), stVaga);
             if (construindo && baseJog.tempoConstrucaoTotal > 0f)
             {
                 float progresso = 1f - Mathf.Clamp01(
@@ -11008,7 +11124,7 @@ public class HUDXbox : MonoBehaviour
             GUIStyle stProntos = EstiloTextoBatalha(11,
                 new Color(0.45f, 1f, 0.65f));
             GUI.Label(new Rect(x, y + 5f * (tam + 6f) + 2f, 150f, 18f),
-                "Prontos: " + baseJog.tropasProntasNaBase.Count + "/5",
+                IdiomaOrbit.Traduzir("Prontos: " + baseJog.tropasProntasNaBase.Count + "/5"),
                 stProntos);
         }
     }
@@ -11062,6 +11178,9 @@ public class HUDXbox : MonoBehaviour
         string titulo, string nomePoder, string cooldown)
     {
         bool pronto = cooldown == "PRONTO";
+        titulo = IdiomaOrbit.Traduzir(titulo); // idioma (pronto ja conferido acima)
+        nomePoder = IdiomaOrbit.Traduzir(nomePoder);
+        cooldown = IdiomaOrbit.Traduzir(cooldown);
         Texture2D imagem = ObterImagemPoder(liderId, numeroPoder);
         if (imagem == null)
         {
@@ -11219,10 +11338,23 @@ public class HUDXbox : MonoBehaviour
         if (dicasContextuaisCarregadas) return;
         dicasContextuaisCarregadas = true;
         ProgressoOrbit.GarantirCarregado();
+        // Máscara só com os bits das dicas que existem: valor
+        // negativo/com bit estranho de save corrompido fazia a
+        // comparação de "tudo aprendido" nunca fechar.
         dicasAprendidasMascara =
-            PlayerPrefs.GetInt("Orbit_Dica_Aprendidas", 0);
+            PlayerPrefs.GetInt("Orbit_Dica_Aprendidas", 0) &
+            ((1 << QtdDicasContextuais) - 1);
         dicasPartidasBase =
             PlayerPrefs.GetInt("Orbit_Dica_PartidasBase", -1);
+        if (dicasPartidasBase > ProgressoOrbit.partidas)
+        {
+            // Base à frente das partidas (save corrompido): o
+            // teto de 3 nunca fecharia. Reancora em agora.
+            dicasPartidasBase = ProgressoOrbit.partidas;
+            PlayerPrefs.SetInt("Orbit_Dica_PartidasBase",
+                dicasPartidasBase);
+            PlayerPrefs.Save();
+        }
         if (dicasPartidasBase < 0)
         {
             // Primeira vez do sistema neste save: o teto de 3
@@ -11246,6 +11378,7 @@ public class HUDXbox : MonoBehaviour
 
     private void MarcarDicaAprendida(int indice)
     {
+        if (indice < 0 || indice >= QtdDicasContextuais) return;
         if ((dicasAprendidasMascara & (1 << indice)) != 0) return;
         dicasAprendidasMascara |= 1 << indice;
         PlayerPrefs.SetInt("Orbit_Dica_Aprendidas",
@@ -11517,7 +11650,7 @@ public class HUDXbox : MonoBehaviour
         GUIStyle estiloDica = EstiloTextoBatalha(14,
             new Color(0.90f, 0.97f, 1f, alpha), false);
         estiloDica.alignment = TextAnchor.MiddleCenter;
-        string textoCompleto = "DICA · " + texto;
+        string textoCompleto = IdiomaOrbit.Traduzir("DICA · " + texto);
         EncolherFonteParaCaber(estiloDica, textoCompleto,
             placa.width - 28f, 10);
         GUI.Label(new Rect(placa.x + 14f, placa.y,
@@ -11546,8 +11679,8 @@ public class HUDXbox : MonoBehaviour
                     "[F] embarca um soldado pronto por toque (até 5): voe até a base central. No campo, solta todos.");
             case 3:
                 return Btn(
-                    "Domine o Posto Avançado: pouse com [A] e atire até a vida zerar. Ele rende energia para você.",
-                    "Domine o Posto Avançado: pouse com [ESPAÇO] e atire até a vida zerar. Ele rende energia para você.");
+                    "Domine o Posto Avançado: pouse com [A], derrube os guardas e atire até a vida zerar. Ele rende energia.",
+                    "Domine o Posto Avançado: pouse com [ESPAÇO], derrube os guardas e atire até a vida zerar. Ele rende energia.");
             case 4:
                 return Btn(
                     "[B] tiro triplo · [Y] poder especial. Guarde o especial para grupos e bases.",
@@ -11585,7 +11718,7 @@ public class HUDXbox : MonoBehaviour
             GUIStyle estiloMorte = new GUIStyle(estiloPainelTransparente);
             estiloMorte.fontSize = Mathf.RoundToInt(34f * OpcoesOrbit.FatorTexto);
             estiloMorte.normal.textColor = new Color(1f, 0.45f, 0.40f);
-            GUI.Label(new Rect(0f, h * 0.34f, w, 48f), "VOCÊ CAIU!", estiloMorte);
+            GUI.Label(new Rect(0f, h * 0.34f, w, 48f), IdiomaOrbit.Traduzir("VOCÊ CAIU!"), estiloMorte);
 
             GUIStyle estiloContagem = new GUIStyle(estiloPainelTransparente);
             estiloContagem.fontSize = Mathf.RoundToInt(96f * OpcoesOrbit.FatorTexto);
@@ -11596,7 +11729,7 @@ public class HUDXbox : MonoBehaviour
             GUIStyle estiloRenascendo = new GUIStyle(estiloHeaderTexto);
             estiloRenascendo.fontSize = Mathf.RoundToInt(18f * OpcoesOrbit.FatorTexto);
             GUI.Label(new Rect(0f, h * 0.34f + 168f, w, 32f),
-                "Renascendo na sua base central...", estiloRenascendo);
+                IdiomaOrbit.Traduzir("Renascendo na sua base central..."), estiloRenascendo);
         }
 
         // Alerta de base sob ataque: banner com distância e vida da base,
@@ -11671,7 +11804,7 @@ public class HUDXbox : MonoBehaviour
             Rect areaTexto = new Rect(banner.x + 8f, banner.y + 1f,
                 banner.width - 16f, banner.height - 8f);
             estiloAlerta.normal.textColor = new Color(1f, 0.42f, 0.36f, pulso * entradaSuave);
-            GUI.Label(areaTexto, "⚠ " + nomeBase + " SOB ATAQUE · " + textoDistancia, estiloAlerta);
+            GUI.Label(areaTexto, IdiomaOrbit.Traduzir("⚠ " + nomeBase + " SOB ATAQUE · " + textoDistancia), estiloAlerta);
 
 
             // Barrinha de vida da base no rodapé do próprio banner.
@@ -11814,7 +11947,7 @@ public class HUDXbox : MonoBehaviour
         string textoToast = "★ " + ProgressoOrbit.toastConquista + " ★";
         AjustarFonteParaCaber(estiloToast, textoToast,
             largToast - 24f, 11);
-        GUI.Label(toast, textoToast, estiloToast);
+        GUI.Label(toast, IdiomaOrbit.Traduzir(textoToast), estiloToast);
     }
 
     private void DesenharMinimapa(float mapX, float mapY, float mapW, float mapH, LiderController lider)
@@ -12020,8 +12153,17 @@ public class HUDXbox : MonoBehaviour
         estiloMini.normal.textColor = Color.white;
         GUI.Label(new Rect(posSeta.x - 8f, posSeta.y - 9f, 16f, 16f), glifoSeta, estiloMini);
 
-        GUI.color = contraste ? new Color(1f, 0.97f, 0.70f) : Color.white;
-        GUI.Label(new Rect(mapX + 6f, mapY + mapH - 20f, mapW - 12f, 18f), "RADAR: Você(Ciano) | Bases | Tropas");
+        // Legenda com estilo próprio: sem estilo ela usava a fonte
+        // padrão da skin e ignorava "texto maior" (e a cor vinha
+        // só do GUI.color). Alinhada à esquerda como antes.
+        estiloMini.fontSize = Mathf.RoundToInt(12f * OpcoesOrbit.FatorTexto);
+        estiloMini.alignment = TextAnchor.MiddleLeft;
+        estiloMini.normal.textColor = contraste
+            ? new Color(1f, 0.97f, 0.70f) : Color.white;
+        GUI.color = Color.white;
+        GUI.Label(new Rect(mapX + 6f, mapY + mapH - 20f, mapW - 12f, 18f),
+            IdiomaOrbit.Traduzir("RADAR: Você(Ciano) | Bases | Tropas"), estiloMini);
+        estiloMini.alignment = TextAnchor.MiddleCenter;
         GUI.color = corAntMapa;
     }
 

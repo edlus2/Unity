@@ -281,6 +281,24 @@ public class LiderController : MonoBehaviour
         return PlugarModeloVoo(pai, -1, modeloDoInspector, corTint, aplicarTint);
     }
 
+    // Zera o que a partida anterior deixou ligado no líder
+    // reusado: invulnerabilidade do renascimento, turbo do
+    // Poder 2, instantes de dano/cura (cura na base atrasada
+    // sem motivo), ordem das tropas (HUD mostrando DEFENDER
+    // com tropas novas em Avançar) e seleção velha.
+    public void ReiniciarParaPartida()
+    {
+        timerInvulneravel = 0f;
+        timerTurbo = 0f;
+        cronometroTiro = 0f;
+        instanteUltimoDano = -999f;
+        instanteUltimaCuraMedico = -999f;
+        indiceOrdemAtual = 0;
+        tropasSelecionadas.Clear();
+        tempoSegurandoR3 = 0f;
+        r3JaCancelou = false;
+    }
+
     public void AplicarDadosDoPerfil(DadosLider dadosLider, DadosSkin dadosSkin, Material matJogador)
     {
         if (dadosLider != null)

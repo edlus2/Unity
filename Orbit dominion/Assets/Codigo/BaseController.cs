@@ -162,6 +162,23 @@ public class BaseController : MonoBehaviour
         }
     }
 
+    // Zera os cronômetros e a última encomenda ao montar uma
+    // partida nova (a base é reusada entre partidas): sem isto
+    // o primeiro creep/torre podia sair no primeiro segundo
+    // (cronômetro herdado do fim da partida anterior, de um
+    // lado só) e o [R3] repetia a tropa da partida passada.
+    public void ReiniciarCronometrosPartida()
+    {
+        cronometroSemDano = 0f;
+        cronometroEfeitoCura = 0f;
+        cronometroFeixeLider = 0f;
+        cronometroTorre = 0f;
+        cronometroCreep = 0f;
+        ultimaTropaEncomendada = null;
+        tempoConstrucaoRestante = 0f;
+        tempoConstrucaoTotal = 1f;
+    }
+
     void Update()
     {
         if (GameManager.Instance == null || !GameManager.Instance.JogoEstaAtivo()) return;
@@ -618,30 +635,41 @@ public class BaseController : MonoBehaviour
             if (dono == Dono.Inimigo)
             {
                 LiderController liderJog = RegistroOrbit.Lider;
-                if (liderJog != null && !liderJog.estaVoando)
+                if (liderJog != null && !liderJog.estaVoando && !liderJog.estaMorto)
                 {
                     float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderJog.transform.position.x, liderJog.transform.position.z));
                     if (d <= raioAtual)
                     {
                         cronometroTorre = 0f;
                         DispararRaioOuProjetil(origem, liderJog.transform.position, danoDisparo);
+                        return;
                     }
                 }
             }
             else if (dono == Dono.Jogador)
             {
                 InimigoIA liderIni = RegistroOrbit.Inimigo;
-                if (liderIni != null && liderIni.gameObject.activeInHierarchy && liderIni.transform.position.y <= 2.5f)
+                // Pousado de verdade (antes era y <= 2,5: voando
+                // baixo sobre a cratera do Mapa 5 ele tomava tiro
+                // de torre no ar, diferente do líder do jogador).
+                if (liderIni != null && liderIni.gameObject.activeInHierarchy && !liderIni.estaVoando && !liderIni.estaMorto)
                 {
                     float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(liderIni.transform.position.x, liderIni.transform.position.z));
                     if (d <= raioAtual)
                     {
                         cronometroTorre = 0f;
                         DispararRaioOuProjetil(origem, liderIni.transform.position, danoDisparo);
+                        return;
                     }
                 }
             }
         }
+
+        // Sem alvo: reavalia em 0,25 s em vez de varrer todas as
+        // tropas/guardas a cada quadro (o cronômetro ficava
+        // vencido e cada base repetia a varredura inteira por
+        // quadro até alguém entrar no alcance — peso no Xbox).
+        cronometroTorre = Mathf.Max(0f, cadenciaTorre - 0.25f);
     }
 
     private void DispararRaioOuProjetil(Vector3 origem, Vector3 destino, float danoProj)
@@ -677,6 +705,9 @@ public class BaseController : MonoBehaviour
     public void ReceberDano(float quantia, Dono atacante)
     {
         if (atacante == dono) return;
+        // Central já caída: tiros seguintes na câmera lenta do
+        // golpe final não repetem explosão/som/tremer.
+        if (ehBaseCentral && vidaAtual <= 0f) return;
 
         cronometroSemDano = 0f;
 
@@ -709,6 +740,16 @@ public class BaseController : MonoBehaviour
                 bool eraNeutro = dono == Dono.Neutro;
                 bool eraInimigo = dono == Dono.Inimigo;
                 dono = atacante;
+                // Posto tomado volta ao nível 1: a evolução era
+                // investimento de quem perdeu o posto (antes o
+                // novo dono herdava nível, torre/renda maiores e
+                // os +300 de vida por nível, com vida cheia).
+                if (nivelBase > 1)
+                {
+                    vidaMaxima = Mathf.Max(1f,
+                        vidaMaxima - 300f * (nivelBase - 1));
+                    nivelBase = 1;
+                }
                 vidaAtual = vidaMaxima;
                 AtualizarStatusPorNivel();
                 Color corOnda = CorFaccao(atacante);
@@ -749,13 +790,27 @@ public class BaseController : MonoBehaviour
     // a base inteira); era sempre a primeira compra da partida.
     public static int CustoEvolucao(int nivelAtual) => 200 * nivelAtual;
 
-    public void EvoluirBase()
+    public void EvoluirBase() => EvoluirBaseInterno(true);
+
+    // A IA evolui a central dela com a energia dela (antes só o
+    // jogador evoluía: em partida longa do Livre/Campanha a
+    // renda/torre/vida do jogador snowballava sem resposta).
+    public bool EvoluirBaseInimiga() => EvoluirBaseInterno(false);
+
+    private bool EvoluirBaseInterno(bool doJogador)
     {
-        if (nivelBase >= 3) return;
+        if (nivelBase >= 3 || GameManager.Instance == null)
+            return false;
         int custoUpgrade = CustoEvolucao(nivelBase);
-        if (GameManager.Instance.recursosJogador >= custoUpgrade)
+        int recursos = doJogador
+            ? GameManager.Instance.recursosJogador
+            : GameManager.Instance.recursosInimigo;
+        if (recursos >= custoUpgrade)
         {
-            GameManager.Instance.recursosJogador -= custoUpgrade;
+            if (doJogador)
+                GameManager.Instance.recursosJogador -= custoUpgrade;
+            else
+                GameManager.Instance.recursosInimigo -= custoUpgrade;
             nivelBase++;
             // +300 de vida máxima e cura só esse bônus (antes
             // +400 e vida cheia: evoluir com a base quase caindo
@@ -764,13 +819,19 @@ public class BaseController : MonoBehaviour
             vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + 300f);
             AtualizarStatusPorNivel();
             // Conquista/progresso: evolução paga com sucesso
-            // (só o jogador evolui base hoje; guarda por dono).
+            // (só a do jogador conta; guarda por dono).
             if (dono == Dono.Jogador)
                 ProgressoOrbit.RegistrarBaseEvoluida();
-            SonsOrbit.Tocar(SonsOrbit.Som.Compra, 0.8f);
+            if (doJogador)
+                SonsOrbit.Tocar(SonsOrbit.Som.Compra, 0.8f);
+            else
+                SonsOrbit.TocarPosicional(SonsOrbit.Som.Compra,
+                    0.45f, transform.position);
             EfeitosOrbit.AnelCaptura(transform.position, Color.yellow, 6f);
             OndaVisual.CriarOnda(transform.position, Color.yellow, 7f, 0.4f);
+            return true;
         }
+        return false;
     }
 
     // Modelo de base que esta base deve mostrar agora: a central do

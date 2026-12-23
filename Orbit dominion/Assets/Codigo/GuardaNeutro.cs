@@ -156,7 +156,13 @@ public class GuardaNeutro : MonoBehaviour
         {
             cronometroTiro = 0f;
             MirarEAtirar(baseOrigem.transform.position);
+            return;
         }
+
+        // Sem alvo: reavalia em 0,25 s em vez de varrer todas as
+        // tropas a cada quadro com o cronômetro vencido (12
+        // guardas varrendo o exército inteiro por quadro).
+        cronometroTiro = Mathf.Max(0f, cadenciaTiro - 0.25f);
     }
 
     private void AjustarAlturaNoRelevo()
