@@ -139,7 +139,7 @@ public class TropaController : MonoBehaviour
     {
         posicaoCache = transform.position;
         // Fase do tick pelo id: o exército não varre todo junto.
-        float fase = (GetInstanceID() & 15) * 0.01f;
+        float fase = (GetHashCode() & 15) * 0.01f;
         proximaBuscaAlvo = Time.time + fase;
         proximaBuscaBase = Time.time + fase;
         proximaBuscaFerido = Time.time + fase;

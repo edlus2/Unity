@@ -955,8 +955,8 @@ public static class ModeloOrbit
     private static Material MaterialComTextura(
         Material origem, Texture2D textura)
     {
-        string chave = origem.GetInstanceID() + "|tex|" +
-            textura.GetInstanceID();
+        string chave = origem.GetHashCode() + "|tex|" +
+            textura.GetHashCode();
         if (cacheMateriaisTextura.TryGetValue(chave, out Material pronto)
             && pronto != null)
             return pronto;
@@ -977,7 +977,7 @@ public static class ModeloOrbit
 
     private static Material MaterialComCor(Material origem, Color cor)
     {
-        string chave = origem.GetInstanceID() + "|cor|" +
+        string chave = origem.GetHashCode() + "|cor|" +
             cor.r.ToString("F3") + "," + cor.g.ToString("F3") + "," +
             cor.b.ToString("F3") + "," + cor.a.ToString("F3");
         if (cacheMateriaisTextura.TryGetValue(chave, out Material pronto)
@@ -998,7 +998,7 @@ public static class ModeloOrbit
     // o material de origem e a cor final já misturada.
     internal static Material MaterialTingido(Material origem, Color corFinal)
     {
-        string chave = origem.GetInstanceID() + "|tint|" +
+        string chave = origem.GetHashCode() + "|tint|" +
             corFinal.r.ToString("F3") + "," +
             corFinal.g.ToString("F3") + "," +
             corFinal.b.ToString("F3") + "," +
