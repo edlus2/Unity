@@ -1765,6 +1765,12 @@ public class GameManager : MonoBehaviour
         }
 
         totalInimigosOndaAtual = tiposPendentesOnda.Count;
+        // Prova no Console de que a onda lançou (spawn/portal):
+        // sem esta linha, o problema é antes (preparo/portal);
+        // com ela e ninguém chegando, é marcha/ordem da tropa.
+        Debug.Log("[Orbit] Onda " + ondaAtual + " lancada: " +
+            totalInimigosOndaAtual + " inimigos em " +
+            portais.Count + " portais, marchando para a central.");
         return true;
     }
 

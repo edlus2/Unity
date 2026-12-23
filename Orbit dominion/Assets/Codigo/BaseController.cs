@@ -517,7 +517,38 @@ public class BaseController : MonoBehaviour
             dados = PerfilManager.Instance.catalogoTropas[tipoIndex];
 
         Vector3 offset = new Vector3(Random.Range(-1.8f, 1.8f), 0.5f, Random.Range(-1.8f, 1.8f));
-        CriarObjetoTropa(dados, transform.position + offset);
+        GameObject obj = CriarObjetoTropa(dados, transform.position + offset);
+        // Onda da Sobrevivência: quem nasce no portal MARCHA para
+        // atacar a central do jogador, sem depender da ordem que
+        // veio serializada no prefab/clone (foto 23/12: inimigos
+        // da onda não vinham atacar -- ordem Defender/embarcada
+        // herdada deixava a horda parada no portal). Objetivo
+        // explícito na central do jogador; o Médico segue a
+        // horda pelo caminho de suporte dele.
+        TropaController tc = obj != null
+            ? obj.GetComponent<TropaController>() : null;
+        if (tc != null && dono == Dono.Inimigo &&
+            GameManager.modoSelecionado ==
+                GameManager.ModoJogo.Sobrevivencia)
+        {
+            tc.ordemAtual = TropaController.OrdemTropa.Avancar;
+            tc.sendoCarregada = false;
+            if (GameManager.Instance != null &&
+                GameManager.Instance.todasAsBases != null)
+            {
+                foreach (BaseController b in
+                    GameManager.Instance.todasAsBases)
+                {
+                    if (b != null && b.ehBaseCentral &&
+                        b.dono == Dono.Jogador &&
+                        b.gameObject.activeInHierarchy)
+                    {
+                        tc.baseObjetivoIA = b;
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     private GameObject CriarObjetoTropa(DadosTropaCatalogo dados, Vector3 posicaoSpawn)
@@ -551,6 +582,17 @@ public class BaseController : MonoBehaviour
         if (tc == null) tc = obj.AddComponent<TropaController>();
 
         tc.dono = dono;
+        // Estado limpo ao nascer: prefab do Inspector ou clone de
+        // outra tropa pode trazer ordem Defender/Seguir, embarque
+        // ou objetivo da IA serializados -- herdados, a tropa
+        // nova ficava parada (Defender no ponto de nascimento) ou
+        // nem atualizava (sendoCarregada). Quem tem ordem própria
+        // define DEPOIS daqui: creep (Avancar), tropa pronta na
+        // Sobrevivencia (Defender) e ordens do comandante.
+        tc.ordemAtual = TropaController.OrdemTropa.Avancar;
+        tc.sendoCarregada = false;
+        tc.ehCreepAutomatico = false;
+        tc.baseObjetivoIA = null;
         if (dados != null)
         {
             tc.vidaMaxima = dados.vidaBase * (1f + (nivelBase - 1) * 0.15f);

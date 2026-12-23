@@ -162,6 +162,10 @@ public class TropaController : MonoBehaviour
 
         if (dono == BaseController.Dono.Jogador && GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia)
             ordemAtual = OrdemTropa.Defender;
+        // Inimigo da onda nunca defende/seguir: nasce marchando
+        // para a central do jogador (ver SpawnarUnidadePorTipo).
+        if (dono == BaseController.Dono.Inimigo && GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia)
+            ordemAtual = OrdemTropa.Avancar;
 
         BarraVida3D.GarantirBarraNoObjeto(gameObject);
     }
@@ -185,6 +189,15 @@ public class TropaController : MonoBehaviour
         estavaSendoCarregada = sendoCarregada;
 
         if (sendoCarregada) return;
+
+        // Trava da horda: inimigo na Sobrevivência sempre em
+        // Avançar, venha a ordem de onde vier (prefab, clone ou
+        // ordem antiga) -- Defender/Seguir aqui = onda parada.
+        if (dono == BaseController.Dono.Inimigo &&
+            GameManager.modoSelecionado ==
+                GameManager.ModoJogo.Sobrevivencia &&
+            ordemAtual != OrdemTropa.Avancar)
+            ordemAtual = OrdemTropa.Avancar;
 
         AjustarAlturaNoRelevo();
 
