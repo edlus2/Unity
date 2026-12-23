@@ -7,6 +7,12 @@ public class DadosLider
     public int id;
     public string nome;
     public string faccaoTag;
+    // Disparos por personagem (23/12): nomes do tiro normal e
+    // do Poder 1; descricaoPoder2 guarda o nome do Poder 2 e,
+    // ao fim do catalogo, vira o resumo "tiro | Poder 1 |
+    // Poder 2" que a Bolsa ja mostra (sem tela nova).
+    public string descricaoTiro;
+    public string descricaoPoder1;
     public string descricaoPoder2;
     public int preco;
     public float velocidadeVoo;
@@ -97,16 +103,25 @@ public class PerfilManager : MonoBehaviour
     private void InicializarCatalogos()
     {
         catalogoLideres.Clear();
-        catalogoLideres.Add(new DadosLider { id = 0, nome = "Vanguarda Estelar", faccaoTag = "Inicial", descricaoPoder2 = "Turbo + Cura Média", preco = 0, velocidadeVoo = 14f, vidaMaxima = 280f, danoTiro = 22f, tipoPoder2 = 0 });
-        catalogoLideres.Add(new DadosLider { id = 1, nome = "Nave Batedora ET", faccaoTag = "ET", descricaoPoder2 = "Super Velocidade + Cura", preco = 250, velocidadeVoo = 17.5f, vidaMaxima = 240f, danoTiro = 20f, tipoPoder2 = 0 });
-        catalogoLideres.Add(new DadosLider { id = 2, nome = "Mutante Alado Zumbi", faccaoTag = "Zumbi", descricaoPoder2 = "Nuvem Tóxica + Cura Horda", preco = 250, velocidadeVoo = 13f, vidaMaxima = 340f, danoTiro = 26f, tipoPoder2 = 1 });
-        catalogoLideres.Add(new DadosLider { id = 3, nome = "Comandante Grey", faccaoTag = "ET", descricaoPoder2 = "Sobrecarga + Cura", preco = 450, velocidadeVoo = 16f, vidaMaxima = 290f, danoTiro = 30f, tipoPoder2 = 2 });
-        catalogoLideres.Add(new DadosLider { id = 4, nome = "Colosso Infectado", faccaoTag = "Zumbi", descricaoPoder2 = "Veneno Mortal + Regeneração", preco = 450, velocidadeVoo = 11.5f, vidaMaxima = 450f, danoTiro = 32f, tipoPoder2 = 1 });
-        catalogoLideres.Add(new DadosLider { id = 5, nome = "Interceptor Ciborgue", faccaoTag = "Mecha", descricaoPoder2 = "Propulsão Máxima + Reparo", preco = 650, velocidadeVoo = 18.5f, vidaMaxima = 330f, danoTiro = 28f, tipoPoder2 = 0 });
-        catalogoLideres.Add(new DadosLider { id = 6, nome = "Rainha Enxame", faccaoTag = "Zumbi", descricaoPoder2 = "Esporos Ácidos + Cura Massiva", preco = 800, velocidadeVoo = 14f, vidaMaxima = 420f, danoTiro = 35f, tipoPoder2 = 1 });
-        catalogoLideres.Add(new DadosLider { id = 7, nome = "Arconte Plasmático", faccaoTag = "ET", descricaoPoder2 = "Fúria de Plasma + Escudo", preco = 950, velocidadeVoo = 16.5f, vidaMaxima = 360f, danoTiro = 40f, tipoPoder2 = 2 });
-        catalogoLideres.Add(new DadosLider { id = 8, nome = "Titã Mecânico X-9", faccaoTag = "Mecha", descricaoPoder2 = "Blindagem Pesada + Reparo", preco = 1200, velocidadeVoo = 12.5f, vidaMaxima = 540f, danoTiro = 42f, tipoPoder2 = 2 });
-        catalogoLideres.Add(new DadosLider { id = 9, nome = "Imperador Galáctico", faccaoTag = "Supremo", descricaoPoder2 = "Poder Supremo Completo", preco = 1500, velocidadeVoo = 17f, vidaMaxima = 500f, danoTiro = 48f, tipoPoder2 = 1 });
+        catalogoLideres.Add(new DadosLider { id = 0, nome = "Vanguarda Estelar", faccaoTag = "Inicial", descricaoTiro = "Pulso Duplo Paralelo", descricaoPoder1 = "Leque Estelar", descricaoPoder2 = "Turbo, Cura e Escudo Curto", preco = 0, velocidadeVoo = 14f, vidaMaxima = 280f, danoTiro = 22f, tipoPoder2 = 0 });
+        catalogoLideres.Add(new DadosLider { id = 1, nome = "Nave Batedora ET", faccaoTag = "ET", descricaoTiro = "Agulha ET Perseguidora", descricaoPoder1 = "Enxame Guiado", descricaoPoder2 = "Super Velocidade e Cura", preco = 250, velocidadeVoo = 17.5f, vidaMaxima = 240f, danoTiro = 20f, tipoPoder2 = 0 });
+        catalogoLideres.Add(new DadosLider { id = 2, nome = "Mutante Alado Zumbi", faccaoTag = "Zumbi", descricaoTiro = "Cuspe Tóxico em Área", descricaoPoder1 = "Cuspes em Nuvem", descricaoPoder2 = "Nuvem Tóxica e Cura da Horda", preco = 250, velocidadeVoo = 13f, vidaMaxima = 340f, danoTiro = 26f, tipoPoder2 = 1 });
+        catalogoLideres.Add(new DadosLider { id = 3, nome = "Comandante Grey", faccaoTag = "ET", descricaoTiro = "Raio Psiônico Perfurante", descricaoPoder1 = "Lanças Mentais", descricaoPoder2 = "Sobrecarga Radial e Cura", preco = 450, velocidadeVoo = 16f, vidaMaxima = 290f, danoTiro = 30f, tipoPoder2 = 2 });
+        catalogoLideres.Add(new DadosLider { id = 4, nome = "Colosso Infectado", faccaoTag = "Zumbi", descricaoTiro = "Bola Infectada Pesada", descricaoPoder1 = "Arremesso Infectado", descricaoPoder2 = "Veneno Mortal e Regeneração", preco = 450, velocidadeVoo = 11.5f, vidaMaxima = 450f, danoTiro = 32f, tipoPoder2 = 1 });
+        catalogoLideres.Add(new DadosLider { id = 5, nome = "Interceptor Ciborgue", faccaoTag = "Mecha", descricaoTiro = "Rajada Ciborgue", descricaoPoder1 = "Rajada Concentrada", descricaoPoder2 = "Propulsão Máxima, Reparo e Tiro Traseiro", preco = 650, velocidadeVoo = 18.5f, vidaMaxima = 330f, danoTiro = 28f, tipoPoder2 = 0 });
+        catalogoLideres.Add(new DadosLider { id = 6, nome = "Rainha Enxame", faccaoTag = "Zumbi", descricaoTiro = "Esporo Ondulante Fragmentável", descricaoPoder1 = "Chuva de Esporos", descricaoPoder2 = "Esporos Ácidos e Cura Massiva", preco = 800, velocidadeVoo = 14f, vidaMaxima = 420f, danoTiro = 35f, tipoPoder2 = 1 });
+        catalogoLideres.Add(new DadosLider { id = 7, nome = "Arconte Plasmático", faccaoTag = "ET", descricaoTiro = "Arco de Plasma em Cadeia", descricaoPoder1 = "Tempestade em Cadeia", descricaoPoder2 = "Fúria de Plasma, Escudo e Cadeia", preco = 950, velocidadeVoo = 16.5f, vidaMaxima = 360f, danoTiro = 40f, tipoPoder2 = 2 });
+        catalogoLideres.Add(new DadosLider { id = 8, nome = "Titã Mecânico X-9", faccaoTag = "Mecha", descricaoTiro = "Canhão de Trilho X-9", descricaoPoder1 = "Tiro de Cerco", descricaoPoder2 = "Blindagem Pesada e Reparo", preco = 1200, velocidadeVoo = 12.5f, vidaMaxima = 540f, danoTiro = 42f, tipoPoder2 = 2 });
+        catalogoLideres.Add(new DadosLider { id = 9, nome = "Imperador Galáctico", faccaoTag = "Supremo", descricaoTiro = "Lança Imperial Perseguidora", descricaoPoder1 = "Decreto Imperial", descricaoPoder2 = "Poder Supremo Completo", preco = 1500, velocidadeVoo = 17f, vidaMaxima = 500f, danoTiro = 48f, tipoPoder2 = 1 });
+
+        // Resumo dos disparos na descricao que a Bolsa exibe
+        // ("Poder especial: tiro | Poder 1 | Poder 2"). Os
+        // nomes soltos ficam nos campos acima para uso futuro
+        // (ex.: rotulo das caixas de poder do HUD de batalha).
+        foreach (DadosLider lider in catalogoLideres)
+            lider.descricaoPoder2 = lider.descricaoTiro + " | "
+                + lider.descricaoPoder1 + " | "
+                + lider.descricaoPoder2;
 
         // Skin personalizada por nave (20/12): cada personagem tem
         // a padrão (0) + 3 skins próprias (1..3), modelo 3D separado

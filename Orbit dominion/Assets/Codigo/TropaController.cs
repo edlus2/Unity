@@ -55,6 +55,67 @@ public class TropaController : MonoBehaviour
     // Soldados). Agora: vida cheia em ~22 s parado no raio, o
     // Titã cura ~17/s e o segundo médico só cobre outro lugar.
     public const int IdTropaMedico = 12;
+
+    // ---- Categoria de tiro: veículo x infantaria (a pé) ----
+    // Classificação pela forma REAL de cada tropa do catálogo
+    // (modelo primitivo/FBX: esteira, roda ou plataforma =
+    // veículo; pernas = anda, mesmo sendo mech gigante):
+    //   Veículo:    2 Tanque (esteiras), 3 Artilharia (rodas),
+    //               8 Canhão Orbital (plataforma flutuante),
+    //               10 Rover (6 rodas) e 12 Caminhão Médico
+    //               (rodas, mas suporte: não atira, cura).
+    //   Infantaria: 0 Soldado, 1 Atirador, 4 Colosso (pernas),
+    //               5 Corredor, 6 Sniper ET, 7 Walker (4 pernas),
+    //               9 Titã (pernas) e 11 ET.
+    // O tiro de cada categoria (ver AtirarEm/DispararUm):
+    //   Veículo = UM obús grosso e mais lento por ciclo, clarão
+    //     de boca e impacto maiores, som grave do tipo.
+    //   Infantaria = rajada de 3 tracers finos e rápidos por
+    //     ciclo, clarão/impacto menores, som agudo repetido.
+    // Balanceamento: dano TOTAL e cadência do catálogo não
+    // mudam — a rajada reparte o mesmo dano em 3 (dano/3 cada,
+    // 0,12 s entre pulsos, remirando o alvo a cada pulso) e o
+    // obús leva o dano inteiro de uma vez. Alcance, vida, custo
+    // e tempo de construção também ficam como estavam; o que
+    // muda é só como o dano do ciclo é entregue e lido na tela.
+    public enum CategoriaTiro { Infantaria, Veiculo, Suporte }
+
+    public static CategoriaTiro CategoriaTiroDoTipo(int tipo)
+    {
+        switch (tipo)
+        {
+            case 2:  // Tanque Blindado (esteiras)
+            case 3:  // Artilharia Pesada (rodas)
+            case 8:  // Canhão Orbital (plataforma flutuante)
+            case 10: // Rover Blindado (6 rodas)
+                return CategoriaTiro.Veiculo;
+            case IdTropaMedico: // Caminhão Médico: veículo, mas cura
+                return CategoriaTiro.Suporte;
+            default: // 0, 1, 4, 5, 6, 7, 9, 11: andam (pernas)
+                return CategoriaTiro.Infantaria;
+        }
+    }
+
+    // Verdadeiro para quem tem forma de veículo, inclusive o
+    // Médico (que é Suporte no tiro, mas continua um caminhão).
+    public static bool EhVeiculoDoTipo(int tipo)
+    {
+        return CategoriaTiroDoTipo(tipo) != CategoriaTiro.Infantaria;
+    }
+
+    public CategoriaTiro CategoriaDeTiro =>
+        CategoriaTiroDoTipo(tipoTropa < 0 ? 0 : tipoTropa);
+
+    // Rajada da infantaria: pulsos por ciclo e intervalo entre
+    // eles. 3 pulsos em 0,24 s cabem folgados na menor cadência
+    // de infantaria do catálogo (Corredor, 0,8 s).
+    private const int PulsosRajadaInfantaria = 3;
+    private const float IntervaloRajadaInfantaria = 0.12f;
+    private int pulsosRajadaRestantes = 0;
+    private float cronometroRajada = 0f;
+    private float danoPorPulsoRajada = 0f;
+    private Transform alvoRajada;
+
     public const float RaioCuraMedico = 5.5f;
     public const float FracaoCuraMedicoPorSegundo = 0.045f;
     // Último quadro em que um Médico curou ESTA tropa (trava do
@@ -188,7 +249,14 @@ public class TropaController : MonoBehaviour
         }
         estavaSendoCarregada = sendoCarregada;
 
-        if (sendoCarregada) return;
+        if (sendoCarregada)
+        {
+            // Embarcou no meio da rajada: os pulsos que faltavam
+            // não saem de dentro da nave.
+            pulsosRajadaRestantes = 0;
+            alvoRajada = null;
+            return;
+        }
 
         // Trava da horda: inimigo na Sobrevivência sempre em
         // Avançar, venha a ordem de onde vier (prefab, clone ou
@@ -215,6 +283,33 @@ public class TropaController : MonoBehaviour
 
         cronometroAtaque += Time.deltaTime;
 
+        // Pulsos restantes da rajada de infantaria (o primeiro
+        // saiu no AtirarEm): remira o alvo a cada pulso, então
+        // alvo andando não escapa dos pulsos seguintes; se o
+        // alvo morreu/sumiu, a rajada acaba ali (sem gastar os
+        // pulsos no vazio). Roda antes das ordens para a rajada
+        // terminar mesmo se a tropa voltar a marchar no meio.
+        if (pulsosRajadaRestantes > 0)
+        {
+            cronometroRajada -= Time.deltaTime;
+            if (cronometroRajada <= 0f)
+            {
+                if (alvoRajada == null)
+                {
+                    pulsosRajadaRestantes = 0;
+                }
+                else
+                {
+                    cronometroRajada = IntervaloRajadaInfantaria;
+                    pulsosRajadaRestantes--;
+                    DispararUm(alvoRajada.position,
+                        danoPorPulsoRajada, false);
+                    if (pulsosRajadaRestantes <= 0)
+                        alvoRajada = null;
+                }
+            }
+        }
+
         // Caminhão Médico não atira nem conquista base: caminho
         // próprio de suporte (cura + ordens), sem passar pelo
         // tiro/avanço das outras tropas.
@@ -233,7 +328,7 @@ public class TropaController : MonoBehaviour
             if (cronometroAtaque >= cadenciaAtaque)
             {
                 cronometroAtaque = 0f;
-                AtirarEm(alvoUnidade.position);
+                AtirarEm(alvoUnidade);
             }
             return;
         }
@@ -279,7 +374,7 @@ public class TropaController : MonoBehaviour
                 if (cronometroAtaque >= cadenciaAtaque)
                 {
                     cronometroAtaque = 0f;
-                    AtirarEm(baseAlvo.transform.position);
+                    AtirarEm(baseAlvo.transform);
                 }
             }
             return;
@@ -951,29 +1046,99 @@ public class TropaController : MonoBehaviour
         return baseAlvoCache;
     }
 
-    private void AtirarEm(Vector3 alvoPos)
+    // Um ciclo de tiro da tropa, pelo tipo de tiro da categoria:
+    // veículo dispara UM obús com o dano inteiro; infantaria abre
+    // uma rajada de 3 pulsos de dano/3 (o primeiro sai já, os
+    // outros dois saem do Update, remirando este alvo). O dano
+    // total do ciclo e a cadência são os do catálogo nos dois
+    // casos — só a entrega muda.
+    private void AtirarEm(Transform alvo)
     {
-        if (tipoTropa == IdTropaMedico) return; // suporte: nunca atira
+        if (tipoTropa == IdTropaMedico || alvo == null) return;
+        if (CategoriaDeTiro == CategoriaTiro.Veiculo)
+        {
+            DispararUm(alvo.position, dano, true);
+            return;
+        }
+        danoPorPulsoRajada = dano / PulsosRajadaInfantaria;
+        pulsosRajadaRestantes = PulsosRajadaInfantaria - 1;
+        cronometroRajada = IntervaloRajadaInfantaria;
+        alvoRajada = alvo;
+        DispararUm(alvo.position, danoPorPulsoRajada, false);
+    }
+
+    // Um projétil só, com a cara da categoria:
+    // - Veículo (obús): grosso (0,44 m), mais lento (20 m/s),
+    //   nasce na boca do canhão, núcleo esbranquiçado de quente,
+    //   halo/rastro/impacto maiores e som do tipo mais presente.
+    // - Infantaria (tracer): fino e comprido (0,17 x 0,62 m,
+    //   esticado na direção do tiro), rápido (29 m/s), cor pura
+    //   da facção, halo/rastro/impacto menores e som mais baixo
+    //   por pulso (são 3 por ciclo).
+    // Halo, rastro, faíscas e flash já respeitam qualidade Baixa
+    // e "reduzir clarões" dentro do Projetil/EfeitosOrbit; aqui
+    // só entram os fatores de tamanho de cada categoria.
+    private void DispararUm(Vector3 alvoPos, float danoDisparo,
+        bool ehVeiculo)
+    {
         // Batedora ET e Soldado atiram da ponta da arma na mão (o
-        // soldado, da mão enquanto a arma não existe); as demais, do
-        // centro do corpo, como sempre.
+        // soldado, da mão enquanto a arma não existe); veículo
+        // atira da altura do canhão; as demais, do centro do
+        // corpo, como sempre.
         Vector3 origem = soldadoET != null
             ? soldadoET.PosicaoBocaArma()
             : soldadoRecruta != null
                 ? soldadoRecruta.PosicaoBocaArma()
-                : transform.position + Vector3.up * 0.4f;
+                : transform.position +
+                    Vector3.up * (ehVeiculo ? 0.55f : 0.4f);
         Vector3 dir = (new Vector3(alvoPos.x, origem.y, alvoPos.z) - origem).normalized;
+        if (dir.sqrMagnitude < 0.001f) dir = transform.forward;
         tempoDesdeTiro = 0f;
-        EfeitosOrbit.Faiscas(origem + dir * 0.75f,
-            dono == BaseController.Dono.Jogador ? Color.cyan : new Color(1f, 0.45f, 0.20f), 5);
 
-        Color cor = (dono == BaseController.Dono.Jogador) ? Color.cyan : new Color(1f, 0.35f, 0.2f);
-        // Timbre de tiro próprio de cada tipo do catálogo (0..9).
-        SonsOrbit.TocarTiroTropa(tipoTropa, 0.34f, origem);
-        // Projétil reusado do pool (antes CreatePrimitive + Destroy por
-        // tiro). O Lancar configura e já ativa.
-        Projetil p = Projetil.ObterEsfera(origem, Quaternion.identity, 0.28f);
-        p.Lancar(dir, dano, dono, cor);
+        Color corFaccaoTiro = dono == BaseController.Dono.Jogador
+            ? Color.cyan : new Color(1f, 0.35f, 0.2f);
+        // Obús com núcleo quente (cor da facção clareada); tracer
+        // na cor pura da facção. A leitura de lado não muda.
+        Color cor = ehVeiculo
+            ? Color.Lerp(corFaccaoTiro, Color.white, 0.28f)
+            : corFaccaoTiro;
+        // Clarão de boca: canhão de veículo estoura maior que
+        // arma de mão (Faiscas já corta na Baixa e amortece com
+        // "reduzir clarões", e tem trava de frequência própria).
+        EfeitosOrbit.Faiscas(origem + dir * (ehVeiculo ? 0.85f : 0.65f),
+            ehVeiculo ? cor
+                : dono == BaseController.Dono.Jogador
+                    ? Color.cyan : new Color(1f, 0.45f, 0.20f),
+            ehVeiculo ? 9 : 3);
+
+        // Timbre de tiro próprio de cada tipo do catálogo (os
+        // veículos já têm timbre grave com sub no SonsOrbit; a
+        // infantaria, agudo — a rajada repete o dela 3 vezes).
+        SonsOrbit.TocarTiroTropa(tipoTropa,
+            ehVeiculo ? 0.40f : 0.26f, origem);
+
+        // Projétil reusado do pool. Nasce um pouco à frente da
+        // origem (boca do canhão/arma), já virado na direção do
+        // tiro para o tracer esticado apontar para o alvo.
+        float velocidadeTiro = ehVeiculo ? 20f : 29f;
+        Vector3 boca = origem + dir * (ehVeiculo ? 0.55f : 0.25f);
+        Projetil p = Projetil.ObterEsfera(boca,
+            Quaternion.LookRotation(dir), ehVeiculo ? 0.44f : 0.17f);
+        p.transform.localScale = ehVeiculo
+            ? new Vector3(0.44f, 0.44f, 0.58f)
+            : new Vector3(0.17f, 0.17f, 0.62f);
+        p.velocidade = velocidadeTiro;
+        // Vida do projétil pela distância que ele precisa cobrir
+        // (alcance + folga), em vez dos 3 s cheios: a rajada não
+        // enche a tela de tracers perdidos voando pelo mapa e o
+        // obús não acerta coisa muito atrás do alvo. A folga de
+        // 0,6 s cobre alvo recuando na borda do alcance.
+        p.tempoVida = Mathf.Max(0.9f,
+            alcanceAtaque / velocidadeTiro + 0.6f);
+        p.fatorHaloTiro = ehVeiculo ? 1.35f : 0.70f;
+        p.fatorRastroTiro = ehVeiculo ? 1.50f : 0.75f;
+        p.escalaImpactoTiro = ehVeiculo ? 1.45f : 0.65f;
+        p.Lancar(dir, danoDisparo, dono, cor);
         p.tiroAereo = false;
     }
 
@@ -1274,7 +1439,13 @@ public class TropaController : MonoBehaviour
         }
 
         if (tempoDesdeTiro < 10f) tempoDesdeTiro += dt;
-        float duracaoRecuo = pesado ? 0.40f : (corredor ? 0.24f : 0.30f);
+        // Recuo pela categoria de tiro: o obús do veículo empurra
+        // o casco por mais tempo; cada pulso da rajada de
+        // infantaria é um coice curto (o próximo pulso renova).
+        bool ehVeiculoTiro =
+            CategoriaTiroDoTipo(tipo) == CategoriaTiro.Veiculo;
+        float duracaoRecuo = ehVeiculoTiro ? 0.46f
+            : pesado ? 0.36f : (corredor ? 0.24f : 0.28f);
         recuoTiro = CurvaRecuoTiro(tempoDesdeTiro, duracaoRecuo);
 
         float senoPasso = Mathf.Sin(faseBalanco);
@@ -1344,7 +1515,8 @@ public class TropaController : MonoBehaviour
             - inclinacaoMaxima * 0.55f * intensidadeAndar
                 * direcaoMovimentoLocal.x;
 
-        float amplitudeRecuo = pesado ? 0.17f : (corredor ? 0.10f : 0.13f);
+        float amplitudeRecuo = ehVeiculoTiro ? 0.20f
+            : pesado ? 0.15f : (corredor ? 0.10f : 0.11f);
 
         Vector3 escalaRaiz = transform.localScale;
         float compX = Mathf.Abs(escalaRaiz.x) > 0.01f ? 1f / escalaRaiz.x : 1f;

@@ -72,6 +72,12 @@ public class LiderController : MonoBehaviour
     private float timerPoder1 = 0f;
     private float timerPoder2 = 0f;
     private float timerTurbo = 0f;
+    // Turbo do Poder 2 por personagem (duracao e forca variam;
+    // 1,45 era o multiplicador fixo de antes).
+    private float fatorTurboAtual = 1.45f;
+    // Conta os disparos normais (dispersao alternada da rajada,
+    // fase do esporo ondulante).
+    private int contadorDisparosNormais = 0;
 
     [Header("Prefabs e Referências")]
     public GameObject prefabProjetil;
@@ -290,6 +296,8 @@ public class LiderController : MonoBehaviour
     {
         timerInvulneravel = 0f;
         timerTurbo = 0f;
+        fatorTurboAtual = 1.45f;
+        contadorDisparosNormais = 0;
         cronometroTiro = 0f;
         instanteUltimoDano = -999f;
         instanteUltimaCuraMedico = -999f;
@@ -311,6 +319,15 @@ public class LiderController : MonoBehaviour
             vidaAtual = vidaMaxima;
             danoTiro = dadosLider.danoTiro;
             tipoPoder2 = dadosLider.tipoPoder2;
+            // Cadencia do disparo normal por personagem (lote
+            // disparos 23/12): o dano por tiro do catalogo NAO
+            // muda; cadencia x projeteis x fracao mantem o DPS
+            // perto do antigo (1 tiro de 1,0x a cada 0,28 s),
+            // com desconto onde ha area/perseguicao/ricochete.
+            cadenciaTiro = CadenciaDoPersonagem(liderAtualId);
+            contadorDisparosNormais = 0;
+            timerTurbo = 0f;
+            fatorTurboAtual = 1.45f;
             // Cooldowns mandam daqui, nao do Inspector/cena (a
             // cena guardava Poder 2 = 10 s, fora do balanceamento).
             cooldownPoder1 = 6f;
@@ -521,7 +538,7 @@ public class LiderController : MonoBehaviour
             velAtual *= Mathf.Max(0.55f, fatorPeso);
         }
 
-        if (timerTurbo > 0f) velAtual *= 1.45f;
+        if (timerTurbo > 0f) velAtual *= fatorTurboAtual;
 
         direcaoMovimentoAtual = direcaoMov;
         Vector3 novaPos = transform.position + direcaoMov * velAtual * Time.deltaTime;
@@ -715,7 +732,7 @@ public class LiderController : MonoBehaviour
         if (querAtirar && cronometroTiro <= 0f)
         {
             cronometroTiro = cadenciaTiro;
-            DispararProjetil(direcaoMiraAtual, danoTiro);
+            DispararNormal(direcaoMiraAtual);
         }
 
         // Poder 1 (Tecla R ou Botão B do Controle)
@@ -723,7 +740,7 @@ public class LiderController : MonoBehaviour
             || (controleTiro != null && controleTiro.buttonEast.wasPressedThisFrame)) && timerPoder1 <= 0f)
         {
             timerPoder1 = cooldownPoder1;
-            UsarPoder1TiroTriplo();
+            UsarPoder1Especial();
         }
 
         // Poder 2 (Tecla T ou Botão Y do Controle)
@@ -735,13 +752,200 @@ public class LiderController : MonoBehaviour
         }
     }
 
-    private void DispararProjetil(Vector3 dir, float danoProj)
+    // ==================================================================
+    // DISPAROS POR PERSONAGEM (23/12): cada nave (id 0..9 do
+    // catalogo) tem disparo normal, Poder 1 e Poder 2 proprios.
+    // Cooldowns NAO mudam (Poder 1 = 6 s, Poder 2 = 15 s) e o
+    // danoTiro do catalogo tambem nao: o que muda e padrao,
+    // cadencia, velocidade/alcance, cor/escala e o comportamento
+    // do Projetil (perfurar, area, perseguir, ondular,
+    // ricochetear, fragmentar). DPS normal fica perto do antigo
+    // (1,0x a cada 0,28 s = 3,57x danoTiro/s); onde o tiro tem
+    // utilidade (area/perseguicao/ricochete/fragmento) o DPS
+    // direto cai de proposito. Tabela completa em
+    // orbit-dominion-disparos/LEIA-ME-disparos.md.
+    // ==================================================================
+    private struct ConfigDisparo
     {
-        Vector3 dirPlana = new Vector3(dir.x, 0f, dir.z).normalized;
+        public TipoProjetilOrbit tipo;
+        public Color cor;
+        public float velocidade;   // m/s
+        public float alcance;      // m (tempoVida = alcance/vel.)
+        public float escala;       // visual, 1 = tiro de sempre
+        public float raioExtra;
+        public int perfuracoes;
+        public float raioArea;
+        public float fracaoArea;
+        public float perseguirGraus;
+        public float alcancePerseguicao;
+        public int ricochetes;
+        public float alcanceRicochete;
+        public int fragmentos;
+        public float fracaoFragmento;
+        public float amplitudeOnda;
+        public float frequenciaOnda;
+        public float fatorHalo;
+        public float fatorRastro;
+        public float escalaImpacto;
+    }
+
+    private static ConfigDisparo NovoConfig(TipoProjetilOrbit tipo,
+        Color cor, float velocidade, float alcance, float escala)
+    {
+        ConfigDisparo c = new ConfigDisparo();
+        c.tipo = tipo;
+        c.cor = cor;
+        c.velocidade = velocidade;
+        c.alcance = alcance;
+        c.escala = escala;
+        c.alcancePerseguicao = 9f;
+        c.alcanceRicochete = 7f;
+        c.fracaoFragmento = 0.16f;
+        c.frequenciaOnda = 8f;
+        c.fatorHalo = 1f;
+        c.fatorRastro = 1f;
+        c.escalaImpacto = 1f;
+        return c;
+    }
+
+    // Cadencia (s entre disparos normais) por personagem.
+    private static float CadenciaDoPersonagem(int id)
+    {
+        switch (id)
+        {
+            case 0: return 0.30f; // Vanguarda: pulso duplo
+            case 1: return 0.24f; // Batedora ET: agulha rapida
+            case 2: return 0.34f; // Mutante: cuspe toxico
+            case 3: return 0.30f; // Grey: raio perfurante
+            case 4: return 0.44f; // Colosso: bola pesada lenta
+            case 5: return 0.12f; // Interceptor: rajada
+            case 6: return 0.32f; // Rainha: esporo ondulante
+            case 7: return 0.32f; // Arconte: arco em cadeia
+            case 8: return 0.55f; // Tita X-9: canhao de trilho
+            case 9: return 0.34f; // Imperador: lanca imperial
+            default: return 0.28f;
+        }
+    }
+
+    // Configuracao do tiro normal do personagem equipado.
+    private ConfigDisparo ConfigTiroNormal()
+    {
+        ConfigDisparo c;
+        switch (liderAtualId)
+        {
+            case 1: // Nave Batedora ET: agulha que persegue leve
+                c = NovoConfig(TipoProjetilOrbit.Perseguidor,
+                    new Color(0.35f, 1f, 0.85f), 30f, 66f, 0.78f);
+                c.perseguirGraus = 55f;
+                c.fatorHalo = 0.85f; c.escalaImpacto = 0.80f;
+                return c;
+            case 2: // Mutante Alado Zumbi: cuspe toxico em area
+                c = NovoConfig(TipoProjetilOrbit.Area,
+                    new Color(0.45f, 1f, 0.25f), 21f, 58f, 1.25f);
+                c.raioArea = 2.2f; c.fracaoArea = 0.45f;
+                c.fatorHalo = 1.25f; c.fatorRastro = 1.15f;
+                c.escalaImpacto = 1.30f;
+                return c;
+            case 3: // Comandante Grey: raio psionico perfurante
+                c = NovoConfig(TipoProjetilOrbit.Perfurante,
+                    new Color(0.70f, 0.45f, 1f), 32f, 78f, 0.85f);
+                c.perfuracoes = 1; c.raioExtra = 0.04f;
+                c.fatorRastro = 1.25f;
+                return c;
+            case 4: // Colosso Infectado: bola pesada em area
+                c = NovoConfig(TipoProjetilOrbit.Pesado,
+                    new Color(0.55f, 0.90f, 0.20f), 18f, 52f, 1.70f);
+                c.raioExtra = 0.30f;
+                c.raioArea = 3.0f; c.fracaoArea = 0.40f;
+                c.fatorHalo = 1.45f; c.fatorRastro = 1.35f;
+                c.escalaImpacto = 1.55f;
+                return c;
+            case 5: // Interceptor Ciborgue: rajada de tracers
+                c = NovoConfig(TipoProjetilOrbit.Rapido,
+                    new Color(1f, 0.65f, 0.20f), 34f, 68f, 0.70f);
+                c.raioExtra = -0.04f;
+                c.fatorHalo = 0.80f; c.fatorRastro = 0.85f;
+                c.escalaImpacto = 0.70f;
+                return c;
+            case 6: // Rainha Enxame: esporo que serpenteia e estilhaca
+                c = NovoConfig(TipoProjetilOrbit.Fragmentavel,
+                    new Color(0.75f, 1f, 0.35f), 22f, 60f, 1.10f);
+                c.fragmentos = 4; c.fracaoFragmento = 0.16f;
+                c.amplitudeOnda = 4.5f; c.frequenciaOnda = 8f;
+                c.fatorHalo = 1.10f; c.escalaImpacto = 1.10f;
+                return c;
+            case 7: // Arconte Plasmatico: arco que salta de alvo
+                c = NovoConfig(TipoProjetilOrbit.Ricochete,
+                    new Color(0.95f, 0.35f, 1f), 28f, 70f, 1.00f);
+                c.ricochetes = 1; c.alcanceRicochete = 7f;
+                c.fatorHalo = 1.10f; c.fatorRastro = 1.20f;
+                return c;
+            case 8: // Tita Mecanico X-9: trilho pesado perfurante
+                c = NovoConfig(TipoProjetilOrbit.Perfurante,
+                    new Color(1f, 0.80f, 0.30f), 36f, 84f, 1.45f);
+                c.perfuracoes = 2; c.raioExtra = 0.18f;
+                c.fatorHalo = 1.35f; c.fatorRastro = 1.40f;
+                c.escalaImpacto = 1.45f;
+                return c;
+            case 9: // Imperador Galactico: lanca perseguidora perfurante
+                c = NovoConfig(TipoProjetilOrbit.Perseguidor,
+                    new Color(1f, 0.85f, 0.25f), 30f, 78f, 1.20f);
+                c.perseguirGraus = 35f; c.perfuracoes = 1;
+                c.raioExtra = 0.08f;
+                c.fatorHalo = 1.25f; c.fatorRastro = 1.25f;
+                c.escalaImpacto = 1.25f;
+                return c;
+            default: // 0 Vanguarda Estelar (e reserva): pulso ciano
+                c = NovoConfig(TipoProjetilOrbit.Comum,
+                    new Color(0.35f, 0.90f, 1f), 27f, 72f, 0.92f);
+                return c;
+        }
+    }
+
+    // Disparo normal: padrao proprio de cada personagem. As
+    // fracoes sao do danoTiro do catalogo (ver DPS na tabela).
+    private void DispararNormal(Vector3 dir)
+    {
+        ConfigDisparo c = ConfigTiroNormal();
+        switch (liderAtualId)
+        {
+            case 0: // dois pulsos paralelos (0,55x cada)
+                DispararComConfig(dir, danoTiro * 0.55f, c, -0.38f, true);
+                DispararComConfig(dir, danoTiro * 0.55f, c, 0.38f, false);
+                break;
+            case 1: DispararComConfig(dir, danoTiro * 0.82f, c, 0f, true); break;
+            case 2: DispararComConfig(dir, danoTiro * 1.05f, c, 0f, true); break;
+            case 3: DispararComConfig(dir, danoTiro * 1.00f, c, 0f, true); break;
+            case 4: DispararComConfig(dir, danoTiro * 1.45f, c, 0f, true); break;
+            case 5: // rajada com dispersao alternada minima
+                {
+                    float desvio = (contadorDisparosNormais % 2 == 0)
+                        ? -2.2f : 2.2f;
+                    DispararComConfig(
+                        Quaternion.Euler(0f, desvio, 0f) * dir,
+                        danoTiro * 0.42f, c, 0f, true);
+                }
+                break;
+            case 6: DispararComConfig(dir, danoTiro * 0.95f, c, 0f, true); break;
+            case 7: DispararComConfig(dir, danoTiro * 1.00f, c, 0f, true); break;
+            case 8: DispararComConfig(dir, danoTiro * 1.90f, c, 0f, true); break;
+            case 9: DispararComConfig(dir, danoTiro * 1.15f, c, 0f, true); break;
+            default: DispararComConfig(dir, danoTiro, c, 0f, true); break;
+        }
+        contadorDisparosNormais++;
+    }
+
+    // Um projetil com a configuracao dada (normal, Poder 1 ou 2).
+    // deslocamentoLateral: tiros paralelos saem lado a lado.
+    private void DispararComConfig(Vector3 dir, float danoProj,
+        ConfigDisparo c, float deslocamentoLateral, bool tocarSom)
+    {
+        Vector3 dirPlana = new Vector3(dir.x, 0f, dir.z);
         if (dirPlana.sqrMagnitude < 0.01f) dirPlana = direcaoMiraAtual;
+        dirPlana.Normalize();
 
         instanteUltimoTiro = Time.time;
-        // Pousado como robô, o tiro sai da arma dele; voando, sai
+        // Pousado como robo, o tiro sai da arma dele; voando, sai
         // do bico como sempre.
         Vector3 origem;
         if (roboChao != null && roboChao.RoboVisivel)
@@ -751,88 +955,280 @@ public class LiderController : MonoBehaviour
         else
         {
             float alturaTiro = transform.position.y;
-            origem = new Vector3(transform.position.x, alturaTiro, transform.position.z) + dirPlana * 1.1f;
+            origem = new Vector3(transform.position.x, alturaTiro,
+                transform.position.z) + dirPlana * 1.1f;
         }
-        EfeitosOrbit.Faiscas(origem, estaVoando ? Color.cyan : Color.yellow, 4);
-        SonsOrbit.Tocar(SonsOrbit.Som.Tiro, 0.30f);
+        if (Mathf.Abs(deslocamentoLateral) > 0.001f)
+            origem += Vector3.Cross(Vector3.up, dirPlana)
+                * deslocamentoLateral;
+        // Faiscas na cor do tiro (EfeitosOrbit ja corta na Baixa
+        // e amortece com "reduzir claroes"; tem trava de frequencia).
+        EfeitosOrbit.Faiscas(origem, c.cor,
+            c.escala >= 1.4f ? 7 : 4);
+        if (tocarSom)
+        {
+            if (c.escala >= 1.4f)
+                SonsOrbit.Tocar(SonsOrbit.Som.TiroPesado, 0.38f);
+            else
+                SonsOrbit.Tocar(SonsOrbit.Som.Tiro,
+                    cadenciaTiro < 0.16f ? 0.20f : 0.30f);
+        }
 
-        // Projétil reusado do pool (antes Instantiate/CreatePrimitive +
-        // Destroy a cada tiro): pega inativo e resetado, configura e
-        // ativa. Mesma velocidade do prefab/esfera, dano e cor de antes
-        // (a cor final sempre foi a da facção, aplicada no Ativar).
+        // Projetil reusado do pool, configurado pelo tipo do
+        // personagem. Velocidade/alcance proprios substituem o
+        // padrao do prefab/esfera (antes 22/24 conforme a origem).
         Projetil p = prefabProjetil != null
             ? Projetil.ObterPrefab(prefabProjetil, origem,
                                    Quaternion.LookRotation(dirPlana))
             : Projetil.ObterEsfera(origem,
-                                   Quaternion.LookRotation(dirPlana), 0.35f);
+                                   Quaternion.LookRotation(dirPlana),
+                                   0.35f * c.escala);
+        if (prefabProjetil != null)
+            p.transform.localScale *= c.escala;
+        p.ConfigurarTipo(c.tipo, c.cor);
         p.dono = BaseController.Dono.Jogador;
         p.dano = danoProj;
         p.direcao = dirPlana;
+        p.velocidade = c.velocidade;
+        p.tempoVida = c.velocidade > 0.1f
+            ? c.alcance / c.velocidade : 3f;
         p.tiroAereo = estaVoando;
+        p.raioImpactoExtra = c.raioExtra;
+        p.perfuracoesRestantes = c.perfuracoes;
+        p.raioArea = c.raioArea;
+        p.fracaoDanoArea = c.fracaoArea;
+        p.perseguirGrausPorSegundo = c.perseguirGraus;
+        p.alcancePerseguicao = c.alcancePerseguicao;
+        p.ricochetesRestantes = c.ricochetes;
+        p.alcanceRicochete = c.alcanceRicochete;
+        p.fragmentos = c.fragmentos;
+        p.fracaoDanoFragmento = c.fracaoFragmento;
+        p.amplitudeOnda = c.amplitudeOnda;
+        p.frequenciaOnda = c.frequenciaOnda;
+        p.faseOndaInicial = contadorDisparosNormais * 1.7f;
+        p.fatorHaloTiro = c.fatorHalo;
+        p.fatorRastroTiro = c.fatorRastro;
+        p.escalaImpactoTiro = c.escalaImpacto;
         p.Ativar();
     }
 
-    private void UsarPoder1TiroTriplo()
+    // Leque de projeteis centrado na mira (Poder 1 de varios).
+    private void DispararLeque(Vector3 dirCentral, int quantidade,
+        float aberturaGraus, float fracaoDano, ConfigDisparo c)
     {
-        ProgressoOrbit.RegistrarPoderUsado();
-        Vector3 dirCentral = direcaoMiraAtual.sqrMagnitude > 0.01f ? direcaoMiraAtual : transform.forward;
-        Vector3 dirEsq = Quaternion.Euler(0f, -18f, 0f) * dirCentral;
-        Vector3 dirDir = Quaternion.Euler(0f, 18f, 0f) * dirCentral;
-
-        SonsOrbit.Tocar(SonsOrbit.Som.TiroPesado, 0.6f);
-        DispararProjetil(dirCentral, danoTiro * 1.3f);
-        DispararProjetil(dirEsq, danoTiro * 1.2f);
-        DispararProjetil(dirDir, danoTiro * 1.2f);
-
-        OndaVisual.CriarOnda(transform.position, Color.yellow, 4.5f, 0.35f);
-        EfeitosOrbit.Poder(transform.position, Color.yellow, 4.5f);
+        for (int i = 0; i < quantidade; i++)
+        {
+            float angulo = quantidade <= 1 ? 0f
+                : -aberturaGraus + (2f * aberturaGraus * i)
+                    / (quantidade - 1);
+            DispararComConfig(
+                Quaternion.Euler(0f, angulo, 0f) * dirCentral,
+                danoTiro * fracaoDano, c, 0f, i == 0);
+        }
     }
 
+    // Poder 1 (cooldown de 6 s, como antes): especial de tiro
+    // proprio de cada personagem. Soma de dano perto do tiro
+    // triplo antigo (1,3+1,2+1,2 = 3,7x), menor onde ha
+    // perseguicao/area/cadeia.
+    private void UsarPoder1Especial()
+    {
+        ProgressoOrbit.RegistrarPoderUsado();
+        Vector3 dirCentral = direcaoMiraAtual.sqrMagnitude > 0.01f
+            ? direcaoMiraAtual : transform.forward;
+        ConfigDisparo c = ConfigTiroNormal();
+        float raioEfeito = 4.5f;
+
+        SonsOrbit.Tocar(SonsOrbit.Som.TiroPesado, 0.6f);
+        switch (liderAtualId)
+        {
+            case 1: // Enxame Guiado: 4 agulhas perseguidoras
+                c.perseguirGraus = 72f;
+                DispararLeque(dirCentral, 4, 18f, 0.88f, c);
+                break;
+            case 2: // Cuspes em Nuvem: 3 cuspes toxicos
+                c.raioArea = 2.4f; c.fracaoArea = 0.40f;
+                c.escala = 1.30f;
+                DispararLeque(dirCentral, 3, 16f, 1.05f, c);
+                raioEfeito = 5f;
+                break;
+            case 3: // Lancas Mentais: 3 raios perfurantes
+                DispararLeque(dirCentral, 3, 10f, 1.15f, c);
+                break;
+            case 4: // Arremesso Infectado: 1 bomba gigante
+                c.escala = 2.10f; c.velocidade = 17f;
+                c.alcance = 52f; c.raioExtra = 0.35f;
+                c.raioArea = 4.2f; c.fracaoArea = 0.55f;
+                c.fatorHalo = 1.60f; c.escalaImpacto = 1.80f;
+                DispararComConfig(dirCentral, danoTiro * 2.60f,
+                    c, 0f, false);
+                raioEfeito = 5.5f;
+                break;
+            case 5: // Rajada Concentrada: 7 tracers de uma vez
+                DispararLeque(dirCentral, 7, 9f, 0.52f, c);
+                break;
+            case 6: // Chuva de Esporos: 6 esporos ondulantes
+                // (sem fragmentar: ja sao 6 projeteis)
+                c.fragmentos = 0;
+                DispararLeque(dirCentral, 6, 30f, 0.60f, c);
+                raioEfeito = 5f;
+                break;
+            case 7: // Tempestade em Cadeia: 3 arcos, 2 saltos
+                c.ricochetes = 2; c.alcanceRicochete = 7.5f;
+                DispararLeque(dirCentral, 3, 14f, 1.05f, c);
+                break;
+            case 8: // Tiro de Cerco: 1 trilho que atravessa tudo
+                c.escala = 1.90f; c.velocidade = 34f;
+                c.perfuracoes = 3;
+                c.raioArea = 2.8f; c.fracaoArea = 0.35f;
+                c.escalaImpacto = 1.70f;
+                DispararComConfig(dirCentral, danoTiro * 3.40f,
+                    c, 0f, false);
+                raioEfeito = 5.5f;
+                break;
+            case 9: // Decreto Imperial: 5 lancas guiadas
+                c.perseguirGraus = 48f;
+                DispararLeque(dirCentral, 5, 22f, 0.72f, c);
+                raioEfeito = 5f;
+                break;
+            default: // 0 Leque Estelar: 5 pulsos
+                DispararLeque(dirCentral, 5, 26f, 0.76f, c);
+                break;
+        }
+
+        OndaVisual.CriarOnda(transform.position, c.cor, raioEfeito, 0.35f);
+        EfeitosOrbit.Poder(transform.position, c.cor, raioEfeito);
+    }
+
+    private void CurarLider(float fracaoVida)
+    {
+        vidaAtual = Mathf.Min(vidaMaxima,
+            vidaAtual + vidaMaxima * fracaoVida);
+    }
+
+    private void EscudoCurto(float duracao)
+    {
+        timerInvulneravel = Mathf.Max(timerInvulneravel, duracao);
+    }
+
+    // Area do Poder 2 (familia toxica): regra antiga mantida --
+    // dano em tropa inimiga so pousado; cura de aliado sempre.
+    private void AreaPoder2(float raio, float multiplicadorDano,
+                            float curaAliado)
+    {
+        foreach (TropaController t in RegistroOrbit.Tropas)
+        {
+            if (t == null) continue;
+            float d = Vector2.Distance(
+                new Vector2(transform.position.x, transform.position.z),
+                new Vector2(t.transform.position.x,
+                            t.transform.position.z));
+            if (d <= raio)
+            {
+                if (!estaVoando
+                    && t.dono == BaseController.Dono.Inimigo)
+                    t.ReceberDano(danoTiro * multiplicadorDano);
+                else if (t.dono == BaseController.Dono.Jogador)
+                    t.vidaAtual = Mathf.Min(t.vidaMaxima,
+                        t.vidaAtual + curaAliado);
+            }
+        }
+    }
+
+    // Rajada em volta (familia sobrecarga), sem som por tiro.
+    private void RadialPoder2(int quantidade, float fracaoDano,
+                              ConfigDisparo c)
+    {
+        for (int i = 0; i < quantidade; i++)
+        {
+            Vector3 dir = Quaternion.Euler(0f,
+                i * (360f / quantidade), 0f) * Vector3.forward;
+            DispararComConfig(dir, danoTiro * fracaoDano, c, 0f, false);
+        }
+    }
+
+    // Poder 2 (cooldown de 15 s, como antes): especial proprio
+    // por personagem, dentro do orcamento da familia antiga
+    // (tipo 0 turbo+cura 24%; tipo 1 area+cura 20%; tipo 2
+    // radial+cura 28% -- balanceamento de 22/12). Acrescimo
+    // (escudo, tiro traseiro, mais cobertura) e pago com cura
+    // menor; a unica excecao e o Imperador (id 9, o mais caro,
+    // "Poder Supremo Completo" que era so a nuvem generica).
     private void UsarPoder2Especial()
     {
         ProgressoOrbit.RegistrarPoderUsado();
         SonsOrbit.Tocar(SonsOrbit.Som.Poder, 0.8f);
-        // Balanceamento 22/12: curas 30/25/40% -> 24/20/28% (o
-        // tipo 2 curava mais que os outros E ainda atirava em
-        // volta; agora cada tipo tem um papel: 0 = fuga/turbo,
-        // 1 = area + cura da tropa, 2 = maior cura + rajada).
-        if (tipoPoder2 == 0)
-        {
-            timerTurbo = 5f;
-            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + vidaMaxima * 0.24f);
-            OndaVisual.CriarOnda(transform.position, Color.green, 6.5f, 0.5f);
-            EfeitosOrbit.Poder(transform.position, Color.green, 6.5f);
-        }
-        else if (tipoPoder2 == 1)
-        {
-            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + vidaMaxima * 0.20f);
-            OndaVisual.CriarOnda(transform.position, new Color(0.3f, 1f, 0.2f), 9f, 0.6f);
-            EfeitosOrbit.Poder(transform.position, new Color(0.3f, 1f, 0.2f), 9f);
+        ConfigDisparo c = ConfigTiroNormal();
+        Color cor = c.cor;
+        float raioOnda = 6.5f;
 
-            foreach (TropaController t in RegistroOrbit.Tropas)
-            {
-                if (t == null) continue;
-                float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
-                if (d <= 8.5f)
-                {
-                    if (!estaVoando && t.dono == BaseController.Dono.Inimigo)
-                        t.ReceberDano(danoTiro * 2.2f);
-                    else if (t.dono == BaseController.Dono.Jogador)
-                        t.vidaAtual = Mathf.Min(t.vidaMaxima, t.vidaAtual + 40f);
-                }
-            }
-        }
-        else
+        switch (liderAtualId)
         {
-            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual + vidaMaxima * 0.28f);
-            OndaVisual.CriarOnda(transform.position, Color.cyan, 8f, 0.5f);
-            EfeitosOrbit.Poder(transform.position, Color.cyan, 8f);
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 dir = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
-                DispararProjetil(dir, danoTiro * 0.95f);
-            }
+            case 1: // Super Velocidade: mais rapido, cura menor
+                timerTurbo = 4.5f; fatorTurboAtual = 1.60f;
+                CurarLider(0.20f);
+                break;
+            case 2: // Nuvem Toxica: area maior, dano/cura menores
+                CurarLider(0.18f);
+                raioOnda = 9f;
+                AreaPoder2(9f, 2.0f, 45f);
+                break;
+            case 3: // Sobrecarga: radial de 10, cura menor
+                CurarLider(0.24f);
+                raioOnda = 8f;
+                c.perfuracoes = 0; // ganho e cobertura, nao atravessar
+                RadialPoder2(10, 0.82f, c);
+                break;
+            case 4: // Veneno Mortal: area menor e mais forte
+                CurarLider(0.22f);
+                raioOnda = 7.5f;
+                AreaPoder2(7.5f, 2.6f, 30f);
+                break;
+            case 5: // Propulsao Maxima: arranque + tiro traseiro
+                {
+                    timerTurbo = 4f; fatorTurboAtual = 1.70f;
+                    CurarLider(0.22f);
+                    Vector3 tras = direcaoMiraAtual.sqrMagnitude > 0.01f
+                        ? -direcaoMiraAtual : -transform.forward;
+                    DispararLeque(tras, 3, 14f, 0.70f, c);
+                }
+                break;
+            case 6: // Esporos Acidos: area maxima, cura da horda
+                CurarLider(0.20f);
+                raioOnda = 10f;
+                AreaPoder2(10f, 1.8f, 55f);
+                break;
+            case 7: // Furia de Plasma: escudo + radial em cadeia
+                CurarLider(0.22f);
+                EscudoCurto(1.2f);
+                raioOnda = 8f;
+                RadialPoder2(8, 0.78f, c);
+                break;
+            case 8: // Blindagem Pesada: escudo longo, radial pesado
+                CurarLider(0.26f);
+                EscudoCurto(2.0f);
+                raioOnda = 8f;
+                c.escala = 1.30f;
+                c.perfuracoes = 1;
+                RadialPoder2(6, 1.05f, c);
+                break;
+            case 9: // Poder Supremo: nuvem + lancas em volta
+                CurarLider(0.22f);
+                raioOnda = 9.5f;
+                AreaPoder2(9f, 2.2f, 45f);
+                c.perseguirGraus = 40f;
+                RadialPoder2(8, 0.65f, c);
+                break;
+            default: // 0 Turbo + Cura + Escudo Curto
+                timerTurbo = 5f; fatorTurboAtual = 1.45f;
+                CurarLider(0.22f);
+                EscudoCurto(1.0f);
+                cor = Color.green;
+                break;
         }
+
+        OndaVisual.CriarOnda(transform.position, cor, raioOnda, 0.5f);
+        EfeitosOrbit.Poder(transform.position, cor, raioOnda);
     }
 
     private void ProcessarGestaoDeTropasEBases()
@@ -1182,6 +1578,8 @@ public class LiderController : MonoBehaviour
 
     private void Morrer()
     {
+        timerTurbo = 0f;
+        fatorTurboAtual = 1.45f;
         if (tropasCarregadas.Count > 0)
             DesembarcarTodasAsTropas();
 
