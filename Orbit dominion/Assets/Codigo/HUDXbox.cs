@@ -3462,8 +3462,9 @@ public class HUDXbox : MonoBehaviour
     // e só depois pede o próximo, então reconfigurar o mesmo objeto não
     // muda nada na tela — só para de alocar GUIStyle a cada texto.
     private GUIStyle estiloTextoBatalhaCache;
-    private static readonly RectOffset RectOffsetZero =
-        new RectOffset(0, 0, 0, 0);
+    private static RectOffset rectOffsetZeroCache;
+    private static RectOffset RectOffsetZero =>
+        rectOffsetZeroCache ??= new RectOffset(0, 0, 0, 0);
     private readonly int[] qtdVivaPorTipo = new int[16];
 
     private GUIStyle EstiloTextoBatalha(int tamanhoBase, Color cor,
