@@ -413,11 +413,18 @@ public class LiderController : MonoBehaviour
                 estaVoando = !estaVoando;
                 transicaoVooAtiva = true;
                 AtualizarVisibilidadeVisualNave();
-                SonsOrbit.Tocar(SonsOrbit.Som.Poder, 0.35f);
+                // Decolar sobe, pousar desce (antes era o Poder genérico).
+                SonsOrbit.Tocar(estaVoando
+                    ? SonsOrbit.Som.Decolar : SonsOrbit.Som.Pousar, 0.55f);
                 OndaVisual.CriarOnda(transform.position, Color.cyan, 3.5f, 0.3f);
                 Vector3 solo = new Vector3(transform.position.x,
                     MapaTerrenoOrbit.AlturaSolo(transform.position), transform.position.z);
                 EfeitosOrbit.Poeira(solo, estaVoando ? 1.1f : 0.8f);
+            }
+            else
+            {
+                // Carregando tropas não pousa: negado em vez de silêncio.
+                SonsOrbit.Tocar(SonsOrbit.Som.Negado, 0.45f);
             }
         }
 
@@ -779,12 +786,12 @@ public class LiderController : MonoBehaviour
             if (controle.dpad.right.wasPressedThisFrame)
             {
                 indiceTropaSelecionada = (indiceTropaSelecionada + 1) % 5;
-                SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.30f);
+                SonsOrbit.Tocar(SonsOrbit.Som.Foco, 0.75f);
             }
             else if (controle.dpad.left.wasPressedThisFrame)
             {
                 indiceTropaSelecionada = (indiceTropaSelecionada + 4) % 5;
-                SonsOrbit.Tocar(SonsOrbit.Som.Clique, 0.30f);
+                SonsOrbit.Tocar(SonsOrbit.Som.Foco, 0.75f);
             }
 
             if (controle.dpad.up.wasPressedThisFrame)
@@ -869,8 +876,8 @@ public class LiderController : MonoBehaviour
         // base), agora com retorno sonoro: na TV, sem clique, não dá
         // para saber se a encomenda entrou ou se faltou energia/fila.
         bool encomendou = baseCentralJog.EncomendarConstrucaoTropa(tropaEscolhida);
-        SonsOrbit.Tocar(encomendou ? SonsOrbit.Som.Compra : SonsOrbit.Som.Voltar,
-            encomendou ? 0.6f : 0.4f);
+        SonsOrbit.Tocar(encomendou ? SonsOrbit.Som.Compra : SonsOrbit.Som.Negado,
+            encomendou ? 0.6f : 0.5f);
     }
 
     // [R3] toque / [V]: encomenda de novo a ultima tropa pedida
@@ -884,8 +891,8 @@ public class LiderController : MonoBehaviour
             && baseCentralJog.ultimaTropaEncomendada != null
             && baseCentralJog.EncomendarConstrucaoTropa(
                 baseCentralJog.ultimaTropaEncomendada);
-        SonsOrbit.Tocar(encomendou ? SonsOrbit.Som.Compra : SonsOrbit.Som.Voltar,
-            encomendou ? 0.6f : 0.4f);
+        SonsOrbit.Tocar(encomendou ? SonsOrbit.Som.Compra : SonsOrbit.Som.Negado,
+            encomendou ? 0.6f : 0.5f);
     }
 
     // Segurar [R3] 0,6 s / [Backspace]: cancela a ultima encomenda
@@ -896,8 +903,8 @@ public class LiderController : MonoBehaviour
         BaseController baseCentralJog = ObterBaseCentralJogador();
         bool cancelou = baseCentralJog != null
             && baseCentralJog.CancelarUltimaConstrucao();
-        SonsOrbit.Tocar(cancelou ? SonsOrbit.Som.Confirmar : SonsOrbit.Som.Voltar,
-            cancelou ? 0.55f : 0.4f);
+        SonsOrbit.Tocar(cancelou ? SonsOrbit.Som.Confirmar : SonsOrbit.Som.Negado,
+            cancelou ? 0.55f : 0.5f);
         if (cancelou)
             OndaVisual.CriarOnda(baseCentralJog.transform.position
                 + Vector3.up, Color.cyan, 4f, 0.35f);
@@ -966,6 +973,7 @@ public class LiderController : MonoBehaviour
         if (tropa == null || tropasCarregadas.Count >= MAX_TROPAS_CARREGADAS) return;
 
         EfeitosOrbit.FeixeEmbarque(tropa.transform.position, true);
+        SonsOrbit.Tocar(SonsOrbit.Som.Embarque, 0.55f);
         tropa.sendoCarregada = true;
         tropa.transform.SetParent(transform);
         tropasCarregadas.Add(tropa);
@@ -1019,6 +1027,8 @@ public class LiderController : MonoBehaviour
         }
 
         OndaVisual.CriarOnda(new Vector3(transform.position.x, MapaTerrenoOrbit.AlturaSolo(transform.position) + 0.4f, transform.position.z), Color.green, 4.5f, 0.35f);
+        if (tropasCarregadas.Count > 0)
+            SonsOrbit.Tocar(SonsOrbit.Som.Desembarque, 0.55f);
         tropasCarregadas.Clear();
     }
 
@@ -1078,13 +1088,13 @@ public class LiderController : MonoBehaviour
                 // para no controle nao parecer que o botao falhou.
                 if (b.nivelBase >= 3
                     || GameManager.Instance.recursosJogador < 150 * b.nivelBase)
-                    SonsOrbit.Tocar(SonsOrbit.Som.Voltar, 0.45f);
+                    SonsOrbit.Tocar(SonsOrbit.Som.Negado, 0.5f);
                 else
                     b.EvoluirBase();
                 return;
             }
         }
-        SonsOrbit.Tocar(SonsOrbit.Som.Voltar, 0.45f);
+        SonsOrbit.Tocar(SonsOrbit.Som.Negado, 0.5f);
     }
 
     public void ReceberDano(float quantia)

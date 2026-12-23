@@ -202,6 +202,9 @@ public class BaseController : MonoBehaviour
                     {
                         tropasProntasNaBase.Add(tropaEmConstrucao);
                         OndaVisual.CriarOnda(transform.position + Vector3.up, Color.green, 5f, 0.45f);
+                        // Tropa pronta esperando na base: ding próprio,
+                        // diferente do som de encomendar (Compra).
+                        SonsOrbit.Tocar(SonsOrbit.Som.TropaPronta, 0.6f);
                         construindoTropa = false;
                         tropaEmConstrucao = null;
                     }
@@ -634,9 +637,9 @@ public class BaseController : MonoBehaviour
         EfeitosOrbit.Faiscas(origem + dir * 0.8f, corRaio, ehBaseCentral ? 10 : 7);
         // Torre com zap de energia próprio: a da base central é mais
         // longa e grave que a do posto (antes era o tiro pesado genérico).
-        SonsOrbit.Tocar(ehBaseCentral
+        SonsOrbit.TocarPosicional(ehBaseCentral
             ? SonsOrbit.Som.TiroTorreCentral : SonsOrbit.Som.TiroTorre,
-            ehBaseCentral ? 0.42f : 0.30f);
+            ehBaseCentral ? 0.42f : 0.30f, origem);
 
         // Projétil reusado do pool (antes Instantiate/CreatePrimitive +
         // Destroy a cada disparo da torre). Velocidade 32 aplicada a
@@ -672,7 +675,8 @@ public class BaseController : MonoBehaviour
             {
                 vidaAtual = 0f;
                 EfeitosOrbit.ExplosaoGrande(transform.position + Vector3.up * 1.5f);
-                SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 1f);
+                SonsOrbit.TocarPosicional(SonsOrbit.Som.ExplosaoGrande, 1f,
+                    transform.position);
                 CameraIsometrica.Tremer(0.6f);
                 GameManager.Instance.BaseCentralDestruida(dono);
             }

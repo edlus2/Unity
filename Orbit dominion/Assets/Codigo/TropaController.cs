@@ -228,6 +228,12 @@ public class TropaController : MonoBehaviour
             cronometroEfeitoCura = 1.2f;
             OndaVisual.CriarOnda(transform.position,
                 new Color(0.25f, 0.95f, 0.45f), RaioCuraMedico, 0.8f);
+            // Pulso sonoro junto do anel, só do Médico do jogador
+            // (o do inimigo não polui a mixagem); trava de 0,9 s no
+            // SonsOrbit segura vários médicos curando juntos.
+            if (dono == BaseController.Dono.Jogador)
+                SonsOrbit.TocarPosicional(SonsOrbit.Som.Cura, 0.5f,
+                    transform.position);
         }
 
         if (ordemAtual == OrdemTropa.Defender)
@@ -651,7 +657,7 @@ public class TropaController : MonoBehaviour
 
         Color cor = (dono == BaseController.Dono.Jogador) ? Color.cyan : new Color(1f, 0.35f, 0.2f);
         // Timbre de tiro próprio de cada tipo do catálogo (0..9).
-        SonsOrbit.TocarTiroTropa(tipoTropa, 0.34f);
+        SonsOrbit.TocarTiroTropa(tipoTropa, 0.34f, origem);
         // Projétil reusado do pool (antes CreatePrimitive + Destroy por
         // tiro). O Lancar configura e já ativa.
         Projetil p = Projetil.ObterEsfera(origem, Quaternion.identity, 0.28f);
@@ -672,11 +678,14 @@ public class TropaController : MonoBehaviour
             // nos tipos pesados. Só som: dano/vida não mudam.
             int tipoSom = Mathf.Clamp(tipoTropa < 0 ? 0 : tipoTropa, 0, ArquivosModeloPorTipo.Length - 1);
             if (tipoSom == 4 || tipoSom == 8 || tipoSom == 9)
-                SonsOrbit.Tocar(SonsOrbit.Som.ExplosaoGrande, 0.42f);
+                SonsOrbit.TocarPosicional(SonsOrbit.Som.ExplosaoGrande,
+                    0.42f, transform.position);
             else if (tipoSom == 2 || tipoSom == 3 || tipoSom == 7)
-                SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.38f);
+                SonsOrbit.TocarPosicional(SonsOrbit.Som.Explosao,
+                    0.38f, transform.position);
             else
-                SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.28f);
+                SonsOrbit.TocarPosicional(SonsOrbit.Som.Explosao,
+                    0.28f, transform.position);
             Destroy(gameObject);
         }
     }

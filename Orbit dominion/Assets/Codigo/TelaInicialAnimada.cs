@@ -223,11 +223,13 @@ public class TelaInicialAnimada : MonoBehaviour
         if (existente != null)
         {
             textoDicaUI = existente.GetComponent<Text>();
+            Shadow sombraAntiga = existente.GetComponent<Shadow>();
+            if (sombraAntiga != null) sombraAntiga.enabled = false;
             PosicionarTextoDica(existente.GetComponent<RectTransform>());
             return;
         }
 
-        GameObject objTexto = new GameObject("Texto_Aperte_Iniciar", typeof(RectTransform), typeof(Text), typeof(Shadow));
+        GameObject objTexto = new GameObject("Texto_Aperte_Iniciar", typeof(RectTransform), typeof(Text));
         objTexto.transform.SetParent(pai, false);
 
         RectTransform rt = objTexto.GetComponent<RectTransform>();
@@ -245,9 +247,6 @@ public class TelaInicialAnimada : MonoBehaviour
         textoDicaUI.color = new Color(0.75f, 0.96f, 1f, 1f);
         textoDicaUI.raycastTarget = false;
 
-        Shadow sombra = objTexto.GetComponent<Shadow>();
-        sombra.effectColor = new Color(0f, 0f, 0f, 0.9f);
-        sombra.effectDistance = new Vector2(2f, -2f);
     }
 
     // Arte da tela inicial na pasta organizada: fundo e botão moram
@@ -615,7 +614,12 @@ public class TelaInicialAnimada : MonoBehaviour
         // Detecta se o jogador mexeu no controle ou no mouse
         if (Mathf.Abs(Input.GetAxisRaw("Vertical")) > 0.2f || Mathf.Abs(Input.GetAxisRaw("Horizontal")) > 0.2f || Input.GetKeyDown(KeyCode.JoystickButton0))
             usandoControle = true;
-        else if (Mathf.Abs(Input.GetAxisRaw("Mouse X")) > 0.05f || Mathf.Abs(Input.GetAxisRaw("Mouse Y")) > 0.05f)
+        else if (Mathf.Abs(Input.GetAxisRaw("Mouse X")) > 0.05f || Mathf.Abs(Input.GetAxisRaw("Mouse Y")) > 0.05f
+            || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)
+            || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.DownArrow)
+            || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)
+            || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.A)
+            || Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.D))
             usandoControle = false;
 
         // 1. Iniciar pelo Teclado (Enter) ou Controle Xbox (Botão A)
@@ -666,9 +670,8 @@ public class TelaInicialAnimada : MonoBehaviour
                 float alphaBrilho = (focado ? 0.55f : 0.22f) * pulsoBrilho
                     * (reduzir ? 0.45f : 1f)
                     * (OpcoesOrbit.qualidadeGrafica <= 0 ? 0.7f : 1f);
-                imagemBrilhoBotao.color = focado
-                    ? new Color(1f, 0.88f, 0.40f, alphaBrilho)
-                    : new Color(0.35f, 0.90f, 1f, alphaBrilho);
+                imagemBrilhoBotao.color =
+                    new Color(0.35f, 0.90f, 1f, alphaBrilho);
                 RectTransform rtBrilho = imagemBrilhoBotao.rectTransform;
                 rtBrilho.anchoredPosition = botaoIniciarRect.anchoredPosition;
                 float escalaBrilho = focado ? 1.08f : 1f;
@@ -686,6 +689,10 @@ public class TelaInicialAnimada : MonoBehaviour
         // "reduzir clarões" estiver ligado; amarelo no alto contraste).
         if (textoDicaUI != null)
         {
+            string textoDica = textoAbaixoBotao.Replace(
+                "[A] ou [ENTER]", usandoControle ? "[A]" : "[Enter]");
+            if (textoDicaUI.text != textoDica)
+                textoDicaUI.text = textoDica;
             float alphaTexto = OpcoesOrbit.reduzirClaroes
                 ? 0.92f
                 : 0.45f + 0.55f * ((Mathf.Sin(Time.unscaledTime * 3.5f) + 1f) * 0.5f);

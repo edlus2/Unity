@@ -327,6 +327,10 @@ public class Projetil : MonoBehaviour
         if (!emUso) return;
         EfeitosOrbit.Faiscas(transform.position, corProjetil, 10);
         EfeitosOrbit.FlashImpacto(transform.position, corProjetil, 0.85f);
+        // Baque seco do acerto, baixinho e com trava/reserva de vozes
+        // no SonsOrbit: textura de batalha sem virar chiado no Xbox.
+        SonsOrbit.TocarPosicional(SonsOrbit.Som.Impacto, 0.35f,
+            transform.position);
         DevolverAoPool();
     }
 
