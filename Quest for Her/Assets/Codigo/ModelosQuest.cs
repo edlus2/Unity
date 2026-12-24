@@ -33,6 +33,10 @@ namespace QuestForHer
             CacheMateriais.Clear();
             CacheCones.Clear();
             shaderBase = null;
+            // Lote 4: texturas procedurais seguem a mesma regra, senao
+            // material novo aponta p/ textura destruida da sessao
+            // anterior. O bootstrap ja chama LimparCaches a cada Play.
+            TexturasQuest.LimparCaches();
         }
 
         static Shader ShaderBase()
@@ -67,6 +71,7 @@ namespace QuestForHer
             Shader shader = ShaderBase();
             if (shader == null) return null;
             m = new Material(shader);
+            m.enableInstancing = true; // muitos primitivos iguais (Xbox)
             m.color = cor;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
             if (m.HasProperty("_Color")) m.SetColor("_Color", cor);
@@ -104,6 +109,194 @@ namespace QuestForHer
             if (r != null && mat != null) r.sharedMaterial = mat;
             Collider col = go.GetComponent<Collider>();
             if (col != null) Object.Destroy(col);
+            return go;
+        }
+
+        // ---------------- Lote 4: materiais com textura ----------------
+        // Mesmo shader robusto do Mat (cadeia de fallback), textura
+        // procedural do TexturasQuest e tint multiplicando. Escala de
+        // UV entra na chave do cache arredondada: materiais sao
+        // compartilhados, nunca um por objeto. _BaseMap (URP) e
+        // _MainTex (embutido) recebem textura e escala os dois, senao
+        // o tiling some num dos pipelines.
+        public static Material MatTextura(string chaveTextura, Vector2 escalaUV,
+                                          Color tint, float emissivo = 0f,
+                                          string chaveEmissivo = null,
+                                          float brilho = 0.15f)
+        {
+            string chave = "tex:" + chaveTextura + ":" +
+                escalaUV.x.ToString("F1") + "x" + escalaUV.y.ToString("F1") + ":" +
+                tint.r.ToString("F2") + "," + tint.g.ToString("F2") + "," +
+                tint.b.ToString("F2") + ":" + emissivo.ToString("F2") + ":" +
+                (chaveEmissivo ?? "-") + ":" + brilho.ToString("F2");
+            Material m;
+            if (CacheMateriais.TryGetValue(chave, out m) && m != null) return m;
+            Shader shader = ShaderBase();
+            if (shader == null) return null;
+            m = new Material(shader);
+            m.enableInstancing = true;
+            Texture2D tex = TexturasQuest.Obter(chaveTextura);
+            if (m.HasProperty("_BaseMap"))
+            {
+                m.SetTexture("_BaseMap", tex);
+                m.SetTextureScale("_BaseMap", escalaUV);
+            }
+            if (m.HasProperty("_MainTex"))
+            {
+                m.SetTexture("_MainTex", tex);
+                m.SetTextureScale("_MainTex", escalaUV);
+            }
+            m.mainTexture = tex;
+            m.mainTextureScale = escalaUV;
+            m.color = tint;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tint);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", tint);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", brilho);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", brilho);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            if (emissivo > 0f && m.HasProperty("_EmissionColor"))
+            {
+                m.EnableKeyword("_EMISSION");
+                if (chaveEmissivo != null && m.HasProperty("_EmissionMap"))
+                {
+                    Texture2D texEmissivo = TexturasQuest.Obter(chaveEmissivo);
+                    m.SetTexture("_EmissionMap", texEmissivo);
+                    m.SetTextureScale("_EmissionMap", escalaUV);
+                    // Mapa ja vem colorido (veio de lava/roxo): branco
+                    // multiplicando mantem a cor do veio.
+                    m.SetColor("_EmissionColor", Color.white * emissivo);
+                }
+                else
+                {
+                    m.SetColor("_EmissionColor", tint * emissivo);
+                }
+            }
+            CacheMateriais[chave] = m;
+            return m;
+        }
+
+        // Primitivo com textura repetindo a cada tileMetros no topo
+        // (cilindro/cubo tem UV planar 0..1 na face de cima, entao a
+        // escala sai do tamanho real: densidade igual em disco
+        // grande ou pequeno). Lateral fina so estica a borda.
+        public static GameObject PrimitivoTextura(PrimitiveType tipo, Transform pai,
+            string nome, Vector3 pos, Vector3 escala, string chaveTextura,
+            float tileMetros, Color tint, float emissivo = 0f,
+            string chaveEmissivo = null, float brilho = 0.15f)
+        {
+            return PrimitivoTextura(tipo, pai, nome, pos, escala, chaveTextura,
+                tileMetros, tint, emissivo, chaveEmissivo, brilho, Vector3.zero);
+        }
+
+        public static GameObject PrimitivoTextura(PrimitiveType tipo, Transform pai,
+            string nome, Vector3 pos, Vector3 escala, string chaveTextura,
+            float tileMetros, Color tint, float emissivo, string chaveEmissivo,
+            float brilho, Vector3 rotEuler)
+        {
+            Vector2 escalaUV = new Vector2(escala.x / tileMetros,
+                                           escala.z / tileMetros);
+            return PrimitivoTexturaUV(tipo, pai, nome, pos, escala, chaveTextura,
+                escalaUV, tint, emissivo, chaveEmissivo, brilho, rotEuler);
+        }
+
+        // Versao com escala de UV explicita (caminho: u = largura
+        // inteira uma vez, v repete ao longo do comprimento).
+        public static GameObject PrimitivoTexturaUV(PrimitiveType tipo, Transform pai,
+            string nome, Vector3 pos, Vector3 escala, string chaveTextura,
+            Vector2 escalaUV, Color tint, float emissivo = 0f,
+            string chaveEmissivo = null, float brilho = 0.15f,
+            Vector3 rotEuler = default(Vector3))
+        {
+            GameObject go = GameObject.CreatePrimitive(tipo);
+            go.name = nome;
+            go.transform.SetParent(pai, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = escala;
+            go.transform.localRotation = Quaternion.Euler(rotEuler);
+            Renderer r = go.GetComponent<Renderer>();
+            Material mat = MatTextura(chaveTextura, escalaUV, tint, emissivo,
+                                      chaveEmissivo, brilho);
+            if (r != null && mat != null) r.sharedMaterial = mat;
+            Collider col = go.GetComponent<Collider>();
+            if (col != null) Object.Destroy(col);
+            return go;
+        }
+
+        // Cone com textura (montanhas/vulcao): UV do cone ja existe
+        // (u em volta, v da base a ponta), so aplicar o material.
+        public static GameObject ConeTextura(Transform pai, string nome, Vector3 pos,
+            float raio, float altura, string chaveTextura, Vector2 escalaUV,
+            Color tint, int segmentos = 12, float emissivo = 0f,
+            string chaveEmissivo = null)
+        {
+            Mesh mesh;
+            if (!CacheCones.TryGetValue(segmentos, out mesh) || mesh == null)
+            {
+                mesh = CriarMalhaCone(segmentos);
+                CacheCones[segmentos] = mesh;
+            }
+            GameObject go = new GameObject(nome);
+            go.transform.SetParent(pai, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = new Vector3(raio * 2f, altura, raio * 2f);
+            MeshFilter mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            Material mat = MatTextura(chaveTextura, escalaUV, tint, emissivo,
+                                      chaveEmissivo);
+            if (mat != null) mr.sharedMaterial = mat;
+            return go;
+        }
+
+        // Anel plano (rio em volta do vilarejo, margem) com UV planar
+        // pelo mundo: uv = xz/tile, normal p/ cima, material com
+        // escala (1,1). Posicoes locais = mundo (pai na origem).
+        public static GameObject AnelTextura(Transform pai, string nome,
+            Vector3 centro, float raioInterno, float raioExterno, float y,
+            string chaveTextura, float tileMetros, Color tint,
+            float brilho = 0.15f)
+        {
+            const int segmentos = 96;
+            var vertices = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangulos = new List<int>();
+            for (int i = 0; i < segmentos; i++)
+            {
+                float ang = i * Mathf.PI * 2f / segmentos;
+                float cos = Mathf.Cos(ang);
+                float sin = Mathf.Sin(ang);
+                Vector3 interno = centro + new Vector3(cos * raioInterno, y,
+                                                       sin * raioInterno);
+                Vector3 externo = centro + new Vector3(cos * raioExterno, y,
+                                                       sin * raioExterno);
+                vertices.Add(interno);
+                vertices.Add(externo);
+                uvs.Add(new Vector2(interno.x / tileMetros, interno.z / tileMetros));
+                uvs.Add(new Vector2(externo.x / tileMetros, externo.z / tileMetros));
+            }
+            for (int i = 0; i < segmentos; i++)
+            {
+                int a = i * 2;
+                int b = ((i + 1) % segmentos) * 2;
+                // Ordem que deixa a normal p/ cima (+Y).
+                triangulos.Add(a); triangulos.Add(b); triangulos.Add(a + 1);
+                triangulos.Add(b); triangulos.Add(b + 1); triangulos.Add(a + 1);
+            }
+            var mesh = new Mesh();
+            mesh.name = "Anel" + nome;
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangulos, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            GameObject go = new GameObject(nome);
+            go.transform.SetParent(pai, false);
+            MeshFilter mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            Material mat = MatTextura(chaveTextura, Vector2.one, tint, 0f, null,
+                                      brilho);
+            if (mat != null) mr.sharedMaterial = mat;
             return go;
         }
 

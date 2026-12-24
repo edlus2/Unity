@@ -123,7 +123,11 @@ namespace QuestForHer
         int dialogoIndice;
 
         // Vilarejo interno / origem do painel de servicos
-        int origemVilarejo; // 0 mapa, 1 interno, 2 bolsa, 3 ambulante
+        int origemVilarejo; // 0 mapa, 1 interno, 2 bolsa, 3 viajante
+        // Viajante da casa neutra onde pousou (Lote 4)
+        GameObject viajanteObj;
+        int viajanteAtual = -1;      // indice em Catalogo.Viajantes
+        int regiaoViajante;          // regiao da casa do viajante
         MapaQuest.PontoInteracao pontoProximo;
         float tempoAndandoInterno;
 
@@ -151,6 +155,9 @@ namespace QuestForHer
 
             SaveJogo carregado = CarregarSave();
             save = carregado != null ? carregado : NovoSave(0);
+            GarantirEventoSemana();
+            GarantirQuadroMissoes();
+            sons.DefinirMusicaLigada(save.musicaLigada);
             RecriarHeroiVisual();
             PosicionarHeroiNaCasa(save.casaAtual);
             mapa.DefinirPortaoAberto(save.portaoAberto);
@@ -188,6 +195,8 @@ namespace QuestForHer
                 zoom = Mathf.Clamp(zoom - EntradaQuest.ZoomDelta * 0.0009f, 0.60f, 1.70f);
 
             AtualizarEntrada();
+            AtualizarTemaMusica();
+            VerificarAnuncioEvento();
             AtualizarVilarejoInterno();
             AtualizarCamera();
             if (roleta != null)
@@ -491,6 +500,26 @@ namespace QuestForHer
                     s.versao = 4;
                     s.Normalizar();
                 }
+                if (s.versao < 5)
+                {
+                    // Lote 4: a missao unica antiga vira missao ativa do
+                    // quadro, com o progresso que ja tinha (se ja estava
+                    // completa, fica pronta para entregar na taverna).
+                    // missoesFeitas, evento e musica nascem nos padroes.
+                    if (s.missaoAtual >= 0 &&
+                        s.missaoAtual < Catalogo.Missoes.Length &&
+                        !s.missoesAtivas.Contains(s.missaoAtual) &&
+                        s.missoesAtivas.Count < 2)
+                    {
+                        s.missoesAtivas.Add(s.missaoAtual);
+                        s.missoesProgresso.Add(Mathf.Clamp(s.missaoProgresso, 0,
+                            Catalogo.Missoes[s.missaoAtual].quantidade));
+                    }
+                    s.missaoAtual = -1;
+                    s.missaoProgresso = 0;
+                    s.versao = 5;
+                    s.Normalizar();
+                }
                 if (s.casaAtual < 0 || s.casaAtual >= mapa.Casas.Count) s.casaAtual = 0;
                 s.hp = Mathf.Clamp(s.hp, 1, Regras.HpMax(s));
                 s.mp = Mathf.Clamp(s.mp, 0, Regras.MpMax(s));
@@ -511,6 +540,10 @@ namespace QuestForHer
         void ComecarNovoJogo(int heroi)
         {
             save = NovoSave(heroi);
+            GarantirEventoSemana();
+            GarantirQuadroMissoes();
+            sons.DefinirMusicaLigada(save.musicaLigada);
+            RemoverViajanteVisual();
             casaAnterior = -1;
             passosRestantes = 0;
             estadoMapa = EstadoMapa.AguardandoRoleta;
@@ -539,6 +572,10 @@ namespace QuestForHer
             SaveJogo carregado = CarregarSave();
             if (carregado == null) return;
             save = carregado;
+            GarantirEventoSemana();
+            GarantirQuadroMissoes();
+            sons.DefinirMusicaLigada(save.musicaLigada);
+            RemoverViajanteVisual();
             casaAnterior = -1;
             passosRestantes = 0;
             estadoMapa = EstadoMapa.AguardandoRoleta;
@@ -551,6 +588,14 @@ namespace QuestForHer
             PosicionarHeroiNaCasa(save.casaAtual);
             cameraSnap = true;
             tela = Tela.Mapa;
+            // Se parou numa casa neutra, o viajante ja esta la.
+            CasaDados casa = mapa.Casa(save.casaAtual);
+            if (casa.TipoEnum == TipoCasa.Neutra)
+            {
+                viajanteAtual = IndiceViajanteDaCasa(casa);
+                regiaoViajante = casa.regiao;
+                MostrarViajanteVisual(casa);
+            }
             Toast("Bem-vindo de volta! " + TextoObjetivo());
         }
 
@@ -682,8 +727,11 @@ namespace QuestForHer
         {
             if (estadoMapa != EstadoMapa.AguardandoRoleta || tela != Tela.Mapa) return;
             if (mensagemAberta || promptAberto || menuPausa || bauAberto || mapaMundiAberto) return;
+            RemoverViajanteVisual(); // o viajante fica para tras
             int valor = UnityEngine.Random.Range(1, 7);
-            int total = valor + (save.habilidades[1] ? 1 : 0); // Passo Leve
+            int bonus = (save.habilidades[1] ? 1 : 0) +      // Passo Leve
+                        (EventoAtivo(2) ? 1 : 0);            // Vento a Favor
+            int total = valor + bonus;
             estadoMapa = EstadoMapa.Girando;
             StartCoroutine(AnimarRoleta(valor, total));
         }
@@ -716,7 +764,12 @@ namespace QuestForHer
             roletaMostrado = total;
             sons.Tocar("moeda");
             if (total != valor)
-                Toast("Roleta: " + valor + " + 1 do Passo Leve = " + total + " casas!");
+                Toast("Roleta: " + valor + " + " + (total - valor) +
+                      (EventoAtivo(2) && save.habilidades[1]
+                          ? " (Passo Leve + Vento a Favor)"
+                          : EventoAtivo(2) ? " do Vento a Favor"
+                          : " do Passo Leve") +
+                      " = " + total + " casas!");
             yield return new WaitForSeconds(0.45f);
             passosRestantes = total;
             estadoMapa = EstadoMapa.Movendo;
@@ -837,10 +890,18 @@ namespace QuestForHer
             }
 
             // Turno completo: pousou no fim da contagem, o dia avanca.
+            // A casa resolve ainda sob o evento da semana que terminou;
+            // so depois a semana vira (novo evento + anuncio em painel
+            // assim que a tela estiver livre).
             save.turnos++;
             estadoMapa = EstadoMapa.AguardandoRoleta;
             Salvar();
             ResolverCasaAtual();
+            if (save.semanaEvento != SemanaAtual())
+            {
+                GarantirEventoSemana();
+                Salvar();
+            }
         }
 
         IEnumerator AndarAteCasa(int destinoId)
@@ -863,7 +924,10 @@ namespace QuestForHer
                 tempo += Time.deltaTime;
                 float frac = Mathf.Clamp01(tempo / duracao);
                 Vector3 pos = Vector3.Lerp(de, para, frac);
-                pos.y = 0.10f + Mathf.Abs(Mathf.Sin(frac * Mathf.PI * 3f)) * 0.16f;
+                // Arco no meio do passo para o pe nao afundar no
+                // tabuleiro das pontes (topo em ~0,24).
+                pos.y = 0.10f + Mathf.Sin(frac * Mathf.PI) * 0.20f
+                        + Mathf.Abs(Mathf.Sin(frac * Mathf.PI * 3f)) * 0.10f;
                 heroiT.position = pos;
                 heroiT.rotation = Quaternion.Slerp(heroiT.rotation, rotAlvo,
                                                    1f - Mathf.Exp(-8f * Time.deltaTime));
@@ -927,8 +991,18 @@ namespace QuestForHer
                     ResolverBau(casa);
                     break;
                 case TipoCasa.Neutra:
-                    Toast("Casa segura. Há um mercador ambulante por aqui.");
+                {
+                    viajanteAtual = IndiceViajanteDaCasa(casa);
+                    regiaoViajante = casa.regiao;
+                    MostrarViajanteVisual(casa);
+                    sons.Tocar("viajante");
+                    string texto = Catalogo.Viajantes[viajanteAtual].nome +
+                        " está aqui. " +
+                        Catalogo.Viajantes[viajanteAtual].fala;
+                    texto += AplicarChuvaAbencoada();
+                    Toast(texto);
                     break;
+                }
                 case TipoCasa.EntradaVilarejo:
                 case TipoCasa.Vilarejo:
                     Toast("Você está no Vilarejo Inicial. Confirme ENTRAR NO VILAREJO para andar lá dentro.");
@@ -996,7 +1070,8 @@ namespace QuestForHer
                     int ouro = UnityEngine.Random.Range(30, 91);
                     save.ouro += ouro;
                     sons.Tocar("moeda");
-                    texto = "Você achou uma bolsa esquecida na estrada: +" + ouro + " de ouro!";
+                    texto = "Você achou uma bolsa esquecida na estrada: +" + ouro + " de ouro!" +
+                            RegistrarProgressoMissao(6, casa.regiao, ouro);
                     break;
                 }
                 case 1:
@@ -1061,6 +1136,7 @@ namespace QuestForHer
                     break;
                 }
             }
+            texto += AplicarChuvaAbencoada();
             Salvar();
             MostrarMensagem(titulo, texto);
         }
@@ -1075,7 +1151,11 @@ namespace QuestForHer
             bauPular = false;
             bauTexto = "";
             aberturaOverlay = Time.time;
-            int[] pesos = { 24, 16, 7, 10, 8, 12, 9, 14 };
+            // Semana da Fortuna: menos armadilha/vazio, mais
+            // tesouro/equipamento/elixir (mesma roletinha).
+            int[] pesos = EventoAtivo(4)
+                ? new[] { 26, 16, 10, 15, 8, 5, 3, 17 }
+                : new[] { 24, 16, 7, 10, 8, 12, 9, 14 };
             int totalPesos = 0;
             foreach (int peso in pesos) totalPesos += peso;
             int sorteio = UnityEngine.Random.Range(0, totalPesos);
@@ -1105,7 +1185,8 @@ namespace QuestForHer
             }
             bauDestaque = bauResultado;
             bauGirando = false;
-            bauTexto = AplicarResultadoBau(casa, bauResultado);
+            bauTexto = AplicarResultadoBau(casa, bauResultado) +
+                       RegistrarProgressoMissao(3, casa.regiao);
             Salvar();
         }
 
@@ -1116,9 +1197,12 @@ namespace QuestForHer
                 case 0:
                 {
                     int ouro = UnityEngine.Random.Range(80, 201) + casa.nivel * 18;
+                    if (EventoAtivo(4)) ouro = Mathf.RoundToInt(ouro * 1.5f);
                     save.ouro += ouro;
                     sons.Tocar("moeda");
-                    return "O baú estava cheio de moedas: +" + ouro + " de ouro!";
+                    return "O baú estava cheio de moedas: +" + ouro + " de ouro!" +
+                           (EventoAtivo(4) ? " (Semana da Fortuna!)" : "") +
+                           RegistrarProgressoMissao(6, casa.regiao, ouro);
                 }
                 case 1:
                     save.itens[0] += 2;
@@ -1157,12 +1241,15 @@ namespace QuestForHer
                 default:
                 {
                     int ouro = UnityEngine.Random.Range(50, 121) + casa.nivel * 10;
+                    if (EventoAtivo(4)) ouro = Mathf.RoundToInt(ouro * 1.5f);
                     int item = UnityEngine.Random.Range(0, 3);
                     save.ouro += ouro;
                     save.itens[item]++;
                     sons.Tocar("moeda");
                     return "Tesouro completo: +" + ouro + " de ouro e " +
-                           Catalogo.Itens[item].nome + "!";
+                           Catalogo.Itens[item].nome + "!" +
+                           (EventoAtivo(4) ? " (Semana da Fortuna!)" : "") +
+                           RegistrarProgressoMissao(6, casa.regiao, ouro);
                 }
             }
         }
@@ -1182,6 +1269,7 @@ namespace QuestForHer
 
         void EntrarVilarejoInterno()
         {
+            RemoverViajanteVisual();
             tela = Tela.VilarejoInterno;
             cameraSnap = true;
             mapa.DefinirMapaVisivel(false);
@@ -1191,8 +1279,15 @@ namespace QuestForHer
             heroiT.rotation = Quaternion.identity;
             RecriarConjuge();
             sons.Tocar("cura");
+            string textoVisita = "";
+            if (save.ultimoTurnoVisitaVilarejo != save.turnos)
+            {
+                save.ultimoTurnoVisitaVilarejo = save.turnos;
+                textoVisita = RegistrarProgressoMissao(5, 0);
+                Salvar();
+            }
             Toast("Vilarejo Inicial: ande com WASD/setas ou analógico/D-pad. " +
-                  "Aproxime-se e confirme com A/Enter.");
+                  "Aproxime-se e confirme com A/Enter." + textoVisita);
         }
 
         void SairVilarejoInterno()
@@ -1362,6 +1457,13 @@ namespace QuestForHer
             if (save.conversasCasa > 0 && !save.chefeFinalDerrotado)
                 dialogoFalas.Add("Eu fico aqui protegendo o vilarejo. " +
                                  "Você é a nossa esperança lá fora.");
+            if (save.ultimoTurnoConversaCasa != save.turnos)
+            {
+                save.ultimoTurnoConversaCasa = save.turnos;
+                string progresso = RegistrarProgressoMissao(4, 0);
+                if (!string.IsNullOrEmpty(progresso))
+                    dialogoFalas.Add(progresso.Trim());
+            }
             save.conversasCasa++;
             Salvar();
             dialogoIndice = 0;
@@ -1414,31 +1516,434 @@ namespace QuestForHer
             return texto;
         }
 
-        // Retorna texto de missao concluida (ou vazio).
-        string RegistrarProgressoMissao(int tipoEvento, int regiaoEvento)
+        // ---------------- Evento da semana (Lote 4) ----------------
+
+        int SemanaAtual()
         {
-            if (save.missaoAtual < 0) return "";
-            MissaoDef missao = Catalogo.Missoes[save.missaoAtual];
-            if (missao.tipo != tipoEvento) return "";
-            if (missao.regiaoAlvo != 0 && missao.regiaoAlvo != regiaoEvento) return "";
-            save.missaoProgresso++;
-            if (save.missaoProgresso < missao.quantidade)
-                return "\nMissão \"" + missao.nome + "\": " + save.missaoProgresso +
-                       "/" + missao.quantidade + ".";
-            save.missoesFeitas[save.missaoAtual] = true;
-            save.missaoAtual = -1;
-            save.missaoProgresso = 0;
+            return 1 + Mathf.Max(0, save.turnos) / 7;
+        }
+
+        // O evento vale ate ser trocado na virada (a casa do ultimo
+        // dia ainda resolve sob o evento da semana que terminou).
+        bool EventoAtivo(int id)
+        {
+            return save != null && save.eventoSemana == id;
+        }
+
+        private EventoSemanaDef EventoAtualDef()
+        {
+            if (save == null || save.eventoSemana < 0 ||
+                save.eventoSemana >= Catalogo.EventosSemana.Length)
+                return null;
+            return Catalogo.EventosSemana[save.eventoSemana];
+        }
+
+        string TextoEventoSemana()
+        {
+            EventoSemanaDef evento = EventoAtualDef();
+            if (evento == null) return "Sem evento esta semana";
+            return "[" + evento.icone + "] " + evento.nome;
+        }
+
+        // Sorteia o evento da semana atual se ainda nao houver um
+        // para ela (novo jogo, save antigo ou virada de semana).
+        // Nunca repete o da semana anterior.
+        void GarantirEventoSemana()
+        {
+            if (save == null) return;
+            if (save.eventoSemana >= 0 && save.semanaEvento == SemanaAtual())
+                return;
+            int anterior = save.eventoSemana;
+            int sorteado = anterior;
+            while (sorteado == anterior)
+                sorteado = UnityEngine.Random.Range(
+                    0, Catalogo.EventosSemana.Length);
+            save.eventoSemana = sorteado;
+            save.semanaEvento = SemanaAtual();
+            save.anuncioEventoPendente = true;
+        }
+
+        // Painel de anuncio assim que a tela estiver livre (depois da
+        // mensagem de abertura, da batalha, do bau etc.).
+        void VerificarAnuncioEvento()
+        {
+            if (save == null || !save.anuncioEventoPendente) return;
+            if (tela != Tela.Mapa ||
+                estadoMapa != EstadoMapa.AguardandoRoleta) return;
+            if (mensagemAberta || promptAberto || menuPausa || bauAberto ||
+                dialogoAberto || mapaMundiAberto) return;
+            EventoSemanaDef evento = EventoAtualDef();
+            if (evento == null) { save.anuncioEventoPendente = false; return; }
+            save.anuncioEventoPendente = false;
+            Salvar();
+            sons.Tocar("eventoSemana");
+            MostrarMensagem("Semana " + SemanaAtual() + " · " + evento.nome,
+                evento.descricao +
+                "\n\nVale a semana toda (7 dias de viagem). O evento fica " +
+                "indicado no HUD, ao lado da Semana/Dia, e no EXAMINAR/DADOS.");
+        }
+
+        // Chuva Abencoada: pousar em casa neutra/evento cura 15% HP.
+        string AplicarChuvaAbencoada()
+        {
+            if (!EventoAtivo(1)) return "";
+            int cura = Mathf.RoundToInt(Regras.HpMax(save) * 0.15f);
+            int antes = save.hp;
+            save.hp = Mathf.Min(Regras.HpMax(save), save.hp + cura);
+            if (save.hp <= antes) return "";
+            sons.Tocar("cura");
+            Salvar();
+            return "\nChuva Abençoada: +" + (save.hp - antes) + " de HP.";
+        }
+
+        // ---------------- Missoes da taverna (Lote 4) ----------------
+        // Quadro com 3 ofertas, ate 2 ativas. Completar o objetivo
+        // deixa a missao PRONTA; a recompensa so sai ao ENTREGAR na
+        // taverna. Ao entregar, o quadro ganha oferta nova.
+
+        void GarantirQuadroMissoes()
+        {
+            if (save == null) return;
+            int guarda = 0;
+            while (save.missoesOfertadas.Count < 3 && guarda++ < 60)
+            {
+                var candidatos = new List<int>();
+                for (int i = 0; i < Catalogo.Missoes.Length; i++)
+                {
+                    if (save.missoesAtivas.Contains(i)) continue;
+                    if (save.missoesOfertadas.Contains(i)) continue;
+                    if (save.missoesFeitas[i] &&
+                        !Catalogo.Missoes[i].repetivel) continue;
+                    candidatos.Add(i);
+                }
+                if (candidatos.Count == 0) break;
+                save.missoesOfertadas.Add(
+                    candidatos[UnityEngine.Random.Range(0, candidatos.Count)]);
+            }
+        }
+
+        bool MissaoPronta(int indiceAtiva)
+        {
+            if (indiceAtiva < 0 || indiceAtiva >= save.missoesAtivas.Count)
+                return false;
+            int id = save.missoesAtivas[indiceAtiva];
+            return save.missoesProgresso[indiceAtiva] >=
+                   Catalogo.Missoes[id].quantidade;
+        }
+
+        string TextoMissaoAtiva(int indiceAtiva)
+        {
+            int id = save.missoesAtivas[indiceAtiva];
+            MissaoDef missao = Catalogo.Missoes[id];
+            return missao.nome + " (" + save.missoesProgresso[indiceAtiva] +
+                   "/" + missao.quantidade + ")" +
+                   (MissaoPronta(indiceAtiva)
+                       ? " - PRONTA: entregue na taverna!" : "");
+        }
+
+        // Versao curta para o HUD (uma linha por missao).
+        string TextoMissoesResumo()
+        {
+            if (save.missoesAtivas.Count == 0)
+                return "Missões: nenhuma (taverna)";
+            string texto = "";
+            for (int i = 0; i < save.missoesAtivas.Count; i++)
+            {
+                int id = save.missoesAtivas[i];
+                if (i > 0) texto += "\n";
+                texto += "Missão: " + Catalogo.Missoes[id].nome + " (" +
+                         save.missoesProgresso[i] + "/" +
+                         Catalogo.Missoes[id].quantidade + ")" +
+                         (MissaoPronta(i) ? " ★ PRONTA" : "");
+            }
+            return texto;
+        }
+
+        string TextoMissoesDetalhe()
+        {
+            if (save.missoesAtivas.Count == 0)
+                return "Missões: nenhuma (pegue no quadro da taverna)";
+            string texto = "Missão: " + TextoMissaoAtiva(0);
+            if (save.missoesAtivas.Count > 1)
+                texto += "\nMissão: " + TextoMissaoAtiva(1);
+            return texto;
+        }
+
+        string TextoRecompensaMissao(MissaoDef missao)
+        {
+            string texto = missao.recompensaOuro + " de ouro";
+            if (missao.recompensaItem >= 0)
+                texto += " + " + Catalogo.Itens[missao.recompensaItem].nome;
+            if (missao.recompensaEquipBonus >= 0)
+                texto += " + equipamento";
+            return texto;
+        }
+
+        bool AceitarMissao(int id)
+        {
+            if (save.missoesAtivas.Count >= 2) return false;
+            if (save.missoesAtivas.Contains(id)) return false;
+            save.missoesOfertadas.Remove(id);
+            save.missoesAtivas.Add(id);
+            save.missoesProgresso.Add(0);
+            GarantirQuadroMissoes();
+            focoIndice = 0;
+            Salvar();
+            return true;
+        }
+
+        void AbandonarMissao(int indiceAtiva)
+        {
+            if (indiceAtiva < 0 || indiceAtiva >= save.missoesAtivas.Count)
+                return;
+            int id = save.missoesAtivas[indiceAtiva];
+            save.missoesAtivas.RemoveAt(indiceAtiva);
+            save.missoesProgresso.RemoveAt(indiceAtiva);
+            // Volta ao quadro (progresso recomeca do zero ao aceitar).
+            if (!save.missoesOfertadas.Contains(id))
+                save.missoesOfertadas.Insert(0, id);
+            while (save.missoesOfertadas.Count > 3)
+                save.missoesOfertadas.RemoveAt(save.missoesOfertadas.Count - 1);
+            focoIndice = 0;
+            Salvar();
+        }
+
+        // Entrega na taverna: paga ouro/item/equipamento, marca como
+        // feita e renova o quadro. Retorna o texto da recompensa.
+        string EntregarMissao(int indiceAtiva)
+        {
+            if (!MissaoPronta(indiceAtiva)) return "";
+            int id = save.missoesAtivas[indiceAtiva];
+            MissaoDef missao = Catalogo.Missoes[id];
+            save.missoesAtivas.RemoveAt(indiceAtiva);
+            save.missoesProgresso.RemoveAt(indiceAtiva);
+            save.missoesFeitas[id] = true;
+            save.missoesConcluidasTotal++;
             save.ouro += missao.recompensaOuro;
-            string texto = "\nMISSÃO CONCLUÍDA: \"" + missao.nome + "\"! +" +
+            string texto = "MISSÃO ENTREGUE: \"" + missao.nome + "\"! +" +
                            missao.recompensaOuro + " de ouro";
             if (missao.recompensaItem >= 0)
             {
                 save.itens[missao.recompensaItem]++;
                 texto += " e " + Catalogo.Itens[missao.recompensaItem].nome;
             }
-            texto += ".";
-            sons.Tocar("moeda");
+            if (missao.recompensaEquipBonus >= 0)
+            {
+                int regiao = missao.regiaoAlvo > 0 ? missao.regiaoAlvo : 1;
+                int peca = Catalogo.SortearEquipamento(
+                    save, regiao, missao.recompensaEquipBonus);
+                if (peca < 0)
+                {
+                    save.ouro += 150;
+                    texto += "\nSem peça nova para dar: +150 de ouro no lugar.";
+                }
+                else texto += GanharEquipamento(peca);
+            }
+            texto += "\nO quadro da taverna ganhou uma missão nova.";
+            GarantirQuadroMissoes();
+            sons.Tocar("entrega");
+            focoIndice = 0;
+            Salvar();
             return texto;
+        }
+
+        // Avanca todas as missoes ativas que combinam com o feito.
+        // tipo: ver MissaoDef. quantidade > 1 para ouro coletado.
+        // Retorna linhas de progresso/pronta (ou vazio).
+        string RegistrarProgressoMissao(int tipoEvento, int regiaoEvento,
+                                        int quantidade = 1)
+        {
+            if (save == null || save.missoesAtivas.Count == 0) return "";
+            string texto = "";
+            bool algumaPronta = false;
+            bool mudou = false;
+            for (int i = 0; i < save.missoesAtivas.Count; i++)
+            {
+                MissaoDef missao = Catalogo.Missoes[save.missoesAtivas[i]];
+                if (missao.tipo != tipoEvento) continue;
+                if (missao.regiaoAlvo != 0 &&
+                    missao.regiaoAlvo != regiaoEvento) continue;
+                if (save.missoesProgresso[i] >= missao.quantidade) continue;
+                save.missoesProgresso[i] = Mathf.Min(missao.quantidade,
+                    save.missoesProgresso[i] + Mathf.Max(1, quantidade));
+                mudou = true;
+                if (save.missoesProgresso[i] >= missao.quantidade)
+                {
+                    algumaPronta = true;
+                    texto += "\nMISSÃO PRONTA: \"" + missao.nome +
+                             "\"! Entregue na taverna do vilarejo para " +
+                             "pegar a recompensa (" +
+                             TextoRecompensaMissao(missao) + ").";
+                }
+                else
+                {
+                    texto += "\nMissão \"" + missao.nome + "\": " +
+                             save.missoesProgresso[i] + "/" +
+                             missao.quantidade + ".";
+                }
+            }
+            if (mudou) Salvar();
+            if (algumaPronta) sons.Tocar("missaoPronta");
+            return texto;
+        }
+
+        // ---------------- Viajantes (Lote 4) ----------------
+
+        // Quem esta na casa neutra: muda por casa e por semana.
+        int IndiceViajanteDaCasa(CasaDados casa)
+        {
+            int semana = SemanaAtual();
+            int valor = casa.id * 7 + semana * 3 + casa.regiao;
+            return ((valor % Catalogo.Viajantes.Length) +
+                    Catalogo.Viajantes.Length) % Catalogo.Viajantes.Length;
+        }
+
+        void RemoverViajanteVisual()
+        {
+            if (viajanteObj != null) Destroy(viajanteObj);
+            viajanteObj = null;
+        }
+
+        // Bonequinho provisorio distinto por viajante (cor da roupa +
+        // acessorio), ao lado do heroi, olhando para ele.
+        void MostrarViajanteVisual(CasaDados casa)
+        {
+            RemoverViajanteVisual();
+            if (viajanteAtual < 0) return;
+            ViajanteDef viajante = Catalogo.Viajantes[viajanteAtual];
+            viajanteObj = new GameObject("Viajante_" + viajante.nomeCurto);
+            viajanteObj.transform.SetParent(transform, false);
+            Vector3 direita = heroiT.right;
+            direita.y = 0f;
+            if (direita.sqrMagnitude < 0.01f) direita = Vector3.right;
+            Vector3 frente = heroiT.forward;
+            frente.y = 0f;
+            if (frente.sqrMagnitude < 0.01f) frente = Vector3.forward;
+            Vector3 pos = heroiT.position + direita.normalized * 3.1f +
+                          frente.normalized * 0.9f;
+            pos.y = 0.10f;
+            viajanteObj.transform.position = pos;
+            Vector3 paraHeroi = heroiT.position - pos;
+            paraHeroi.y = 0f;
+            if (paraHeroi.sqrMagnitude > 0.01f)
+                viajanteObj.transform.rotation =
+                    Quaternion.LookRotation(paraHeroi.normalized);
+            Transform t = viajanteObj.transform;
+            // Corpo, cabeca e chapeu na cor do oficio
+            ModelosQuest.Primitivo(PrimitiveType.Capsule, t, "Corpo",
+                new Vector3(0f, 1.05f, 0f), new Vector3(0.95f, 1.05f, 0.95f),
+                viajante.corRoupa);
+            ModelosQuest.Primitivo(PrimitiveType.Sphere, t, "Cabeca",
+                new Vector3(0f, 2.15f, 0f), Vector3.one * 0.78f,
+                new Color(1f, 0.85f, 0.70f));
+            ModelosQuest.Primitivo(PrimitiveType.Cylinder, t, "AbaChapeu",
+                new Vector3(0f, 2.52f, 0f), new Vector3(1.05f, 0.10f, 1.05f),
+                viajante.corAcessorio);
+            ModelosQuest.Cone(t, "Chapeu", new Vector3(0f, 2.55f, 0f),
+                0.42f, 0.62f, viajante.corAcessorio, 12);
+            // Tapetinho da lojinha no chao
+            ModelosQuest.Primitivo(PrimitiveType.Cylinder, t, "Tapete",
+                new Vector3(0f, 0.06f, 0.55f), new Vector3(2.3f, 0.08f, 2.3f),
+                viajante.corRoupa, 0.15f);
+            switch (viajante.acessorio)
+            {
+                case 0: // mercador: mochila/caixa nas costas
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, t, "Mochila",
+                        new Vector3(0f, 1.45f, -0.62f),
+                        new Vector3(0.95f, 1.25f, 0.55f),
+                        viajante.corAcessorio);
+                    ModelosQuest.Primitivo(PrimitiveType.Sphere, t, "SacoOuro",
+                        new Vector3(0.72f, 0.42f, 0.75f), Vector3.one * 0.55f,
+                        new Color(0.98f, 0.80f, 0.28f), 0.35f);
+                    break;
+                case 1: // ferreira: martelo e bigorna pequena
+                    ModelosQuest.Primitivo(PrimitiveType.Cylinder, t, "Cabo",
+                        new Vector3(0.72f, 1.25f, 0.30f),
+                        new Vector3(0.13f, 0.85f, 0.13f),
+                        new Color(0.45f, 0.30f, 0.16f), 0f,
+                        new Vector3(0f, 0f, -38f));
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, t, "Martelo",
+                        new Vector3(1.02f, 1.68f, 0.30f),
+                        new Vector3(0.62f, 0.34f, 0.34f),
+                        viajante.corAcessorio);
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, t, "Bigorna",
+                        new Vector3(-0.85f, 0.38f, 0.80f),
+                        new Vector3(0.95f, 0.55f, 0.55f),
+                        new Color(0.35f, 0.38f, 0.45f));
+                    break;
+                case 2: // curandeira: cruz no peito e maleta
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, t, "CruzV",
+                        new Vector3(0f, 1.45f, 0.50f),
+                        new Vector3(0.22f, 0.72f, 0.10f),
+                        viajante.corAcessorio, 0.25f);
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, t, "CruzH",
+                        new Vector3(0f, 1.52f, 0.50f),
+                        new Vector3(0.56f, 0.22f, 0.10f),
+                        viajante.corAcessorio, 0.25f);
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, t, "Maleta",
+                        new Vector3(0.85f, 0.35f, 0.70f),
+                        new Vector3(0.85f, 0.50f, 0.45f),
+                        new Color(0.95f, 0.93f, 0.88f));
+                    break;
+                default: // bardo: alaude
+                    ModelosQuest.Primitivo(PrimitiveType.Sphere, t, "Alaude",
+                        new Vector3(0.35f, 1.05f, 0.62f),
+                        new Vector3(0.85f, 1.05f, 0.38f),
+                        viajante.corAcessorio);
+                    ModelosQuest.Primitivo(PrimitiveType.Cylinder, t, "BracoAlaude",
+                        new Vector3(0.85f, 1.62f, 0.62f),
+                        new Vector3(0.11f, 0.85f, 0.11f),
+                        new Color(0.40f, 0.27f, 0.15f), 0f,
+                        new Vector3(0f, 0f, -42f));
+                    break;
+            }
+        }
+
+        // ---------------- Musica por bioma (Lote 4) ----------------
+
+        void AtualizarTemaMusica()
+        {
+            if (sons == null || save == null) return;
+            string tema;
+            switch (tela)
+            {
+                case Tela.Titulo:
+                case Tela.EscolhaHeroi:
+                    tema = "titulo";
+                    break;
+                case Tela.Batalha:
+                    tema = tipoBatalha == 3 ? "sombras" : "batalha";
+                    break;
+                case Tela.VilarejoInterno:
+                    tema = "vila";
+                    break;
+                case Tela.Vilarejo:
+                    // Loja do viajante mantem o clima do bioma.
+                    tema = origemVilarejo == 3 || origemVilarejo == 5
+                        ? TemaDaRegiao(regiaoViajante) : "vila";
+                    break;
+                default: // Mapa, Vitoria, ComoJogar
+                    tema = tela == Tela.ComoJogar &&
+                           voltarDeComoJogar == Tela.Titulo
+                        ? "titulo"
+                        : TemaDaRegiao(mapa.Casa(save.casaAtual).regiao);
+                    break;
+            }
+            sons.DefinirTemaMusica(tema);
+        }
+
+        static string TemaDaRegiao(int regiao)
+        {
+            switch (regiao)
+            {
+                case 1: return "vulcao";
+                case 2: return "deserto";
+                case 3: return "ilhas";
+                case 4: return "floresta";
+                case 5: return "gelo";
+                case 6: return "sombras";
+                default: return "vila";
+            }
         }
 
         // Usar item fora de batalha. Retorna mensagem para mostrar.
@@ -1482,6 +1987,7 @@ namespace QuestForHer
                     return "Elixir usado. HP e MP restaurados por completo!";
                 case 4:
                     save.itens[indice]--;
+                    RemoverViajanteVisual();
                     save.casaAtual = 0;
                     casaAnterior = -1;
                     mapa.DefinirVilarejoInternoVisivel(false);

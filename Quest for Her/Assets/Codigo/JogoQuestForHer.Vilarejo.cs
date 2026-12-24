@@ -9,7 +9,8 @@ namespace QuestForHer
     // ou da loja ambulante das casas neutras.
     public partial class JogoQuestForHer
     {
-        // 0 menu, 1 loja, 2 ferreiro, 3 hospedaria, 4 taverna, 5 banco, 6 bolsa
+        // 0 menu, 1 loja, 2 ferreiro, 3 hospedaria, 4 taverna, 5 banco,
+        // 6 bolsa, 7 viajante da casa neutra (Lote 4)
         int subTelaVilarejo;
         bool lojaAmbulante;
         bool apenasBolsa;
@@ -36,15 +37,21 @@ namespace QuestForHer
             mensagemVilarejo = "";
         }
 
+        // Casa neutra: quem esta la e um viajante nomeado (Lote 4),
+        // com fala e ofertas proprias.
         void AbrirLojaAmbulante()
         {
+            CasaDados casa = mapa.Casa(save.casaAtual);
+            viajanteAtual = IndiceViajanteDaCasa(casa);
+            regiaoViajante = casa.regiao;
+            if (viajanteObj == null) MostrarViajanteVisual(casa);
             tela = Tela.Vilarejo;
-            subTelaVilarejo = 1;
+            subTelaVilarejo = 7;
             lojaAmbulante = true;
             apenasBolsa = false;
             origemVilarejo = 3;
-            mensagemVilarejo = "Mercador ambulante: \"Só o básico, viajante, e um " +
-                               "pouquinho mais caro que na cidade.\"";
+            mensagemVilarejo = Catalogo.Viajantes[viajanteAtual].fala;
+            sons.Tocar("viajante");
         }
 
         // origem: 2 = mapa, 4 = vilarejo interno. aba: 0 itens,
@@ -64,7 +71,16 @@ namespace QuestForHer
         {
             Salvar();
             sons.Tocar("clique");
-            if (origemVilarejo == 1 || origemVilarejo == 4)
+            if (origemVilarejo == 5)
+            {
+                // Bolsa aberta a partir do viajante: volta para ele.
+                tela = Tela.Vilarejo;
+                subTelaVilarejo = 7;
+                lojaAmbulante = true;
+                apenasBolsa = false;
+                origemVilarejo = 3;
+            }
+            else if (origemVilarejo == 1 || origemVilarejo == 4)
             {
                 // Volta a andar dentro do vilarejo
                 tela = Tela.VilarejoInterno;
@@ -82,16 +98,35 @@ namespace QuestForHer
             float topo = 196f * escalaUI;
             float altura = Screen.height - topo - 16f * escalaUI;
             bool deDentro = origemVilarejo == 1;
+            bool doViajante = origemVilarejo == 3;
             Rect menu = new Rect(16f * escalaUI, topo, 270f * escalaUI, altura);
-            Rect conteudo = deDentro
+            Rect conteudo = deDentro || doViajante
                 ? new Rect(16f * escalaUI, topo, Screen.width - 32f * escalaUI, altura)
                 : new Rect(menu.xMax + 14f * escalaUI, topo,
                            Screen.width - menu.xMax - 30f * escalaUI, altura);
-            if (!deDentro) Painel(menu);
+            if (!deDentro && !doViajante) Painel(menu);
             Painel(conteudo);
             if (deDentro)
             {
                 DesenharServicoDeDentro(conteudo);
+                return;
+            }
+            if (doViajante)
+            {
+                Rect areaViajante = new Rect(conteudo.x + 26f * escalaUI,
+                    conteudo.y + 18f * escalaUI,
+                    conteudo.width - 52f * escalaUI,
+                    conteudo.height - 118f * escalaUI);
+                DesenharViajante(areaViajante);
+                if (!string.IsNullOrEmpty(mensagemVilarejo))
+                {
+                    Rect msg = new Rect(conteudo.x + 26f * escalaUI,
+                                        conteudo.yMax - 92f * escalaUI,
+                                        conteudo.width - 52f * escalaUI,
+                                        76f * escalaUI);
+                    Painel(msg, true);
+                    GUI.Label(msg, mensagemVilarejo, estiloTextoCentro);
+                }
                 return;
             }
 
@@ -123,7 +158,9 @@ namespace QuestForHer
             }
             if (Botao(new Rect(menu.x + 14f * escalaUI, menu.yMax - bh - 14f * escalaUI,
                                menu.width - 28f * escalaUI, bh),
-                      apenasBolsa || lojaAmbulante ? "VOLTAR AO MAPA" : "SAIR DO VILAREJO", true))
+                      origemVilarejo == 5 ? "VOLTAR AO VIAJANTE"
+                          : apenasBolsa || lojaAmbulante ? "VOLTAR AO MAPA"
+                          : "SAIR DO VILAREJO", true))
             {
                 FecharVilarejo();
                 return;
@@ -197,7 +234,10 @@ namespace QuestForHer
                 "HP " + save.hp + "/" + Regras.HpMax(save) +
                 "    MP " + save.mp + "/" + Regras.MpMax(save) +
                 "    Ouro carregado: " + save.ouro + "    No banco: " + save.banco + "\n\n" +
-                TextoObjetivo() + "\n\n" +
+                TextoObjetivo() + "\n" +
+                "Evento da semana: " + TextoEventoSemana() + " - " +
+                (EventoAtualDef() != null ? EventoAtualDef().descricao : "") +
+                "\n\n" +
                 "Mercado: poções, antídoto, elixir e pergaminho de viagem.\n" +
                 "Ferreiro: compre armas, escudos, roupas e cajados para a Bolsa.\n" +
                 "Hospedaria: recupere todo o HP e MP por " + Regras.PrecoHospedaria + " de ouro.\n" +
@@ -210,13 +250,39 @@ namespace QuestForHer
         int PrecoItem(int indice)
         {
             int preco = Catalogo.Itens[indice].preco;
-            if (lojaAmbulante) preco = Mathf.RoundToInt(preco * 1.25f);
-            return preco;
+            if (lojaAmbulante)
+            {
+                // Cada viajante tem seu preco: mercador cobra a
+                // estrada, curandeira cobra o justo, bardo um pouco.
+                float fator = viajanteAtual == 0 ? 1.25f
+                    : viajanteAtual == 3 ? 1.10f : 1.0f;
+                preco = Mathf.RoundToInt(preco * fator);
+            }
+            else if (EventoAtivo(0)) // Feira no Vilarejo: -20%
+                preco = Mathf.RoundToInt(preco * 0.80f);
+            return Mathf.Max(1, preco);
+        }
+
+        int PrecoEquipamento(EquipDef peca)
+        {
+            int preco = peca.preco;
+            if (!lojaAmbulante && EventoAtivo(0))
+                preco = Mathf.RoundToInt(preco * 0.80f);
+            return Mathf.Max(1, preco);
+        }
+
+        int PrecoHospedariaAtual()
+        {
+            return EventoAtivo(0)
+                ? Mathf.RoundToInt(Regras.PrecoHospedaria * 0.80f)
+                : Regras.PrecoHospedaria;
         }
 
         void DesenharLoja(Rect area)
         {
-            TituloConteudo(area, lojaAmbulante ? "Mercador ambulante" : "Mercado & Loja de Itens");
+            TituloConteudo(area, lojaAmbulante ? "Mercador ambulante"
+                : EventoAtivo(0) ? "Mercado & Loja de Itens (Feira: -20%!)"
+                : "Mercado & Loja de Itens");
             float y = area.y + 58f * escalaUI;
             float linhaH = 76f * escalaUI;
             for (int i = 0; i < Catalogo.Itens.Length; i++)
@@ -257,7 +323,9 @@ namespace QuestForHer
         // cada slot; a peca comprada vai para a Bolsa e equipa la.
         void DesenharFerreiro(Rect area)
         {
-            TituloConteudo(area, "Ferreiro (Armaria) - peças para a Bolsa");
+            TituloConteudo(area, EventoAtivo(0)
+                ? "Ferreiro (Armaria) - peças para a Bolsa (Feira: -20%!)"
+                : "Ferreiro (Armaria) - peças para a Bolsa");
             GUI.Label(new Rect(area.x, area.y + 44f * escalaUI, area.width, 28f * escalaUI),
                       "Ouro carregado: " + save.ouro +
                       "   •   Comprou, vai para a Bolsa: equipe com Y/LB ou no canto BOLSA.",
@@ -290,13 +358,14 @@ namespace QuestForHer
                               TextoStatsEquip(peca) + "   •   Equipado: " +
                               Catalogo.EquipPorId(Catalogo.EquipadoDoSlot(save, slot)).nome,
                               estiloPequeno);
-                    GUI.enabled = save.ouro >= peca.preco;
+                    int precoPeca = PrecoEquipamento(peca);
+                    GUI.enabled = save.ouro >= precoPeca;
                     if (Botao(new Rect(linha.xMax - 256f * escalaUI,
                                        linha.y + 8f * escalaUI,
                                        240f * escalaUI, 40f * escalaUI),
-                              "COMPRAR - " + peca.preco + " ouro"))
+                              "COMPRAR - " + precoPeca + " ouro"))
                     {
-                        save.ouro -= peca.preco;
+                        save.ouro -= precoPeca;
                         save.equipamentos.Add(id);
                         sons.Tocar("moeda");
                         mensagemVilarejo = peca.nome +
@@ -329,23 +398,23 @@ namespace QuestForHer
 
         void DesenharHospedaria(Rect area)
         {
-            TituloConteudo(area, "Hospedaria");
+            TituloConteudo(area, EventoAtivo(0) ? "Hospedaria (Feira: -20%!)" : "Hospedaria");
             GUI.Label(new Rect(area.x, area.y + 62f * escalaUI, area.width, 120f * escalaUI),
                 "\"Uma cama macia e sopa quente, " + NomeHeroi() + "?\"\n\n" +
                 "Dormir recupera 100% do HP e do MP e cura envenenamento.\n" +
-                "Preço: " + Regras.PrecoHospedaria + " de ouro.\n" +
+                "Preço: " + PrecoHospedariaAtual() + " de ouro.\n" +
                 "Agora: HP " + save.hp + "/" + Regras.HpMax(save) +
                 "   MP " + save.mp + "/" + Regras.MpMax(save) +
                 (save.envenenado ? "   (envenenado)" : ""),
                 estiloTexto);
             bool precisa = save.hp < Regras.HpMax(save) || save.mp < Regras.MpMax(save) ||
                            save.envenenado;
-            GUI.enabled = precisa && save.ouro >= Regras.PrecoHospedaria;
+            GUI.enabled = precisa && save.ouro >= PrecoHospedariaAtual();
             if (Botao(new Rect(area.x, area.y + 210f * escalaUI,
                                380f * escalaUI, 60f * escalaUI),
-                      "DORMIR - " + Regras.PrecoHospedaria + " ouro", true))
+                      "DORMIR - " + PrecoHospedariaAtual() + " ouro", true))
             {
-                save.ouro -= Regras.PrecoHospedaria;
+                save.ouro -= PrecoHospedariaAtual();
                 save.hp = Regras.HpMax(save);
                 save.mp = Regras.MpMax(save);
                 save.envenenado = false;
@@ -357,79 +426,372 @@ namespace QuestForHer
             if (!precisa)
                 GUI.Label(new Rect(area.x, area.y + 286f * escalaUI, area.width, 30f * escalaUI),
                           "Você já está totalmente descansado.", estiloPequeno);
-            else if (save.ouro < Regras.PrecoHospedaria)
+            else if (save.ouro < PrecoHospedariaAtual())
                 GUI.Label(new Rect(area.x, area.y + 286f * escalaUI, area.width, 30f * escalaUI),
                           "Ouro carregado insuficiente. Saque no banco ou vença batalhas.",
                           estiloPequeno);
         }
 
+        // Taverna (Lote 4): quadro com 3 missoes oferecidas, ate 2
+        // ativas com progresso, entrega aqui mesmo e oferta nova ao
+        // entregar. Dicas de fraqueza continuam embaixo.
         void DesenharTaverna(Rect area)
         {
-            TituloConteudo(area, "Taverna");
-            float y = area.y + 56f * escalaUI;
-            if (save.missaoAtual >= 0)
+            GarantirQuadroMissoes();
+            TituloConteudo(area, "Taverna - quadro de missões");
+            float y = area.y + 44f * escalaUI;
+            float dicaH = 72f * escalaUI;
+            float meioH = area.height - 44f * escalaUI - dicaH - 8f * escalaUI;
+            int linhas = save.missoesAtivas.Count + save.missoesOfertadas.Count;
+            float linhaH = linhas > 0
+                ? Mathf.Clamp((meioH - 30f * escalaUI) / linhas,
+                              42f * escalaUI, 68f * escalaUI)
+                : 60f * escalaUI;
+
+            if (save.missoesAtivas.Count == 0)
             {
-                MissaoDef atual = Catalogo.Missoes[save.missaoAtual];
-                Rect caixa = new Rect(area.x, y, area.width, 86f * escalaUI);
-                Painel(caixa, true);
-                GUI.Label(new Rect(caixa.x + 16f * escalaUI, caixa.y + 8f * escalaUI,
-                                   caixa.width - 32f * escalaUI, 32f * escalaUI),
-                          "Missão atual: " + atual.nome + "  (" + save.missaoProgresso +
-                          "/" + atual.quantidade + ")", estiloTexto);
-                GUI.Label(new Rect(caixa.x + 16f * escalaUI, caixa.y + 42f * escalaUI,
-                                   caixa.width - 32f * escalaUI, 34f * escalaUI),
-                          atual.descricao + "  Recompensa: " + atual.recompensaOuro + " de ouro" +
-                          (atual.recompensaItem >= 0
-                              ? " + " + Catalogo.Itens[atual.recompensaItem].nome
-                              : "") + ".", estiloPequeno);
-                y += 100f * escalaUI;
+                GUI.Label(new Rect(area.x, y, area.width, 28f * escalaUI),
+                          "Nenhuma missão ativa. Aceite até 2 do quadro:",
+                          estiloTexto);
+                y += 30f * escalaUI;
             }
-            else
+            for (int i = 0; i < save.missoesAtivas.Count; i++)
             {
-                GUI.Label(new Rect(area.x, y, area.width, 32f * escalaUI),
-                          "Missões no quadro da taverna (uma por vez):", estiloTexto);
-                y += 40f * escalaUI;
-                for (int i = 0; i < Catalogo.Missoes.Length; i++)
+                int indice = i;
+                MissaoDef missao = Catalogo.Missoes[save.missoesAtivas[i]];
+                bool pronta = MissaoPronta(i);
+                Rect linha = new Rect(area.x, y, area.width, linhaH - 6f * escalaUI);
+                Painel(linha, true);
+                if (pronta)
+                    GUI.DrawTexture(new Rect(linha.x, linha.y,
+                        8f * escalaUI, linha.height),
+                        TexCor(new Color(0.45f, 0.90f, 0.45f)));
+                GUI.Label(new Rect(linha.x + 16f * escalaUI, linha.y + 4f * escalaUI,
+                                   linha.width - 440f * escalaUI,
+                                   linha.height - 8f * escalaUI),
+                          (pronta ? "★ PRONTA - " : "Em andamento - ") +
+                          missao.nome + " (" + save.missoesProgresso[i] + "/" +
+                          missao.quantidade + ")\n" + missao.descricao +
+                          "  Recompensa: " + TextoRecompensaMissao(missao),
+                          estiloPequeno);
+                GUI.enabled = pronta;
+                if (Botao(new Rect(linha.xMax - 416f * escalaUI,
+                                   linha.y + 8f * escalaUI,
+                                   240f * escalaUI, linha.height - 16f * escalaUI),
+                          pronta ? "ENTREGAR" : "ENTREGAR (falta)", true))
                 {
-                    MissaoDef missao = Catalogo.Missoes[i];
-                    Rect linha = new Rect(area.x, y, area.width, 58f * escalaUI);
-                    Painel(linha, true);
-                    GUI.Label(new Rect(linha.x + 16f * escalaUI, linha.y + 5f * escalaUI,
-                                       linha.width - 230f * escalaUI, 28f * escalaUI),
-                              missao.nome + (save.missoesFeitas[i] ? "  (concluída)" : ""),
-                              estiloTexto);
-                    GUI.Label(new Rect(linha.x + 16f * escalaUI, linha.y + 31f * escalaUI,
-                                       linha.width - 230f * escalaUI, 24f * escalaUI),
-                              missao.descricao + "  Recompensa: " + missao.recompensaOuro + " ouro" +
-                              (missao.recompensaItem >= 0
-                                  ? " + " + Catalogo.Itens[missao.recompensaItem].nome
-                                  : ""), estiloPequeno);
-                    GUI.enabled = !save.missoesFeitas[i];
-                    if (Botao(new Rect(linha.xMax - 200f * escalaUI, linha.y + 8f * escalaUI,
-                                       184f * escalaUI, 42f * escalaUI), "ACEITAR"))
-                    {
-                        save.missaoAtual = i;
-                        save.missaoProgresso = 0;
-                        mensagemVilarejo = "Missão aceita: " + missao.nome + ". Boa sorte!";
-                        Salvar();
-                    }
-                    GUI.enabled = true;
-                    y += 66f * escalaUI;
+                    mensagemVilarejo = EntregarMissao(indice);
+                    return; // listas mudaram: redesenha no proximo frame
                 }
+                GUI.enabled = true;
+                if (Botao(new Rect(linha.xMax - 164f * escalaUI,
+                                   linha.y + 8f * escalaUI,
+                                   148f * escalaUI, linha.height - 16f * escalaUI),
+                          "DESISTIR"))
+                {
+                    mensagemVilarejo = "Você desistiu de \"" + missao.nome +
+                        "\". Ela voltou ao quadro (progresso zerado).";
+                    AbandonarMissao(indice);
+                    return;
+                }
+                y += linhaH;
             }
+
+            GUI.Label(new Rect(area.x, y, area.width, 28f * escalaUI),
+                      "Quadro da taverna (" + save.missoesAtivas.Count +
+                      "/2 ativas - entregue aqui para pegar a recompensa):",
+                      estiloTexto);
+            y += 30f * escalaUI;
+            for (int i = 0; i < save.missoesOfertadas.Count; i++)
+            {
+                int id = save.missoesOfertadas[i];
+                MissaoDef missao = Catalogo.Missoes[id];
+                Rect linha = new Rect(area.x, y, area.width, linhaH - 6f * escalaUI);
+                Painel(linha, true);
+                GUI.Label(new Rect(linha.x + 16f * escalaUI, linha.y + 4f * escalaUI,
+                                   linha.width - 230f * escalaUI,
+                                   linha.height - 8f * escalaUI),
+                          missao.nome +
+                          (save.missoesFeitas[id] ? "  (já feita - pode repetir)" : "") +
+                          "\n" + missao.descricao +
+                          "  Recompensa: " + TextoRecompensaMissao(missao),
+                          estiloPequeno);
+                GUI.enabled = save.missoesAtivas.Count < 2;
+                if (Botao(new Rect(linha.xMax - 200f * escalaUI,
+                                   linha.y + 8f * escalaUI,
+                                   184f * escalaUI, linha.height - 16f * escalaUI),
+                          save.missoesAtivas.Count < 2 ? "ACEITAR" : "2 ATIVAS"))
+                {
+                    if (AceitarMissao(id))
+                        mensagemVilarejo = "Missão aceita: " + missao.nome +
+                            ". Complete e volte aqui para entregar!";
+                    return;
+                }
+                GUI.enabled = true;
+                y += linhaH;
+            }
+
             // Dicas de fraqueza
-            float dicaY = area.yMax - 118f * escalaUI;
-            Rect dica = new Rect(area.x, dicaY, area.width - 220f * escalaUI, 104f * escalaUI);
+            float dicaY = area.yMax - dicaH;
+            Rect dica = new Rect(area.x, dicaY, area.width - 220f * escalaUI,
+                                 dicaH - 8f * escalaUI);
             Painel(dica, true);
             GUI.Label(new Rect(dica.x + 16f * escalaUI, dica.y + 8f * escalaUI,
                                dica.width - 32f * escalaUI, dica.height - 16f * escalaUI),
                       "Dica do taverneiro (" + Catalogo.NomesRegiao[dicaIndice] + "):\n" +
                       Catalogo.DicasTaverna[dicaIndice], estiloPequeno);
-            if (Botao(new Rect(area.xMax - 204f * escalaUI, dicaY + 24f * escalaUI,
-                               204f * escalaUI, 56f * escalaUI), "OUTRA DICA"))
+            if (Botao(new Rect(area.xMax - 204f * escalaUI, dicaY + 16f * escalaUI,
+                               204f * escalaUI, 52f * escalaUI), "OUTRA DICA"))
             {
                 dicaIndice = (dicaIndice + 1) % Catalogo.DicasTaverna.Length;
             }
+        }
+
+        // Painel do viajante da casa neutra (Lote 4): retrato simples
+        // na cor do oficio, fala propria e ofertas diferentes por
+        // personagem, tudo navegavel no controle.
+        void DesenharViajante(Rect area)
+        {
+            if (viajanteAtual < 0) viajanteAtual = 0;
+            ViajanteDef viajante = Catalogo.Viajantes[viajanteAtual];
+            // Retrato: circulo da roupa, rosto e chapeu do acessorio
+            float retrato = 92f * escalaUI;
+            Rect rRetrato = new Rect(area.x, area.y, retrato, retrato);
+            Circulo(rRetrato, viajante.corRoupa);
+            Circulo(new Rect(rRetrato.x + retrato * 0.24f,
+                             rRetrato.y + retrato * 0.26f,
+                             retrato * 0.52f, retrato * 0.52f),
+                    new Color(1f, 0.85f, 0.70f));
+            Circulo(new Rect(rRetrato.x + retrato * 0.16f,
+                             rRetrato.y + retrato * 0.08f,
+                             retrato * 0.68f, retrato * 0.30f),
+                    viajante.corAcessorio);
+            GUI.Label(new Rect(area.x + retrato + 20f * escalaUI, area.y,
+                               area.width - retrato - 20f * escalaUI,
+                               40f * escalaUI),
+                      viajante.nome, estiloSubtitulo);
+            GUI.Label(new Rect(area.x + retrato + 20f * escalaUI,
+                               area.y + 42f * escalaUI,
+                               area.width - retrato - 20f * escalaUI,
+                               30f * escalaUI),
+                      viajante.oficio + "  ·  " +
+                      Catalogo.NomesRegiao[regiaoViajante] +
+                      "  ·  Ouro: " + save.ouro + "  ·  HP " + save.hp + "/" +
+                      Regras.HpMax(save) + "  MP " + save.mp + "/" +
+                      Regras.MpMax(save), estiloPequenoCentro);
+
+            float y = area.y + 112f * escalaUI;
+            float linhaH = 74f * escalaUI;
+            switch (viajanteAtual)
+            {
+                case 0: // Mercador: basico, preco de estrada
+                    y = LinhaItemViajante(area, y, linhaH, 0);
+                    y = LinhaItemViajante(area, y, linhaH, 1);
+                    y = LinhaItemViajante(area, y, linhaH, 2);
+                    GUI.Label(new Rect(area.x, y + 2f * escalaUI, area.width,
+                                       28f * escalaUI),
+                              "Elixir e Pergaminho só no mercado do vilarejo (ou com o bardo).",
+                              estiloPequeno);
+                    break;
+                case 1: // Ferreira: uma peca da regiao, abaixo da cidade
+                {
+                    int pecaId = PecaOfertaFerreira();
+                    Rect linha = new Rect(area.x, y, area.width, linhaH - 8f * escalaUI);
+                    Painel(linha, true);
+                    if (pecaId >= 0)
+                    {
+                        EquipDef peca = Catalogo.EquipPorId(pecaId);
+                        int preco = Mathf.Max(60,
+                            Mathf.RoundToInt(peca.preco * 0.90f));
+                        Circulo(new Rect(linha.x + 14f * escalaUI,
+                                         linha.y + 14f * escalaUI,
+                                         34f * escalaUI, 34f * escalaUI), peca.cor);
+                        GUI.Label(new Rect(linha.x + 60f * escalaUI,
+                                           linha.y + 6f * escalaUI,
+                                           linha.width - 320f * escalaUI,
+                                           linha.height - 12f * escalaUI),
+                                  Catalogo.NomesPeca[peca.slot] + ": " + peca.nome +
+                                  " (" + Catalogo.NomesRaridade[
+                                      Catalogo.RaridadeDoTier(peca.tier)] + ")\n" +
+                                  TextoStatsEquip(peca) +
+                                  "  ·  vai para a Bolsa, equipe lá",
+                                  estiloPequeno);
+                        GUI.enabled = save.ouro >= preco;
+                        if (Botao(new Rect(linha.xMax - 246f * escalaUI,
+                                           linha.y + 10f * escalaUI,
+                                           230f * escalaUI, 46f * escalaUI),
+                                  "COMPRAR - " + preco + " ouro", true))
+                        {
+                            save.ouro -= preco;
+                            save.equipamentos.Add(pecaId);
+                            sons.Tocar("moeda");
+                            mensagemVilarejo = viajante.falaCompra + " " +
+                                peca.nome + " foi para a Bolsa!";
+                            Salvar();
+                        }
+                        GUI.enabled = true;
+                    }
+                    else
+                    {
+                        GUI.Label(new Rect(linha.x + 16f * escalaUI,
+                                           linha.y + 10f * escalaUI,
+                                           linha.width - 32f * escalaUI,
+                                           linha.height - 20f * escalaUI),
+                                  "\"Você já tem tudo que eu sei forjar. " +
+                                  "Orgulho da estrada, você!\"", estiloTexto);
+                    }
+                    y += linhaH;
+                    y = LinhaItemViajante(area, y, linhaH, 0);
+                    y = LinhaItemViajante(area, y, linhaH, 2);
+                    break;
+                }
+                case 2: // Curandeira: cura + itens a preco justo
+                {
+                    int precoCura = 40 + regiaoViajante * 10;
+                    bool precisa = save.hp < Regras.HpMax(save) ||
+                                   save.mp < Regras.MpMax(save) || save.envenenado;
+                    Rect linha = new Rect(area.x, y, area.width, linhaH - 8f * escalaUI);
+                    Painel(linha, true);
+                    GUI.Label(new Rect(linha.x + 16f * escalaUI,
+                                       linha.y + 6f * escalaUI,
+                                       linha.width - 320f * escalaUI,
+                                       linha.height - 12f * escalaUI),
+                              "Chá de ervas e curativo\nRecupera 50% do HP e do MP" +
+                              (save.envenenado ? " e tira o veneno" : "") + ".",
+                              estiloPequeno);
+                    GUI.enabled = precisa && save.ouro >= precoCura;
+                    if (Botao(new Rect(linha.xMax - 246f * escalaUI,
+                                       linha.y + 10f * escalaUI,
+                                       230f * escalaUI, 46f * escalaUI),
+                              "CURAR - " + precoCura + " ouro", true))
+                    {
+                        save.ouro -= precoCura;
+                        save.hp = Mathf.Min(Regras.HpMax(save), save.hp +
+                            Mathf.RoundToInt(Regras.HpMax(save) * 0.5f));
+                        save.mp = Mathf.Min(Regras.MpMax(save), save.mp +
+                            Mathf.RoundToInt(Regras.MpMax(save) * 0.5f));
+                        save.envenenado = false;
+                        sons.Tocar("cura");
+                        mensagemVilarejo = viajante.falaCompra +
+                            " HP " + save.hp + "/" + Regras.HpMax(save) +
+                            ", MP " + save.mp + "/" + Regras.MpMax(save) + ".";
+                        Salvar();
+                    }
+                    GUI.enabled = true;
+                    y += linhaH;
+                    y = LinhaItemViajante(area, y, linhaH, 0);
+                    y = LinhaItemViajante(area, y, linhaH, 2);
+                    break;
+                }
+                default: // Bardo: dica da regiao, cancao de MP, pergaminho
+                {
+                    Rect linha = new Rect(area.x, y, area.width, linhaH - 8f * escalaUI);
+                    Painel(linha, true);
+                    GUI.Label(new Rect(linha.x + 16f * escalaUI,
+                                       linha.y + 6f * escalaUI,
+                                       linha.width - 320f * escalaUI,
+                                       linha.height - 12f * escalaUI),
+                              "Canção do caminho\nO Tomé conta o segredo dos " +
+                              "monstros de " + Catalogo.NomesRegiao[regiaoViajante] +
+                              " (grátis).", estiloPequeno);
+                    if (Botao(new Rect(linha.xMax - 246f * escalaUI,
+                                       linha.y + 10f * escalaUI,
+                                       230f * escalaUI, 46f * escalaUI),
+                              "OUVIR A DICA", true))
+                    {
+                        sons.Tocar("bardo");
+                        mensagemVilarejo = "Tomé canta: \"" +
+                            Catalogo.DicasTaverna[regiaoViajante] + "\"";
+                    }
+                    y += linhaH;
+                    Rect linha2 = new Rect(area.x, y, area.width, linhaH - 8f * escalaUI);
+                    Painel(linha2, true);
+                    GUI.Label(new Rect(linha2.x + 16f * escalaUI,
+                                       linha2.y + 6f * escalaUI,
+                                       linha2.width - 320f * escalaUI,
+                                       linha2.height - 12f * escalaUI),
+                              "Canção de descanso\nRecupera 40% do MP ouvindo o alaúde.",
+                              estiloPequeno);
+                    GUI.enabled = save.mp < Regras.MpMax(save) && save.ouro >= 30;
+                    if (Botao(new Rect(linha2.xMax - 246f * escalaUI,
+                                       linha2.y + 10f * escalaUI,
+                                       230f * escalaUI, 46f * escalaUI),
+                              "OUVIR - 30 ouro"))
+                    {
+                        save.ouro -= 30;
+                        save.mp = Mathf.Min(Regras.MpMax(save), save.mp +
+                            Mathf.RoundToInt(Regras.MpMax(save) * 0.4f));
+                        sons.Tocar("bardo");
+                        mensagemVilarejo = viajante.falaCompra +
+                            " MP " + save.mp + "/" + Regras.MpMax(save) + ".";
+                        Salvar();
+                    }
+                    GUI.enabled = true;
+                    y += linhaH;
+                    y = LinhaItemViajante(area, y, linhaH, 4);
+                    break;
+                }
+            }
+
+            float botoesY = area.yMax - 66f * escalaUI;
+            if (Botao(new Rect(area.x, botoesY, 380f * escalaUI, 58f * escalaUI),
+                      "VOLTAR AO MAPA  (B)", true))
+                FecharVilarejo();
+            if (Botao(new Rect(area.xMax - 380f * escalaUI, botoesY,
+                               380f * escalaUI, 58f * escalaUI), "BOLSA"))
+                AbrirBolsa(5, 1);
+        }
+
+        float LinhaItemViajante(Rect area, float y, float linhaH, int indice)
+        {
+            ViajanteDef viajante = Catalogo.Viajantes[viajanteAtual];
+            ItemDef item = Catalogo.Itens[indice];
+            int preco = PrecoItem(indice);
+            Rect linha = new Rect(area.x, y, area.width, linhaH - 8f * escalaUI);
+            Painel(linha, true);
+            GUI.Label(new Rect(linha.x + 16f * escalaUI, linha.y + 6f * escalaUI,
+                               linha.width - 320f * escalaUI,
+                               linha.height - 12f * escalaUI),
+                      item.nome + "   (você tem " + save.itens[indice] + ")\n" +
+                      item.descricao, estiloPequeno);
+            GUI.enabled = save.ouro >= preco;
+            if (Botao(new Rect(linha.xMax - 246f * escalaUI,
+                               linha.y + 10f * escalaUI,
+                               230f * escalaUI, 46f * escalaUI),
+                      "COMPRAR - " + preco + " ouro"))
+            {
+                save.ouro -= preco;
+                save.itens[indice]++;
+                sons.Tocar("moeda");
+                mensagemVilarejo = viajante.falaCompra + " Comprou " +
+                    item.nome + " (agora tem " + save.itens[indice] + ").";
+                Salvar();
+            }
+            GUI.enabled = true;
+            return y + linhaH;
+        }
+
+        // Peca que a Lina forjou: slot gira por casa/semana, tier
+        // conforme a regiao; primeira que o jogador ainda nao tem.
+        int PecaOfertaFerreira()
+        {
+            int slotInicial = ((save.casaAtual + SemanaAtual()) % 4 + 4) % 4;
+            int tierInicial = Mathf.Clamp(regiaoViajante, 1, 8);
+            for (int ds = 0; ds < 4; ds++)
+            {
+                int slot = (slotInicial + ds) % 4;
+                for (int tier = tierInicial; tier < 10; tier++)
+                {
+                    int id = slot * 10 + tier;
+                    if (!save.equipamentos.Contains(id)) return id;
+                }
+                for (int tier = 0; tier < tierInicial; tier++)
+                {
+                    int id = slot * 10 + tier;
+                    if (!save.equipamentos.Contains(id)) return id;
+                }
+            }
+            return -1;
         }
 
         void DesenharBanco(Rect area)
@@ -723,10 +1085,7 @@ namespace QuestForHer
                 habilidades += "- " + Catalogo.NomesRecompensaArena[i] + "\n";
             }
             if (!alguma) habilidades = "Nenhuma ainda. Vença as arenas das regiões!\n";
-            string missao = save.missaoAtual >= 0
-                ? Catalogo.Missoes[save.missaoAtual].nome + " (" + save.missaoProgresso +
-                  "/" + Catalogo.Missoes[save.missaoAtual].quantidade + ")"
-                : "Nenhuma (pegue na taverna)";
+            string missao = TextoMissoesDetalhe();
             GUI.Label(new Rect(area.x, area.y, area.width, area.height),
                 NomeHeroi() + " - Nível " + save.nivel +
                 "   XP " + save.xp + "/" + Regras.XpParaProximoNivel(save) + "\n" +
@@ -745,7 +1104,9 @@ namespace QuestForHer
                 "Coleção: " + save.equipamentos.Count + "/40 peças\n\n" +
                 "Chaves (" + save.TotalChaves + "/5):\n" + chaves + "\n" +
                 "Recompensas de arena:\n" + habilidades + "\n" +
-                "Missão atual: " + missao,
+                missao + "\n" +
+                "Evento da semana: " + TextoEventoSemana() +
+                "   ·   Entregues: " + save.missoesConcluidasTotal,
                 estiloTexto);
         }
     }

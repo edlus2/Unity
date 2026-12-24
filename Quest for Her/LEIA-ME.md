@@ -138,3 +138,41 @@ Quest for Her/
    rodinha/A, deslocar com direção, marcador no herói.
 7. Baú, vilarejo por dentro e conversa em casa continuam; tamanho na
    tela/TV legível. Foto de defeito/Console ajuda a corrigir.
+
+## Lote 4 (frente Vida no Mapa)
+
+- **Evento da semana**: toda semana (7 dias de viagem) tem um evento,
+  anunciado em painel ao começar e indicado no HUD ao lado da
+  Semana/Dia (e no EXAMINAR/DADOS). São 6, sorteados sem repetir o da
+  semana anterior, com efeito real: **Feira no Vilarejo** (mercado,
+  ferreiro e hospedaria com 20% de desconto), **Chuva Abençoada**
+  (pousar em casa neutra/evento cura 15% do HP), **Vento a Favor**
+  (roleta +1, soma com o Passo Leve), **Noite dos Monstros** (monstros
+  comuns e horda de arena com +15% de HP/ataque e +50% de ouro/XP;
+  chefes não mudam), **Semana da Fortuna** (baú com menos armadilha/
+  vazio, mais tesouro/equipamento e +50% no ouro) e **Estrelas
+  Cadentes** (+25% de XP nas vitórias).
+- **Missões da taverna de verdade**: quadro com **3 missões
+  oferecidas**, aceite **até 2** por vez. Objetivos: derrotar monstros
+  (por região ou qualquer), vencer arena, obter chave, abrir baús,
+  conversar em casa, visitar o vilarejo (esses dois contam 1x por dia)
+  e coletar ouro. Progresso no HUD, EXAMINAR, DADOS e Bolsa; ao
+  completar, a missão fica **PRONTA** e a recompensa (ouro, item e às
+  vezes equipamento) só sai ao **ENTREGAR na taverna** — aí o quadro
+  ganha missão nova. Dá para desistir (volta ao quadro zerada).
+  Save antigo migra: a missão que estava ativa continua com o
+  progresso que tinha.
+- **Viajantes nas casas azuis**: quem está em cada casa neutra muda por
+  casa e por semana, com nome, fala e bonequinho próprio ao lado do
+  herói: **Seu Bento** (mercador, itens básicos a preço de estrada),
+  **Lina** (ferreira viajante, uma peça de equipamento da região 10%
+  abaixo do ferreiro), **Dona Rosa** (curandeira, cura 50% de HP/MP e
+  tira veneno, itens a preço justo) e **Tomé** (bardo, dica de fraqueza
+  da região grátis, canção que recupera MP e pergaminho). Botão
+  contextual **FALAR COM...** no menu de turno, tudo no controle.
+- **Música e ambiente por bioma** (sintetizados por código, sem
+  arquivos): tema calmo com variação para título, vilarejo, Vulcão,
+  Deserto, Ilhas, Floresta, Gelo, Sombras e batalha, com crossfade ao
+  trocar de região/tela e volume baixo atrás dos efeitos. Liga/desliga
+  na **pausa** (B/Esc no mapa → MÚSICA: LIGADA/DESLIGADA); a escolha
+  fica salva.

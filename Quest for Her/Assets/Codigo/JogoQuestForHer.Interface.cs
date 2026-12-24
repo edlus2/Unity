@@ -444,6 +444,29 @@ namespace QuestForHer
             DesenharBussola(new Rect(painelSemana.xMax - 72f * escalaUI,
                                      painelSemana.y + 6f * escalaUI,
                                      62f * escalaUI, 62f * escalaUI));
+
+            // Lote 4: evento da semana + missoes ativas, logo abaixo
+            // (cabe antes do painel do inimigo e do conteudo das lojas)
+            EventoSemanaDef evento = EventoAtualDef();
+            float alturaVida = (save.missoesAtivas.Count > 1 ? 78f : 56f) * escalaUI;
+            float larguraVida = 340f * escalaUI;
+            Rect painelVida = new Rect(Screen.width - margem - larguraVida,
+                                       painelSemana.yMax + 6f * escalaUI,
+                                       larguraVida, alturaVida);
+            Painel(painelVida, true);
+            if (evento != null)
+                Circulo(new Rect(painelVida.x + 10f * escalaUI,
+                                 painelVida.y + 8f * escalaUI,
+                                 24f * escalaUI, 24f * escalaUI), evento.cor);
+            GUI.Label(new Rect(painelVida.x + 42f * escalaUI,
+                               painelVida.y + 6f * escalaUI,
+                               larguraVida - 52f * escalaUI, 26f * escalaUI),
+                      TextoEventoSemana(), estiloPequeno);
+            GUI.Label(new Rect(painelVida.x + 12f * escalaUI,
+                               painelVida.y + 32f * escalaUI,
+                               larguraVida - 24f * escalaUI,
+                               alturaVida - 36f * escalaUI),
+                      TextoMissoesResumo(), estiloPequeno);
         }
 
         // Botoes de canto da referencia: BOLSA (esquerda) e MAPA
@@ -686,8 +709,17 @@ namespace QuestForHer
                 "chefes derrubam peças; o ferreiro vende as próximas. Selecione " +
                 "a peça, compare os números e confirme EQUIPAR.\n\n" +
                 "CASAS: vermelha batalha (a maioria), baú com roletinha de prêmios, " +
-                "estrela evento/sorte, bandeira azul loja ambulante, verde entrada " +
+                "estrela evento/sorte, bandeira azul viajante, verde entrada " +
                 "do vilarejo, laranja arena opcional, chefe, portão.\n\n" +
+                "VIDA NO MAPA: cada semana tem um EVENTO (feira com desconto, " +
+                "chuva que cura, vento na roleta, noite dos monstros, semana " +
+                "da fortuna, estrelas cadentes), anunciado em painel e indicado " +
+                "no HUD. Na TAVERNA, o quadro oferece 3 missões (aceite até 2); " +
+                "complete o objetivo e ENTREGUE na taverna para pegar a " +
+                "recompensa. Nas casas azuis há VIAJANTES nomeados - mercador, " +
+                "ferreira, curandeira e bardo - com ofertas diferentes, e quem " +
+                "está em cada casa muda por semana. A música muda com o bioma; " +
+                "liga/desliga na pausa (B/Esc).\n\n" +
                 "VILAREJO POR DENTRO: entre e ande livre até o mercado, ferreiro, " +
                 "hospedaria, taverna e banco. Em casa, converse com quem ficou " +
                 "protegendo o vilarejo. Guarde ouro no banco: ao ser derrotado, " +
@@ -735,8 +767,8 @@ namespace QuestForHer
             float baseY = Screen.height - 104f * escalaUI;
             if (toastTimer > 0f && !string.IsNullOrEmpty(toast))
             {
-                float tw = Mathf.Min(980f * escalaUI, Screen.width * 0.92f);
-                Rect toastRect = new Rect((Screen.width - tw) / 2f,
+                float tw = Mathf.Min(760f * escalaUI, Screen.width * 0.62f);
+                Rect toastRect = new Rect((Screen.width - tw) / 2f - 120f * escalaUI,
                                           84f * escalaUI, tw, 60f * escalaUI);
                 Painel(toastRect, true);
                 GUI.Label(toastRect, toast, estiloTextoCentro);
@@ -783,7 +815,8 @@ namespace QuestForHer
                     if (tipo == TipoCasa.EntradaVilarejo || tipo == TipoCasa.Vilarejo)
                         rotuloContextual = "ENTRAR NO VILAREJO";
                     else if (tipo == TipoCasa.Neutra)
-                        rotuloContextual = "LOJA AMBULANTE";
+                        rotuloContextual = "FALAR COM " +
+                            Catalogo.Viajantes[IndiceViajanteDaCasa(casa)].nomeCurto;
                     else if (tipo == TipoCasa.Arena)
                         rotuloContextual = "DESAFIAR A ARENA";
                     else if (tipo == TipoCasa.Subchefe && !save.chaves[casa.regiao - 1])
@@ -862,8 +895,15 @@ namespace QuestForHer
                                 "render ouro, cura... ou encrenca.";
                     break;
                 case TipoCasa.Neutra:
-                    descricao = "Casa segura, com mercador ambulante por perto.";
+                {
+                    ViajanteDef viajante =
+                        Catalogo.Viajantes[IndiceViajanteDaCasa(casa)];
+                    descricao = "Casa segura. " + viajante.nome + " (" +
+                        viajante.oficio.ToLower() + ") está aqui esta semana. " +
+                        viajante.fala + " Confirme FALAR COM " +
+                        viajante.nomeCurto + " para ver as ofertas.";
                     break;
+                }
                 case TipoCasa.Arena:
                     descricao = "Arena opcional desta região: horda + elite, " +
                                 "recompensa única e sem fugir.";
@@ -890,6 +930,9 @@ namespace QuestForHer
             MostrarMensagem(titulo,
                 descricao + "\n\nRegião: " + Catalogo.NomesRegiao[casa.regiao] +
                 "   ·   " + TextoSemanaDia() + "\n" + TextoObjetivo() +
+                "\nEvento da semana: " + TextoEventoSemana() + " - " +
+                (EventoAtualDef() != null ? EventoAtualDef().descricao : "") +
+                "\n" + TextoMissoesResumo() +
                 "\n\nExaminar não gasta o turno: escolha MOVER quando " +
                 "quiser girar a roleta.");
         }
@@ -914,7 +957,10 @@ namespace QuestForHer
                 ", " + Catalogo.EquipPorId(save.equipRoupa).nome +
                 ", " + Catalogo.EquipPorId(save.equipCajado).nome + "\n\n" +
                 "Chaves (" + save.TotalChaves + "/5):\n" + chaves +
-                "\n" + TextoSemanaDia() + "   ·   " + TextoObjetivo());
+                "\n" + TextoSemanaDia() + "   ·   " + TextoObjetivo() +
+                "\nEvento: " + TextoEventoSemana() +
+                "   ·   Missões entregues: " + save.missoesConcluidasTotal +
+                "\n" + TextoMissoesDetalhe());
         }
 
         string DirecaoTexto(CasaDados destino)
@@ -937,7 +983,7 @@ namespace QuestForHer
                 case TipoCasa.Batalha: tipo = "Batalha"; break;
                 case TipoCasa.Evento: tipo = "Evento"; break;
                 case TipoCasa.Bau: tipo = "Baú"; break;
-                case TipoCasa.Neutra: tipo = "Loja ambulante"; break;
+                case TipoCasa.Neutra: tipo = "Viajante"; break;
                 case TipoCasa.Arena: tipo = "Arena"; break;
                 case TipoCasa.Subchefe: tipo = "Subchefe"; break;
                 case TipoCasa.Portao: tipo = "Portão"; break;
@@ -952,7 +998,7 @@ namespace QuestForHer
         void DesenharMenuPausa()
         {
             float largura = Mathf.Min(520f * escalaUI, Screen.width * 0.94f);
-            float altura = 430f * escalaUI;
+            float altura = 502f * escalaUI;
             Rect painel = new Rect((Screen.width - largura) / 2f,
                                    (Screen.height - altura) / 2f, largura, altura);
             Painel(painel);
@@ -972,6 +1018,14 @@ namespace QuestForHer
                 tela = Tela.ComoJogar;
             }
             if (Botao(new Rect(painel.x + 32f * escalaUI, by + (bh + 14f * escalaUI) * 2f, bw, bh),
+                      save.musicaLigada ? "MÚSICA: LIGADA (desligar)"
+                                        : "MÚSICA: DESLIGADA (ligar)"))
+            {
+                save.musicaLigada = !save.musicaLigada;
+                sons.DefinirMusicaLigada(save.musicaLigada);
+                Salvar();
+            }
+            if (Botao(new Rect(painel.x + 32f * escalaUI, by + (bh + 14f * escalaUI) * 3f, bw, bh),
                       "SALVAR E VOLTAR AO TÍTULO"))
             {
                 Salvar();
@@ -1075,8 +1129,8 @@ namespace QuestForHer
             }
             if (toastTimer > 0f && !string.IsNullOrEmpty(toast))
             {
-                float tw = Mathf.Min(980f * escalaUI, Screen.width * 0.92f);
-                Rect toastRect = new Rect((Screen.width - tw) / 2f,
+                float tw = Mathf.Min(760f * escalaUI, Screen.width * 0.62f);
+                Rect toastRect = new Rect((Screen.width - tw) / 2f - 120f * escalaUI,
                                           92f * escalaUI, tw, 60f * escalaUI);
                 Painel(toastRect, true);
                 GUI.Label(toastRect, toast, estiloTextoCentro);

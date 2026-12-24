@@ -28,6 +28,7 @@ namespace QuestForHer
 
         void PrepararBatalha(CasaDados casa, int tipo, Inimigo novoInimigo, string intro)
         {
+            RemoverViajanteVisual();
             casaBatalha = casa;
             tipoBatalha = tipo;
             regiaoBatalha = casa.regiao;
@@ -71,9 +72,13 @@ namespace QuestForHer
         {
             int regiao = Mathf.Clamp(casa.regiao, 1, 6);
             MonstroDef def = Regras.SortearMonstro(regiao, casa.nivel);
-            Inimigo novo = Regras.CriarInimigo(def, regiao, casa.nivel, false, false);
+            Inimigo novo = Regras.CriarInimigo(def, regiao, casa.nivel,
+                false, false, EventoAtivo(3)); // Noite dos Monstros
             PrepararBatalha(casa, 0, novo,
-                "Um " + def.nome + " apareceu no caminho!");
+                "Um " + def.nome + " apareceu no caminho!" +
+                (EventoAtivo(3)
+                    ? " (Noite dos Monstros: mais forte, +50% de ouro/XP!)"
+                    : ""));
         }
 
         void IniciarBatalhaArena(CasaDados casa)
@@ -92,7 +97,10 @@ namespace QuestForHer
                 return Regras.CriarInimigo(elite, casa.regiao, casa.nivel, false, true);
             }
             MonstroDef def = Regras.SortearMonstro(casa.regiao, casa.nivel + etapa);
-            return Regras.CriarInimigo(def, casa.regiao, casa.nivel + etapa, false, false);
+            // Horda da arena tambem entra na Noite dos Monstros; o
+            // elite (etapa 3) nao.
+            return Regras.CriarInimigo(def, casa.regiao, casa.nivel + etapa,
+                false, false, EventoAtivo(3));
         }
 
         void IniciarBatalhaSubchefe(CasaDados casa)
@@ -332,9 +340,13 @@ namespace QuestForHer
             save.vitorias++;
             save.derrotadosPorRegiao[regiaoBatalha]++;
             save.ouro += inimigo.ouro;
-            string recompensa = "+" + inimigo.ouro + " de ouro, +" + inimigo.xp + " de XP.";
-            recompensa += GanharXp(inimigo.xp);
+            int xpGanho = EventoAtivo(5) // Estrelas Cadentes: +25% XP
+                ? Mathf.RoundToInt(inimigo.xp * 1.25f) : inimigo.xp;
+            string recompensa = "+" + inimigo.ouro + " de ouro, +" + xpGanho +
+                " de XP" + (EventoAtivo(5) ? " (Estrelas Cadentes!)" : "") + ".";
+            recompensa += GanharXp(xpGanho);
             recompensa += RegistrarProgressoMissao(0, regiaoBatalha);
+            recompensa += RegistrarProgressoMissao(6, regiaoBatalha, inimigo.ouro);
             // Drop de equipamento (Lote 3): comum as vezes, chefe e
             // elite sempre, com tier conforme a regiao.
             if (tipoBatalha == 3)

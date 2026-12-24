@@ -76,7 +76,7 @@ namespace QuestForHer
     [Serializable]
     public class SaveJogo
     {
-        public int versao = 4;
+        public int versao = 5;
         public int heroi;               // 0 = pai, 1 = mae
         public int nivel = 1;
         public int xp;
@@ -105,9 +105,26 @@ namespace QuestForHer
         public int equipEscudo = 10;
         public int equipRoupa = 20;
         public int equipCajado = 30;
+        // Ate o Lote 3: uma missao por vez, paga sozinha ao completar.
+        // Ficam so para migrar o save antigo sem perder progresso.
         public int missaoAtual = -1;
         public int missaoProgresso;
         public List<bool> missoesFeitas = new List<bool> { false, false, false, false, false, false };
+        // Lote 4: quadro da taverna com 3 ofertas, ate 2 missoes ativas
+        // (listas paralelas id/progresso) e entrega na taverna.
+        public List<int> missoesAtivas = new List<int>();
+        public List<int> missoesProgresso = new List<int>();
+        public List<int> missoesOfertadas = new List<int>();
+        public int missoesConcluidasTotal;
+        // Lote 4: evento da semana (indice no catalogo + semana a que
+        // pertence; semana = 1 + turnos/7) e anuncio pendente.
+        public int eventoSemana = -1;
+        public int semanaEvento = -1;
+        public bool anuncioEventoPendente;
+        public bool musicaLigada = true;
+        // Anti-farm: visita/conversa so contam missao 1x por turno.
+        public int ultimoTurnoVisitaVilarejo = -1;
+        public int ultimoTurnoConversaCasa = -1;
         public List<int> derrotadosPorRegiao = new List<int> { 0, 0, 0, 0, 0, 0, 0 };
         public int conversasCasa;
         public int vitorias;
@@ -130,7 +147,40 @@ namespace QuestForHer
             Garantir(chaves, 5, false);
             Garantir(arenas, 5, false);
             Garantir(habilidades, 5, false);
+            if (missoesFeitas == null) missoesFeitas = new List<bool>();
             Garantir(missoesFeitas, Catalogo.Missoes.Length, false);
+            if (missoesAtivas == null) missoesAtivas = new List<int>();
+            if (missoesProgresso == null) missoesProgresso = new List<int>();
+            if (missoesOfertadas == null) missoesOfertadas = new List<int>();
+            // Ativas: ids validos, sem repetir, no maximo 2, progresso
+            // paralelo sempre do mesmo tamanho e nunca negativo.
+            var ativasOk = new List<int>();
+            var progressoOk = new List<int>();
+            for (int i = 0; i < missoesAtivas.Count && ativasOk.Count < 2; i++)
+            {
+                int id = missoesAtivas[i];
+                if (id < 0 || id >= Catalogo.Missoes.Length) continue;
+                if (ativasOk.Contains(id)) continue;
+                ativasOk.Add(id);
+                int prog = i < missoesProgresso.Count ? missoesProgresso[i] : 0;
+                progressoOk.Add(Mathf.Clamp(prog, 0,
+                    Catalogo.Missoes[id].quantidade));
+            }
+            missoesAtivas = ativasOk;
+            missoesProgresso = progressoOk;
+            var ofertasOk = new List<int>();
+            foreach (int id in missoesOfertadas)
+            {
+                if (id < 0 || id >= Catalogo.Missoes.Length) continue;
+                if (ofertasOk.Contains(id) || missoesAtivas.Contains(id)) continue;
+                if (missoesFeitas[id] && !Catalogo.Missoes[id].repetivel) continue;
+                ofertasOk.Add(id);
+                if (ofertasOk.Count >= 3) break;
+            }
+            missoesOfertadas = ofertasOk;
+            missoesConcluidasTotal = Mathf.Max(0, missoesConcluidasTotal);
+            if (eventoSemana < -1 || eventoSemana >= Catalogo.EventosSemana.Length)
+                eventoSemana = -1;
             Garantir(derrotadosPorRegiao, 7, 0);
             nivel = Mathf.Max(1, nivel);
             ouro = Mathf.Max(0, ouro);
@@ -247,17 +297,65 @@ namespace QuestForHer
     {
         public string nome;
         public string descricao;
-        public int tipo;           // 0 derrotar monstros, 1 vencer arena, 2 obter chave
+        // 0 derrotar monstros, 1 vencer arena, 2 obter chave,
+        // 3 abrir baus, 4 conversar em casa, 5 visitar o vilarejo,
+        // 6 coletar ouro (batalhas, baus e eventos)
+        public int tipo;
         public int regiaoAlvo;     // 0 = qualquer regiao
         public int quantidade;
         public int recompensaOuro;
         public int recompensaItem; // indice no catalogo de itens, -1 = nenhum
+        public int recompensaEquipBonus; // -1 = sem equipamento; senao
+                                   // bonus de tier ao sortear a peca
+        public bool repetivel;     // volta ao quadro depois de entregue
         public MissaoDef(string nome, string descricao, int tipo, int regiaoAlvo,
-                         int quantidade, int recompensaOuro, int recompensaItem)
+                         int quantidade, int recompensaOuro, int recompensaItem,
+                         int recompensaEquipBonus = -1, bool repetivel = true)
         {
             this.nome = nome; this.descricao = descricao; this.tipo = tipo;
             this.regiaoAlvo = regiaoAlvo; this.quantidade = quantidade;
             this.recompensaOuro = recompensaOuro; this.recompensaItem = recompensaItem;
+            this.recompensaEquipBonus = recompensaEquipBonus;
+            this.repetivel = repetivel;
+        }
+    }
+
+    // Evento da semana (Lote 4): um por semana, anunciado em painel,
+    // efeito real enquanto durar. ids estaveis (save guarda o indice).
+    public class EventoSemanaDef
+    {
+        public string nome;
+        public string descricao;   // efeito, em linguagem de jogador
+        public string icone;       // letra/simbolo curto para o HUD
+        public Color cor;
+        public EventoSemanaDef(string nome, string descricao, string icone, Color cor)
+        {
+            this.nome = nome; this.descricao = descricao;
+            this.icone = icone; this.cor = cor;
+        }
+    }
+
+    // Viajante das casas neutras (Lote 4): quem esta na casa muda por
+    // casa e por semana. tipo: 0 mercador, 1 ferreira, 2 curandeira,
+    // 3 bardo. Visual provisorio montado por codigo no jogo.
+    public class ViajanteDef
+    {
+        public string nome;        // nome completo, com apelido
+        public string nomeCurto;   // para botao/toast
+        public string oficio;
+        public string fala;        // fala de chegada
+        public string falaCompra;  // fala ao comprar/usar o servico
+        public Color corRoupa;
+        public Color corAcessorio;
+        public int acessorio;      // 0 mochila, 1 martelo, 2 cruz, 3 alaude
+        public ViajanteDef(string nome, string nomeCurto, string oficio,
+                           string fala, string falaCompra,
+                           Color corRoupa, Color corAcessorio, int acessorio)
+        {
+            this.nome = nome; this.nomeCurto = nomeCurto; this.oficio = oficio;
+            this.fala = fala; this.falaCompra = falaCompra;
+            this.corRoupa = corRoupa; this.corAcessorio = corAcessorio;
+            this.acessorio = acessorio;
         }
     }
 
@@ -475,14 +573,75 @@ namespace QuestForHer
             return -1;
         }
 
+        // ids 0-5 sao os do Lote 3 (save antigo aponta para eles);
+        // nao renumerar. Recompensas pensadas para somar ~30-45% ao
+        // ouro que o objetivo ja rende, sem virar fonte principal.
         public static readonly MissaoDef[] Missoes =
         {
-            new MissaoDef("Estradas perigosas", "Derrote 3 monstros em qualquer região.", 0, 0, 3, 100, -1),
-            new MissaoDef("Cinzas do Vulcão", "Derrote 3 monstros no Vulcão.", 0, 1, 3, 150, 0),
-            new MissaoDef("Areias inquietas", "Derrote 3 monstros no Deserto.", 0, 2, 3, 200, 1),
-            new MissaoDef("Glória na arena", "Vença o desafio de qualquer arena.", 1, 0, 1, 300, 3),
-            new MissaoDef("A primeira chave", "Obtenha qualquer uma das 5 chaves.", 2, 0, 1, 250, 4),
-            new MissaoDef("Sombras ao norte", "Derrote 5 monstros no Reino das Sombras.", 0, 6, 5, 600, 3)
+            new MissaoDef("Estradas perigosas", "Derrote 3 monstros em qualquer região.", 0, 0, 3, 80, -1),
+            new MissaoDef("Cinzas do Vulcão", "Derrote 3 monstros no Vulcão.", 0, 1, 3, 100, 0),
+            new MissaoDef("Areias inquietas", "Derrote 3 monstros no Deserto.", 0, 2, 3, 120, 1),
+            new MissaoDef("Glória na arena", "Vença o desafio de qualquer arena.", 1, 0, 1, 200, 3),
+            new MissaoDef("A primeira chave", "Obtenha qualquer uma das 5 chaves.", 2, 0, 1, 200, 4, -1, false),
+            new MissaoDef("Sombras ao norte", "Derrote 5 monstros no Reino das Sombras.", 0, 6, 5, 350, 3),
+            new MissaoDef("Caçador de baús", "Abra 3 baús pelo caminho.", 3, 0, 3, 120, 0),
+            new MissaoDef("Coração de casa", "Converse em casa 2 vezes (1 por dia).", 4, 0, 2, 60, 1),
+            new MissaoDef("Volta ao lar", "Visite o Vilarejo Inicial 2 vezes (1 por dia).", 5, 0, 2, 60, -1),
+            new MissaoDef("Bolsa cheia", "Colete 500 de ouro em batalhas, baús e eventos.", 6, 0, 500, 120, -1),
+            new MissaoDef("Marés bravias", "Derrote 3 monstros nas Ilhas da Tempestade.", 0, 3, 3, 140, 2),
+            new MissaoDef("Folhas inquietas", "Derrote 3 monstros na Floresta Anciã.", 0, 4, 3, 160, 0),
+            new MissaoDef("Frio que morde", "Derrote 3 monstros no Reino de Gelo.", 0, 5, 3, 180, 1),
+            new MissaoDef("Caçador experiente", "Derrote 8 monstros em qualquer região.", 0, 0, 8, 200, -1, 0),
+            new MissaoDef("Tesouro perdido", "Abra 5 baús pelo caminho.", 3, 0, 5, 220, -1, 0),
+            new MissaoDef("Grande fortuna", "Colete 1500 de ouro em batalhas, baús e eventos.", 6, 0, 1500, 300, 3),
+            new MissaoDef("Campeão do povo", "Vença o desafio de qualquer arena.", 1, 0, 1, 250, -1, 0),
+            new MissaoDef("Guardião das estradas", "Derrote 12 monstros em qualquer região.", 0, 0, 12, 320, -1, 1)
+        };
+
+        // Eventos da semana (ids estaveis). Um ativo por vez; a cada
+        // semana nova sorteia outro, diferente do anterior.
+        public static readonly EventoSemanaDef[] EventosSemana =
+        {
+            new EventoSemanaDef("Feira no Vilarejo",
+                "Mercado, ferreiro e hospedaria do vilarejo com 20% de desconto a semana toda.",
+                "F", new Color(0.98f, 0.72f, 0.22f)),
+            new EventoSemanaDef("Chuva Abençoada",
+                "Pousar em casa neutra (viajante) ou casa de evento recupera 15% do HP.",
+                "C", new Color(0.35f, 0.70f, 0.98f)),
+            new EventoSemanaDef("Vento a Favor",
+                "A roleta anda +1 casa em todo giro (soma com o Passo Leve).",
+                "V", new Color(0.55f, 0.92f, 0.80f)),
+            new EventoSemanaDef("Noite dos Monstros",
+                "Monstros comuns e hordas de arena com +15% de HP e ataque, mas +50% de ouro e XP. Chefes não mudam.",
+                "N", new Color(0.72f, 0.40f, 0.98f)),
+            new EventoSemanaDef("Semana da Fortuna",
+                "Baús melhores: menos armadilha e baú vazio, mais tesouro e equipamento, e +50% no ouro dos baús.",
+                "$", new Color(0.98f, 0.85f, 0.30f)),
+            new EventoSemanaDef("Estrelas Cadentes",
+                "Vitórias em batalha rendem +25% de XP a semana toda.",
+                "*", new Color(0.85f, 0.88f, 1.00f))
+        };
+
+        // Viajantes das casas neutras: quem aparece muda conforme a
+        // casa e a semana (eles andam pelo mundo).
+        public static readonly ViajanteDef[] Viajantes =
+        {
+            new ViajanteDef("Seu Bento, o Mercador", "SEU BENTO", "Mercador ambulante",
+                "\"Poção, antídoto e conversa boa, viajante! Preço de estrada, um tiquinho acima da cidade.\"",
+                "\"Boa compra! Que a estrada seja leve com você.\"",
+                new Color(0.85f, 0.55f, 0.18f), new Color(0.45f, 0.30f, 0.16f), 0),
+            new ViajanteDef("Lina, a Ferreira Viajante", "LINA", "Ferreira viajante",
+                "\"Forjei uma peça no caminho e não vou carregar peso à toa. Quer ver? Preço melhor que o da cidade.\"",
+                "\"Cuida bem dela. Aço bom reconhece mão boa.\"",
+                new Color(0.55f, 0.30f, 0.22f), new Color(0.72f, 0.76f, 0.82f), 1),
+            new ViajanteDef("Dona Rosa, a Curandeira", "DONA ROSA", "Curandeira da estrada",
+                "\"Senta aqui, meu bem. Chá de ervas, curativo e você volta novo para a estrada.\"",
+                "\"Pronto. E juízo lá fora, ouviu?\"",
+                new Color(0.92f, 0.88f, 0.80f), new Color(0.88f, 0.28f, 0.28f), 2),
+            new ViajanteDef("Tomé, o Bardo", "TOMÉ", "Bardo andarilho",
+                "\"Ouvi dizer que alguém procura uma filha... Senta, que eu canto o que sei dos monstros daqui.\"",
+                "\"Que a canção te leve de volta para casa.\"",
+                new Color(0.30f, 0.55f, 0.75f), new Color(0.62f, 0.42f, 0.24f), 3)
         };
 
         // Dicas da taverna (fraquezas provisorias)
@@ -692,22 +851,30 @@ namespace QuestForHer
         }
 
         public static Inimigo CriarInimigo(MonstroDef def, int regiao, int nivelCasa,
-                                           bool chefe, bool elite)
+                                           bool chefe, bool elite,
+                                           bool noiteDosMonstros = false)
         {
             int relativo = chefe || elite ? 0 : Mathf.Max(0, nivelCasa - regiao);
             float escala = 1f + relativo * 0.07f;
+            // Evento Noite dos Monstros: so monstros comuns/horda
+            // (quem chama decide); chefes e elite ficam como estao.
+            float fatorNoite = noiteDosMonstros ? 1.15f : 1f;
+            float fatorRecompensa = noiteDosMonstros ? 1.50f : 1f;
             var inimigo = new Inimigo();
             inimigo.def = def;
             inimigo.nome = def.nome;
             inimigo.regiao = regiao;
             inimigo.ehChefe = chefe;
             inimigo.ehElite = elite;
-            inimigo.hpMax = Mathf.RoundToInt(def.hp * escala);
+            inimigo.hpMax = Mathf.RoundToInt(def.hp * escala * fatorNoite);
             inimigo.hp = inimigo.hpMax;
-            inimigo.ataque = Mathf.RoundToInt(def.ataque * (1f + relativo * 0.04f));
+            inimigo.ataque = Mathf.RoundToInt(def.ataque *
+                (1f + relativo * 0.04f) * fatorNoite);
             inimigo.defesa = def.defesa + relativo / 3;
-            inimigo.xp = Mathf.RoundToInt(def.xp * escala);
-            inimigo.ouro = UnityEngine.Random.Range(def.ouroMin, def.ouroMax + 1);
+            inimigo.xp = Mathf.RoundToInt(def.xp * escala * fatorRecompensa);
+            inimigo.ouro = Mathf.RoundToInt(
+                UnityEngine.Random.Range(def.ouroMin, def.ouroMax + 1) *
+                fatorRecompensa);
             return inimigo;
         }
 
