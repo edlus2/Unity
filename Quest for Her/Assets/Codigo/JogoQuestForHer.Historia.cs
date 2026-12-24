@@ -88,6 +88,7 @@ namespace QuestForHer
                 "chefes das cinco regiões...\"",
                 heroi + ": \"Eu vou buscá-la. Vulcao, Deserto, Ilhas, " +
                 "Floresta e Gelo - nenhum chefe vai me parar.\"",
+                "Cada regiao tem um portao: a chave de uma abre a proxima. " +
                 "Colete as 5 chaves, abra o Portao das 5 Chaves ao norte " +
                 "e resgate sua filha. Gire a roleta com A/Enter e ande " +
                 "casa a casa com setas, WASD, analogico ou D-pad. " +

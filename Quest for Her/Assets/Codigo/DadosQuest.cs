@@ -148,6 +148,44 @@ namespace QuestForHer
             return chaves != null && i >= 0 && i < chaves.Count && chaves[i];
         }
 
+        // Lote 6: regioes em ordem obrigatoria
+        // 1 Vulcao -> 2 Deserto -> 3 Ilhas -> 4 Floresta -> 5 Gelo
+        // -> Portao das 5 Chaves/Sombras. Vilarejo (0) sempre livre e
+        // o Vulcao (1) nasce aberto. Uma regiao 2..5 esta liberada se
+        // TODAS as anteriores tem chave; quem ja tem a chave da propria
+        // regiao (save antigo fora de ordem) nunca fica trancado fora
+        // dela. As Sombras (6) seguem a regra antiga: a rota de
+        // aproximacao ate o Portao das 5 Chaves e livre e quem tranca
+        // e a porta (casas alemPortao), senao nao daria para chegar
+        // ao portao para abri-lo com as 5 chaves.
+        public bool RegiaoLiberada(int regiao)
+        {
+            if (regiao <= 1 || regiao >= 6) return true;
+            if (TemChave(regiao - 1)) return true;
+            for (int i = 0; i < regiao - 1; i++)
+                if (!TemChave(i)) return false;
+            return true;
+        }
+
+        // Primeira regiao (1..5) ainda sem chave: e o objetivo atual.
+        // Retorna 6 quando as 5 chaves ja foram conquistadas.
+        public int ProximaRegiao()
+        {
+            for (int regiao = 1; regiao <= 5; regiao++)
+                if (!TemChave(regiao - 1)) return regiao;
+            return 6;
+        }
+
+        // Indice (0..4) da primeira chave que falta para entrar na
+        // regiao, ou -1 se ela ja estiver liberada.
+        public int ChaveQueFaltaPara(int regiao)
+        {
+            if (RegiaoLiberada(regiao)) return -1;
+            for (int i = 0; i < regiao - 1 && i < 5; i++)
+                if (!TemChave(i)) return i;
+            return -1;
+        }
+
         public bool TemHabilidade(int i)
         {
             return habilidades != null && i >= 0 &&

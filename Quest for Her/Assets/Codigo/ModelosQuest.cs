@@ -19,6 +19,16 @@ namespace QuestForHer
 
         static readonly Dictionary<string, Material> CacheMateriais = new Dictionary<string, Material>();
         static readonly Dictionary<int, Mesh> CacheCones = new Dictionary<int, Mesh>();
+        // Lote 6: imagens de interface de Resources/Interface/ (kit de
+        // PNGs que o Edlu extrai nas pastas, como no Orbit). Cache
+        // limpo a cada Play junto com o resto: sem isto, textura da
+        // sessao anterior destruida volta magenta e PNG recem-extraido
+        // nao aparece ate reiniciar o Editor.
+        static readonly Dictionary<string, Texture2D> CacheInterface =
+            new Dictionary<string, Texture2D>();
+        static readonly HashSet<string> InterfaceAusente = new HashSet<string>();
+        static readonly Dictionary<string, Material> CacheMaterialInterface =
+            new Dictionary<string, Material>();
         static Shader shaderBase;
 
         // CORRECAO DO MAPA ROXO (foto do Edlu): ao sair do Play e entrar
@@ -32,11 +42,64 @@ namespace QuestForHer
         {
             CacheMateriais.Clear();
             CacheCones.Clear();
+            CacheInterface.Clear();
+            InterfaceAusente.Clear();
+            CacheMaterialInterface.Clear();
             shaderBase = null;
             // Lote 4: texturas procedurais seguem a mesma regra, senao
             // material novo aponta p/ textura destruida da sessao
             // anterior. O bootstrap ja chama LimparCaches a cada Play.
             TexturasQuest.LimparCaches();
+        }
+
+        // Imagem de interface pelo nome EXATO do arquivo, sem ".png"
+        // (Resources.Load nao quer extensao): "PainelMadeira" le
+        // Assets/Resources/Interface/PainelMadeira.png. Sem o arquivo,
+        // retorna null e quem desenha usa o fallback por codigo.
+        public static Texture2D TexturaInterface(string nome)
+        {
+            if (string.IsNullOrEmpty(nome)) return null;
+            if (InterfaceAusente.Contains(nome)) return null;
+            Texture2D tex;
+            if (CacheInterface.TryGetValue(nome, out tex) && tex != null)
+                return tex;
+            tex = Resources.Load<Texture2D>("Interface/" + nome);
+            if (tex == null)
+            {
+                InterfaceAusente.Add(nome);
+                return null;
+            }
+            CacheInterface[nome] = tex;
+            return tex;
+        }
+
+        // Material transparente com a imagem de interface, para os
+        // icones planos sobre as casas e o cadeado no portao 3D.
+        // Sem imagem ou sem shader transparente, null (fallback).
+        public static Material MaterialInterface(string nome)
+        {
+            Material m;
+            if (CacheMaterialInterface.TryGetValue(nome, out m) && m != null)
+                return m;
+            Texture2D tex = TexturaInterface(nome);
+            if (tex == null) return null;
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Unlit/Transparent");
+            if (shader == null) shader = Shader.Find(
+                "Universal Render Pipeline/Particles/Unlit");
+            if (shader == null)
+            {
+                Debug.LogWarning("[Quest] sem shader transparente para " +
+                                 "o icone " + nome + "; usando o desenho " +
+                                 "por codigo.");
+                return null;
+            }
+            m = new Material(shader);
+            m.mainTexture = tex;
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            m.color = Color.white;
+            CacheMaterialInterface[nome] = m;
+            return m;
         }
 
         static Shader ShaderBase()

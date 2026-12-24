@@ -88,7 +88,17 @@ namespace QuestForHer
         float mapaZoom = 1f;              // visao do alto (Lote 3)
         Vector2 mapaPan = Vector2.zero;   // deslocamento normalizado
         GameObject pedestalHeroi;
+        GameObject anelHeroi;
         float aberturaOverlay;
+        // Lote 6: pilha do caminho do turno (voltar devolve passos),
+        // paineis HABILIDADES/MISSOES e cena curta do portao abrindo.
+        readonly List<int> pilhaCaminhoTurno = new List<int>();
+        bool painelHabilidades;
+        bool painelMissoes;
+        int regiaoCenaPortao = -1;
+        float fimCenaPortao = -10f;
+        string ultimoAvisoPortao = "";
+        float tempoUltimoAvisoPortao = -10f;
 
         // Foco de menu navegavel por controle/teclado (Interface.cs)
         int focoIndice;
@@ -162,6 +172,7 @@ namespace QuestForHer
             RecriarHeroiVisual();
             PosicionarHeroiNaCasa(save.casaAtual);
             mapa.DefinirPortaoAberto(save.portaoAberto);
+            AtualizarPortoesRegiao();
             tela = Tela.Titulo;
         }
 
@@ -205,6 +216,12 @@ namespace QuestForHer
                                !mensagemAberta && !promptAberto && !bauAberto);
             if (pedestalHeroi != null)
                 pedestalHeroi.SetActive(tela == Tela.Mapa);
+            if (anelHeroi != null)
+            {
+                float pulso = 3.55f + Mathf.Sin(Time.time * 4.2f) * 0.22f;
+                anelHeroi.transform.localScale =
+                    new Vector3(pulso, 0.07f, pulso);
+            }
         }
 
         void AtualizarCamera()
@@ -217,6 +234,21 @@ namespace QuestForHer
                 float ang = Time.time * 0.045f;
                 alvo = new Vector3(0f, 0f, -4f);
                 posicaoDesejada = alvo + new Vector3(Mathf.Sin(ang) * 74f, 50f, -Mathf.Cos(ang) * 74f);
+            }
+            else if (regiaoCenaPortao >= 2 && Time.time < fimCenaPortao &&
+                     tela == Tela.Mapa)
+            {
+                // Cena curta: camera olha o portao da proxima regiao
+                // abrindo, do lado do vilarejo, e depois volta sozinha.
+                Vector3 portao = mapa.PosicaoPortaoRegiao(regiaoCenaPortao);
+                Vector3 doVilarejo = -portao;
+                doVilarejo.y = 0f;
+                if (doVilarejo.sqrMagnitude < 0.01f)
+                    doVilarejo = Vector3.back;
+                doVilarejo.Normalize();
+                alvo = portao + new Vector3(0f, 4.2f, 0f);
+                posicaoDesejada = portao + doVilarejo * 27f +
+                                  new Vector3(0f, 15f, 0f);
             }
             else if (tela == Tela.Batalha)
             {
@@ -263,6 +295,7 @@ namespace QuestForHer
             string contexto = tela + "|" + subTelaVilarejo + "|" + menuPausa + "|" +
                               mensagemAberta + "|" + promptAberto + "|" + bauAberto + "|" +
                               dialogoAberto + "|" + mapaMundiAberto + "|" +
+                              painelHabilidades + "|" + painelMissoes + "|" +
                               mostrandoItensBatalha + "|" + confirmarNovoJogo + "|" +
                               abaBolsa + "|" + slotBolsa + "|" +
                               estadoMapa;
@@ -298,7 +331,7 @@ namespace QuestForHer
             if (EntradaQuest.Start &&
                 (tela == Tela.Mapa || tela == Tela.VilarejoInterno) &&
                 !mensagemAberta && !promptAberto && !bauAberto && !dialogoAberto &&
-                !menuPausa)
+                !menuPausa && !painelHabilidades && !painelMissoes)
             {
                 mapaMundiAberto = true;
                 sons.Tocar("clique");
@@ -307,6 +340,7 @@ namespace QuestForHer
 
             if (EntradaQuest.Bolsa && !mensagemAberta && !promptAberto &&
                 !bauAberto && !dialogoAberto && !menuPausa &&
+                !painelHabilidades && !painelMissoes &&
                 ((tela == Tela.Mapa &&
                   estadoMapa == EstadoMapa.AguardandoRoleta) ||
                  tela == Tela.VilarejoInterno))
@@ -357,6 +391,19 @@ namespace QuestForHer
                 if (EntradaQuest.Voltar)
                 {
                     menuPausa = false;
+                    sons.Tocar("clique");
+                }
+                return;
+            }
+
+            if (painelHabilidades || painelMissoes)
+            {
+                NavegarFoco();
+                if (EntradaQuest.Confirmar) confirmarPendente = true;
+                if (EntradaQuest.Voltar)
+                {
+                    painelHabilidades = false;
+                    painelMissoes = false;
                     sons.Tocar("clique");
                 }
                 return;
@@ -554,6 +601,7 @@ namespace QuestForHer
             menuPausa = false;
             confirmarNovoJogo = false;
             mapa.DefinirPortaoAberto(false);
+            AtualizarPortoesRegiao();
             mapa.DefinirMapaVisivel(true);
             mapa.DefinirVilarejoInternoVisivel(false);
             mapa.LimparDestaques();
@@ -581,6 +629,7 @@ namespace QuestForHer
             estadoMapa = EstadoMapa.AguardandoRoleta;
             menuPausa = false;
             mapa.DefinirPortaoAberto(save.portaoAberto);
+            AtualizarPortoesRegiao();
             mapa.DefinirMapaVisivel(true);
             mapa.DefinirVilarejoInternoVisivel(false);
             mapa.LimparDestaques();
@@ -636,6 +685,13 @@ namespace QuestForHer
                 "BrilhoPedestal", new Vector3(0f, 0.05f, 0f),
                 new Vector3(3.10f, 0.05f, 3.10f),
                 new Color(1f, 0.88f, 0.42f), 1.0f);
+            // Anel dourado no chao em volta do heroi (referencia v2);
+            // pulsa no Update.
+            anelHeroi = ModelosQuest.Primitivo(PrimitiveType.Cylinder,
+                pedestalHeroi.transform, "AnelDouradoHeroi",
+                new Vector3(0f, 0.16f, 0f),
+                new Vector3(3.55f, 0.07f, 3.55f),
+                new Color(1f, 0.80f, 0.28f), 1.15f);
         }
 
         // Entrega uma peca de equipamento (drop/baú/arena/chefe).
@@ -685,15 +741,90 @@ namespace QuestForHer
             return "Semana " + (1 + total / 7) + " · " + dias[total % 7];
         }
 
+        // Objetivo sempre aponta a PROXIMA regiao da ordem (Lote 6).
         string TextoObjetivo()
         {
             if (save.chefeFinalDerrotado)
                 return "Sua filha foi resgatada. Obrigado por jogar!";
-            if (save.TotalChaves < 5)
-                return "Objetivo: conquiste as 5 chaves (" + save.TotalChaves + "/5).";
+            int proxima = save.ProximaRegiao();
+            if (proxima <= 5)
+                return "Objetivo: derrote " +
+                       Catalogo.Subchefes[proxima - 1].nome + " (" +
+                       Catalogo.NomesRegiao[proxima] + ") e pegue a " +
+                       Catalogo.NomesChave[proxima - 1] + " (" +
+                       save.TotalChaves + "/5).";
             if (!save.portaoAberto)
                 return "Objetivo: vá ao Portão das 5 Chaves, ao norte do vilarejo.";
             return "Objetivo: derrote o Soberano das Sombras e resgate sua filha!";
+        }
+
+        // Grades/casas trancadas conforme as chaves do save.
+        void AtualizarPortoesRegiao()
+        {
+            if (mapa == null || save == null) return;
+            var liberadas = new bool[7];
+            for (int regiao = 0; regiao <= 6; regiao++)
+                liberadas[regiao] = save.RegiaoLiberada(regiao);
+            mapa.DefinirPortoesRegiao(liberadas);
+        }
+
+        // Casa de regiao trancada nao e escolhivel. Excecao de save
+        // antigo: quem JA esta dentro de uma regiao trancada pode
+        // andar nela e sair para o vilarejo (nao fica preso), mas
+        // nao reentra depois de sair.
+        bool CasaBloqueadaPorPortao(CasaDados atual, CasaDados destino)
+        {
+            if (destino.regiao == 0) return false;
+            if (save.RegiaoLiberada(destino.regiao)) return false;
+            if (atual != null && atual.regiao == destino.regiao)
+                return false;
+            return true;
+        }
+
+        string TextoAvisoPortaoTrancado(int regiaoDestino)
+        {
+            int falta = save.ChaveQueFaltaPara(regiaoDestino);
+            int proxima = save.ProximaRegiao();
+            string texto = "Portão de " + Catalogo.NomesRegiao[regiaoDestino] +
+                           " trancado!";
+            if (falta >= 0)
+                texto += " Falta a " + Catalogo.NomesChave[falta] +
+                         " (" + Catalogo.NomesRegiao[falta + 1] + ").";
+            if (proxima <= 5)
+                texto += " Próxima região: " +
+                         Catalogo.NomesRegiao[proxima] + ".";
+            return texto;
+        }
+
+        void AvisarPortaoTrancado(int regiaoDestino)
+        {
+            string texto = TextoAvisoPortaoTrancado(regiaoDestino);
+            // Segurar a direcao nao repete o som/toast a cada flick.
+            if (texto == ultimoAvisoPortao &&
+                Time.time - tempoUltimoAvisoPortao < 2.5f)
+                return;
+            ultimoAvisoPortao = texto;
+            tempoUltimoAvisoPortao = Time.time;
+            sons.Tocar("negado");
+            Toast(texto);
+        }
+
+        // Cena curta ao conquistar a chave que libera a proxima
+        // regiao: aviso, som de portao, camera olha a grade abrindo.
+        IEnumerator CenaPortaoRegiao(int regiao)
+        {
+            if (regiao < 2 || regiao > 5) yield break;
+            AtualizarPortoesRegiao();
+            mapa.AnimarAberturaPortaoRegiao(regiao);
+            sons.Tocar("portao");
+            Toast("O portão de " + Catalogo.NomesRegiao[regiao] +
+                  " se abre! Próxima região liberada: " +
+                  Catalogo.NomesRegiao[regiao] + ".");
+            regiaoCenaPortao = regiao;
+            fimCenaPortao = Time.time + 2.6f;
+            cameraSnap = false;
+            yield return new WaitForSeconds(2.6f);
+            regiaoCenaPortao = -1;
         }
 
         void Toast(string texto)
@@ -773,6 +904,8 @@ namespace QuestForHer
                       " = " + total + " casas!");
             yield return new WaitForSeconds(0.45f);
             passosRestantes = total;
+            pilhaCaminhoTurno.Clear();
+            pilhaCaminhoTurno.Add(save.casaAtual);
             estadoMapa = EstadoMapa.Movendo;
             yield return StartCoroutine(MoverPassos());
         }
@@ -780,6 +913,13 @@ namespace QuestForHer
         // Escolhe a casa vizinha mais alinhada com a direcao pedida
         // (relativa a camera). Retorna -1 se nenhuma alinhar o bastante.
         int CasaNaDirecao(Vector2 direcao, List<int> opcoes)
+        {
+            float nota;
+            return CasaNaDirecaoNota(direcao, opcoes, out nota);
+        }
+
+        int CasaNaDirecaoNota(Vector2 direcao, List<int> opcoes,
+                              out float notaMelhor)
         {
             Vector3 frente = cam.transform.forward;
             frente.y = 0f;
@@ -792,6 +932,7 @@ namespace QuestForHer
             Vector3 origem = mapa.PosicaoCasa(save.casaAtual);
             int melhor = -1;
             float melhorNota = 0.35f;
+            notaMelhor = melhorNota;
             foreach (int opcao in opcoes)
             {
                 Vector3 delta = mapa.PosicaoCasa(opcao) - origem;
@@ -804,37 +945,41 @@ namespace QuestForHer
                     melhor = opcao;
                 }
             }
+            notaMelhor = melhorNota;
             return melhor;
         }
 
         IEnumerator MoverPassos()
         {
+            // Lote 6: voltar pelo passo exatamente inverso do anterior
+            // DEVOLVE o passo (restante sobe +1 e o rastro daquele
+            // passo apaga), quantas vezes seguidas ele desfizer.
+            // Casa diferente consome normal. A pilha guarda o caminho
+            // do turno; so o topo-1 conta como "voltar".
+            if (pilhaCaminhoTurno.Count == 0)
+                pilhaCaminhoTurno.Add(save.casaAtual);
             while (passosRestantes > 0)
             {
                 CasaDados atual = mapa.Casa(save.casaAtual);
                 List<int> opcoes = new List<int>();
+                List<int> bloqueadas = new List<int>();
                 foreach (int vizinho in atual.vizinhos)
                 {
-                    if (vizinho == casaAnterior) continue;
                     CasaDados destino = mapa.Casa(vizinho);
-                    // Nao atravessa o portao fechado sem as 5 chaves.
-                    if (atual.TipoEnum == TipoCasa.Portao && destino.alemPortao &&
-                        !save.portaoAberto && save.TotalChaves < 5)
-                        continue;
-                    opcoes.Add(vizinho);
-                }
-                if (opcoes.Count == 0)
-                {
-                    // Beco sem saida: volta pelo caminho que veio
-                    // (mas nunca atravessa o portao fechado sem as chaves).
-                    foreach (int vizinho in atual.vizinhos)
+                    // Portao das 5 Chaves fechado: alem dele nao entra.
+                    bool alemFechado =
+                        atual.TipoEnum == TipoCasa.Portao &&
+                        destino.alemPortao && !save.portaoAberto &&
+                        save.TotalChaves < 5;
+                    // Regiao fora da ordem ainda trancada: a casa nem
+                    // e oferecida (o portao fisico fecha a estrada).
+                    if (alemFechado ||
+                        CasaBloqueadaPorPortao(atual, destino))
                     {
-                        CasaDados destino = mapa.Casa(vizinho);
-                        if (atual.TipoEnum == TipoCasa.Portao && destino.alemPortao &&
-                            !save.portaoAberto && save.TotalChaves < 5)
-                            continue;
-                        opcoes.Add(vizinho);
+                        bloqueadas.Add(vizinho);
+                        continue;
                     }
+                    opcoes.Add(vizinho);
                 }
                 if (opcoes.Count == 0) break;
 
@@ -860,8 +1005,37 @@ namespace QuestForHer
                     }
                     if (direcao != Vector2.zero)
                     {
-                        destinoId = CasaNaDirecao(direcao, opcoes);
-                        if (destinoId < 0) sons.Tocar("negado");
+                        float notaLivre;
+                        destinoId = CasaNaDirecaoNota(direcao, opcoes,
+                                                      out notaLivre);
+                        // Tentou ir para a regiao trancada (direcao mais
+                        // alinhada com a casa bloqueada): avisa qual
+                        // chave falta e qual e a proxima regiao, sem
+                        // gastar passo nem andar.
+                        if (bloqueadas.Count > 0)
+                        {
+                            float notaBloqueada;
+                            int casaBloqueada = CasaNaDirecaoNota(
+                                direcao, bloqueadas, out notaBloqueada);
+                            if (casaBloqueada >= 0 &&
+                                notaBloqueada > notaLivre + 0.05f)
+                            {
+                                destinoId = -1;
+                                CasaDados destinoBloqueado =
+                                    mapa.Casa(casaBloqueada);
+                                if (destinoBloqueado.alemPortao)
+                                    Toast("Portão das 5 Chaves selado: " +
+                                          "faltam chaves (" +
+                                          save.TotalChaves + "/5). " +
+                                          TextoObjetivo());
+                                else
+                                    AvisarPortaoTrancado(
+                                        destinoBloqueado.regiao);
+                            }
+                        }
+                        if (destinoId < 0 &&
+                            Time.time - tempoUltimoAvisoPortao > 0.4f)
+                            sons.Tocar("negado");
                     }
                     if (destinoId < 0) yield return null;
                 }
@@ -869,9 +1043,22 @@ namespace QuestForHer
                 estadoMapa = EstadoMapa.Movendo;
 
                 int casaDeOndeVeio = save.casaAtual;
+                bool desfazendo = pilhaCaminhoTurno.Count >= 2 &&
+                    destinoId ==
+                        pilhaCaminhoTurno[pilhaCaminhoTurno.Count - 2];
                 yield return StartCoroutine(AndarAteCasa(destinoId));
-                mapa.MarcarRastro(casaDeOndeVeio, destinoId);
-                passosRestantes--;
+                if (desfazendo)
+                {
+                    pilhaCaminhoTurno.RemoveAt(pilhaCaminhoTurno.Count - 1);
+                    mapa.RemoverUltimoRastro();
+                    passosRestantes++; // devolve o passo desfeito
+                }
+                else
+                {
+                    pilhaCaminhoTurno.Add(destinoId);
+                    mapa.MarcarRastro(casaDeOndeVeio, destinoId);
+                    passosRestantes--;
+                }
 
                 CasaDados chegou = mapa.Casa(save.casaAtual);
 
@@ -880,11 +1067,11 @@ namespace QuestForHer
                 // com passos restantes NAO dispara nada nem pergunta:
                 // ele tem que gastar todos os passos andando. O efeito
                 // da casa so acontece ao pousar nela no ultimo passo
-                // (ResolverCasaAtual, depois do laco).
+                // (ResolverCasaAtual, depois do laco). Voltar desfazendo
+                // tambem nao dispara nada: so o pouso final resolve.
                 // Unica excecao mecanica: o portao abre ao passar com as
                 // 5 chaves, senao nao daria para atravessar; sem as
-                // chaves, o caminho alem do portao nem e oferecido e ele
-                // escolhe outra direcao (sem parar nem abrir mensagem).
+                // chaves, o caminho alem do portao nem e oferecido.
                 if (chegou.TipoEnum == TipoCasa.Portao && !save.portaoAberto &&
                     save.TotalChaves >= 5)
                 {
@@ -896,6 +1083,7 @@ namespace QuestForHer
             // A casa resolve ainda sob o evento da semana que terminou;
             // so depois a semana vira (novo evento + anuncio em painel
             // assim que a tela estiver livre).
+            pilhaCaminhoTurno.Clear();
             save.turnos++;
             estadoMapa = EstadoMapa.AguardandoRoleta;
             Salvar();
@@ -1069,8 +1257,7 @@ namespace QuestForHer
                     else
                         MostrarMensagem("Portão das 5 Chaves",
                             "O portão está selado. Você tem " + save.TotalChaves +
-                            " de 5 chaves.\n\nDerrote os chefes das regiões " +
-                            "para coletar todas.");
+                            " de 5 chaves.\n\n" + TextoObjetivo());
                     break;
                 case TipoCasa.ChefeFinal:
                     if (save.chefeFinalDerrotado)
@@ -1617,7 +1804,7 @@ namespace QuestForHer
             MostrarMensagem("Semana " + SemanaAtual() + " · " + evento.nome,
                 evento.descricao +
                 "\n\nVale a semana toda (7 dias de viagem). O evento fica " +
-                "indicado no HUD, ao lado da Semana/Dia, e no EXAMINAR/DADOS.");
+                "indicado no cartão de evento do HUD e no EXAMINAR.");
         }
 
         // Chuva Abencoada: pousar em casa neutra/evento cura 15% HP.

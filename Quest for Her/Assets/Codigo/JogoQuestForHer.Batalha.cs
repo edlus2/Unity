@@ -552,12 +552,42 @@ namespace QuestForHer
             else if (tipoBatalha == 2 && regiaoBatalha >= 1 && regiaoBatalha <= 5)
             {
                 save.Normalizar();
+                // Lote 6: quais regioes esta chave libera (na ordem;
+                // save fora de ordem pode liberar mais de uma).
+                var liberadasAntes = new bool[7];
+                for (int r = 0; r <= 6; r++)
+                    liberadasAntes[r] = save.RegiaoLiberada(r);
+                bool chaveNova = !save.TemChave(regiaoBatalha - 1);
                 save.chaves[regiaoBatalha - 1] = true;
                 MostrarChaveConquistada(regiaoBatalha);
                 texto += RegistrarProgressoMissao(2, regiaoBatalha);
                 titulo = Catalogo.NomesChave[regiaoBatalha - 1] + " conquistada!";
                 texto += "\n\nVocê agora tem " + save.TotalChaves + " de 5 chaves.\n" +
                          TextoObjetivo();
+                int primeiraLiberada = -1;
+                if (chaveNova)
+                {
+                    for (int r = 2; r <= 5; r++)
+                    {
+                        if (!liberadasAntes[r] && save.RegiaoLiberada(r))
+                        {
+                            texto += "\nO portão de " +
+                                     Catalogo.NomesRegiao[r] +
+                                     " se abre: região liberada!";
+                            if (primeiraLiberada < 0) primeiraLiberada = r;
+                        }
+                    }
+                }
+                AtualizarPortoesRegiao();
+                if (primeiraLiberada >= 2)
+                {
+                    int regiaoCena = primeiraLiberada;
+                    depois = delegate
+                    {
+                        EncerrarBatalhaParaMapa();
+                        StartCoroutine(CenaPortaoRegiao(regiaoCena));
+                    };
+                }
             }
             else if (tipoBatalha == 3)
             {

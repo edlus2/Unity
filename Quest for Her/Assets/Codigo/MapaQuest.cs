@@ -45,6 +45,18 @@ namespace QuestForHer
 
         readonly List<TextMesh> rotulos = new List<TextMesh>();
         readonly List<GameObject> destaques = new List<GameObject>();
+        // Lote 6: portoes fisicos de regiao (grade que desce ao abrir),
+        // posicao de cada um (cena curta da abertura) e discos das
+        // casas por regiao para escurecer regiao ainda trancada.
+        readonly Dictionary<int, Transform> gradesPortaoRegiao =
+            new Dictionary<int, Transform>();
+        readonly Dictionary<int, Vector3> posicoesPortaoRegiao =
+            new Dictionary<int, Vector3>();
+        readonly Dictionary<int, float> alvoGradePortao =
+            new Dictionary<int, float>();
+        readonly List<Renderer> discosCasa = new List<Renderer>();
+        readonly List<int> regioesDiscoCasa = new List<int>();
+        readonly List<TipoCasa> tiposDiscoCasa = new List<TipoCasa>();
         Transform raizMapa;
         Transform raizInterno;
         Transform raizBatalha;
@@ -88,9 +100,11 @@ namespace QuestForHer
             if (raizInterno != null) raizInterno.gameObject.SetActive(visivel);
         }
 
-        // Anel brilhante + seta pulando sobre cada casa alcancavel e
-        // a LIGACAO (caminho) da casa atual ate cada destino acesa,
+        // Anel dourado brilhante sobre cada casa alcancavel e a
+        // LIGACAO (estrada) da casa atual ate cada destino acesa,
         // para ver de onde ele esta vindo e para onde pode ir.
+        // Lote 6, pedido dele: SEM setas nas bifurcacoes/caminho --
+        // a estrada larga, o anel do destino e o rastro bastam.
         public void DestacarCasas(List<int> casas, int origem = -1)
         {
             LimparDestaques();
@@ -114,22 +128,17 @@ namespace QuestForHer
                         new Vector3(1.55f, 0.10f, comp),
                         new Color(1f, 0.85f, 0.30f), 1.15f, new Vector3(0f, ang, 0f));
                     destaques.Add(faixa);
-                    // Seta deitada no meio do caminho, apontando o destino
-                    var seta = ModelosQuest.Cone(raizMapa, "SetaCaminho",
-                        Vector3.Lerp(a, b, 0.62f) + new Vector3(0f, 0.55f, 0f),
-                        0.95f, 2.0f, new Color(1f, 0.80f, 0.20f), 10, 1.0f);
-                    seta.transform.rotation = Quaternion.Euler(90f, ang, 0f);
-                    destaques.Add(seta);
                 }
                 var grupo = new GameObject("DestaqueCasa" + id);
                 grupo.transform.SetParent(raizMapa, false);
                 grupo.transform.localPosition = PosicaoCasa(id);
+                // Anel dourado largo + halo claro pulsando (sem seta).
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, grupo.transform, "Anel",
-                    new Vector3(0f, 0.42f, 0f), new Vector3(4.6f, 0.10f, 4.6f),
+                    new Vector3(0f, 0.42f, 0f), new Vector3(4.9f, 0.10f, 4.9f),
                     new Color(1f, 0.85f, 0.25f), 1.1f);
-                ModelosQuest.Cone(grupo.transform, "Seta", new Vector3(0f, 3.6f, 0f),
-                    0.85f, 1.7f, new Color(1f, 0.80f, 0.20f), 10, 0.9f)
-                    .transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
+                ModelosQuest.Primitivo(PrimitiveType.Cylinder, grupo.transform, "HaloDestino",
+                    new Vector3(0f, 0.52f, 0f), new Vector3(3.9f, 0.08f, 3.9f),
+                    new Color(1f, 0.95f, 0.65f), 1.25f);
                 destaques.Add(grupo);
             }
         }
@@ -172,6 +181,76 @@ namespace QuestForHer
             foreach (GameObject g in rastroTurno)
                 if (g != null) Destroy(g);
             rastroTurno.Clear();
+        }
+
+        // Lote 6 (voltar devolve passos): desfazer o ultimo passo
+        // apaga o rastro dele (faixa + ponto marcados em MarcarRastro).
+        public void RemoverUltimoRastro()
+        {
+            for (int i = 0; i < 2 && rastroTurno.Count > 0; i++)
+            {
+                int ultimo = rastroTurno.Count - 1;
+                if (rastroTurno[ultimo] != null) Destroy(rastroTurno[ultimo]);
+                rastroTurno.RemoveAt(ultimo);
+            }
+        }
+
+        // ---------------- Portoes de regiao (Lote 6) ----------------
+        // liberadas[regiao] decide grade levantada (trancada) ou
+        // afundada (aberta) e o escurecimento das casas da regiao.
+        public void DefinirPortoesRegiao(bool[] liberadas)
+        {
+            if (liberadas == null) return;
+            for (int regiao = 1; regiao <= 5; regiao++)
+            {
+                bool aberta = regiao < liberadas.Length && liberadas[regiao];
+                Transform grade;
+                if (gradesPortaoRegiao.TryGetValue(regiao, out grade) &&
+                    grade != null)
+                {
+                    float y = aberta ? -5.4f : 0f;
+                    alvoGradePortao[regiao] = y;
+                    Vector3 p = grade.localPosition;
+                    p.y = y;
+                    grade.localPosition = p;
+                }
+            }
+            for (int i = 0; i < discosCasa.Count; i++)
+            {
+                if (discosCasa[i] == null) continue;
+                int regiao = regioesDiscoCasa[i];
+                bool aberta = regiao <= 0 || regiao >= liberadas.Length ||
+                              liberadas[regiao];
+                Color cor = CorCasa(tiposDiscoCasa[i]);
+                if (!aberta)
+                    cor = Color.Lerp(cor, new Color(0.30f, 0.30f, 0.34f),
+                                     0.62f);
+                Material mat = ModelosQuest.Mat(cor, aberta ? 0.10f : 0f);
+                if (mat != null) discosCasa[i].sharedMaterial = mat;
+            }
+        }
+
+        // Abertura animada de um portao recem-liberado: a grade volta
+        // a posicao fechada e desce devagar (LateUpdate), para a cena
+        // curta mostrar o portao abrindo de verdade.
+        public void AnimarAberturaPortaoRegiao(int regiao)
+        {
+            Transform grade;
+            if (!gradesPortaoRegiao.TryGetValue(regiao, out grade) ||
+                grade == null)
+                return;
+            Vector3 p = grade.localPosition;
+            p.y = 0f;
+            grade.localPosition = p;
+            alvoGradePortao[regiao] = -5.4f;
+        }
+
+        public Vector3 PosicaoPortaoRegiao(int regiao)
+        {
+            Vector3 pos;
+            if (posicoesPortaoRegiao.TryGetValue(regiao, out pos))
+                return pos;
+            return Vector3.zero;
         }
 
         // Arena de batalha em outro local (Lote 5): chao com a textura
@@ -297,13 +376,27 @@ namespace QuestForHer
             Quaternion rot = cam.transform.rotation;
             for (int i = 0; i < rotulos.Count; i++)
                 if (rotulos[i] != null) rotulos[i].transform.rotation = rot;
-            float pulo = Mathf.Abs(Mathf.Sin(Time.time * 4.2f)) * 0.55f;
+            float pulo = Mathf.Abs(Mathf.Sin(Time.time * 4.2f)) * 0.30f;
             for (int i = 0; i < destaques.Count; i++)
             {
                 if (destaques[i] == null) continue;
+                // So o anel do destino pulsa; a faixa da estrada fica
+                // rente ao chao (antes ela tambem subia e descia).
+                if (!destaques[i].name.StartsWith("DestaqueCasa")) continue;
                 Vector3 p = destaques[i].transform.localPosition;
                 p.y = pulo;
                 destaques[i].transform.localPosition = p;
+            }
+            // Grades dos portoes de regiao deslizando p/ o alvo
+            foreach (KeyValuePair<int, Transform> par in gradesPortaoRegiao)
+            {
+                if (par.Value == null) continue;
+                float alvo;
+                if (!alvoGradePortao.TryGetValue(par.Key, out alvo)) continue;
+                Vector3 p = par.Value.localPosition;
+                if (Mathf.Abs(p.y - alvo) < 0.01f) continue;
+                p.y = Mathf.MoveTowards(p.y, alvo, Time.deltaTime * 3.4f);
+                par.Value.localPosition = p;
             }
             // Agua correndo: so offset de textura, custo ~zero.
             for (int i = 0; i < materiaisAgua.Count; i++)
@@ -360,7 +453,7 @@ namespace QuestForHer
             CriarLuzECeu();
             CriarTerrenos();
             CriarCaminhosECasas();
-            CriarSetasBifurcacao();
+            CriarPortoesRegiao();
             CriarVilarejo();
             CriarPontosDeInteresse();
             CriarDecoracoes();
@@ -567,6 +660,56 @@ namespace QuestForHer
             }
         }
 
+        // Nome EXATO da imagem de interface de cada tipo de casa
+        // (Resources/Interface/<nome>.png, sem extensao no Load).
+        // Casa neutra e a do viajante/loja ambulante; a entrada do
+        // vilarejo usa o icone de loja (mercado/ferreiro la dentro).
+        public static string NomeIconeInterface(TipoCasa tipo)
+        {
+            switch (tipo)
+            {
+                case TipoCasa.Batalha: return "IconeCasaBatalha";
+                case TipoCasa.Bau: return "IconeCasaBau";
+                case TipoCasa.Neutra: return "IconeCasaNeutra";
+                case TipoCasa.Evento: return "IconeCasaEvento";
+                case TipoCasa.EntradaVilarejo: return "IconeCasaLoja";
+                case TipoCasa.Vilarejo: return "IconeCasaLoja";
+                case TipoCasa.Arena: return "IconeCasaArena";
+                case TipoCasa.Subchefe: return "IconeCasaChefe";
+                case TipoCasa.ChefeFinal: return "IconeCasaChefe";
+                case TipoCasa.Portao: return "IconePortaoTrancado";
+                default: return "IconeCasaNeutra";
+            }
+        }
+
+        // Icone plano do kit sobre o centro da casa. Retorna false
+        // sem a imagem, para o icone 3D por codigo entrar no lugar.
+        bool CriarIconeCasaImagem(CasaDados casa, TipoCasa tipo, float raio)
+        {
+            Material mat = ModelosQuest.MaterialInterface(
+                NomeIconeInterface(tipo));
+            if (mat == null) return false;
+            GameObject plano = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            plano.name = "IconeCasa" + casa.id;
+            plano.transform.SetParent(raizMapa, false);
+            plano.transform.localPosition =
+                casa.Posicao + new Vector3(0f, 0.60f, 0f);
+            float tamanho = raio * 1.55f;
+            plano.transform.localScale =
+                new Vector3(tamanho / 10f, 1f, tamanho / 10f);
+            Renderer r = plano.GetComponent<Renderer>();
+            if (r != null)
+            {
+                r.sharedMaterial = mat;
+                r.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            Collider col = plano.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            return true;
+        }
+
         string SimboloCasa(TipoCasa tipo)
         {
             switch (tipo)
@@ -671,15 +814,16 @@ namespace QuestForHer
                         continue;
                     }
                     int regiao = casa.regiao;
-                    // Ligacao bem visivel ponto a ponto (Lote 5):
-                    // borda escura larga embaixo + estrada texturizada.
+                    // Estrada larga e continua ligando as casas (Lote 6,
+                    // referencia v2): borda de pedra escura embaixo +
+                    // leito texturizado claro por cima, sem setas.
                     ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa,
                         "CaminhoBorda", meio + new Vector3(0f, 0.06f, 0f),
-                        new Vector3(4.9f, 0.10f, comprimento),
-                        new Color(0.42f, 0.31f, 0.20f), 0f, new Vector3(0f, angulo, 0f));
+                        new Vector3(5.7f, 0.10f, comprimento),
+                        new Color(0.40f, 0.33f, 0.26f), 0f, new Vector3(0f, angulo, 0f));
                     ModelosQuest.PrimitivoTexturaUV(PrimitiveType.Cube, raizMapa,
                         "Caminho", meio + new Vector3(0f, 0.13f, 0f),
-                        new Vector3(4.1f, 0.14f, comprimento),
+                        new Vector3(4.8f, 0.14f, comprimento),
                         TexturaCaminho(regiao),
                         new Vector2(1f, comprimento / 6f), TintCaminho(regiao),
                         0f, null, 0.15f, new Vector3(0f, angulo, 0f));
@@ -691,26 +835,39 @@ namespace QuestForHer
                 bool especial = tipo == TipoCasa.Arena || tipo == TipoCasa.Subchefe ||
                                 tipo == TipoCasa.Portao || tipo == TipoCasa.ChefeFinal ||
                                 tipo == TipoCasa.Vilarejo;
-                float raio = especial ? 2.35f : 1.72f;
-                // Lote 3 (referencia): casa OVAL com aro bronze/dourado,
-                // cor do tipo dentro e centro creme. Orientacao varia
-                // por casa para nao parecer grade.
-                float giroOval = (casa.id * 47) % 180;
-                Vector3 rotOval = new Vector3(0f, giroOval, 0f);
+                float raio = especial ? 2.35f : 1.78f;
+                // Lote 6 (referencia v2): casa REDONDA colorida com aro
+                // dourado grosso, cor do tipo dentro e centro creme
+                // onde vai o icone do tipo.
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "CasaBorda" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.16f, 0f),
-                    new Vector3(raio * 2.30f, 0.30f, raio * 1.78f),
-                    new Color(0.62f, 0.44f, 0.20f), 0.18f, rotOval);
-                ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "Casa" + casa.id,
+                    new Vector3(raio * 2.24f, 0.30f, raio * 2.24f),
+                    new Color(0.92f, 0.70f, 0.28f), 0.30f);
+                GameObject disco = ModelosQuest.Primitivo(PrimitiveType.Cylinder,
+                    raizMapa, "Casa" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.34f, 0f),
-                    new Vector3(raio * 2.12f, 0.34f, raio * 1.62f), CorCasa(tipo),
-                    especial ? 0.22f : 0f, rotOval);
+                    new Vector3(raio * 2.02f, 0.34f, raio * 2.02f), CorCasa(tipo),
+                    especial ? 0.22f : 0.10f);
+                Renderer discoRenderer = disco.GetComponent<Renderer>();
+                if (discoRenderer != null)
+                {
+                    discosCasa.Add(discoRenderer);
+                    regioesDiscoCasa.Add(casa.regiao);
+                    tiposDiscoCasa.Add(tipo);
+                }
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "CasaCentro" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.53f, 0f),
-                    new Vector3(raio * 1.05f, 0.08f, raio * 0.80f),
-                    new Color(0.94f, 0.89f, 0.76f), 0f, rotOval);
-                // Icone 3D reconhecivel nas casas especiais do caminho
-                if (tipo == TipoCasa.Bau)
+                    new Vector3(raio * 1.18f, 0.08f, raio * 1.18f),
+                    new Color(0.96f, 0.91f, 0.78f), 0f);
+                // Icone do tipo: imagem do kit de interface se existir
+                // (Resources/Interface/IconeCasa*.png), senao o icone
+                // 3D por codigo abaixo.
+                bool temIconeImagem = CriarIconeCasaImagem(casa, tipo, raio);
+                if (temIconeImagem)
+                {
+                    // icone plano ja desenhado; sem duplicar com o 3D
+                }
+                else if (tipo == TipoCasa.Bau)
                 {
                     ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "BauCasa",
                         casa.Posicao + new Vector3(0f, 0.75f, 0f),
@@ -769,23 +926,155 @@ namespace QuestForHer
             }
         }
 
-        // Setinhas deitadas nas bifurcacoes apontando cada saida.
-        void CriarSetasBifurcacao()
+        // Portoes fisicos na entrada de cada regiao (Lote 6): o grafo
+        // so tem UMA travessia vilarejo->regiao por regiao, entao o
+        // portao no meio dessa estrada fecha a regiao de verdade
+        // (junto com a regra de movimento, que nem oferece a casa).
+        // O do Vulcao nasce aberto (sem grade): marca a regiao 1.
+        void CriarPortoesRegiao()
         {
             foreach (CasaDados casa in Casas)
             {
-                if (casa.vizinhos.Count < 3) continue;
+                if (casa.regiao != 0) continue;
                 foreach (int vizinho in casa.vizinhos)
                 {
-                    Vector3 a = casa.Posicao;
-                    Vector3 b = Casa(vizinho).Posicao;
-                    float ang = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
-                    var seta = ModelosQuest.Cone(raizMapa, "SetaBifurcacao",
-                        Vector3.Lerp(a, b, 0.30f) + new Vector3(0f, 0.42f, 0f),
-                        0.62f, 1.5f, new Color(0.98f, 0.90f, 0.70f), 8, 0.35f);
-                    seta.transform.rotation = Quaternion.Euler(90f, ang, 0f);
+                    CasaDados destino = Casa(vizinho);
+                    if (destino.regiao < 1 || destino.regiao > 5) continue;
+                    CriarPortaoRegiao(destino.regiao, casa.Posicao,
+                                      destino.Posicao);
                 }
             }
+        }
+
+        void CriarPortaoRegiao(int regiao, Vector3 ladoVilarejo,
+                               Vector3 ladoRegiao)
+        {
+            Vector3 meio = (ladoVilarejo + ladoRegiao) * 0.5f;
+            Vector3 rumo = ladoRegiao - ladoVilarejo;
+            rumo.y = 0f;
+            if (rumo.sqrMagnitude < 0.01f) rumo = Vector3.forward;
+            rumo.Normalize();
+            float rotY = Mathf.Atan2(rumo.x, rumo.z) * Mathf.Rad2Deg;
+            posicoesPortaoRegiao[regiao] = meio;
+
+            var grupo = new GameObject("PortaoRegiao" + regiao);
+            grupo.transform.SetParent(raizMapa, false);
+            grupo.transform.localPosition = meio;
+            grupo.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
+            Transform t = grupo.transform;
+            Color corRegiao = Catalogo.CoresRegiao[regiao];
+            Color corChave = Catalogo.CoresChave[Mathf.Clamp(regiao - 2, 0, 4)];
+
+            // FBX do Edlu se existir (Decoracoes/Portao_Regiao.fbx);
+            // senao o portao bonito por codigo. A grade + cadeado por
+            // codigo ficam nos dois casos: e ela que abre/fecha.
+            GameObject modelo = ModelosQuest.TentarModelo(
+                "Modelos3D/Decoracoes/Portao_Regiao", 9.5f, "Portao_Regiao");
+            if (modelo != null)
+            {
+                modelo.transform.SetParent(t, false);
+                modelo.transform.localPosition = new Vector3(0f, 0f, 0.8f);
+            }
+            else
+            {
+                Color pedra = Color.Lerp(new Color(0.62f, 0.58f, 0.55f),
+                                         corRegiao, 0.25f);
+                for (int lado = -1; lado <= 1; lado += 2)
+                {
+                    ModelosQuest.Torre(t, new Vector3(4.4f * lado, 0f, 0f),
+                        pedra, corRegiao, 8.6f, 1.55f);
+                    // Tocha acesa na cor da regiao
+                    ModelosQuest.Primitivo(PrimitiveType.Sphere, t, "TochaPortao",
+                        new Vector3(3.4f * lado, 5.6f, -0.9f),
+                        new Vector3(0.62f, 0.62f, 0.62f), corRegiao, 1.1f);
+                    // Bandeira da regiao pendurada na torre
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, t, "BandeiraPortao",
+                        new Vector3(4.4f * lado, 6.4f, -1.05f),
+                        new Vector3(1.15f, 2.3f, 0.10f), corRegiao, 0.25f);
+                }
+                // Arco de pedra + viga de madeira + brasao da regiao
+                ModelosQuest.Primitivo(PrimitiveType.Cube, t, "ArcoPortaoRegiao",
+                    new Vector3(0f, 7.9f, 0f), new Vector3(10.6f, 1.5f, 1.7f),
+                    pedra);
+                ModelosQuest.Primitivo(PrimitiveType.Cube, t, "VigaPortaoRegiao",
+                    new Vector3(0f, 6.95f, 0f), new Vector3(9.2f, 0.55f, 1.2f),
+                    new Color(0.48f, 0.34f, 0.20f));
+                ModelosQuest.Primitivo(PrimitiveType.Cylinder, t, "BrasaoPortao",
+                    new Vector3(0f, 7.9f, -0.95f),
+                    new Vector3(1.7f, 0.22f, 1.7f), corRegiao, 0.55f)
+                    .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                ModelosQuest.Primitivo(PrimitiveType.Sphere, t, "GemaPortao",
+                    new Vector3(0f, 7.9f, -1.15f),
+                    new Vector3(0.55f, 0.55f, 0.55f), corChave, 1.0f);
+            }
+
+            if (regiao >= 2)
+            {
+                // Grade de ferro que afunda ao abrir, com cadeado na
+                // cor da chave que falta (a da regiao anterior).
+                var grade = new GameObject("GradePortao" + regiao);
+                grade.transform.SetParent(t, false);
+                grade.transform.localPosition = Vector3.zero;
+                Transform g = grade.transform;
+                Color ferro = new Color(0.26f, 0.26f, 0.32f);
+                for (int i = -3; i <= 3; i++)
+                    ModelosQuest.Primitivo(PrimitiveType.Cylinder, g,
+                        "BarraGrade", new Vector3(i * 1.05f, 3.1f, -0.35f),
+                        new Vector3(0.20f, 6.2f, 0.20f), ferro, 0.15f);
+                for (int i = 0; i < 3; i++)
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, g,
+                        "TravessaGrade",
+                        new Vector3(0f, 1.1f + i * 2.2f, -0.35f),
+                        new Vector3(7.4f, 0.34f, 0.22f), ferro, 0.15f);
+                // Cadeado: imagem do kit se existir, senao por codigo
+                Material matCadeado = ModelosQuest.MaterialInterface(
+                    "IconePortaoTrancado");
+                if (matCadeado != null)
+                {
+                    GameObject plano = GameObject.CreatePrimitive(
+                        PrimitiveType.Quad);
+                    plano.name = "CadeadoPortao";
+                    plano.transform.SetParent(g, false);
+                    plano.transform.localPosition =
+                        new Vector3(0f, 3.4f, -0.75f);
+                    plano.transform.localScale =
+                        new Vector3(2.6f, 2.6f, 1f);
+                    Renderer r = plano.GetComponent<Renderer>();
+                    if (r != null)
+                    {
+                        r.sharedMaterial = matCadeado;
+                        r.shadowCastingMode =
+                            UnityEngine.Rendering.ShadowCastingMode.Off;
+                        r.receiveShadows = false;
+                    }
+                    Collider col = plano.GetComponent<Collider>();
+                    if (col != null) Destroy(col);
+                }
+                else
+                {
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, g,
+                        "CadeadoCorpo", new Vector3(0f, 3.15f, -0.72f),
+                        new Vector3(1.45f, 1.25f, 0.45f),
+                        new Color(0.92f, 0.70f, 0.26f), 0.45f);
+                    ModelosQuest.Primitivo(PrimitiveType.Cylinder, g,
+                        "CadeadoArco", new Vector3(0f, 4.05f, -0.72f),
+                        new Vector3(1.05f, 0.28f, 1.05f),
+                        new Color(0.55f, 0.58f, 0.64f), 0.30f)
+                        .transform.localRotation =
+                            Quaternion.Euler(90f, 0f, 0f);
+                    ModelosQuest.Primitivo(PrimitiveType.Sphere, g,
+                        "CadeadoGema", new Vector3(0f, 3.15f, -1.02f),
+                        new Vector3(0.52f, 0.52f, 0.52f), corChave, 1.1f);
+                }
+                gradesPortaoRegiao[regiao] = g;
+                alvoGradePortao[regiao] = 0f;
+            }
+
+            // Placa com a ordem e o nome da regiao, virada p/ o vilarejo
+            string placa = regiao + " · " +
+                Catalogo.NomesRegiao[regiao].ToUpper();
+            CriarRotulo(placa, new Vector3(0f, 9.6f, -1.2f), 0.115f,
+                        new Color(1f, 0.93f, 0.75f), t);
         }
 
         void CriarRotulo(string texto, Vector3 pos, float tamanho, Color cor,
