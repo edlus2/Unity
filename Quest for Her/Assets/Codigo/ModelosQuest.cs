@@ -1301,7 +1301,7 @@ namespace QuestForHer
                               emissao.b > 0.01f;
 
             string chave = "pacote:" +
-                (textura != null ? textura.GetInstanceID().ToString()
+                (textura != null ? textura.GetEntityId().GetHashCode().ToString()
                                  : "sem-tex") + ":" +
                 cor.r.ToString("F3") + "," + cor.g.ToString("F3") +
                 "," + cor.b.ToString("F3") + "," +
@@ -1316,7 +1316,7 @@ namespace QuestForHer
                 smoothness.ToString("F2") + ":" +
                 metallic.ToString("F2") + ":" +
                 (normalMap != null
-                    ? normalMap.GetInstanceID().ToString()
+                    ? normalMap.GetEntityId().GetHashCode().ToString()
                     : "sem-normal") + ":" +
                 bumpScale.ToString("F2") + ":" +
                 (temEmissao
