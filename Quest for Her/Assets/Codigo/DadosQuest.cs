@@ -5,7 +5,7 @@ using UnityEngine;
 namespace QuestForHer
 {
     // ------------------------------------------------------------------
-    // Dados, catalogos e regras numericas do Quest for Her (Lote 1).
+    // Dados, catalogos e regras numericas do Quest for Her (Lote 2).
     // ATENCAO: nomes de monstros, stats, precos e recompensas sao
     // PROVISORIOS (o Edlu ainda nao definiu o sistema de batalha em
     // detalhe). O manual dele manda na estrutura: 1 jogador, pai OU mae,
@@ -76,7 +76,7 @@ namespace QuestForHer
     [Serializable]
     public class SaveJogo
     {
-        public int versao = 1;
+        public int versao = 2;
         public int heroi;               // 0 = pai, 1 = mae
         public int nivel = 1;
         public int xp;
@@ -101,6 +101,7 @@ namespace QuestForHer
         public int missaoProgresso;
         public List<bool> missoesFeitas = new List<bool> { false, false, false, false, false, false };
         public List<int> derrotadosPorRegiao = new List<int> { 0, 0, 0, 0, 0, 0, 0 };
+        public int conversasCasa;
         public int vitorias;
         public int derrotas;
 
@@ -162,15 +163,20 @@ namespace QuestForHer
         public float chanceVeneno;
         public string modelo;      // nome do FBX esperado em Resources/Modelos3D/...
         public float escala = 1f;
+        public int acessorio;      // visual provisorio: 0 nenhum, 1 chifres, 2 crista,
+                                   // 3 cristal, 4 chapeu, 5 orelhas, 6 tentaculos,
+                                   // 7 cauda longa, 8 asas pequenas
 
         public MonstroDef(string nome, int forma, Color cor, Color detalhe, int hp,
                           int ataque, int defesa, int xp, int ouroMin, int ouroMax,
-                          int fraqueza, float chanceVeneno, string modelo)
+                          int fraqueza, float chanceVeneno, string modelo,
+                          int acessorio = 0)
         {
             this.nome = nome; this.forma = forma; this.cor = cor; this.detalhe = detalhe;
             this.hp = hp; this.ataque = ataque; this.defesa = defesa; this.xp = xp;
             this.ouroMin = ouroMin; this.ouroMax = ouroMax; this.fraqueza = fraqueza;
             this.chanceVeneno = chanceVeneno; this.modelo = modelo;
+            this.acessorio = acessorio;
         }
     }
 
@@ -219,8 +225,8 @@ namespace QuestForHer
         // indice 0..4 = regioes 1..5
         public static readonly string[] NomesChave =
         {
-            "Chave de Fogo", "Chave de Areia", "Chave das Tempestades",
-            "Chave da Natureza", "Chave de Gelo"
+            "Chave de Fogo", "Chave de Areia", "Chave da Tempestade",
+            "Chave da Floresta", "Chave de Gelo"
         };
 
         public static readonly Color[] CoresChave =
@@ -302,76 +308,115 @@ namespace QuestForHer
         public static readonly string[] DicasTaverna =
         {
             "O Vilarejo é porto seguro: descanse na hospedaria e guarde o ouro no banco antes de viajar.",
-            "No Vulcão, os monstros de pedra e cinza têm defesa alta: magia fura melhor que espada.",
-            "No Deserto, múmias e serpentes temem magia; o escorpião, pelo contrário, cai no golpe físico.",
-            "Nas Ilhas, criaturas do mar resistem a magia. Confie na espada e leve antídoto para a enguia.",
-            "Na Floresta, espíritos quase não sentem a espada: use magia. O lobo musgoso cai no físico.",
-            "No Gelo, quase tudo é fraco contra magia de fogo... digo, contra magia em geral. Leve poções de mana.",
-            "No Reino das Sombras, espectros só caem com magia e o Chefe das Sombras não perdoa descuido: vá de HP cheio."
+            "No Vulcão, golem, slime e esqueleto têm defesa alta: magia fura melhor que espada. Goblin e morcego caem no físico.",
+            "No Deserto, múmia, serpente e fantasma temem magia; escorpião e cacto caem no golpe físico. Leve antídoto!",
+            "Nas Ilhas, quase tudo do mar resiste a magia: confie na espada. Leve antídoto para a água-viva elétrica.",
+            "Na Floresta, fada, treant e coruja quase não sentem a espada: use magia. Lobo e javali caem no físico.",
+            "No Reino de Gelo, tudo é fraco contra magia. Leve poções de mana e prepare-se para o Cavaleiro Glacial.",
+            "No Reino das Sombras, espectro e golem de obsidiana só caem com magia. O Soberano das Sombras não perdoa descuido: vá de HP cheio."
         };
 
         static Color C(float r, float g, float b) { return new Color(r, g, b); }
 
-        // Monstros comuns por regiao (indice = regiao). Nomes/stats PROVISORIOS.
+        // Monstros comuns por regiao (indice = regiao): 10 por regiao, nomes
+        // da imagem de referencia do Edlu (Lote 2), stats em escada pela
+        // posicao na lista. Sombras tambem ganhou 10 proprios.
         public static readonly MonstroDef[][] MonstrosPorRegiao =
         {
             new MonstroDef[0],
-            new[] // 1 Vulcao
+            new[] // 1 Vulcao (10 monstros da referencia)
             {
-                new MonstroDef("Goblin de Brasa", 0, C(0.75f,0.35f,0.15f), C(0.95f,0.70f,0.20f), 38, 11, 2, 35, 20, 45, 0, 0f, "Monstro_Vulcao_GoblinDeBrasa"),
-                new MonstroDef("Morcego de Lava", 2, C(0.45f,0.20f,0.18f), C(0.95f,0.45f,0.10f), 30, 13, 1, 32, 15, 40, 0, 0f, "Monstro_Vulcao_MorcegoDeLava"),
-                new MonstroDef("Salamandra Ígnea", 1, C(0.85f,0.30f,0.10f), C(1.00f,0.80f,0.25f), 48, 14, 4, 45, 30, 60, 1, 0.10f, "Monstro_Vulcao_SalamandraIgnea"),
-                new MonstroDef("Golem de Cinzas", 4, C(0.40f,0.38f,0.40f), C(0.95f,0.40f,0.10f), 70, 15, 8, 60, 40, 80, 1, 0f, "Monstro_Vulcao_GolemDeCinzas")
+                new MonstroDef("Goblin de Fogo", 0, C(0.85f,0.40f,0.15f), C(0.95f,0.75f,0.25f), 34, 10, 2, 30, 18, 48, 0, 0.00f, "Monstro_Vulcao_GoblinDeFogo", 5),
+                new MonstroDef("Morcego de Lava", 2, C(0.45f,0.20f,0.18f), C(0.95f,0.45f,0.10f), 42, 11, 2, 38, 27, 63, 0, 0.00f, "Monstro_Vulcao_MorcegoDeLava", 1),
+                new MonstroDef("Salamandra de Fogo", 1, C(0.90f,0.35f,0.12f), C(1.00f,0.80f,0.25f), 50, 13, 2, 46, 36, 78, 1, 0.10f, "Monstro_Vulcao_SalamandraDeFogo", 2),
+                new MonstroDef("Slime de Magma", 5, C(0.95f,0.50f,0.15f), C(1.00f,0.85f,0.35f), 58, 14, 3, 54, 45, 93, 1, 0.00f, "Monstro_Vulcao_SlimeDeMagma", 3),
+                new MonstroDef("Diabrete das Cinzas", 0, C(0.35f,0.25f,0.30f), C(0.95f,0.40f,0.15f), 66, 15, 3, 62, 54, 108, 1, 0.00f, "Monstro_Vulcao_DiabreteDasCinzas", 1),
+                new MonstroDef("Besouro Brasa", 1, C(0.30f,0.22f,0.20f), C(0.95f,0.55f,0.15f), 74, 16, 3, 70, 63, 123, 0, 0.00f, "Monstro_Vulcao_BesouroBrasa", 3),
+                new MonstroDef("Golem de Pedra", 4, C(0.50f,0.48f,0.50f), C(0.95f,0.45f,0.12f), 82, 18, 4, 78, 72, 138, 1, 0.00f, "Monstro_Vulcao_GolemDePedra", 3),
+                new MonstroDef("Esqueleto Flamejante", 0, C(0.92f,0.88f,0.80f), C(0.95f,0.50f,0.15f), 90, 19, 4, 86, 81, 153, 1, 0.00f, "Monstro_Vulcao_EsqueletoFlamejante", 2),
+                new MonstroDef("Cão de Lava", 1, C(0.40f,0.25f,0.22f), C(0.95f,0.45f,0.12f), 98, 20, 4, 94, 90, 168, 0, 0.00f, "Monstro_Vulcao_CaoDeLava", 7),
+                new MonstroDef("Fênix Jovem", 2, C(0.95f,0.55f,0.15f), C(1.00f,0.85f,0.30f), 106, 22, 5, 102, 99, 183, 1, 0.00f, "Monstro_Vulcao_FenixJovem", 2)
             },
-            new[] // 2 Deserto
+            new[] // 2 Deserto (10 monstros da referencia)
             {
-                new MonstroDef("Escorpião de Areia", 1, C(0.80f,0.60f,0.25f), C(0.45f,0.30f,0.15f), 55, 16, 5, 55, 35, 70, 0, 0.25f, "Monstro_Deserto_EscorpiaoDeAreia"),
-                new MonstroDef("Múmia Errante", 0, C(0.85f,0.80f,0.65f), C(0.60f,0.50f,0.35f), 65, 17, 4, 65, 45, 90, 1, 0.10f, "Monstro_Deserto_MumiaErrante"),
-                new MonstroDef("Bandido das Dunas", 0, C(0.55f,0.40f,0.25f), C(0.80f,0.20f,0.20f), 58, 19, 4, 60, 60, 120, 0, 0f, "Monstro_Deserto_BandidoDasDunas"),
-                new MonstroDef("Serpente do Oásis", 3, C(0.35f,0.65f,0.40f), C(0.90f,0.85f,0.40f), 62, 18, 3, 68, 40, 85, 1, 0.30f, "Monstro_Deserto_SerpenteDoOasis")
+                new MonstroDef("Múmia Travessa", 0, C(0.88f,0.82f,0.68f), C(0.65f,0.55f,0.40f), 52, 14, 4, 50, 32, 62, 1, 0.10f, "Monstro_Deserto_MumiaTravessa", 0),
+                new MonstroDef("Escorpião das Areias", 1, C(0.82f,0.62f,0.28f), C(0.45f,0.30f,0.15f), 61, 15, 4, 58, 41, 77, 0, 0.25f, "Monstro_Deserto_EscorpiaoDasAreias", 7),
+                new MonstroDef("Cacto Guerreiro", 0, C(0.35f,0.65f,0.35f), C(0.90f,0.45f,0.55f), 70, 17, 4, 66, 50, 92, 0, 0.00f, "Monstro_Deserto_CactoGuerreiro", 2),
+                new MonstroDef("Escaravelho Dourado", 1, C(0.90f,0.72f,0.25f), C(0.35f,0.55f,0.85f), 79, 18, 5, 74, 59, 107, 0, 0.00f, "Monstro_Deserto_EscaravelhoDourado", 3),
+                new MonstroDef("Serpente de Areia", 3, C(0.85f,0.70f,0.40f), C(0.60f,0.45f,0.25f), 88, 19, 5, 82, 68, 122, 1, 0.30f, "Monstro_Deserto_SerpenteDeAreia", 0),
+                new MonstroDef("Gênio Pequeno", 0, C(0.45f,0.70f,0.95f), C(0.95f,0.80f,0.30f), 97, 20, 5, 90, 77, 137, 1, 0.00f, "Monstro_Deserto_GenioPequeno", 4),
+                new MonstroDef("Verme da Duna", 3, C(0.78f,0.62f,0.45f), C(0.55f,0.40f,0.28f), 106, 22, 6, 98, 86, 152, 0, 0.00f, "Monstro_Deserto_VermeDaDuna", 0),
+                new MonstroDef("Fantasma do Oásis", 2, C(0.85f,0.92f,0.95f), C(0.45f,0.75f,0.90f), 115, 23, 6, 106, 95, 167, 1, 0.00f, "Monstro_Deserto_FantasmaDoOasis", 0),
+                new MonstroDef("Hiena do Deserto", 1, C(0.72f,0.58f,0.38f), C(0.40f,0.30f,0.20f), 124, 24, 6, 114, 104, 182, 0, 0.00f, "Monstro_Deserto_HienaDoDeserto", 5),
+                new MonstroDef("Golem de Arenito", 4, C(0.85f,0.70f,0.48f), C(0.35f,0.55f,0.85f), 133, 26, 7, 122, 113, 197, 1, 0.00f, "Monstro_Deserto_GolemDeArenito", 3)
             },
-            new[] // 3 Ilhas da Tempestade
+            new[] // 3 Ilhas (10 monstros da referencia)
             {
-                new MonstroDef("Caranguejo Tempestuoso", 5, C(0.85f,0.35f,0.25f), C(0.95f,0.75f,0.45f), 85, 20, 9, 80, 50, 100, 0, 0f, "Monstro_Ilhas_CaranguejoTempestuoso"),
-                new MonstroDef("Pirata Afogado", 0, C(0.30f,0.45f,0.55f), C(0.15f,0.20f,0.30f), 78, 23, 5, 85, 80, 150, 0, 0f, "Monstro_Ilhas_PirataAfogado"),
-                new MonstroDef("Enguia Elétrica", 3, C(0.25f,0.55f,0.80f), C(0.95f,0.90f,0.30f), 70, 24, 3, 90, 45, 95, 0, 0.20f, "Monstro_Ilhas_EnguiaEletrica"),
-                new MonstroDef("Sereia Sombria", 5, C(0.35f,0.70f,0.65f), C(0.55f,0.30f,0.70f), 82, 25, 5, 100, 70, 140, 0, 0.10f, "Monstro_Ilhas_SereiaSombria")
+                new MonstroDef("Pirata Esqueleto", 0, C(0.90f,0.88f,0.82f), C(0.20f,0.22f,0.35f), 72, 18, 5, 72, 45, 75, 0, 0.00f, "Monstro_Ilhas_PirataEsqueleto", 4),
+                new MonstroDef("Tubarão Martelo", 5, C(0.55f,0.65f,0.75f), C(0.90f,0.93f,0.95f), 82, 19, 5, 80, 54, 90, 0, 0.00f, "Monstro_Ilhas_TubaraoMartelo", 2),
+                new MonstroDef("Água-Viva Elétrica", 5, C(0.65f,0.80f,0.98f), C(0.95f,0.90f,0.35f), 92, 21, 5, 88, 63, 105, 0, 0.20f, "Monstro_Ilhas_AguaVivaEletrica", 6),
+                new MonstroDef("Caranguejo Gigante", 5, C(0.88f,0.38f,0.25f), C(0.95f,0.75f,0.45f), 102, 22, 6, 96, 72, 120, 0, 0.00f, "Monstro_Ilhas_CaranguejoGigante", 1),
+                new MonstroDef("Sereia Mística", 5, C(0.40f,0.75f,0.70f), C(0.90f,0.55f,0.75f), 112, 23, 6, 104, 81, 135, 0, 0.10f, "Monstro_Ilhas_SereiaMistica", 2),
+                new MonstroDef("Polvo Bebê", 5, C(0.92f,0.60f,0.70f), C(0.98f,0.85f,0.88f), 122, 24, 6, 112, 90, 150, 0, 0.00f, "Monstro_Ilhas_PolvoBebe", 6),
+                new MonstroDef("Gaivota Pirata", 2, C(0.95f,0.95f,0.95f), C(0.25f,0.30f,0.45f), 132, 26, 7, 120, 99, 165, 0, 0.00f, "Monstro_Ilhas_GaivotaPirata", 4),
+                new MonstroDef("Cavalo-Marinho Raio", 5, C(0.95f,0.80f,0.30f), C(0.35f,0.65f,0.95f), 142, 27, 7, 128, 108, 180, 1, 0.15f, "Monstro_Ilhas_CavaloMarinhoRaio", 2),
+                new MonstroDef("Elemental de Água", 0, C(0.35f,0.65f,0.95f), C(0.75f,0.92f,1.00f), 152, 28, 7, 136, 117, 195, 1, 0.00f, "Monstro_Ilhas_ElementalDeAgua", 3),
+                new MonstroDef("Peixe-Espada", 5, C(0.40f,0.60f,0.85f), C(0.85f,0.90f,0.95f), 162, 30, 8, 144, 126, 210, 0, 0.00f, "Monstro_Ilhas_PeixeEspada", 2)
             },
-            new[] // 4 Floresta Ancia
+            new[] // 4 Floresta (10 monstros da referencia)
             {
-                new MonstroDef("Lobo Musgoso", 1, C(0.35f,0.50f,0.30f), C(0.55f,0.40f,0.25f), 95, 26, 6, 105, 55, 110, 0, 0f, "Monstro_Floresta_LoboMusgoso"),
-                new MonstroDef("Cogumelo Vivo", 0, C(0.90f,0.85f,0.70f), C(0.85f,0.25f,0.20f), 88, 24, 7, 100, 45, 95, 0, 0.25f, "Monstro_Floresta_CogumeloVivo"),
-                new MonstroDef("Aranha Anciã", 1, C(0.30f,0.22f,0.35f), C(0.70f,0.25f,0.25f), 100, 29, 6, 120, 70, 140, 1, 0.30f, "Monstro_Floresta_AranhaAncia"),
-                new MonstroDef("Espírito da Mata", 2, C(0.55f,0.85f,0.60f), C(0.90f,1.00f,0.80f), 90, 30, 4, 130, 65, 130, 1, 0f, "Monstro_Floresta_EspiritoDaMata")
+                new MonstroDef("Cogumelo Venenoso", 0, C(0.92f,0.87f,0.72f), C(0.88f,0.28f,0.22f), 92, 22, 6, 95, 55, 85, 0, 0.25f, "Monstro_Floresta_CogumeloVenenoso", 4),
+                new MonstroDef("Lobo da Floresta", 1, C(0.45f,0.48f,0.45f), C(0.30f,0.55f,0.30f), 103, 23, 6, 103, 64, 100, 0, 0.00f, "Monstro_Floresta_LoboDaFloresta", 5),
+                new MonstroDef("Planta Carnívora", 3, C(0.35f,0.70f,0.35f), C(0.90f,0.35f,0.45f), 114, 25, 6, 111, 73, 115, 1, 0.15f, "Monstro_Floresta_PlantaCarnivora", 0),
+                new MonstroDef("Fada Travessa", 2, C(0.95f,0.80f,0.85f), C(0.65f,0.90f,0.60f), 125, 26, 7, 119, 82, 130, 1, 0.00f, "Monstro_Floresta_FadaTravessa", 8),
+                new MonstroDef("Slime Verde", 5, C(0.45f,0.85f,0.45f), C(0.75f,0.98f,0.65f), 136, 27, 7, 127, 91, 145, 0, 0.00f, "Monstro_Floresta_SlimeVerde", 0),
+                new MonstroDef("Treant Jovem", 4, C(0.45f,0.35f,0.25f), C(0.35f,0.70f,0.35f), 147, 28, 7, 135, 100, 160, 1, 0.00f, "Monstro_Floresta_TreantJovem", 2),
+                new MonstroDef("Besouro Rinoceronte", 1, C(0.35f,0.30f,0.38f), C(0.60f,0.50f,0.70f), 158, 30, 8, 143, 109, 175, 0, 0.00f, "Monstro_Floresta_BesouroRinoceronte", 1),
+                new MonstroDef("Coruja Sábia", 2, C(0.62f,0.48f,0.35f), C(0.92f,0.85f,0.65f), 169, 31, 8, 151, 118, 190, 1, 0.00f, "Monstro_Floresta_CorujaSabia", 5),
+                new MonstroDef("Duende do Bosque", 0, C(0.55f,0.75f,0.45f), C(0.45f,0.65f,0.30f), 180, 32, 8, 159, 127, 205, 1, 0.00f, "Monstro_Floresta_DuendeDoBosque", 5),
+                new MonstroDef("Javali Selvagem", 1, C(0.55f,0.42f,0.35f), C(0.90f,0.88f,0.80f), 191, 34, 9, 167, 136, 220, 0, 0.00f, "Monstro_Floresta_JavaliSelvagem", 1)
             },
-            new[] // 5 Reino de Gelo
+            new[] // 5 Gelo (10 monstros da referencia)
             {
-                new MonstroDef("Lobo de Gelo", 1, C(0.85f,0.92f,1.00f), C(0.45f,0.65f,0.90f), 120, 32, 8, 140, 70, 140, 1, 0f, "Monstro_Gelo_LoboDeGelo"),
-                new MonstroDef("Boneco Amaldiçoado", 0, C(0.95f,0.97f,1.00f), C(0.90f,0.40f,0.15f), 115, 30, 7, 135, 60, 125, 1, 0f, "Monstro_Gelo_BonecoAmaldicoado"),
-                new MonstroDef("Coruja Glacial", 2, C(0.70f,0.85f,0.95f), C(0.25f,0.40f,0.70f), 105, 35, 6, 150, 75, 150, 1, 0f, "Monstro_Gelo_CorujaGlacial"),
-                new MonstroDef("Yeti Jovem", 4, C(0.92f,0.95f,0.98f), C(0.55f,0.65f,0.80f), 160, 34, 11, 170, 90, 180, 1, 0f, "Monstro_Gelo_YetiJovem")
+                new MonstroDef("Pinguim Guerreiro", 0, C(0.25f,0.30f,0.42f), C(0.95f,0.95f,0.95f), 112, 27, 8, 125, 70, 100, 1, 0.00f, "Monstro_Gelo_PinguimGuerreiro", 4),
+                new MonstroDef("Slime de Gelo", 5, C(0.70f,0.90f,1.00f), C(0.95f,0.99f,1.00f), 124, 28, 8, 133, 79, 115, 1, 0.00f, "Monstro_Gelo_SlimeDeGelo", 3),
+                new MonstroDef("Yeti Bebê", 4, C(0.94f,0.96f,0.99f), C(0.60f,0.75f,0.92f), 136, 30, 8, 141, 88, 130, 1, 0.00f, "Monstro_Gelo_YetiBebe", 5),
+                new MonstroDef("Lobo Ártico", 1, C(0.90f,0.94f,0.99f), C(0.55f,0.72f,0.92f), 148, 31, 9, 149, 97, 145, 1, 0.00f, "Monstro_Gelo_LoboArtico", 5),
+                new MonstroDef("Urso Polar", 1, C(0.96f,0.97f,0.99f), C(0.75f,0.85f,0.95f), 160, 32, 9, 157, 106, 160, 1, 0.00f, "Monstro_Gelo_UrsoPolar", 5),
+                new MonstroDef("Boneco de Neve Vivo", 0, C(0.97f,0.98f,1.00f), C(0.92f,0.45f,0.18f), 172, 34, 9, 165, 115, 175, 1, 0.00f, "Monstro_Gelo_BonecoDeNeveVivo", 4),
+                new MonstroDef("Elemental de Gelo", 0, C(0.65f,0.88f,1.00f), C(0.95f,0.99f,1.00f), 184, 35, 10, 173, 124, 190, 1, 0.00f, "Monstro_Gelo_ElementalDeGelo", 3),
+                new MonstroDef("Morcego Glacial", 2, C(0.55f,0.75f,0.95f), C(0.90f,0.96f,1.00f), 196, 36, 10, 181, 133, 205, 1, 0.00f, "Monstro_Gelo_MorcegoGlacial", 1),
+                new MonstroDef("Foca Mágica", 5, C(0.88f,0.92f,0.96f), C(0.65f,0.80f,0.95f), 208, 37, 10, 189, 142, 220, 1, 0.00f, "Monstro_Gelo_FocaMagica", 2),
+                new MonstroDef("Golem de Cristal", 4, C(0.75f,0.90f,1.00f), C(0.45f,0.70f,0.98f), 220, 39, 11, 197, 151, 235, 1, 0.00f, "Monstro_Gelo_GolemDeCristal", 3)
             },
-            new[] // 6 Reino das Sombras
+            new[] // 6 Sombras (10 monstros da referencia)
             {
-                new MonstroDef("Cultista Sombrio", 0, C(0.25f,0.20f,0.40f), C(0.65f,0.30f,0.90f), 140, 36, 8, 180, 90, 180, 0, 0.10f, "Monstro_Sombras_CultistaSombrio"),
-                new MonstroDef("Gárgula", 2, C(0.40f,0.40f,0.48f), C(0.70f,0.30f,0.90f), 155, 38, 12, 195, 85, 170, 0, 0f, "Monstro_Sombras_Gargula"),
-                new MonstroDef("Cavaleiro Sombrio", 0, C(0.18f,0.18f,0.28f), C(0.60f,0.25f,0.85f), 175, 41, 13, 220, 120, 240, 0, 0f, "Monstro_Sombras_CavaleiroSombrio"),
-                new MonstroDef("Espectro", 2, C(0.65f,0.60f,0.85f), C(0.85f,0.80f,1.00f), 130, 43, 5, 230, 100, 200, 1, 0.15f, "Monstro_Sombras_Espectro")
+                new MonstroDef("Cultista Sombrio", 0, C(0.28f,0.22f,0.42f), C(0.68f,0.32f,0.92f), 132, 31, 9, 155, 85, 115, 0, 0.10f, "Monstro_Sombras_CultistaSombrio", 4),
+                new MonstroDef("Morcego Sombrio", 2, C(0.30f,0.25f,0.45f), C(0.70f,0.40f,0.95f), 145, 32, 9, 163, 94, 130, 0, 0.00f, "Monstro_Sombras_MorcegoSombrio", 1),
+                new MonstroDef("Aranha da Penumbra", 1, C(0.25f,0.20f,0.35f), C(0.75f,0.30f,0.85f), 158, 34, 9, 171, 103, 145, 1, 0.30f, "Monstro_Sombras_AranhaDaPenumbra", 7),
+                new MonstroDef("Slime de Trevas", 5, C(0.35f,0.28f,0.55f), C(0.70f,0.45f,0.98f), 171, 35, 10, 179, 112, 160, 1, 0.00f, "Monstro_Sombras_SlimeDeTrevas", 0),
+                new MonstroDef("Gárgula", 2, C(0.42f,0.42f,0.52f), C(0.72f,0.32f,0.92f), 184, 36, 10, 187, 121, 175, 0, 0.00f, "Monstro_Sombras_Gargula", 1),
+                new MonstroDef("Serpente do Abismo", 3, C(0.30f,0.25f,0.50f), C(0.75f,0.40f,0.98f), 197, 38, 10, 195, 130, 190, 1, 0.25f, "Monstro_Sombras_SerpenteDoAbismo", 0),
+                new MonstroDef("Coruja do Eclipse", 2, C(0.35f,0.30f,0.52f), C(0.85f,0.75f,0.98f), 210, 39, 11, 203, 139, 205, 1, 0.00f, "Monstro_Sombras_CorujaDoEclipse", 5),
+                new MonstroDef("Golem de Obsidiana", 4, C(0.22f,0.20f,0.32f), C(0.70f,0.35f,0.98f), 223, 40, 11, 211, 148, 220, 1, 0.00f, "Monstro_Sombras_GolemDeObsidiana", 3),
+                new MonstroDef("Cavaleiro Sombrio", 0, C(0.18f,0.18f,0.30f), C(0.62f,0.28f,0.88f), 236, 41, 11, 219, 157, 235, 0, 0.00f, "Monstro_Sombras_CavaleiroSombrio", 2),
+                new MonstroDef("Espectro", 2, C(0.68f,0.62f,0.88f), C(0.88f,0.82f,1.00f), 249, 43, 12, 227, 166, 250, 1, 0.15f, "Monstro_Sombras_Espectro", 0)
             }
+
         };
 
         // Subchefes (indice 0..4 = regioes 1..5) e chefe final. PROVISORIOS.
         public static readonly MonstroDef[] Subchefes =
         {
-            new MonstroDef("Senhor da Caldeira", 4, C(0.55f,0.20f,0.12f), C(1.00f,0.55f,0.10f), 170, 20, 8, 300, 300, 420, 1, 0.10f, "Chefe_Vulcao"),
-            new MonstroDef("Guardião da Esfinge", 4, C(0.85f,0.68f,0.38f), C(0.25f,0.45f,0.80f), 235, 25, 11, 420, 450, 600, 1, 0.15f, "Chefe_Deserto"),
-            new MonstroDef("Kraken da Fortaleza", 5, C(0.35f,0.30f,0.65f), C(0.85f,0.45f,0.70f), 320, 30, 12, 560, 600, 800, 0, 0.15f, "Chefe_Ilhas"),
-            new MonstroDef("Guardião da Árvore Sagrada", 4, C(0.30f,0.50f,0.28f), C(0.55f,0.38f,0.22f), 400, 35, 15, 720, 750, 1000, 1, 0.20f, "Chefe_Floresta"),
-            new MonstroDef("Soberano do Palácio de Gelo", 0, C(0.75f,0.90f,1.00f), C(0.30f,0.55f,0.95f), 490, 40, 17, 900, 950, 1250, 1, 0f, "Chefe_Gelo")
+            new MonstroDef("Senhor das Brasas", 4, C(0.55f,0.20f,0.12f), C(1.00f,0.55f,0.10f), 170, 20, 8, 300, 300, 420, 1, 0.10f, "Chefe_Vulcao", 1),
+            new MonstroDef("Faraó das Dunas", 0, C(0.30f,0.26f,0.34f), C(0.95f,0.78f,0.30f), 235, 25, 11, 420, 450, 600, 1, 0.15f, "Chefe_Deserto", 5),
+            new MonstroDef("Kraken Capitão", 5, C(0.85f,0.50f,0.70f), C(0.25f,0.25f,0.40f), 320, 30, 12, 560, 600, 800, 0, 0.15f, "Chefe_Ilhas", 6),
+            new MonstroDef("Guardião Silvestre", 4, C(0.42f,0.35f,0.25f), C(0.30f,0.65f,0.30f), 400, 35, 15, 720, 750, 1000, 1, 0.20f, "Chefe_Floresta", 2),
+            new MonstroDef("Cavaleiro Glacial", 0, C(0.78f,0.90f,1.00f), C(0.30f,0.55f,0.95f), 490, 40, 17, 900, 950, 1250, 1, 0f, "Chefe_Gelo", 3)
         };
 
         public static readonly MonstroDef ChefeFinal =
-            new MonstroDef("Chefe das Sombras", 0, C(0.12f,0.10f,0.22f), C(0.70f,0.25f,1.00f), 700, 48, 20, 2000, 2000, 2500, 1, 0.20f, "Chefe_Final");
+            new MonstroDef("Soberano das Sombras", 0, C(0.16f,0.12f,0.30f), C(0.72f,0.30f,1.00f), 700, 48, 20, 2000, 2000, 2500, 1, 0.20f, "Chefe_Final", 2);
 
         // Elite que fecha a horda de cada arena (indice 0..4)
         public static readonly MonstroDef[] ElitesArena =
@@ -478,10 +523,18 @@ namespace QuestForHer
             return inimigo;
         }
 
-        public static MonstroDef SortearMonstro(int regiao)
+        // Sorteia entre os 10 da regiao conforme a profundidade da casa:
+        // perto do vilarejo saem os primeiros da lista, perto do chefe os
+        // ultimos (stats em escada), sempre com alguma variedade.
+        public static MonstroDef SortearMonstro(int regiao, int nivelCasa)
         {
             var lista = Catalogo.MonstrosPorRegiao[Mathf.Clamp(regiao, 1, 6)];
-            return lista[UnityEngine.Random.Range(0, lista.Length)];
+            float fracao = Mathf.Clamp01((nivelCasa - regiao) / 7f);
+            float centro = fracao * (lista.Length - 1);
+            int indice = Mathf.RoundToInt(centro +
+                UnityEngine.Random.Range(-2.5f, 2.5f));
+            indice = Mathf.Clamp(indice, 0, lista.Length - 1);
+            return lista[indice];
         }
     }
 }

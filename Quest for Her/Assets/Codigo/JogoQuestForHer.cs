@@ -26,6 +26,7 @@ namespace QuestForHer
         ComoJogar,
         Mapa,
         Vilarejo,
+        VilarejoInterno,
         Batalha,
         Vitoria
     }
@@ -50,6 +51,9 @@ namespace QuestForHer
         Camera cam;
         GameObject heroiObj;
         Transform heroiT;
+        RoletaQuest roleta;
+        GameObject conjugeObj;
+        GameObject filhaObj;
 
         SaveJogo save;
         Tela tela = Tela.Titulo;
@@ -69,6 +73,45 @@ namespace QuestForHer
         float toastTimer;
         bool confirmarNovoJogo;
         bool menuPausa;
+        bool mapaMundiAberto;
+        float aberturaOverlay;
+
+        // Foco de menu navegavel por controle/teclado (Interface.cs)
+        int focoIndice;
+        int totalBotoesFrame;
+        readonly List<bool> botoesHabilitadosFrame = new List<bool>();
+        List<bool> botoesHabilitadosUltimo = new List<bool>();
+        bool confirmarPendente;
+        string contextoFoco = "";
+
+        // Direcao guardada durante a animacao de andar (buffer)
+        Vector2 direcaoBuffer;
+        float tempoBuffer = -10f;
+
+        // Roletinha do bau
+        bool bauAberto;
+        bool bauGirando;
+        bool bauPular;
+        int bauDestaque;
+        int bauResultado;
+        string bauTexto = "";
+        bool giroExtraPendente;
+        static readonly string[] BauRotulos =
+        {
+            "OURO", "POÇÕES", "ELIXIR", "EQUIPAMENTO",
+            "GIRO EXTRA", "ARMADILHA", "NADA", "TESOURO"
+        };
+
+        // Dialogo em casa (vilarejo interno)
+        bool dialogoAberto;
+        string dialogoNome = "";
+        readonly List<string> dialogoFalas = new List<string>();
+        int dialogoIndice;
+
+        // Vilarejo interno / origem do painel de servicos
+        int origemVilarejo; // 0 mapa, 1 interno, 2 bolsa, 3 ambulante
+        MapaQuest.PontoInteracao pontoProximo;
+        float tempoAndandoInterno;
 
         // Modal de mensagem e prompt Sim/Nao (overlay sobre qualquer tela)
         bool mensagemAberta;
@@ -87,6 +130,10 @@ namespace QuestForHer
             mapa = gameObject.AddComponent<MapaQuest>();
             mapa.Construir();
             CriarCamera();
+            var roletaGo = new GameObject("Roleta3D");
+            roleta = roletaGo.AddComponent<RoletaQuest>();
+            roleta.Construir(cam);
+            roleta.Mostrar(false);
 
             SaveJogo carregado = CarregarSave();
             save = carregado != null ? carregado : NovoSave(0);
@@ -106,23 +153,27 @@ namespace QuestForHer
                 cam = go.AddComponent<Camera>();
             }
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.62f, 0.78f, 0.95f);
+            cam.backgroundColor = new Color(0.58f, 0.80f, 0.98f);
             cam.nearClipPlane = 0.3f;
-            cam.farClipPlane = 350f;
-            cam.fieldOfView = 50f;
+            cam.farClipPlane = 650f;
+            cam.fieldOfView = 48f;
             if (FindFirstObjectByType<AudioListener>() == null)
                 cam.gameObject.AddComponent<AudioListener>();
         }
 
         void Update()
         {
+            EntradaQuest.Atualizar();
             if (toastTimer > 0f) toastTimer -= Time.deltaTime;
-            float roda = Input.GetAxis("Mouse ScrollWheel");
-            if (Mathf.Abs(roda) > 0.001f)
-                zoom = Mathf.Clamp(zoom - roda * 0.6f, 0.55f, 1.6f);
+            if (Mathf.Abs(EntradaQuest.ZoomDelta) > 0.01f)
+                zoom = Mathf.Clamp(zoom - EntradaQuest.ZoomDelta * 0.0009f, 0.60f, 1.70f);
 
+            AtualizarEntrada();
+            AtualizarVilarejoInterno();
             AtualizarCamera();
-            AtualizarTeclado();
+            if (roleta != null)
+                roleta.Mostrar(tela == Tela.Mapa && !mapaMundiAberto && !menuPausa &&
+                               !mensagemAberta && !promptAberto && !bauAberto);
         }
 
         void AtualizarCamera()
@@ -132,21 +183,24 @@ namespace QuestForHer
             Vector3 posicaoDesejada;
             if (tela == Tela.Titulo || tela == Tela.EscolhaHeroi || tela == Tela.ComoJogar)
             {
-                float ang = Time.time * 0.05f;
-                alvo = new Vector3(0f, 0f, 8f);
-                posicaoDesejada = alvo + new Vector3(Mathf.Sin(ang) * 52f, 36f, -Mathf.Cos(ang) * 52f);
+                float ang = Time.time * 0.045f;
+                alvo = new Vector3(0f, 0f, -4f);
+                posicaoDesejada = alvo + new Vector3(Mathf.Sin(ang) * 74f, 50f, -Mathf.Cos(ang) * 74f);
             }
             else if (tela == Tela.Batalha && inimigoObj != null && heroiT != null)
             {
                 Vector3 meio = (heroiT.position + inimigoObj.transform.position) * 0.5f;
                 alvo = meio + Vector3.up * 1.2f;
                 float yaw = heroiT.eulerAngles.y;
-                posicaoDesejada = meio + Quaternion.Euler(0f, yaw, 0f) * new Vector3(9f, 10f, -13f) * zoom;
+                posicaoDesejada = meio + Quaternion.Euler(0f, yaw, 0f) * new Vector3(8f, 8.5f, -11.5f) * zoom;
             }
             else if (heroiT != null)
             {
-                alvo = heroiT.position + new Vector3(0f, 1f, 3f);
-                posicaoDesejada = heroiT.position + new Vector3(0f, 30f, -25f) * zoom;
+                alvo = heroiT.position + new Vector3(0f, 1.2f, 2.6f);
+                Vector3 afastamento = tela == Tela.VilarejoInterno
+                    ? new Vector3(0f, 23f, -18f)
+                    : new Vector3(0f, 25f, -20f);
+                posicaoDesejada = heroiT.position + afastamento * zoom;
             }
             else return;
 
@@ -155,64 +209,182 @@ namespace QuestForHer
             cam.transform.LookAt(alvo);
         }
 
-        void AtualizarTeclado()
+        // ---------------- Entrada (teclado + Xbox, sem clicar) ----------------
+        // Menus navegam por setas/WASD/analogico/D-pad, confirmam com
+        // Enter/Espaco/botao A e voltam com Esc/botao B. Start (Tab/M)
+        // abre o mapa-mundi. Andar casa a casa le a direcao na corrotina
+        // de movimento; aqui ficam menus, overlays e atalhos.
+        void AtualizarEntrada()
         {
-            if (mensagemAberta || promptAberto) return;
-
-            if (tela == Tela.Mapa && Input.GetKeyDown(KeyCode.Escape) &&
-                estadoMapa == EstadoMapa.AguardandoRoleta)
+            // Contexto do foco: mudou de tela/subtela, foco volta ao inicio
+            // (prompt comeca no "agora nao", por seguranca).
+            string contexto = tela + "|" + subTelaVilarejo + "|" + menuPausa + "|" +
+                              mensagemAberta + "|" + promptAberto + "|" + bauAberto + "|" +
+                              dialogoAberto + "|" + mapaMundiAberto + "|" +
+                              mostrandoItensBatalha + "|" + confirmarNovoJogo + "|" +
+                              estadoMapa;
+            if (contexto != contextoFoco)
             {
-                menuPausa = !menuPausa;
+                contextoFoco = contexto;
+                focoIndice = promptAberto ? 1 : 0;
+                confirmarPendente = false;
+            }
+
+            if (mapaMundiAberto)
+            {
+                if (EntradaQuest.Start || EntradaQuest.Voltar)
+                {
+                    mapaMundiAberto = false;
+                    sons.Tocar("clique");
+                }
+                return;
+            }
+            if (EntradaQuest.Start &&
+                (tela == Tela.Mapa || tela == Tela.VilarejoInterno) &&
+                !mensagemAberta && !promptAberto && !bauAberto && !dialogoAberto &&
+                !menuPausa)
+            {
+                mapaMundiAberto = true;
                 sons.Tocar("clique");
                 return;
             }
-            if (menuPausa) return;
-            if (tela != Tela.Mapa) return;
 
-            bool confirmar = Input.GetKeyDown(KeyCode.Space) ||
-                             Input.GetKeyDown(KeyCode.Return) ||
-                             Input.GetKeyDown(KeyCode.KeypadEnter) ||
-                             Input.GetKeyDown(KeyCode.JoystickButton0);
+            bool overlayRecente = Time.time - aberturaOverlay < 0.30f;
 
-            if (estadoMapa == EstadoMapa.AguardandoRoleta && confirmar)
+            if (mensagemAberta || promptAberto)
             {
-                GirarRoleta();
-            }
-            else if (estadoMapa == EstadoMapa.EscolhendoCaminho)
-            {
-                for (int i = 0; i < opcoesCaminho.Count && i < 9; i++)
+                NavegarFoco();
+                if (!overlayRecente && EntradaQuest.Confirmar)
+                    confirmarPendente = true;
+                if (!overlayRecente && EntradaQuest.Voltar)
                 {
-                    if (Input.GetKeyDown(KeyCode.Alpha1 + i))
-                    {
-                        EscolherCaminho(i);
-                        return;
-                    }
+                    if (mensagemAberta) FecharMensagem();
+                    else ResponderPrompt(false);
                 }
-                Vector2 direcao = Vector2.zero;
-                if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) direcao = Vector2.up;
-                else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) direcao = Vector2.down;
-                else if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A)) direcao = Vector2.left;
-                else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D)) direcao = Vector2.right;
-                if (direcao != Vector2.zero)
+                return;
+            }
+            if (dialogoAberto)
+            {
+                if (!overlayRecente && EntradaQuest.Confirmar)
+                    AvancarDialogo();
+                return;
+            }
+            if (bauAberto)
+            {
+                NavegarFoco();
+                if (EntradaQuest.Confirmar)
                 {
-                    int melhor = opcaoSelecionada;
-                    float melhorNota = -2f;
-                    Vector3 origem = mapa.PosicaoCasa(save.casaAtual);
-                    for (int i = 0; i < opcoesCaminho.Count; i++)
-                    {
-                        Vector3 delta = mapa.PosicaoCasa(opcoesCaminho[i]) - origem;
-                        Vector2 dir = new Vector2(delta.x, delta.z).normalized;
-                        float nota = Vector2.Dot(dir, direcao);
-                        if (nota > melhorNota) { melhorNota = nota; melhor = i; }
-                    }
-                    opcaoSelecionada = melhor;
+                    if (bauGirando) bauPular = true;
+                    else confirmarPendente = true;
+                }
+                if (EntradaQuest.Voltar && !bauGirando)
+                    FecharBau();
+                return;
+            }
+            if (menuPausa)
+            {
+                NavegarFoco();
+                if (EntradaQuest.Confirmar) confirmarPendente = true;
+                if (EntradaQuest.Voltar)
+                {
+                    menuPausa = false;
                     sons.Tocar("clique");
                 }
-                else if (confirmar)
-                {
-                    EscolherCaminho(opcaoSelecionada);
-                }
+                return;
             }
+
+            switch (tela)
+            {
+                case Tela.Titulo:
+                case Tela.Vitoria:
+                    NavegarFoco();
+                    if (EntradaQuest.Confirmar) confirmarPendente = true;
+                    break;
+                case Tela.EscolhaHeroi:
+                    NavegarFoco();
+                    if (EntradaQuest.Confirmar) confirmarPendente = true;
+                    if (EntradaQuest.Voltar) tela = Tela.Titulo;
+                    break;
+                case Tela.ComoJogar:
+                    NavegarFoco();
+                    if (EntradaQuest.Confirmar) confirmarPendente = true;
+                    if (EntradaQuest.Voltar) tela = voltarDeComoJogar;
+                    break;
+                case Tela.Vilarejo:
+                    NavegarFoco();
+                    if (EntradaQuest.Confirmar) confirmarPendente = true;
+                    if (EntradaQuest.Voltar) FecharVilarejo();
+                    break;
+                case Tela.Batalha:
+                    NavegarFoco();
+                    if (EntradaQuest.Confirmar) confirmarPendente = true;
+                    if (EntradaQuest.Voltar && mostrandoItensBatalha)
+                        mostrandoItensBatalha = false;
+                    break;
+                case Tela.Mapa:
+                    if (estadoMapa == EstadoMapa.AguardandoRoleta)
+                    {
+                        NavegarFoco();
+                        if (EntradaQuest.Confirmar) confirmarPendente = true;
+                        if (EntradaQuest.Voltar)
+                        {
+                            menuPausa = true;
+                            sons.Tocar("clique");
+                        }
+                    }
+                    else if (estadoMapa == EstadoMapa.PerguntandoVilarejo)
+                    {
+                        NavegarFoco();
+                        if (EntradaQuest.Confirmar) confirmarPendente = true;
+                        if (EntradaQuest.Voltar) decisaoVilarejo = 0;
+                    }
+                    // Girando/Movendo/EscolhendoCaminho: direcao e lida
+                    // na corrotina de movimento (sem clicar para andar).
+                    break;
+                case Tela.VilarejoInterno:
+                    if (EntradaQuest.Confirmar)
+                        InteragirVilarejoInterno();
+                    if (EntradaQuest.Voltar)
+                    {
+                        menuPausa = true;
+                        sons.Tocar("clique");
+                    }
+                    break;
+            }
+        }
+
+        void NavegarFoco()
+        {
+            Vector2 dir = EntradaQuest.Direcao;
+            if (dir == Vector2.zero) return;
+            int total = botoesHabilitadosUltimo.Count;
+            if (total == 0) return;
+            int passo = (dir.x > 0f || dir.y < 0f) ? 1 : -1;
+            for (int i = 0; i < total; i++)
+            {
+                focoIndice = (focoIndice + passo + total) % total;
+                if (botoesHabilitadosUltimo[focoIndice]) break;
+            }
+            sons.Tocar("clique");
+        }
+
+        void FecharMensagem()
+        {
+            mensagemAberta = false;
+            Action acao = aoFecharMensagem;
+            aoFecharMensagem = null;
+            sons.Tocar("clique");
+            if (acao != null) acao();
+        }
+
+        void ResponderPrompt(bool sim)
+        {
+            promptAberto = false;
+            Action acao = sim ? aoPromptSim : aoPromptNao;
+            aoPromptSim = null;
+            aoPromptNao = null;
+            sons.Tocar("clique");
+            if (acao != null) acao();
         }
 
         // ---------------- Save ----------------
@@ -242,6 +414,13 @@ namespace QuestForHer
                 SaveJogo s = JsonUtility.FromJson<SaveJogo>(PlayerPrefs.GetString(ChaveSave));
                 if (s == null) return null;
                 s.Normalizar();
+                if (s.versao < 2)
+                {
+                    // Lote 2: mapa gigante com ids novos. Mantem nivel,
+                    // itens, chaves e ouro; a posicao volta ao vilarejo.
+                    s.versao = 2;
+                    s.casaAtual = 0;
+                }
                 if (s.casaAtual < 0 || s.casaAtual >= mapa.Casas.Count) s.casaAtual = 0;
                 s.hp = Mathf.Clamp(s.hp, 1, Regras.HpMax(s));
                 s.mp = Mathf.Clamp(s.mp, 0, Regras.MpMax(s));
@@ -268,15 +447,20 @@ namespace QuestForHer
             menuPausa = false;
             confirmarNovoJogo = false;
             mapa.DefinirPortaoAberto(false);
+            mapa.DefinirMapaVisivel(true);
+            mapa.DefinirVilarejoInternoVisivel(false);
+            mapa.LimparDestaques();
+            if (filhaObj != null) { Destroy(filhaObj); filhaObj = null; }
             RecriarHeroiVisual();
             PosicionarHeroiNaCasa(0);
             Salvar();
             tela = Tela.Mapa;
             MostrarMensagem("Jornada por Ela",
-                "O Chefe das Sombras raptou sua filha e a levou para a fortaleza " +
-                "no topo do mundo.\n\nColete as 5 chaves derrotando os subchefes das " +
+                "O Soberano das Sombras raptou sua filha e a levou para a fortaleza " +
+                "no topo do mundo.\n\nColete as 5 chaves derrotando os chefes das " +
                 "regiões, abra o Portão das 5 Chaves ao norte e resgate-a.\n\n" +
-                "Gire a roleta para andar pelo tabuleiro. Boa jornada!");
+                "Gire a roleta 3D com A/Enter e ande casa a casa com as setas, " +
+                "WASD, analógico ou D-pad. Start abre o mapa-múndi. Boa jornada!");
         }
 
         void ContinuarJogo()
@@ -289,6 +473,9 @@ namespace QuestForHer
             estadoMapa = EstadoMapa.AguardandoRoleta;
             menuPausa = false;
             mapa.DefinirPortaoAberto(save.portaoAberto);
+            mapa.DefinirMapaVisivel(true);
+            mapa.DefinirVilarejoInternoVisivel(false);
+            mapa.LimparDestaques();
             RecriarHeroiVisual();
             PosicionarHeroiNaCasa(save.casaAtual);
             tela = Tela.Mapa;
@@ -300,6 +487,7 @@ namespace QuestForHer
             if (heroiObj != null) Destroy(heroiObj);
             heroiObj = ModelosQuest.CriarHeroi(save.heroi);
             heroiObj.transform.SetParent(transform, false);
+            heroiObj.transform.localScale = Vector3.one * 1.12f;
             heroiT = heroiObj.transform;
         }
 
@@ -325,7 +513,7 @@ namespace QuestForHer
                 return "Objetivo: conquiste as 5 chaves (" + save.TotalChaves + "/5).";
             if (!save.portaoAberto)
                 return "Objetivo: vá ao Portão das 5 Chaves, ao norte do vilarejo.";
-            return "Objetivo: derrote o Chefe das Sombras e resgate sua filha!";
+            return "Objetivo: derrote o Soberano das Sombras e resgate sua filha!";
         }
 
         void Toast(string texto)
@@ -340,6 +528,7 @@ namespace QuestForHer
             mensagemTexto = texto;
             aoFecharMensagem = depois;
             mensagemAberta = true;
+            aberturaOverlay = Time.time;
         }
 
         void MostrarPrompt(string titulo, string texto, Action sim, Action nao = null)
@@ -349,6 +538,7 @@ namespace QuestForHer
             aoPromptSim = sim;
             aoPromptNao = nao;
             promptAberto = true;
+            aberturaOverlay = Time.time;
         }
 
         // ---------------- Roleta e movimento ----------------
@@ -356,38 +546,77 @@ namespace QuestForHer
         void GirarRoleta()
         {
             if (estadoMapa != EstadoMapa.AguardandoRoleta || tela != Tela.Mapa) return;
-            if (mensagemAberta || promptAberto || menuPausa) return;
+            if (mensagemAberta || promptAberto || menuPausa || bauAberto || mapaMundiAberto) return;
             save.turnos++;
             int valor = UnityEngine.Random.Range(1, 7);
-            if (save.habilidades[1]) valor += 1; // Passo Leve
+            int total = valor + (save.habilidades[1] ? 1 : 0); // Passo Leve
             estadoMapa = EstadoMapa.Girando;
-            StartCoroutine(AnimarRoleta(valor));
+            StartCoroutine(AnimarRoleta(valor, total));
         }
 
-        IEnumerator AnimarRoleta(int valorFinal)
+        // Roleta 3D embaixo da tela: gira varias voltas e desacelera
+        // ate o segmento sorteado parar no ponteiro.
+        IEnumerator AnimarRoleta(int valor, int total)
         {
+            float inicio = roleta.Rotacao;
+            float alvo = roleta.AnguloFinalPara(valor, 4);
+            float duracao = 1.75f;
             float tempo = 0f;
-            while (tempo < 0.9f)
+            int ultimoSegmento = Mathf.FloorToInt(inicio / 60f);
+            while (tempo < duracao)
             {
-                roletaMostrado = UnityEngine.Random.Range(1, 7);
-                sons.Tocar("roleta");
-                yield return new WaitForSeconds(0.08f);
-                tempo += 0.08f;
+                tempo += Time.deltaTime;
+                float frac = Mathf.Clamp01(tempo / duracao);
+                float suave = 1f - Mathf.Pow(1f - frac, 3f); // desacelera
+                float rotacao = Mathf.Lerp(inicio, alvo, suave);
+                roleta.DefinirRotacao(rotacao);
+                int segmento = Mathf.FloorToInt(rotacao / 60f);
+                if (segmento != ultimoSegmento)
+                {
+                    ultimoSegmento = segmento;
+                    sons.Tocar("roleta");
+                }
+                yield return null;
             }
-            roletaMostrado = valorFinal;
+            roleta.DefinirRotacao(alvo);
+            roletaMostrado = total;
             sons.Tocar("moeda");
-            yield return new WaitForSeconds(0.4f);
-            passosRestantes = valorFinal;
+            if (total != valor)
+                Toast("Roleta: " + valor + " + 1 do Passo Leve = " + total + " casas!");
+            yield return new WaitForSeconds(0.45f);
+            passosRestantes = total;
             estadoMapa = EstadoMapa.Movendo;
             yield return StartCoroutine(MoverPassos());
         }
 
-        void EscolherCaminho(int indice)
+        // Escolhe a casa vizinha mais alinhada com a direcao pedida
+        // (relativa a camera). Retorna -1 se nenhuma alinhar o bastante.
+        int CasaNaDirecao(Vector2 direcao, List<int> opcoes)
         {
-            if (estadoMapa != EstadoMapa.EscolhendoCaminho) return;
-            if (indice < 0 || indice >= opcoesCaminho.Count) return;
-            sons.Tocar("clique");
-            escolhaCaminho = opcoesCaminho[indice];
+            Vector3 frente = cam.transform.forward;
+            frente.y = 0f;
+            if (frente.sqrMagnitude < 0.01f) frente = Vector3.forward;
+            frente.Normalize();
+            Vector3 direita = cam.transform.right;
+            direita.y = 0f;
+            direita.Normalize();
+            Vector3 desejada = direita * direcao.x + frente * direcao.y;
+            Vector3 origem = mapa.PosicaoCasa(save.casaAtual);
+            int melhor = -1;
+            float melhorNota = 0.35f;
+            foreach (int opcao in opcoes)
+            {
+                Vector3 delta = mapa.PosicaoCasa(opcao) - origem;
+                delta.y = 0f;
+                if (delta.sqrMagnitude < 0.01f) continue;
+                float nota = Vector3.Dot(delta.normalized, desejada.normalized);
+                if (nota > melhorNota)
+                {
+                    melhorNota = nota;
+                    melhor = opcao;
+                }
+            }
+            return melhor;
         }
 
         IEnumerator MoverPassos()
@@ -421,22 +650,35 @@ namespace QuestForHer
                 }
                 if (opcoes.Count == 0) break;
 
-                int destinoId;
-                if (opcoes.Count > 1)
+                // Sem clicar para andar: destaca as casas alcancaveis e
+                // espera o jogador se mover na direcao (setas/WASD,
+                // analogico ou D-pad). Cada toque = um passo.
+                opcoesCaminho = opcoes;
+                estadoMapa = EstadoMapa.EscolhendoCaminho;
+                mapa.DestacarCasas(opcoes);
+                int destinoId = -1;
+                while (destinoId < 0)
                 {
-                    opcoesCaminho = opcoes;
-                    opcaoSelecionada = 0;
-                    escolhaCaminho = -1;
-                    estadoMapa = EstadoMapa.EscolhendoCaminho;
-                    while (escolhaCaminho < 0) yield return null;
-                    destinoId = escolhaCaminho;
-                    escolhaCaminho = -1;
-                    estadoMapa = EstadoMapa.Movendo;
+                    Vector2 direcao = Vector2.zero;
+                    if (Time.time - tempoBuffer < 0.65f)
+                    {
+                        direcao = direcaoBuffer;
+                        direcaoBuffer = Vector2.zero;
+                        tempoBuffer = -10f;
+                    }
+                    else if (EntradaQuest.Direcao != Vector2.zero)
+                    {
+                        direcao = EntradaQuest.Direcao;
+                    }
+                    if (direcao != Vector2.zero)
+                    {
+                        destinoId = CasaNaDirecao(direcao, opcoes);
+                        if (destinoId < 0) sons.Tocar("negado");
+                    }
+                    if (destinoId < 0) yield return null;
                 }
-                else
-                {
-                    destinoId = opcoes[0];
-                }
+                mapa.LimparDestaques();
+                estadoMapa = EstadoMapa.Movendo;
 
                 yield return StartCoroutine(AndarAteCasa(destinoId));
                 passosRestantes--;
@@ -458,7 +700,7 @@ namespace QuestForHer
                         MostrarMensagem("Portão das 5 Chaves",
                             "O portão está selado. Faltam " + (5 - save.TotalChaves) +
                             " chave(s): você tem " + save.TotalChaves + " de 5.\n\n" +
-                            "Derrote os subchefes das regiões para coletar todas.");
+                            "Derrote os chefes das regiões para coletar todas.");
                         yield break;
                     }
                 }
@@ -494,7 +736,7 @@ namespace QuestForHer
             Vector3 para = mapa.PosicaoCasa(destinoId);
             para.y = 0.10f;
             float distancia = Vector3.Distance(de, para);
-            float duracao = Mathf.Clamp(distancia / 7.5f, 0.35f, 1.6f);
+            float duracao = Mathf.Clamp(distancia / 11f, 0.32f, 1.4f);
             Vector3 direcao = para - de;
             direcao.y = 0f;
             Quaternion rotAlvo = direcao.sqrMagnitude > 0.01f
@@ -512,6 +754,11 @@ namespace QuestForHer
                 heroiT.position = pos;
                 heroiT.rotation = Quaternion.Slerp(heroiT.rotation, rotAlvo,
                                                    1f - Mathf.Exp(-8f * Time.deltaTime));
+                if (EntradaQuest.Direcao != Vector2.zero)
+                {
+                    direcaoBuffer = EntradaQuest.Direcao;
+                    tempoBuffer = Time.time;
+                }
                 yield return null;
             }
             heroiT.position = para;
@@ -547,7 +794,7 @@ namespace QuestForHer
             save.portaoAberto = true;
             mapa.DefinirPortaoAberto(true);
             Salvar();
-            Toast("Portão aberto! A rota final leva ao Chefe das Sombras.");
+            Toast("Portão aberto! A rota final leva ao Soberano das Sombras.");
         }
 
         // ---------------- Resolucao da casa onde parou ----------------
@@ -571,7 +818,7 @@ namespace QuestForHer
                     break;
                 case TipoCasa.EntradaVilarejo:
                 case TipoCasa.Vilarejo:
-                    Toast("Você está no Vilarejo Inicial. Toque em ENTRAR NO VILAREJO.");
+                    Toast("Você está no Vilarejo Inicial. Confirme ENTRAR NO VILAREJO para andar lá dentro.");
                     break;
                 case TipoCasa.Arena:
                 {
@@ -612,7 +859,7 @@ namespace QuestForHer
                     else
                         MostrarMensagem("Portão das 5 Chaves",
                             "O portão está selado. Você tem " + save.TotalChaves +
-                            " de 5 chaves.\n\nDerrote os subchefes das regiões " +
+                            " de 5 chaves.\n\nDerrote os chefes das regiões " +
                             "para coletar todas.");
                     break;
                 case TipoCasa.ChefeFinal:
@@ -705,37 +952,344 @@ namespace QuestForHer
             MostrarMensagem(titulo, texto);
         }
 
+        // ---------------- Roletinha do bau ----------------
+        // Destaque percorre os resultados rapido e desacelera ate cair
+        // certinho no sorteado. A/Enter durante o giro pula para o fim.
         void ResolverBau(CasaDados casa)
         {
-            int sorte = UnityEngine.Random.Range(0, 10);
-            string texto;
-            if (sorte <= 4)
+            bauAberto = true;
+            bauGirando = true;
+            bauPular = false;
+            bauTexto = "";
+            aberturaOverlay = Time.time;
+            int[] pesos = { 24, 16, 7, 10, 8, 12, 9, 14 };
+            int totalPesos = 0;
+            foreach (int peso in pesos) totalPesos += peso;
+            int sorteio = UnityEngine.Random.Range(0, totalPesos);
+            bauResultado = 0;
+            while (sorteio >= pesos[bauResultado])
             {
-                int ouro = UnityEngine.Random.Range(60, 181) + casa.nivel * 15;
-                save.ouro += ouro;
-                sons.Tocar("moeda");
-                texto = "O baú estava cheio de moedas: +" + ouro + " de ouro!";
+                sorteio -= pesos[bauResultado];
+                bauResultado++;
             }
-            else if (sorte <= 7)
+            bauDestaque = UnityEngine.Random.Range(0, BauRotulos.Length);
+            sons.Tocar("chave");
+            StartCoroutine(GirarRoletinhaBau(casa));
+        }
+
+        IEnumerator GirarRoletinhaBau(CasaDados casa)
+        {
+            int passos = 18 + ((bauResultado - bauDestaque) % BauRotulos.Length +
+                               BauRotulos.Length) % BauRotulos.Length;
+            for (int i = 0; i < passos; i++)
             {
-                int item = UnityEngine.Random.Range(0, Catalogo.Itens.Length);
-                save.itens[item]++;
-                sons.Tocar("moeda");
-                texto = "Dentro do baú: " + Catalogo.Itens[item].nome + "!";
+                if (bauPular) break;
+                bauDestaque = (bauDestaque + 1) % BauRotulos.Length;
+                sons.Tocar("roleta");
+                float frac = (float)i / passos;
+                float espera = Mathf.Lerp(0.055f, 0.42f, frac * frac);
+                yield return new WaitForSeconds(espera);
             }
-            else if (sorte == 8)
+            bauDestaque = bauResultado;
+            bauGirando = false;
+            bauTexto = AplicarResultadoBau(casa, bauResultado);
+            Salvar();
+        }
+
+        string AplicarResultadoBau(CasaDados casa, int resultado)
+        {
+            switch (resultado)
             {
-                save.itens[3]++; // elixir
-                sons.Tocar("chave");
-                texto = "Um tesouro raro: Elixir! Recupera todo o HP e MP.";
+                case 0:
+                {
+                    int ouro = UnityEngine.Random.Range(80, 201) + casa.nivel * 18;
+                    save.ouro += ouro;
+                    sons.Tocar("moeda");
+                    return "O baú estava cheio de moedas: +" + ouro + " de ouro!";
+                }
+                case 1:
+                    save.itens[0] += 2;
+                    save.itens[1] += 1;
+                    sons.Tocar("moeda");
+                    return "Poções guardadas com carinho: +2 Poção de Vida e +1 Poção de Mana!";
+                case 2:
+                    save.itens[3]++;
+                    sons.Tocar("chave");
+                    return "Um tesouro raro: Elixir! Recupera todo o HP e MP.";
+                case 3:
+                {
+                    int[] pecas = { save.armaNivel, save.escudoNivel,
+                                    save.cajadoNivel, save.armaduraNivel };
+                    var candidatas = new List<int>();
+                    for (int i = 0; i < 4; i++)
+                        if (pecas[i] < 5) candidatas.Add(i);
+                    if (candidatas.Count == 0)
+                    {
+                        save.ouro += 300;
+                        sons.Tocar("moeda");
+                        return "Equipamento lendário... mas o seu já é o melhor. Vendeu por 300 de ouro!";
+                    }
+                    int peca = candidatas[UnityEngine.Random.Range(0, candidatas.Count)];
+                    SubirEquipamento(peca);
+                    sons.Tocar("chave");
+                    return "Equipamento no baú! " + Catalogo.NomesPeca[peca] + " virou " +
+                           Catalogo.NomesEquipamento[peca, NivelEquipamento(peca)] + "!";
+                }
+                case 4:
+                    giroExtraPendente = true;
+                    sons.Tocar("vitoria");
+                    return "Sorte grande: GIRO EXTRA da roleta ao fechar o baú!";
+                case 5:
+                    if (UnityEngine.Random.value < 0.5f)
+                    {
+                        int perda = Mathf.Min(save.ouro, UnityEngine.Random.Range(40, 121));
+                        save.ouro -= perda;
+                        sons.Tocar("negado");
+                        return "Era uma armadilha! Um ladrãozinho levou " + perda +
+                               " de ouro carregado.";
+                    }
+                    int dano = Mathf.RoundToInt(Regras.HpMax(save) * 0.12f);
+                    save.hp = Mathf.Max(1, save.hp - dano);
+                    sons.Tocar("dano");
+                    return "Era uma armadilha de agulhas: -" + dano + " de HP!";
+                case 6:
+                    sons.Tocar("negado");
+                    return "O baú estava vazio... alguém passou aqui antes.";
+                default:
+                {
+                    int ouro = UnityEngine.Random.Range(50, 121) + casa.nivel * 10;
+                    int item = UnityEngine.Random.Range(0, 3);
+                    save.ouro += ouro;
+                    save.itens[item]++;
+                    sons.Tocar("moeda");
+                    return "Tesouro completo: +" + ouro + " de ouro e " +
+                           Catalogo.Itens[item].nome + "!";
+                }
+            }
+        }
+
+        void FecharBau()
+        {
+            bauAberto = false;
+            sons.Tocar("clique");
+            if (giroExtraPendente)
+            {
+                giroExtraPendente = false;
+                GirarRoleta();
+            }
+        }
+
+        // ---------------- Vilarejo por dentro ----------------
+
+        void EntrarVilarejoInterno()
+        {
+            tela = Tela.VilarejoInterno;
+            mapa.DefinirMapaVisivel(false);
+            mapa.DefinirVilarejoInternoVisivel(true);
+            mapa.LimparDestaques();
+            heroiT.position = MapaQuest.CentroVilarejoInterno + new Vector3(0f, 0.10f, -21f);
+            heroiT.rotation = Quaternion.identity;
+            RecriarConjuge();
+            sons.Tocar("cura");
+            Toast("Vilarejo Inicial: ande com WASD/setas ou analógico/D-pad. " +
+                  "Aproxime-se e confirme com A/Enter.");
+        }
+
+        void SairVilarejoInterno()
+        {
+            mapa.DefinirVilarejoInternoVisivel(false);
+            mapa.DefinirMapaVisivel(true);
+            if (conjugeObj != null) { Destroy(conjugeObj); conjugeObj = null; }
+            PosicionarHeroiNaCasa(save.casaAtual);
+            tela = Tela.Mapa;
+            estadoMapa = EstadoMapa.AguardandoRoleta;
+            casaAnterior = -1;
+            Salvar();
+            sons.Tocar("passo");
+        }
+
+        void RecriarConjuge()
+        {
+            if (conjugeObj != null) Destroy(conjugeObj);
+            conjugeObj = ModelosQuest.CriarHeroi(save.heroi == 0 ? 1 : 0);
+            conjugeObj.transform.SetParent(transform, false);
+            conjugeObj.transform.localScale = Vector3.one * 1.12f;
+            conjugeObj.transform.position =
+                MapaQuest.CentroVilarejoInterno + new Vector3(2.6f, 0.10f, 15.5f);
+            conjugeObj.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+        }
+
+        void AtualizarVilarejoInterno()
+        {
+            if (tela != Tela.VilarejoInterno || heroiT == null) return;
+            if (mensagemAberta || promptAberto || dialogoAberto || menuPausa ||
+                mapaMundiAberto)
+                return;
+
+            Vector2 entrada = EntradaQuest.Continua;
+            if (entrada.sqrMagnitude > 0.02f)
+            {
+                Vector3 frente = cam.transform.forward;
+                frente.y = 0f;
+                frente.Normalize();
+                Vector3 direita = cam.transform.right;
+                direita.y = 0f;
+                direita.Normalize();
+                Vector3 direcao = direita * entrada.x + frente * entrada.y;
+                if (direcao.sqrMagnitude > 1f) direcao.Normalize();
+                tempoAndandoInterno += Time.deltaTime;
+                Vector3 pos = heroiT.position + direcao * 9.5f * Time.deltaTime;
+                Vector3 centro = MapaQuest.CentroVilarejoInterno;
+                pos.x = Mathf.Clamp(pos.x, centro.x - 31f, centro.x + 31f);
+                pos.z = Mathf.Clamp(pos.z, centro.z - 29f, centro.z + 29f);
+                // Colisao simples: empurra para fora dos predios/fonte
+                foreach (Vector3 obstaculo in mapa.ObstaculosInterno)
+                {
+                    Vector3 centroObs = centro + new Vector3(obstaculo.x, 0f, obstaculo.z);
+                    Vector3 delta = pos - centroObs;
+                    delta.y = 0f;
+                    float distancia = delta.magnitude;
+                    if (distancia > 0.01f && distancia < obstaculo.y)
+                        pos = centroObs + delta.normalized * obstaculo.y;
+                }
+                pos.y = 0.10f + Mathf.Abs(Mathf.Sin(tempoAndandoInterno * 9f)) * 0.14f;
+                heroiT.position = pos;
+                Quaternion alvo = Quaternion.LookRotation(direcao);
+                heroiT.rotation = Quaternion.Slerp(heroiT.rotation, alvo,
+                    1f - Mathf.Exp(-10f * Time.deltaTime));
             }
             else
             {
-                sons.Tocar("negado");
-                texto = "O baú estava vazio... alguém passou aqui antes.";
+                Vector3 pos = heroiT.position;
+                pos.y = Mathf.Lerp(pos.y, 0.10f, 1f - Mathf.Exp(-8f * Time.deltaTime));
+                heroiT.position = pos;
             }
+
+            // Ponto de interacao mais perto
+            pontoProximo = null;
+            float melhorDistancia = 4.6f;
+            foreach (MapaQuest.PontoInteracao ponto in mapa.PontosVilarejo)
+            {
+                float distancia = Vector3.Distance(heroiT.position, ponto.posicao);
+                if (distancia < melhorDistancia)
+                {
+                    melhorDistancia = distancia;
+                    pontoProximo = ponto;
+                }
+            }
+
+            // Conjuge esperando em frente de casa, olhando para o heroi
+            if (conjugeObj != null)
+            {
+                Vector3 posConjuge = conjugeObj.transform.position;
+                posConjuge.y = 0.10f + Mathf.Abs(Mathf.Sin(Time.time * 2.2f)) * 0.06f;
+                conjugeObj.transform.position = posConjuge;
+                Vector3 paraHeroi = heroiT.position - posConjuge;
+                paraHeroi.y = 0f;
+                if (paraHeroi.magnitude < 9f && paraHeroi.sqrMagnitude > 0.01f)
+                {
+                    Quaternion alvo = Quaternion.LookRotation(paraHeroi.normalized);
+                    conjugeObj.transform.rotation = Quaternion.Slerp(
+                        conjugeObj.transform.rotation, alvo,
+                        1f - Mathf.Exp(-5f * Time.deltaTime));
+                }
+            }
+        }
+
+        void InteragirVilarejoInterno()
+        {
+            if (pontoProximo == null) return;
+            sons.Tocar("clique");
+            switch (pontoProximo.id)
+            {
+                case "mercado": AbrirServicoVilarejo(1); break;
+                case "ferreiro": AbrirServicoVilarejo(2); break;
+                case "hospedaria": AbrirServicoVilarejo(3); break;
+                case "taverna": AbrirServicoVilarejo(4); break;
+                case "banco": AbrirServicoVilarejo(5); break;
+                case "casa": AbrirDialogoCasa(); break;
+                case "sair": SairVilarejoInterno(); break;
+            }
+        }
+
+        void AbrirDialogoCasa()
+        {
+            dialogoFalas.Clear();
+            bool paiJogando = save.heroi == 0;
+            dialogoNome = paiJogando ? "A Mãe (Estrategista)" : "O Pai (Guardião)";
+            int chaves = save.TotalChaves;
+            if (save.chefeFinalDerrotado)
+            {
+                dialogoFalas.Add("Você voltou... e trouxe nossa filha de volta. " +
+                                 "Eu sabia que conseguiria.");
+                dialogoFalas.Add("Ela não larga o ursinho nem dormindo. " +
+                                 "Obrigada por nunca desistir dela.");
+                dialogoFalas.Add("Agora a casa está completa de novo. " +
+                                 "Descansa, herói da família.");
+            }
+            else if (chaves == 0)
+            {
+                dialogoFalas.Add(paiJogando
+                    ? "Você voltou para casa... A caminha dela continua arrumada, " +
+                      "esperando. Eu não consigo olhar para ela sem chorar."
+                    : "Você voltou... Eu deixei o escudo dela... digo, o ursinho dela " +
+                      "na sua cadeira. Para você lembrar pelo que está lutando.");
+                dialogoFalas.Add("Os chefes das cinco regiões guardam as chaves. " +
+                                 "Comece por onde quiser, mas volte vivo, por favor.");
+                dialogoFalas.Add("Guarde o ouro no banco, durma na hospedaria e " +
+                                 "não tenha vergonha de fugir de batalha difícil.");
+            }
+            else if (chaves < 5)
+            {
+                dialogoFalas.Add(chaves + (chaves == 1 ? " chave" : " chaves") +
+                                 " já! Eu conto para os vizinhos toda noite. " +
+                                 "Ela vai adorar ouvir essa história.");
+                dialogoFalas.Add("Faltam " + (5 - chaves) + ". Cada chefe vencido " +
+                                 "deixa o Soberano das Sombras mais nervoso... e eu " +
+                                 "mais esperançosa.");
+                dialogoFalas.Add("Coma alguma coisa, descanse, e depois continue. " +
+                                 "Nossa filha está esperando por nós.");
+            }
+            else
+            {
+                dialogoFalas.Add("As cinco chaves! Você conseguiu todas!");
+                dialogoFalas.Add("O Portão das 5 Chaves fica ao norte do vilarejo. " +
+                                 "Atrás dele está o Reino das Sombras... e nossa filha.");
+                dialogoFalas.Add("Vá com HP cheio, elixir na bolsa e o coração " +
+                                 "firme. Traga ela para casa.");
+            }
+            if (save.conversasCasa > 0 && !save.chefeFinalDerrotado)
+                dialogoFalas.Add("Eu fico aqui protegendo o vilarejo. " +
+                                 "Você é a nossa esperança lá fora.");
+            save.conversasCasa++;
             Salvar();
-            MostrarMensagem("Baú do tesouro", texto);
+            dialogoIndice = 0;
+            dialogoAberto = true;
+            aberturaOverlay = Time.time;
+        }
+
+        void AvancarDialogo()
+        {
+            sons.Tocar("clique");
+            dialogoIndice++;
+            if (dialogoIndice >= dialogoFalas.Count)
+                dialogoAberto = false;
+        }
+
+        // Filha ao lado do heroi no resgate (tela de vitoria)
+        void MostrarFilhaAoLado()
+        {
+            if (filhaObj != null) Destroy(filhaObj);
+            filhaObj = ModelosQuest.CriarFilha();
+            filhaObj.transform.SetParent(transform, false);
+            filhaObj.transform.localScale = Vector3.one * 1.15f;
+            Vector3 lado = heroiT.right;
+            lado.y = 0f;
+            if (lado.sqrMagnitude < 0.01f) lado = Vector3.right;
+            Vector3 pos = heroiT.position + lado.normalized * 2.4f;
+            pos.y = 0.10f;
+            filhaObj.transform.position = pos;
+            filhaObj.transform.rotation = heroiT.rotation;
         }
 
         // ---------------- Progresso ----------------
@@ -828,6 +1382,9 @@ namespace QuestForHer
                     save.itens[indice]--;
                     save.casaAtual = 0;
                     casaAnterior = -1;
+                    mapa.DefinirVilarejoInternoVisivel(false);
+                    mapa.DefinirMapaVisivel(true);
+                    if (conjugeObj != null) { Destroy(conjugeObj); conjugeObj = null; }
                     PosicionarHeroiNaCasa(0);
                     sons.Tocar("magia");
                     Salvar();

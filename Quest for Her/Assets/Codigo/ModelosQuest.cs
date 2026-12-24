@@ -157,48 +157,142 @@ namespace QuestForHer
 
         // ---------------- Herois (provisorios) ----------------
 
+        // Herois chibi da referencia do Edlu (Lote 2): cabeca grande,
+        // cores vivas. Pai: cavaleiro de capa vermelha, espada e escudo
+        // com coracao. Mae: arqueira de tranca, arco e cajado de estrela.
         public static GameObject CriarHeroi(int heroi)
         {
             string arquivo = heroi == 0 ? "Heroi_Pai" : "Heroi_Mae";
-            GameObject modelo = TentarModelo("Modelos3D/Herois/" + arquivo, 1.9f, arquivo);
+            GameObject modelo = TentarModelo("Modelos3D/Herois/" + arquivo, 2.6f, arquivo);
             if (modelo != null) return modelo;
 
             var raiz = new GameObject(arquivo + "_Provisorio");
             Transform t = raiz.transform;
-            Color pele = new Color(0.95f, 0.76f, 0.60f);
+            Color pele = new Color(1.00f, 0.85f, 0.70f);
+            Color olho = new Color(0.15f, 0.12f, 0.10f);
             if (heroi == 0)
             {
-                Color armadura = new Color(0.25f, 0.45f, 0.85f);
-                Color capa = new Color(0.15f, 0.25f, 0.60f);
-                Primitivo(PrimitiveType.Cylinder, t, "PernaE", new Vector3(-0.16f, 0.35f, 0f), new Vector3(0.22f, 0.7f, 0.22f), new Color(0.30f, 0.28f, 0.35f));
-                Primitivo(PrimitiveType.Cylinder, t, "PernaD", new Vector3(0.16f, 0.35f, 0f), new Vector3(0.22f, 0.7f, 0.22f), new Color(0.30f, 0.28f, 0.35f));
-                Primitivo(PrimitiveType.Capsule, t, "Tronco", new Vector3(0f, 1.05f, 0f), new Vector3(0.62f, 0.55f, 0.45f), armadura);
-                Primitivo(PrimitiveType.Cube, t, "Capa", new Vector3(0f, 0.95f, -0.30f), new Vector3(0.58f, 1.05f, 0.06f), capa, 0f, new Vector3(8f, 0f, 0f));
-                Primitivo(PrimitiveType.Sphere, t, "Cabeca", new Vector3(0f, 1.62f, 0f), new Vector3(0.42f, 0.46f, 0.42f), pele);
-                Primitivo(PrimitiveType.Sphere, t, "Cabelo", new Vector3(0f, 1.74f, -0.04f), new Vector3(0.46f, 0.30f, 0.46f), new Color(0.25f, 0.16f, 0.10f));
-                Primitivo(PrimitiveType.Cylinder, t, "BracoE", new Vector3(-0.42f, 1.05f, 0f), new Vector3(0.18f, 0.65f, 0.18f), armadura, 0f, new Vector3(0f, 0f, 12f));
-                Primitivo(PrimitiveType.Cylinder, t, "BracoD", new Vector3(0.42f, 1.05f, 0f), new Vector3(0.18f, 0.65f, 0.18f), armadura, 0f, new Vector3(0f, 0f, -12f));
-                // Escudo no braco esquerdo, espada na mao direita (para a frente)
-                Primitivo(PrimitiveType.Cylinder, t, "Escudo", new Vector3(-0.55f, 1.0f, 0.18f), new Vector3(0.55f, 0.06f, 0.70f), new Color(0.75f, 0.78f, 0.85f), 0f, new Vector3(90f, 0f, 0f));
-                Primitivo(PrimitiveType.Cube, t, "Espada", new Vector3(0.52f, 0.95f, 0.45f), new Vector3(0.07f, 0.16f, 0.95f), new Color(0.85f, 0.88f, 0.95f));
-                Primitivo(PrimitiveType.Cube, t, "Guarda", new Vector3(0.52f, 0.95f, 0.02f), new Vector3(0.28f, 0.07f, 0.07f), new Color(0.85f, 0.65f, 0.20f));
+                Color prata = new Color(0.82f, 0.86f, 0.92f);
+                Color azul = new Color(0.25f, 0.45f, 0.85f);
+                Color vermelho = new Color(0.85f, 0.18f, 0.20f);
+                Color castanho = new Color(0.10f, 0.09f, 0.11f); // cabelo preto curto
+                Primitivo(PrimitiveType.Cube, t, "PernaE", new Vector3(-0.20f, 0.32f, 0f), new Vector3(0.30f, 0.64f, 0.34f), azul);
+                Primitivo(PrimitiveType.Cube, t, "PernaD", new Vector3(0.20f, 0.32f, 0f), new Vector3(0.30f, 0.64f, 0.34f), azul);
+                Primitivo(PrimitiveType.Cube, t, "BotaE", new Vector3(-0.20f, 0.07f, 0.06f), new Vector3(0.34f, 0.14f, 0.52f), new Color(0.30f, 0.20f, 0.14f));
+                Primitivo(PrimitiveType.Cube, t, "BotaD", new Vector3(0.20f, 0.07f, 0.06f), new Vector3(0.34f, 0.14f, 0.52f), new Color(0.30f, 0.20f, 0.14f));
+                Primitivo(PrimitiveType.Cube, t, "Tronco", new Vector3(0f, 1.02f, 0f), new Vector3(0.82f, 0.78f, 0.52f), prata);
+                Primitivo(PrimitiveType.Cube, t, "Cinto", new Vector3(0f, 0.68f, 0f), new Vector3(0.84f, 0.16f, 0.54f), new Color(0.45f, 0.30f, 0.16f));
+                Primitivo(PrimitiveType.Cube, t, "Emblema", new Vector3(0f, 1.08f, 0.28f), new Vector3(0.30f, 0.34f, 0.06f), azul);
+                Primitivo(PrimitiveType.Cube, t, "Capa", new Vector3(0f, 0.95f, -0.34f), new Vector3(0.86f, 1.25f, 0.10f), vermelho, 0f, new Vector3(8f, 0f, 0f));
+                Primitivo(PrimitiveType.Sphere, t, "OmbroE", new Vector3(-0.52f, 1.34f, 0f), new Vector3(0.42f, 0.42f, 0.42f), prata);
+                Primitivo(PrimitiveType.Sphere, t, "OmbroD", new Vector3(0.52f, 1.34f, 0f), new Vector3(0.42f, 0.42f, 0.42f), prata);
+                Primitivo(PrimitiveType.Cylinder, t, "BracoE", new Vector3(-0.58f, 0.98f, 0.05f), new Vector3(0.26f, 0.31f, 0.26f), prata);
+                Primitivo(PrimitiveType.Cylinder, t, "BracoD", new Vector3(0.58f, 0.98f, 0.05f), new Vector3(0.26f, 0.31f, 0.26f), prata);
+                Primitivo(PrimitiveType.Sphere, t, "MaoE", new Vector3(-0.58f, 0.64f, 0.08f), new Vector3(0.26f, 0.26f, 0.26f), pele);
+                Primitivo(PrimitiveType.Sphere, t, "MaoD", new Vector3(0.58f, 0.64f, 0.08f), new Vector3(0.26f, 0.26f, 0.26f), pele);
+                Primitivo(PrimitiveType.Sphere, t, "Cabeca", new Vector3(0f, 1.86f, 0f), new Vector3(0.86f, 0.86f, 0.86f), pele);
+                Primitivo(PrimitiveType.Sphere, t, "Cabelo", new Vector3(0f, 2.02f, -0.10f), new Vector3(0.92f, 0.65f, 0.92f), castanho);
+                Primitivo(PrimitiveType.Sphere, t, "OlhoE", new Vector3(-0.16f, 1.88f, 0.40f), new Vector3(0.11f, 0.11f, 0.11f), olho);
+                Primitivo(PrimitiveType.Sphere, t, "OlhoD", new Vector3(0.16f, 1.88f, 0.40f), new Vector3(0.11f, 0.11f, 0.11f), olho);
+                // Lenco vermelho no pescoco
+                Primitivo(PrimitiveType.Cylinder, t, "Lenco", new Vector3(0f, 1.48f, 0.06f), new Vector3(0.58f, 0.11f, 0.58f), vermelho);
+                Primitivo(PrimitiveType.Cube, t, "LencoPonta", new Vector3(0.16f, 1.24f, 0.30f), new Vector3(0.24f, 0.42f, 0.08f), vermelho, 0f, new Vector3(0f, 0f, 10f));
+                // Espada grande na mao direita, apontando para cima/frente
+                Primitivo(PrimitiveType.Cube, t, "Espada", new Vector3(0.74f, 1.28f, 0.30f), new Vector3(0.11f, 1.35f, 0.26f), new Color(0.88f, 0.92f, 0.98f), 0f, new Vector3(0f, 0f, -14f));
+                Primitivo(PrimitiveType.Cube, t, "Guarda", new Vector3(0.60f, 0.66f, 0.30f), new Vector3(0.34f, 0.09f, 0.26f), new Color(0.92f, 0.75f, 0.30f));
+                // Escudo de madeira com coracao prateado
+                Primitivo(PrimitiveType.Cylinder, t, "Escudo", new Vector3(-0.78f, 1.00f, 0.22f), new Vector3(0.88f, 0.06f, 0.88f), new Color(0.55f, 0.38f, 0.22f), 0f, new Vector3(90f, 0f, 0f));
+                Primitivo(PrimitiveType.Sphere, t, "Coracao", new Vector3(-0.78f, 1.06f, 0.32f), new Vector3(0.34f, 0.34f, 0.16f), prata, 0.35f);
+                Cone(t, "CoracaoPonta", new Vector3(-0.78f, 0.98f, 0.32f), 0.15f, 0.34f, prata, 10)
+                    .transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
             }
             else
             {
-                Color vestido = new Color(0.85f, 0.35f, 0.55f);
-                Color cabelo = new Color(0.95f, 0.80f, 0.35f);
-                Cone(t, "Vestido", new Vector3(0f, 0f, 0f), 0.42f, 1.15f, vestido, 14);
-                Primitivo(PrimitiveType.Capsule, t, "Tronco", new Vector3(0f, 1.22f, 0f), new Vector3(0.50f, 0.42f, 0.38f), vestido);
-                Primitivo(PrimitiveType.Sphere, t, "Cabeca", new Vector3(0f, 1.66f, 0f), new Vector3(0.40f, 0.44f, 0.40f), pele);
-                Primitivo(PrimitiveType.Sphere, t, "CabeloTopo", new Vector3(0f, 1.78f, -0.05f), new Vector3(0.46f, 0.32f, 0.46f), cabelo);
-                Primitivo(PrimitiveType.Cube, t, "CabeloCostas", new Vector3(0f, 1.25f, -0.24f), new Vector3(0.40f, 0.85f, 0.10f), cabelo);
-                Cone(t, "Tiara", new Vector3(0f, 1.86f, 0f), 0.16f, 0.18f, new Color(0.95f, 0.80f, 0.25f), 8);
-                Primitivo(PrimitiveType.Cylinder, t, "BracoE", new Vector3(-0.36f, 1.18f, 0f), new Vector3(0.15f, 0.58f, 0.15f), pele, 0f, new Vector3(0f, 0f, 14f));
-                Primitivo(PrimitiveType.Cylinder, t, "BracoD", new Vector3(0.36f, 1.18f, 0f), new Vector3(0.15f, 0.58f, 0.15f), pele, 0f, new Vector3(0f, 0f, -14f));
-                // Cajado com orbe brilhante
-                Primitivo(PrimitiveType.Cylinder, t, "Cajado", new Vector3(0.50f, 0.95f, 0.10f), new Vector3(0.07f, 1.9f, 0.07f), new Color(0.45f, 0.30f, 0.18f));
-                Primitivo(PrimitiveType.Sphere, t, "Orbe", new Vector3(0.50f, 1.98f, 0.10f), new Vector3(0.24f, 0.24f, 0.24f), new Color(0.55f, 0.85f, 1.00f), 0.9f);
+                pele = new Color(0.72f, 0.50f, 0.36f); // pele morena
+                Color verde = new Color(0.30f, 0.65f, 0.38f);
+                Color verdeEscuro = new Color(0.20f, 0.48f, 0.28f);
+                Color ruivo = new Color(0.38f, 0.24f, 0.14f); // cabelo castanho cacheado
+                Color marrom = new Color(0.45f, 0.30f, 0.16f);
+                Cone(t, "Vestido", new Vector3(0f, 0f, 0f), 0.48f, 1.25f, verde, 14);
+                Primitivo(PrimitiveType.Cylinder, t, "Tronco", new Vector3(0f, 1.10f, 0f), new Vector3(0.62f, 0.17f, 0.62f), verdeEscuro);
+                Primitivo(PrimitiveType.Cube, t, "Cinto", new Vector3(0f, 0.92f, 0f), new Vector3(0.66f, 0.14f, 0.66f), marrom);
+                Primitivo(PrimitiveType.Cube, t, "BotaE", new Vector3(-0.20f, 0.08f, 0.10f), new Vector3(0.26f, 0.16f, 0.44f), marrom);
+                Primitivo(PrimitiveType.Cube, t, "BotaD", new Vector3(0.20f, 0.08f, 0.10f), new Vector3(0.26f, 0.16f, 0.44f), marrom);
+                Primitivo(PrimitiveType.Cylinder, t, "BracoE", new Vector3(-0.48f, 1.02f, 0.05f), new Vector3(0.24f, 0.30f, 0.24f), verde);
+                Primitivo(PrimitiveType.Cylinder, t, "BracoD", new Vector3(0.48f, 1.02f, 0.05f), new Vector3(0.24f, 0.30f, 0.24f), verde);
+                Primitivo(PrimitiveType.Sphere, t, "MaoE", new Vector3(-0.48f, 0.68f, 0.08f), new Vector3(0.24f, 0.24f, 0.24f), pele);
+                Primitivo(PrimitiveType.Sphere, t, "MaoD", new Vector3(0.48f, 0.68f, 0.08f), new Vector3(0.24f, 0.24f, 0.24f), pele);
+                Primitivo(PrimitiveType.Sphere, t, "Cabeca", new Vector3(0f, 1.86f, 0f), new Vector3(0.84f, 0.84f, 0.84f), pele);
+                Primitivo(PrimitiveType.Sphere, t, "Cabelo", new Vector3(0f, 2.02f, -0.14f), new Vector3(1.06f, 0.92f, 1.02f), ruivo);
+                // Cachos volumosos em volta da cabeca + folhinha verde
+                for (int i = 0; i < 7; i++)
+                {
+                    float ang = i * Mathf.PI * 2f / 7f;
+                    Primitivo(PrimitiveType.Sphere, t, "Cacho" + i,
+                        new Vector3(Mathf.Cos(ang) * 0.44f, 1.92f + Mathf.Sin(ang * 2f) * 0.10f,
+                                    -0.14f + Mathf.Sin(ang) * 0.42f),
+                        new Vector3(0.42f, 0.42f, 0.42f), ruivo);
+                }
+                Primitivo(PrimitiveType.Sphere, t, "Folhinha", new Vector3(0.38f, 2.34f, 0.18f), new Vector3(0.30f, 0.12f, 0.20f), new Color(0.35f, 0.80f, 0.35f), 0.3f, new Vector3(0f, 0f, -28f));
+                // Capa verde atras
+                Primitivo(PrimitiveType.Cube, t, "Capa", new Vector3(0f, 0.92f, -0.36f), new Vector3(0.80f, 1.20f, 0.10f), verdeEscuro, 0f, new Vector3(8f, 0f, 0f));
+                // Tranca ruiva do lado
+                for (int i = 0; i < 4; i++)
+                {
+                    float d = 0.30f - i * 0.03f;
+                    Primitivo(PrimitiveType.Sphere, t, "Tranca" + i,
+                              new Vector3(0.42f + (i % 2) * 0.08f, 1.72f - i * 0.26f, -0.18f),
+                              new Vector3(d, d, d), ruivo);
+                }
+                Primitivo(PrimitiveType.Sphere, t, "LacoTranca", new Vector3(0.50f, 0.66f, -0.18f), new Vector3(0.16f, 0.16f, 0.16f), new Color(0.35f, 0.70f, 0.85f));
+                Primitivo(PrimitiveType.Sphere, t, "OlhoE", new Vector3(-0.16f, 1.88f, 0.39f), new Vector3(0.11f, 0.11f, 0.11f), olho);
+                Primitivo(PrimitiveType.Sphere, t, "OlhoD", new Vector3(0.16f, 1.88f, 0.39f), new Vector3(0.11f, 0.11f, 0.11f), olho);
+                // Cajado com estrela brilhante
+                Primitivo(PrimitiveType.Cylinder, t, "Cajado", new Vector3(0.66f, 1.05f, 0.18f), new Vector3(0.11f, 0.95f, 0.11f), marrom, 0f, new Vector3(0f, 0f, -8f));
+                Color estrela = new Color(1.00f, 0.85f, 0.25f);
+                Primitivo(PrimitiveType.Sphere, t, "Estrela", new Vector3(0.80f, 2.02f, 0.18f), new Vector3(0.34f, 0.34f, 0.34f), estrela, 0.9f);
+                Primitivo(PrimitiveType.Cube, t, "EstrelaH", new Vector3(0.80f, 2.02f, 0.18f), new Vector3(0.62f, 0.14f, 0.14f), estrela, 0.9f);
+                Primitivo(PrimitiveType.Cube, t, "EstrelaV", new Vector3(0.80f, 2.02f, 0.18f), new Vector3(0.14f, 0.62f, 0.14f), estrela, 0.9f);
+                // Arco nas costas (arqueira)
+                Primitivo(PrimitiveType.Cylinder, t, "ArcoE", new Vector3(-0.30f, 1.25f, -0.34f), new Vector3(0.08f, 0.65f, 0.08f), marrom, 0f, new Vector3(0f, 0f, 24f));
+                Primitivo(PrimitiveType.Cylinder, t, "ArcoD", new Vector3(-0.02f, 1.25f, -0.34f), new Vector3(0.08f, 0.65f, 0.08f), marrom, 0f, new Vector3(0f, 0f, -24f));
             }
+            return raiz;
+        }
+
+        // A filha (bebe de ursinho da referencia): resgate e intro.
+        public static GameObject CriarFilha()
+        {
+            GameObject modelo = TentarModelo("Modelos3D/Herois/Filha", 1.4f, "Filha");
+            if (modelo != null) return modelo;
+
+            var raiz = new GameObject("Filha_Provisorio");
+            Transform t = raiz.transform;
+            Color pele = new Color(1.00f, 0.87f, 0.72f);
+            Color rosa = new Color(0.42f, 0.78f, 0.42f); // vestido verde
+            Color castanho = new Color(0.50f, 0.32f, 0.18f);
+            Cone(t, "Vestido", new Vector3(0f, 0f, 0f), 0.36f, 0.85f, rosa, 14);
+            Primitivo(PrimitiveType.Cube, t, "SapatoE", new Vector3(-0.15f, 0.06f, 0.08f), new Vector3(0.20f, 0.12f, 0.34f), new Color(0.85f, 0.35f, 0.45f));
+            Primitivo(PrimitiveType.Cube, t, "SapatoD", new Vector3(0.15f, 0.06f, 0.08f), new Vector3(0.20f, 0.12f, 0.34f), new Color(0.85f, 0.35f, 0.45f));
+            Primitivo(PrimitiveType.Cylinder, t, "BracoE", new Vector3(-0.34f, 0.72f, 0.10f), new Vector3(0.18f, 0.21f, 0.18f), rosa);
+            Primitivo(PrimitiveType.Cylinder, t, "BracoD", new Vector3(0.34f, 0.72f, 0.10f), new Vector3(0.18f, 0.21f, 0.18f), rosa);
+            Primitivo(PrimitiveType.Sphere, t, "Cabeca", new Vector3(0f, 1.22f, 0f), new Vector3(0.68f, 0.68f, 0.68f), pele);
+            Primitivo(PrimitiveType.Sphere, t, "Cabelo", new Vector3(0f, 1.34f, -0.08f), new Vector3(0.70f, 0.50f, 0.70f), castanho);
+            Primitivo(PrimitiveType.Sphere, t, "MariaChiquinhaE", new Vector3(-0.40f, 1.34f, 0f), new Vector3(0.28f, 0.28f, 0.28f), castanho);
+            Primitivo(PrimitiveType.Sphere, t, "MariaChiquinhaD", new Vector3(0.40f, 1.34f, 0f), new Vector3(0.28f, 0.28f, 0.28f), castanho);
+            // Laco verde no cabelo + lenco vermelho
+            Primitivo(PrimitiveType.Sphere, t, "LacoE", new Vector3(-0.14f, 1.58f, 0.16f), new Vector3(0.26f, 0.16f, 0.12f), new Color(0.35f, 0.82f, 0.40f), 0f, new Vector3(0f, 0f, 24f));
+            Primitivo(PrimitiveType.Sphere, t, "LacoD", new Vector3(0.14f, 1.58f, 0.16f), new Vector3(0.26f, 0.16f, 0.12f), new Color(0.35f, 0.82f, 0.40f), 0f, new Vector3(0f, 0f, -24f));
+            Primitivo(PrimitiveType.Cylinder, t, "Lenco", new Vector3(0f, 0.94f, 0.05f), new Vector3(0.44f, 0.08f, 0.44f), new Color(0.88f, 0.25f, 0.28f));
+            Primitivo(PrimitiveType.Sphere, t, "OlhoE", new Vector3(-0.13f, 1.24f, 0.31f), new Vector3(0.09f, 0.09f, 0.09f), new Color(0.15f, 0.12f, 0.10f));
+            Primitivo(PrimitiveType.Sphere, t, "OlhoD", new Vector3(0.13f, 1.24f, 0.31f), new Vector3(0.09f, 0.09f, 0.09f), new Color(0.15f, 0.12f, 0.10f));
+            // Ursinho segurado na frente
+            Color urso = new Color(0.72f, 0.52f, 0.34f);
+            Primitivo(PrimitiveType.Sphere, t, "UrsoCorpo", new Vector3(0f, 0.62f, 0.42f), new Vector3(0.42f, 0.42f, 0.42f), urso);
+            Primitivo(PrimitiveType.Sphere, t, "UrsoCabeca", new Vector3(0f, 0.98f, 0.42f), new Vector3(0.34f, 0.34f, 0.34f), urso);
+            Primitivo(PrimitiveType.Sphere, t, "UrsoOrelhaE", new Vector3(-0.16f, 1.14f, 0.42f), new Vector3(0.15f, 0.15f, 0.15f), urso);
+            Primitivo(PrimitiveType.Sphere, t, "UrsoOrelhaD", new Vector3(0.16f, 1.14f, 0.42f), new Vector3(0.15f, 0.15f, 0.15f), urso);
+            Primitivo(PrimitiveType.Sphere, t, "UrsoFocinho", new Vector3(0f, 0.92f, 0.57f), new Vector3(0.16f, 0.16f, 0.16f), new Color(0.92f, 0.80f, 0.62f));
             return raiz;
         }
 
@@ -207,13 +301,13 @@ namespace QuestForHer
         public static GameObject CriarMonstro(MonstroDef def, bool chefeOuElite)
         {
             string pasta = chefeOuElite ? "Modelos3D/Chefes/" : "Modelos3D/Monstros/";
-            float altura = (chefeOuElite ? 3.4f : 1.9f) * def.escala;
+            float altura = (chefeOuElite ? 4.4f : 2.5f) * def.escala;
             GameObject modelo = TentarModelo(pasta + def.modelo, altura, def.modelo);
             if (modelo != null) return modelo;
 
             var raiz = new GameObject(def.modelo + "_Provisorio");
             Transform t = raiz.transform;
-            float s = chefeOuElite ? 1.7f : 1f;
+            float s = chefeOuElite ? 2.1f : 1.3f;
             Color cor = def.cor;
             Color det = def.detalhe;
 
@@ -292,6 +386,7 @@ namespace QuestForHer
                     Olhos(t, new Vector3(0f, 1.78f, 0.23f) * s, 0.13f * s, det);
                     break;
             }
+            AdicionarAcessorio(t, def, s);
             if (chefeOuElite)
             {
                 // Coroa simples para destacar chefes/elites provisorios.
@@ -299,6 +394,82 @@ namespace QuestForHer
                           new Vector3(0.55f, 0.16f, 0.55f) * s, new Color(0.95f, 0.80f, 0.25f), 0.35f);
             }
             return raiz;
+        }
+
+        // Acessorio visual por monstro (diferencia os 10 de cada regiao
+        // mesmo com a mesma forma base).
+        static void AdicionarAcessorio(Transform t, MonstroDef def, float s)
+        {
+            float topo = (def.forma == 4 ? 2.15f : def.forma == 2 ? 1.75f :
+                          def.forma == 3 ? 1.25f : def.forma == 5 ? 1.30f :
+                          def.forma == 1 ? 1.30f : 2.05f) * s;
+            Color det = def.detalhe;
+            switch (def.acessorio)
+            {
+                case 1: // chifres
+                    Cone(t, "ChifreAcessE", new Vector3(-0.34f * s, topo, 0f), 0.11f * s, 0.55f * s, det, 8)
+                        .transform.localRotation = Quaternion.Euler(0f, 0f, 24f);
+                    Cone(t, "ChifreAcessD", new Vector3(0.34f * s, topo, 0f), 0.11f * s, 0.55f * s, det, 8)
+                        .transform.localRotation = Quaternion.Euler(0f, 0f, -24f);
+                    break;
+                case 2: // crista
+                    for (int i = 0; i < 3; i++)
+                        Cone(t, "Crista" + i,
+                             new Vector3(0f, topo - i * 0.10f * s, -0.12f * s - i * 0.30f * s),
+                             0.15f * s, (0.55f - i * 0.10f) * s, det, 8);
+                    break;
+                case 3: // cristal nas costas
+                    Cone(t, "CristalCostas", new Vector3(0f, topo - 0.55f * s, -0.38f * s),
+                         0.21f * s, 0.95f * s, det, 6)
+                        .transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
+                    Cone(t, "CristalCostas2", new Vector3(0.30f * s, topo - 0.70f * s, -0.42f * s),
+                         0.14f * s, 0.62f * s, det, 6);
+                    break;
+                case 4: // chapeu
+                    Primitivo(PrimitiveType.Cylinder, t, "ChapeuAba",
+                              new Vector3(0f, topo - 0.06f * s, 0f),
+                              new Vector3(0.95f, 0.05f, 0.95f) * s, det);
+                    Primitivo(PrimitiveType.Cylinder, t, "ChapeuTopo",
+                              new Vector3(0f, topo + 0.16f * s, 0f),
+                              new Vector3(0.58f, 0.21f, 0.58f) * s, det);
+                    break;
+                case 5: // orelhas
+                    Cone(t, "OrelhaAcessE", new Vector3(-0.36f * s, topo - 0.05f * s, 0f),
+                         0.13f * s, 0.52f * s, def.cor, 8);
+                    Cone(t, "OrelhaAcessD", new Vector3(0.36f * s, topo - 0.05f * s, 0f),
+                         0.13f * s, 0.52f * s, def.cor, 8);
+                    break;
+                case 6: // tentaculos
+                    for (int i = -2; i <= 2; i++)
+                    {
+                        Primitivo(PrimitiveType.Cylinder, t, "Tentaculo" + (i + 2),
+                                  new Vector3(i * 0.34f * s, 0.42f * s, -0.15f * s),
+                                  new Vector3(0.20f, 0.48f, 0.20f) * s, def.cor,
+                                  0f, new Vector3(18f, 0f, i * 14f));
+                        Primitivo(PrimitiveType.Sphere, t, "TentaculoPonta" + (i + 2),
+                                  new Vector3(i * 0.46f * s, 0.05f * s, -0.30f * s),
+                                  new Vector3(0.24f, 0.24f, 0.24f) * s, det);
+                    }
+                    break;
+                case 7: // cauda longa com ponta
+                    Primitivo(PrimitiveType.Cylinder, t, "CaudaLonga",
+                              new Vector3(0f, 1.05f * s, -1.05f * s),
+                              new Vector3(0.20f, 0.68f, 0.20f) * s, def.cor,
+                              0f, new Vector3(58f, 0f, 0f));
+                    Cone(t, "CaudaPonta", new Vector3(0f, 1.55f * s, -1.55f * s),
+                         0.15f * s, 0.55f * s, det, 8);
+                    break;
+                case 8: // asas pequenas
+                    Primitivo(PrimitiveType.Cube, t, "AsaPequenaE",
+                              new Vector3(-0.72f * s, 1.55f * s, -0.30f * s),
+                              new Vector3(0.85f, 0.08f, 0.55f) * s, det,
+                              0f, new Vector3(0f, 0f, 26f));
+                    Primitivo(PrimitiveType.Cube, t, "AsaPequenaD",
+                              new Vector3(0.72f * s, 1.55f * s, -0.30f * s),
+                              new Vector3(0.85f, 0.08f, 0.55f) * s, det,
+                              0f, new Vector3(0f, 0f, -26f));
+                    break;
+            }
         }
 
         static void Olhos(Transform pai, Vector3 centro, float distancia, Color cor)

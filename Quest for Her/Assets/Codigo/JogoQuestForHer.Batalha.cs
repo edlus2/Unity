@@ -18,6 +18,7 @@ namespace QuestForHer
         CasaDados casaBatalha;
         bool mostrandoItensBatalha;
         int turnoBatalha;
+        GameObject anelBatalha;
 
         void AdicionarLog(string texto)
         {
@@ -35,6 +36,12 @@ namespace QuestForHer
             batalhaOcupada = false;
             logBatalha.Clear();
             DefinirInimigo(novoInimigo);
+            if (anelBatalha != null) Destroy(anelBatalha);
+            Vector3 meio = (heroiT.position + inimigoObj.transform.position) * 0.5f;
+            anelBatalha = ModelosQuest.Primitivo(PrimitiveType.Cylinder, transform,
+                "AnelBatalha", new Vector3(meio.x, 0.16f, meio.z),
+                new Vector3(13f, 0.14f, 13f),
+                Catalogo.CoresRegiao[Mathf.Clamp(casa.regiao, 0, 6)], 0.22f);
             tela = Tela.Batalha;
             AdicionarLog(intro);
             sons.Tocar("golpe");
@@ -51,7 +58,7 @@ namespace QuestForHer
             frente.y = 0f;
             if (frente.sqrMagnitude < 0.01f) frente = Vector3.forward;
             frente.Normalize();
-            Vector3 pos = heroiT.position + frente * 6.5f;
+            Vector3 pos = heroiT.position + frente * 7.6f;
             pos.y = 0.10f;
             inimigoObj.transform.position = pos;
             inimigoObj.transform.rotation =
@@ -62,7 +69,7 @@ namespace QuestForHer
         void IniciarBatalhaComum(CasaDados casa)
         {
             int regiao = Mathf.Clamp(casa.regiao, 1, 6);
-            MonstroDef def = Regras.SortearMonstro(regiao);
+            MonstroDef def = Regras.SortearMonstro(regiao, casa.nivel);
             Inimigo novo = Regras.CriarInimigo(def, regiao, casa.nivel, false, false);
             PrepararBatalha(casa, 0, novo,
                 "Um " + def.nome + " apareceu no caminho!");
@@ -83,7 +90,7 @@ namespace QuestForHer
                 MonstroDef elite = Catalogo.ElitesArena[casa.regiao - 1];
                 return Regras.CriarInimigo(elite, casa.regiao, casa.nivel, false, true);
             }
-            MonstroDef def = Regras.SortearMonstro(casa.regiao);
+            MonstroDef def = Regras.SortearMonstro(casa.regiao, casa.nivel + etapa);
             return Regras.CriarInimigo(def, casa.regiao, casa.nivel + etapa, false, false);
         }
 
@@ -101,7 +108,7 @@ namespace QuestForHer
             Inimigo novo = Regras.CriarInimigo(Catalogo.ChefeFinal, 6, casa.nivel, true, false);
             PrepararBatalha(casa, 3, novo,
                 "\"Você veio buscar sua filha, " + NomeHeroi() +
-                "? Então passe por mim!\" - Chefe das Sombras");
+                "? Então passe por mim!\" - Soberano das Sombras");
         }
 
         // ---------------- Acoes do jogador ----------------
@@ -392,12 +399,13 @@ namespace QuestForHer
             {
                 save.chefeFinalDerrotado = true;
                 sons.Tocar("chave");
-                titulo = "O Chefe das Sombras caiu!";
+                titulo = "O Soberano das Sombras caiu!";
                 texto += "\n\nAtrás do trono, uma porta se abre... e lá está ela, " +
                          "correndo para os seus braços.";
                 depois = delegate
                 {
                     EncerrarBatalhaParaMapa();
+                    MostrarFilhaAoLado();
                     tela = Tela.Vitoria;
                 };
             }
@@ -435,6 +443,8 @@ namespace QuestForHer
         void EncerrarBatalhaParaMapa()
         {
             if (inimigoObj != null) Destroy(inimigoObj);
+            if (anelBatalha != null) Destroy(anelBatalha);
+            anelBatalha = null;
             inimigoObj = null;
             inimigo = null;
             mostrandoItensBatalha = false;

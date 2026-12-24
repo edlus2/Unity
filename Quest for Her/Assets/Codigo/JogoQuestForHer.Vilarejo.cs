@@ -2,8 +2,11 @@ using UnityEngine;
 
 namespace QuestForHer
 {
-    // Vilarejo Inicial (mercado, ferreiro, hospedaria, taverna, banco,
-    // bolsa/status) e loja ambulante das casas neutras.
+    // Vilarejo Inicial: no Lote 2 ele tem area interna jogavel
+    // (area interna do MapaQuest); aqui ficam os paineis de
+    // servico (mercado, ferreiro, hospedaria, taverna, banco,
+    // bolsa/status), abertos de dentro do vilarejo, da bolsa no mapa
+    // ou da loja ambulante das casas neutras.
     public partial class JogoQuestForHer
     {
         // 0 menu, 1 loja, 2 ferreiro, 3 hospedaria, 4 taverna, 5 banco, 6 bolsa
@@ -13,15 +16,20 @@ namespace QuestForHer
         string mensagemVilarejo = "";
         int dicaIndice;
 
+        // Entrar no vilarejo = andar la dentro (area interna 3D).
         void AbrirVilarejo()
         {
+            EntrarVilarejoInterno();
+        }
+
+        void AbrirServicoVilarejo(int subTela)
+        {
             tela = Tela.Vilarejo;
-            subTelaVilarejo = 0;
+            subTelaVilarejo = subTela;
             lojaAmbulante = false;
             apenasBolsa = false;
-            mensagemVilarejo = "Bem-vindo ao Vilarejo Inicial, " + NomeHeroi() +
-                               ". Descanse, compre equipamentos e guarde o ouro no banco.";
-            sons.Tocar("cura");
+            origemVilarejo = 1;
+            mensagemVilarejo = "";
         }
 
         void AbrirLojaAmbulante()
@@ -30,6 +38,7 @@ namespace QuestForHer
             subTelaVilarejo = 1;
             lojaAmbulante = true;
             apenasBolsa = false;
+            origemVilarejo = 3;
             mensagemVilarejo = "Mercador ambulante: \"Só o básico, viajante, e um " +
                                "pouquinho mais caro que na cidade.\"";
         }
@@ -40,26 +49,44 @@ namespace QuestForHer
             subTelaVilarejo = 6;
             lojaAmbulante = false;
             apenasBolsa = true;
+            origemVilarejo = 2;
             mensagemVilarejo = "";
         }
 
         void FecharVilarejo()
         {
             Salvar();
-            tela = Tela.Mapa;
-            estadoMapa = EstadoMapa.AguardandoRoleta;
+            sons.Tocar("clique");
+            if (origemVilarejo == 1)
+            {
+                // Volta a andar dentro do vilarejo
+                tela = Tela.VilarejoInterno;
+            }
+            else
+            {
+                tela = Tela.Mapa;
+                estadoMapa = EstadoMapa.AguardandoRoleta;
+            }
         }
 
         void DesenharVilarejo()
         {
             DesenharHud();
-            float topo = 78f * escalaUI;
+            float topo = 92f * escalaUI;
             float altura = Screen.height - topo - 16f * escalaUI;
-            Rect menu = new Rect(16f * escalaUI, topo, 250f * escalaUI, altura);
-            Rect conteudo = new Rect(menu.xMax + 14f * escalaUI, topo,
-                                     Screen.width - menu.xMax - 30f * escalaUI, altura);
-            Painel(menu);
+            bool deDentro = origemVilarejo == 1;
+            Rect menu = new Rect(16f * escalaUI, topo, 270f * escalaUI, altura);
+            Rect conteudo = deDentro
+                ? new Rect(16f * escalaUI, topo, Screen.width - 32f * escalaUI, altura)
+                : new Rect(menu.xMax + 14f * escalaUI, topo,
+                           Screen.width - menu.xMax - 30f * escalaUI, altura);
+            if (!deDentro) Painel(menu);
             Painel(conteudo);
+            if (deDentro)
+            {
+                DesenharServicoDeDentro(conteudo);
+                return;
+            }
 
             GUI.Label(new Rect(menu.x + 14f * escalaUI, menu.y + 10f * escalaUI,
                                menu.width - 28f * escalaUI, 40f * escalaUI),
@@ -115,6 +142,38 @@ namespace QuestForHer
                                     conteudo.width - 44f * escalaUI, 60f * escalaUI);
                 Painel(msg, true);
                 GUI.Label(msg, mensagemVilarejo, estiloTextoCentro);
+            }
+        }
+
+        void DesenharServicoDeDentro(Rect conteudo)
+        {
+            Rect area = new Rect(conteudo.x + 26f * escalaUI, conteudo.y + 18f * escalaUI,
+                                 conteudo.width - 52f * escalaUI,
+                                 conteudo.height - 190f * escalaUI);
+            switch (subTelaVilarejo)
+            {
+                case 1: DesenharLoja(area); break;
+                case 2: DesenharFerreiro(area); break;
+                case 3: DesenharHospedaria(area); break;
+                case 4: DesenharTaverna(area); break;
+                case 5: DesenharBanco(area); break;
+                case 6: DesenharBolsa(area); break;
+                default: DesenharMenuVilarejo(area); break;
+            }
+            if (!string.IsNullOrEmpty(mensagemVilarejo))
+            {
+                Rect msg = new Rect(conteudo.x + 26f * escalaUI,
+                                    conteudo.yMax - 150f * escalaUI,
+                                    conteudo.width - 52f * escalaUI, 62f * escalaUI);
+                Painel(msg, true);
+                GUI.Label(msg, mensagemVilarejo, estiloTextoCentro);
+            }
+            if (Botao(new Rect(conteudo.x + 26f * escalaUI,
+                               conteudo.yMax - 76f * escalaUI,
+                               380f * escalaUI, 60f * escalaUI),
+                      "VOLTAR AO VILAREJO  (B)", true))
+            {
+                FecharVilarejo();
             }
         }
 
@@ -477,7 +536,7 @@ namespace QuestForHer
 
             float x = area.x + coluna + 24f * escalaUI;
             GUI.Label(new Rect(x, area.y + 56f * escalaUI, coluna, 34f * escalaUI),
-                      "Itens (toque para usar):", estiloTexto);
+                      "Itens (selecione e confirme para usar):", estiloTexto);
             float y = area.y + 98f * escalaUI;
             for (int i = 0; i < Catalogo.Itens.Length; i++)
             {

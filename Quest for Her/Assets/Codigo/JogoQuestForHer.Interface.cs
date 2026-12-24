@@ -37,21 +37,21 @@ namespace QuestForHer
 
         void PrepararEstilos()
         {
-            escalaUI = Mathf.Clamp(Screen.height / 900f, 0.72f, 1.30f);
+            escalaUI = Mathf.Clamp(Screen.height / 780f, 0.85f, 1.60f);
             if (estiloPainel == null)
             {
                 estiloPainel = new GUIStyle(GUI.skin.box);
-                estiloPainel.normal.background = TexCor(new Color(0.13f, 0.16f, 0.24f, 0.92f));
+                estiloPainel.normal.background = TexCor(new Color(0.24f, 0.17f, 0.11f, 0.94f));
                 estiloPainel.border = new RectOffset(2, 2, 2, 2);
 
                 estiloPainelEscuro = new GUIStyle(GUI.skin.box);
-                estiloPainelEscuro.normal.background = TexCor(new Color(0.05f, 0.06f, 0.10f, 0.88f));
+                estiloPainelEscuro.normal.background = TexCor(new Color(0.14f, 0.10f, 0.07f, 0.92f));
                 estiloPainelEscuro.border = new RectOffset(2, 2, 2, 2);
 
                 estiloTitulo = new GUIStyle(GUI.skin.label);
                 estiloTitulo.alignment = TextAnchor.MiddleCenter;
                 estiloTitulo.fontStyle = FontStyle.Bold;
-                estiloTitulo.normal.textColor = new Color(1f, 0.88f, 0.55f);
+                estiloTitulo.normal.textColor = new Color(1f, 0.85f, 0.42f);
                 estiloTitulo.wordWrap = true;
 
                 estiloSubtitulo = new GUIStyle(GUI.skin.label);
@@ -61,7 +61,7 @@ namespace QuestForHer
                 estiloSubtitulo.wordWrap = true;
 
                 estiloTexto = new GUIStyle(GUI.skin.label);
-                estiloTexto.normal.textColor = Color.white;
+                estiloTexto.normal.textColor = new Color(1f, 0.96f, 0.88f);
                 estiloTexto.wordWrap = true;
 
                 estiloTextoCentro = new GUIStyle(estiloTexto);
@@ -77,31 +77,51 @@ namespace QuestForHer
                 estiloBotao = new GUIStyle(GUI.skin.button);
                 estiloBotao.fontStyle = FontStyle.Bold;
                 estiloBotao.wordWrap = true;
-                estiloBotao.normal.background = TexCor(new Color(0.20f, 0.34f, 0.55f, 0.96f));
-                estiloBotao.hover.background = TexCor(new Color(0.28f, 0.46f, 0.72f, 0.98f));
-                estiloBotao.active.background = TexCor(new Color(0.16f, 0.28f, 0.46f, 0.98f));
+                estiloBotao.normal.background = TexCor(new Color(0.46f, 0.31f, 0.17f, 0.97f));
+                estiloBotao.hover.background = TexCor(new Color(0.60f, 0.41f, 0.22f, 0.98f));
+                estiloBotao.active.background = TexCor(new Color(0.38f, 0.25f, 0.13f, 0.98f));
                 estiloBotao.normal.textColor = Color.white;
                 estiloBotao.hover.textColor = Color.white;
                 estiloBotao.active.textColor = Color.white;
 
                 estiloBotaoGrande = new GUIStyle(estiloBotao);
-                estiloBotaoGrande.normal.background = TexCor(new Color(0.72f, 0.45f, 0.14f, 0.97f));
-                estiloBotaoGrande.hover.background = TexCor(new Color(0.88f, 0.56f, 0.18f, 0.99f));
+                estiloBotaoGrande.normal.background = TexCor(new Color(0.78f, 0.52f, 0.16f, 0.98f));
+                estiloBotaoGrande.hover.background = TexCor(new Color(0.92f, 0.64f, 0.20f, 0.99f));
                 estiloBotaoGrande.active.background = TexCor(new Color(0.60f, 0.37f, 0.12f, 0.99f));
             }
-            estiloTitulo.fontSize = Mathf.RoundToInt(52f * escalaUI);
-            estiloSubtitulo.fontSize = Mathf.RoundToInt(26f * escalaUI);
-            estiloTexto.fontSize = Mathf.RoundToInt(19f * escalaUI);
+            estiloTitulo.fontSize = Mathf.RoundToInt(58f * escalaUI);
+            estiloSubtitulo.fontSize = Mathf.RoundToInt(30f * escalaUI);
+            estiloTexto.fontSize = Mathf.RoundToInt(22f * escalaUI);
             estiloTextoCentro.fontSize = estiloTexto.fontSize;
-            estiloPequeno.fontSize = Mathf.RoundToInt(15f * escalaUI);
+            estiloPequeno.fontSize = Mathf.RoundToInt(17f * escalaUI);
             estiloPequenoCentro.fontSize = estiloPequeno.fontSize;
-            estiloBotao.fontSize = Mathf.RoundToInt(18f * escalaUI);
-            estiloBotaoGrande.fontSize = Mathf.RoundToInt(24f * escalaUI);
+            estiloBotao.fontSize = Mathf.RoundToInt(21f * escalaUI);
+            estiloBotaoGrande.fontSize = Mathf.RoundToInt(27f * escalaUI);
         }
 
+        // Botao navegavel: mouse continua valendo, mas o foco dourado
+        // anda com setas/WASD/analogico/D-pad e confirma com A/Enter.
         bool Botao(Rect rect, string texto, bool grande = false)
         {
+            int indice = totalBotoesFrame++;
+            botoesHabilitadosFrame.Add(GUI.enabled);
+            bool focado = GUI.enabled && indice == focoIndice;
+            if (focado)
+            {
+                Rect brilho = new Rect(rect.x - 4f * escalaUI, rect.y - 4f * escalaUI,
+                                       rect.width + 8f * escalaUI, rect.height + 8f * escalaUI);
+                GUI.DrawTexture(brilho, TexCor(new Color(1f, 0.82f, 0.30f, 0.95f)));
+            }
+            Color fundoAnterior = GUI.backgroundColor;
+            if (focado) GUI.backgroundColor = new Color(1.25f, 1.12f, 0.75f);
             bool clicou = GUI.Button(rect, texto, grande ? estiloBotaoGrande : estiloBotao);
+            GUI.backgroundColor = fundoAnterior;
+            if (focado && confirmarPendente &&
+                Event.current.type == EventType.Repaint)
+            {
+                confirmarPendente = false;
+                clicou = true;
+            }
             if (clicou) sons.Tocar("clique");
             return clicou;
         }
@@ -124,10 +144,35 @@ namespace QuestForHer
         void OnGUI()
         {
             PrepararEstilos();
+            totalBotoesFrame = 0;
+            botoesHabilitadosFrame.Clear();
+            DesenharInterface();
+            botoesHabilitadosUltimo = new List<bool>(botoesHabilitadosFrame);
+        }
 
+        void DesenharInterface()
+        {
+            if (mapaMundiAberto)
+            {
+                DesenharMapaMundi();
+                return;
+            }
+            if (bauAberto)
+            {
+                DesenharHud();
+                DesenharBau();
+                return;
+            }
+            if (dialogoAberto)
+            {
+                DesenharHud();
+                DesenharDialogo();
+                return;
+            }
             if (mensagemAberta || promptAberto)
             {
-                if (tela == Tela.Mapa || tela == Tela.Vilarejo || tela == Tela.Batalha)
+                if (tela == Tela.Mapa || tela == Tela.Vilarejo ||
+                    tela == Tela.VilarejoInterno || tela == Tela.Batalha)
                     DesenharHud();
                 DesenharOverlays();
                 return;
@@ -140,6 +185,7 @@ namespace QuestForHer
                 case Tela.ComoJogar: DesenharComoJogar(); break;
                 case Tela.Mapa: DesenharMapa(); break;
                 case Tela.Vilarejo: DesenharVilarejo(); break;
+                case Tela.VilarejoInterno: DesenharVilarejoInterno(); break;
                 case Tela.Batalha: DesenharBatalha(); break;
                 case Tela.Vitoria: DesenharVitoria(); break;
             }
@@ -147,7 +193,7 @@ namespace QuestForHer
 
         void DesenharHud()
         {
-            float alt = 62f * escalaUI;
+            float alt = 76f * escalaUI;
             Painel(new Rect(0f, 0f, Screen.width, alt), true);
             float x = 14f * escalaUI;
             GUI.Label(new Rect(x, 4f * escalaUI, 190f * escalaUI, 30f * escalaUI),
@@ -168,7 +214,7 @@ namespace QuestForHer
             GUI.Label(new Rect(x, 32f * escalaUI, 210f * escalaUI, 24f * escalaUI),
                       "Banco: " + save.banco, estiloPequeno);
             x += 205f * escalaUI;
-            string[] letras = { "F", "A", "T", "N", "G" };
+            string[] letras = { "F", "A", "T", "Fl", "G" };
             for (int i = 0; i < 5; i++)
             {
                 Rect r = new Rect(x + i * 40f * escalaUI, 12f * escalaUI,
@@ -204,7 +250,7 @@ namespace QuestForHer
                       "Jornada por Ela", estiloSubtitulo);
             GUI.Label(new Rect(painel.x + margem, painel.y + 142f * escalaUI,
                                largura - margem * 2f, 74f * escalaUI),
-                      "O Chefe das Sombras raptou sua filha. Colete as 5 chaves, " +
+                      "O Soberano das Sombras raptou sua filha. Colete as 5 chaves, " +
                       "abra o Portão das 5 Chaves e resgate-a no Reino das Sombras.",
                       estiloTextoCentro);
 
@@ -266,19 +312,20 @@ namespace QuestForHer
                       "Quem parte em busca dela?", estiloSubtitulo);
             GUI.Label(new Rect(painel.x + 30f * escalaUI, painel.y + 72f * escalaUI,
                                largura - 60f * escalaUI, 34f * escalaUI),
-                      "Um dos pais fica protegendo o vilarejo. O outro enfrenta o mundo. " +
-                      "(valores provisórios)", estiloPequenoCentro);
+                      "A filha bebê, de vestido verde e ursinho, foi levada pelo " +
+                      "Soberano das Sombras. Um dos pais fica protegendo o vilarejo; " +
+                      "o outro enfrenta o mundo para resgatá-la.", estiloPequenoCentro);
 
             float cardW = (largura - 90f * escalaUI) / 2f;
             float cardY = painel.y + 122f * escalaUI;
             float cardH = altura - 230f * escalaUI;
             DesenharCardHeroi(new Rect(painel.x + 30f * escalaUI, cardY, cardW, cardH), 0,
-                "O PAI",
-                "Cavaleiro de espada e escudo.\nMais HP e ataque físico.\n\n" +
+                "O PAI - O GUARDIÃO",
+                "Cabelo preto, armadura prata, capa e\nlenço vermelhos, espada grande e\nescudo de madeira com coração prateado.\nMais HP e ataque físico.\n\n" +
                 "HP 120    MP 30\nAtaque 14    Defesa 9\nMagia 10");
             DesenharCardHeroi(new Rect(painel.x + 60f * escalaUI + cardW, cardY, cardW, cardH), 1,
-                "A MÃE",
-                "Maga de cajado e coragem.\nMais MP e magia.\n\n" +
+                "A MÃE - A ESTRATEGISTA",
+                "Pele morena, cabelo cacheado com\nfolhinha, roupa e capa verdes, arco\nnas costas e cajado de estrela dourada.\nMais MP e magia.\n\n" +
                 "HP 100    MP 55\nAtaque 11    Defesa 8\nMagia 16");
 
             if (Botao(new Rect(painel.x + largura / 2f - 130f * escalaUI,
@@ -317,22 +364,28 @@ namespace QuestForHer
                                largura - 60f * escalaUI, 48f * escalaUI),
                       "COMO JOGAR", estiloSubtitulo);
             string texto =
-                "OBJETIVO: colete as 5 chaves derrotando os subchefes do Vulcão, Deserto, " +
+                "OBJETIVO: colete as 5 chaves derrotando os chefes do Vulcão, Deserto, " +
                 "Ilhas da Tempestade, Floresta Anciã e Reino de Gelo. Com as 5, abra o " +
-                "Portão das 5 Chaves ao norte e derrote o Chefe das Sombras para resgatar sua filha.\n\n" +
-                "ROLETA: gire a roleta (botão, Espaço/Enter ou botão A do controle) e ande " +
-                "casa a casa. Nas bifurcações, escolha o caminho com o mouse, setas/WASD + Enter " +
-                "ou teclas 1-9. Rodinha do mouse aproxima/afasta a câmera.\n\n" +
-                "CASAS: X batalha, ? evento/sorte, $ baú, L loja ambulante, V entrada do " +
-                "vilarejo, A arena opcional, C chefe, P portão.\n\n" +
-                "VILAREJO: loja de itens, ferreiro (arma/escudo/cajado/armadura), hospedaria, " +
-                "taverna (missões e dicas) e banco. Guarde ouro no banco: ao ser derrotado, " +
+                "Portão das 5 Chaves ao norte e derrote o Soberano das Sombras para " +
+                "resgatar sua filha.\n\n" +
+                "ROLETA E ANDAR (sem clicar!): gire a roleta 3D com A/Enter/Espaço e " +
+                "ande casa a casa se movendo: setas ou WASD no teclado, analógico " +
+                "esquerdo ou D-pad no Xbox. Cada toque anda uma casa na direção " +
+                "apontada; as casas alcançáveis brilham com seta dourada.\n\n" +
+                "MENUS: setas/WASD/analógico/D-pad movem o foco dourado, A/Enter " +
+                "confirma, B/Esc volta. Start (Tab ou M) abre o mapa-múndi. " +
+                "Rodinha do mouse aproxima/afasta a câmera.\n\n" +
+                "CASAS: vermelha batalha (a maioria), baú com roletinha de prêmios, " +
+                "estrela evento/sorte, bandeira azul loja ambulante, verde entrada " +
+                "do vilarejo, laranja arena opcional, chefe, portão.\n\n" +
+                "VILAREJO POR DENTRO: entre e ande livre até o mercado, ferreiro, " +
+                "hospedaria, taverna e banco. Em casa, converse com quem ficou " +
+                "protegendo o vilarejo. Guarde ouro no banco: ao ser derrotado, " +
                 "você perde parte do ouro carregado, mas o do banco fica.\n\n" +
-                "BATALHA: atacar, magia (custa MP), defender, item ou fugir. De subchefe, " +
+                "BATALHA: atacar, magia (custa MP), defender, item ou fugir. De chefe, " +
                 "arena e chefe final não dá para fugir. Cada monstro tem uma fraqueza " +
-                "(físico ou magia): a taverna conta os segredos.\n\n" +
-                "ARENAS: desafio opcional em cada região, com recompensa única. Perder " +
-                "manda você de volta ao vilarejo.";
+                "(físico ou magia): a taverna conta os segredos. São 10 monstros " +
+                "diferentes em cada região!";
             GUI.Label(new Rect(painel.x + 36f * escalaUI, painel.y + 76f * escalaUI,
                                largura - 72f * escalaUI, altura - 170f * escalaUI),
                       texto, estiloTexto);
@@ -359,12 +412,12 @@ namespace QuestForHer
                 return;
             }
 
-            float baseY = Screen.height - 118f * escalaUI;
+            float baseY = Screen.height - 104f * escalaUI;
             if (toastTimer > 0f && !string.IsNullOrEmpty(toast))
             {
-                float tw = Mathf.Min(900f * escalaUI, Screen.width * 0.92f);
-                Rect toastRect = new Rect((Screen.width - tw) / 2f, baseY - 66f * escalaUI,
-                                          tw, 56f * escalaUI);
+                float tw = Mathf.Min(980f * escalaUI, Screen.width * 0.92f);
+                Rect toastRect = new Rect((Screen.width - tw) / 2f,
+                                          112f * escalaUI, tw, 60f * escalaUI);
                 Painel(toastRect, true);
                 GUI.Label(toastRect, toast, estiloTextoCentro);
             }
@@ -373,103 +426,89 @@ namespace QuestForHer
             {
                 case EstadoMapa.AguardandoRoleta:
                 {
-                    float bw = 340f * escalaUI;
-                    float bh = 72f * escalaUI;
-                    if (Botao(new Rect(Screen.width / 2f - bw / 2f, baseY, bw, bh),
-                              "GIRAR A ROLETA\n(Espaço)", true))
+                    float bh = 78f * escalaUI;
+                    // GIRAR primeiro (foco inicial), a direita da roleta 3D
+                    if (Botao(new Rect(Screen.width / 2f + 150f * escalaUI, baseY,
+                                       330f * escalaUI, bh),
+                              "GIRAR A ROLETA\n[A / Enter]", true))
                         GirarRoleta();
-                    if (Botao(new Rect(18f * escalaUI, baseY, 190f * escalaUI, bh),
+                    if (Botao(new Rect(18f * escalaUI, baseY, 220f * escalaUI, bh),
                               "BOLSA / STATUS"))
                         AbrirBolsa();
                     TipoCasa tipo = casa.TipoEnum;
+                    string rotuloContextual = null;
                     if (tipo == TipoCasa.EntradaVilarejo || tipo == TipoCasa.Vilarejo)
-                    {
-                        if (Botao(new Rect(Screen.width - 310f * escalaUI, baseY,
-                                           292f * escalaUI, bh), "ENTRAR NO VILAREJO", true))
-                            AbrirVilarejo();
-                    }
+                        rotuloContextual = "ENTRAR NO VILAREJO";
                     else if (tipo == TipoCasa.Neutra)
+                        rotuloContextual = "LOJA AMBULANTE";
+                    else if (tipo == TipoCasa.Arena)
+                        rotuloContextual = "DESAFIAR A ARENA";
+                    else if (tipo == TipoCasa.Subchefe && !save.chaves[casa.regiao - 1])
+                        rotuloContextual = "DESAFIAR O CHEFE";
+                    else if (tipo == TipoCasa.ChefeFinal && !save.chefeFinalDerrotado)
+                        rotuloContextual = "ENFRENTAR O SOBERANO";
+                    if (rotuloContextual != null)
                     {
-                        if (Botao(new Rect(Screen.width - 310f * escalaUI, baseY,
-                                           292f * escalaUI, bh), "LOJA AMBULANTE"))
-                            AbrirLojaAmbulante();
+                        if (Botao(new Rect(Screen.width - 338f * escalaUI,
+                                           baseY - bh - 14f * escalaUI,
+                                           320f * escalaUI, bh), rotuloContextual, true))
+                        {
+                            if (tipo == TipoCasa.EntradaVilarejo ||
+                                tipo == TipoCasa.Vilarejo)
+                                AbrirVilarejo();
+                            else if (tipo == TipoCasa.Neutra)
+                                AbrirLojaAmbulante();
+                            else
+                                ResolverCasaAtual();
+                        }
                     }
-                    else if (tipo == TipoCasa.Arena ||
-                             (tipo == TipoCasa.Subchefe && !save.chaves[casa.regiao - 1]) ||
-                             (tipo == TipoCasa.ChefeFinal && !save.chefeFinalDerrotado))
-                    {
-                        string rotuloDesafio = tipo == TipoCasa.Arena
-                            ? "DESAFIAR A ARENA"
-                            : tipo == TipoCasa.Subchefe
-                                ? "DESAFIAR O SUBCHEFE"
-                                : "ENFRENTAR O CHEFE FINAL";
-                        if (Botao(new Rect(Screen.width - 310f * escalaUI, baseY,
-                                           292f * escalaUI, bh), rotuloDesafio, true))
-                            ResolverCasaAtual();
-                    }
+                    GUI.Label(new Rect(Screen.width / 2f - 260f * escalaUI,
+                                       Screen.height - 34f * escalaUI,
+                                       520f * escalaUI, 30f * escalaUI),
+                              "Start: mapa-múndi   •   B/Esc: pausa", estiloPequenoCentro);
                     break;
                 }
                 case EstadoMapa.Girando:
-                case EstadoMapa.Movendo:
                 {
-                    float bw = 360f * escalaUI;
-                    Rect r = new Rect(Screen.width / 2f - bw / 2f, baseY, bw, 72f * escalaUI);
+                    Rect r = new Rect(Screen.width / 2f - 210f * escalaUI,
+                                      Screen.height - 210f * escalaUI,
+                                      420f * escalaUI, 62f * escalaUI);
                     Painel(r, true);
-                    string texto = estadoMapa == EstadoMapa.Girando
-                        ? "ROLETA: " + roletaMostrado
-                        : "ROLETA: " + roletaMostrado + "   (faltam " + passosRestantes + ")";
-                    GUI.Label(r, texto, estiloSubtitulo);
+                    GUI.Label(r, "Girando a roleta...", estiloSubtitulo);
                     break;
                 }
+                case EstadoMapa.Movendo:
                 case EstadoMapa.EscolhendoCaminho:
                 {
-                    float largura = Mathf.Min(1060f * escalaUI, Screen.width * 0.97f);
-                    float altura = 132f * escalaUI;
-                    Rect painel = new Rect((Screen.width - largura) / 2f,
-                                           Screen.height - altura - 12f * escalaUI,
-                                           largura, altura);
-                    Painel(painel);
-                    GUI.Label(new Rect(painel.x + 16f * escalaUI, painel.y + 6f * escalaUI,
-                                       largura - 32f * escalaUI, 30f * escalaUI),
-                              "Escolha o caminho (faltam " + passosRestantes +
-                              " casas) - mouse, setas/WASD + Enter ou teclas 1-" +
-                              opcoesCaminho.Count, estiloPequenoCentro);
-                    int n = Mathf.Max(1, opcoesCaminho.Count);
-                    float bw = (largura - 32f * escalaUI - (n - 1) * 10f * escalaUI) / n;
-                    for (int i = 0; i < opcoesCaminho.Count; i++)
-                    {
-                        Rect r = new Rect(painel.x + 16f * escalaUI + i * (bw + 10f * escalaUI),
-                                          painel.y + 42f * escalaUI, bw, 76f * escalaUI);
-                        GUI.backgroundColor = i == opcaoSelecionada
-                            ? new Color(1.35f, 1.15f, 0.55f)
-                            : Color.white;
-                        CasaDados destino = mapa.Casa(opcoesCaminho[i]);
-                        string rotulo = (i + 1) + ". " + DirecaoTexto(destino) + "\n" +
-                                        RotuloDestino(destino);
-                        if (Botao(r, rotulo))
-                            EscolherCaminho(i);
-                        GUI.backgroundColor = Color.white;
-                    }
+                    Rect r = new Rect(Screen.width / 2f - 330f * escalaUI,
+                                      Screen.height - 218f * escalaUI,
+                                      660f * escalaUI, 74f * escalaUI);
+                    Painel(r, true);
+                    GUI.Label(r, "Roleta: " + roletaMostrado +
+                              "   •   Faltam " + passosRestantes +
+                              (passosRestantes == 1 ? " casa" : " casas") +
+                              "\nAnde com setas/WASD ou analógico/D-pad",
+                              estiloTextoCentro);
                     break;
                 }
                 case EstadoMapa.PerguntandoVilarejo:
                 {
-                    float largura = Mathf.Min(760f * escalaUI, Screen.width * 0.95f);
-                    float altura = 132f * escalaUI;
+                    float largura = Mathf.Min(820f * escalaUI, Screen.width * 0.95f);
+                    float altura = 150f * escalaUI;
                     Rect painel = new Rect((Screen.width - largura) / 2f,
-                                           Screen.height - altura - 12f * escalaUI,
+                                           Screen.height - altura - 16f * escalaUI,
                                            largura, altura);
                     Painel(painel);
-                    GUI.Label(new Rect(painel.x + 16f * escalaUI, painel.y + 8f * escalaUI,
-                                       largura - 32f * escalaUI, 34f * escalaUI),
+                    GUI.Label(new Rect(painel.x + 16f * escalaUI, painel.y + 10f * escalaUI,
+                                       largura - 32f * escalaUI, 38f * escalaUI),
                               "Você passou por uma entrada do Vilarejo Inicial " +
                               "(faltam " + passosRestantes + " casas).", estiloTextoCentro);
                     float bw = (largura - 48f * escalaUI) / 2f;
-                    if (Botao(new Rect(painel.x + 16f * escalaUI, painel.y + 52f * escalaUI,
-                                       bw, 62f * escalaUI), "ENTRAR NO VILAREJO", true))
+                    if (Botao(new Rect(painel.x + 16f * escalaUI, painel.y + 60f * escalaUI,
+                                       bw, 68f * escalaUI), "ENTRAR NO VILAREJO", true))
                         decisaoVilarejo = 1;
-                    if (Botao(new Rect(painel.x + 32f * escalaUI + bw, painel.y + 52f * escalaUI,
-                                       bw, 62f * escalaUI), "CONTINUAR ANDANDO"))
+                    if (Botao(new Rect(painel.x + 32f * escalaUI + bw, painel.y + 60f * escalaUI,
+                                       bw, 68f * escalaUI), "CONTINUAR ANDANDO"))
                         decisaoVilarejo = 0;
                     break;
                 }
@@ -527,7 +566,7 @@ namespace QuestForHer
                       "COMO JOGAR"))
             {
                 menuPausa = false;
-                voltarDeComoJogar = Tela.Mapa;
+                voltarDeComoJogar = tela;
                 tela = Tela.ComoJogar;
             }
             if (Botao(new Rect(painel.x + 32f * escalaUI, by + (bh + 14f * escalaUI) * 2f, bw, bh),
@@ -535,6 +574,13 @@ namespace QuestForHer
             {
                 Salvar();
                 menuPausa = false;
+                if (tela == Tela.VilarejoInterno)
+                {
+                    mapa.DefinirVilarejoInternoVisivel(false);
+                    mapa.DefinirMapaVisivel(true);
+                    if (conjugeObj != null) { Destroy(conjugeObj); conjugeObj = null; }
+                    PosicionarHeroiNaCasa(save.casaAtual);
+                }
                 tela = Tela.Titulo;
             }
             GUI.Label(new Rect(painel.x + 32f * escalaUI, painel.y + altura - 44f * escalaUI,
@@ -555,7 +601,7 @@ namespace QuestForHer
                       "ELA ESTÁ A SALVO!", estiloTitulo);
             GUI.Label(new Rect(painel.x + 40f * escalaUI, painel.y + 104f * escalaUI,
                                largura - 80f * escalaUI, 150f * escalaUI),
-                      "O Chefe das Sombras caiu. Você abraça sua filha no topo da " +
+                      "O Soberano das Sombras caiu. Você abraça sua filha no topo da " +
                       "fortaleza enquanto o sol nasce sobre o Reino das Sombras.\n\n" +
                       "A jornada por ela chegou ao fim. A família está reunida de novo.",
                       estiloTextoCentro);
@@ -602,35 +648,235 @@ namespace QuestForHer
                 float bw = (largura - 96f * escalaUI) / 2f;
                 if (Botao(new Rect(painel.x + 32f * escalaUI, painel.y + altura - 92f * escalaUI,
                                    bw, 60f * escalaUI), "SIM, VAMOS LÁ", true))
-                {
-                    promptAberto = false;
-                    System.Action acao = aoPromptSim;
-                    aoPromptSim = null;
-                    aoPromptNao = null;
-                    if (acao != null) acao();
-                }
+                    ResponderPrompt(true);
                 if (Botao(new Rect(painel.x + 64f * escalaUI + bw, painel.y + altura - 92f * escalaUI,
                                    bw, 60f * escalaUI), "AGORA NÃO"))
-                {
-                    promptAberto = false;
-                    System.Action acao = aoPromptNao;
-                    aoPromptSim = null;
-                    aoPromptNao = null;
-                    if (acao != null) acao();
-                }
+                    ResponderPrompt(false);
             }
             else
             {
                 if (Botao(new Rect(painel.x + largura / 2f - 140f * escalaUI,
                                    painel.y + altura - 92f * escalaUI,
-                                   280f * escalaUI, 60f * escalaUI), "OK", true))
-                {
-                    mensagemAberta = false;
-                    System.Action acao = aoFecharMensagem;
-                    aoFecharMensagem = null;
-                    if (acao != null) acao();
-                }
+                                   280f * escalaUI, 60f * escalaUI), "OK  [A]", true))
+                    FecharMensagem();
             }
+        }
+
+        // ---------------- Vilarejo por dentro (HUD) ----------------
+        void DesenharVilarejoInterno()
+        {
+            DesenharHud();
+            if (menuPausa)
+            {
+                DesenharMenuPausa();
+                return;
+            }
+            if (toastTimer > 0f && !string.IsNullOrEmpty(toast))
+            {
+                float tw = Mathf.Min(980f * escalaUI, Screen.width * 0.92f);
+                Rect toastRect = new Rect((Screen.width - tw) / 2f,
+                                          92f * escalaUI, tw, 60f * escalaUI);
+                Painel(toastRect, true);
+                GUI.Label(toastRect, toast, estiloTextoCentro);
+            }
+            if (pontoProximo != null)
+            {
+                float largura = 560f * escalaUI;
+                Rect r = new Rect(Screen.width / 2f - largura / 2f,
+                                  Screen.height - 128f * escalaUI,
+                                  largura, 76f * escalaUI);
+                Painel(r, true);
+                GUI.Label(r, "[A / Enter]  " + pontoProximo.rotulo, estiloSubtitulo);
+            }
+            else
+            {
+                GUI.Label(new Rect(Screen.width / 2f - 330f * escalaUI,
+                                   Screen.height - 44f * escalaUI,
+                                   660f * escalaUI, 32f * escalaUI),
+                          "Ande com WASD/setas ou analógico/D-pad   •   " +
+                          "Start: mapa-múndi   •   B/Esc: pausa",
+                          estiloPequenoCentro);
+            }
+        }
+
+        // ---------------- Dialogo em casa ----------------
+        void DesenharDialogo()
+        {
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height),
+                            TexCor(new Color(0f, 0f, 0f, 0.30f)));
+            float largura = Mathf.Min(1080f * escalaUI, Screen.width * 0.96f);
+            float altura = 230f * escalaUI;
+            Rect painel = new Rect((Screen.width - largura) / 2f,
+                                   Screen.height - altura - 24f * escalaUI,
+                                   largura, altura);
+            Painel(painel);
+            GUI.Label(new Rect(painel.x + 32f * escalaUI, painel.y + 16f * escalaUI,
+                               largura - 64f * escalaUI, 42f * escalaUI),
+                      dialogoNome, estiloSubtitulo);
+            string fala = dialogoIndice < dialogoFalas.Count
+                ? dialogoFalas[dialogoIndice] : "";
+            GUI.Label(new Rect(painel.x + 40f * escalaUI, painel.y + 70f * escalaUI,
+                               largura - 80f * escalaUI, altura - 130f * escalaUI),
+                      fala, estiloTextoCentro);
+            GUI.Label(new Rect(painel.x + largura - 330f * escalaUI,
+                               painel.y + altura - 48f * escalaUI,
+                               300f * escalaUI, 34f * escalaUI),
+                      "[A / Enter] continuar  (" + (dialogoIndice + 1) + "/" +
+                      dialogoFalas.Count + ")", estiloPequeno);
+        }
+
+        // ---------------- Roletinha do bau ----------------
+        void DesenharBau()
+        {
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height),
+                            TexCor(new Color(0f, 0f, 0f, 0.50f)));
+            float largura = Mathf.Min(980f * escalaUI, Screen.width * 0.96f);
+            float altura = Mathf.Min(620f * escalaUI, Screen.height * 0.94f);
+            Rect painel = new Rect((Screen.width - largura) / 2f,
+                                   (Screen.height - altura) / 2f, largura, altura);
+            Painel(painel);
+            GUI.Label(new Rect(painel.x + 28f * escalaUI, painel.y + 18f * escalaUI,
+                               largura - 56f * escalaUI, 54f * escalaUI),
+                      "BAÚ DO TESOURO", estiloSubtitulo);
+            GUI.Label(new Rect(painel.x + 28f * escalaUI, painel.y + 76f * escalaUI,
+                               largura - 56f * escalaUI, 34f * escalaUI),
+                      bauGirando
+                          ? "A roletinha está girando... (A/Enter pula para o resultado)"
+                          : "Caiu em: " + BauRotulos[bauResultado] + "!",
+                      estiloPequenoCentro);
+
+            Color[] coresBau =
+            {
+                new Color(0.95f, 0.78f, 0.25f), new Color(0.40f, 0.82f, 0.42f),
+                new Color(0.95f, 0.55f, 0.85f), new Color(0.55f, 0.65f, 0.95f),
+                new Color(0.98f, 0.62f, 0.20f), new Color(0.88f, 0.30f, 0.25f),
+                new Color(0.55f, 0.55f, 0.60f), new Color(0.35f, 0.85f, 0.85f)
+            };
+            float gradeY = painel.y + 126f * escalaUI;
+            float celulaW = (largura - 72f * escalaUI) / 4f;
+            float celulaH = 104f * escalaUI;
+            for (int i = 0; i < BauRotulos.Length; i++)
+            {
+                Rect celula = new Rect(painel.x + 28f * escalaUI + (i % 4) * (celulaW + 5f * escalaUI),
+                                       gradeY + (i / 4) * (celulaH + 10f * escalaUI),
+                                       celulaW - 5f * escalaUI, celulaH);
+                bool destaque = i == bauDestaque;
+                if (destaque)
+                {
+                    Rect brilho = new Rect(celula.x - 5f * escalaUI, celula.y - 5f * escalaUI,
+                                           celula.width + 10f * escalaUI,
+                                           celula.height + 10f * escalaUI);
+                    GUI.DrawTexture(brilho, TexCor(new Color(1f, 0.85f, 0.30f, 1f)));
+                }
+                GUI.DrawTexture(celula, TexCor(destaque
+                    ? coresBau[i]
+                    : new Color(coresBau[i].r * 0.45f, coresBau[i].g * 0.45f,
+                                coresBau[i].b * 0.45f, 0.95f)));
+                GUI.Label(celula, BauRotulos[i],
+                          destaque ? estiloSubtitulo : estiloTextoCentro);
+            }
+
+            float textoY = gradeY + (celulaH + 10f * escalaUI) * 2f + 14f * escalaUI;
+            if (!bauGirando)
+            {
+                GUI.Label(new Rect(painel.x + 36f * escalaUI, textoY,
+                                   largura - 72f * escalaUI, 76f * escalaUI),
+                          bauTexto, estiloTextoCentro);
+                if (Botao(new Rect(painel.x + largura / 2f - 150f * escalaUI,
+                                   painel.y + altura - 86f * escalaUI,
+                                   300f * escalaUI, 64f * escalaUI), "OK  [A]", true))
+                    FecharBau();
+            }
+        }
+
+        // ---------------- Mapa-mundi (Start) ----------------
+        void DesenharMapaMundi()
+        {
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height),
+                            TexCor(new Color(0.10f, 0.16f, 0.28f, 0.97f)));
+            float margem = 26f * escalaUI;
+            Rect area = new Rect(margem, margem, Screen.width - margem * 2f,
+                                 Screen.height - margem * 2f);
+            Painel(area);
+            GUI.Label(new Rect(area.x, area.y + 10f * escalaUI, area.width, 54f * escalaUI),
+                      "MAPA-MÚNDI", estiloTitulo);
+
+            string[] chefes =
+            {
+                "", "Senhor das Brasas", "Faraó das Dunas", "Kraken Capitão",
+                "Guardião Silvestre", "Cavaleiro Glacial", "Soberano das Sombras"
+            };
+            // Posicoes normalizadas (x, y) de cada regiao na tela
+            float[,] posicoes =
+            {
+                { 0.50f, 0.55f }, // vilarejo
+                { 0.17f, 0.74f }, // vulcao
+                { 0.17f, 0.34f }, // deserto
+                { 0.50f, 0.86f }, // ilhas
+                { 0.83f, 0.74f }, // floresta
+                { 0.83f, 0.34f }, // gelo
+                { 0.50f, 0.20f }  // sombras
+            };
+            int regiaoAtual = tela == Tela.VilarejoInterno
+                ? 0
+                : mapa.Casa(save.casaAtual).regiao;
+            float blocoW = area.width * 0.27f;
+            float blocoH = area.height * 0.165f;
+            for (int regiao = 0; regiao <= 6; regiao++)
+            {
+                Rect bloco = new Rect(
+                    area.x + posicoes[regiao, 0] * area.width - blocoW / 2f,
+                    area.y + posicoes[regiao, 1] * area.height - blocoH / 2f,
+                    blocoW, blocoH);
+                bool aqui = regiao == regiaoAtual;
+                if (aqui)
+                {
+                    float pulso = 5f + Mathf.Abs(Mathf.Sin(Time.time * 4f)) * 5f;
+                    Rect brilho = new Rect(bloco.x - pulso, bloco.y - pulso,
+                                           bloco.width + pulso * 2f,
+                                           bloco.height + pulso * 2f);
+                    GUI.DrawTexture(brilho, TexCor(new Color(1f, 0.85f, 0.30f, 1f)));
+                }
+                Color cor = regiao == 0
+                    ? new Color(0.52f, 0.84f, 0.40f)
+                    : Catalogo.CoresRegiao[regiao];
+                GUI.DrawTexture(bloco, TexCor(cor));
+                string titulo = regiao == 0
+                    ? "VILAREJO INICIAL"
+                    : regiao + ". " + Catalogo.NomesRegiao[regiao].ToUpper();
+                string detalhe;
+                if (regiao == 0)
+                    detalhe = "Sua casa e base da jornada";
+                else if (regiao == 6)
+                    detalhe = chefes[6] + "\n" + (save.portaoAberto
+                        ? "Portão aberto!"
+                        : "Portão das 5 Chaves: " + save.TotalChaves + "/5");
+                else
+                    detalhe = chefes[regiao] + "\n" + (save.chaves[regiao - 1]
+                        ? Catalogo.NomesChave[regiao - 1] + ": conquistada!"
+                        : Catalogo.NomesChave[regiao - 1] + ": falta");
+                GUI.Label(new Rect(bloco.x + 8f, bloco.y + 6f, bloco.width - 16f, 34f * escalaUI),
+                          titulo, estiloTextoCentro);
+                GUI.Label(new Rect(bloco.x + 8f, bloco.y + 42f * escalaUI,
+                                   bloco.width - 16f, bloco.height - 48f * escalaUI),
+                          detalhe, estiloPequenoCentro);
+                if (regiao >= 1 && regiao <= 5)
+                {
+                    Rect chave = new Rect(bloco.xMax - 40f * escalaUI,
+                                          bloco.y + 8f * escalaUI,
+                                          30f * escalaUI, 30f * escalaUI);
+                    GUI.DrawTexture(chave, TexCor(save.chaves[regiao - 1]
+                        ? Catalogo.CoresChave[regiao - 1]
+                        : new Color(0.25f, 0.25f, 0.30f, 0.9f)));
+                }
+                if (aqui)
+                    GUI.Label(new Rect(bloco.x, bloco.yMax + 2f, bloco.width, 30f * escalaUI),
+                              "★ VOCÊ ESTÁ AQUI ★", estiloPequenoCentro);
+            }
+
+            GUI.Label(new Rect(area.x, area.yMax - 48f * escalaUI, area.width, 36f * escalaUI),
+                      "Chaves: " + save.TotalChaves + "/5   •   " + TextoObjetivo() +
+                      "   •   Start/B/Esc fecha", estiloPequenoCentro);
         }
     }
 }
