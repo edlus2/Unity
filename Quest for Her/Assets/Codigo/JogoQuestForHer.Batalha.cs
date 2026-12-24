@@ -55,10 +55,11 @@ namespace QuestForHer
 
         void PrepararBatalha(CasaDados casa, int tipo, Inimigo novoInimigo, string intro)
         {
+            save.Normalizar(); // listas do save sempre no tamanho certo
             RemoverViajanteVisual();
             casaBatalha = casa;
-            tipoBatalha = tipo;
-            regiaoBatalha = casa.regiao;
+            tipoBatalha = Mathf.Clamp(tipo, 0, 3);
+            regiaoBatalha = Mathf.Clamp(casa.regiao, 0, 6);
             turnoBatalha = 0;
             mostrandoItensBatalha = false;
             batalhaOcupada = true;
@@ -151,12 +152,13 @@ namespace QuestForHer
 
         Inimigo CriarInimigoArena(CasaDados casa, int etapa)
         {
+            int regiao = Mathf.Clamp(casa.regiao, 1, 5);
             if (etapa >= 3)
             {
-                MonstroDef elite = Catalogo.ElitesArena[casa.regiao - 1];
-                return Regras.CriarInimigo(elite, casa.regiao, casa.nivel, false, true);
+                MonstroDef elite = Catalogo.ElitesArena[regiao - 1];
+                return Regras.CriarInimigo(elite, regiao, casa.nivel, false, true);
             }
-            MonstroDef def = Regras.SortearMonstro(casa.regiao, casa.nivel + etapa);
+            MonstroDef def = Regras.SortearMonstro(regiao, casa.nivel + etapa);
             // Horda da arena tambem entra na Noite dos Monstros; o
             // elite (etapa 3) nao.
             return Regras.CriarInimigo(def, casa.regiao, casa.nivel + etapa,
@@ -165,10 +167,11 @@ namespace QuestForHer
 
         void IniciarBatalhaSubchefe(CasaDados casa)
         {
-            MonstroDef def = Catalogo.Subchefes[casa.regiao - 1];
-            Inimigo novo = Regras.CriarInimigo(def, casa.regiao, casa.nivel, true, false);
+            int regiao = Mathf.Clamp(casa.regiao, 1, 5);
+            MonstroDef def = Catalogo.Subchefes[regiao - 1];
+            Inimigo novo = Regras.CriarInimigo(def, regiao, casa.nivel, true, false);
             PrepararBatalha(casa, 2, novo,
-                def.nome + " guarda a " + Catalogo.NomesChave[casa.regiao - 1] +
+                def.nome + " guarda a " + Catalogo.NomesChave[regiao - 1] +
                 "! Não há como fugir.");
         }
 
@@ -216,9 +219,14 @@ namespace QuestForHer
                 AdicionarLog("O Pergaminho de Viagem não funciona em batalha.");
                 return;
             }
-            int antes = save.itens[indice];
+            if (indice < 0 || indice >= Catalogo.Itens.Length)
+            {
+                Debug.LogWarning("[Quest] item de batalha invalido pulado: " + indice);
+                return;
+            }
+            int antes = save.QtdItem(indice);
             string resultado = UsarItem(indice);
-            if (save.itens[indice] >= antes)
+            if (save.QtdItem(indice) >= antes)
             {
                 sons.Tocar("negado");
                 AdicionarLog(resultado);
@@ -247,7 +255,7 @@ namespace QuestForHer
         IEnumerator ExecutarFuga()
         {
             yield return new WaitForSeconds(0.45f);
-            bool conseguiu = save.habilidades[1] || Random.value < 0.70f;
+            bool conseguiu = save.TemHabilidade(1) || Random.value < 0.70f;
             if (conseguiu)
             {
                 sons.Tocar("passo");
@@ -360,7 +368,7 @@ namespace QuestForHer
             if (inimigo == null) { batalhaOcupada = false; yield break; }
             turnoBatalha++;
 
-            if (save.habilidades[4] && Random.value < 0.20f)
+            if (save.TemHabilidade(4) && Random.value < 0.20f)
             {
                 AdicionarLog(inimigo.nome + " congelou com o Coração Gelado e perdeu o turno!");
                 sons.Tocar("magia");
@@ -460,7 +468,13 @@ namespace QuestForHer
             }
 
             save.vitorias++;
-            save.derrotadosPorRegiao[regiaoBatalha]++;
+            if (save.derrotadosPorRegiao != null &&
+                regiaoBatalha >= 0 &&
+                regiaoBatalha < save.derrotadosPorRegiao.Count)
+                save.derrotadosPorRegiao[regiaoBatalha]++;
+            else
+                Debug.LogWarning("[Quest] contador de derrotados pulado " +
+                                 "(regiao " + regiaoBatalha + ").");
             save.ouro += inimigo.ouro;
             int xpGanho = EventoAtivo(5) // Estrelas Cadentes: +25% XP
                 ? Mathf.RoundToInt(inimigo.xp * 1.25f) : inimigo.xp;
@@ -483,7 +497,7 @@ namespace QuestForHer
             else if (tipoBatalha == 0 && UnityEngine.Random.value < 0.18f)
                 recompensa += GanharEquipamento(
                     Catalogo.SortearEquipamento(save, regiaoBatalha, 0));
-            if (save.habilidades[2]) // Bencao das Mares
+            if (save.TemHabilidade(2)) // Bencao das Mares
             {
                 int cura = Mathf.RoundToInt(Regras.HpMax(save) * 0.05f);
                 save.hp = Mathf.Min(Regras.HpMax(save), save.hp + cura);
@@ -517,7 +531,7 @@ namespace QuestForHer
                 EncerrarBatalhaParaMapa();
             };
 
-            if (tipoBatalha == 1)
+            if (tipoBatalha == 1 && regiaoBatalha >= 1 && regiaoBatalha <= 5)
             {
                 recompensa += RegistrarProgressoMissao(1, regiaoBatalha);
                 texto = inimigo.nome + " foi derrotado! Você venceu a arena!\n" + recompensa;
@@ -535,8 +549,9 @@ namespace QuestForHer
                     texto += "\n(A recompensa única desta arena você já tinha.)";
                 }
             }
-            else if (tipoBatalha == 2)
+            else if (tipoBatalha == 2 && regiaoBatalha >= 1 && regiaoBatalha <= 5)
             {
+                save.Normalizar();
                 save.chaves[regiaoBatalha - 1] = true;
                 MostrarChaveConquistada(regiaoBatalha);
                 texto += RegistrarProgressoMissao(2, regiaoBatalha);
@@ -676,8 +691,12 @@ namespace QuestForHer
                 GUI.Label(banner, bannerChefe.ToUpper(), estiloTitulo);
             }
 
-            // Dano flutuante subindo
-            for (int i = danoTextos.Count - 1; i >= 0; i--)
+            // Dano flutuante subindo (listas paralelas: usa o menor
+            // tamanho, desencontro nunca estoura indice)
+            int totalDanos = Mathf.Min(danoTextos.Count,
+                Mathf.Min(danoPosicoes.Count,
+                    Mathf.Min(danoTempos.Count, danoCores.Count)));
+            for (int i = totalDanos - 1; i >= 0; i--)
             {
                 float idade = Time.time - danoTempos[i];
                 if (idade > 1.15f)
@@ -727,10 +746,10 @@ namespace QuestForHer
                 float y = painelAcoes.y + 12f * escalaUI;
                 for (int i = 0; i < Catalogo.Itens.Length; i++)
                 {
-                    GUI.enabled = !batalhaOcupada && save.itens[i] > 0 && i != 4;
+                    GUI.enabled = !batalhaOcupada && save.QtdItem(i) > 0 && i != 4;
                     if (Botao(new Rect(painelAcoes.x + 14f * escalaUI, y,
                                        acoesW - 28f * escalaUI, 30f * escalaUI),
-                              Catalogo.Itens[i].nome + "  x" + save.itens[i] +
+                              Catalogo.Itens[i].nome + "  x" + save.QtdItem(i) +
                               (i == 4 ? " (não usa em batalha)" : "")))
                     {
                         AcaoItemBatalha(i);

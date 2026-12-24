@@ -94,8 +94,15 @@ namespace QuestForHer
         public void DestacarCasas(List<int> casas, int origem = -1)
         {
             LimparDestaques();
+            if (casas == null) return;
             foreach (int id in casas)
             {
+                if (!CasaValida(id))
+                {
+                    Debug.LogWarning("[Quest] destaque de casa invalida " +
+                                     "pulado: " + id);
+                    continue;
+                }
                 if (origem >= 0)
                 {
                     Vector3 a = PosicaoCasa(origem);
@@ -138,6 +145,12 @@ namespace QuestForHer
         // ligacao percorrida, mostrando de onde ele veio.
         public void MarcarRastro(int deId, int paraId)
         {
+            if (!CasaValida(deId) || !CasaValida(paraId))
+            {
+                Debug.LogWarning("[Quest] rastro pulado (casas " + deId +
+                                 " -> " + paraId + ").");
+                return;
+            }
             Vector3 a = PosicaoCasa(deId);
             Vector3 b = PosicaoCasa(paraId);
             float comp = Vector3.Distance(a, b);
@@ -232,10 +245,36 @@ namespace QuestForHer
             return true;
         }
 
+        bool avisouCasaInvalida;
         public CasaDados Casa(int id)
         {
-            if (id < 0 || id >= Casas.Count) return Casas[0];
+            if (Casas == null || Casas.Count == 0)
+            {
+                if (!avisouCasaInvalida)
+                {
+                    avisouCasaInvalida = true;
+                    Debug.LogWarning("[Quest] mapa sem casas; usando casa " +
+                                     "provisoria no vilarejo.");
+                }
+                return new CasaDados { id = 0, regiao = 0, tipo = "Vilarejo" };
+            }
+            if (id < 0 || id >= Casas.Count)
+            {
+                if (!avisouCasaInvalida)
+                {
+                    avisouCasaInvalida = true;
+                    Debug.LogWarning("[Quest] casa invalida " + id +
+                                     " (total " + Casas.Count +
+                                     "); voltando a casa 0.");
+                }
+                return Casas[0];
+            }
             return Casas[id];
+        }
+
+        bool CasaValida(int id)
+        {
+            return Casas != null && id >= 0 && id < Casas.Count;
         }
 
         public Vector3 PosicaoCasa(int id)
@@ -271,7 +310,9 @@ namespace QuestForHer
             {
                 Material mat = materiaisAgua[i];
                 if (mat == null) continue;
-                float t = Mathf.Repeat(Time.time * velocidadesAgua[i], 1f);
+                float velocidade = i < velocidadesAgua.Count
+                    ? velocidadesAgua[i] : 0.01f;
+                float t = Mathf.Repeat(Time.time * velocidade, 1f);
                 Vector2 offset = new Vector2(t, t * 0.6f);
                 mat.mainTextureOffset = offset;
                 if (mat.HasProperty("_BaseMap"))
@@ -300,6 +341,20 @@ namespace QuestForHer
                     id = 0, regiao = 0, tipo = "Vilarejo", x = 0, z = 0,
                     nivel = 1, rotulo = "Vilarejo Inicial"
                 });
+            }
+
+            // Vizinhos vindos do json: nunca nulos nem apontando
+            // para casa inexistente (caminho/setas/movimento leem).
+            foreach (CasaDados casa in Casas)
+            {
+                if (casa.vizinhos == null)
+                    casa.vizinhos = new System.Collections.Generic.List<int>();
+                int removidos = casa.vizinhos.RemoveAll(
+                    v => v < 0 || v >= Casas.Count);
+                if (removidos > 0)
+                    Debug.LogWarning("[Quest] casa " + casa.id + " tinha " +
+                                     removidos + " vizinho(s) invalido(s) " +
+                                     "removido(s).");
             }
 
             CriarLuzECeu();

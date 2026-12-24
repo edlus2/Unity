@@ -17,6 +17,14 @@ namespace QuestForHer
 
         void MostrarDialogoHistoria(string nome, List<string> falas, Action depois)
         {
+            if (falas == null || falas.Count == 0)
+            {
+                Debug.LogWarning("[Quest] dialogo de historia sem falas " +
+                                 "pulado: " + nome);
+                historiaAtiva = false;
+                if (depois != null) depois();
+                return;
+            }
             dialogoNome = nome;
             dialogoFalas.Clear();
             dialogoFalas.AddRange(falas);

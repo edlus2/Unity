@@ -384,6 +384,12 @@ namespace QuestForHer
             }
             // Recalcula e apoia no chao, centralizado em X/Z.
             renderers = instancia.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0)
+            {
+                Debug.LogWarning("[Quest] modelo sem renderer pulado: " + nome);
+                Object.Destroy(raiz);
+                return null;
+            }
             limites = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) limites.Encapsulate(renderers[i].bounds);
             instancia.transform.localPosition = new Vector3(

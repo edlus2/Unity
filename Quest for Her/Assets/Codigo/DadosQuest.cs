@@ -135,20 +135,42 @@ namespace QuestForHer
             get
             {
                 int n = 0;
-                foreach (bool c in chaves) if (c) n++;
+                if (chaves != null)
+                    foreach (bool c in chaves) if (c) n++;
                 return n;
             }
+        }
+
+        // Leituras seguras: lista curta/nula (save antigo) nunca
+        // estoura indice; retorna o padrao e avisa uma vez no log.
+        public bool TemChave(int i)
+        {
+            return chaves != null && i >= 0 && i < chaves.Count && chaves[i];
+        }
+
+        public bool TemHabilidade(int i)
+        {
+            return habilidades != null && i >= 0 &&
+                   i < habilidades.Count && habilidades[i];
+        }
+
+        public int QtdItem(int i)
+        {
+            return itens != null && i >= 0 && i < itens.Count ? itens[i] : 0;
         }
 
         // Garante tamanhos das listas mesmo se o save vier de versao antiga.
         public void Normalizar()
         {
-            Garantir(itens, 5, 0);
-            Garantir(chaves, 5, false);
-            Garantir(arenas, 5, false);
-            Garantir(habilidades, 5, false);
+            // Save de lote antigo pode vir com lista nula/curta:
+            // recria e completa em vez de estourar indice depois.
+            Garantir(ref itens, 5, 0);
+            Garantir(ref chaves, 5, false);
+            Garantir(ref arenas, 5, false);
+            Garantir(ref habilidades, 5, false);
+            heroi = Mathf.Clamp(heroi, 0, 1);
             if (missoesFeitas == null) missoesFeitas = new List<bool>();
-            Garantir(missoesFeitas, Catalogo.Missoes.Length, false);
+            Garantir(ref missoesFeitas, Catalogo.Missoes.Length, false);
             if (missoesAtivas == null) missoesAtivas = new List<int>();
             if (missoesProgresso == null) missoesProgresso = new List<int>();
             if (missoesOfertadas == null) missoesOfertadas = new List<int>();
@@ -181,7 +203,7 @@ namespace QuestForHer
             missoesConcluidasTotal = Mathf.Max(0, missoesConcluidasTotal);
             if (eventoSemana < -1 || eventoSemana >= Catalogo.EventosSemana.Length)
                 eventoSemana = -1;
-            Garantir(derrotadosPorRegiao, 7, 0);
+            Garantir(ref derrotadosPorRegiao, 7, 0);
             nivel = Mathf.Max(1, nivel);
             ouro = Mathf.Max(0, ouro);
             banco = Mathf.Max(0, banco);
@@ -209,9 +231,14 @@ namespace QuestForHer
             return melhor;
         }
 
-        static void Garantir<T>(List<T> lista, int tamanho, T padrao)
+        static void Garantir<T>(ref List<T> lista, int tamanho, T padrao)
         {
-            if (lista == null) return;
+            if (lista == null)
+            {
+                Debug.LogWarning("[Quest] save com lista nula recriada " +
+                                 "(tamanho " + tamanho + ").");
+                lista = new List<T>();
+            }
             while (lista.Count < tamanho) lista.Add(padrao);
         }
     }
@@ -795,7 +822,7 @@ namespace QuestForHer
             int total = baseAtk + crescimento
                 + Catalogo.EquipPorId(s.equipArma).ataque
                 + Catalogo.EquipPorId(s.equipCajado).ataque;
-            if (s.habilidades[0]) total += 8; // Espada de Lava
+            if (s.TemHabilidade(0)) total += 8; // Espada de Lava
             return total;
         }
 
@@ -805,8 +832,8 @@ namespace QuestForHer
             int total = baseDef + (s.nivel - 1)
                 + Catalogo.EquipPorId(s.equipEscudo).defesa
                 + Catalogo.EquipPorId(s.equipRoupa).defesa;
-            if (s.habilidades[3]) total += 4; // Armadura de Carvalho
-            if (s.habilidades[4]) total += 3; // Escudo Glacial
+            if (s.TemHabilidade(3)) total += 4; // Armadura de Carvalho
+            if (s.TemHabilidade(4)) total += 3; // Escudo Glacial
             return total;
         }
 
@@ -818,7 +845,7 @@ namespace QuestForHer
                 + Catalogo.EquipPorId(s.equipCajado).magia
                 + Catalogo.EquipPorId(s.equipArma).magia
                 + Catalogo.EquipPorId(s.equipRoupa).magia;
-            if (s.habilidades[2]) total += 5; // Cajado da Tempestade
+            if (s.TemHabilidade(2)) total += 5; // Cajado da Tempestade
             return total;
         }
 
@@ -845,7 +872,7 @@ namespace QuestForHer
         {
             float bruto = inimigo.ataque * (especial ? 1.45f : 1f);
             float dano = (bruto - Defesa(s) * 0.55f) * UnityEngine.Random.Range(0.85f, 1.15f);
-            if (inimigo.regiao == 1 && s.habilidades[0]) dano *= 0.5f; // Resistencia ao Fogo
+            if (inimigo.regiao == 1 && s.TemHabilidade(0)) dano *= 0.5f; // Resistencia ao Fogo
             if (defendendo) dano *= 0.5f;
             return Mathf.Max(1, Mathf.RoundToInt(dano));
         }

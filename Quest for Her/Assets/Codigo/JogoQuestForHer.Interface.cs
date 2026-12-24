@@ -435,7 +435,7 @@ namespace QuestForHer
                 Rect r = new Rect(stats.xMax - 150f * escalaUI + i * 30f * escalaUI,
                                   stats.y + 4f * escalaUI,
                                   26f * escalaUI, 26f * escalaUI);
-                Circulo(r, save.chaves[i]
+                Circulo(r, save.TemChave(i)
                     ? Catalogo.CoresChave[i]
                     : new Color(0.25f, 0.27f, 0.33f, 0.95f));
                 GUI.Label(r, letras[i], estiloPequenoCentro);
@@ -832,7 +832,7 @@ namespace QuestForHer
                             Catalogo.Viajantes[IndiceViajanteDaCasa(casa)].nomeCurto;
                     else if (tipo == TipoCasa.Arena)
                         rotuloContextual = "DESAFIAR A ARENA";
-                    else if (tipo == TipoCasa.Subchefe && !save.chaves[casa.regiao - 1])
+                    else if (tipo == TipoCasa.Subchefe && !save.TemChave(casa.regiao - 1))
                         rotuloContextual = "DESAFIAR O CHEFE";
                     else if (tipo == TipoCasa.ChefeFinal && !save.chefeFinalDerrotado)
                         rotuloContextual = "ENFRENTAR O SOBERANO";
@@ -954,7 +954,7 @@ namespace QuestForHer
         {
             string chaves = "";
             for (int i = 0; i < 5; i++)
-                chaves += (save.chaves[i] ? "[X] " : "[ ] ") +
+                chaves += (save.TemChave(i) ? "[X] " : "[ ] ") +
                           Catalogo.NomesChave[i] + "\n";
             MostrarMensagem("Dados de " + NomeHeroi(),
                 "Nível " + save.nivel + "   XP " + save.xp + "/" +
@@ -1185,7 +1185,8 @@ namespace QuestForHer
             GUI.Label(new Rect(painel.x + 32f * escalaUI, painel.y + 16f * escalaUI,
                                largura - 64f * escalaUI, 42f * escalaUI),
                       dialogoNome, estiloSubtitulo);
-            string fala = dialogoIndice < dialogoFalas.Count
+            string fala = dialogoIndice >= 0 &&
+                          dialogoIndice < dialogoFalas.Count
                 ? dialogoFalas[dialogoIndice] : "";
             GUI.Label(new Rect(painel.x + 40f * escalaUI, painel.y + 70f * escalaUI,
                                largura - 80f * escalaUI, altura - 130f * escalaUI),
@@ -1214,7 +1215,7 @@ namespace QuestForHer
                                largura - 56f * escalaUI, 34f * escalaUI),
                       bauGirando
                           ? "A roletinha está girando... (A/Enter pula para o resultado)"
-                          : "Caiu em: " + BauRotulos[bauResultado] + "!",
+                          : "Caiu em: " + BauRotulos[Mathf.Clamp(bauResultado, 0, BauRotulos.Length - 1)] + "!",
                       estiloPequenoCentro);
 
             Color[] coresBau =
@@ -1385,7 +1386,7 @@ namespace QuestForHer
                         ? chefes[6] + (save.portaoAberto
                             ? " · Portão aberto"
                             : " · Portão " + save.TotalChaves + "/5")
-                        : chefes[regiao] + (save.chaves[regiao - 1]
+                        : chefes[regiao] + (save.TemChave(regiao - 1)
                             ? " · chave OK"
                             : " · falta a chave");
                 GUI.Label(new Rect(rotulo.x, rotulo.y + 2f * escalaUI,
@@ -1400,7 +1401,7 @@ namespace QuestForHer
                     Circulo(new Rect(rotulo.xMax - 34f * escalaUI,
                                      rotulo.y + 8f * escalaUI,
                                      24f * escalaUI, 24f * escalaUI),
-                            save.chaves[regiao - 1]
+                            save.TemChave(regiao - 1)
                                 ? Catalogo.CoresChave[regiao - 1]
                                 : new Color(0.25f, 0.27f, 0.33f));
             }

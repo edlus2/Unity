@@ -155,6 +155,7 @@ namespace QuestForHer
 
             SaveJogo carregado = CarregarSave();
             save = carregado != null ? carregado : NovoSave(0);
+            save.Normalizar();
             GarantirEventoSemana();
             GarantirQuadroMissoes();
             sons.DefinirMusicaLigada(save.musicaLigada);
@@ -729,7 +730,7 @@ namespace QuestForHer
             RemoverViajanteVisual(); // o viajante fica para tras
             mapa.LimparRastro(); // rastro novo a cada turno
             int valor = UnityEngine.Random.Range(1, 7);
-            int bonus = (save.habilidades[1] ? 1 : 0) +      // Passo Leve
+            int bonus = (save.TemHabilidade(1) ? 1 : 0) +      // Passo Leve
                         (EventoAtivo(2) ? 1 : 0);            // Vento a Favor
             int total = valor + bonus;
             estadoMapa = EstadoMapa.Girando;
@@ -765,7 +766,7 @@ namespace QuestForHer
             sons.Tocar("moeda");
             if (total != valor)
                 Toast("Roleta: " + valor + " + " + (total - valor) +
-                      (EventoAtivo(2) && save.habilidades[1]
+                      (EventoAtivo(2) && save.TemHabilidade(1)
                           ? " (Passo Leve + Vento a Favor)"
                           : EventoAtivo(2) ? " do Vento a Favor"
                           : " do Passo Leve") +
@@ -945,7 +946,7 @@ namespace QuestForHer
             casaAnterior = save.casaAtual;
             save.casaAtual = destinoId;
 
-            if (save.habilidades[3]) // Pele de Carvalho
+            if (save.TemHabilidade(3)) // Pele de Carvalho
                 save.hp = Mathf.Min(Regras.HpMax(save), save.hp + 2);
             if (save.envenenado)
             {
@@ -998,6 +999,7 @@ namespace QuestForHer
 
         void ResolverCasaAtual()
         {
+            save.Normalizar();
             CasaDados casa = mapa.Casa(save.casaAtual);
             switch (casa.TipoEnum)
             {
@@ -1029,7 +1031,8 @@ namespace QuestForHer
                     break;
                 case TipoCasa.Arena:
                 {
-                    int regiao = casa.regiao;
+                    int regiao = Mathf.Clamp(casa.regiao, 1, 5);
+                    save.Normalizar();
                     bool jaVenceu = save.arenas[regiao - 1];
                     string texto = jaVenceu
                         ? "Você já venceu esta arena e pegou a recompensa única.\n" +
@@ -1046,8 +1049,8 @@ namespace QuestForHer
                 }
                 case TipoCasa.Subchefe:
                 {
-                    int regiao = casa.regiao;
-                    if (save.chaves[regiao - 1])
+                    int regiao = Mathf.Clamp(casa.regiao, 1, 5);
+                    if (save.TemChave(regiao - 1))
                     {
                         Toast("O subchefe já foi derrotado. A " +
                               Catalogo.NomesChave[regiao - 1] + " é sua.");
@@ -1180,7 +1183,8 @@ namespace QuestForHer
             foreach (int peso in pesos) totalPesos += peso;
             int sorteio = UnityEngine.Random.Range(0, totalPesos);
             bauResultado = 0;
-            while (sorteio >= pesos[bauResultado])
+            while (bauResultado < pesos.Length - 1 &&
+                   sorteio >= pesos[bauResultado])
             {
                 sorteio -= pesos[bauResultado];
                 bauResultado++;
@@ -1494,6 +1498,14 @@ namespace QuestForHer
         void AvancarDialogo()
         {
             sons.Tocar("clique");
+            if (dialogoFalas.Count == 0)
+            {
+                Debug.LogWarning("[Quest] dialogo sem falas fechado.");
+                dialogoAberto = false;
+                if (aoTerminarDialogo != null || historiaAtiva)
+                    EncerrarDialogoHistoria();
+                return;
+            }
             dialogoIndice++;
             if (dialogoIndice >= dialogoFalas.Count)
             {
@@ -1629,6 +1641,7 @@ namespace QuestForHer
         void GarantirQuadroMissoes()
         {
             if (save == null) return;
+            save.Normalizar(); // missoesFeitas/ativas sempre validas
             int guarda = 0;
             while (save.missoesOfertadas.Count < 3 && guarda++ < 60)
             {
@@ -1647,20 +1660,37 @@ namespace QuestForHer
             }
         }
 
+        // Progresso seguro: listas paralelas desencontradas (save
+        // antigo) retornam 0 em vez de estourar indice no HUD.
+        int ProgressoMissao(int indiceAtiva)
+        {
+            if (save.missoesProgresso == null || indiceAtiva < 0 ||
+                indiceAtiva >= save.missoesProgresso.Count)
+                return 0;
+            return save.missoesProgresso[indiceAtiva];
+        }
+
         bool MissaoPronta(int indiceAtiva)
         {
-            if (indiceAtiva < 0 || indiceAtiva >= save.missoesAtivas.Count)
+            if (save.missoesAtivas == null || indiceAtiva < 0 ||
+                indiceAtiva >= save.missoesAtivas.Count)
                 return false;
             int id = save.missoesAtivas[indiceAtiva];
-            return save.missoesProgresso[indiceAtiva] >=
+            if (id < 0 || id >= Catalogo.Missoes.Length) return false;
+            return ProgressoMissao(indiceAtiva) >=
                    Catalogo.Missoes[id].quantidade;
         }
 
         string TextoMissaoAtiva(int indiceAtiva)
         {
+            if (save.missoesAtivas == null || indiceAtiva < 0 ||
+                indiceAtiva >= save.missoesAtivas.Count)
+                return "Missões: nenhuma (taverna)";
             int id = save.missoesAtivas[indiceAtiva];
+            if (id < 0 || id >= Catalogo.Missoes.Length)
+                return "Missão inválida (save antigo) - desista na taverna.";
             MissaoDef missao = Catalogo.Missoes[id];
-            return missao.nome + " (" + save.missoesProgresso[indiceAtiva] +
+            return missao.nome + " (" + ProgressoMissao(indiceAtiva) +
                    "/" + missao.quantidade + ")" +
                    (MissaoPronta(indiceAtiva)
                        ? " - PRONTA: entregue na taverna!" : "");
@@ -1675,9 +1705,10 @@ namespace QuestForHer
             for (int i = 0; i < save.missoesAtivas.Count; i++)
             {
                 int id = save.missoesAtivas[i];
-                if (i > 0) texto += "\n";
+                if (id < 0 || id >= Catalogo.Missoes.Length) continue;
+                if (i > 0 && texto.Length > 0) texto += "\n";
                 texto += "Missão: " + Catalogo.Missoes[id].nome + " (" +
-                         save.missoesProgresso[i] + "/" +
+                         ProgressoMissao(i) + "/" +
                          Catalogo.Missoes[id].quantidade + ")" +
                          (MissaoPronta(i) ? " ★ PRONTA" : "");
             }
@@ -1697,7 +1728,8 @@ namespace QuestForHer
         string TextoRecompensaMissao(MissaoDef missao)
         {
             string texto = missao.recompensaOuro + " de ouro";
-            if (missao.recompensaItem >= 0)
+            if (missao.recompensaItem >= 0 &&
+                missao.recompensaItem < Catalogo.Itens.Length)
                 texto += " + " + Catalogo.Itens[missao.recompensaItem].nome;
             if (missao.recompensaEquipBonus >= 0)
                 texto += " + equipamento";
@@ -1706,6 +1738,12 @@ namespace QuestForHer
 
         bool AceitarMissao(int id)
         {
+            save.Normalizar();
+            if (id < 0 || id >= Catalogo.Missoes.Length)
+            {
+                Debug.LogWarning("[Quest] missao invalida nao aceita: " + id);
+                return false;
+            }
             if (save.missoesAtivas.Count >= 2) return false;
             if (save.missoesAtivas.Contains(id)) return false;
             save.missoesOfertadas.Remove(id);
@@ -1723,7 +1761,11 @@ namespace QuestForHer
                 return;
             int id = save.missoesAtivas[indiceAtiva];
             save.missoesAtivas.RemoveAt(indiceAtiva);
-            save.missoesProgresso.RemoveAt(indiceAtiva);
+            if (indiceAtiva < save.missoesProgresso.Count)
+                save.missoesProgresso.RemoveAt(indiceAtiva);
+            else
+                Debug.LogWarning("[Quest] progresso de missao desencontrado " +
+                                 "ao desistir (indice " + indiceAtiva + ").");
             // Volta ao quadro (progresso recomeca do zero ao aceitar).
             if (!save.missoesOfertadas.Contains(id))
                 save.missoesOfertadas.Insert(0, id);
@@ -1739,16 +1781,24 @@ namespace QuestForHer
         {
             if (!MissaoPronta(indiceAtiva)) return "";
             int id = save.missoesAtivas[indiceAtiva];
+            if (id < 0 || id >= Catalogo.Missoes.Length) return "";
             MissaoDef missao = Catalogo.Missoes[id];
             save.missoesAtivas.RemoveAt(indiceAtiva);
-            save.missoesProgresso.RemoveAt(indiceAtiva);
+            if (indiceAtiva < save.missoesProgresso.Count)
+                save.missoesProgresso.RemoveAt(indiceAtiva);
+            else
+                Debug.LogWarning("[Quest] progresso de missao desencontrado " +
+                                 "ao entregar (indice " + indiceAtiva + ").");
+            save.Normalizar();
             save.missoesFeitas[id] = true;
             save.missoesConcluidasTotal++;
             save.ouro += missao.recompensaOuro;
             string texto = "MISSÃO ENTREGUE: \"" + missao.nome + "\"! +" +
                            missao.recompensaOuro + " de ouro";
-            if (missao.recompensaItem >= 0)
+            if (missao.recompensaItem >= 0 &&
+                missao.recompensaItem < Catalogo.Itens.Length)
             {
+                save.Normalizar();
                 save.itens[missao.recompensaItem]++;
                 texto += " e " + Catalogo.Itens[missao.recompensaItem].nome;
             }
@@ -1782,17 +1832,20 @@ namespace QuestForHer
             string texto = "";
             bool algumaPronta = false;
             bool mudou = false;
+            save.Normalizar(); // sincroniza ativas/progresso do save
             for (int i = 0; i < save.missoesAtivas.Count; i++)
             {
-                MissaoDef missao = Catalogo.Missoes[save.missoesAtivas[i]];
+                int idMissao = save.missoesAtivas[i];
+                if (idMissao < 0 || idMissao >= Catalogo.Missoes.Length) continue;
+                MissaoDef missao = Catalogo.Missoes[idMissao];
                 if (missao.tipo != tipoEvento) continue;
                 if (missao.regiaoAlvo != 0 &&
                     missao.regiaoAlvo != regiaoEvento) continue;
-                if (save.missoesProgresso[i] >= missao.quantidade) continue;
+                if (ProgressoMissao(i) >= missao.quantidade) continue;
                 save.missoesProgresso[i] = Mathf.Min(missao.quantidade,
-                    save.missoesProgresso[i] + Mathf.Max(1, quantidade));
+                    ProgressoMissao(i) + Mathf.Max(1, quantidade));
                 mudou = true;
-                if (save.missoesProgresso[i] >= missao.quantidade)
+                if (ProgressoMissao(i) >= missao.quantidade)
                 {
                     algumaPronta = true;
                     texto += "\nMISSÃO PRONTA: \"" + missao.nome +
@@ -1803,7 +1856,7 @@ namespace QuestForHer
                 else
                 {
                     texto += "\nMissão \"" + missao.nome + "\": " +
-                             save.missoesProgresso[i] + "/" +
+                             ProgressoMissao(i) + "/" +
                              missao.quantidade + ".";
                 }
             }
@@ -1974,6 +2027,12 @@ namespace QuestForHer
         // Usar item fora de batalha. Retorna mensagem para mostrar.
         string UsarItem(int indice)
         {
+            if (indice < 0 || indice >= Catalogo.Itens.Length)
+            {
+                Debug.LogWarning("[Quest] uso de item invalido pulado: " + indice);
+                return "Item inválido.";
+            }
+            save.Normalizar();
             if (save.itens[indice] <= 0) return "Você não tem esse item.";
             switch (indice)
             {

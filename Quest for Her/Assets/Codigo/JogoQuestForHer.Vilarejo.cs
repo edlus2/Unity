@@ -249,6 +249,7 @@ namespace QuestForHer
 
         int PrecoItem(int indice)
         {
+            indice = Mathf.Clamp(indice, 0, Catalogo.Itens.Length - 1);
             int preco = Catalogo.Itens[indice].preco;
             if (lojaAmbulante)
             {
@@ -294,7 +295,7 @@ namespace QuestForHer
                 Painel(linha, true);
                 GUI.Label(new Rect(linha.x + 16f * escalaUI, linha.y + 6f * escalaUI,
                                    linha.width - 240f * escalaUI, 32f * escalaUI),
-                          item.nome + "   (você tem " + save.itens[i] + ")", estiloTexto);
+                          item.nome + "   (você tem " + save.QtdItem(i) + ")", estiloTexto);
                 GUI.Label(new Rect(linha.x + 16f * escalaUI, linha.y + 38f * escalaUI,
                                    linha.width - 240f * escalaUI, 28f * escalaUI),
                           item.descricao, estiloPequeno);
@@ -304,10 +305,11 @@ namespace QuestForHer
                           "COMPRAR - " + preco + " ouro"))
                 {
                     save.ouro -= preco;
+                    save.Normalizar();
                     save.itens[i]++;
                     sons.Tocar("moeda");
                     mensagemVilarejo = "Comprou " + item.nome + ". Agora você tem " +
-                                       save.itens[i] + ".";
+                                       save.QtdItem(i) + ".";
                     Salvar();
                 }
                 GUI.enabled = true;
@@ -458,7 +460,13 @@ namespace QuestForHer
             for (int i = 0; i < save.missoesAtivas.Count; i++)
             {
                 int indice = i;
-                MissaoDef missao = Catalogo.Missoes[save.missoesAtivas[i]];
+                int idAtiva = save.missoesAtivas[i];
+                if (idAtiva < 0 || idAtiva >= Catalogo.Missoes.Length)
+                {
+                    Debug.LogWarning("[Quest] missao ativa invalida pulada: " + idAtiva);
+                    continue;
+                }
+                MissaoDef missao = Catalogo.Missoes[idAtiva];
                 bool pronta = MissaoPronta(i);
                 Rect linha = new Rect(area.x, y, area.width, linhaH - 6f * escalaUI);
                 Painel(linha, true);
@@ -470,7 +478,7 @@ namespace QuestForHer
                                    linha.width - 440f * escalaUI,
                                    linha.height - 8f * escalaUI),
                           (pronta ? "★ PRONTA - " : "Em andamento - ") +
-                          missao.nome + " (" + save.missoesProgresso[i] + "/" +
+                          missao.nome + " (" + ProgressoMissao(i) + "/" +
                           missao.quantidade + ")\n" + missao.descricao +
                           "  Recompensa: " + TextoRecompensaMissao(missao),
                           estiloPequeno);
@@ -505,6 +513,11 @@ namespace QuestForHer
             for (int i = 0; i < save.missoesOfertadas.Count; i++)
             {
                 int id = save.missoesOfertadas[i];
+                if (id < 0 || id >= Catalogo.Missoes.Length)
+                {
+                    Debug.LogWarning("[Quest] oferta de missao invalida pulada: " + id);
+                    continue;
+                }
                 MissaoDef missao = Catalogo.Missoes[id];
                 Rect linha = new Rect(area.x, y, area.width, linhaH - 6f * escalaUI);
                 Painel(linha, true);
@@ -512,7 +525,7 @@ namespace QuestForHer
                                    linha.width - 230f * escalaUI,
                                    linha.height - 8f * escalaUI),
                           missao.nome +
-                          (save.missoesFeitas[id] ? "  (já feita - pode repetir)" : "") +
+                          ((id >= 0 && id < save.missoesFeitas.Count && save.missoesFeitas[id]) ? "  (já feita - pode repetir)" : "") +
                           "\n" + missao.descricao +
                           "  Recompensa: " + TextoRecompensaMissao(missao),
                           estiloPequeno);
@@ -536,6 +549,8 @@ namespace QuestForHer
             Rect dica = new Rect(area.x, dicaY, area.width - 220f * escalaUI,
                                  dicaH - 8f * escalaUI);
             Painel(dica, true);
+            dicaIndice = Mathf.Clamp(dicaIndice, 0,
+                                     Catalogo.DicasTaverna.Length - 1);
             GUI.Label(new Rect(dica.x + 16f * escalaUI, dica.y + 8f * escalaUI,
                                dica.width - 32f * escalaUI, dica.height - 16f * escalaUI),
                       "Dica do taverneiro (" + Catalogo.NomesRegiao[dicaIndice] + "):\n" +
@@ -552,7 +567,8 @@ namespace QuestForHer
         // personagem, tudo navegavel no controle.
         void DesenharViajante(Rect area)
         {
-            if (viajanteAtual < 0) viajanteAtual = 0;
+            viajanteAtual = Mathf.Clamp(viajanteAtual, 0,
+                                         Catalogo.Viajantes.Length - 1);
             ViajanteDef viajante = Catalogo.Viajantes[viajanteAtual];
             // Retrato: circulo da roupa, rosto e chapeu do acessorio
             float retrato = 92f * escalaUI;
@@ -744,6 +760,9 @@ namespace QuestForHer
 
         float LinhaItemViajante(Rect area, float y, float linhaH, int indice)
         {
+            viajanteAtual = Mathf.Clamp(viajanteAtual, 0,
+                                         Catalogo.Viajantes.Length - 1);
+            indice = Mathf.Clamp(indice, 0, Catalogo.Itens.Length - 1);
             ViajanteDef viajante = Catalogo.Viajantes[viajanteAtual];
             ItemDef item = Catalogo.Itens[indice];
             int preco = PrecoItem(indice);
@@ -752,7 +771,7 @@ namespace QuestForHer
             GUI.Label(new Rect(linha.x + 16f * escalaUI, linha.y + 6f * escalaUI,
                                linha.width - 320f * escalaUI,
                                linha.height - 12f * escalaUI),
-                      item.nome + "   (você tem " + save.itens[indice] + ")\n" +
+                      item.nome + "   (você tem " + save.QtdItem(indice) + ")\n" +
                       item.descricao, estiloPequeno);
             GUI.enabled = save.ouro >= preco;
             if (Botao(new Rect(linha.xMax - 246f * escalaUI,
@@ -761,10 +780,11 @@ namespace QuestForHer
                       "COMPRAR - " + preco + " ouro"))
             {
                 save.ouro -= preco;
+                save.Normalizar();
                 save.itens[indice]++;
                 sons.Tocar("moeda");
                 mensagemVilarejo = viajante.falaCompra + " Comprou " +
-                    item.nome + " (agora tem " + save.itens[indice] + ").";
+                    item.nome + " (agora tem " + save.QtdItem(indice) + ").";
                 Salvar();
             }
             GUI.enabled = true;
@@ -897,11 +917,11 @@ namespace QuestForHer
                 Painel(linha, true);
                 GUI.Label(new Rect(linha.x + 16f * escalaUI, linha.y + 6f * escalaUI,
                                    linha.width - 190f * escalaUI, 28f * escalaUI),
-                          Catalogo.Itens[i].nome + "  x" + save.itens[i], estiloTexto);
+                          Catalogo.Itens[i].nome + "  x" + save.QtdItem(i), estiloTexto);
                 GUI.Label(new Rect(linha.x + 16f * escalaUI, linha.y + 35f * escalaUI,
                                    linha.width - 190f * escalaUI, 26f * escalaUI),
                           Catalogo.Itens[i].descricao, estiloPequeno);
-                GUI.enabled = save.itens[i] > 0;
+                GUI.enabled = save.QtdItem(i) > 0;
                 if (Botao(new Rect(linha.xMax - 158f * escalaUI,
                                    linha.y + 11f * escalaUI,
                                    142f * escalaUI, 44f * escalaUI), "USAR"))
@@ -1075,12 +1095,12 @@ namespace QuestForHer
         {
             string chaves = "";
             for (int i = 0; i < 5; i++)
-                chaves += (save.chaves[i] ? "[X] " : "[ ] ") + Catalogo.NomesChave[i] + "\n";
+                chaves += (save.TemChave(i) ? "[X] " : "[ ] ") + Catalogo.NomesChave[i] + "\n";
             string habilidades = "";
             bool alguma = false;
             for (int i = 0; i < 5; i++)
             {
-                if (!save.habilidades[i]) continue;
+                if (!save.TemHabilidade(i)) continue;
                 alguma = true;
                 habilidades += "- " + Catalogo.NomesRecompensaArena[i] + "\n";
             }
