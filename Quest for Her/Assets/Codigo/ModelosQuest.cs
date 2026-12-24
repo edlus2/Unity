@@ -49,17 +49,20 @@ namespace QuestForHer
             new Dictionary<string, GameObject>();
         static readonly HashSet<string> PrefabsAusentes =
             new HashSet<string>();
-        // Lote 16 (pacote RPG Tiny Fantasy Forest PBR): prefabs do
-        // pacote importado pelo Edlu em
-        // Resources/Modelos3D/RPG Tiny Fantasy Forest PBR/. O pacote
-        // nao esta no staging: o codigo carrega em runtime no PC
-        // dele e quem chama usa o provisorio se voltar null. Cache
-        // por nome do prefab (sem depender da subpasta), indice do
-        // LoadAll feito 1x por Play, materiais refeitos pelo codigo
-        // (nunca o material URP original, risco rosa) e logs 1x por
-        // prefab. Tudo limpo em LimparCaches, como os demais.
-        const string PastaPacote =
-            "Modelos3D/RPG Tiny Fantasy Forest PBR";
+        // Lote 16/17 (modelos de pacotes): o Edlu apagou o pacote
+        // inteiro do repositorio e so entram os modelos escolhidos
+        // dos pacotes que ele mandou, extraidos do
+        // QuestForHer_ModelosPacotes.zip em
+        // Resources/Modelos3D/Pacotes/ (TinyFantasy, CartoonNature,
+        // VilaFantasia, VilaDeserto, Pinheiros, Pandazole e
+        // Recompensas, cada um com material/textura junto). O
+        // codigo carrega em runtime no PC dele e quem chama usa o
+        // provisorio se voltar null. Cache por nome do prefab (sem
+        // depender da subpasta), indice do LoadAll feito 1x por
+        // Play, materiais refeitos pelo codigo (nunca o material
+        // original, risco rosa/branco) e logs 1x por prefab. Tudo
+        // limpo em LimparCaches, como os demais.
+        const string PastaPacote = "Modelos3D/Pacotes";
         static readonly Dictionary<string, GameObject> CachePacote =
             new Dictionary<string, GameObject>(
                 System.StringComparer.OrdinalIgnoreCase);
@@ -773,7 +776,7 @@ namespace QuestForHer
             return raiz;
         }
 
-        // ---------------- Pacote Tiny Fantasy Forest (Lote 16) ----
+        // ---------------- Pacotes de modelos (Lote 16/17) --------
         // API publica combinada com a outra frente:
         //   TentarPacote(nome, pai, posicao, alturaAlvo, rotacaoY,
         //                tint) -> instancia normalizada ou null
@@ -916,30 +919,13 @@ namespace QuestForHer
                 pacoteIndexado = false;
             }
 
-            string[] categorias = CategoriasPacote(nome);
-            // Ordem: Prefabs/<categoria>, <categoria>, Prefab/
-            // <categoria> p/ cada categoria, depois Prefabs/<nome>,
-            // Prefab/<nome> e <nome> direto na pasta do pacote.
-            for (int i = 0; i < categorias.Length; i++)
+            string[] raizes = RaizesPacote(nome);
+            for (int i = 0; i < raizes.Length; i++)
             {
                 prefab = TentarCaminhoPacote(nome,
-                    PastaPacote + "/Prefabs/" + categorias[i] +
-                    "/" + nome);
-                if (prefab != null) return prefab;
-                prefab = TentarCaminhoPacote(nome,
-                    PastaPacote + "/" + categorias[i] + "/" + nome);
-                if (prefab != null) return prefab;
-                prefab = TentarCaminhoPacote(nome,
-                    PastaPacote + "/Prefab/" + categorias[i] +
-                    "/" + nome);
+                    PastaPacote + "/" + raizes[i] + "/" + nome);
                 if (prefab != null) return prefab;
             }
-            prefab = TentarCaminhoPacote(nome,
-                PastaPacote + "/Prefabs/" + nome);
-            if (prefab != null) return prefab;
-            prefab = TentarCaminhoPacote(nome,
-                PastaPacote + "/Prefab/" + nome);
-            if (prefab != null) return prefab;
             prefab = TentarCaminhoPacote(nome, PastaPacote + "/" + nome);
             if (prefab != null) return prefab;
 
@@ -983,42 +969,63 @@ namespace QuestForHer
                 Debug.LogWarning(mensagem);
         }
 
-        // Categorias conhecidas do pacote, provavel primeiro (pelo
-        // prefixo do nome) p/ acertar em poucas tentativas.
-        static string[] CategoriasPacote(string nome)
+        // Subpastas conhecidas dos pacotes escolhidos (Lote 17),
+        // provavel primeiro pelo nome p/ acertar em poucas
+        // tentativas; o indice LoadAll cobre qualquer outra.
+        static string[] RaizesPacote(string nome)
         {
             string provavel = null;
-            if (nome.StartsWith("Bridge") || nome.StartsWith("Gate") ||
-                nome.StartsWith("Portal") || nome.StartsWith("Ramp") ||
-                nome.StartsWith("Stair") ||
-                nome.StartsWith("TreeStump"))
-                provavel = "BuildingUtilityDeco";
-            else if (nome.StartsWith("GroundPadding"))
-                provavel = "GroundPadding";
-            else if (nome.StartsWith("LM") ||
-                     nome.StartsWith("Ocean") ||
-                     nome.StartsWith("Shore"))
-                provavel = "LandMass";
-            else if (nome.StartsWith("RockMountain") ||
-                     nome.StartsWith("Mountain"))
-                provavel = "Mountains";
-            else if (nome.StartsWith("River") ||
-                     nome.StartsWith("Road") ||
-                     nome.StartsWith("Waterfall") ||
-                     nome.StartsWith("Lake"))
-                provavel = "RiverRoadLakeFall";
-            else if (nome.StartsWith("Cobble") ||
-                     nome.StartsWith("Rock"))
-                provavel = "Rock";
-            else if (nome.StartsWith("Flower") ||
-                     nome.StartsWith("Grass") ||
-                     nome.StartsWith("Tree"))
-                provavel = "TreePlants";
+            if (nome.StartsWith("Gate") || nome.StartsWith("Portal") ||
+                nome.StartsWith("TreeStump") ||
+                nome.StartsWith("GroundPadding") ||
+                nome.StartsWith("LM") || nome.StartsWith("Ocean") ||
+                nome.StartsWith("Shore") ||
+                nome.StartsWith("RockMountain") ||
+                nome.StartsWith("River") ||
+                nome.StartsWith("Waterfall") ||
+                nome.StartsWith("Cobble") || nome.StartsWith("Rock") ||
+                nome == "Tree02" || nome == "Flower01" ||
+                nome == "Grass01")
+                provavel = "TinyFantasy/Prefab";
+            else if (nome.StartsWith("House_") || nome == "Boat" ||
+                     nome == "Lantern" || nome == "Bench" ||
+                     nome == "Crate" || nome == "Fence")
+                provavel = "VilaFantasia/Prefabs";
+            else if (nome.StartsWith("House") ||
+                     nome.StartsWith("Jar") ||
+                     nome == "TriplePalms")
+                provavel = "VilaDeserto/Prefabs";
+            else if (nome.StartsWith("pine_") ||
+                     nome.StartsWith("bush_") ||
+                     nome.StartsWith("rock_snowy") ||
+                     nome.StartsWith("stump_"))
+                provavel = "Pinheiros/Prefabs";
+            else if (nome.StartsWith("Jem_") ||
+                     nome.StartsWith("Coral_") ||
+                     nome.StartsWith("Bones_"))
+                provavel = "Pandazole/Natureza/Prefabs";
+            else if (nome == "Campfire" ||
+                     nome.StartsWith("Tent_"))
+                provavel = "Pandazole/Sobrevivencia/Prefabs";
+            else if (nome.StartsWith("SM_Rewards_"))
+                provavel = "Recompensas/Prefabs";
+            else
+                provavel = "CartoonNature/Modelos";
 
             string[] todas =
             {
-                "BuildingUtilityDeco", "GroundPadding", "LandMass",
-                "Mountains", "RiverRoadLakeFall", "Rock", "TreePlants"
+                "CartoonNature/Modelos", "TinyFantasy/Prefab",
+                "TinyFantasy/Prefab/BuildingUtilityDeco",
+                "TinyFantasy/Prefab/GroundPadding",
+                "TinyFantasy/Prefab/LandMass",
+                "TinyFantasy/Prefab/Mountains",
+                "TinyFantasy/Prefab/RiverRoadLakeFall",
+                "TinyFantasy/Prefab/Rock",
+                "TinyFantasy/Prefab/TreePlants",
+                "VilaFantasia/Prefabs", "VilaDeserto/Prefabs",
+                "Pinheiros/Prefabs", "Pandazole/Natureza/Prefabs",
+                "Pandazole/Sobrevivencia/Prefabs",
+                "Recompensas/Prefabs"
             };
             var ordenadas = new List<string>();
             if (provavel != null) ordenadas.Add(provavel);
@@ -1297,6 +1304,51 @@ namespace QuestForHer
             return null;
         }
 
+        // Atlas de reserva por familia de modelo (Lote 17): so
+        // entra se o material original nao trouxer textura
+        // difusa nenhuma. Pandazole/Occa/PolyRonin/PolyOne vem
+        // com prefab+material+textura ligados por GUID, entao
+        // normalmente nem precisam disto.
+        static string AtlasReservaPacote(string nomePrefab)
+        {
+            string nome = nomePrefab ?? "";
+            if (nome == "Tree02" || nome == "Flower01" ||
+                nome == "Grass01" || nome.StartsWith("Gate") ||
+                nome.StartsWith("Portal") ||
+                nome.StartsWith("Rock") ||
+                nome.StartsWith("Cobble") ||
+                nome.StartsWith("LM") ||
+                nome.StartsWith("TreeStump") ||
+                nome.StartsWith("GroundPadding"))
+                return PastaPacote + "/TinyFantasy/Texture/Base Map";
+            if (nome.StartsWith("pine_") ||
+                nome.StartsWith("bush_") ||
+                nome.StartsWith("rock_snowy") ||
+                nome.StartsWith("stump_"))
+                return PastaPacote + "/Pinheiros/Textures/texture";
+            if (nome.StartsWith("House_") || nome == "Boat" ||
+                nome == "Lantern" || nome == "Bench" ||
+                nome == "Crate" || nome == "Fence")
+                return PastaPacote +
+                    "/VilaFantasia/Textures/Gradient";
+            if (nome.StartsWith("House") ||
+                nome.StartsWith("Jar") || nome == "TriplePalms")
+                return PastaPacote +
+                    "/VilaDeserto/Textures/desert-village-colors";
+            if (nome.StartsWith("Jem_") ||
+                nome.StartsWith("Coral_") ||
+                nome.StartsWith("Bones_"))
+                return PastaPacote +
+                    "/Pandazole/Natureza/Textures/PandaMat";
+            if (nome == "Campfire" || nome.StartsWith("Tent_"))
+                return PastaPacote +
+                    "/Pandazole/Sobrevivencia/Textures/PandaMat";
+            if (nome.StartsWith("SM_Rewards_"))
+                return PastaPacote +
+                    "/Recompensas/Texture/Texture_BaseColor_v02";
+            return PastaPacote + "/CartoonNature/Palette_Nature";
+        }
+
         // Material do codigo a partir do original, com cache por
         // textura + cor final (base x tint) + modo + UV + extras.
         // Cache limpo entre Plays e material destruido recriado.
@@ -1329,17 +1381,21 @@ namespace QuestForHer
                 // propriedade do shader cobre esse e os proximos.
                 textura = TexturaDifusaPacote(original,
                     out fonteTextura, out escalaUV, out offsetUV);
-                if (textura == null &&
-                    (original.name.StartsWith("Tree") ||
-                     original.name.StartsWith("Grass") ||
-                     original.name.StartsWith("Flower")))
+                if (textura == null)
                 {
                     // Ultimo recurso: atlas direto da pasta do
-                    // pacote (mesma textura que o material aponta).
-                    textura = Resources.Load<Texture2D>(
-                        PastaPacote + "/Texture/Base Map");
-                    if (textura != null)
-                        fonteTextura = "atlas direto Texture/Base Map";
+                    // pacote de origem (mesma textura que o
+                    // material aponta). Cobre material importado
+                    // sem textura (FBX cru do Cartoon Nature e
+                    // dos Pinheiros) e o Tree01/Grass01 do
+                    // TinyFantasy, cujo atlas mora em _BaseColor.
+                    string atlas = AtlasReservaPacote(nomePrefab);
+                    if (atlas != null)
+                    {
+                        textura = Resources.Load<Texture2D>(atlas);
+                        if (textura != null)
+                            fonteTextura = "atlas direto " + atlas;
+                    }
                 }
                 // Cor so de propriedade de COR: _BaseColor nos
                 // ShaderGraph e textura, GetColor nele nao vale.

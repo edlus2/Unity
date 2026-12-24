@@ -74,8 +74,10 @@ namespace QuestForHer
     // bioma ganharam plataforma de ponte com ponta de rocha
     // embaixo. Grafo/casas/save/ordem/portoes/vilarejos/marcos
     // intactos: so a geometria do terreno/fundo mudou.
-    // Lote 16 (pacote RPG Tiny Fantasy Forest PBR, importado
-    // pelo Edlu em Resources/Modelos3D/): prefabs do pacote
+    // Lote 16/17 (modelos escolhidos dos pacotes do Edlu,
+    // extraidos do QuestForHer_ModelosPacotes.zip em
+    // Resources/Modelos3D/Pacotes/; o pacote inteiro nao fica
+    // no repositorio): prefabs/modelos dos pacotes
     // entram via ModelosQuest.TentarPacote/PacoteTem (frente A)
     // SUBSTITUINDO o provisorio equivalente no mesmo ponto ja
     // conferido (arvore, pedra, detalhe de chao, moldura dos
@@ -772,13 +774,18 @@ namespace QuestForHer
         // ModelosQuest com instancing), nunca cor sorteada por
         // objeto -- cor aleatoria criava um material por arvore.
         const int TetoPrimitivosDecoracao = 1500;
-        // Lote 16: teto rigido de objetos do pacote (Xbox) e
-        // contagem por tipo p/ o log do Console. Cada chamada
+        // Lote 16/17: teto rigido de objetos dos pacotes (Xbox)
+        // e contagem por tipo p/ o log do Console. Cada chamada
         // declara tambem o teto do seu tipo; estourou qualquer
-        // teto (ou prefab ausente), volta o provisorio.
-        const int TetoObjetosPacote = 280; // auditoria lote 16
+        // teto (ou modelo ausente), volta o provisorio. O teto
+        // subiu de 280 (lote 16) p/ 680 porque o lote 17 troca
+        // grupos de primitivos ja existentes (arvore, casa,
+        // cacto...) por 1 modelo low-poly no mesmo ponto: nao e
+        // objeto novo no mapa, e o mesmo lugar com menos pecas.
+        const int TetoObjetosPacote = 680;
         int objetosPacote;
         int rodizioPedraPacote;
+        int rodizioModeloPacote;
         int rodizioPaddingPacote;
         readonly Dictionary<string, int> contagemPacote =
             new Dictionary<string, int>();
@@ -1129,7 +1136,7 @@ namespace QuestForHer
             return true;
         }
 
-        // ---------------- pacote Tiny Fantasy (Lote 16) ----------------
+        // ---------------- pacotes de modelos (Lote 16/17) --------
         // API da frente A (ModelosQuest): TentarPacote devolve
         // null se nao achou (base apoiada em posicao.y, centrado
         // em X/Z, alturaAlvo<=0 mantem a escala do prefab) e
@@ -1169,6 +1176,57 @@ namespace QuestForHer
             contagemPacote[nome] = atual + 1;
             return go;
         }
+
+        // Lote 17: modelo em rodizio deterministico entre
+        // variantes do mesmo tipo (arvore, casa, cacto...): se a
+        // variante da vez nao existir, tenta a proxima antes de
+        // cair no provisorio. Mesmo ponto/pegada ja conferidos.
+        bool TentarPacoteRodizio(string[] nomes, Vector3 p,
+                                 float altura, float giro,
+                                 Color? tint, int tetoTipo)
+        {
+            for (int tentativa = 0; tentativa < nomes.Length;
+                 tentativa++)
+            {
+                string nome = nomes[
+                    rodizioModeloPacote % nomes.Length];
+                rodizioModeloPacote++;
+                if (TentarPacoteContado(nome, p, altura, giro,
+                                        tint, tetoTipo) != null)
+                    return true;
+            }
+            return false;
+        }
+
+        static readonly string[] FolhosasPacote =
+            { "Oak_Green_1", "Oak_Green_2", "Tree02",
+              "Oak_DarkGreen_1", "Sakura_1" };
+        static readonly string[] PinheirosPacote =
+            { "Spruce_Green_1", "Spruce_Green_2",
+              "Spruce_DarkGreen_1" };
+        static readonly string[] PinheirosNevePacote =
+            { "Spruce_Cold_Green_1", "Spruce_Cold_Green_2",
+              "pine_tree_1_snowy", "pine_tree_2_snowy" };
+        static readonly string[] PalmeirasPacote =
+            { "Palm_Green_1", "Palm_Green_2" };
+        static readonly string[] CactosPacote =
+            { "Cactus_Green_1", "Cactus_Green_2",
+              "Cactus_Lime_1" };
+        static readonly string[] ArbustosPacote =
+            { "Bush_Green_1", "Bush_Green_2" };
+        static readonly string[] CogumelosPacote =
+            { "Mushroom_FlyAgaric_Red_1", "Mushroom_Brown_1" };
+        static readonly string[] CristaisPacote =
+            { "Jem_01", "Jem_02" };
+        static readonly string[] CasasVilaPacote =
+            { "House_1", "House_2", "House_3" };
+        static readonly string[] CasasDesertoPacote =
+            { "House1", "House2", "House3", "House4", "House6" };
+        static readonly string[] FloresPacote =
+            { "Flower_Red_1", "Flower_Pink_1", "Flower01",
+              "Flower_Blue_1", "Tulip_Red_1" };
+        static readonly string[] GramasPacote =
+            { "Grass_Green_1", "Grass01" };
 
         // Pedras do pacote em rodizio deterministico (mesma
         // sequencia a cada Play): se a variante da vez nao
@@ -1259,7 +1317,7 @@ namespace QuestForHer
             foreach (KeyValuePair<string, bool> par in existePacote)
                 if (!par.Value) ausentes.Add(par.Key);
             ausentes.Sort();
-            Debug.Log("[Quest] pacote RPG Tiny Fantasy Forest: " +
+            Debug.Log("[Quest] pacotes de modelos (Lote 17): " +
                       objetosPacote + " objetos (teto " +
                       TetoObjetosPacote + ")" +
                       (detalhe.Length > 0
@@ -2421,7 +2479,6 @@ namespace QuestForHer
         {
             GameObject modelo = ModelosQuest.TentarModelo(
                 "Modelos3D/Decoracoes/Bau", 1.15f, "BauCasa" + casa.id);
-            if (modelo == null) return false;
             Vector3 pos = casa.Posicao + new Vector3(3.4f, 0f, 0f);
             float melhorFolga = -1f;
             for (int i = 0; i < 16; i++)
@@ -2436,10 +2493,19 @@ namespace QuestForHer
                     pos = candidata;
                 }
             }
-            modelo.transform.SetParent(raizMapa, false);
-            modelo.transform.localPosition = pos;
             Vector3 rumo = casa.Posicao - pos;
             float rotY = Mathf.Atan2(rumo.x, rumo.z) * Mathf.Rad2Deg;
+            if (modelo == null)
+            {
+                // Lote 17: sem o Bau.fbx do Edlu, entra o bau
+                // dourado do pacote de recompensas no mesmo
+                // ponto (o FBX dele, quando existir, manda).
+                return TentarPacoteContado(
+                    "SM_Rewards_ChestGold", pos, 1.15f, rotY,
+                    null, 80) != null;
+            }
+            modelo.transform.SetParent(raizMapa, false);
+            modelo.transform.localPosition = pos;
             modelo.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
             Collider[] colisores =
                 modelo.GetComponentsInChildren<Collider>();
@@ -3125,10 +3191,15 @@ namespace QuestForHer
                 if (!LongeDosCaminhos(pos, 8f) || !LongeDasCasas(pos, 9f))
                     continue;
                 float rotY = Mathf.Atan2(-pos.x, -pos.z) * Mathf.Rad2Deg;
-                ModelosQuest.Casa(raizMapa, pos, rotY,
-                    new Color(0.96f, 0.90f, 0.76f),
-                    telhados[casinhas % telhados.Length],
-                    1.55f + (float)rngVila.NextDouble() * 0.45f);
+                // Lote 17: casa da VilaFantasia no mesmo ponto
+                // do anel; sem modelo, a casinha por codigo.
+                if (!TentarPacoteRodizio(CasasVilaPacote, pos,
+                        6.0f + (float)rngVila.NextDouble() * 1.2f,
+                        rotY, null, 40))
+                    ModelosQuest.Casa(raizMapa, pos, rotY,
+                        new Color(0.96f, 0.90f, 0.76f),
+                        telhados[casinhas % telhados.Length],
+                        1.55f + (float)rngVila.NextDouble() * 0.45f);
                 casinhas++;
             }
             // Fonte deslocada do centro (o heroi nasce no centro)
@@ -3395,6 +3466,10 @@ namespace QuestForHer
             DiscoTextura(centro + new Vector3(0f, 0.05f, 0f), 6f, 0.12f,
                 casa.regiao == 3 ? "madeira_ponte" : "calcamento",
                 Color.white, 6f);
+            // Lote 17: fogueira do povoado no centro da
+            // plataforma (sem modelo, nada no lugar).
+            TentarPacoteContado("Campfire", centro, 1.3f, rotY,
+                                null, 30);
             Color telhado = Catalogo.CoresRegiao[
                 Mathf.Clamp(casa.regiao, 0, 6)];
             Color parede = Color.Lerp(Color.white, telhado, 0.18f);
@@ -3406,8 +3481,16 @@ namespace QuestForHer
                 Vector3 paraCentro = centro - pos;
                 float giro = Mathf.Atan2(paraCentro.x, paraCentro.z)
                     * Mathf.Rad2Deg;
-                ModelosQuest.Casa(raizMapa, pos, giro, parede, telhado,
-                    1.1f + i * 0.15f);
+                // Lote 17: casinha do pacote no mesmo ponto --
+                // casa de areia da VilaDeserto nos vilarejos do
+                // Deserto, casa da VilaFantasia nos demais; sem
+                // modelo, a casinha por codigo na cor da regiao.
+                string[] casas = casa.regiao == 2
+                    ? CasasDesertoPacote : CasasVilaPacote;
+                if (!TentarPacoteRodizio(casas, pos,
+                        4.4f + i * 0.5f, giro, null, 40))
+                    ModelosQuest.Casa(raizMapa, pos, giro, parede,
+                        telhado, 1.1f + i * 0.15f);
             }
         }
 
@@ -4280,11 +4363,22 @@ namespace QuestForHer
                 gruposDecoracao++;
                 if (sorte <= 2) RochaLavaDecor(p, 0.9f + v * 0.5f, giro);
                 else if (sorte <= 4)
-                    ArvoreMortaDecor(p, 0.95f + v * 0.4f,
-                                     new Color(0.25f, 0.20f, 0.18f), giro);
+                {
+                    if (!TentarPacoteRodizio(
+                            new string[] { "Spruce_Dry_Brown" }, p,
+                            5.5f + v * 1.5f, giro,
+                            new Color(0.85f, 0.72f, 0.66f), 24))
+                        ArvoreMortaDecor(p, 0.95f + v * 0.4f,
+                                         new Color(0.25f, 0.20f, 0.18f), giro);
+                }
                 else if (sorte <= 7)
-                    CristalDecor(p, 0.9f + v * 0.6f,
-                                 new Color(1f, 0.50f, 0.12f), 0.85f, giro);
+                {
+                    if (!TentarPacoteRodizio(CristaisPacote, p,
+                            2.0f + v * 0.8f, giro,
+                            new Color(1f, 0.62f, 0.38f), 24))
+                        CristalDecor(p, 0.9f + v * 0.6f,
+                                     new Color(1f, 0.50f, 0.12f), 0.85f, giro);
+                }
                 else if (sorte == 8)
                 {
                     if (!TentarPedraPacote(p, v, giro, 1))
@@ -4308,8 +4402,18 @@ namespace QuestForHer
                                            out giro))
                     continue;
                 gruposDecoracao++;
-                if (sorte <= 2) CactoDecor(p, 0.95f + v * 0.55f, giro);
-                else if (sorte <= 4) PalmeiraDecor(p, 0.9f + v * 0.35f, giro);
+                if (sorte <= 2)
+                {
+                    if (!TentarPacoteRodizio(CactosPacote, p,
+                            2.4f + v * 1.0f, giro, null, 24))
+                        CactoDecor(p, 0.95f + v * 0.55f, giro);
+                }
+                else if (sorte <= 4)
+                {
+                    if (!TentarPacoteRodizio(PalmeirasPacote, p,
+                            6.2f + v * 1.4f, giro, null, 30))
+                        PalmeiraDecor(p, 0.9f + v * 0.35f, giro);
+                }
                 else if (sorte <= 6)
                 {
                     if (!TentarPedraPacote(p, v, giro, 2))
@@ -4321,7 +4425,14 @@ namespace QuestForHer
                 else if (sorte == 8)
                     RuinaDecor(p, 0.9f + v * 0.35f,
                                new Color(0.88f, 0.74f, 0.50f), giro);
-                else ArbustoSecoDecor(p, 0.9f + v * 0.4f, giro);
+                else
+                {
+                    if (!TentarPacoteRodizio(
+                            new string[] { "Bush_Yellow_1",
+                                           "Acacia_Dry_Brown_1" },
+                            p, 1.4f + v * 2.2f, giro, null, 16))
+                        ArbustoSecoDecor(p, 0.9f + v * 0.4f, giro);
+                }
             }
             // Ilhas: palmeiras, pedras e arbustos nas 7 ilhas
             // (a ultima ilha entra no sorteio; antes ficava de fora)
@@ -4336,7 +4447,12 @@ namespace QuestForHer
                                            out p, out v, out giro))
                     continue;
                 gruposDecoracao++;
-                if (sorte <= 4) PalmeiraDecor(p, 0.9f + v * 0.35f, giro);
+                if (sorte <= 4)
+                {
+                    if (!TentarPacoteRodizio(PalmeirasPacote, p,
+                            6.2f + v * 1.4f, giro, null, 30))
+                        PalmeiraDecor(p, 0.9f + v * 0.35f, giro);
+                }
                 else if (sorte <= 7)
                 {
                     if (!TentarPedraPacote(p, v, giro, 3))
@@ -4345,9 +4461,13 @@ namespace QuestForHer
                                         new Color(0.70f, 0.72f, 0.74f), giro);
                 }
                 else
-                    ArbustoDecor(p, 0.9f + v * 0.4f,
-                                 CorPaleta(FolhasVila, v),
-                                 CorPaleta(FloresDecoracao, v));
+                {
+                    if (!TentarPacoteRodizio(ArbustosPacote, p,
+                            1.3f + v * 0.5f, giro, null, 24))
+                        ArbustoDecor(p, 0.9f + v * 0.4f,
+                                     CorPaleta(FolhasVila, v),
+                                     CorPaleta(FloresDecoracao, v));
+                }
             }
             // Barcos em pontos conferidos na agua (o 4o nascia em
             // cima de uma ilha): folga minima de 5 m da areia e
@@ -4359,7 +4479,13 @@ namespace QuestForHer
                 NoMapa(58f, -190f), NoMapa(62f, -230f)
             };
             for (int i = 0; i < posicoesBarco.Length; i++)
-                BarcoDecor(posicoesBarco[i], 20f + i * 67f);
+            {
+                // Lote 17: barco da VilaFantasia no mesmo ponto;
+                // sem modelo, o barco por codigo de sempre.
+                if (TentarPacoteContado("Boat", posicoesBarco[i],
+                        4.4f, 20f + i * 67f, null, 8) == null)
+                    BarcoDecor(posicoesBarco[i], 20f + i * 67f);
+            }
             // Floresta: folhosas, pinheiros, cogumelos, arbustos, ruinas
             for (int i = 0; i < 54; i++)
             {
@@ -4373,20 +4499,33 @@ namespace QuestForHer
                 gruposDecoracao++;
                 if (sorte <= 3)
                 {
-                    if (TentarPacoteContado("Tree02", p,
-                            6.8f + v * 1.6f, giro, null, 42) == null)
+                    if (!TentarPacoteRodizio(FolhosasPacote, p,
+                            6.8f + v * 1.6f, giro, null, 30))
                         ArvoreFolhosaDecor(p, 0.95f + v * 0.4f,
                                            CorPaleta(FolhasFloresta, v),
                                            CorPaleta(FolhasVila, v), giro);
                 }
                 else if (sorte <= 5)
-                    PinheiroDecor(p, 0.95f + v * 0.35f,
-                                  CorPaleta(PinheiroFloresta, v), false);
-                else if (sorte <= 7) CogumeloDecor(p, 0.9f + v * 0.5f, giro);
+                {
+                    if (!TentarPacoteRodizio(PinheirosPacote, p,
+                            6.5f + v * 1.5f, giro, null, 30))
+                        PinheiroDecor(p, 0.95f + v * 0.35f,
+                                      CorPaleta(PinheiroFloresta, v), false);
+                }
+                else if (sorte <= 7)
+                {
+                    if (!TentarPacoteRodizio(CogumelosPacote, p,
+                            1.6f + v * 0.8f, giro, null, 24))
+                        CogumeloDecor(p, 0.9f + v * 0.5f, giro);
+                }
                 else if (sorte == 8)
                 {
-                    if (TentarPacoteContado("TreeStump01", p,
-                            1.0f + v * 0.4f, giro, null, 10) == null)
+                    if (!TentarPacoteRodizio(
+                            new string[] { "Bush_Green_1",
+                                           "Bush_Green_2",
+                                           "TreeStump01",
+                                           "Log_Brown" },
+                            p, 1.2f + v * 0.5f, giro, null, 24))
                         ArbustoDecor(p, 0.9f + v * 0.4f,
                                      CorPaleta(FolhasFloresta, v),
                                      CorPaleta(FloresDecoracao, v));
@@ -4407,11 +4546,20 @@ namespace QuestForHer
                     continue;
                 gruposDecoracao++;
                 if (sorte <= 3)
-                    PinheiroDecor(p, 0.95f + v * 0.35f,
-                                  CorPaleta(PinheiroGelo, v), true);
+                {
+                    if (!TentarPacoteRodizio(PinheirosNevePacote, p,
+                            6.5f + v * 1.5f, giro, null, 30))
+                        PinheiroDecor(p, 0.95f + v * 0.35f,
+                                      CorPaleta(PinheiroGelo, v), true);
+                }
                 else if (sorte <= 6)
-                    CristalDecor(p, 0.9f + v * 0.6f,
-                                 new Color(0.70f, 0.92f, 1f), 0.45f, giro);
+                {
+                    if (!TentarPacoteRodizio(CristaisPacote, p,
+                            2.0f + v * 0.8f, giro,
+                            new Color(0.78f, 0.93f, 1f), 24))
+                        CristalDecor(p, 0.9f + v * 0.6f,
+                                     new Color(0.70f, 0.92f, 1f), 0.45f, giro);
+                }
                 else if (sorte <= 8)
                 {
                     if (!TentarPedraPacote(p, v, giro, 5))
@@ -4433,11 +4581,23 @@ namespace QuestForHer
                     continue;
                 gruposDecoracao++;
                 if (sorte <= 2)
-                    ArvoreMortaDecor(p, 0.95f + v * 0.4f,
-                                     new Color(0.20f, 0.16f, 0.30f), giro);
+                {
+                    if (!TentarPacoteRodizio(
+                            new string[] { "Spruce_Dry_Brown",
+                                           "Bones_01" }, p,
+                            5.5f + v * 1.5f, giro,
+                            new Color(0.72f, 0.66f, 0.92f), 24))
+                        ArvoreMortaDecor(p, 0.95f + v * 0.4f,
+                                         new Color(0.20f, 0.16f, 0.30f), giro);
+                }
                 else if (sorte <= 5)
-                    CristalDecor(p, 0.9f + v * 0.6f,
-                                 new Color(0.65f, 0.35f, 1f), 0.85f, giro);
+                {
+                    if (!TentarPacoteRodizio(CristaisPacote, p,
+                            2.0f + v * 0.8f, giro,
+                            new Color(0.82f, 0.66f, 1f), 24))
+                        CristalDecor(p, 0.9f + v * 0.6f,
+                                     new Color(0.65f, 0.35f, 1f), 0.85f, giro);
+                }
                 else if (sorte <= 7)
                 {
                     if (!TentarPedraPacote(p, v, giro, 6))
@@ -4463,8 +4623,8 @@ namespace QuestForHer
                 gruposDecoracao++;
                 if (sorte <= 5)
                 {
-                    if (TentarPacoteContado("Tree02", p,
-                            6.5f + v * 1.5f, giro, null, 42) == null)
+                    if (!TentarPacoteRodizio(FolhosasPacote, p,
+                            6.5f + v * 1.5f, giro, null, 30))
                         ArvoreFolhosaDecor(p, 0.95f + v * 0.4f,
                                            CorPaleta(FolhasVila, v),
                                            CorPaleta(FolhasFloresta, v), giro);
@@ -4494,10 +4654,16 @@ namespace QuestForHer
                                            out giro))
                     continue;
                 gruposDecoracao++;
-                ModelosQuest.Casa(raizMapa, p, giro,
-                    new Color(0.80f, 0.66f, 0.48f),
-                    new Color(0.42f, 0.55f, 0.30f), 1.35f);
-                ContarPrimitivos(4);
+                // Lote 17: cabana = casa da VilaFantasia no
+                // mesmo ponto; sem modelo, a casinha por codigo.
+                if (!TentarPacoteRodizio(CasasVilaPacote, p, 5.0f,
+                                         giro, null, 40))
+                {
+                    ModelosQuest.Casa(raizMapa, p, giro,
+                        new Color(0.80f, 0.66f, 0.48f),
+                        new Color(0.42f, 0.55f, 0.30f), 1.35f);
+                    ContarPrimitivos(4);
+                }
             }
             for (int i = 0; i < 4; i++)
             {
@@ -4506,13 +4672,20 @@ namespace QuestForHer
                                            out giro))
                     continue;
                 gruposDecoracao++;
-                ModelosQuest.Cone(raizMapa, "TendaDeserto", p, 2.6f, 2.8f,
-                    new Color(0.92f, 0.80f, 0.58f), 8);
-                ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
-                    "TendaPoste", p + new Vector3(0f, 1.6f, 0f),
-                    new Vector3(0.12f, 1.6f, 0.12f),
-                    new Color(0.48f, 0.34f, 0.20f));
-                ContarPrimitivos(2);
+                // Lote 17: tenda do pacote de sobrevivencia no
+                // mesmo ponto; sem modelo, a tenda por codigo.
+                if (!TentarPacoteRodizio(
+                        new string[] { "Tent_01", "Tent_02" }, p,
+                        2.9f, giro, null, 8))
+                {
+                    ModelosQuest.Cone(raizMapa, "TendaDeserto", p, 2.6f, 2.8f,
+                        new Color(0.92f, 0.80f, 0.58f), 8);
+                    ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
+                        "TendaPoste", p + new Vector3(0f, 1.6f, 0f),
+                        new Vector3(0.12f, 1.6f, 0.12f),
+                        new Color(0.48f, 0.34f, 0.20f));
+                    ContarPrimitivos(2);
+                }
             }
         }
 
@@ -4579,6 +4752,15 @@ namespace QuestForHer
                                        tetoTipo) != null;
         }
 
+        // Lote 17: detalhe em rodizio (flor/grama dos pacotes).
+        bool TentarDetalheRodizio(Vector3 p, string[] nomes,
+                                  float altura, int tetoTipo)
+        {
+            float giro = (detalhesDecoracao * 53f) % 360f;
+            return TentarPacoteRodizio(nomes, p, altura, giro,
+                                       null, tetoTipo);
+        }
+
         void CriarDetalhe(Vector3 p, int regiao, int sorte)
         {
             detalhesDecoracao++;
@@ -4588,7 +4770,7 @@ namespace QuestForHer
             {
                 if (sorte <= 1)
                 {
-                    if (!TentarDetalhePacote(p, "Flower01", 0.75f, 26))
+                    if (!TentarDetalheRodizio(p, FloresPacote, 0.75f, 20))
                         ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
                             "FlorChao", p + new Vector3(0f, 0.32f, 0f),
                             new Vector3(0.42f, 0.42f, 0.42f), flor,
@@ -4596,7 +4778,7 @@ namespace QuestForHer
                 }
                 else if (sorte == 2)
                 {
-                    if (!TentarDetalhePacote(p, "Grass01", 0.85f, 30))
+                    if (!TentarDetalheRodizio(p, GramasPacote, 0.85f, 24))
                         SemSombra(ModelosQuest.Cone(raizMapa, "TufoGrama", p,
                             0.38f, 0.65f, new Color(0.35f, 0.72f, 0.28f), 7));
                 }
@@ -4611,7 +4793,7 @@ namespace QuestForHer
             {
                 if (sorte == 0)
                 {
-                    if (!TentarDetalhePacote(p, "Flower01", 0.75f, 26))
+                    if (!TentarDetalheRodizio(p, FloresPacote, 0.75f, 20))
                         ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
                             "FlorChao", p + new Vector3(0f, 0.30f, 0f),
                             new Vector3(0.40f, 0.40f, 0.40f), flor,
@@ -4619,7 +4801,7 @@ namespace QuestForHer
                 }
                 else if (sorte == 1)
                 {
-                    if (!TentarDetalhePacote(p, "Grass01", 0.85f, 30))
+                    if (!TentarDetalheRodizio(p, GramasPacote, 0.85f, 24))
                         SemSombra(ModelosQuest.Cone(raizMapa, "TufoGrama", p,
                             0.42f, 0.75f, new Color(0.16f, 0.46f, 0.20f), 7));
                 }
