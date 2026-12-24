@@ -335,6 +335,20 @@ namespace QuestForHer
             string recompensa = "+" + inimigo.ouro + " de ouro, +" + inimigo.xp + " de XP.";
             recompensa += GanharXp(inimigo.xp);
             recompensa += RegistrarProgressoMissao(0, regiaoBatalha);
+            // Drop de equipamento (Lote 3): comum as vezes, chefe e
+            // elite sempre, com tier conforme a regiao.
+            if (tipoBatalha == 3)
+                recompensa += GanharEquipamento(
+                    Catalogo.SortearEquipamento(save, 6, 3));
+            else if (tipoBatalha == 2)
+                recompensa += GanharEquipamento(
+                    Catalogo.SortearEquipamento(save, regiaoBatalha, 2));
+            else if (tipoBatalha == 1 && arenaEtapa >= 3)
+                recompensa += GanharEquipamento(
+                    Catalogo.SortearEquipamento(save, regiaoBatalha, 1));
+            else if (tipoBatalha == 0 && UnityEngine.Random.value < 0.18f)
+                recompensa += GanharEquipamento(
+                    Catalogo.SortearEquipamento(save, regiaoBatalha, 0));
             if (save.habilidades[2]) // Bencao das Mares
             {
                 int cura = Mathf.RoundToInt(Regras.HpMax(save) * 0.05f);
@@ -466,7 +480,7 @@ namespace QuestForHer
             // Painel do inimigo
             float painelW = Mathf.Min(460f * escalaUI, Screen.width * 0.46f);
             Rect painelInimigo = new Rect(Screen.width - painelW - 16f * escalaUI,
-                                          100f * escalaUI, painelW, 104f * escalaUI);
+                                          176f * escalaUI, painelW, 104f * escalaUI);
             Painel(painelInimigo);
             string selo = tipoBatalha == 3 ? "CHEFE FINAL"
                 : tipoBatalha == 2 ? "SUBCHEFE - " + Catalogo.NomesChave[regiaoBatalha - 1]

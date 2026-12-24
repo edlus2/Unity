@@ -6,9 +6,13 @@ O **Soberano das Sombras** raptou a filha do casal; você joga com o pai
 os chefes das regiões, abre o Portão das 5 Chaves ao norte e resgata a
 filha no Reino das Sombras.
 
-**Lote 2: sem clicar para andar, mapa gigante, vilarejo por dentro,
-Start = mapa-múndi e visual caprichado provisório** (primitivas por
-código, trocáveis pelos FBX definitivos).
+**Lote 3: visual no layout da referência do Edlu** — retrato + status
+no topo-esquerda, Semana/Dia + bússola no topo-direita, roleta
+ornamentada embaixo no meio, **BOLSA** no canto esquerdo com
+equipamentos colecionáveis para equipar e **MAPA** no canto direito
+com a visão do mundo do alto. Provisório desenhado por código (sem
+copiar arte), trocável pelos FBX/artes definitivos. Textura do chão
+por bioma é o próximo passo.
 
 ## Como abrir e jogar
 
@@ -21,9 +25,9 @@ código, trocáveis pelos FBX definitivos).
 3. **Não precisa mais** mudar Active Input Handling para Both: o jogo usa
    o pacote Input System (teclado + controle Xbox de verdade).
 
-Save antigo continua valendo (nível, itens, chaves e ouro
-ficam); só a posição volta ao Vilarejo Inicial, porque o mapa novo tem
-casas diferentes.
+Save antigo continua valendo: nível, itens, chaves e ouro ficam, e o
+equipamento aprimorado no ferreiro vira a peça equivalente já equipada
+na Bolsa.
 
 ## Controles (teclado e Xbox)
 
@@ -41,8 +45,15 @@ casas diferentes.
   pausa): setas/WASD/analógico/D-pad movem o foco dourado,
   **A/Enter/Espaço** confirma, **B/Esc** volta. Mouse continua valendo,
   mas nada exige clique.
-- **Start** (controle) ou **Tab/M**: abre/fecha o **mapa-múndi** com
-  regiões, chefes, chaves e onde você está.
+- **BOLSA** (canto esquerdo, **Y/LB** no Xbox, **I/B** no teclado):
+  abas Itens / Equipamentos / Status. São 40 peças colecionáveis
+  (10 armas, 10 escudos, 10 roupas, 10 cajados) com raridade e stats;
+  batalhas, baús, arenas e chefes derrubam peças e o ferreiro vende as
+  próximas. Selecione, compare com o equipado e confirme **EQUIPAR** —
+  a cor da peça aparece no herói.
+- **MAPA** (canto direito, **Start/RB** no Xbox, **Tab/M** no teclado):
+  visão do mundo inteiro do alto, com caminhos, casas, chefes, chaves
+  e marcador do herói. Rodinha/A dá zoom, direção desloca, B/Esc fecha.
 - **Vilarejo por dentro**: ande livre, aproxime-se de um prédio e
   confirme com **A/Enter** para usar o serviço ou conversar em casa.
 - **Rodinha do mouse**: zoom. **B/Esc** no mapa: pausa.
@@ -97,15 +108,33 @@ Quest for Her/
   Packages/manifest.json                 módulos + Input System 1.20.1
 ```
 
-## Checklist de teste (Lote 2)
+## O que mudou no Lote 3
+
+- HUD no layout da referência: retrato circular do pai/mãe com selo de
+  nível, nome/título, HP, Magia, ouro; Semana/Dia e bússola no outro
+  canto; ataque/defesa/magia e chaves sob o retrato, sem corte.
+- Roleta embaixo no meio com aro dourado ornamentado, contas, gema,
+  engrenagens e título ROLETA — presente sem cobrir herói/caminho.
+- Bolsa com equipamentos colecionáveis e equipáveis (efeito real nos
+  stats e cor no herói); ferreiro vende peças; drops em batalha/baú/
+  arena/chefes.
+- Mapa do alto com o mundo inteiro projetado das casas reais, zoom e
+  deslocamento.
+- Casas ovais com aro bronze e ícone do tipo; herói sobre pedestal
+  dourado com brilho. Chão sem textura nova neste lote (próximo passo).
+
+## Checklist de teste (Lote 3)
 
 1. Console sem erros; se pedir reiniciar pelo Input System, aceite.
 2. Entrar, sair do Play e entrar de novo: mapa sem roxo/magenta.
-3. Menu de turno: Examinar/Usar/Dados/Mapa não gastam o dia; Mover
-   gira a roleta pequena e colorida; andar só com setas/WASD e
-   analógico/D-pad, sem parar ao passar pelo vilarejo com passos
-   restantes — só pousando no fim da contagem.
-4. Baú: roletinha desacelera e aplica o resultado.
-5. Vilarejo por dentro: andar, usar serviço, conversar em casa, sair.
-6. Start/Tab/M: mapa-múndi abre/fecha, marcador na região certa.
-7. Tamanho na tela/TV legível. Foto de defeito/Console ajuda a corrigir.
+3. HUD novo: retrato, HP/Magia, ouro, Semana/Dia, bússola e chaves
+   sem corte nem duplicação (mapa, batalha, vilarejo, lojas, pausa).
+4. Roleta embaixo no meio: bonita e sem esconder herói/casas; Mover
+   gira, andar só com setas/WASD e analógico/D-pad, sem parar ao
+   passar pelo vilarejo com passos restantes.
+5. BOLSA (canto/Y/LB/I): abas, selecionar peça, comparar e EQUIPAR;
+   stats mudam e a cor aparece no herói. Ferreiro vende peça nova.
+6. MAPA (canto/Start/RB/Tab): mundo inteiro do alto, zoom com
+   rodinha/A, deslocar com direção, marcador no herói.
+7. Baú, vilarejo por dentro e conversa em casa continuam; tamanho na
+   tela/TV legível. Foto de defeito/Console ajuda a corrigir.

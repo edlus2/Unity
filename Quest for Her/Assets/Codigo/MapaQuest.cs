@@ -335,19 +335,24 @@ namespace QuestForHer
                                 tipo == TipoCasa.Portao || tipo == TipoCasa.ChefeFinal ||
                                 tipo == TipoCasa.Vilarejo;
                 float raio = especial ? 2.35f : 1.72f;
-                // Circulo com volume: borda escura embaixo, cor do tipo
-                // no meio e centro creme menor (nao e disco chapado).
+                // Lote 3 (referencia): casa OVAL com aro bronze/dourado,
+                // cor do tipo dentro e centro creme. Orientacao varia
+                // por casa para nao parecer grade. Sem textura nova de
+                // chao neste lote (proximo passo do Edlu).
+                float giroOval = (casa.id * 47) % 180;
+                Vector3 rotOval = new Vector3(0f, giroOval, 0f);
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "CasaBorda" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.16f, 0f),
-                    new Vector3(raio * 2.14f, 0.30f, raio * 2.14f),
-                    new Color(0.30f, 0.24f, 0.20f));
+                    new Vector3(raio * 2.30f, 0.30f, raio * 1.78f),
+                    new Color(0.62f, 0.44f, 0.20f), 0.18f, rotOval);
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "Casa" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.34f, 0f),
-                    new Vector3(raio * 2f, 0.34f, raio * 2f), CorCasa(tipo),
-                    especial ? 0.22f : 0f);
+                    new Vector3(raio * 2.12f, 0.34f, raio * 1.62f), CorCasa(tipo),
+                    especial ? 0.22f : 0f, rotOval);
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "CasaCentro" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.53f, 0f),
-                    new Vector3(raio * 0.92f, 0.08f, raio * 0.92f), new Color(0.94f, 0.89f, 0.76f));
+                    new Vector3(raio * 1.05f, 0.08f, raio * 0.80f),
+                    new Color(0.94f, 0.89f, 0.76f), 0f, rotOval);
                 // Icone 3D reconhecivel nas casas especiais do caminho
                 if (tipo == TipoCasa.Bau)
                 {
@@ -372,6 +377,32 @@ namespace QuestForHer
                     ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "LojaBandeira",
                         casa.Posicao + new Vector3(0.55f, 1.95f, 0f),
                         new Vector3(1.1f, 0.62f, 0.08f), new Color(0.25f, 0.55f, 0.95f), 0.3f);
+                }
+                else if (tipo == TipoCasa.Batalha)
+                {
+                    // Espadas cruzadas simples sobre a casa vermelha
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "EspadaCasaA",
+                        casa.Posicao + new Vector3(0f, 0.72f, 0f),
+                        new Vector3(0.14f, 0.10f, 1.55f),
+                        new Color(0.88f, 0.92f, 0.98f), 0.35f,
+                        new Vector3(0f, 38f, 0f));
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "EspadaCasaB",
+                        casa.Posicao + new Vector3(0f, 0.72f, 0f),
+                        new Vector3(0.14f, 0.10f, 1.55f),
+                        new Color(0.88f, 0.92f, 0.98f), 0.35f,
+                        new Vector3(0f, -38f, 0f));
+                }
+                else if (tipo == TipoCasa.Arena || tipo == TipoCasa.Subchefe ||
+                         tipo == TipoCasa.ChefeFinal)
+                {
+                    // Coroa/marco dourado nas casas de desafio
+                    ModelosQuest.Cone(raizMapa, "MarcoDesafio",
+                        casa.Posicao + new Vector3(0f, 0.55f, 0f),
+                        0.85f, 1.35f, new Color(0.98f, 0.78f, 0.28f), 10, 0.65f);
+                    ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "MarcoGema",
+                        casa.Posicao + new Vector3(0f, 2.05f, 0f),
+                        new Vector3(0.42f, 0.42f, 0.42f),
+                        CorCasa(tipo), 0.8f);
                 }
                 if (!string.IsNullOrEmpty(casa.rotulo) &&
                     (especial || tipo == TipoCasa.EntradaVilarejo))

@@ -101,29 +101,211 @@ namespace QuestForHer
 
         // Botao navegavel: mouse continua valendo, mas o foco dourado
         // anda com setas/WASD/analogico/D-pad e confirma com A/Enter.
-        bool Botao(Rect rect, string texto, bool grande = false)
+        // Registra um botao no foco navegavel e desenha o brilho
+        // dourado se ele estiver focado. Retorna o indice.
+        int RegistrarBotao(Rect rect, out bool focado)
         {
             int indice = totalBotoesFrame++;
             botoesHabilitadosFrame.Add(GUI.enabled);
-            bool focado = GUI.enabled && indice == focoIndice;
+            focado = GUI.enabled && indice == focoIndice;
             if (focado)
             {
                 Rect brilho = new Rect(rect.x - 4f * escalaUI, rect.y - 4f * escalaUI,
                                        rect.width + 8f * escalaUI, rect.height + 8f * escalaUI);
                 GUI.DrawTexture(brilho, TexCor(new Color(1f, 0.82f, 0.30f, 0.95f)));
             }
-            Color fundoAnterior = GUI.backgroundColor;
-            if (focado) GUI.backgroundColor = new Color(1.25f, 1.12f, 0.75f);
-            bool clicou = GUI.Button(rect, texto, grande ? estiloBotaoGrande : estiloBotao);
-            GUI.backgroundColor = fundoAnterior;
+            return indice;
+        }
+
+        bool ConfirmacaoDoFoco(bool focado)
+        {
             if (focado && confirmarPendente &&
                 Event.current.type == EventType.Repaint)
             {
                 confirmarPendente = false;
-                clicou = true;
+                return true;
             }
+            return false;
+        }
+
+        bool Botao(Rect rect, string texto, bool grande = false)
+        {
+            bool focado;
+            RegistrarBotao(rect, out focado);
+            Color fundoAnterior = GUI.backgroundColor;
+            if (focado) GUI.backgroundColor = new Color(1.25f, 1.12f, 0.75f);
+            bool clicou = GUI.Button(rect, texto, grande ? estiloBotaoGrande : estiloBotao);
+            GUI.backgroundColor = fundoAnterior;
+            if (ConfirmacaoDoFoco(focado)) clicou = true;
             if (clicou) sons.Tocar("clique");
             return clicou;
+        }
+
+        // Botao transparente sobre desenho proprio (Bolsa/Mapa nos
+        // cantos): clica com mouse e entra no foco do controle.
+        bool BotaoInvisivel(Rect rect)
+        {
+            bool focado;
+            RegistrarBotao(rect, out focado);
+            bool clicou = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (ConfirmacaoDoFoco(focado)) clicou = true;
+            if (clicou) sons.Tocar("clique");
+            return clicou;
+        }
+
+        Texture2D texturaCirculo;
+        void Circulo(Rect rect, Color cor)
+        {
+            if (texturaCirculo == null)
+            {
+                int n = 64;
+                texturaCirculo = new Texture2D(n, n);
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float dx = (x + 0.5f) / n * 2f - 1f;
+                        float dy = (y + 0.5f) / n * 2f - 1f;
+                        float d = Mathf.Sqrt(dx * dx + dy * dy);
+                        float a = Mathf.Clamp01((1f - d) * n * 0.5f);
+                        texturaCirculo.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    }
+                texturaCirculo.Apply();
+            }
+            Color anterior = GUI.color;
+            GUI.color = cor;
+            GUI.DrawTexture(rect, texturaCirculo);
+            GUI.color = anterior;
+        }
+
+        // Painel de madeira com moldura dourada, no espirito da
+        // referencia (desenhado por codigo, sem copiar arte).
+        void PainelMadeira(Rect rect)
+        {
+            GUI.DrawTexture(rect, TexCor(new Color(0.36f, 0.23f, 0.13f, 0.97f)));
+            float b = 5f * escalaUI;
+            Color dourado = new Color(0.85f, 0.65f, 0.28f, 1f);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, b), TexCor(dourado));
+            GUI.DrawTexture(new Rect(rect.x, rect.yMax - b, rect.width, b), TexCor(dourado));
+            GUI.DrawTexture(new Rect(rect.x, rect.y, b, rect.height), TexCor(dourado));
+            GUI.DrawTexture(new Rect(rect.xMax - b, rect.y, b, rect.height), TexCor(dourado));
+            // Veios da madeira
+            for (int i = 1; i <= 3; i++)
+            {
+                float y = rect.y + rect.height * i / 4f;
+                GUI.DrawTexture(new Rect(rect.x + b, y, rect.width - b * 2f, 2f),
+                                TexCor(new Color(0.28f, 0.18f, 0.10f, 0.55f)));
+            }
+            // Pregos nos cantos
+            float prego = 9f * escalaUI;
+            Circulo(new Rect(rect.x + 6f * escalaUI, rect.y + 6f * escalaUI, prego, prego),
+                    new Color(0.55f, 0.42f, 0.22f));
+            Circulo(new Rect(rect.xMax - 6f * escalaUI - prego, rect.y + 6f * escalaUI, prego, prego),
+                    new Color(0.55f, 0.42f, 0.22f));
+            Circulo(new Rect(rect.x + 6f * escalaUI, rect.yMax - 6f * escalaUI - prego, prego, prego),
+                    new Color(0.55f, 0.42f, 0.22f));
+            Circulo(new Rect(rect.xMax - 6f * escalaUI - prego,
+                             rect.yMax - 6f * escalaUI - prego, prego, prego),
+                    new Color(0.55f, 0.42f, 0.22f));
+        }
+
+        // Retrato circular provisorio do heroi (pai/mãe das
+        // referencias): rosto, cabelo e acessorio desenhados.
+        void DesenharRetrato(Rect rect)
+        {
+            bool pai = save.heroi == 0;
+            Circulo(rect, new Color(0.92f, 0.72f, 0.30f)); // aro dourado
+            float m = rect.width * 0.07f;
+            Rect dentro = new Rect(rect.x + m, rect.y + m,
+                                   rect.width - m * 2f, rect.height - m * 2f);
+            Circulo(dentro, pai ? new Color(0.35f, 0.55f, 0.90f)
+                                : new Color(0.45f, 0.78f, 0.50f));
+            Color pele = pai ? new Color(1f, 0.85f, 0.70f)
+                             : new Color(0.72f, 0.50f, 0.36f);
+            float cx = dentro.center.x;
+            float cy = dentro.center.y;
+            float r = dentro.width * 0.5f;
+            // Cabelo
+            Color cabelo = pai ? new Color(0.10f, 0.09f, 0.11f)
+                               : new Color(0.38f, 0.24f, 0.14f);
+            if (pai)
+            {
+                Circulo(new Rect(cx - r * 0.62f, cy - r * 0.95f, r * 1.24f, r * 1.05f), cabelo);
+                // Pluma vermelha
+                Circulo(new Rect(cx - r * 0.95f, cy - r * 1.05f, r * 0.55f, r * 0.38f),
+                        new Color(0.88f, 0.22f, 0.24f));
+            }
+            else
+            {
+                for (int i = 0; i < 7; i++)
+                {
+                    float ang = Mathf.PI * (0.05f + i * 0.15f);
+                    Circulo(new Rect(cx + Mathf.Cos(ang) * r * 0.62f - r * 0.30f,
+                                     cy - Mathf.Sin(ang) * r * 0.72f - r * 0.30f,
+                                     r * 0.60f, r * 0.60f), cabelo);
+                }
+                // Folhinha verde
+                Circulo(new Rect(cx + r * 0.42f, cy - r * 0.98f, r * 0.42f, r * 0.24f),
+                        new Color(0.35f, 0.82f, 0.38f));
+            }
+            // Rosto
+            Circulo(new Rect(cx - r * 0.55f, cy - r * 0.62f, r * 1.10f, r * 1.10f), pele);
+            // Olhos e sorriso
+            Circulo(new Rect(cx - r * 0.34f, cy - r * 0.16f, r * 0.16f, r * 0.16f),
+                    new Color(0.15f, 0.12f, 0.10f));
+            Circulo(new Rect(cx + r * 0.18f, cy - r * 0.16f, r * 0.16f, r * 0.16f),
+                    new Color(0.15f, 0.12f, 0.10f));
+            Circulo(new Rect(cx - r * 0.18f, cy + r * 0.14f, r * 0.36f, r * 0.18f),
+                    new Color(0.75f, 0.38f, 0.32f));
+            // Roupa/capa embaixo, na cor da peca equipada
+            Color corRoupa = Catalogo.EquipPorId(save.equipRoupa).cor;
+            GUI.DrawTexture(new Rect(cx - r * 0.72f, cy + r * 0.52f,
+                                     r * 1.44f, r * 0.48f), TexCor(corRoupa));
+            if (pai)
+            {
+                // Coracao prateado do escudo
+                Circulo(new Rect(cx - r * 0.20f, cy + r * 0.58f, r * 0.40f, r * 0.36f),
+                        new Color(0.88f, 0.92f, 0.98f));
+            }
+            else
+            {
+                // Estrela do cajado
+                Circulo(new Rect(cx + r * 0.52f, cy + r * 0.42f, r * 0.34f, r * 0.34f),
+                        Catalogo.EquipPorId(save.equipCajado).cor);
+            }
+            // Selo de nivel no canto do retrato
+            float selo = rect.width * 0.34f;
+            Rect seloRect = new Rect(rect.x - selo * 0.18f,
+                                     rect.yMax - selo * 0.82f, selo, selo);
+            Circulo(seloRect, new Color(0.30f, 0.20f, 0.12f));
+            Circulo(new Rect(seloRect.x + 3f, seloRect.y + 3f,
+                             selo - 6f, selo - 6f),
+                    new Color(0.92f, 0.72f, 0.30f));
+            GUI.Label(seloRect, save.nivel.ToString(), estiloTextoCentro);
+        }
+
+        void DesenharBussola(Rect rect)
+        {
+            Circulo(rect, new Color(0.92f, 0.72f, 0.30f));
+            float m = rect.width * 0.08f;
+            Rect dentro = new Rect(rect.x + m, rect.y + m,
+                                   rect.width - m * 2f, rect.height - m * 2f);
+            Circulo(dentro, new Color(0.96f, 0.92f, 0.80f));
+            float cx = dentro.center.x;
+            float cy = dentro.center.y;
+            float r = dentro.width * 0.5f;
+            // Agulha: metade vermelha para o norte, metade escura
+            GUIUtility.RotateAroundPivot(24f, dentro.center);
+            GUI.DrawTexture(new Rect(cx - r * 0.10f, cy - r * 0.82f,
+                                     r * 0.20f, r * 0.82f),
+                            TexCor(new Color(0.88f, 0.25f, 0.22f)));
+            GUI.DrawTexture(new Rect(cx - r * 0.10f, cy,
+                                     r * 0.20f, r * 0.82f),
+                            TexCor(new Color(0.25f, 0.28f, 0.38f)));
+            GUIUtility.RotateAroundPivot(-24f, dentro.center);
+            Circulo(new Rect(cx - r * 0.16f, cy - r * 0.16f, r * 0.32f, r * 0.32f),
+                    new Color(0.85f, 0.65f, 0.28f));
+            GUI.Label(new Rect(cx - r * 0.3f, dentro.y - 2f, r * 0.6f, r * 0.5f),
+                      "N", estiloPequenoCentro);
         }
 
         void Painel(Rect rect, bool escuro = false)
@@ -193,58 +375,164 @@ namespace QuestForHer
 
         void DesenharHud()
         {
-            // Barra de status no topo, no espirito da foto de inspiracao:
-            // heroi/nivel, ataque/defesa, HP/MP, ouro/banco, chaves e
-            // semana/dia. Larguras proporcionais p/ nao cortar na TV.
-            float alt = 88f * escalaUI;
-            Painel(new Rect(0f, 0f, Screen.width, alt), true);
-            float x = 14f * escalaUI;
-            GUI.Label(new Rect(x, 6f * escalaUI, 180f * escalaUI, 30f * escalaUI),
-                      NomeHeroi() + "  Nível " + save.nivel, estiloTexto);
-            GUI.Label(new Rect(x, 38f * escalaUI, 180f * escalaUI, 26f * escalaUI),
-                      "XP " + save.xp + "/" + Regras.XpParaProximoNivel(save) +
-                      (save.envenenado ? "  ENVENENADO" : ""), estiloPequeno);
-            x += 188f * escalaUI;
-            GUI.Label(new Rect(x, 6f * escalaUI, 170f * escalaUI, 30f * escalaUI),
-                      "Ataque " + Regras.Ataque(save), estiloTexto);
-            GUI.Label(new Rect(x, 38f * escalaUI, 170f * escalaUI, 26f * escalaUI),
-                      "Defesa " + Regras.Defesa(save) +
-                      "   Magia " + Regras.Magia(save), estiloPequeno);
-            x += 178f * escalaUI;
-            Barra(new Rect(x, 10f * escalaUI, 215f * escalaUI, 24f * escalaUI),
-                  (float)save.hp / Regras.HpMax(save), new Color(0.30f, 0.80f, 0.35f),
+            // Lote 3, layout da referencia do Edlu: retrato + status no
+            // topo-esquerda, Semana/Dia + bussola no topo-direita.
+            // Nada da barra antiga sobrou (substituida, nao empilhada).
+            float margem = 14f * escalaUI;
+
+            // ----- Topo-esquerda: retrato, nome, nivel, HP/MP, ouro
+            Rect painelStatus = new Rect(margem, margem,
+                                         400f * escalaUI, 132f * escalaUI);
+            PainelMadeira(painelStatus);
+            float retratoTam = 112f * escalaUI;
+            DesenharRetrato(new Rect(painelStatus.x + 12f * escalaUI,
+                                     painelStatus.y + 10f * escalaUI,
+                                     retratoTam, retratoTam));
+            float tx = painelStatus.x + 138f * escalaUI;
+            float tw = painelStatus.width - 152f * escalaUI;
+            GUI.Label(new Rect(tx, painelStatus.y + 8f * escalaUI, tw, 30f * escalaUI),
+                      (save.heroi == 0 ? "PAI · O GUARDIÃO" : "MÃE · A ESTRATEGISTA") +
+                      "  Nv. " + save.nivel, estiloTexto);
+            Barra(new Rect(tx, painelStatus.y + 42f * escalaUI, tw, 22f * escalaUI),
+                  (float)save.hp / Regras.HpMax(save), new Color(0.88f, 0.30f, 0.25f),
                   "HP " + save.hp + "/" + Regras.HpMax(save));
-            Barra(new Rect(x, 42f * escalaUI, 215f * escalaUI, 24f * escalaUI),
+            Barra(new Rect(tx, painelStatus.y + 68f * escalaUI, tw, 22f * escalaUI),
                   (float)save.mp / Regras.MpMax(save), new Color(0.30f, 0.55f, 0.95f),
-                  "MP " + save.mp + "/" + Regras.MpMax(save));
-            x += 230f * escalaUI;
-            GUI.Label(new Rect(x, 6f * escalaUI, 180f * escalaUI, 30f * escalaUI),
-                      "Ouro: " + save.ouro, estiloTexto);
-            GUI.Label(new Rect(x, 38f * escalaUI, 180f * escalaUI, 26f * escalaUI),
-                      "Banco: " + save.banco, estiloPequeno);
-            x += 188f * escalaUI;
-            // Uma letra por chave: Fogo, Areia, Tempestade, Floresta (L), Gelo.
+                  "Magia " + save.mp + "/" + Regras.MpMax(save));
+            // Moeda + ouro/banco + XP
+            Circulo(new Rect(tx, painelStatus.y + 96f * escalaUI,
+                             22f * escalaUI, 22f * escalaUI),
+                    new Color(0.98f, 0.80f, 0.28f));
+            GUI.Label(new Rect(tx + 27f * escalaUI, painelStatus.y + 95f * escalaUI,
+                               tw - 27f * escalaUI, 26f * escalaUI),
+                      save.ouro + " G   (banco " + save.banco + ")" +
+                      (save.envenenado ? "  ENVENENADO" : ""), estiloPequeno);
+            // Linha de stats + chaves sob o painel
+            Rect stats = new Rect(margem, painelStatus.yMax + 6f * escalaUI,
+                                  400f * escalaUI, 34f * escalaUI);
+            Painel(stats, true);
+            GUI.Label(new Rect(stats.x + 12f * escalaUI, stats.y + 4f * escalaUI,
+                               250f * escalaUI, 26f * escalaUI),
+                      "Ataque " + Regras.Ataque(save) +
+                      "  Defesa " + Regras.Defesa(save) +
+                      "  Magia " + Regras.Magia(save), estiloPequeno);
             string[] letras = { "F", "A", "T", "L", "G" };
             for (int i = 0; i < 5; i++)
             {
-                Rect r = new Rect(x + i * 40f * escalaUI, 14f * escalaUI,
-                                  34f * escalaUI, 38f * escalaUI);
-                Color cor = save.chaves[i]
+                Rect r = new Rect(stats.xMax - 150f * escalaUI + i * 30f * escalaUI,
+                                  stats.y + 4f * escalaUI,
+                                  26f * escalaUI, 26f * escalaUI);
+                Circulo(r, save.chaves[i]
                     ? Catalogo.CoresChave[i]
-                    : new Color(0.22f, 0.24f, 0.30f, 0.95f);
-                GUI.DrawTexture(r, TexCor(cor));
-                GUI.Label(r, letras[i], estiloTextoCentro);
+                    : new Color(0.25f, 0.27f, 0.33f, 0.95f));
+                GUI.Label(r, letras[i], estiloPequenoCentro);
             }
-            GUI.Label(new Rect(x, 56f * escalaUI, 200f * escalaUI, 24f * escalaUI),
+
+            // ----- Topo-direita: Semana/Dia + bussola
+            float larguraSemana = 300f * escalaUI;
+            Rect painelSemana = new Rect(Screen.width - margem - larguraSemana,
+                                         margem, larguraSemana, 74f * escalaUI);
+            PainelMadeira(painelSemana);
+            GUI.Label(new Rect(painelSemana.x + 14f * escalaUI,
+                               painelSemana.y + 10f * escalaUI,
+                               larguraSemana - 96f * escalaUI, 30f * escalaUI),
+                      TextoSemanaDia(), estiloTexto);
+            GUI.Label(new Rect(painelSemana.x + 14f * escalaUI,
+                               painelSemana.y + 42f * escalaUI,
+                               larguraSemana - 96f * escalaUI, 24f * escalaUI),
                       "Chaves " + save.TotalChaves + "/5", estiloPequeno);
-            float larguraSemana = 230f * escalaUI;
-            Rect semana = new Rect(Screen.width - larguraSemana - 14f * escalaUI,
-                                   12f * escalaUI, larguraSemana, 64f * escalaUI);
-            if (semana.x > x + 210f * escalaUI)
+            DesenharBussola(new Rect(painelSemana.xMax - 72f * escalaUI,
+                                     painelSemana.y + 6f * escalaUI,
+                                     62f * escalaUI, 62f * escalaUI));
+        }
+
+        // Botoes de canto da referencia: BOLSA (esquerda) e MAPA
+        // (direita), paineis de madeira com desenho proprio. Clicam
+        // com mouse e entram no foco do controle; atalhos Y/LB e
+        // Start/RB fazem o mesmo.
+        void DesenharCantosBolsaMapa(bool interativo)
+        {
+            float tam = 148f * escalaUI;
+            float margem = 16f * escalaUI;
+            Rect bolsa = new Rect(margem, Screen.height - margem - tam, tam, tam);
+            Rect mapaRect = new Rect(Screen.width - margem - tam,
+                                     Screen.height - margem - tam, tam, tam);
+            GUI.enabled = interativo;
+            PainelMadeira(bolsa);
+            DesenharIconeMochila(new Rect(bolsa.x + tam * 0.20f,
+                                          bolsa.y + tam * 0.10f,
+                                          tam * 0.60f, tam * 0.58f));
+            GUI.Label(new Rect(bolsa.x, bolsa.yMax - tam * 0.30f, tam, tam * 0.26f),
+                      "BOLSA", estiloSubtitulo);
+            if (BotaoInvisivel(bolsa))
+                AbrirBolsa(tela == Tela.VilarejoInterno ? 4 : 2, 1);
+
+            PainelMadeira(mapaRect);
+            DesenharIconePergaminho(new Rect(mapaRect.x + tam * 0.16f,
+                                             mapaRect.y + tam * 0.12f,
+                                             tam * 0.68f, tam * 0.54f));
+            GUI.Label(new Rect(mapaRect.x, mapaRect.yMax - tam * 0.30f,
+                               tam, tam * 0.26f), "MAPA", estiloSubtitulo);
+            if (BotaoInvisivel(mapaRect))
             {
-                Painel(semana, true);
-                GUI.Label(semana, TextoSemanaDia(), estiloSubtitulo);
+                mapaZoom = 1f;
+                mapaPan = Vector2.zero;
+                mapaMundiAberto = true;
             }
+            GUI.enabled = true;
+        }
+
+        void DesenharIconeMochila(Rect r)
+        {
+            Color couro = new Color(0.62f, 0.42f, 0.24f);
+            Color couroEscuro = new Color(0.45f, 0.30f, 0.17f);
+            // Alca superior
+            GUI.DrawTexture(new Rect(r.x + r.width * 0.32f, r.y,
+                                     r.width * 0.36f, r.height * 0.14f),
+                            TexCor(couroEscuro));
+            // Corpo
+            GUI.DrawTexture(new Rect(r.x + r.width * 0.08f, r.y + r.height * 0.12f,
+                                     r.width * 0.84f, r.height * 0.82f),
+                            TexCor(couro));
+            // Tampa e bolso frontal
+            GUI.DrawTexture(new Rect(r.x + r.width * 0.08f, r.y + r.height * 0.12f,
+                                     r.width * 0.84f, r.height * 0.30f),
+                            TexCor(couroEscuro));
+            GUI.DrawTexture(new Rect(r.x + r.width * 0.26f, r.y + r.height * 0.52f,
+                                     r.width * 0.48f, r.height * 0.34f),
+                            TexCor(new Color(0.72f, 0.52f, 0.30f)));
+            // Fivelas douradas
+            Circulo(new Rect(r.x + r.width * 0.44f, r.y + r.height * 0.36f,
+                             r.width * 0.12f, r.width * 0.12f),
+                    new Color(0.98f, 0.80f, 0.28f));
+            GUI.DrawTexture(new Rect(r.x + r.width * 0.18f, r.y + r.height * 0.42f,
+                                     r.width * 0.10f, r.height * 0.40f),
+                            TexCor(couroEscuro));
+            GUI.DrawTexture(new Rect(r.x + r.width * 0.72f, r.y + r.height * 0.42f,
+                                     r.width * 0.10f, r.height * 0.40f),
+                            TexCor(couroEscuro));
+        }
+
+        void DesenharIconePergaminho(Rect r)
+        {
+            Color papel = new Color(0.94f, 0.86f, 0.66f);
+            Color papelEscuro = new Color(0.82f, 0.70f, 0.48f);
+            // Corpo enrolado na diagonal (aproximacao com retangulos)
+            GUIUtility.RotateAroundPivot(-18f, r.center);
+            GUI.DrawTexture(new Rect(r.x + r.width * 0.10f, r.y + r.height * 0.22f,
+                                     r.width * 0.80f, r.height * 0.56f),
+                            TexCor(papel));
+            Circulo(new Rect(r.x, r.y + r.height * 0.18f,
+                             r.height * 0.64f, r.height * 0.64f), papelEscuro);
+            Circulo(new Rect(r.x + r.width * 0.06f, r.y + r.height * 0.26f,
+                             r.height * 0.48f, r.height * 0.48f), papel);
+            Circulo(new Rect(r.xMax - r.height * 0.64f, r.y + r.height * 0.18f,
+                             r.height * 0.64f, r.height * 0.64f), papelEscuro);
+            // Fita vermelha amarrando
+            GUI.DrawTexture(new Rect(r.x + r.width * 0.44f, r.y + r.height * 0.16f,
+                                     r.width * 0.12f, r.height * 0.68f),
+                            TexCor(new Color(0.85f, 0.25f, 0.28f)));
+            GUIUtility.RotateAroundPivot(18f, r.center);
         }
 
         void DesenharTitulo()
@@ -390,8 +678,13 @@ namespace QuestForHer
                 "passar por cima de vilarejo, baú, arena ou chefe com passos " +
                 "restantes não dispara nada; o efeito é só da casa onde pousar.\n\n" +
                 "MENUS: setas/WASD/analógico/D-pad movem o foco dourado, A/Enter " +
-                "confirma, B/Esc volta. Start (Tab ou M) abre o mapa-múndi. " +
-                "Rodinha do mouse aproxima/afasta a câmera.\n\n" +
+                "confirma, B/Esc volta. Start/RB (Tab ou M) abre o mapa do alto; " +
+                "Y/LB (I ou B) abre a Bolsa. Rodinha do mouse aproxima/afasta " +
+                "a câmera e o zoom do mapa.\n\n" +
+                "BOLSA (canto esquerdo): itens e equipamentos colecionáveis " +
+                "(armas, escudos, roupas e cajados). Batalhas, baús, arenas e " +
+                "chefes derrubam peças; o ferreiro vende as próximas. Selecione " +
+                "a peça, compare os números e confirme EQUIPAR.\n\n" +
                 "CASAS: vermelha batalha (a maioria), baú com roletinha de prêmios, " +
                 "estrela evento/sorte, bandeira azul loja ambulante, verde entrada " +
                 "do vilarejo, laranja arena opcional, chefe, portão.\n\n" +
@@ -422,9 +715,9 @@ namespace QuestForHer
             if (!string.IsNullOrEmpty(casa.rotulo) &&
                 casa.rotulo != ondeEstou)
                 ondeEstou += " - " + casa.rotulo;
-            Rect infoRect = new Rect(14f * escalaUI, 96f * escalaUI,
-                                     Mathf.Min(760f * escalaUI, Screen.width * 0.72f),
-                                     58f * escalaUI);
+            float infoW = Mathf.Min(640f * escalaUI, Screen.width * 0.46f);
+            Rect infoRect = new Rect((Screen.width - infoW) / 2f, 14f * escalaUI,
+                                     infoW, 58f * escalaUI);
             Painel(infoRect, true);
             GUI.Label(new Rect(infoRect.x + 14f * escalaUI, infoRect.y + 4f * escalaUI,
                                infoRect.width - 28f * escalaUI, 26f * escalaUI),
@@ -444,7 +737,7 @@ namespace QuestForHer
             {
                 float tw = Mathf.Min(980f * escalaUI, Screen.width * 0.92f);
                 Rect toastRect = new Rect((Screen.width - tw) / 2f,
-                                          162f * escalaUI, tw, 60f * escalaUI);
+                                          84f * escalaUI, tw, 60f * escalaUI);
                 Painel(toastRect, true);
                 GUI.Label(toastRect, toast, estiloTextoCentro);
             }
@@ -458,7 +751,7 @@ namespace QuestForHer
                     // So Mover gira a roleta e consome o turno; os
                     // outros sao consulta e não gastam o dia.
                     float menuX = 18f * escalaUI;
-                    float menuY = 166f * escalaUI;
+                    float menuY = 196f * escalaUI;
                     float menuW = 252f * escalaUI;
                     float itemH = 56f * escalaUI;
                     float passo = itemH + 8f * escalaUI;
@@ -473,7 +766,7 @@ namespace QuestForHer
                         ExaminarCasaAtual();
                     if (Botao(new Rect(menuX, menuY + passo * 2f, menuW, itemH),
                               "USAR ITEM"))
-                        AbrirBolsa();
+                        AbrirBolsa(2, 0);
                     if (Botao(new Rect(menuX, menuY + passo * 3f, menuW, itemH),
                               "DADOS"))
                         MostrarDadosHeroi();
@@ -509,17 +802,16 @@ namespace QuestForHer
                         else
                             ResolverCasaAtual();
                     }
-                    GUI.Label(new Rect(Screen.width / 2f - 360f * escalaUI,
-                                       Screen.height - 34f * escalaUI,
-                                       720f * escalaUI, 30f * escalaUI),
-                              "Mover gira a roleta   •   Start: mapa-múndi   •   B/Esc: pausa",
+                    GUI.Label(new Rect((Screen.width - infoW) / 2f,
+                                       76f * escalaUI, infoW, 26f * escalaUI),
+                              "Mover gira a roleta  •  Bolsa: Y/LB  •  Mapa: Start/RB  •  Pausa: B/Esc",
                               estiloPequenoCentro);
                     break;
                 }
                 case EstadoMapa.Girando:
                 {
                     Rect r = new Rect(Screen.width / 2f - 210f * escalaUI,
-                                      Screen.height - 210f * escalaUI,
+                                      Screen.height - 368f * escalaUI,
                                       420f * escalaUI, 62f * escalaUI);
                     Painel(r, true);
                     GUI.Label(r, "Girando a roleta...", estiloSubtitulo);
@@ -529,7 +821,7 @@ namespace QuestForHer
                 case EstadoMapa.EscolhendoCaminho:
                 {
                     Rect r = new Rect(Screen.width / 2f - 330f * escalaUI,
-                                      Screen.height - 252f * escalaUI,
+                                      Screen.height - 380f * escalaUI,
                                       660f * escalaUI, 74f * escalaUI);
                     Painel(r, true);
                     GUI.Label(r, "Roleta: " + roletaMostrado +
@@ -540,6 +832,8 @@ namespace QuestForHer
                     break;
                 }
             }
+            DesenharCantosBolsaMapa(
+                estadoMapa == EstadoMapa.AguardandoRoleta && !menuPausa);
         }
 
         void ExaminarCasaAtual()
@@ -615,10 +909,10 @@ namespace QuestForHer
                 "   Defesa " + Regras.Defesa(save) +
                 "   Magia " + Regras.Magia(save) + "\n" +
                 "Ouro " + save.ouro + "   Banco " + save.banco + "\n\n" +
-                "Equipamentos: " + Catalogo.NomesEquipamento[0, save.armaNivel] +
-                ", " + Catalogo.NomesEquipamento[1, save.escudoNivel] +
-                ", " + Catalogo.NomesEquipamento[2, save.cajadoNivel] +
-                ", " + Catalogo.NomesEquipamento[3, save.armaduraNivel] + "\n\n" +
+                "Equipado: " + Catalogo.EquipPorId(save.equipArma).nome +
+                ", " + Catalogo.EquipPorId(save.equipEscudo).nome +
+                ", " + Catalogo.EquipPorId(save.equipRoupa).nome +
+                ", " + Catalogo.EquipPorId(save.equipCajado).nome + "\n\n" +
                 "Chaves (" + save.TotalChaves + "/5):\n" + chaves +
                 "\n" + TextoSemanaDia() + "   ·   " + TextoObjetivo());
         }
@@ -787,11 +1081,12 @@ namespace QuestForHer
                 Painel(toastRect, true);
                 GUI.Label(toastRect, toast, estiloTextoCentro);
             }
+            DesenharCantosBolsaMapa(!menuPausa);
             if (pontoProximo != null)
             {
                 float largura = 560f * escalaUI;
                 Rect r = new Rect(Screen.width / 2f - largura / 2f,
-                                  Screen.height - 128f * escalaUI,
+                                  Screen.height - 196f * escalaUI,
                                   largura, 76f * escalaUI);
                 Painel(r, true);
                 GUI.Label(r, "[A / Enter]  " + pontoProximo.rotulo, estiloSubtitulo);
@@ -897,94 +1192,188 @@ namespace QuestForHer
             }
         }
 
-        // ---------------- Mapa-mundi (Start) ----------------
+        // ---------------- Mapa do alto (Start/RB/canto MAPA) ----------------
+        // Lote 3: visao de cima enxergando o mundo inteiro de verdade:
+        // biomas coloridos, caminhos e casas projetados das posicoes
+        // reais do mapa, chefes/chaves, vilarejo, portao e marcador do
+        // heroi. Zoom com rodinha/A e deslocamento com direcao.
         void DesenharMapaMundi()
         {
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height),
-                            TexCor(new Color(0.10f, 0.16f, 0.28f, 0.97f)));
-            float margem = 26f * escalaUI;
+                            TexCor(new Color(0.16f, 0.34f, 0.52f, 0.98f)));
+            float margem = 22f * escalaUI;
             Rect area = new Rect(margem, margem, Screen.width - margem * 2f,
                                  Screen.height - margem * 2f);
-            Painel(area);
-            GUI.Label(new Rect(area.x, area.y + 10f * escalaUI, area.width, 54f * escalaUI),
-                      "MAPA-MÚNDI", estiloTitulo);
+            PainelMadeira(area);
+            GUI.Label(new Rect(area.x, area.y + 8f * escalaUI, area.width, 52f * escalaUI),
+                      "MAPA DO ALTO", estiloTitulo);
 
-            string[] chefes =
+            Rect vista = new Rect(area.x + 18f * escalaUI, area.y + 66f * escalaUI,
+                                  area.width - 36f * escalaUI,
+                                  area.height - 132f * escalaUI);
+            // Pergaminho/grama de fundo da vista
+            GUI.DrawTexture(vista, TexCor(new Color(0.55f, 0.76f, 0.44f, 1f)));
+
+            // Limites reais do mundo a partir das casas
+            float minX = float.MaxValue, maxX = float.MinValue;
+            float minZ = float.MaxValue, maxZ = float.MinValue;
+            foreach (CasaDados casa in mapa.Casas)
             {
-                "", "Senhor das Brasas", "Faraó das Dunas", "Kraken Capitão",
-                "Guardião Silvestre", "Cavaleiro Glacial", "Soberano das Sombras"
-            };
-            // Posicoes normalizadas (x, y) de cada regiao na tela
-            float[,] posicoes =
+                minX = Mathf.Min(minX, casa.x); maxX = Mathf.Max(maxX, casa.x);
+                minZ = Mathf.Min(minZ, casa.z); maxZ = Mathf.Max(maxZ, casa.z);
+            }
+            float mundoW = Mathf.Max(1f, maxX - minX);
+            float mundoH = Mathf.Max(1f, maxZ - minZ);
+            float escalaBase = Mathf.Min(vista.width / mundoW, vista.height / mundoH);
+            float escala = escalaBase * mapaZoom;
+            Vector2 centroMundo = new Vector2((minX + maxX) / 2f, (minZ + maxZ) / 2f);
+            System.Func<float, float, Vector2> projetar = delegate(float x, float z)
             {
-                { 0.50f, 0.55f }, // vilarejo
-                { 0.17f, 0.74f }, // vulcao
-                { 0.17f, 0.34f }, // deserto
-                { 0.50f, 0.86f }, // ilhas
-                { 0.83f, 0.74f }, // floresta
-                { 0.83f, 0.34f }, // gelo
-                { 0.50f, 0.20f }  // sombras
+                float px = vista.center.x +
+                    ((x - centroMundo.x) / mundoW - mapaPan.x) * mundoW * escala;
+                float py = vista.center.y -
+                    ((z - centroMundo.y) / mundoH - mapaPan.y) * mundoH * escala;
+                return new Vector2(px, py);
             };
-            int regiaoAtual = tela == Tela.VilarejoInterno
-                ? 0
-                : mapa.Casa(save.casaAtual).regiao;
-            float blocoW = area.width * 0.27f;
-            float blocoH = area.height * 0.165f;
+
+            // Manchas de bioma (discos grandes atras dos caminhos)
+            float[] raioBioma = { 62f, 78f, 78f, 86f, 78f, 78f, 62f };
+            Vector2[] centrosBioma = new Vector2[7];
+            int[] contagemBioma = new int[7];
+            foreach (CasaDados casa in mapa.Casas)
+            {
+                centrosBioma[casa.regiao] += new Vector2(casa.x, casa.z);
+                contagemBioma[casa.regiao]++;
+            }
             for (int regiao = 0; regiao <= 6; regiao++)
             {
-                Rect bloco = new Rect(
-                    area.x + posicoes[regiao, 0] * area.width - blocoW / 2f,
-                    area.y + posicoes[regiao, 1] * area.height - blocoH / 2f,
-                    blocoW, blocoH);
-                bool aqui = regiao == regiaoAtual;
-                if (aqui)
-                {
-                    float pulso = 5f + Mathf.Abs(Mathf.Sin(Time.time * 4f)) * 5f;
-                    Rect brilho = new Rect(bloco.x - pulso, bloco.y - pulso,
-                                           bloco.width + pulso * 2f,
-                                           bloco.height + pulso * 2f);
-                    GUI.DrawTexture(brilho, TexCor(new Color(1f, 0.85f, 0.30f, 1f)));
-                }
-                Color cor = regiao == 0
-                    ? new Color(0.52f, 0.84f, 0.40f)
-                    : Catalogo.CoresRegiao[regiao];
-                GUI.DrawTexture(bloco, TexCor(cor));
-                string titulo = regiao == 0
-                    ? "VILAREJO INICIAL"
-                    : regiao + ". " + Catalogo.NomesRegiao[regiao].ToUpper();
-                string detalhe;
-                if (regiao == 0)
-                    detalhe = "Sua casa e base da jornada";
-                else if (regiao == 6)
-                    detalhe = chefes[6] + "\n" + (save.portaoAberto
-                        ? "Portão aberto!"
-                        : "Portão das 5 Chaves: " + save.TotalChaves + "/5");
-                else
-                    detalhe = chefes[regiao] + "\n" + (save.chaves[regiao - 1]
-                        ? Catalogo.NomesChave[regiao - 1] + ": conquistada!"
-                        : Catalogo.NomesChave[regiao - 1] + ": falta");
-                GUI.Label(new Rect(bloco.x + 8f, bloco.y + 6f, bloco.width - 16f, 34f * escalaUI),
-                          titulo, estiloTextoCentro);
-                GUI.Label(new Rect(bloco.x + 8f, bloco.y + 42f * escalaUI,
-                                   bloco.width - 16f, bloco.height - 48f * escalaUI),
-                          detalhe, estiloPequenoCentro);
-                if (regiao >= 1 && regiao <= 5)
-                {
-                    Rect chave = new Rect(bloco.xMax - 40f * escalaUI,
-                                          bloco.y + 8f * escalaUI,
-                                          30f * escalaUI, 30f * escalaUI);
-                    GUI.DrawTexture(chave, TexCor(save.chaves[regiao - 1]
-                        ? Catalogo.CoresChave[regiao - 1]
-                        : new Color(0.25f, 0.25f, 0.30f, 0.9f)));
-                }
-                if (aqui)
-                    GUI.Label(new Rect(bloco.x, bloco.yMax + 2f, bloco.width, 30f * escalaUI),
-                              "★ VOCÊ ESTÁ AQUI ★", estiloPequenoCentro);
+                if (contagemBioma[regiao] == 0) continue;
+                centrosBioma[regiao] /= contagemBioma[regiao];
+                Vector2 c = projetar(centrosBioma[regiao].x, centrosBioma[regiao].y);
+                float r = raioBioma[regiao] * escala;
+                Color cor = Catalogo.CoresRegiao[regiao];
+                cor.a = regiao == 3 ? 0.95f : 0.72f;
+                Circulo(new Rect(c.x - r, c.y - r * 0.82f, r * 2f, r * 1.64f), cor);
             }
 
-            GUI.Label(new Rect(area.x, area.yMax - 48f * escalaUI, area.width, 36f * escalaUI),
+            // Caminhos: pontinhos claros ligando as casas vizinhas
+            Color corCaminho = new Color(0.96f, 0.88f, 0.66f, 0.95f);
+            float ponto = Mathf.Max(2.5f, 5f * escalaUI * mapaZoom);
+            foreach (CasaDados casa in mapa.Casas)
+            {
+                Vector2 a = projetar(casa.x, casa.z);
+                foreach (int vizinho in casa.vizinhos)
+                {
+                    if (vizinho <= casa.id) continue;
+                    CasaDados outra = mapa.Casa(vizinho);
+                    Vector2 b = projetar(outra.x, outra.z);
+                    for (int i = 1; i <= 3; i++)
+                    {
+                        Vector2 p = Vector2.Lerp(a, b, i / 4f);
+                        if (vista.Contains(p))
+                            Circulo(new Rect(p.x - ponto / 2f, p.y - ponto / 2f,
+                                             ponto, ponto), corCaminho);
+                    }
+                }
+            }
+
+            // Casas: circulo com aro bronze e cor do tipo
+            foreach (CasaDados casa in mapa.Casas)
+            {
+                Vector2 p = projetar(casa.x, casa.z);
+                if (!vista.Contains(p)) continue;
+                bool especial = casa.TipoEnum == TipoCasa.Arena ||
+                                casa.TipoEnum == TipoCasa.Subchefe ||
+                                casa.TipoEnum == TipoCasa.Portao ||
+                                casa.TipoEnum == TipoCasa.ChefeFinal ||
+                                casa.TipoEnum == TipoCasa.Vilarejo;
+                float tam = (especial ? 17f : 11f) * escalaUI *
+                            Mathf.Sqrt(mapaZoom);
+                Circulo(new Rect(p.x - tam / 2f, p.y - tam * 0.42f,
+                                 tam, tam * 0.84f),
+                        new Color(0.62f, 0.44f, 0.20f));
+                float dentro = tam * 0.74f;
+                Circulo(new Rect(p.x - dentro / 2f, p.y - dentro * 0.42f,
+                                 dentro, dentro * 0.84f),
+                        CorCasaMapaAlto(casa.TipoEnum));
+            }
+
+            // Rotulos das regioes com chefe/chave
+            string[] chefes =
+            {
+                "Sua casa", "Senhor das Brasas", "Faraó das Dunas",
+                "Kraken Capitão", "Guardião Silvestre", "Cavaleiro Glacial",
+                "Soberano das Sombras"
+            };
+            for (int regiao = 0; regiao <= 6; regiao++)
+            {
+                if (contagemBioma[regiao] == 0) continue;
+                Vector2 c = projetar(centrosBioma[regiao].x, centrosBioma[regiao].y);
+                float w = 300f * escalaUI;
+                Rect rotulo = new Rect(c.x - w / 2f, c.y - 58f * escalaUI,
+                                       w, 54f * escalaUI);
+                if (!vista.Contains(rotulo.center)) continue;
+                Painel(rotulo, true);
+                string detalhe = regiao == 0 ? chefes[0]
+                    : regiao == 6
+                        ? chefes[6] + (save.portaoAberto
+                            ? " · Portão aberto"
+                            : " · Portão " + save.TotalChaves + "/5")
+                        : chefes[regiao] + (save.chaves[regiao - 1]
+                            ? " · chave OK"
+                            : " · falta a chave");
+                GUI.Label(new Rect(rotulo.x, rotulo.y + 2f * escalaUI,
+                                   w, 26f * escalaUI),
+                          regiao == 0 ? "VILAREJO INICIAL"
+                              : Catalogo.NomesRegiao[regiao].ToUpper(),
+                          estiloTextoCentro);
+                GUI.Label(new Rect(rotulo.x, rotulo.y + 28f * escalaUI,
+                                   w, 22f * escalaUI),
+                          detalhe, estiloPequenoCentro);
+                if (regiao >= 1 && regiao <= 5)
+                    Circulo(new Rect(rotulo.xMax - 34f * escalaUI,
+                                     rotulo.y + 8f * escalaUI,
+                                     24f * escalaUI, 24f * escalaUI),
+                            save.chaves[regiao - 1]
+                                ? Catalogo.CoresChave[regiao - 1]
+                                : new Color(0.25f, 0.27f, 0.33f));
+            }
+
+            // Marcador do heroi (estrela pulsante + retrato pequeno)
+            CasaDados casaHeroi = mapa.Casa(save.casaAtual);
+            Vector2 ph = projetar(casaHeroi.x, casaHeroi.z);
+            float pulso = (30f + Mathf.Abs(Mathf.Sin(Time.time * 4f)) * 10f) * escalaUI;
+            Circulo(new Rect(ph.x - pulso / 2f, ph.y - pulso / 2f, pulso, pulso),
+                    new Color(1f, 0.85f, 0.30f, 0.55f));
+            DesenharRetrato(new Rect(ph.x - 26f * escalaUI, ph.y - 52f * escalaUI,
+                                     52f * escalaUI, 52f * escalaUI));
+            GUI.Label(new Rect(ph.x - 110f * escalaUI, ph.y + 8f * escalaUI,
+                               220f * escalaUI, 26f * escalaUI),
+                      "★ VOCÊ ESTÁ AQUI ★", estiloPequenoCentro);
+
+            GUI.Label(new Rect(area.x, area.yMax - 54f * escalaUI, area.width, 40f * escalaUI),
                       "Chaves: " + save.TotalChaves + "/5   •   " + TextoObjetivo() +
-                      "   •   Start/B/Esc fecha", estiloPequenoCentro);
+                      "\nRodinha/A: zoom (" + mapaZoom.ToString("0.0") +
+                      "x)  •  Direção: deslocar  •  Start/B/Esc: fechar",
+                      estiloPequenoCentro);
+        }
+
+        Color CorCasaMapaAlto(TipoCasa tipo)
+        {
+            switch (tipo)
+            {
+                case TipoCasa.Batalha: return new Color(0.85f, 0.28f, 0.24f);
+                case TipoCasa.Evento: return new Color(0.96f, 0.80f, 0.22f);
+                case TipoCasa.Bau: return new Color(0.80f, 0.55f, 0.22f);
+                case TipoCasa.Neutra: return new Color(0.28f, 0.58f, 0.96f);
+                case TipoCasa.EntradaVilarejo: return new Color(0.38f, 0.86f, 0.46f);
+                case TipoCasa.Vilarejo: return new Color(0.97f, 0.96f, 0.90f);
+                case TipoCasa.Arena: return new Color(0.96f, 0.56f, 0.16f);
+                case TipoCasa.Subchefe: return new Color(0.58f, 0.12f, 0.16f);
+                case TipoCasa.Portao: return new Color(0.58f, 0.34f, 0.92f);
+                case TipoCasa.ChefeFinal: return new Color(0.18f, 0.12f, 0.34f);
+                default: return Color.white;
+            }
         }
     }
 }

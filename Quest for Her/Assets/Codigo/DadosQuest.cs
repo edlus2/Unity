@@ -76,7 +76,7 @@ namespace QuestForHer
     [Serializable]
     public class SaveJogo
     {
-        public int versao = 3;
+        public int versao = 4;
         public int heroi;               // 0 = pai, 1 = mae
         public int nivel = 1;
         public int xp;
@@ -97,6 +97,14 @@ namespace QuestForHer
         public int escudoNivel;
         public int cajadoNivel;
         public int armaduraNivel;
+        // Lote 3: equipamentos colecionaveis da Bolsa. ids do catalogo
+        // (slot*10 + tier): 0-9 armas, 10-19 escudos, 20-29 roupas,
+        // 30-39 cajados. armaNivel etc. ficam so para migrar save antigo.
+        public List<int> equipamentos = new List<int> { 0, 10, 20, 30 };
+        public int equipArma = 0;
+        public int equipEscudo = 10;
+        public int equipRoupa = 20;
+        public int equipCajado = 30;
         public int missaoAtual = -1;
         public int missaoProgresso;
         public List<bool> missoesFeitas = new List<bool> { false, false, false, false, false, false };
@@ -127,6 +135,28 @@ namespace QuestForHer
             nivel = Mathf.Max(1, nivel);
             ouro = Mathf.Max(0, ouro);
             banco = Mathf.Max(0, banco);
+            if (equipamentos == null) equipamentos = new List<int>();
+            // Peca inicial de cada slot sempre na Bolsa.
+            for (int slot = 0; slot < 4; slot++)
+                if (!equipamentos.Contains(slot * 10)) equipamentos.Add(slot * 10);
+            equipamentos.RemoveAll(id => id < 0 || id >= Catalogo.Equipamentos.Length);
+            equipArma = GarantirEquipado(equipArma, 0);
+            equipEscudo = GarantirEquipado(equipEscudo, 1);
+            equipRoupa = GarantirEquipado(equipRoupa, 2);
+            equipCajado = GarantirEquipado(equipCajado, 3);
+        }
+
+        int GarantirEquipado(int id, int slot)
+        {
+            if (id >= slot * 10 && id < slot * 10 + 10 &&
+                equipamentos.Contains(id))
+                return id;
+            int melhor = slot * 10;
+            foreach (int possuido in equipamentos)
+                if (possuido >= slot * 10 && possuido < slot * 10 + 10 &&
+                    possuido > melhor)
+                    melhor = possuido;
+            return melhor;
         }
 
         static void Garantir<T>(List<T> lista, int tamanho, T padrao)
@@ -145,6 +175,23 @@ namespace QuestForHer
         {
             this.nome = nome; this.descricao = descricao; this.preco = preco;
         }
+    }
+
+    // Peca de equipamento colecionavel da Bolsa (Lote 3).
+    // slot: 0 arma, 1 escudo, 2 roupa/armadura, 3 cajado.
+    public class EquipDef
+    {
+        public int id;
+        public int slot;
+        public int tier;           // 0..9, escada de poder
+        public string nome;
+        public string descricao;
+        public int ataque;
+        public int defesa;
+        public int magia;
+        public int hpBonus;
+        public int preco;
+        public Color cor;          // reflexo visual no heroi
     }
 
     public class MonstroDef
@@ -276,7 +323,7 @@ namespace QuestForHer
         };
 
         // Equipamentos do ferreiro: 4 pecas x niveis 0..5 (provisorio)
-        public static readonly string[] NomesPeca = { "Arma", "Escudo", "Cajado", "Armadura" };
+        public static readonly string[] NomesPeca = { "Arma", "Escudo", "Roupa", "Cajado" };
         public static readonly string[,] NomesEquipamento =
         {
             { "Espada de Madeira", "Espada Curta", "Espada de Ferro", "Espada de Aço", "Espada Rúnica", "Espada Real" },
@@ -293,6 +340,140 @@ namespace QuestForHer
         };
         // preco para subir DO nivel i para i+1
         public static readonly int[] PrecoUpgrade = { 80, 180, 350, 650, 1100 };
+
+        // ----- Equipamentos colecionaveis (Lote 3) -----
+        // 10 pecas por slot em escada de poder, nomes por elemento/
+        // regiao. Extensivel: acrescentar tier novo e so estender as
+        // listas (ids sao slot*10+tier; nao renumerar os existentes).
+        public static readonly string[] NomesSlotEquip =
+            { "Armas", "Escudos", "Roupas", "Cajados" };
+        public static readonly string[] NomesRaridade =
+            { "Comum", "Incomum", "Raro", "Épico", "Lendário", "Mítico" };
+        public static readonly Color[] CoresRaridade =
+        {
+            new Color(0.85f, 0.85f, 0.88f), new Color(0.45f, 0.85f, 0.45f),
+            new Color(0.35f, 0.65f, 0.98f), new Color(0.72f, 0.40f, 0.98f),
+            new Color(0.98f, 0.72f, 0.22f), new Color(0.98f, 0.40f, 0.55f)
+        };
+
+        public static int RaridadeDoTier(int tier)
+        {
+            if (tier <= 1) return 0;
+            if (tier <= 3) return 1;
+            if (tier <= 5) return 2;
+            if (tier <= 7) return 3;
+            if (tier == 8) return 4;
+            return 5;
+        }
+
+        public static readonly EquipDef[] Equipamentos = CriarEquipamentos();
+
+        static EquipDef[] CriarEquipamentos()
+        {
+            string[][] nomes =
+            {
+                new[] { "Espada de Madeira", "Espada Curta de Ferro",
+                        "Lâmina do Vulcão", "Cimitarra das Dunas",
+                        "Espada Coral da Tempestade", "Lâmina da Floresta Anciã",
+                        "Espada de Cristal Glacial", "Espada Rúnica",
+                        "Espada Real do Guardião", "Lâmina do Amanhecer" },
+                new[] { "Escudo de Madeira com Coração", "Escudo Reforçado",
+                        "Escudo de Basalto", "Escudo do Escaravelho Dourado",
+                        "Escudo Concha da Tempestade", "Escudo de Carvalho Vivo",
+                        "Escudo Glacial", "Escudo Rúnico",
+                        "Escudo Real", "Escudo do Amanhecer" },
+                new[] { "Roupa de Viagem", "Armadura de Couro",
+                        "Manto de Cinzas", "Manto do Oásis",
+                        "Capa das Marés", "Manto da Floresta",
+                        "Manto de Neve Eterna", "Armadura Rúnica",
+                        "Armadura Real", "Manto do Amanhecer" },
+                new[] { "Cajado Simples", "Cajado de Carvalho",
+                        "Cajado de Brasa Viva", "Cajado do Gênio",
+                        "Cajado da Tempestade", "Cajado da Árvore Sagrada",
+                        "Cajado de Cristal Glacial", "Cajado Rúnico",
+                        "Cajado da Estrela Real", "Cajado do Amanhecer" }
+            };
+            string[] origens =
+            {
+                "do vilarejo", "do ferreiro", "do Vulcão", "do Deserto",
+                "das Ilhas da Tempestade", "da Floresta Anciã",
+                "do Reino de Gelo", "das ruínas antigas",
+                "da realeza", "da lenda do resgate"
+            };
+            int[] poder = { 0, 3, 6, 9, 12, 15, 18, 22, 27, 33 };
+            int[] poderDefesa = { 1, 3, 5, 7, 9, 11, 13, 16, 19, 23 };
+            int[] precos = { 0, 140, 340, 650, 1100, 1750, 2600, 3900, 5800, 8500 };
+            Color[] coresTier =
+            {
+                new Color(0.62f, 0.45f, 0.28f), new Color(0.72f, 0.76f, 0.82f),
+                new Color(0.95f, 0.42f, 0.14f), new Color(0.92f, 0.72f, 0.30f),
+                new Color(0.25f, 0.62f, 0.95f), new Color(0.32f, 0.78f, 0.38f),
+                new Color(0.68f, 0.90f, 1.00f), new Color(0.66f, 0.42f, 0.98f),
+                new Color(0.98f, 0.80f, 0.28f), new Color(1.00f, 0.55f, 0.62f)
+            };
+            var lista = new List<EquipDef>();
+            for (int slot = 0; slot < 4; slot++)
+            {
+                for (int tier = 0; tier < 10; tier++)
+                {
+                    var e = new EquipDef();
+                    e.id = slot * 10 + tier;
+                    e.slot = slot;
+                    e.tier = tier;
+                    e.nome = nomes[slot][tier];
+                    e.preco = precos[tier];
+                    e.cor = coresTier[tier];
+                    e.descricao = "Peça " + origens[tier] + ", " +
+                        NomesRaridade[RaridadeDoTier(tier)].ToLower() +
+                        ". Guarde na Bolsa e equipe quando quiser.";
+                    if (slot == 0) { e.ataque = poder[tier]; e.magia = tier / 3; }
+                    if (slot == 1) { e.defesa = poderDefesa[tier]; e.hpBonus = tier * 3; }
+                    if (slot == 2)
+                    {
+                        e.defesa = Mathf.Max(0, poderDefesa[tier] - 1);
+                        e.hpBonus = tier * 5;
+                        e.magia = tier / 4;
+                    }
+                    if (slot == 3) { e.magia = poder[tier] + 1; e.ataque = tier / 4; }
+                    lista.Add(e);
+                }
+            }
+            return lista.ToArray();
+        }
+
+        public static EquipDef EquipPorId(int id)
+        {
+            return Equipamentos[Mathf.Clamp(id, 0, Equipamentos.Length - 1)];
+        }
+
+        public static int EquipadoDoSlot(SaveJogo s, int slot)
+        {
+            switch (slot)
+            {
+                case 0: return s.equipArma;
+                case 1: return s.equipEscudo;
+                case 2: return s.equipRoupa;
+                default: return s.equipCajado;
+            }
+        }
+
+        // Sorteia uma peca ainda nao possuida, com tier conforme a
+        // regiao (perto do vilarejo fraca, nas Sombras forte).
+        // Retorna -1 se ja tiver tudo da faixa.
+        public static int SortearEquipamento(SaveJogo s, int regiao, int bonusTier)
+        {
+            int tierMin = Mathf.Clamp(regiao, 0, 6) + bonusTier;
+            int tierMax = Mathf.Clamp(tierMin + 2, 0, 9);
+            tierMin = Mathf.Clamp(tierMin, 0, 9);
+            for (int tentativa = 0; tentativa < 24; tentativa++)
+            {
+                int slot = UnityEngine.Random.Range(0, 4);
+                int tier = UnityEngine.Random.Range(tierMin, tierMax + 1);
+                int id = slot * 10 + tier;
+                if (!s.equipamentos.Contains(id)) return id;
+            }
+            return -1;
+        }
 
         public static readonly MissaoDef[] Missoes =
         {
@@ -436,7 +617,9 @@ namespace QuestForHer
         {
             int baseHp = s.heroi == 0 ? 120 : 100;
             int crescimento = s.heroi == 0 ? 12 : 10;
-            return baseHp + (s.nivel - 1) * crescimento;
+            return baseHp + (s.nivel - 1) * crescimento
+                + Catalogo.EquipPorId(s.equipEscudo).hpBonus
+                + Catalogo.EquipPorId(s.equipRoupa).hpBonus;
         }
 
         public static int MpMax(SaveJogo s)
@@ -450,7 +633,9 @@ namespace QuestForHer
         {
             int baseAtk = s.heroi == 0 ? 14 : 11;
             int crescimento = (s.nivel - 1) * (s.heroi == 0 ? 2 : 1) + (s.nivel - 1) / 2;
-            int total = baseAtk + crescimento + Catalogo.BonusEquipamento[0, s.armaNivel];
+            int total = baseAtk + crescimento
+                + Catalogo.EquipPorId(s.equipArma).ataque
+                + Catalogo.EquipPorId(s.equipCajado).ataque;
             if (s.habilidades[0]) total += 8; // Espada de Lava
             return total;
         }
@@ -459,8 +644,8 @@ namespace QuestForHer
         {
             int baseDef = s.heroi == 0 ? 8 : 7;
             int total = baseDef + (s.nivel - 1)
-                + Catalogo.BonusEquipamento[1, s.escudoNivel]
-                + Catalogo.BonusEquipamento[3, s.armaduraNivel];
+                + Catalogo.EquipPorId(s.equipEscudo).defesa
+                + Catalogo.EquipPorId(s.equipRoupa).defesa;
             if (s.habilidades[3]) total += 4; // Armadura de Carvalho
             if (s.habilidades[4]) total += 3; // Escudo Glacial
             return total;
@@ -470,7 +655,10 @@ namespace QuestForHer
         {
             int baseMag = s.heroi == 0 ? 9 : 15;
             int crescimento = (s.nivel - 1) * (s.heroi == 0 ? 1 : 2);
-            int total = baseMag + crescimento + Catalogo.BonusEquipamento[2, s.cajadoNivel];
+            int total = baseMag + crescimento
+                + Catalogo.EquipPorId(s.equipCajado).magia
+                + Catalogo.EquipPorId(s.equipArma).magia
+                + Catalogo.EquipPorId(s.equipRoupa).magia;
             if (s.habilidades[2]) total += 5; // Cajado da Tempestade
             return total;
         }

@@ -20,7 +20,8 @@ namespace QuestForHer
     {
         public static bool Confirmar;      // Enter/Espaco/botao A neste frame
         public static bool Voltar;         // Esc/botao B neste frame
-        public static bool Start;          // Start/Tab/M neste frame
+        public static bool Start;          // Start/Tab/M/RB neste frame
+        public static bool Bolsa;          // Y/LB/I/B neste frame (Lote 3)
         public static Vector2 Direcao;     // flick discreto (zero se nenhum)
         public static Vector2 Continua;    // direcao segurada (andar livre)
         public static float ZoomDelta;     // rodinha do mouse
@@ -37,6 +38,7 @@ namespace QuestForHer
             Confirmar = false;
             Voltar = false;
             Start = false;
+            Bolsa = false;
             Direcao = Vector2.zero;
             Continua = Vector2.zero;
             ZoomDelta = 0f;
@@ -51,6 +53,7 @@ namespace QuestForHer
             Confirmar = false;
             Voltar = false;
             Start = false;
+            Bolsa = false;
             Direcao = Vector2.zero;
             Continua = Vector2.zero;
             ZoomDelta = 0f;
@@ -76,6 +79,9 @@ namespace QuestForHer
                 if (teclado.tabKey.wasPressedThisFrame ||
                     teclado.mKey.wasPressedThisFrame)
                     Start = true;
+                if (teclado.iKey.wasPressedThisFrame ||
+                    teclado.bKey.wasPressedThisFrame)
+                    Bolsa = true;
 
                 if (teclado.upArrowKey.isPressed || teclado.wKey.isPressed)
                     continua += Vector2.up;
@@ -102,8 +108,12 @@ namespace QuestForHer
                     Confirmar = true;
                 if (controle.buttonEast.wasPressedThisFrame)
                     Voltar = true;
-                if (controle.startButton.wasPressedThisFrame)
+                if (controle.startButton.wasPressedThisFrame ||
+                    controle.rightShoulder.wasPressedThisFrame)
                     Start = true;
+                if (controle.buttonNorth.wasPressedThisFrame ||
+                    controle.leftShoulder.wasPressedThisFrame)
+                    Bolsa = true;
 
                 if (controle.dpad.up.isPressed) continua += Vector2.up;
                 if (controle.dpad.down.isPressed) continua += Vector2.down;

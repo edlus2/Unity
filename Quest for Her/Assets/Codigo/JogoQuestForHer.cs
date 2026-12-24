@@ -85,6 +85,9 @@ namespace QuestForHer
         bool confirmarNovoJogo;
         bool menuPausa;
         bool mapaMundiAberto;
+        float mapaZoom = 1f;              // visao do alto (Lote 3)
+        Vector2 mapaPan = Vector2.zero;   // deslocamento normalizado
+        GameObject pedestalHeroi;
         float aberturaOverlay;
 
         // Foco de menu navegavel por controle/teclado (Interface.cs)
@@ -190,6 +193,8 @@ namespace QuestForHer
             if (roleta != null)
                 roleta.Mostrar(tela == Tela.Mapa && !mapaMundiAberto && !menuPausa &&
                                !mensagemAberta && !promptAberto && !bauAberto);
+            if (pedestalHeroi != null)
+                pedestalHeroi.SetActive(tela == Tela.Mapa || tela == Tela.Batalha);
         }
 
         void AtualizarCamera()
@@ -248,6 +253,7 @@ namespace QuestForHer
                               mensagemAberta + "|" + promptAberto + "|" + bauAberto + "|" +
                               dialogoAberto + "|" + mapaMundiAberto + "|" +
                               mostrandoItensBatalha + "|" + confirmarNovoJogo + "|" +
+                              abaBolsa + "|" + slotBolsa + "|" +
                               estadoMapa;
             if (contexto != contextoFoco)
             {
@@ -258,6 +264,19 @@ namespace QuestForHer
 
             if (mapaMundiAberto)
             {
+                // Visao do alto: direcao/analogico desloca, rodinha e
+                // Confirmar aproximam (alterna), Start/B/Esc fecha.
+                if (EntradaQuest.Direcao != Vector2.zero && mapaZoom > 1.01f)
+                    mapaPan += new Vector2(EntradaQuest.Direcao.x,
+                                           -EntradaQuest.Direcao.y) * 0.14f / mapaZoom;
+                if (Mathf.Abs(EntradaQuest.ZoomDelta) > 0.01f)
+                    mapaZoom = Mathf.Clamp(
+                        mapaZoom + EntradaQuest.ZoomDelta * 0.0012f, 1f, 3.2f);
+                if (EntradaQuest.Confirmar)
+                    mapaZoom = mapaZoom > 1.6f ? 1f : 2.2f;
+                float limitePan = 0.5f * (1f - 1f / mapaZoom);
+                mapaPan.x = Mathf.Clamp(mapaPan.x, -limitePan, limitePan);
+                mapaPan.y = Mathf.Clamp(mapaPan.y, -limitePan, limitePan);
                 if (EntradaQuest.Start || EntradaQuest.Voltar)
                 {
                     mapaMundiAberto = false;
@@ -271,6 +290,17 @@ namespace QuestForHer
                 !menuPausa)
             {
                 mapaMundiAberto = true;
+                sons.Tocar("clique");
+                return;
+            }
+
+            if (EntradaQuest.Bolsa && !mensagemAberta && !promptAberto &&
+                !bauAberto && !dialogoAberto && !menuPausa &&
+                ((tela == Tela.Mapa &&
+                  estadoMapa == EstadoMapa.AguardandoRoleta) ||
+                 tela == Tela.VilarejoInterno))
+            {
+                AbrirBolsa(tela == Tela.VilarejoInterno ? 4 : 2, 1);
                 sons.Tocar("clique");
                 return;
             }
@@ -438,8 +468,28 @@ namespace QuestForHer
                 {
                     // Lote 2: mapa gigante com ids novos. Mantem nivel,
                     // itens, chaves e ouro; a posicao volta ao vilarejo.
-                    s.versao = 3;
                     s.casaAtual = 0;
+                }
+                if (s.versao < 4)
+                {
+                    // Lote 3: equipamentos viram pecas colecionaveis da
+                    // Bolsa. O nivel antigo do ferreiro (0..5) vira a
+                    // peca daquele tier, ja equipada, sem perder forca.
+                    int[] niveisAntigos = { s.armaNivel, s.escudoNivel,
+                                            s.armaduraNivel, s.cajadoNivel };
+                    int[] slotsAntigos = { 0, 1, 2, 3 };
+                    for (int i = 0; i < 4; i++)
+                    {
+                        int tier = Mathf.Clamp(niveisAntigos[i], 0, 9);
+                        int id = slotsAntigos[i] * 10 + tier;
+                        if (!s.equipamentos.Contains(id)) s.equipamentos.Add(id);
+                        if (slotsAntigos[i] == 0) s.equipArma = id;
+                        else if (slotsAntigos[i] == 1) s.equipEscudo = id;
+                        else if (slotsAntigos[i] == 2) s.equipRoupa = id;
+                        else s.equipCajado = id;
+                    }
+                    s.versao = 4;
+                    s.Normalizar();
                 }
                 if (s.casaAtual < 0 || s.casaAtual >= mapa.Casas.Count) s.casaAtual = 0;
                 s.hp = Mathf.Clamp(s.hp, 1, Regras.HpMax(s));
@@ -506,11 +556,64 @@ namespace QuestForHer
 
         void RecriarHeroiVisual()
         {
+            Vector3 posAntes = heroiT != null ? heroiT.position : Vector3.zero;
+            Quaternion rotAntes = heroiT != null ? heroiT.rotation : Quaternion.identity;
+            bool tinhaPosicao = heroiT != null;
             if (heroiObj != null) Destroy(heroiObj);
-            heroiObj = ModelosQuest.CriarHeroi(save.heroi);
+            // Cores das pecas equipadas na Bolsa (Lote 3)
+            heroiObj = ModelosQuest.CriarHeroi(save.heroi,
+                Catalogo.EquipPorId(save.equipArma).cor,
+                Catalogo.EquipPorId(save.equipEscudo).cor,
+                Catalogo.EquipPorId(save.equipRoupa).cor,
+                Catalogo.EquipPorId(save.equipCajado).cor);
             heroiObj.transform.SetParent(transform, false);
             heroiObj.transform.localScale = Vector3.one * 1.28f;
             heroiT = heroiObj.transform;
+            if (tinhaPosicao)
+            {
+                heroiT.position = posAntes;
+                heroiT.rotation = rotAntes;
+            }
+            // Pedestal dourado com brilho sob o heroi, como na
+            // referencia (visivel no mapa e na batalha).
+            pedestalHeroi = new GameObject("PedestalHeroi");
+            pedestalHeroi.transform.SetParent(heroiT, false);
+            pedestalHeroi.transform.localPosition = Vector3.zero;
+            ModelosQuest.Primitivo(PrimitiveType.Cylinder, pedestalHeroi.transform,
+                "BasePedestal", new Vector3(0f, 0.10f, 0f),
+                new Vector3(2.15f, 0.20f, 2.15f),
+                new Color(0.80f, 0.60f, 0.26f), 0.45f);
+            ModelosQuest.Primitivo(PrimitiveType.Cylinder, pedestalHeroi.transform,
+                "TopoPedestal", new Vector3(0f, 0.24f, 0f),
+                new Vector3(1.70f, 0.14f, 1.70f),
+                new Color(0.98f, 0.82f, 0.38f), 0.65f);
+            ModelosQuest.Primitivo(PrimitiveType.Cylinder, pedestalHeroi.transform,
+                "BrilhoPedestal", new Vector3(0f, 0.05f, 0f),
+                new Vector3(3.10f, 0.05f, 3.10f),
+                new Color(1f, 0.88f, 0.42f), 1.0f);
+        }
+
+        // Entrega uma peca de equipamento (drop/baú/arena/chefe).
+        // Retorna texto para a mensagem de recompensa.
+        string GanharEquipamento(int id)
+        {
+            if (id < 0)
+            {
+                save.ouro += 250;
+                return "\nEquipamento repetido vendido por 250 de ouro.";
+            }
+            EquipDef peca = Catalogo.EquipPorId(id);
+            if (save.equipamentos.Contains(id))
+            {
+                int venda = Mathf.Max(40, peca.preco / 4);
+                save.ouro += venda;
+                return "\n" + peca.nome + " (repetida) vendida por " + venda + " de ouro.";
+            }
+            save.equipamentos.Add(id);
+            sons.Tocar("chave");
+            return "\nNOVO EQUIPAMENTO: " + peca.nome + " (" +
+                   Catalogo.NomesRaridade[Catalogo.RaridadeDoTier(peca.tier)] +
+                   ")! Equipe na Bolsa (Y/LB ou canto esquerdo).";
         }
 
         void PosicionarHeroiNaCasa(int casaId)
@@ -1028,22 +1131,8 @@ namespace QuestForHer
                     return "Um tesouro raro: Elixir! Recupera todo o HP e MP.";
                 case 3:
                 {
-                    int[] pecas = { save.armaNivel, save.escudoNivel,
-                                    save.cajadoNivel, save.armaduraNivel };
-                    var candidatas = new List<int>();
-                    for (int i = 0; i < 4; i++)
-                        if (pecas[i] < 5) candidatas.Add(i);
-                    if (candidatas.Count == 0)
-                    {
-                        save.ouro += 300;
-                        sons.Tocar("moeda");
-                        return "Equipamento lendário... mas o seu já é o melhor. Vendeu por 300 de ouro!";
-                    }
-                    int peca = candidatas[UnityEngine.Random.Range(0, candidatas.Count)];
-                    SubirEquipamento(peca);
-                    sons.Tocar("chave");
-                    return "Equipamento no baú! " + Catalogo.NomesPeca[peca] + " virou " +
-                           Catalogo.NomesEquipamento[peca, NivelEquipamento(peca)] + "!";
+                    int id = Catalogo.SortearEquipamento(save, casa.regiao, 1);
+                    return "Equipamento no baú!" + GanharEquipamento(id);
                 }
                 case 4:
                     giroExtraPendente = true;

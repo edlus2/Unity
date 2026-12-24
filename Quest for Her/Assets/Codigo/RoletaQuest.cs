@@ -27,11 +27,14 @@ namespace QuestForHer
         public void Construir(Camera cam)
         {
             transform.SetParent(cam.transform, false);
-            // Pequena, no centro-baixo: nao cobre heroi nem casas.
-            // (Antes: diametro 0.78 a 1.55 m = metade da tela, foto.)
-            transform.localPosition = new Vector3(0f, -0.58f, 2.35f);
+            // Lote 3, referencia do Edlu: roleta embaixo no meio, com a
+            // metade inferior saindo da tela e o titulo ROLETA acima.
+            // Equilibrio com a reclamacao dele de roleta grande: o topo
+            // do aro fica abaixo do centro da tela, sem cobrir o heroi
+            // nem o caminho (diametro ~1/3 da altura da tela).
+            transform.localPosition = new Vector3(0f, -0.74f, 2.35f);
             transform.localRotation = Quaternion.identity;
-            transform.localScale = Vector3.one * 0.62f;
+            transform.localScale = Vector3.one * 0.88f;
 
             Color madeira = new Color(0.42f, 0.28f, 0.16f);
             Color dourado = new Color(0.95f, 0.78f, 0.30f);
@@ -80,6 +83,53 @@ namespace QuestForHer
             ModelosQuest.Primitivo(PrimitiveType.Sphere, disco, "CuboCentro",
                 new Vector3(0f, 0f, -0.065f), new Vector3(0.09f, 0.09f, 0.09f),
                 new Color(0.90f, 0.30f, 0.35f), 0.7f);
+
+            // Aro ornamentado: contas douradas em volta + gema no topo
+            for (int i = 0; i < 18; i++)
+            {
+                float ang = i * Mathf.PI * 2f / 18f;
+                ModelosQuest.Primitivo(PrimitiveType.Sphere, transform, "Conta" + i,
+                    new Vector3(Mathf.Sin(ang), Mathf.Cos(ang), -0.02f) * 0.415f,
+                    new Vector3(0.055f, 0.055f, 0.055f),
+                    i % 3 == 0 ? new Color(0.35f, 0.75f, 0.98f) : dourado, 0.7f);
+            }
+            // Engrenagens decorativas nas laterais inferiores
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                var engrenagem = ModelosQuest.Primitivo(PrimitiveType.Cylinder,
+                    transform, "Engrenagem" + lado,
+                    new Vector3(lado * 0.52f, -0.30f, 0.03f),
+                    new Vector3(0.30f, 0.05f, 0.30f),
+                    new Color(0.72f, 0.54f, 0.22f), 0.35f);
+                engrenagem.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                for (int dente = 0; dente < 8; dente++)
+                {
+                    float ang = dente * Mathf.PI / 4f;
+                    ModelosQuest.Primitivo(PrimitiveType.Cube, transform,
+                        "Dente" + lado + "_" + dente,
+                        new Vector3(lado * 0.52f + Mathf.Sin(ang) * 0.17f,
+                                    -0.30f + Mathf.Cos(ang) * 0.17f, 0.03f),
+                        new Vector3(0.07f, 0.07f, 0.05f),
+                        new Color(0.72f, 0.54f, 0.22f), 0.35f,
+                        new Vector3(0f, 0f, -ang * Mathf.Rad2Deg));
+                }
+            }
+            // Titulo ROLETA dourado acima do aro, como na referencia
+            var goTitulo = new GameObject("TituloRoleta");
+            goTitulo.transform.SetParent(transform, false);
+            goTitulo.transform.localPosition = new Vector3(0f, 0.60f, -0.05f);
+            TextMesh tmTitulo = goTitulo.AddComponent<TextMesh>();
+            tmTitulo.text = "ROLETA";
+            tmTitulo.fontSize = 96;
+            tmTitulo.characterSize = 0.030f;
+            tmTitulo.anchor = TextAnchor.MiddleCenter;
+            tmTitulo.alignment = TextAlignment.Center;
+            tmTitulo.fontStyle = FontStyle.Bold;
+            tmTitulo.color = new Color(1f, 0.84f, 0.35f);
+            // Gema azul no topo do aro
+            ModelosQuest.Primitivo(PrimitiveType.Sphere, transform, "GemaTopo",
+                new Vector3(0f, 0.435f, -0.06f), new Vector3(0.09f, 0.13f, 0.06f),
+                new Color(0.30f, 0.80f, 1.00f), 1.0f);
 
             // Ponteiro dourado fixo no topo, apontando para baixo
             ModelosQuest.Cone(transform, "Ponteiro", new Vector3(0f, 0.46f, -0.04f),
