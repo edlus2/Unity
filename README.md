@@ -109,4 +109,4 @@ cursando Engenharia de Software e maker (Steel Core 3D).
 - 🌐 Portfólio: <https://edlus2.github.io/portfolio_pessoal/>
 - 🚀 Página do jogo: <https://edlus2.github.io/portfolio_pessoal/orbit-dominion/>
 - 📓 Diário de Aprendizado: <https://edlus2.github.io/portfolio_pessoal/diario/>
-- ✉️ E-mail: edgar.peixoto@gmail.com
+- ✉️ E-mail: edgar.ludis2@gmail.com
