@@ -1,0 +1,2194 @@
+{
+ "casas": [
+  {
+   "id": 0,
+   "regiao": 0,
+   "tipo": "Vilarejo",
+   "x": 0,
+   "z": 0,
+   "nivel": 1,
+   "rotulo": "Vilarejo Inicial",
+   "alemPortao": false,
+   "vizinhos": [
+    1,
+    3,
+    4,
+    5,
+    7,
+    8
+   ]
+  },
+  {
+   "id": 1,
+   "regiao": 0,
+   "tipo": "EntradaVilarejo",
+   "x": -8.5,
+   "z": -8.5,
+   "nivel": 1,
+   "rotulo": "Saída: Vulcão",
+   "alemPortao": false,
+   "vizinhos": [
+    0,
+    2,
+    8,
+    9
+   ]
+  },
+  {
+   "id": 2,
+   "regiao": 0,
+   "tipo": "Neutra",
+   "x": -12,
+   "z": 0,
+   "nivel": 1,
+   "rotulo": "Vilarejo (oeste)",
+   "alemPortao": false,
+   "vizinhos": [
+    1,
+    3
+   ]
+  },
+  {
+   "id": 3,
+   "regiao": 0,
+   "tipo": "EntradaVilarejo",
+   "x": -8.5,
+   "z": 8.5,
+   "nivel": 1,
+   "rotulo": "Saída: Deserto",
+   "alemPortao": false,
+   "vizinhos": [
+    0,
+    2,
+    4,
+    34
+   ]
+  },
+  {
+   "id": 4,
+   "regiao": 0,
+   "tipo": "EntradaVilarejo",
+   "x": 0,
+   "z": 12,
+   "nivel": 1,
+   "rotulo": "Saída: Portão das 5 Chaves",
+   "alemPortao": false,
+   "vizinhos": [
+    0,
+    3,
+    5,
+    140
+   ]
+  },
+  {
+   "id": 5,
+   "regiao": 0,
+   "tipo": "EntradaVilarejo",
+   "x": 8.5,
+   "z": 8.5,
+   "nivel": 1,
+   "rotulo": "Saída: Reino de Gelo",
+   "alemPortao": false,
+   "vizinhos": [
+    0,
+    4,
+    6,
+    113
+   ]
+  },
+  {
+   "id": 6,
+   "regiao": 0,
+   "tipo": "Evento",
+   "x": 12,
+   "z": 0,
+   "nivel": 1,
+   "rotulo": "Vilarejo (leste)",
+   "alemPortao": false,
+   "vizinhos": [
+    5,
+    7
+   ]
+  },
+  {
+   "id": 7,
+   "regiao": 0,
+   "tipo": "EntradaVilarejo",
+   "x": 8.5,
+   "z": -8.5,
+   "nivel": 1,
+   "rotulo": "Saída: Floresta Anciã",
+   "alemPortao": false,
+   "vizinhos": [
+    0,
+    6,
+    8,
+    88
+   ]
+  },
+  {
+   "id": 8,
+   "regiao": 0,
+   "tipo": "EntradaVilarejo",
+   "x": 0,
+   "z": -12,
+   "nivel": 1,
+   "rotulo": "Saída: Ilhas da Tempestade",
+   "alemPortao": false,
+   "vizinhos": [
+    0,
+    1,
+    7,
+    61
+   ]
+  },
+  {
+   "id": 9,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -13.61,
+   "z": -12.0,
+   "nivel": 1,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    1,
+    10
+   ]
+  },
+  {
+   "id": 10,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -18.85,
+   "z": -14.81,
+   "nivel": 1,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    9,
+    11,
+    31
+   ]
+  },
+  {
+   "id": 11,
+   "regiao": 1,
+   "tipo": "Neutra",
+   "x": -24.89,
+   "z": -13.47,
+   "nivel": 1,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    10,
+    12,
+    22
+   ]
+  },
+  {
+   "id": 12,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -30.22,
+   "z": -15.42,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    11,
+    13
+   ]
+  },
+  {
+   "id": 13,
+   "regiao": 1,
+   "tipo": "Evento",
+   "x": -34.96,
+   "z": -19.21,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    12,
+    14
+   ]
+  },
+  {
+   "id": 14,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -33.74,
+   "z": -25.28,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    13,
+    15
+   ]
+  },
+  {
+   "id": 15,
+   "regiao": 1,
+   "tipo": "Bau",
+   "x": -34.92,
+   "z": -30.44,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    14,
+    16,
+    27
+   ]
+  },
+  {
+   "id": 16,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -39.87,
+   "z": -34.15,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    15,
+    17,
+    26
+   ]
+  },
+  {
+   "id": 17,
+   "regiao": 1,
+   "tipo": "Neutra",
+   "x": -45.7,
+   "z": -34.15,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    16,
+    18
+   ]
+  },
+  {
+   "id": 18,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -51.79,
+   "z": -33.04,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    17,
+    19
+   ]
+  },
+  {
+   "id": 19,
+   "regiao": 1,
+   "tipo": "Evento",
+   "x": -57.23,
+   "z": -35.9,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    18,
+    20
+   ]
+  },
+  {
+   "id": 20,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -62.63,
+   "z": -37.07,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    19,
+    21
+   ]
+  },
+  {
+   "id": 21,
+   "regiao": 1,
+   "tipo": "Subchefe",
+   "x": -68.0,
+   "z": -34.0,
+   "nivel": 3,
+   "rotulo": "Castelo de Lava",
+   "alemPortao": false,
+   "vizinhos": [
+    20
+   ]
+  },
+  {
+   "id": 22,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -25.46,
+   "z": -21.99,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    11,
+    23
+   ]
+  },
+  {
+   "id": 23,
+   "regiao": 1,
+   "tipo": "Evento",
+   "x": -26.28,
+   "z": -30.42,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    22,
+    24
+   ]
+  },
+  {
+   "id": 24,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -31.02,
+   "z": -37.53,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    23,
+    25
+   ]
+  },
+  {
+   "id": 25,
+   "regiao": 1,
+   "tipo": "Neutra",
+   "x": -36.98,
+   "z": -43.08,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    24,
+    26
+   ]
+  },
+  {
+   "id": 26,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -45.0,
+   "z": -46.0,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    16,
+    25
+   ]
+  },
+  {
+   "id": 27,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -42.05,
+   "z": -38.27,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    15,
+    28
+   ]
+  },
+  {
+   "id": 28,
+   "regiao": 1,
+   "tipo": "Evento",
+   "x": -49.17,
+   "z": -46.09,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    27,
+    29
+   ]
+  },
+  {
+   "id": 29,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -57.39,
+   "z": -52.75,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    28,
+    30
+   ]
+  },
+  {
+   "id": 30,
+   "regiao": 1,
+   "tipo": "Arena",
+   "x": -67.0,
+   "z": -57.0,
+   "nivel": 4,
+   "rotulo": "Arena do Vulcão (Coliseu)",
+   "alemPortao": false,
+   "vizinhos": [
+    29
+   ]
+  },
+  {
+   "id": 31,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -24.58,
+   "z": -9.76,
+   "nivel": 1,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    10,
+    32
+   ]
+  },
+  {
+   "id": 32,
+   "regiao": 1,
+   "tipo": "Evento",
+   "x": -30.42,
+   "z": -5.05,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    31,
+    33
+   ]
+  },
+  {
+   "id": 33,
+   "regiao": 1,
+   "tipo": "Bau",
+   "x": -38.0,
+   "z": -6.0,
+   "nivel": 2,
+   "rotulo": "Baú nas cinzas",
+   "alemPortao": false,
+   "vizinhos": [
+    32
+   ]
+  },
+  {
+   "id": 34,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -13.94,
+   "z": 12.22,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    3,
+    35
+   ]
+  },
+  {
+   "id": 35,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -19.64,
+   "z": 14.64,
+   "nivel": 2,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    34,
+    36,
+    53
+   ]
+  },
+  {
+   "id": 36,
+   "regiao": 2,
+   "tipo": "Neutra",
+   "x": -26.08,
+   "z": 13.2,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    35,
+    37,
+    48
+   ]
+  },
+  {
+   "id": 37,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -31.25,
+   "z": 16.72,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    36,
+    38
+   ]
+  },
+  {
+   "id": 38,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -34.71,
+   "z": 21.59,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    37,
+    39
+   ]
+  },
+  {
+   "id": 39,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -33.53,
+   "z": 28.08,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    38,
+    40
+   ]
+  },
+  {
+   "id": 40,
+   "regiao": 2,
+   "tipo": "Bau",
+   "x": -35.86,
+   "z": 33.23,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    39,
+    41
+   ]
+  },
+  {
+   "id": 41,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -41.07,
+   "z": 37.28,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    40,
+    42,
+    52
+   ]
+  },
+  {
+   "id": 42,
+   "regiao": 2,
+   "tipo": "Neutra",
+   "x": -47.31,
+   "z": 36.94,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    41,
+    43,
+    58
+   ]
+  },
+  {
+   "id": 43,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -53.21,
+   "z": 37.36,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    42,
+    44
+   ]
+  },
+  {
+   "id": 44,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -57.59,
+   "z": 42.29,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    43,
+    45
+   ]
+  },
+  {
+   "id": 45,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -61.33,
+   "z": 47.65,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    44,
+    46
+   ]
+  },
+  {
+   "id": 46,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -64.51,
+   "z": 53.34,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    45,
+    47
+   ]
+  },
+  {
+   "id": 47,
+   "regiao": 2,
+   "tipo": "Subchefe",
+   "x": -70.0,
+   "z": 57.0,
+   "nivel": 5,
+   "rotulo": "Templo da Esfinge",
+   "alemPortao": false,
+   "vizinhos": [
+    46
+   ]
+  },
+  {
+   "id": 48,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -24.47,
+   "z": 20.42,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    36,
+    49
+   ]
+  },
+  {
+   "id": 49,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -23.64,
+   "z": 26.87,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    48,
+    50
+   ]
+  },
+  {
+   "id": 50,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -30.9,
+   "z": 25.42,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    49,
+    51
+   ]
+  },
+  {
+   "id": 51,
+   "regiao": 2,
+   "tipo": "Neutra",
+   "x": -37.98,
+   "z": 26.66,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    50,
+    52
+   ]
+  },
+  {
+   "id": 52,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -45.0,
+   "z": 29.0,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    41,
+    51
+   ]
+  },
+  {
+   "id": 53,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -25.52,
+   "z": 9.13,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    35,
+    54
+   ]
+  },
+  {
+   "id": 54,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -31.55,
+   "z": 4.0,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    53,
+    55
+   ]
+  },
+  {
+   "id": 55,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -39.61,
+   "z": 4.0,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    54,
+    56
+   ]
+  },
+  {
+   "id": 56,
+   "regiao": 2,
+   "tipo": "Neutra",
+   "x": -46.3,
+   "z": 7.3,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    55,
+    57
+   ]
+  },
+  {
+   "id": 57,
+   "regiao": 2,
+   "tipo": "Arena",
+   "x": -52.0,
+   "z": 13.0,
+   "nivel": 5,
+   "rotulo": "Arena do Deserto (Ruínas)",
+   "alemPortao": false,
+   "vizinhos": [
+    56
+   ]
+  },
+  {
+   "id": 58,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -51.39,
+   "z": 44.93,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    42,
+    59
+   ]
+  },
+  {
+   "id": 59,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -54.18,
+   "z": 52.62,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    58,
+    60
+   ]
+  },
+  {
+   "id": 60,
+   "regiao": 2,
+   "tipo": "Bau",
+   "x": -47.0,
+   "z": 58.0,
+   "nivel": 5,
+   "rotulo": "Baú da pirâmide",
+   "alemPortao": false,
+   "vizinhos": [
+    59
+   ]
+  },
+  {
+   "id": 61,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -4.43,
+   "z": -17.53,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    8,
+    62
+   ]
+  },
+  {
+   "id": 62,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -8.97,
+   "z": -22.97,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    61,
+    63,
+    85
+   ]
+  },
+  {
+   "id": 63,
+   "regiao": 3,
+   "tipo": "Neutra",
+   "x": -13.98,
+   "z": -27.98,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    62,
+    64
+   ]
+  },
+  {
+   "id": 64,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -14.55,
+   "z": -33.97,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    63,
+    65,
+    76
+   ]
+  },
+  {
+   "id": 65,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": -12.13,
+   "z": -40.63,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    64,
+    66
+   ]
+  },
+  {
+   "id": 66,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -16.45,
+   "z": -46.01,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    65,
+    67,
+    80
+   ]
+  },
+  {
+   "id": 67,
+   "regiao": 3,
+   "tipo": "Bau",
+   "x": -18.44,
+   "z": -50.78,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    66,
+    68
+   ]
+  },
+  {
+   "id": 68,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -12.1,
+   "z": -53.95,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    67,
+    69
+   ]
+  },
+  {
+   "id": 69,
+   "regiao": 3,
+   "tipo": "Neutra",
+   "x": -5.76,
+   "z": -54.88,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    68,
+    70
+   ]
+  },
+  {
+   "id": 70,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 0.58,
+   "z": -51.71,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    69,
+    71
+   ]
+  },
+  {
+   "id": 71,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": 6.31,
+   "z": -52.31,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    70,
+    72
+   ]
+  },
+  {
+   "id": 72,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 11.32,
+   "z": -57.32,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    71,
+    73
+   ]
+  },
+  {
+   "id": 73,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 16.9,
+   "z": -61.67,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    72,
+    74,
+    84
+   ]
+  },
+  {
+   "id": 74,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 22.8,
+   "z": -65.56,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    73,
+    75
+   ]
+  },
+  {
+   "id": 75,
+   "regiao": 3,
+   "tipo": "Subchefe",
+   "x": 29.0,
+   "z": -69.0,
+   "nivel": 7,
+   "rotulo": "Fortaleza Costeira",
+   "alemPortao": false,
+   "vizinhos": [
+    74
+   ]
+  },
+  {
+   "id": 76,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -18.98,
+   "z": -38.68,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    64,
+    77
+   ]
+  },
+  {
+   "id": 77,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": -23.42,
+   "z": -43.38,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    76,
+    78
+   ]
+  },
+  {
+   "id": 78,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -26.32,
+   "z": -49.11,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    77,
+    79
+   ]
+  },
+  {
+   "id": 79,
+   "regiao": 3,
+   "tipo": "Arena",
+   "x": -29.0,
+   "z": -55.0,
+   "nivel": 6,
+   "rotulo": "Arena das Ilhas (Farol)",
+   "alemPortao": false,
+   "vizinhos": [
+    78
+   ]
+  },
+  {
+   "id": 80,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -7.2,
+   "z": -43.74,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    66,
+    81
+   ]
+  },
+  {
+   "id": 81,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": 2.04,
+   "z": -41.46,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    80,
+    82
+   ]
+  },
+  {
+   "id": 82,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 11.15,
+   "z": -41.26,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    81,
+    83
+   ]
+  },
+  {
+   "id": 83,
+   "regiao": 3,
+   "tipo": "Neutra",
+   "x": 19.1,
+   "z": -45.83,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    82,
+    84
+   ]
+  },
+  {
+   "id": 84,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 24.0,
+   "z": -54.0,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    73,
+    83
+   ]
+  },
+  {
+   "id": 85,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -12.97,
+   "z": -20.14,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    62,
+    86
+   ]
+  },
+  {
+   "id": 86,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": -17.17,
+   "z": -17.81,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    85,
+    87
+   ]
+  },
+  {
+   "id": 87,
+   "regiao": 3,
+   "tipo": "Bau",
+   "x": -22.0,
+   "z": -17.0,
+   "nivel": 4,
+   "rotulo": "Baú do naufrágio",
+   "alemPortao": false,
+   "vizinhos": [
+    86
+   ]
+  },
+  {
+   "id": 88,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 13.83,
+   "z": -12.15,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    7,
+    89
+   ]
+  },
+  {
+   "id": 89,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 19.37,
+   "z": -14.7,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    88,
+    90,
+    110
+   ]
+  },
+  {
+   "id": 90,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 25.67,
+   "z": -13.29,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    89,
+    91,
+    101
+   ]
+  },
+  {
+   "id": 91,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 30.84,
+   "z": -16.36,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    90,
+    92
+   ]
+  },
+  {
+   "id": 92,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 34.83,
+   "z": -20.91,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    91,
+    93
+   ]
+  },
+  {
+   "id": 93,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 33.68,
+   "z": -27.26,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    92,
+    94,
+    106
+   ]
+  },
+  {
+   "id": 94,
+   "regiao": 4,
+   "tipo": "Bau",
+   "x": 35.21,
+   "z": -32.47,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    93,
+    95
+   ]
+  },
+  {
+   "id": 95,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 40.58,
+   "z": -36.06,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    94,
+    96,
+    105
+   ]
+  },
+  {
+   "id": 96,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 46.56,
+   "z": -35.63,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    95,
+    97
+   ]
+  },
+  {
+   "id": 97,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 52.68,
+   "z": -34.38,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    96,
+    98
+   ]
+  },
+  {
+   "id": 98,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 58.32,
+   "z": -37.51,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    97,
+    99
+   ]
+  },
+  {
+   "id": 99,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 64.1,
+   "z": -37.62,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    98,
+    100
+   ]
+  },
+  {
+   "id": 100,
+   "regiao": 4,
+   "tipo": "Subchefe",
+   "x": 70.0,
+   "z": -35.0,
+   "nivel": 8,
+   "rotulo": "Árvore Sagrada",
+   "alemPortao": false,
+   "vizinhos": [
+    99
+   ]
+  },
+  {
+   "id": 101,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 23.84,
+   "z": -23.6,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    90,
+    102
+   ]
+  },
+  {
+   "id": 102,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 22.02,
+   "z": -33.91,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    101,
+    103
+   ]
+  },
+  {
+   "id": 103,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 26.88,
+   "z": -43.16,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    102,
+    104
+   ]
+  },
+  {
+   "id": 104,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 33.76,
+   "z": -49.81,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    103,
+    105
+   ]
+  },
+  {
+   "id": 105,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 44.0,
+   "z": -52.0,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    95,
+    104
+   ]
+  },
+  {
+   "id": 106,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 38.55,
+   "z": -34.84,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    93,
+    107
+   ]
+  },
+  {
+   "id": 107,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 43.42,
+   "z": -42.43,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    106,
+    108
+   ]
+  },
+  {
+   "id": 108,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 48.89,
+   "z": -49.47,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    107,
+    109
+   ]
+  },
+  {
+   "id": 109,
+   "regiao": 4,
+   "tipo": "Arena",
+   "x": 56.0,
+   "z": -55.0,
+   "nivel": 8,
+   "rotulo": "Arena da Floresta (Ruínas)",
+   "alemPortao": false,
+   "vizinhos": [
+    108
+   ]
+  },
+  {
+   "id": 110,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 25.56,
+   "z": -9.53,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    89,
+    111
+   ]
+  },
+  {
+   "id": 111,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 31.98,
+   "z": -5.11,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    110,
+    112
+   ]
+  },
+  {
+   "id": 112,
+   "regiao": 4,
+   "tipo": "Bau",
+   "x": 40.0,
+   "z": -6.0,
+   "nivel": 5,
+   "rotulo": "Baú entre cogumelos",
+   "alemPortao": false,
+   "vizinhos": [
+    111
+   ]
+  },
+  {
+   "id": 113,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 13.94,
+   "z": 12.22,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    5,
+    114
+   ]
+  },
+  {
+   "id": 114,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 19.64,
+   "z": 14.64,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    113,
+    115,
+    132
+   ]
+  },
+  {
+   "id": 115,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 26.08,
+   "z": 13.2,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    114,
+    116,
+    127
+   ]
+  },
+  {
+   "id": 116,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 31.25,
+   "z": 16.72,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    115,
+    117
+   ]
+  },
+  {
+   "id": 117,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 34.71,
+   "z": 21.59,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    116,
+    118
+   ]
+  },
+  {
+   "id": 118,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 33.53,
+   "z": 28.08,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    117,
+    119
+   ]
+  },
+  {
+   "id": 119,
+   "regiao": 5,
+   "tipo": "Bau",
+   "x": 35.86,
+   "z": 33.23,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    118,
+    120
+   ]
+  },
+  {
+   "id": 120,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 41.07,
+   "z": 37.28,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    119,
+    121,
+    131
+   ]
+  },
+  {
+   "id": 121,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 47.31,
+   "z": 36.94,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    120,
+    122,
+    137
+   ]
+  },
+  {
+   "id": 122,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 53.21,
+   "z": 37.36,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    121,
+    123
+   ]
+  },
+  {
+   "id": 123,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 57.59,
+   "z": 42.29,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    122,
+    124
+   ]
+  },
+  {
+   "id": 124,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 61.33,
+   "z": 47.65,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    123,
+    125
+   ]
+  },
+  {
+   "id": 125,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 64.51,
+   "z": 53.34,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    124,
+    126
+   ]
+  },
+  {
+   "id": 126,
+   "regiao": 5,
+   "tipo": "Subchefe",
+   "x": 70.0,
+   "z": 57.0,
+   "nivel": 10,
+   "rotulo": "Palácio de Gelo",
+   "alemPortao": false,
+   "vizinhos": [
+    125
+   ]
+  },
+  {
+   "id": 127,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 24.47,
+   "z": 20.42,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    115,
+    128
+   ]
+  },
+  {
+   "id": 128,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 23.64,
+   "z": 26.87,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    127,
+    129
+   ]
+  },
+  {
+   "id": 129,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 30.9,
+   "z": 25.42,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    128,
+    130
+   ]
+  },
+  {
+   "id": 130,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 37.98,
+   "z": 26.66,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    129,
+    131
+   ]
+  },
+  {
+   "id": 131,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 45.0,
+   "z": 29.0,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    120,
+    130
+   ]
+  },
+  {
+   "id": 132,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 25.86,
+   "z": 9.29,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    114,
+    133
+   ]
+  },
+  {
+   "id": 133,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 32.11,
+   "z": 4.0,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    132,
+    134
+   ]
+  },
+  {
+   "id": 134,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 40.31,
+   "z": 4.0,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    133,
+    135
+   ]
+  },
+  {
+   "id": 135,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 47.2,
+   "z": 7.2,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    134,
+    136
+   ]
+  },
+  {
+   "id": 136,
+   "regiao": 5,
+   "tipo": "Arena",
+   "x": 53.0,
+   "z": 13.0,
+   "nivel": 8,
+   "rotulo": "Arena de Gelo (Anfiteatro)",
+   "alemPortao": false,
+   "vizinhos": [
+    135
+   ]
+  },
+  {
+   "id": 137,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 51.39,
+   "z": 44.93,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    121,
+    138
+   ]
+  },
+  {
+   "id": 138,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 54.18,
+   "z": 52.62,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    137,
+    139
+   ]
+  },
+  {
+   "id": 139,
+   "regiao": 5,
+   "tipo": "Bau",
+   "x": 47.0,
+   "z": 58.0,
+   "nivel": 8,
+   "rotulo": "Baú congelado",
+   "alemPortao": false,
+   "vizinhos": [
+    138
+   ]
+  },
+  {
+   "id": 140,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 0.0,
+   "z": 18.59,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    4,
+    141
+   ]
+  },
+  {
+   "id": 141,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -2.32,
+   "z": 24.63,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    140,
+    142
+   ]
+  },
+  {
+   "id": 142,
+   "regiao": 6,
+   "tipo": "Neutra",
+   "x": -2.14,
+   "z": 30.12,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    141,
+    143
+   ]
+  },
+  {
+   "id": 143,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 2.2,
+   "z": 35.08,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    142,
+    144
+   ]
+  },
+  {
+   "id": 144,
+   "regiao": 6,
+   "tipo": "Evento",
+   "x": -0.22,
+   "z": 40.29,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    143,
+    145
+   ]
+  },
+  {
+   "id": 145,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -2.31,
+   "z": 45.83,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vizinhos": [
+    144,
+    146
+   ]
+  },
+  {
+   "id": 146,
+   "regiao": 6,
+   "tipo": "Portao",
+   "x": 0.0,
+   "z": 52.0,
+   "nivel": 8,
+   "rotulo": "Portão das 5 Chaves",
+   "alemPortao": false,
+   "vizinhos": [
+    145,
+    147
+   ]
+  },
+  {
+   "id": 147,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -4.77,
+   "z": 58.37,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": true,
+   "vizinhos": [
+    146,
+    148
+   ]
+  },
+  {
+   "id": 148,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -0.81,
+   "z": 62.83,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": true,
+   "vizinhos": [
+    147,
+    149
+   ]
+  },
+  {
+   "id": 149,
+   "regiao": 6,
+   "tipo": "Evento",
+   "x": 3.9,
+   "z": 66.77,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": true,
+   "vizinhos": [
+    148,
+    150
+   ]
+  },
+  {
+   "id": 150,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -2.62,
+   "z": 71.33,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": true,
+   "vizinhos": [
+    149,
+    151
+   ]
+  },
+  {
+   "id": 151,
+   "regiao": 6,
+   "tipo": "Bau",
+   "x": -1.02,
+   "z": 76.1,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vizinhos": [
+    150,
+    152
+   ]
+  },
+  {
+   "id": 152,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 2.87,
+   "z": 81.13,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vizinhos": [
+    151,
+    153
+   ]
+  },
+  {
+   "id": 153,
+   "regiao": 6,
+   "tipo": "Neutra",
+   "x": -2.76,
+   "z": 86.76,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vizinhos": [
+    152,
+    154
+   ]
+  },
+  {
+   "id": 154,
+   "regiao": 6,
+   "tipo": "ChefeFinal",
+   "x": 0.0,
+   "z": 94.0,
+   "nivel": 12,
+   "rotulo": "Trono do Chefe das Sombras",
+   "alemPortao": true,
+   "vizinhos": [
+    153
+   ]
+  }
+ ]
+}
