@@ -1248,9 +1248,7 @@ namespace QuestForHer
                 if (Botao(linha, rotulo, tem))
                 {
                     MostrarMensagem(Catalogo.NomesRecompensaArena[i],
-                        Catalogo.DescricoesRecompensaArena[i] + "
-
-" +
+                        Catalogo.DescricoesRecompensaArena[i] + "\n\n" +
                         (tem
                             ? "Já é sua: vale o tempo todo, sem gastar turno."
                             : save.RegiaoLiberada(regiao)
