@@ -17,18 +17,18 @@ namespace QuestForHer
 
         void MostrarDialogoHistoria(string nome, List<string> falas, Action depois)
         {
-            diálogoNome = nome;
-            diálogoFalas.Clear();
-            diálogoFalas.AddRange(falas);
-            diálogoIndice = 0;
-            diálogoAberto = true;
+            dialogoNome = nome;
+            dialogoFalas.Clear();
+            dialogoFalas.AddRange(falas);
+            dialogoIndice = 0;
+            dialogoAberto = true;
             aberturaOverlay = Time.time;
             aoTerminarDialogo = depois;
         }
 
         void EncerrarDialogoHistoria()
         {
-            diálogoAberto = false;
+            dialogoAberto = false;
             historiaAtiva = false;
             foreach (GameObject ator in atoresHistoria)
                 if (ator != null) Destroy(ator);
