@@ -9,9 +9,11 @@ using UnityEngine.Rendering.Universal;
 // projeto): bloom discreto só nos brilhos fortes (motores, cristais,
 // explosões) e saturação/contraste levemente acima do neutro, para o
 // mapa ganhar o acabamento sci-fi dos menus. Respeita a opção de
-// qualidade gráfica: Baixa = sem bloom (custo zero no Xbox) e cor
-// quase neutra; Média = bloom leve; Alta = bloom um pouco mais
-// presente. "Reduzir clarões" amortece o bloom pela metade.
+// qualidade gráfica: Baixa = pós-processamento desligado na câmera
+// (renderPostProcessing false, bloom e cor inativos — custo zero no
+// Xbox); Média = bloom leve + cor; Alta = bloom um pouco mais
+// presente + cor. Trocar para Média/Alta religa tudo. "Reduzir
+// clarões" amortece o bloom pela metade.
 //
 // APIs atuais do URP 17 / Unity 6 (Volume/VolumeProfile/Bloom/
 // ColorAdjustments e GetUniversalAdditionalCameraData). Nada obsoleto.
@@ -54,9 +56,11 @@ public static class PosProcessamentoOrbit
 
         if (cor != null)
         {
-            bool baixa = OpcoesOrbit.qualidadeGrafica <= 0;
-            cor.saturation.value = baixa ? 4f : 10f;
-            cor.contrast.value = baixa ? 3f : 7f;
+            // Baixa: cor inativa (o pós inteiro está desligado na
+            // câmera); Média/Alta religam com os valores de sempre.
+            cor.active = OpcoesOrbit.qualidadeGrafica > 0;
+            cor.saturation.value = 10f;
+            cor.contrast.value = 7f;
             cor.postExposure.value = 0.05f;
         }
     }
@@ -94,12 +98,18 @@ public static class PosProcessamentoOrbit
     private static void GarantirCamera()
     {
         Camera cam = Camera.main;
-        if (cam == null || cam == cameraConfigurada) return;
+        if (cam == null) return;
         cameraConfigurada = cam;
 
+        // Baixa desliga o pós na câmera (sem passe de pós, custo
+        // zero); Média/Alta religam. Sem o atalho de "mesma câmera",
+        // senão trocar a qualidade nas Opções não religaria nada.
+        // Aplicar() só chega aqui quando a assinatura muda, então
+        // não há custo por quadro.
         UniversalAdditionalCameraData dados =
             cam.GetUniversalAdditionalCameraData();
         if (dados != null)
-            dados.renderPostProcessing = true;
+            dados.renderPostProcessing =
+                OpcoesOrbit.qualidadeGrafica > 0;
     }
 }

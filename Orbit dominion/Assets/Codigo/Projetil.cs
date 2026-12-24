@@ -123,6 +123,19 @@ public class Projetil : MonoBehaviour
     // identidade por referencia; array fixo reusado, sem alocar.
     private readonly Component[] alvosJaAcertados = new Component[6];
     private int qtdAlvosJaAcertados = 0;
+    // Buffers reutilizaveis do dano em area (snapshot sem alocar:
+    // ver AplicarDanoArea). Crescem so se a batalha passar do
+    // tamanho inicial e as referencias sao limpas apos o uso,
+    // para o projetil do pool nao segurar tropa ja destruida.
+    private TropaController[] bufferTropasArea =
+        new TropaController[64];
+    private GuardaNeutro[] bufferGuardasArea =
+        new GuardaNeutro[16];
+    private BaseController[] bufferBasesArea =
+        new BaseController[16];
+    // Clone unico do material do prefab (cor por tiro sem clonar
+    // material a cada disparo: ver AplicarCor).
+    private Material materialPrefabProprio;
     private float faseOnda = 0f;
     private Component alvoPerseguicao;
     private float timerBuscaPerseguicao = 0f;
@@ -214,7 +227,7 @@ public class Projetil : MonoBehaviour
         rastro.startWidth = 0.17f;
         rastro.endWidth = 0.02f;
         rastro.minVertexDistance = 0.08f;
-        rastro.material = EfeitosOrbit.MaterialRastroProjetil();
+        rastro.sharedMaterial = EfeitosOrbit.MaterialRastroProjetil();
         rastro.shadowCastingMode =
             UnityEngine.Rendering.ShadowCastingMode.Off;
         rastro.receiveShadows = false;
@@ -244,7 +257,7 @@ public class Projetil : MonoBehaviour
             rastro.startWidth = 0.20f;
             rastro.endWidth = 0.02f;
             rastro.minVertexDistance = 0.08f;
-            rastro.material = EfeitosOrbit.MaterialRastroProjetil();
+            rastro.sharedMaterial = EfeitosOrbit.MaterialRastroProjetil();
             rastro.shadowCastingMode =
                 UnityEngine.Rendering.ShadowCastingMode.Off;
             rastro.receiveShadows = false;
@@ -631,7 +644,9 @@ public class Projetil : MonoBehaviour
                 : estiloVisual == EstiloVisualProjetil.Missil
                     ? 0.55f
                     : 1.35f + 0.55f * fatorClaroes;
-            mr.material = ModeloOrbit.MaterialEmissivo(
+            // sharedMaterial: o material ja e compartilhado (cache
+            // do ModeloOrbit); .material clonaria um por tiro.
+            mr.sharedMaterial = ModeloOrbit.MaterialEmissivo(
                 corNucleo, brilhoNucleo);
         }
         else if (mr != null)
@@ -828,6 +843,9 @@ public class Projetil : MonoBehaviour
 
     private bool JaAcertou(Component alvo)
     {
+        // Tiro comum (sem perfurar/ricochetear) nunca tem
+        // acertados: sai sem varrer nada.
+        if (qtdAlvosJaAcertados == 0) return false;
         for (int i = 0; i < qtdAlvosJaAcertados; i++)
             if (alvosJaAcertados[i] == alvo) return true;
         return false;
@@ -1008,24 +1026,42 @@ public class Projetil : MonoBehaviour
                 jog.ReceberDano(danoArea);
             return;
         }
-        // Cópia da lista: o dano em área pode matar a tropa, e a
-        // morte remove ela de RegistroOrbit.Tropas na hora — sem a
-        // cópia, o laço estourava "Collection was modified"
-        // (Console 24/12, RegistrarImpacto -> AplicarDanoArea).
-        foreach (TropaController tropa in RegistroOrbit.Tropas.ToArray())
+        // Snapshot da lista num buffer reutilizavel (antes
+        // ToArray()/Clone() alocando a cada explosao): o dano em
+        // area pode matar a tropa, e a morte remove ela de
+        // RegistroOrbit.Tropas na hora -- sem o snapshot, o laco
+        // estourava "Collection was modified" (Console 24/12,
+        // RegistrarImpacto -> AplicarDanoArea). A semantica e a
+        // mesma da copia: quem entra/sai da lista durante o dano
+        // nao muda quem este impacto alcanca.
+        int qtdTropasArea = RegistroOrbit.Tropas.Count;
+        if (bufferTropasArea.Length < qtdTropasArea)
+            Array.Resize(ref bufferTropasArea, qtdTropasArea);
+        RegistroOrbit.Tropas.CopyTo(bufferTropasArea);
+        for (int i = 0; i < qtdTropasArea; i++)
         {
+            TropaController tropa = bufferTropasArea[i];
             if (tropa == null || tropa == excluir
                 || tropa.dono == dono || tropa.sendoCarregada) continue;
             if (Dist2Plana(centro, tropa.posicaoCache) <= raio2)
                 tropa.ReceberDano(danoArea);
         }
+        Array.Clear(bufferTropasArea, 0, qtdTropasArea);
         if (dono != BaseController.Dono.Neutro)
-            foreach (GuardaNeutro guarda in RegistroOrbit.Guardas.ToArray())
+        {
+            int qtdGuardasArea = RegistroOrbit.Guardas.Count;
+            if (bufferGuardasArea.Length < qtdGuardasArea)
+                Array.Resize(ref bufferGuardasArea, qtdGuardasArea);
+            RegistroOrbit.Guardas.CopyTo(bufferGuardasArea);
+            for (int i = 0; i < qtdGuardasArea; i++)
             {
+                GuardaNeutro guarda = bufferGuardasArea[i];
                 if (guarda == null || guarda == excluir) continue;
                 if (Dist2Plana(centro, guarda.posicaoCache) <= raio2)
                     guarda.ReceberDano(danoArea, dono);
             }
+            Array.Clear(bufferGuardasArea, 0, qtdGuardasArea);
+        }
         InimigoIA iniSolo = RegistroOrbit.Inimigo;
         if (dono == BaseController.Dono.Jogador && iniSolo != null
             && iniSolo != excluir && !iniSolo.estaVoando
@@ -1040,10 +1076,18 @@ public class Projetil : MonoBehaviour
             jogSolo.ReceberDano(danoArea);
         if (GameManager.Instance != null
             && GameManager.Instance.todasAsBases != null)
-            foreach (BaseController b in
-                     (BaseController[])GameManager.Instance
-                         .todasAsBases.Clone())
+        {
+            // Mesmo snapshot em buffer das tropas/guardas acima
+            // (antes Clone() do array a cada explosao).
+            BaseController[] basesArea =
+                GameManager.Instance.todasAsBases;
+            int qtdBasesArea = basesArea.Length;
+            if (bufferBasesArea.Length < qtdBasesArea)
+                Array.Resize(ref bufferBasesArea, qtdBasesArea);
+            Array.Copy(basesArea, bufferBasesArea, qtdBasesArea);
+            for (int i = 0; i < qtdBasesArea; i++)
             {
+                BaseController b = bufferBasesArea[i];
                 if (b == null || b == excluir
                     || !b.gameObject.activeInHierarchy
                     || b.dono == dono
@@ -1056,6 +1100,8 @@ public class Projetil : MonoBehaviour
                 if (Dist2Plana(centro, b.transform.position) <= raio2)
                     b.ReceberDano(danoArea, dono);
             }
+            Array.Clear(bufferBasesArea, 0, qtdBasesArea);
+        }
     }
 
     // Estilhaços do impacto final: projéteis COMUNS curtos em
@@ -1181,9 +1227,24 @@ public class Projetil : MonoBehaviour
         corDefinida = true;
         MeshRenderer mr = renderizadorPrincipal;
         if (mr != null && mr.transform == transform)
-            mr.material = ModeloOrbit.MaterialEmissivo(cor, 1.7f);
+            // sharedMaterial: material do cache compartilhado,
+            // sem o clone que .material fazia a cada tiro.
+            mr.sharedMaterial =
+                ModeloOrbit.MaterialEmissivo(cor, 1.7f);
         else if (mr != null)
-            mr.material.color = cor;
+        {
+            // Prefab: a cor vai num clone UNICO deste projetil do
+            // pool (criado na primeira vez e reusado nos tiros
+            // seguintes), nao num clone novo por disparo nem no
+            // material compartilhado do prefab (que tingiria
+            // todos os tiros dele de uma vez).
+            if (materialPrefabProprio == null)
+                materialPrefabProprio = mr.sharedMaterial != null
+                    ? new Material(mr.sharedMaterial)
+                    : ModeloOrbit.MaterialCor(cor);
+            materialPrefabProprio.color = cor;
+            mr.sharedMaterial = materialPrefabProprio;
+        }
     }
 
     void Update()
@@ -1256,6 +1317,17 @@ public class Projetil : MonoBehaviour
     private void VerificarImpactoPorProximidade()
     {
         Vector2 posProj2D = new Vector2(transform.position.x, transform.position.z);
+        // Raios de acerto ao quadrado calculados UMA vez aqui
+        // (antes Max/multiplicacao por candidato, a cada subpasso
+        // de cada projetil vivo). Mesmos valores de sempre.
+        float raioLider = Mathf.Max(0.4f, 1.6f + raioImpactoExtra);
+        float raioLider2 = raioLider * raioLider;
+        float raioTropa = Mathf.Max(0.35f, 1.1f + raioImpactoExtra);
+        float raioTropa2 = raioTropa * raioTropa;
+        float raioGuarda = Mathf.Max(0.4f, 1.25f + raioImpactoExtra);
+        float raioGuarda2 = raioGuarda * raioGuarda;
+        float raioBase = Mathf.Max(0.6f, 2.3f + raioImpactoExtra);
+        float raioBase2 = raioBase * raioBase;
 
         // =========================================================================
         // 1. TIRO AÉREO (DISPARADO VOANDO): Passa por cima de tudo no chão e bases!
@@ -1269,12 +1341,16 @@ public class Projetil : MonoBehaviour
                 if (liderIni != null && liderIni.gameObject.activeInHierarchy)
                 {
                     bool iniVoando = liderIni.estaVoando && !liderIni.estaMorto;
-                    if (iniVoando && !JaAcertou(liderIni))
+                    if (iniVoando)
                     {
                         float dxL = liderIni.transform.position.x - posProj2D.x;
                         float dzL = liderIni.transform.position.z - posProj2D.y;
-                        float raioL = Mathf.Max(0.4f, 1.6f + raioImpactoExtra);
-                        if (dxL * dxL + dzL * dzL <= raioL * raioL)
+                        // JaAcertou so depois da distancia (e so se
+                        // este tiro ja acertou alguem): candidato
+                        // longe nem paga a varredura dos acertados.
+                        if (dxL * dxL + dzL * dzL <= raioLider2
+                            && (qtdAlvosJaAcertados == 0
+                                || !JaAcertou(liderIni)))
                         {
                             liderIni.ReceberDano(dano);
                             RegistrarImpacto(liderIni, false);
@@ -1286,13 +1362,13 @@ public class Projetil : MonoBehaviour
             else if (dono == BaseController.Dono.Inimigo)
             {
                 LiderController liderJog = RegistroOrbit.Lider;
-                if (liderJog != null && !liderJog.estaMorto && liderJog.estaVoando
-                    && !JaAcertou(liderJog))
+                if (liderJog != null && !liderJog.estaMorto && liderJog.estaVoando)
                 {
                     float dxL = liderJog.transform.position.x - posProj2D.x;
                     float dzL = liderJog.transform.position.z - posProj2D.y;
-                    float raioL = Mathf.Max(0.4f, 1.6f + raioImpactoExtra);
-                    if (dxL * dxL + dzL * dzL <= raioL * raioL)
+                    if (dxL * dxL + dzL * dzL <= raioLider2
+                        && (qtdAlvosJaAcertados == 0
+                            || !JaAcertou(liderJog)))
                     {
                         liderJog.ReceberDano(dano);
                         RegistrarImpacto(liderJog, false);
@@ -1313,14 +1389,17 @@ public class Projetil : MonoBehaviour
         for (int i = 0; i < RegistroOrbit.Tropas.Count; i++)
         {
             TropaController tropa = RegistroOrbit.Tropas[i];
-            if (tropa == null || tropa.dono == dono || tropa.sendoCarregada
-                || JaAcertou(tropa)) continue;
+            if (tropa == null || tropa.dono == dono || tropa.sendoCarregada)
+                continue;
             // posicaoCache: sem chamada nativa por candidato em
-            // cada subpasso de cada projétil vivo.
+            // cada subpasso de cada projétil vivo. JaAcertou so
+            // depois da distancia (e so se ja houve acertado):
+            // a ordem dos candidatos e o primeiro acerto sao os
+            // mesmos, so nao se varre acertados p/ quem esta longe.
             float dx = tropa.posicaoCache.x - posProj2D.x;
             float dz = tropa.posicaoCache.z - posProj2D.y;
-            float raioT = Mathf.Max(0.35f, 1.1f + raioImpactoExtra);
-            if (dx * dx + dz * dz <= raioT * raioT)
+            if (dx * dx + dz * dz <= raioTropa2
+                && (qtdAlvosJaAcertados == 0 || !JaAcertou(tropa)))
             {
                 tropa.ReceberDano(dano);
                 RegistrarImpacto(tropa, false);
@@ -1334,11 +1413,12 @@ public class Projetil : MonoBehaviour
             for (int i = 0; i < RegistroOrbit.Guardas.Count; i++)
             {
                 GuardaNeutro guarda = RegistroOrbit.Guardas[i];
-                if (guarda == null || JaAcertou(guarda)) continue;
+                if (guarda == null) continue;
                 float dx = guarda.posicaoCache.x - posProj2D.x;
                 float dz = guarda.posicaoCache.z - posProj2D.y;
-                float raioG = Mathf.Max(0.4f, 1.25f + raioImpactoExtra);
-                if (dx * dx + dz * dz <= raioG * raioG)
+                if (dx * dx + dz * dz <= raioGuarda2
+                    && (qtdAlvosJaAcertados == 0
+                        || !JaAcertou(guarda)))
                 {
                     guarda.ReceberDano(dano, dono);
                     RegistrarImpacto(guarda, false);
@@ -1354,12 +1434,13 @@ public class Projetil : MonoBehaviour
             if (liderIni != null && liderIni.gameObject.activeInHierarchy)
             {
                 bool iniNoChao = !liderIni.estaVoando && !liderIni.estaMorto;
-                if (iniNoChao && !JaAcertou(liderIni))
+                if (iniNoChao)
                 {
                     float dxL = liderIni.transform.position.x - posProj2D.x;
                     float dzL = liderIni.transform.position.z - posProj2D.y;
-                    float raioL = Mathf.Max(0.4f, 1.6f + raioImpactoExtra);
-                    if (dxL * dxL + dzL * dzL <= raioL * raioL)
+                    if (dxL * dxL + dzL * dzL <= raioLider2
+                        && (qtdAlvosJaAcertados == 0
+                            || !JaAcertou(liderIni)))
                     {
                         liderIni.ReceberDano(dano);
                         RegistrarImpacto(liderIni, false);
@@ -1371,13 +1452,13 @@ public class Projetil : MonoBehaviour
         else
         {
             LiderController liderJog = RegistroOrbit.Lider;
-            if (liderJog != null && !liderJog.estaMorto && !liderJog.estaVoando
-                && !JaAcertou(liderJog))
+            if (liderJog != null && !liderJog.estaMorto && !liderJog.estaVoando)
             {
                 float dxL = liderJog.transform.position.x - posProj2D.x;
                 float dzL = liderJog.transform.position.z - posProj2D.y;
-                float raioL = Mathf.Max(0.4f, 1.6f + raioImpactoExtra);
-                if (dxL * dxL + dzL * dzL <= raioL * raioL)
+                if (dxL * dxL + dzL * dzL <= raioLider2
+                    && (qtdAlvosJaAcertados == 0
+                        || !JaAcertou(liderJog)))
                 {
                     liderJog.ReceberDano(dano);
                     RegistrarImpacto(liderJog, false);
@@ -1401,8 +1482,7 @@ public class Projetil : MonoBehaviour
 
                 float dxB = b.transform.position.x - posProj2D.x;
                 float dzB = b.transform.position.z - posProj2D.y;
-                float raioB = Mathf.Max(0.6f, 2.3f + raioImpactoExtra);
-                if (dxB * dxB + dzB * dzB <= raioB * raioB)
+                if (dxB * dxB + dzB * dzB <= raioBase2)
                 {
                     b.ReceberDano(dano, dono);
                     RegistrarImpacto(b, true);

@@ -121,7 +121,8 @@ public static class OpcoesOrbit
         // Qualidade por codigo (sem opcao nova): anisotropica forcada
         // e LOD mais longe em Media/Alta; Baixa fica como estava
         // (Xbox nasce Baixa, sem custo novo). Escala de render no URP:
-        // Baixa 1, Media 1.1, Alta 1.25; sombras suaves em Media/Alta.
+        // Baixa 0.8 no console / 1 no PC, Media 1.1, Alta 1.25;
+        // sombras suaves em Media/Alta.
         switch (Mathf.Clamp(qualidadeGrafica, 0, 2))
         {
             case 0:
@@ -150,10 +151,12 @@ public static class OpcoesOrbit
     // MapaTerrenoOrbit são só um pedido que o URP pode ignorar). Sem
     // isto, trocar Baixa/Média/Alta nas Opções quase não mudava o custo
     // de sombra no Xbox. Aqui a mesma opção passa a valer de verdade:
-    // Baixa = sombra 1024 até 95 m, sem MSAA; Média = 2048 até 145 m,
-    // MSAA 2x; Alta = 4096 até 195 m, MSAA 4x (os mesmos números que o
-    // ConfigurarSombras já pedia). A escala de render fica em 1 sempre
-    // (resolução cheia, sem borrar a imagem) e o HDR não é mexido.
+    // Baixa = sombra 1024 até 70 m, 1 cascata, sem MSAA; Média = 2048
+    // até 145 m, MSAA 2x; Alta = 4096 até 195 m, MSAA 4x (os mesmos
+    // números que o ConfigurarSombras já pedia). Na Baixa do console a
+    // escala de render cai para 0.8 (o maior ganho de FPS no Xbox One,
+    // com leve perda de nitidez); no PC a Baixa segue em 1. O HDR não
+    // é mexido.
     // Só ajusta o asset em memória nesta sessão; nada é gravado no
     // projeto. Se um dia o pipeline deixar de ser URP, não faz nada.
     private static void AplicarQualidadeUrp()
@@ -167,10 +170,10 @@ public static class OpcoesOrbit
         {
             case 0: // Baixa
                 pipeline.mainLightShadowmapResolution = 1024;
-                pipeline.shadowDistance = 95f;
-                pipeline.shadowCascadeCount = 2;
+                pipeline.shadowDistance = 70f;
+                pipeline.shadowCascadeCount = 1;
                 pipeline.msaaSampleCount = 1;
-                pipeline.renderScale = 1f;
+                pipeline.renderScale = EhConsole() ? 0.8f : 1f;
                 // Sem isto, voltar de Alta/Média para Baixa mantinha
                 // o mapa de sombra das luzes extras em 2048/1024.
                 pipeline.additionalLightsShadowmapResolution = 512;

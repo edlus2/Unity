@@ -12,6 +12,10 @@ using UnityEngine;
 // Performance: renderers em cache e cores quantizadas — o material só
 // é trocado quando a cor quantizada muda (nada de encher o cache de
 // materiais do ModeloOrbit com uma cor nova por frame).
+// Qualidade Baixa (padrão no Xbox): barra enxuta — marquinhas,
+// brilho e pontinha do dano ficam ocultos (6 draws em vez de 11 por
+// barra); moldura, filete, trilho, dano recente, frente e losango
+// mantêm tamanho e cores, então a leitura da vida não muda.
 public class BarraVida3D : MonoBehaviour
 {
     private Transform moldura;
@@ -24,6 +28,9 @@ public class BarraVida3D : MonoBehaviour
     private Transform iconeFaccao;
     private readonly List<Transform> marquinhas = new List<Transform>();
     private readonly List<GameObject> todasAsPartes = new List<GameObject>();
+    // Peças só decorativas (brilho, pontinha do dano e as 3
+    // marquinhas): ocultas na qualidade Baixa para cortar draws.
+    private readonly List<GameObject> partesDecorativas = new List<GameObject>();
 
     // Renderers e últimas cores aplicadas (evita GetComponent e troca
     // de material a cada frame).
@@ -93,6 +100,7 @@ public class BarraVida3D : MonoBehaviour
             for (int i = transform.childCount - 1; i >= 0; i--)
                 Destroy(transform.GetChild(i).gameObject);
             todasAsPartes.Clear();
+            partesDecorativas.Clear();
             marquinhas.Clear();
             moldura = fileteFaccao = trilho = frente = brilho = null;
             danoRecente = pontaDano = iconeFaccao = null;
@@ -134,7 +142,8 @@ public class BarraVida3D : MonoBehaviour
         CriarMalhaBarra();
     }
 
-    private Transform CriarParteBarra(string nome, Color cor, bool transparente = false)
+    private Transform CriarParteBarra(string nome, Color cor,
+        bool transparente = false, bool decorativa = false)
     {
         GameObject parte = GameObject.CreatePrimitive(PrimitiveType.Cube);
         parte.name = nome;
@@ -147,6 +156,7 @@ public class BarraVida3D : MonoBehaviour
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
         todasAsPartes.Add(parte);
+        if (decorativa) partesDecorativas.Add(parte);
         return parte.transform;
     }
 
@@ -168,16 +178,17 @@ public class BarraVida3D : MonoBehaviour
         danoRecente = CriarParteBarra("BarraVida_DanoRecente",
             new Color(1f, 0.80f, 0.20f, 0.92f), true);
         // Pontinha brilhante na extremidade da faixa de dano.
-        pontaDano = CriarParteBarra("BarraVida_PontaDano", Color.white);
+        pontaDano = CriarParteBarra("BarraVida_PontaDano", Color.white,
+            false, true);
         // Frente colorida (gradiente conforme a vida).
         frente = CriarParteBarra("BarraVida_Frente", Color.green);
         // Faixa de brilho na metade de cima da frente.
         brilho = CriarParteBarra("BarraVida_Brilho",
-            new Color(1f, 1f, 1f, 0.35f), true);
+            new Color(1f, 1f, 1f, 0.35f), true, true);
         // Marquinhas de 25 / 50 / 75%.
         for (int i = 0; i < 3; i++)
             marquinhas.Add(CriarParteBarra("BarraVida_Marca",
-                new Color(0.05f, 0.06f, 0.09f, 0.65f), true));
+                new Color(0.05f, 0.06f, 0.09f, 0.65f), true, true));
         // Losango da facção ao lado esquerdo.
         iconeFaccao = CriarParteBarra("BarraVida_IconeFaccao", Color.white);
         iconeFaccao.localRotation = Quaternion.Euler(0f, 0f, 45f);
@@ -189,6 +200,13 @@ public class BarraVida3D : MonoBehaviour
         mrDano = danoRecente.GetComponent<MeshRenderer>();
         mrPonta = pontaDano.GetComponent<MeshRenderer>();
         mrIcone = iconeFaccao.GetComponent<MeshRenderer>();
+
+        // Nasce já enxuta na Baixa, sem esperar o primeiro LateUpdate.
+        if (QualidadeBaixa())
+        {
+            foreach (GameObject parte in partesDecorativas)
+                parte.SetActive(false);
+        }
 
         AtualizarVisual(ObterPercentualVida(), true);
     }
@@ -227,12 +245,29 @@ public class BarraVida3D : MonoBehaviour
         AtualizarVisual(percentualManual, false);
     }
 
+    // Qualidade gráfica das Opções: 0 = Baixa (padrão no Xbox),
+    // 1 = Média, 2 = Alta — mesma leitura do resto do jogo.
+    private static bool QualidadeBaixa()
+    {
+        OpcoesOrbit.GarantirCarregado();
+        return OpcoesOrbit.qualidadeGrafica <= 0;
+    }
+
     private void DefinirVisibilidade(bool visivel)
     {
+        // Na Baixa as decorativas ficam ocultas mesmo com a barra
+        // visível (menos draws); voltar para Média/Alta nas Opções
+        // reativa tudo no próximo LateUpdate, sem recriar a barra.
+        // As peças ocultas continuam sendo posicionadas no
+        // AtualizarVisual, então voltam no tamanho/lugar certos.
+        bool enxuta = visivel && QualidadeBaixa();
         foreach (GameObject parte in todasAsPartes)
         {
-            if (parte != null && parte.activeSelf != visivel)
-                parte.SetActive(visivel);
+            if (parte == null) continue;
+            bool mostrar = visivel &&
+                !(enxuta && partesDecorativas.Contains(parte));
+            if (parte.activeSelf != mostrar)
+                parte.SetActive(mostrar);
         }
     }
 

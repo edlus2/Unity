@@ -2703,6 +2703,30 @@ public class HUDXbox : MonoBehaviour
         if (TelaInicialAnimada.telaInicialAberta) return;
 
         if (GameManager.Instance == null) return;
+
+        // Otimizacao Xbox: na batalha/pausa, pula a passagem
+        // Layout do OnGUI (ela repetia o HUD inteiro -- centenas
+        // de DrawTexture/Label e as varreduras de bases/tropas --
+        // sem desenhar nada na tela). So vale no ramo que cai em
+        // DesenharHUDBatalha: carregamento e fim de partida ficam
+        // de fora, e menu e "!ativo && !fim && !pausado", logo o
+        // resto e "ativo || pausado". Menus/carregamento/fim
+        // seguem desenhando em todas as passagens, como antes.
+        // Cliques nao mudam: PAUSA, cards (criar e clique direito
+        // do AUTO) e Continuar/Sair da pausa respondem nas
+        // passagens de mouse (MouseDown/MouseUp), que nao sao
+        // Layout; o desenho continua no Repaint. Nao ha GUILayout
+        // neste HUD (posicoes sao Rect fixos), entao nada depende
+        // do registro de controles da passagem Layout.
+        // mouseSobreHudBatalha e ultimaPosMouse continuam
+        // atualizados no Repaint/mouse, que sao as passagens que
+        // o LiderController e o hover da pausa enxergam.
+        if (Event.current.type == EventType.Layout
+            && !GameManager.Instance.Carregando
+            && !GameManager.Instance.PartidaJaTerminou()
+            && (GameManager.Instance.JogoEstaAtivo() || jogoPausado))
+            return;
+
         PerfilManager perfil = GarantirPerfil();
         // Conquista baseada em dado que o save já tinha
         // desbloqueia ao abrir (com aviso), sem esperar evento.
@@ -11870,6 +11894,43 @@ public class HUDXbox : MonoBehaviour
             for (int i = 0; i < QtdDicasContextuais; i++)
                 dicaTempoMostradoNaPartida[i] = 0f;
         }
+
+        // Otimizacao Xbox: sai antes das varreduras de bases e
+        // tropas abaixo quando nenhuma dica pode aparecer.
+        // Dicas inativas e permanente (tudo aprendido ou teto de
+        // 3 partidas; partidas so cresce), entao marcar
+        // aprendizado depois disso nao mudava nada visivel -- a
+        // dica do carregamento tambem e gated por
+        // DicasContextuaisAtivas. Na pausa/morte a plaquinha ja
+        // nao desenhava (checagem repetida mais abaixo); aqui so
+        // evita varrer a cena a cada OnGUI com o jogo parado ou
+        // no renascimento. O aprendizado barato (sem varredura)
+        // continua sendo marcado nesses casos, como antes; os
+        // bits que pedem varredura (posto dominado, base
+        // evoluida, tropa viva) sao estados persistentes e sao
+        // marcados na primeira passagem ativa seguinte.
+        if (!DicasContextuaisAtivas()) return;
+        if (jogoPausado || lider.estaMorto)
+        {
+            int embarcadasPausa = lider.tropasCarregadas != null
+                ? lider.tropasCarregadas.Count : 0;
+            if (!lider.estaVoando) MarcarDicaAprendida(0);
+            if (embarcadasPausa > 0
+                || (baseCentralJog != null
+                    && (baseCentralJog.construindoTropa
+                        || baseCentralJog.filaEsperaConstrucao.Count > 0
+                        || baseCentralJog.tropasProntasNaBase.Count > 0)))
+                MarcarDicaAprendida(1);
+            if (embarcadasPausa > 0) MarcarDicaAprendida(2);
+            if (lider.FracaoCooldownPoder1 > 0f
+                || lider.FracaoCooldownPoder2 > 0f)
+                MarcarDicaAprendida(4);
+            if (lider.ObterOrdemAtualTexto() != "AVANÇAR")
+                MarcarDicaAprendida(6);
+            if (lider.ReciclouAlgumaTropa) MarcarDicaAprendida(7);
+            return;
+        }
+
         float decorrido = Mathf.Max(0f, agora - inicioDicasPartida);
         bool sobrevivencia = GameManager.modoSelecionado
             == GameManager.ModoJogo.Sobrevivencia;
@@ -12704,14 +12765,19 @@ public class HUDXbox : MonoBehaviour
         if (!reduzir)
         {
             float anguloVarredura = Time.unscaledTime * 42f;
+            // Na Baixa, metade dos pontos por rastro (mesma linha
+            // e mesmo ponto final, so mais espacados), igual aos
+            // aneis do radar em DesenharAnelRadar.
+            int passosVarredura =
+                OpcoesOrbit.qualidadeGrafica <= 0 ? 5 : 10;
             for (int rastro = 3; rastro >= 0; rastro--)
             {
                 float angRad = (anguloVarredura - rastro * 14f) * Mathf.Deg2Rad;
                 float alfaVarredura = rastro == 0 ? 0.42f : 0.22f / rastro;
                 GUI.color = new Color(0.40f, 0.95f, 1f, alfaVarredura);
-                for (int passo = 1; passo <= 10; passo++)
+                for (int passo = 1; passo <= passosVarredura; passo++)
                 {
-                    float fracao = passo / 10f;
+                    float fracao = passo / (float)passosVarredura;
                     float px = centroRadar.x + Mathf.Cos(angRad) * raioRadar * fracao;
                     float py = centroRadar.y + Mathf.Sin(angRad) * raioRadar * fracao;
                     float tamPonto = 1.8f + 1.6f * fracao;

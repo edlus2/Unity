@@ -307,6 +307,11 @@ public class TropaController : MonoBehaviour
 
     public const float RaioCuraMedico = 5.5f;
     public const float FracaoCuraMedicoPorSegundo = 0.045f;
+    // Tick da cura: a varredura de aliados roda a cada 0,1 s
+    // (antes a cada quadro, por medico) aplicando o tempo
+    // acumulado de uma vez -- a cura por segundo e a mesma.
+    private const float IntervaloTickCuraMedico = 0.1f;
+    private float acumuladoTickCuraMedico = 0f;
     // Último quadro em que um Médico curou ESTA tropa (trava do
     // não-empilha; o líder tem o campo dele no LiderController/
     // InimigoIA).
@@ -1033,7 +1038,10 @@ public class TropaController : MonoBehaviour
 
     // Cura contínua: FracaoCuraMedicoPorSegundo da vida máxima de
     // cada aliado no raio, por segundo. Devolve se alguém recebeu
-    // cura neste quadro (para o efeito visual).
+    // cura neste tick (para o efeito visual). A varredura roda em
+    // tick de 0,1 s com o tempo acumulado (dt do tick), entao o
+    // total curado por segundo nao muda -- so deixa de varrer
+    // todas as tropas a cada quadro por medico no Xbox.
     private bool CurarAliadosNoRaio()
     {
         bool curou = false;
@@ -1041,26 +1049,38 @@ public class TropaController : MonoBehaviour
         // Anjo da Guarda): só conta o Médico do jogador e só
         // o que faltava para encher, sem excesso.
         float curaAplicada = 0f;
+        // Tick de 0,1 s: acumula o tempo dos quadros e so varre/
+        // cura quando fecha o intervalo, aplicando o acumulado
+        // inteiro (em quadro lento, dt maior que 0,1 s cura o
+        // tempo todo de uma vez, igual a soma dos quadros).
+        acumuladoTickCuraMedico += Time.deltaTime;
+        if (acumuladoTickCuraMedico < IntervaloTickCuraMedico)
+            return false;
+        float dt = acumuladoTickCuraMedico;
+        acumuladoTickCuraMedico = 0f;
         float raio2 = RaioCuraMedico * RaioCuraMedico;
         float meuX = posicaoCache.x;
         float meuZ = posicaoCache.z;
-        float dt = Time.deltaTime;
 
         foreach (TropaController t in RegistroOrbit.Tropas)
         {
             if (t == null || t == this || t.dono != dono ||
-                t.sendoCarregada || t.vidaAtual >= t.vidaMaxima ||
-                // Outro médico já curou esta tropa neste quadro:
-                // a cura não empilha.
-                t.instanteUltimaCuraMedico >= Time.time - 0.001f)
+                t.sendoCarregada || t.vidaAtual >= t.vidaMaxima)
                 continue;
             float dx = t.posicaoCache.x - meuX;
             float dz = t.posicaoCache.z - meuZ;
             if (dx * dx + dz * dz > raio2) continue;
+            // Nao empilha: cura no maximo o tempo desde a ultima
+            // cura desta tropa (outro medico no mesmo tick/quadro
+            // cura 0; medico com tick defasado cura so a fatia
+            // desde a ultima, e a taxa total continua 1x).
+            float dtCura = DtCuraSemEmpilhar(dt,
+                t.instanteUltimaCuraMedico);
+            if (dtCura <= 0f) continue;
             float vidaAntes = t.vidaAtual;
             t.vidaAtual = Mathf.Min(t.vidaMaxima,
                 t.vidaAtual + t.vidaMaxima *
-                    FracaoCuraMedicoPorSegundo * dt);
+                    FracaoCuraMedicoPorSegundo * dtCura);
             curaAplicada += t.vidaAtual - vidaAntes;
             t.instanteUltimaCuraMedico = Time.time;
             curou = true;
@@ -1071,17 +1091,21 @@ public class TropaController : MonoBehaviour
             LiderController lider = RegistroOrbit.Lider;
             if (lider != null && !lider.estaMorto && !lider.estaVoando &&
                 lider.vidaAtual < lider.vidaMaxima &&
-                lider.instanteUltimaCuraMedico < Time.time - 0.001f &&
                 DistanciaXZ(transform.position,
                     lider.transform.position) <= RaioCuraMedico)
             {
-                float vidaAntesLider = lider.vidaAtual;
-                lider.vidaAtual = Mathf.Min(lider.vidaMaxima,
-                    lider.vidaAtual + lider.vidaMaxima *
-                        FracaoCuraMedicoPorSegundo * dt);
-                curaAplicada += lider.vidaAtual - vidaAntesLider;
-                lider.instanteUltimaCuraMedico = Time.time;
-                curou = true;
+                float dtCuraLider = DtCuraSemEmpilhar(dt,
+                    lider.instanteUltimaCuraMedico);
+                if (dtCuraLider > 0f)
+                {
+                    float vidaAntesLider = lider.vidaAtual;
+                    lider.vidaAtual = Mathf.Min(lider.vidaMaxima,
+                        lider.vidaAtual + lider.vidaMaxima *
+                            FracaoCuraMedicoPorSegundo * dtCuraLider);
+                    curaAplicada += lider.vidaAtual - vidaAntesLider;
+                    lider.instanteUltimaCuraMedico = Time.time;
+                    curou = true;
+                }
             }
         }
         else if (dono == BaseController.Dono.Inimigo)
@@ -1091,20 +1115,37 @@ public class TropaController : MonoBehaviour
                 liderIni.gameObject.activeInHierarchy &&
                 !liderIni.estaVoando &&
                 liderIni.vidaAtual < liderIni.vidaMaxima &&
-                liderIni.instanteUltimaCuraMedico < Time.time - 0.001f &&
                 DistanciaXZ(transform.position,
                     liderIni.transform.position) <= RaioCuraMedico)
             {
-                liderIni.vidaAtual = Mathf.Min(liderIni.vidaMaxima,
-                    liderIni.vidaAtual + liderIni.vidaMaxima *
-                        FracaoCuraMedicoPorSegundo * dt);
-                liderIni.instanteUltimaCuraMedico = Time.time;
-                curou = true;
+                float dtCuraLiderIni = DtCuraSemEmpilhar(dt,
+                    liderIni.instanteUltimaCuraMedico);
+                if (dtCuraLiderIni > 0f)
+                {
+                    liderIni.vidaAtual = Mathf.Min(liderIni.vidaMaxima,
+                        liderIni.vidaAtual + liderIni.vidaMaxima *
+                            FracaoCuraMedicoPorSegundo *
+                            dtCuraLiderIni);
+                    liderIni.instanteUltimaCuraMedico = Time.time;
+                    curou = true;
+                }
             }
         }
         if (dono == BaseController.Dono.Jogador && curaAplicada > 0f)
             ProgressoOrbit.RegistrarCuraMedico(curaAplicada);
         return curou;
+    }
+
+    // Fatia do tick que pode curar sem empilhar: no maximo o
+    // tempo desde a ultima cura do alvo. Com um medico so, o
+    // tick de 0,1 s cura 0,1 s; com dois, o segundo no mesmo
+    // instante cura 0 e o defasado cura so o que passou desde
+    // a cura do primeiro -- a taxa total segue a de um medico.
+    private static float DtCuraSemEmpilhar(float dtTick,
+                                           float instanteUltimaCura)
+    {
+        return Mathf.Max(0f, Mathf.Min(dtTick,
+            Time.time - instanteUltimaCura));
     }
 
     private void AjustarAlturaNoRelevo()

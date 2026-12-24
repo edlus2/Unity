@@ -493,12 +493,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         switch (qualidade)
         {
-            case 0: // Baixa: sombra leve, alcance curto
+            case 0: // Baixa: sombra leve, alcance curto (70 m, 1 cascata)
                 sol.shadowCustomResolution = 1024;
                 sol.shadowRadius = 2f;
                 QualitySettings.shadowResolution = ShadowResolution.Low;
-                QualitySettings.shadowDistance = 95f;
-                QualitySettings.shadowCascades = 2;
+                QualitySettings.shadowDistance = 70f;
+                QualitySettings.shadowCascades = 1;
                 QualitySettings.shadowNearPlaneOffset = 2f;
                 break;
             case 2: // Alta: sombra nítida até longe
@@ -980,6 +980,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
         MeshFilter filtro = objetoTerreno.AddComponent<MeshFilter>();
         filtro.sharedMesh = malha;
         MeshRenderer renderizador = objetoTerreno.AddComponent<MeshRenderer>();
+        // Baixa: o terreno (a maior malha do mapa) não projeta sombra
+        // — fora do passe de sombra do sol; continua recebendo sombra
+        // de tropas/bases. Média/Alta projetam como antes.
+        OpcoesOrbit.GarantirCarregado();
+        renderizador.shadowCastingMode = OpcoesOrbit.qualidadeGrafica <= 0
+            ? UnityEngine.Rendering.ShadowCastingMode.Off
+            : UnityEngine.Rendering.ShadowCastingMode.On;
+        renderizador.receiveShadows = true;
         objetoTerreno.AddComponent<MeshCollider>().sharedMesh = malha;
 
         // Textura do chão em faixas de linhas (sub-rotina achatada);

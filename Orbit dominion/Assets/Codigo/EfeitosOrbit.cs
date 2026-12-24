@@ -29,9 +29,32 @@ public static class EfeitosOrbit
     private const int MaxDestrocosVivos = 56;
     private static int destrocosVivos = 0;
 
+    // Tetos menores SO na qualidade Baixa (padrao do Xbox): metade
+    // dos sistemas/destrocos e expansoes transparentes bem menos,
+    // que e onde o overdraw pesa. Media/Alta seguem nos tetos de
+    // cima, sem mudanca. Trocar p/ Baixa com vivos acima do teto
+    // novo so bloqueia efeito novo ate os vivos acabarem (nada e
+    // cortado no meio); os tetos do pool abaixo continuam os de
+    // cima, p/ Media/Alta reusarem tudo que ja foi criado.
+    private const int MaxSistemasTemporariosBaixa = 24;
+    private const int MaxExpansoesVivasBaixa = 16;
+    private const int MaxDestrocosVivosBaixa = 28;
+
+    private static int TetoSistemasTemporarios =>
+        QualidadeBaixa ? MaxSistemasTemporariosBaixa
+                       : MaxSistemasTemporarios;
+    private static int TetoExpansoesVivas =>
+        QualidadeBaixa ? MaxExpansoesVivasBaixa
+                       : MaxExpansoesVivas;
+    private static int TetoDestrocosVivos =>
+        QualidadeBaixa ? MaxDestrocosVivosBaixa
+                       : MaxDestrocosVivos;
+
     // Pool de reuso (PoolOrbit): os efeitos temporários voltam para a
     // pilha em vez de Destroy, e o próximo efeito reusa o mesmo objeto
-    // com reset completo. Tetos da pilha = tetos de vivos de cima, então
+    // com reset completo. Tetos da pilha = tetos de vivos de Media/
+    // Alta (na Baixa o teto de vivos e menor, mas a pilha guarda o
+    // que ja existe p/ nao recriar se a qualidade subir), então
     // a memória fica limitada ao que a batalha já podia ter vivo.
     // Quantidades, cores, durações e os cortes de qualidade/reduzir
     // clarões continuam exatamente os mesmos.
@@ -372,9 +395,10 @@ public static class EfeitosOrbit
             Mathf.RoundToInt(6f * escala * fator), 2, 16);
         float raizEscala = Mathf.Sqrt(escala);
 
+        int tetoDestrocos = TetoDestrocosVivos;
         for (int i = 0; i < quantidade; i++)
         {
-            if (destrocosVivos >= MaxDestrocosVivos) return;
+            if (destrocosVivos >= tetoDestrocos) return;
 
             // Cubinho reusado do pool (antes CreatePrimitive + Destroy
             // por destroço): configura tudo de novo e ativa no fim.
@@ -649,7 +673,7 @@ public static class EfeitosOrbit
         Vector3 posicao, Color cor, float tamanhoInicial, float tamanhoFinal,
         float duracao, float alfa, float escalaY, float expoenteAlfa, float atraso)
     {
-        if (expansoesVivas >= MaxExpansoesVivas) return false;
+        if (expansoesVivas >= TetoExpansoesVivas) return false;
 
         EfeitoExpansao expansao = ObterExpansao();
         GameObject obj = expansao.gameObject;
@@ -737,7 +761,7 @@ public static class EfeitosOrbit
         Vector3 posicao, Color cor, float raioFinal, float duracao,
         float alfa, float atraso, bool fino, float alturaSobreSolo)
     {
-        if (expansoesVivas >= MaxExpansoesVivas) return false;
+        if (expansoesVivas >= TetoExpansoesVivas) return false;
 
         float y = MapaTerrenoOrbit.AlturaSolo(posicao) + alturaSobreSolo;
         EfeitoExpansao expansao = ObterExpansao();
@@ -765,7 +789,7 @@ public static class EfeitosOrbit
     private static bool CriarDiscoChao(
         Vector3 posicao, Color cor, float raioFinal, float duracao, float alfa)
     {
-        if (expansoesVivas >= MaxExpansoesVivas) return false;
+        if (expansoesVivas >= TetoExpansoesVivas) return false;
 
         float y = MapaTerrenoOrbit.AlturaSolo(posicao) + 0.16f;
         EfeitoExpansao expansao = ObterExpansao();
@@ -926,7 +950,7 @@ public static class EfeitosOrbit
 
     private static void CriarBurst(Vector3 posicao, ConfigBurst cfg)
     {
-        if (sistemasTemporariosVivos >= MaxSistemasTemporarios) return;
+        if (sistemasTemporariosVivos >= TetoSistemasTemporarios) return;
 
         // Padrões dos campos opcionais (struct nasce zerada).
         if (cfg.crescer <= 0f) cfg.crescer = 1f;
