@@ -742,7 +742,9 @@ namespace QuestForHer
         {
             if (heroiT == null) return;
             Vector3 pos = mapa.PosicaoCasa(casaId);
-            pos.y = 0.10f;
+            // Lote 8: topo da casa em ~0,84; heroi pousa sobre ela,
+            // nao enterrado no disco.
+            pos.y = 0.82f;
             heroiT.position = pos;
             heroiT.rotation = Quaternion.identity;
         }
@@ -1120,7 +1122,7 @@ namespace QuestForHer
         {
             Vector3 de = heroiT.position;
             Vector3 para = mapa.PosicaoCasa(destinoId);
-            para.y = 0.10f;
+            para.y = 0.82f;
             float distancia = Vector3.Distance(de, para);
             float duracao = Mathf.Clamp(distancia / 15f, 0.32f, 1.4f); // Lote 7: mapa 1,7x
             Vector3 direcao = para - de;
@@ -1136,9 +1138,11 @@ namespace QuestForHer
                 tempo += Time.deltaTime;
                 float frac = Mathf.Clamp01(tempo / duracao);
                 Vector3 pos = Vector3.Lerp(de, para, frac);
-                // Arco no meio do passo para o pe nao afundar no
-                // tabuleiro das pontes (topo em ~0,24).
-                pos.y = 0.10f + Mathf.Sin(frac * Mathf.PI) * 0.20f
+                // Desce da casa (0,82) para a estrada (topo 0,28)
+                // no meio do passo e sobe na casa seguinte, com
+                // pulinhos; ponte (topo ~0,24) fica abaixo do pe.
+                pos.y = Mathf.Lerp(de.y, para.y, frac)
+                        - Mathf.Sin(frac * Mathf.PI) * 0.45f
                         + Mathf.Abs(Mathf.Sin(frac * Mathf.PI * 3f)) * 0.10f;
                 heroiT.position = pos;
                 heroiT.rotation = Quaternion.Slerp(heroiT.rotation, rotAlvo,

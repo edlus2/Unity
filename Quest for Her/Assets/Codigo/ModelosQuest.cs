@@ -633,6 +633,13 @@ namespace QuestForHer
         }
 
         // ---------------- Monstros (provisorios) ----------------
+        // Lote 8: cada tipo tem silhueta propria reconhecivel de lado
+        // (slime achatado, morcego de asa grande, cacto de bracos para
+        // cima, pinguim de barriga branca...), montada com primitivas
+        // e materiais do cache (Mat). Teto: nenhum provisorio passa de
+        // ~30 objetos (conferido no fim de CriarMonstro). O FBX futuro
+        // continua mandando: TentarModelo primeiro, provisorio so se
+        // nao houver arquivo com o nome exato.
 
         public static GameObject CriarMonstro(MonstroDef def, bool chefeOuElite)
         {
@@ -644,178 +651,1301 @@ namespace QuestForHer
             var raiz = new GameObject(def.modelo + "_Provisorio");
             Transform t = raiz.transform;
             float s = chefeOuElite ? 2.1f : 1.3f;
-            Color cor = def.cor;
-            Color det = def.detalhe;
-
-            switch (def.forma)
-            {
-                case 1: // quadrupede
-                    Primitivo(PrimitiveType.Capsule, t, "Corpo", new Vector3(0f, 0.75f, 0f) * s, new Vector3(0.75f, 0.85f, 0.75f) * s, cor, 0f, new Vector3(90f, 0f, 0f));
-                    Primitivo(PrimitiveType.Sphere, t, "Cabeca", new Vector3(0f, 0.95f, 0.85f) * s, new Vector3(0.55f, 0.50f, 0.60f) * s, cor);
-                    Primitivo(PrimitiveType.Cube, t, "Focinho", new Vector3(0f, 0.82f, 1.22f) * s, new Vector3(0.32f, 0.26f, 0.35f) * s, det);
-                    Cone(t, "OrelhaE", new Vector3(-0.20f, 1.18f, 0.75f) * s, 0.11f * s, 0.32f * s, det, 8);
-                    Cone(t, "OrelhaD", new Vector3(0.20f, 1.18f, 0.75f) * s, 0.11f * s, 0.32f * s, det, 8);
-                    for (int i = 0; i < 4; i++)
-                    {
-                        float px = (i % 2 == 0 ? -0.28f : 0.28f) * s;
-                        float pz = (i < 2 ? 0.45f : -0.45f) * s;
-                        Primitivo(PrimitiveType.Cylinder, t, "Pata" + i, new Vector3(px, 0.32f * s, pz), new Vector3(0.20f, 0.65f, 0.20f) * s, cor);
-                    }
-                    Primitivo(PrimitiveType.Cylinder, t, "Cauda", new Vector3(0f, 0.85f, -0.85f) * s, new Vector3(0.12f, 0.70f, 0.12f) * s, det, 0f, new Vector3(55f, 0f, 0f));
-                    Olhos(t, new Vector3(0f, 1.02f, 1.13f) * s, 0.16f * s, det);
-                    break;
-                case 2: // voador
-                    Primitivo(PrimitiveType.Sphere, t, "Corpo", new Vector3(0f, 1.05f, 0f) * s, new Vector3(0.65f, 0.75f, 0.85f) * s, cor);
-                    Primitivo(PrimitiveType.Sphere, t, "Cabeca", new Vector3(0f, 1.45f, 0.42f) * s, new Vector3(0.45f, 0.45f, 0.45f) * s, cor);
-                    Cone(t, "Bico", new Vector3(0f, 1.38f, 0.72f) * s, 0.12f * s, 0.35f * s, det, 8).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                    Primitivo(PrimitiveType.Cube, t, "AsaE", new Vector3(-0.85f, 1.30f, -0.05f) * s, new Vector3(1.25f, 0.06f, 0.65f) * s, det, 0f, new Vector3(0f, 0f, 22f));
-                    Primitivo(PrimitiveType.Cube, t, "AsaD", new Vector3(0.85f, 1.30f, -0.05f) * s, new Vector3(1.25f, 0.06f, 0.65f) * s, det, 0f, new Vector3(0f, 0f, -22f));
-                    Primitivo(PrimitiveType.Cube, t, "Cauda", new Vector3(0f, 0.95f, -0.65f) * s, new Vector3(0.45f, 0.06f, 0.55f) * s, det, 0f, new Vector3(-18f, 0f, 0f));
-                    Olhos(t, new Vector3(0f, 1.52f, 0.63f) * s, 0.14f * s, det);
-                    break;
-                case 3: // serpente
-                    for (int i = 0; i < 6; i++)
-                    {
-                        float pz = (-0.95f + i * 0.34f) * s;
-                        float px = Mathf.Sin(i * 1.1f) * 0.28f * s;
-                        float raio = (0.30f + i * 0.045f) * s;
-                        Primitivo(PrimitiveType.Sphere, t, "Segmento" + i,
-                                  new Vector3(px, raio * 0.75f, pz),
-                                  new Vector3(raio * 2f, raio * 1.6f, raio * 2f),
-                                  i % 2 == 0 ? cor : det);
-                    }
-                    Primitivo(PrimitiveType.Sphere, t, "Cabeca", new Vector3(0f, 0.85f, 1.05f) * s, new Vector3(0.58f, 0.50f, 0.68f) * s, cor);
-                    Primitivo(PrimitiveType.Cube, t, "Lingua", new Vector3(0f, 0.78f, 1.48f) * s, new Vector3(0.08f, 0.04f, 0.30f) * s, new Color(0.90f, 0.25f, 0.30f));
-                    Olhos(t, new Vector3(0f, 0.95f, 1.36f) * s, 0.17f * s, det);
-                    break;
-                case 4: // golem
-                    Primitivo(PrimitiveType.Cylinder, t, "PernaE", new Vector3(-0.30f, 0.35f, 0f) * s, new Vector3(0.38f, 0.7f, 0.38f) * s, cor);
-                    Primitivo(PrimitiveType.Cylinder, t, "PernaD", new Vector3(0.30f, 0.35f, 0f) * s, new Vector3(0.38f, 0.7f, 0.38f) * s, cor);
-                    Primitivo(PrimitiveType.Cube, t, "Tronco", new Vector3(0f, 1.15f, 0f) * s, new Vector3(1.15f, 1.0f, 0.75f) * s, cor);
-                    Primitivo(PrimitiveType.Sphere, t, "OmbroE", new Vector3(-0.72f, 1.55f, 0f) * s, new Vector3(0.55f, 0.55f, 0.55f) * s, det);
-                    Primitivo(PrimitiveType.Sphere, t, "OmbroD", new Vector3(0.72f, 1.55f, 0f) * s, new Vector3(0.55f, 0.55f, 0.55f) * s, det);
-                    Primitivo(PrimitiveType.Cylinder, t, "BracoE", new Vector3(-0.80f, 0.95f, 0f) * s, new Vector3(0.34f, 1.15f, 0.34f) * s, cor, 0f, new Vector3(0f, 0f, 8f));
-                    Primitivo(PrimitiveType.Cylinder, t, "BracoD", new Vector3(0.80f, 0.95f, 0f) * s, new Vector3(0.34f, 1.15f, 0.34f) * s, cor, 0f, new Vector3(0f, 0f, -8f));
-                    Primitivo(PrimitiveType.Sphere, t, "Cabeca", new Vector3(0f, 1.85f, 0f) * s, new Vector3(0.50f, 0.48f, 0.50f) * s, cor);
-                    Primitivo(PrimitiveType.Sphere, t, "Nucleo", new Vector3(0f, 1.20f, 0.40f) * s, new Vector3(0.34f, 0.34f, 0.18f) * s, det, 1.0f);
-                    Olhos(t, new Vector3(0f, 1.90f, 0.24f) * s, 0.13f * s, det);
-                    break;
-                case 5: // aquatico
-                    Primitivo(PrimitiveType.Sphere, t, "Corpo", new Vector3(0f, 0.80f, 0f) * s, new Vector3(0.95f, 0.80f, 1.45f) * s, cor);
-                    Cone(t, "Cauda", new Vector3(0f, 0.75f, -1.05f) * s, 0.42f * s, 0.85f * s, det, 10).transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-                    Primitivo(PrimitiveType.Cube, t, "NadadeiraE", new Vector3(-0.62f, 0.70f, 0.15f) * s, new Vector3(0.65f, 0.06f, 0.40f) * s, det, 0f, new Vector3(0f, 0f, 25f));
-                    Primitivo(PrimitiveType.Cube, t, "NadadeiraD", new Vector3(0.62f, 0.70f, 0.15f) * s, new Vector3(0.65f, 0.06f, 0.40f) * s, det, 0f, new Vector3(0f, 0f, -25f));
-                    Cone(t, "Dorsal", new Vector3(0f, 1.18f, -0.15f) * s, 0.22f * s, 0.50f * s, det, 8);
-                    Primitivo(PrimitiveType.Cube, t, "Boca", new Vector3(0f, 0.68f, 0.72f) * s, new Vector3(0.55f, 0.16f, 0.10f) * s, det);
-                    Olhos(t, new Vector3(0f, 0.98f, 0.68f) * s, 0.24f * s, det);
-                    break;
-                default: // 0 humanoide
-                    Primitivo(PrimitiveType.Cylinder, t, "PernaE", new Vector3(-0.18f, 0.38f, 0f) * s, new Vector3(0.24f, 0.75f, 0.24f) * s, cor);
-                    Primitivo(PrimitiveType.Cylinder, t, "PernaD", new Vector3(0.18f, 0.38f, 0f) * s, new Vector3(0.24f, 0.75f, 0.24f) * s, cor);
-                    Primitivo(PrimitiveType.Capsule, t, "Tronco", new Vector3(0f, 1.12f, 0f) * s, new Vector3(0.68f, 0.60f, 0.48f) * s, cor);
-                    Primitivo(PrimitiveType.Cube, t, "Peitoral", new Vector3(0f, 1.22f, 0.24f) * s, new Vector3(0.52f, 0.55f, 0.10f) * s, det);
-                    Primitivo(PrimitiveType.Cylinder, t, "BracoE", new Vector3(-0.47f, 1.10f, 0f) * s, new Vector3(0.20f, 0.75f, 0.20f) * s, cor, 0f, new Vector3(0f, 0f, 14f));
-                    Primitivo(PrimitiveType.Cylinder, t, "BracoD", new Vector3(0.47f, 1.10f, 0f) * s, new Vector3(0.20f, 0.75f, 0.20f) * s, cor, 0f, new Vector3(0f, 0f, -14f));
-                    Primitivo(PrimitiveType.Sphere, t, "Cabeca", new Vector3(0f, 1.74f, 0f) * s, new Vector3(0.48f, 0.52f, 0.48f) * s, cor);
-                    Cone(t, "ChifreE", new Vector3(-0.20f, 1.95f, 0f) * s, 0.09f * s, 0.34f * s, det, 8).transform.localRotation = Quaternion.Euler(0f, 0f, 18f);
-                    Cone(t, "ChifreD", new Vector3(0.20f, 1.95f, 0f) * s, 0.09f * s, 0.34f * s, det, 8).transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
-                    Olhos(t, new Vector3(0f, 1.78f, 0.23f) * s, 0.13f * s, det);
-                    break;
-            }
-            AdicionarAcessorio(t, def, s);
+            float topo = ConstruirMonstro(t, def, s);
             if (chefeOuElite)
             {
-                // Coroa simples para destacar chefes/elites provisorios.
-                Primitivo(PrimitiveType.Cylinder, t, "Coroa", new Vector3(0f, 2.22f, 0f) * s,
-                          new Vector3(0.55f, 0.16f, 0.55f) * s, new Color(0.95f, 0.80f, 0.25f), 0.35f);
+                // Anel de poder no chao + coroa no topo real do corpo.
+                P(t, "AnelPoder", PrimitiveType.Cylinder, 0f, 0.05f, 0f,
+                  2.5f, 0.08f, 2.5f, def.detalhe, s, 0.9f);
+                P(t, "Coroa", PrimitiveType.Cylinder, 0f, topo + 0.10f, 0f,
+                  0.62f, 0.18f, 0.62f, new Color(0.95f, 0.80f, 0.25f), s, 0.4f);
+                for (int i = 0; i < 4; i++)
+                {
+                    float ang = i * Mathf.PI * 0.5f + 0.4f;
+                    CN(t, "CoroaPonta" + i, Mathf.Cos(ang) * 0.26f, topo + 0.16f,
+                       Mathf.Sin(ang) * 0.26f, 0.09f, 0.30f,
+                       new Color(0.95f, 0.80f, 0.25f), s, 6, 0.4f);
+                }
             }
+            if (t.childCount > 34)
+                Debug.LogWarning("[Quest] monstro provisorio com objetos " +
+                                 "demais (" + t.childCount + "): " + def.modelo);
             return raiz;
         }
 
-        // Acessorio visual por monstro (diferencia os 10 de cada regiao
-        // mesmo com a mesma forma base).
-        static void AdicionarAcessorio(Transform t, MonstroDef def, float s)
+        // Atalhos de primitiva em unidades do monstro (s = escala).
+        static GameObject P(Transform t, string nome, PrimitiveType tipo,
+            float x, float y, float z, float sx, float sy, float sz,
+            Color cor, float s, float emissivo = 0f)
         {
-            float topo = (def.forma == 4 ? 2.15f : def.forma == 2 ? 1.75f :
-                          def.forma == 3 ? 1.25f : def.forma == 5 ? 1.30f :
-                          def.forma == 1 ? 1.30f : 2.05f) * s;
-            Color det = def.detalhe;
-            switch (def.acessorio)
+            return Primitivo(tipo, t, nome, new Vector3(x, y, z) * s,
+                             new Vector3(sx, sy, sz) * s, cor, emissivo);
+        }
+
+        static GameObject PR(Transform t, string nome, PrimitiveType tipo,
+            float x, float y, float z, float sx, float sy, float sz,
+            Color cor, float s, Vector3 rot, float emissivo = 0f)
+        {
+            return Primitivo(tipo, t, nome, new Vector3(x, y, z) * s,
+                             new Vector3(sx, sy, sz) * s, cor, emissivo, rot);
+        }
+
+        static GameObject CN(Transform t, string nome, float x, float y, float z,
+            float raio, float altura, Color cor, float s, int segmentos = 10,
+            float emissivo = 0f)
+        {
+            return Cone(t, nome, new Vector3(x, y, z) * s, raio * s,
+                        altura * s, cor, segmentos, emissivo);
+        }
+
+        // Olhos grandes com brilho (leem de longe, vista de lado).
+        static void OlhosMonstro(Transform t, float x, float y, float z,
+            float distancia, Color cor, float s, float tamanho = 0.15f)
+        {
+            for (int lado = -1; lado <= 1; lado += 2)
             {
-                case 1: // chifres
-                    Cone(t, "ChifreAcessE", new Vector3(-0.34f * s, topo, 0f), 0.11f * s, 0.55f * s, det, 8)
-                        .transform.localRotation = Quaternion.Euler(0f, 0f, 24f);
-                    Cone(t, "ChifreAcessD", new Vector3(0.34f * s, topo, 0f), 0.11f * s, 0.55f * s, det, 8)
-                        .transform.localRotation = Quaternion.Euler(0f, 0f, -24f);
-                    break;
-                case 2: // crista
-                    for (int i = 0; i < 3; i++)
-                        Cone(t, "Crista" + i,
-                             new Vector3(0f, topo - i * 0.10f * s, -0.12f * s - i * 0.30f * s),
-                             0.15f * s, (0.55f - i * 0.10f) * s, det, 8);
-                    break;
-                case 3: // cristal nas costas
-                    Cone(t, "CristalCostas", new Vector3(0f, topo - 0.55f * s, -0.38f * s),
-                         0.21f * s, 0.95f * s, det, 6)
-                        .transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
-                    Cone(t, "CristalCostas2", new Vector3(0.30f * s, topo - 0.70f * s, -0.42f * s),
-                         0.14f * s, 0.62f * s, det, 6);
-                    break;
-                case 4: // chapeu
-                    Primitivo(PrimitiveType.Cylinder, t, "ChapeuAba",
-                              new Vector3(0f, topo - 0.06f * s, 0f),
-                              new Vector3(0.95f, 0.05f, 0.95f) * s, det);
-                    Primitivo(PrimitiveType.Cylinder, t, "ChapeuTopo",
-                              new Vector3(0f, topo + 0.16f * s, 0f),
-                              new Vector3(0.58f, 0.21f, 0.58f) * s, det);
-                    break;
-                case 5: // orelhas
-                    Cone(t, "OrelhaAcessE", new Vector3(-0.36f * s, topo - 0.05f * s, 0f),
-                         0.13f * s, 0.52f * s, def.cor, 8);
-                    Cone(t, "OrelhaAcessD", new Vector3(0.36f * s, topo - 0.05f * s, 0f),
-                         0.13f * s, 0.52f * s, def.cor, 8);
-                    break;
-                case 6: // tentaculos
-                    for (int i = -2; i <= 2; i++)
-                    {
-                        Primitivo(PrimitiveType.Cylinder, t, "Tentaculo" + (i + 2),
-                                  new Vector3(i * 0.34f * s, 0.42f * s, -0.15f * s),
-                                  new Vector3(0.20f, 0.48f, 0.20f) * s, def.cor,
-                                  0f, new Vector3(18f, 0f, i * 14f));
-                        Primitivo(PrimitiveType.Sphere, t, "TentaculoPonta" + (i + 2),
-                                  new Vector3(i * 0.46f * s, 0.05f * s, -0.30f * s),
-                                  new Vector3(0.24f, 0.24f, 0.24f) * s, det);
-                    }
-                    break;
-                case 7: // cauda longa com ponta
-                    Primitivo(PrimitiveType.Cylinder, t, "CaudaLonga",
-                              new Vector3(0f, 1.05f * s, -1.05f * s),
-                              new Vector3(0.20f, 0.68f, 0.20f) * s, def.cor,
-                              0f, new Vector3(58f, 0f, 0f));
-                    Cone(t, "CaudaPonta", new Vector3(0f, 1.55f * s, -1.55f * s),
-                         0.15f * s, 0.55f * s, det, 8);
-                    break;
-                case 8: // asas pequenas
-                    Primitivo(PrimitiveType.Cube, t, "AsaPequenaE",
-                              new Vector3(-0.72f * s, 1.55f * s, -0.30f * s),
-                              new Vector3(0.85f, 0.08f, 0.55f) * s, det,
-                              0f, new Vector3(0f, 0f, 26f));
-                    Primitivo(PrimitiveType.Cube, t, "AsaPequenaD",
-                              new Vector3(0.72f * s, 1.55f * s, -0.30f * s),
-                              new Vector3(0.85f, 0.08f, 0.55f) * s, det,
-                              0f, new Vector3(0f, 0f, -26f));
-                    break;
+                P(t, lado < 0 ? "OlhoE" : "OlhoD", PrimitiveType.Sphere,
+                  x + distancia * lado, y, z, tamanho, tamanho * 1.25f,
+                  tamanho * 0.7f, cor, s, 1.3f);
+                P(t, lado < 0 ? "PupilaE" : "PupilaD", PrimitiveType.Sphere,
+                  x + distancia * lado, y, z + tamanho * 0.32f,
+                  tamanho * 0.45f, tamanho * 0.6f, tamanho * 0.3f,
+                  new Color(0.08f, 0.06f, 0.08f), s);
             }
         }
 
-        static void Olhos(Transform pai, Vector3 centro, float distancia, Color cor)
+        static float ConstruirMonstro(Transform t, MonstroDef def, float s)
         {
-            Primitivo(PrimitiveType.Sphere, pai, "OlhoE",
-                      centro + new Vector3(-distancia, 0f, 0f),
-                      Vector3.one * 0.11f, cor, 1.2f);
-            Primitivo(PrimitiveType.Sphere, pai, "OlhoD",
-                      centro + new Vector3(distancia, 0f, 0f),
-                      Vector3.one * 0.11f, cor, 1.2f);
+            string m = def.modelo;
+            // Chefes/elites: nome do FBX nao diz o tipo; mapa explicito.
+            if (m == "Chefe_Vulcao") return MonstroGolem(t, def, s, true);
+            if (m == "Chefe_Deserto" || m == "Chefe_Gelo" || m == "Chefe_Final")
+                return MonstroCavaleiro(t, def, s);
+            if (m == "Chefe_Ilhas") return MonstroPolvo(t, def, s, true);
+            if (m == "Chefe_Floresta") return MonstroGolem(t, def, s, true);
+            if (m == "Arena_Ilhas_Elite") return MonstroPeixe(t, def, s);
+            if (m == "Arena_Floresta_Elite") return MonstroQuadrupede(t, def, s);
+            if (m == "Arena_Gelo_Elite") return MonstroGolem(t, def, s, false);
+            if (m.StartsWith("Arena_")) return MonstroCavaleiro(t, def, s);
+
+            if (m.Contains("Slime")) return MonstroSlime(t, def, s);
+            if (m.Contains("Morcego")) return MonstroMorcego(t, def, s);
+            if (m.Contains("Golem") || m.Contains("Treant") ||
+                m.Contains("Yeti") || m.Contains("Urso"))
+                return MonstroGolem(t, def, s, false);
+            if (m.Contains("Esqueleto")) return MonstroEsqueleto(t, def, s);
+            if (m.Contains("Cacto")) return MonstroCacto(t, def, s);
+            if (m.Contains("Pinguim")) return MonstroPinguim(t, def, s);
+            if (m.Contains("Cogumelo")) return MonstroCogumelo(t, def, s);
+            if (m.Contains("Boneco")) return MonstroBonecoNeve(t, def, s);
+            if (m.Contains("Mumia")) return MonstroMumia(t, def, s);
+            if (m.Contains("Genio")) return MonstroGenio(t, def, s);
+            if (m.Contains("Elemental")) return MonstroElemental(t, def, s);
+            if (m.Contains("Cavaleiro")) return MonstroCavaleiro(t, def, s);
+            if (m.Contains("Goblin") || m.Contains("Diabrete") ||
+                m.Contains("Duende") || m.Contains("Cultista"))
+                return MonstroPequeno(t, def, s);
+            if (m.Contains("Fantasma") || m.Contains("Espectro"))
+                return MonstroFantasma(t, def, s);
+            if (m.Contains("Fenix") || m.Contains("Gaivota") ||
+                m.Contains("Coruja") || m.Contains("Fada") ||
+                m.Contains("Gargula"))
+                return MonstroAve(t, def, s);
+            if (m.Contains("Aranha")) return MonstroAranha(t, def, s);
+            if (m.Contains("Caranguejo")) return MonstroCaranguejo(t, def, s);
+            if (m.Contains("Besouro") || m.Contains("Escaravelho"))
+                return MonstroInseto(t, def, s);
+            if (m.Contains("Salamandra")) return MonstroSalamandra(t, def, s);
+            if (m.Contains("Planta")) return MonstroPlanta(t, def, s);
+            if (m.Contains("Verme")) return MonstroVerme(t, def, s);
+            if (m.Contains("Serpente")) return MonstroSerpente(t, def, s);
+            if (m.Contains("AguaViva")) return MonstroAguaViva(t, def, s);
+            if (m.Contains("Polvo")) return MonstroPolvo(t, def, s, false);
+            if (m.Contains("Sereia")) return MonstroSereia(t, def, s);
+            if (m.Contains("CavaloMarinho")) return MonstroCavaloMarinho(t, def, s);
+            if (m.Contains("Foca")) return MonstroFoca(t, def, s);
+            if (m.Contains("Tubarao") || m.Contains("Peixe"))
+                return MonstroPeixe(t, def, s);
+            if (def.forma == 1) return MonstroQuadrupede(t, def, s);
+            if (def.forma == 2) return MonstroAve(t, def, s);
+            if (def.forma == 3) return MonstroSerpente(t, def, s);
+            if (def.forma == 4) return MonstroGolem(t, def, s, false);
+            if (def.forma == 5) return MonstroPeixe(t, def, s);
+            return MonstroPequeno(t, def, s);
+        }
+
+        static float MonstroSlime(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            // Gota achatada com nucleo brilhante dentro e pingos ao pe.
+            P(t, "Corpo", PrimitiveType.Sphere, 0f, 0.62f, 0f,
+              1.75f, 1.30f, 1.60f, cor, s, 0.25f);
+            P(t, "Topo", PrimitiveType.Sphere, 0f, 1.22f, -0.05f,
+              1.05f, 0.75f, 0.95f, Color.Lerp(cor, Color.white, 0.22f), s, 0.3f);
+            P(t, "Nucleo", PrimitiveType.Sphere, 0f, 0.62f, 0.55f,
+              0.55f, 0.55f, 0.40f, det, s, 1.1f);
+            P(t, "Brilho", PrimitiveType.Sphere, -0.42f, 1.18f, 0.62f,
+              0.34f, 0.22f, 0.16f, Color.white, s, 0.8f);
+            for (int i = -1; i <= 1; i++)
+                P(t, "Pingo" + (i + 1), PrimitiveType.Sphere, i * 0.72f, 0.14f,
+                  0.45f - Mathf.Abs(i) * 0.25f, 0.42f, 0.28f, 0.42f, cor, s, 0.2f);
+            OlhosMonstro(t, 0f, 0.92f, 0.78f, 0.34f, Color.white, s, 0.19f);
+            P(t, "Boca", PrimitiveType.Sphere, 0f, 0.55f, 0.82f,
+              0.34f, 0.16f, 0.10f, Color.Lerp(cor, Color.black, 0.45f), s);
+            if (def.acessorio == 3)
+                CN(t, "CristalTopo", 0f, 1.48f, -0.10f, 0.20f, 0.62f, det, s, 6, 0.7f);
+            else if (def.acessorio == 2)
+                CN(t, "ChamaTopo", 0f, 1.45f, -0.05f, 0.24f, 0.70f, det, s, 8, 1.0f);
+            else if (def.acessorio == 1)
+            {
+                CN(t, "ChifreE", -0.45f, 1.35f, 0f, 0.12f, 0.45f, det, s, 8)
+                    .transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+                CN(t, "ChifreD", 0.45f, 1.35f, 0f, 0.12f, 0.45f, det, s, 8)
+                    .transform.localRotation = Quaternion.Euler(0f, 0f, -22f);
+            }
+            return 1.75f;
+        }
+
+        static float MonstroMorcego(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            Color asa = Color.Lerp(cor, det, 0.45f);
+            P(t, "Corpo", PrimitiveType.Sphere, 0f, 1.25f, 0f,
+              0.85f, 1.00f, 0.80f, cor, s);
+            P(t, "Barriga", PrimitiveType.Sphere, 0f, 1.12f, 0.30f,
+              0.55f, 0.70f, 0.35f, Color.Lerp(cor, Color.white, 0.35f), s);
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 1.85f, 0.12f,
+              0.68f, 0.62f, 0.62f, cor, s);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                CN(t, "Orelha" + nome, 0.26f * lado, 2.10f, 0.05f,
+                   0.15f, 0.55f, cor, s, 8)
+                    .transform.localRotation = Quaternion.Euler(0f, 0f, -14f * lado);
+                CN(t, "OrelhaDentro" + nome, 0.26f * lado, 2.12f, 0.14f,
+                   0.08f, 0.38f, det, s, 8, 0.4f)
+                    .transform.localRotation = Quaternion.Euler(0f, 0f, -14f * lado);
+                // Asa grande em dois paineis com ponta para tras.
+                PR(t, "Asa" + nome, PrimitiveType.Cube, 1.05f * lado, 1.62f, -0.10f,
+                   1.55f, 0.07f, 0.95f, asa, s, new Vector3(0f, 12f * lado, 24f * lado));
+                PR(t, "AsaPonta" + nome, PrimitiveType.Cube, 1.72f * lado, 1.30f, -0.38f,
+                   0.95f, 0.06f, 0.70f, asa, s, new Vector3(0f, 20f * lado, -18f * lado));
+                P(t, "Pe" + nome, PrimitiveType.Sphere, 0.24f * lado, 0.68f, 0.10f,
+                  0.24f, 0.18f, 0.34f, det, s);
+                CN(t, "Presa" + nome, 0.14f * lado, 1.52f, 0.42f,
+                   0.05f, 0.22f, Color.white, s, 6)
+                    .transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
+            }
+            OlhosMonstro(t, 0f, 1.92f, 0.42f, 0.18f, det, s, 0.14f);
+            P(t, "Nariz", PrimitiveType.Sphere, 0f, 1.74f, 0.46f,
+              0.18f, 0.12f, 0.10f, det, s, 0.5f);
+            return 2.45f;
+        }
+
+        static float MonstroAve(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            bool fantasma = def.modelo.Contains("Gargula");
+            P(t, "Corpo", PrimitiveType.Sphere, 0f, 1.05f, 0f,
+              0.95f, 1.15f, 1.05f, cor, s, fantasma ? 0f : 0.18f);
+            P(t, "Peito", PrimitiveType.Sphere, 0f, 0.95f, 0.38f,
+              0.62f, 0.80f, 0.40f, Color.Lerp(cor, Color.white, 0.45f), s);
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 1.78f, 0.28f,
+              0.66f, 0.62f, 0.62f, cor, s);
+            CN(t, "Bico", 0f, 1.68f, 0.62f, 0.16f, 0.48f, det, s, 8, 0.3f)
+                .transform.localRotation = Quaternion.Euler(96f, 0f, 0f);
+            for (int i = -1; i <= 1; i++)
+                CN(t, "Crista" + (i + 1), i * 0.17f, 2.05f, 0.10f - Mathf.Abs(i) * 0.08f,
+                   0.11f, 0.55f - Mathf.Abs(i) * 0.12f, det, s, 7, 0.7f)
+                    .transform.localRotation = Quaternion.Euler(-18f, 0f, -16f * i);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                PR(t, "Asa" + nome, PrimitiveType.Cube, 0.88f * lado, 1.30f, -0.12f,
+                   1.25f, 0.08f, 0.80f, Color.Lerp(cor, det, 0.35f), s,
+                   new Vector3(0f, 10f * lado, 30f * lado));
+                PR(t, "AsaBaixo" + nome, PrimitiveType.Cube, 0.78f * lado, 0.88f, -0.28f,
+                   0.95f, 0.07f, 0.62f, det, s, new Vector3(0f, 14f * lado, -12f * lado));
+                P(t, "Pe" + nome, PrimitiveType.Cube, 0.26f * lado, 0.16f, 0.18f,
+                  0.30f, 0.12f, 0.48f, det, s);
+                P(t, "Perna" + nome, PrimitiveType.Cylinder, 0.26f * lado, 0.38f, 0.05f,
+                  0.16f, 0.42f, 0.16f, det, s);
+            }
+            for (int i = -1; i <= 1; i++)
+                PR(t, "Cauda" + (i + 1), PrimitiveType.Cube, i * 0.30f, 0.72f, -0.85f,
+                   0.26f, 0.07f, 0.95f, det, s, new Vector3(28f, 16f * i, 0f), 0.45f);
+            OlhosMonstro(t, 0f, 1.86f, 0.56f, 0.19f, Color.white, s, 0.14f);
+            if (def.acessorio == 4)
+            {
+                P(t, "ChapeuAba", PrimitiveType.Cylinder, 0f, 2.12f, 0.22f,
+                  0.85f, 0.06f, 0.85f, det, s);
+                P(t, "ChapeuTopo", PrimitiveType.Cylinder, 0f, 2.30f, 0.22f,
+                  0.52f, 0.30f, 0.52f, det, s);
+            }
+            return 2.35f;
+        }
+
+        static float MonstroGolem(Transform t, MonstroDef def, float s, bool chefe)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            bool arvore = def.modelo.Contains("Treant") ||
+                          def.modelo == "Chefe_Floresta";
+            Color escuro = Color.Lerp(cor, Color.black, 0.28f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                P(t, "Perna" + nome, PrimitiveType.Cylinder, 0.42f * lado, 0.42f, 0f,
+                  0.55f, 0.85f, 0.55f, escuro, s);
+                P(t, "Pe" + nome, PrimitiveType.Cube, 0.42f * lado, 0.10f, 0.16f,
+                  0.62f, 0.22f, 0.85f, cor, s);
+                P(t, "Ombro" + nome, PrimitiveType.Sphere, 0.92f * lado, 1.78f, 0f,
+                  0.72f, 0.68f, 0.72f, cor, s);
+                PR(t, "Braco" + nome, PrimitiveType.Cylinder, 1.02f * lado, 1.05f, 0.05f,
+                   0.48f, 1.05f, 0.48f, escuro, s, new Vector3(0f, 0f, 10f * lado));
+                P(t, "Punho" + nome, PrimitiveType.Sphere, 1.12f * lado, 0.42f, 0.10f,
+                  0.62f, 0.58f, 0.62f, cor, s);
+                CN(t, "EspinhoOmbro" + nome, 0.92f * lado, 2.05f, -0.10f,
+                   0.20f, 0.62f, arvore ? det : escuro, s, 7, arvore ? 0f : 0.35f)
+                    .transform.localRotation = Quaternion.Euler(-14f, 0f, -16f * lado);
+            }
+            P(t, "Tronco", PrimitiveType.Cube, 0f, 1.38f, 0f,
+              1.45f, 1.25f, 0.95f, cor, s);
+            P(t, "PlacaPeito", PrimitiveType.Cube, 0f, 1.52f, 0.50f,
+              1.05f, 0.80f, 0.14f, escuro, s);
+            CN(t, "Nucleo", 0f, 1.45f, 0.58f, 0.30f, 0.72f, det, s, 6, 1.2f)
+                .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            P(t, "Cabeca", PrimitiveType.Cube, 0f, 2.28f, 0.05f,
+              0.68f, 0.58f, 0.62f, cor, s);
+            P(t, "Mandibula", PrimitiveType.Cube, 0f, 2.02f, 0.18f,
+              0.56f, 0.20f, 0.50f, escuro, s);
+            OlhosMonstro(t, 0f, 2.36f, 0.38f, 0.17f, det, s, 0.13f);
+            if (arvore)
+            {
+                for (int i = 0; i < 3; i++)
+                    P(t, "Copa" + i, PrimitiveType.Sphere,
+                      (i - 1) * 0.55f, 2.78f + (i == 1 ? 0.28f : 0f), -0.15f,
+                      0.95f, 0.80f, 0.90f, det, s);
+                return 3.25f;
+            }
+            CN(t, "CristalCostas", 0f, 1.95f, -0.55f, 0.28f, 1.05f, det, s, 6, 0.8f)
+                .transform.localRotation = Quaternion.Euler(-24f, 0f, 0f);
+            CN(t, "CristalCostas2", 0.48f, 1.80f, -0.55f, 0.19f, 0.75f, det, s, 6, 0.8f)
+                .transform.localRotation = Quaternion.Euler(-18f, 0f, -14f);
+            return chefe ? 2.85f : 2.70f;
+        }
+
+        static float MonstroEsqueleto(Transform t, MonstroDef def, float s)
+        {
+            Color osso = new Color(0.94f, 0.90f, 0.80f);
+            Color det = def.detalhe;
+            bool fogo = def.modelo.Contains("Flamejante");
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                PR(t, "Perna" + nome, PrimitiveType.Cylinder, 0.24f * lado, 0.45f, 0f,
+                   0.17f, 0.90f, 0.17f, osso, s, new Vector3(0f, 0f, 5f * lado));
+                P(t, "Pe" + nome, PrimitiveType.Cube, 0.28f * lado, 0.06f, 0.14f,
+                  0.26f, 0.12f, 0.46f, osso, s);
+                PR(t, "Braco" + nome, PrimitiveType.Cylinder, 0.62f * lado, 1.28f, 0.08f,
+                   0.15f, 0.85f, 0.15f, osso, s, new Vector3(-14f, 0f, 20f * lado));
+                P(t, "Mao" + nome, PrimitiveType.Sphere, 0.82f * lado, 0.88f, 0.22f,
+                  0.24f, 0.24f, 0.24f, osso, s);
+                P(t, "Ombro" + nome, PrimitiveType.Sphere, 0.48f * lado, 1.66f, 0f,
+                  0.30f, 0.28f, 0.30f, osso, s);
+            }
+            P(t, "Coluna", PrimitiveType.Cylinder, 0f, 1.30f, -0.05f,
+              0.18f, 0.85f, 0.18f, osso, s);
+            for (int i = 0; i < 3; i++)
+                PR(t, "Costela" + i, PrimitiveType.Cylinder, 0f, 1.62f - i * 0.26f, 0.08f,
+                   0.14f, 0.52f - i * 0.05f, 0.14f, osso, s, new Vector3(0f, 0f, 90f));
+            P(t, "Quadril", PrimitiveType.Cube, 0f, 0.92f, 0f,
+              0.62f, 0.24f, 0.34f, osso, s);
+            P(t, "Cranio", PrimitiveType.Sphere, 0f, 2.12f, 0.05f,
+              0.72f, 0.78f, 0.70f, osso, s);
+            P(t, "Mandibula", PrimitiveType.Cube, 0f, 1.80f, 0.20f,
+              0.44f, 0.20f, 0.40f, osso, s);
+            for (int lado = -1; lado <= 1; lado += 2)
+                P(t, lado < 0 ? "OrbitaE" : "OrbitaD", PrimitiveType.Sphere,
+                  0.17f * lado, 2.16f, 0.36f, 0.20f, 0.24f, 0.10f,
+                  new Color(0.10f, 0.08f, 0.10f), s);
+            OlhosMonstro(t, 0f, 2.16f, 0.40f, 0.17f, det, s, 0.09f);
+            CN(t, "Nariz", 0f, 1.98f, 0.40f, 0.07f, 0.18f,
+               new Color(0.10f, 0.08f, 0.10f), s, 6)
+                .transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
+            if (fogo)
+                for (int i = -1; i <= 1; i++)
+                    CN(t, "Chama" + (i + 1), i * 0.26f, 2.42f, -0.05f,
+                       0.16f, 0.62f - Mathf.Abs(i) * 0.14f, det, s, 7, 1.1f)
+                        .transform.localRotation = Quaternion.Euler(-12f, 0f, -14f * i);
+            else
+            {
+                P(t, "ChapeuAba", PrimitiveType.Cylinder, 0f, 2.46f, 0.02f,
+                  1.05f, 0.07f, 1.05f, det, s);
+                P(t, "ChapeuTopo", PrimitiveType.Cylinder, 0f, 2.62f, 0.02f,
+                  0.62f, 0.30f, 0.62f, det, s);
+                P(t, "CaveiraChapeu", PrimitiveType.Sphere, 0f, 2.62f, 0.34f,
+                  0.24f, 0.24f, 0.12f, osso, s);
+            }
+            // Espada enferrujada na mao direita.
+            PR(t, "Espada", PrimitiveType.Cube, 0.95f, 1.25f, 0.28f,
+               0.09f, 0.95f, 0.20f, new Color(0.75f, 0.78f, 0.82f), s,
+               new Vector3(0f, 0f, -24f), 0.25f);
+            return 2.85f;
+        }
+
+        static float MonstroCacto(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            P(t, "Corpo", PrimitiveType.Capsule, 0f, 1.15f, 0f,
+              0.95f, 1.05f, 0.90f, cor, s);
+            P(t, "Barriga", PrimitiveType.Sphere, 0f, 1.00f, 0.34f,
+              0.62f, 0.95f, 0.38f, Color.Lerp(cor, Color.white, 0.30f), s);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                // Braco de cacto: sai para o lado e sobe.
+                PR(t, "BracoBaixo" + nome, PrimitiveType.Cylinder, 0.68f * lado, 1.28f, 0f,
+                   0.34f, 0.55f, 0.34f, cor, s, new Vector3(0f, 0f, 90f));
+                P(t, "BracoAlto" + nome, PrimitiveType.Capsule, 0.95f * lado, 1.68f, 0f,
+                  0.38f, 0.55f, 0.38f, cor, s);
+                P(t, "Pe" + nome, PrimitiveType.Cube, 0.30f * lado, 0.08f, 0.16f,
+                  0.42f, 0.16f, 0.58f, Color.Lerp(cor, Color.black, 0.30f), s);
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                float ang = i * 1.05f;
+                CN(t, "Espinho" + i, Mathf.Cos(ang) * 0.48f,
+                   0.75f + (i % 3) * 0.55f, Mathf.Sin(ang) * 0.45f,
+                   0.05f, 0.24f, Color.white, s, 5)
+                    .transform.localRotation = Quaternion.Euler(
+                        Mathf.Sin(ang) * 70f, 0f, -Mathf.Cos(ang) * 70f);
+            }
+            OlhosMonstro(t, 0f, 1.62f, 0.46f, 0.20f, Color.white, s, 0.15f);
+            P(t, "Boca", PrimitiveType.Sphere, 0f, 1.34f, 0.50f,
+              0.30f, 0.14f, 0.10f, Color.Lerp(cor, Color.black, 0.45f), s);
+            // Flor no topo.
+            for (int i = 0; i < 5; i++)
+            {
+                float ang = i * Mathf.PI * 2f / 5f;
+                P(t, "Petala" + i, PrimitiveType.Sphere, Mathf.Cos(ang) * 0.24f,
+                  2.28f, Mathf.Sin(ang) * 0.24f, 0.30f, 0.14f, 0.30f, det, s, 0.35f);
+            }
+            P(t, "FlorCentro", PrimitiveType.Sphere, 0f, 2.34f, 0f,
+              0.26f, 0.20f, 0.26f, new Color(0.98f, 0.85f, 0.30f), s, 0.6f);
+            return 2.50f;
+        }
+
+        static float MonstroPinguim(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            Color bico = new Color(0.95f, 0.55f, 0.15f);
+            P(t, "Corpo", PrimitiveType.Sphere, 0f, 1.05f, 0f,
+              1.15f, 1.55f, 1.00f, cor, s);
+            P(t, "Barriga", PrimitiveType.Sphere, 0f, 0.95f, 0.34f,
+              0.82f, 1.25f, 0.50f, det, s);
+            P(t, "Rosto", PrimitiveType.Sphere, 0f, 1.78f, 0.28f,
+              0.72f, 0.62f, 0.45f, det, s);
+            CN(t, "Bico", 0f, 1.66f, 0.62f, 0.17f, 0.45f, bico, s, 8, 0.25f)
+                .transform.localRotation = Quaternion.Euler(96f, 0f, 0f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                PR(t, "Nadadeira" + nome, PrimitiveType.Cube, 0.72f * lado, 1.05f, 0.05f,
+                   0.28f, 0.95f, 0.55f, cor, s, new Vector3(0f, 0f, 18f * lado));
+                P(t, "Pe" + nome, PrimitiveType.Cube, 0.34f * lado, 0.08f, 0.30f,
+                  0.44f, 0.14f, 0.62f, bico, s);
+                P(t, "Bochecha" + nome, PrimitiveType.Sphere, 0.34f * lado, 1.62f, 0.48f,
+                  0.20f, 0.14f, 0.10f, new Color(0.95f, 0.60f, 0.65f), s, 0.3f);
+            }
+            OlhosMonstro(t, 0f, 1.86f, 0.52f, 0.20f,
+                         new Color(0.12f, 0.14f, 0.22f), s, 0.13f);
+            // Elmo de guerreiro com penacho.
+            P(t, "Elmo", PrimitiveType.Sphere, 0f, 2.02f, -0.02f,
+              0.82f, 0.55f, 0.82f, new Color(0.78f, 0.82f, 0.90f), s, 0.3f);
+            PR(t, "Penacho", PrimitiveType.Cube, 0f, 2.38f, -0.05f,
+               0.14f, 0.42f, 0.70f, new Color(0.88f, 0.25f, 0.28f), s,
+               new Vector3(-12f, 0f, 0f));
+            PR(t, "Lanca", PrimitiveType.Cylinder, 0.92f, 1.25f, 0.25f,
+               0.09f, 1.15f, 0.09f, new Color(0.50f, 0.36f, 0.20f), s,
+               new Vector3(0f, 0f, -10f));
+            CN(t, "LancaPonta", 1.12f, 2.42f, 0.25f, 0.14f, 0.42f,
+               new Color(0.85f, 0.92f, 1.00f), s, 8, 0.7f)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, -10f);
+            return 2.55f;
+        }
+
+        static float MonstroCogumelo(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            P(t, "Caule", PrimitiveType.Cylinder, 0f, 0.85f, 0f,
+              0.85f, 0.85f, 0.80f, cor, s);
+            P(t, "Barriga", PrimitiveType.Sphere, 0f, 0.78f, 0.30f,
+              0.58f, 0.75f, 0.36f, Color.Lerp(cor, Color.white, 0.35f), s);
+            P(t, "Chapeu", PrimitiveType.Sphere, 0f, 1.85f, 0f,
+              1.85f, 0.95f, 1.75f, det, s, 0.15f);
+            P(t, "ChapeuBaixo", PrimitiveType.Cylinder, 0f, 1.58f, 0f,
+              1.55f, 0.14f, 1.45f, Color.Lerp(det, Color.white, 0.45f), s);
+            float[,] pintas = { { -0.55f, 2.18f, 0.35f }, { 0.45f, 2.26f, 0.28f },
+                                { 0.05f, 2.34f, -0.30f }, { -0.25f, 2.05f, 0.68f },
+                                { 0.72f, 1.98f, -0.25f } };
+            for (int i = 0; i < 5; i++)
+                P(t, "Pinta" + i, PrimitiveType.Sphere, pintas[i, 0], pintas[i, 1],
+                  pintas[i, 2], 0.34f, 0.16f, 0.34f, Color.white, s, 0.3f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                PR(t, "Braco" + nome, PrimitiveType.Cylinder, 0.58f * lado, 0.95f, 0.10f,
+                   0.22f, 0.62f, 0.22f, cor, s, new Vector3(0f, 0f, 28f * lado));
+                P(t, "Pe" + nome, PrimitiveType.Cube, 0.30f * lado, 0.08f, 0.18f,
+                  0.40f, 0.16f, 0.55f, Color.Lerp(det, Color.black, 0.25f), s);
+            }
+            OlhosMonstro(t, 0f, 1.18f, 0.44f, 0.20f,
+                         new Color(0.20f, 0.14f, 0.10f), s, 0.14f);
+            P(t, "Boca", PrimitiveType.Sphere, 0f, 0.92f, 0.48f,
+              0.28f, 0.13f, 0.10f, new Color(0.35f, 0.22f, 0.16f), s);
+            // Esporos brilhando em volta (veneno).
+            for (int i = 0; i < 4; i++)
+            {
+                float ang = i * 1.7f;
+                P(t, "Esporo" + i, PrimitiveType.Sphere, Mathf.Cos(ang) * 1.05f,
+                  1.35f + (i % 2) * 0.45f, Mathf.Sin(ang) * 0.85f,
+                  0.17f, 0.17f, 0.17f, new Color(0.65f, 0.95f, 0.45f), s, 1.2f);
+            }
+            return 2.45f;
+        }
+
+        static float MonstroBonecoNeve(Transform t, MonstroDef def, float s)
+        {
+            Color neve = def.cor, det = def.detalhe;
+            P(t, "Base", PrimitiveType.Sphere, 0f, 0.55f, 0f,
+              1.45f, 1.10f, 1.35f, neve, s, 0.12f);
+            P(t, "Meio", PrimitiveType.Sphere, 0f, 1.38f, 0f,
+              1.05f, 0.95f, 0.95f, neve, s, 0.12f);
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 2.08f, 0f,
+              0.78f, 0.75f, 0.75f, neve, s, 0.12f);
+            CN(t, "Cenoura", 0f, 2.02f, 0.42f, 0.11f, 0.55f, det, s, 8, 0.3f)
+                .transform.localRotation = Quaternion.Euler(96f, 0f, 0f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                PR(t, "BracoGalho" + nome, PrimitiveType.Cylinder, 0.78f * lado, 1.55f, 0f,
+                   0.11f, 0.75f, 0.11f, new Color(0.42f, 0.30f, 0.18f), s,
+                   new Vector3(0f, 0f, 52f * lado));
+                PR(t, "DedoGalho" + nome, PrimitiveType.Cylinder, 1.12f * lado, 1.88f, 0f,
+                   0.07f, 0.42f, 0.07f, new Color(0.42f, 0.30f, 0.18f), s,
+                   new Vector3(0f, 0f, 18f * lado));
+            }
+            for (int i = 0; i < 3; i++)
+                P(t, "Botao" + i, PrimitiveType.Sphere, 0f, 1.58f - i * 0.34f, 0.48f,
+                  0.15f, 0.15f, 0.10f, new Color(0.15f, 0.15f, 0.20f), s);
+            OlhosMonstro(t, 0f, 2.20f, 0.36f, 0.17f,
+                         new Color(0.12f, 0.14f, 0.22f), s, 0.11f);
+            P(t, "Cachecol", PrimitiveType.Cylinder, 0f, 1.78f, 0f,
+              0.72f, 0.20f, 0.72f, new Color(0.88f, 0.25f, 0.28f), s);
+            PR(t, "CachecolPonta", PrimitiveType.Cube, 0.32f, 1.42f, 0.42f,
+               0.30f, 0.62f, 0.10f, new Color(0.88f, 0.25f, 0.28f), s,
+               new Vector3(0f, 0f, 10f));
+            P(t, "ChapeuAba", PrimitiveType.Cylinder, 0f, 2.44f, 0f,
+              0.95f, 0.07f, 0.95f, new Color(0.20f, 0.22f, 0.34f), s);
+            P(t, "ChapeuTopo", PrimitiveType.Cylinder, 0f, 2.66f, 0f,
+              0.60f, 0.42f, 0.60f, new Color(0.20f, 0.22f, 0.34f), s);
+            return 2.90f;
+        }
+
+        static float MonstroMumia(Transform t, MonstroDef def, float s)
+        {
+            Color faixa = def.cor, det = def.detalhe;
+            Color faixaEscura = Color.Lerp(faixa, det, 0.45f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                P(t, "Perna" + nome, PrimitiveType.Cylinder, 0.24f * lado, 0.45f, 0f,
+                   0.34f, 0.90f, 0.34f, faixa, s);
+                P(t, "Pe" + nome, PrimitiveType.Cube, 0.24f * lado, 0.07f, 0.18f,
+                  0.36f, 0.14f, 0.58f, faixaEscura, s);
+                // Bracos esticados para a frente, jeito de mumia.
+                PR(t, "Braco" + nome, PrimitiveType.Cylinder, 0.42f * lado, 1.52f, 0.42f,
+                   0.26f, 0.80f, 0.26f, faixa, s, new Vector3(88f, 0f, 0f));
+                P(t, "Mao" + nome, PrimitiveType.Sphere, 0.42f * lado, 1.48f, 0.88f,
+                  0.28f, 0.26f, 0.28f, faixaEscura, s);
+            }
+            P(t, "Tronco", PrimitiveType.Capsule, 0f, 1.35f, 0f,
+              0.88f, 0.72f, 0.68f, faixa, s);
+            for (int i = 0; i < 4; i++)
+                PR(t, "Faixa" + i, PrimitiveType.Cube, 0f, 1.72f - i * 0.30f, 0.30f,
+                   0.86f, 0.15f, 0.16f, i % 2 == 0 ? faixaEscura : faixa, s,
+                   new Vector3(0f, 0f, i % 2 == 0 ? 9f : -9f));
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 2.18f, 0.05f,
+              0.66f, 0.70f, 0.64f, faixa, s);
+            PR(t, "FaixaCabeca", PrimitiveType.Cube, 0f, 2.34f, 0.28f,
+               0.68f, 0.18f, 0.20f, faixaEscura, s, new Vector3(0f, 0f, 14f));
+            PR(t, "FaixaSolta", PrimitiveType.Cube, -0.48f, 1.85f, -0.15f,
+               0.18f, 0.75f, 0.06f, faixaEscura, s, new Vector3(10f, 0f, 16f));
+            // Um olho so aparecendo entre as faixas.
+            P(t, "OlhoUnico", PrimitiveType.Sphere, 0.12f, 2.16f, 0.36f,
+              0.16f, 0.20f, 0.10f, new Color(0.95f, 0.80f, 0.25f), s, 1.2f);
+            P(t, "PupilaUnica", PrimitiveType.Sphere, 0.12f, 2.16f, 0.42f,
+              0.07f, 0.10f, 0.05f, new Color(0.08f, 0.06f, 0.08f), s);
+            P(t, "Boca", PrimitiveType.Cube, 0f, 1.92f, 0.34f,
+              0.30f, 0.09f, 0.08f, Color.Lerp(faixa, Color.black, 0.5f), s);
+            return 2.55f;
+        }
+
+        static float MonstroGenio(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            // Sem pernas: cauda de fumaca em espiral saindo da lampada.
+            for (int i = 0; i < 4; i++)
+                P(t, "Fumaca" + i, PrimitiveType.Sphere,
+                  Mathf.Sin(i * 1.4f) * 0.22f, 0.28f + i * 0.30f, -0.05f,
+                  0.72f - i * 0.10f, 0.42f, 0.66f - i * 0.08f,
+                  Color.Lerp(cor, Color.white, 0.25f + i * 0.12f), s, 0.35f);
+            P(t, "Lampada", PrimitiveType.Sphere, 0f, 0.22f, 0.55f,
+              0.85f, 0.42f, 0.55f, det, s, 0.7f);
+            CN(t, "LampadaBico", 0f, 0.30f, 1.00f, 0.14f, 0.55f, det, s, 8, 0.7f)
+                .transform.localRotation = Quaternion.Euler(96f, 0f, 0f);
+            P(t, "Tronco", PrimitiveType.Capsule, 0f, 1.72f, 0f,
+              0.95f, 0.62f, 0.72f, cor, s, 0.2f);
+            P(t, "Peito", PrimitiveType.Sphere, 0f, 1.82f, 0.30f,
+              0.66f, 0.70f, 0.36f, Color.Lerp(cor, Color.white, 0.30f), s);
+            P(t, "Colete", PrimitiveType.Cube, 0f, 1.66f, 0.34f,
+              0.80f, 0.55f, 0.14f, det, s, 0.35f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                P(t, "Ombro" + nome, PrimitiveType.Sphere, 0.58f * lado, 1.98f, 0f,
+                  0.42f, 0.40f, 0.42f, cor, s);
+                PR(t, "Braco" + nome, PrimitiveType.Cylinder, 0.78f * lado, 1.55f, 0.15f,
+                   0.30f, 0.80f, 0.30f, cor, s, new Vector3(-18f, 0f, 24f * lado));
+                P(t, "Pulseira" + nome, PrimitiveType.Cylinder, 0.94f * lado, 1.22f, 0.28f,
+                  0.38f, 0.16f, 0.38f, det, s, 0.6f);
+            }
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 2.42f, 0.08f,
+              0.66f, 0.68f, 0.64f, cor, s);
+            P(t, "Barba", PrimitiveType.Sphere, 0f, 2.18f, 0.30f,
+              0.48f, 0.42f, 0.30f, Color.Lerp(cor, Color.black, 0.35f), s);
+            P(t, "Turbante", PrimitiveType.Sphere, 0f, 2.72f, 0f,
+              0.78f, 0.52f, 0.78f, det, s, 0.35f);
+            P(t, "Gema", PrimitiveType.Sphere, 0f, 2.72f, 0.40f,
+              0.24f, 0.28f, 0.14f, new Color(0.90f, 0.25f, 0.45f), s, 1.0f);
+            OlhosMonstro(t, 0f, 2.48f, 0.40f, 0.17f, Color.white, s, 0.13f);
+            return 3.00f;
+        }
+
+        static float MonstroElemental(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            // Corpo flutuante de pedacos orbitando um nucleo.
+            P(t, "Nucleo", PrimitiveType.Sphere, 0f, 1.45f, 0.15f,
+              0.62f, 0.62f, 0.55f, det, s, 1.3f);
+            P(t, "Tronco", PrimitiveType.Sphere, 0f, 1.55f, -0.18f,
+              1.15f, 1.25f, 0.95f, cor, s, 0.45f);
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 2.38f, 0.05f,
+              0.66f, 0.62f, 0.62f, cor, s, 0.45f);
+            CN(t, "CristalCabeca", 0f, 2.62f, -0.05f, 0.18f, 0.62f, det, s, 6, 1.0f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                P(t, "Ombro" + nome, PrimitiveType.Sphere, 0.78f * lado, 1.95f, 0f,
+                  0.52f, 0.50f, 0.52f, cor, s, 0.4f);
+                PR(t, "Braco" + nome, PrimitiveType.Cylinder, 0.95f * lado, 1.35f, 0.12f,
+                   0.34f, 0.85f, 0.34f, cor, s, new Vector3(-12f, 0f, 16f * lado), 0.4f);
+                P(t, "Mao" + nome, PrimitiveType.Sphere, 1.08f * lado, 0.88f, 0.22f,
+                  0.44f, 0.44f, 0.44f, det, s, 0.9f);
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                float ang = i * Mathf.PI * 2f / 5f;
+                P(t, "Pedaco" + i, PrimitiveType.Sphere, Mathf.Cos(ang) * 0.85f,
+                  0.62f + (i % 2) * 0.30f, Mathf.Sin(ang) * 0.70f,
+                  0.36f, 0.36f, 0.36f, i % 2 == 0 ? cor : det, s, 0.8f);
+            }
+            CN(t, "CaudaEnergia", 0f, 0.05f, -0.10f, 0.42f, 0.85f, cor, s, 9, 0.7f)
+                .transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
+            OlhosMonstro(t, 0f, 2.44f, 0.36f, 0.17f, det, s, 0.13f);
+            return 3.05f;
+        }
+
+        static float MonstroCavaleiro(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            Color metal = Color.Lerp(cor, new Color(0.80f, 0.84f, 0.92f), 0.45f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                P(t, "Perna" + nome, PrimitiveType.Cylinder, 0.26f * lado, 0.48f, 0f,
+                   0.36f, 0.95f, 0.38f, cor, s);
+                P(t, "Bota" + nome, PrimitiveType.Cube, 0.26f * lado, 0.09f, 0.16f,
+                  0.40f, 0.18f, 0.62f, Color.Lerp(cor, Color.black, 0.35f), s);
+                P(t, "Ombreira" + nome, PrimitiveType.Sphere, 0.66f * lado, 1.82f, 0f,
+                   0.52f, 0.46f, 0.52f, metal, s, 0.25f);
+                PR(t, "Braco" + nome, PrimitiveType.Cylinder, 0.72f * lado, 1.30f, 0.08f,
+                   0.30f, 0.85f, 0.30f, cor, s, new Vector3(-10f, 0f, 14f * lado));
+            }
+            P(t, "Tronco", PrimitiveType.Cube, 0f, 1.48f, 0f,
+              1.05f, 1.05f, 0.72f, cor, s);
+            P(t, "Peitoral", PrimitiveType.Cube, 0f, 1.58f, 0.38f,
+              0.85f, 0.80f, 0.14f, metal, s, 0.3f);
+            P(t, "Emblema", PrimitiveType.Sphere, 0f, 1.62f, 0.48f,
+              0.34f, 0.40f, 0.14f, det, s, 1.0f);
+            PR(t, "Capa", PrimitiveType.Cube, 0f, 1.15f, -0.48f,
+               1.05f, 1.85f, 0.10f, Color.Lerp(det, Color.black, 0.30f), s,
+               new Vector3(9f, 0f, 0f));
+            P(t, "Elmo", PrimitiveType.Sphere, 0f, 2.30f, 0.02f,
+              0.72f, 0.78f, 0.72f, metal, s, 0.3f);
+            P(t, "Visor", PrimitiveType.Cube, 0f, 2.28f, 0.34f,
+              0.56f, 0.16f, 0.12f, new Color(0.08f, 0.08f, 0.14f), s);
+            OlhosMonstro(t, 0f, 2.28f, 0.42f, 0.15f, det, s, 0.10f);
+            for (int i = -1; i <= 1; i++)
+                CN(t, "ChifreElmo" + (i + 1), i * 0.34f, 2.62f, -0.05f,
+                   0.11f, 0.58f - Mathf.Abs(i) * 0.16f, det, s, 7, 0.7f)
+                    .transform.localRotation = Quaternion.Euler(-14f, 0f, -20f * i);
+            // Espada erguida e escudo na frente.
+            PR(t, "Espada", PrimitiveType.Cube, 0.98f, 1.85f, 0.30f,
+               0.11f, 1.35f, 0.26f, new Color(0.88f, 0.92f, 0.98f), s,
+               new Vector3(0f, 0f, -16f), 0.6f);
+            P(t, "GuardaEspada", PrimitiveType.Cube, 0.80f, 1.22f, 0.30f,
+              0.42f, 0.10f, 0.30f, det, s, 0.5f);
+            PR(t, "Escudo", PrimitiveType.Cylinder, -0.88f, 1.25f, 0.38f,
+               0.95f, 0.10f, 0.95f, metal, s, new Vector3(90f, 0f, 0f), 0.25f);
+            P(t, "EscudoCentro", PrimitiveType.Sphere, -0.88f, 1.25f, 0.50f,
+              0.34f, 0.34f, 0.16f, det, s, 0.9f);
+            return 3.05f;
+        }
+
+        static float MonstroPequeno(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            bool cultista = def.modelo.Contains("Cultista");
+            bool diabrete = def.modelo.Contains("Diabrete");
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                P(t, "Perna" + nome, PrimitiveType.Cylinder, 0.22f * lado, 0.36f, 0f,
+                   0.30f, 0.72f, 0.30f, Color.Lerp(cor, Color.black, 0.25f), s);
+                P(t, "Pe" + nome, PrimitiveType.Cube, 0.22f * lado, 0.07f, 0.16f,
+                  0.34f, 0.14f, 0.52f, Color.Lerp(cor, Color.black, 0.40f), s);
+                PR(t, "Braco" + nome, PrimitiveType.Cylinder, 0.58f * lado, 1.05f, 0.10f,
+                   0.24f, 0.72f, 0.24f, cor, s, new Vector3(-16f, 0f, 22f * lado));
+                P(t, "Mao" + nome, PrimitiveType.Sphere, 0.76f * lado, 0.72f, 0.24f,
+                  0.26f, 0.26f, 0.26f, cor, s);
+                // Orelha comprida de goblin/duende.
+                CN(t, "Orelha" + nome, 0.52f * lado, 1.92f, -0.02f,
+                   0.13f, 0.72f, cor, s, 7)
+                    .transform.localRotation = Quaternion.Euler(0f, 0f, -72f * lado);
+            }
+            if (cultista)
+                CN(t, "Manto", 0f, 0.05f, -0.08f, 0.72f, 1.85f, cor, s, 12);
+            else
+            {
+                P(t, "Tronco", PrimitiveType.Capsule, 0f, 1.12f, 0f,
+                  0.82f, 0.58f, 0.62f, cor, s);
+                P(t, "Colete", PrimitiveType.Cube, 0f, 1.16f, 0.30f,
+                  0.68f, 0.62f, 0.14f, det, s, 0.25f);
+                P(t, "Cinto", PrimitiveType.Cylinder, 0f, 0.80f, 0f,
+                  0.72f, 0.16f, 0.62f, Color.Lerp(det, Color.black, 0.30f), s);
+            }
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 1.88f, 0.08f,
+              0.80f, 0.76f, 0.74f, cultista ? Color.Lerp(cor, Color.black, 0.45f) : cor, s);
+            if (cultista)
+            {
+                CN(t, "Capuz", 0f, 1.95f, -0.10f, 0.55f, 0.95f, cor, s, 11)
+                    .transform.localRotation = Quaternion.Euler(-14f, 0f, 0f);
+                P(t, "Simbolo", PrimitiveType.Sphere, 0f, 1.30f, 0.48f,
+                  0.30f, 0.36f, 0.12f, det, s, 1.1f);
+            }
+            if (diabrete)
+            {
+                for (int lado = -1; lado <= 1; lado += 2)
+                    CN(t, lado < 0 ? "ChifreE" : "ChifreD", 0.30f * lado, 2.22f, 0f,
+                       0.11f, 0.52f, det, s, 7, 0.6f)
+                        .transform.localRotation = Quaternion.Euler(0f, 0f, -24f * lado);
+                PR(t, "Cauda", PrimitiveType.Cylinder, 0f, 0.75f, -0.55f,
+                   0.13f, 0.75f, 0.13f, cor, s, new Vector3(58f, 0f, 0f));
+                CN(t, "CaudaPonta", 0f, 1.12f, -0.95f, 0.16f, 0.40f, det, s, 7, 0.7f);
+                for (int lado = -1; lado <= 1; lado += 2)
+                    PR(t, lado < 0 ? "AsaE" : "AsaD", PrimitiveType.Cube,
+                       0.72f * lado, 1.55f, -0.32f, 0.85f, 0.06f, 0.55f, det, s,
+                       new Vector3(0f, 14f * lado, 28f * lado), 0.4f);
+            }
+            OlhosMonstro(t, 0f, 1.94f, 0.44f, 0.20f,
+                         cultista || diabrete ? det : Color.white, s, 0.15f);
+            P(t, "Boca", PrimitiveType.Sphere, 0f, 1.68f, 0.46f,
+              0.34f, 0.15f, 0.10f, Color.Lerp(cor, Color.black, 0.50f), s);
+            CN(t, "Presa", 0.14f, 1.56f, 0.48f, 0.05f, 0.20f, Color.white, s, 5);
+            PR(t, "Adaga", PrimitiveType.Cube, 0.88f, 0.95f, 0.34f,
+               0.08f, 0.62f, 0.16f, new Color(0.85f, 0.88f, 0.92f), s,
+               new Vector3(0f, 0f, -28f), 0.4f);
+            return 2.55f;
+        }
+
+        static float MonstroFantasma(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 1.95f, 0.05f,
+              0.95f, 0.95f, 0.90f, cor, s, 0.55f);
+            CN(t, "Manto", 0f, 0.35f, -0.05f, 0.78f, 1.75f, cor, s, 13, 0.45f);
+            for (int i = -2; i <= 2; i++)
+                P(t, "BarraManto" + (i + 2), PrimitiveType.Sphere, i * 0.34f,
+                  0.38f + (i % 2 == 0 ? 0.10f : 0f), 0.28f - Mathf.Abs(i) * 0.10f,
+                  0.38f, 0.42f, 0.38f, Color.Lerp(cor, det, 0.30f), s, 0.5f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                PR(t, "Braco" + nome, PrimitiveType.Cylinder, 0.72f * lado, 1.45f, 0.18f,
+                   0.26f, 0.80f, 0.26f, cor, s, new Vector3(-24f, 0f, 38f * lado), 0.45f);
+                P(t, "Mao" + nome, PrimitiveType.Sphere, 1.02f * lado, 1.18f, 0.38f,
+                  0.32f, 0.32f, 0.32f, det, s, 0.8f);
+            }
+            OlhosMonstro(t, 0f, 2.05f, 0.48f, 0.22f, det, s, 0.16f);
+            P(t, "Boca", PrimitiveType.Sphere, 0f, 1.68f, 0.50f,
+              0.30f, 0.38f, 0.12f, Color.Lerp(cor, Color.black, 0.55f), s);
+            P(t, "Aura", PrimitiveType.Cylinder, 0f, 0.10f, 0f,
+              1.70f, 0.08f, 1.70f, det, s, 0.9f);
+            return 2.50f;
+        }
+
+        static float MonstroQuadrupede(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            bool javali = def.modelo.Contains("Javali");
+            float corpoY = javali ? 0.92f : 1.02f;
+            PR(t, "Corpo", PrimitiveType.Capsule, 0f, corpoY, -0.10f,
+               0.95f, 0.85f, 0.95f, cor, s, new Vector3(90f, 0f, 0f));
+            P(t, "Peito", PrimitiveType.Sphere, 0f, corpoY, 0.55f,
+              0.85f, 0.90f, 0.70f, Color.Lerp(cor, Color.white, 0.22f), s);
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, corpoY + 0.38f, 1.05f,
+              0.68f, 0.62f, 0.72f, cor, s);
+            P(t, "Focinho", PrimitiveType.Cube, 0f, corpoY + 0.22f, 1.48f,
+              0.44f, 0.34f, 0.48f, Color.Lerp(cor, det, 0.35f), s);
+            P(t, "Nariz", PrimitiveType.Sphere, 0f, corpoY + 0.32f, 1.72f,
+              0.24f, 0.18f, 0.14f, new Color(0.16f, 0.12f, 0.14f), s);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                CN(t, "Orelha" + nome, 0.28f * lado, corpoY + 0.68f, 0.88f,
+                   0.15f, 0.45f, cor, s, 7)
+                    .transform.localRotation = Quaternion.Euler(-10f, 0f, -16f * lado);
+                if (javali)
+                    CN(t, "Presa" + nome, 0.26f * lado, corpoY + 0.02f, 1.55f,
+                       0.07f, 0.42f, det, s, 6)
+                        .transform.localRotation = Quaternion.Euler(-24f, 0f, -18f * lado);
+                for (int frente = 0; frente < 2; frente++)
+                {
+                    P(t, "Pata" + nome + frente, PrimitiveType.Cylinder,
+                      0.36f * lado, 0.42f, frente == 0 ? 0.52f : -0.68f,
+                      0.30f, 0.85f, 0.30f, Color.Lerp(cor, Color.black, 0.20f), s);
+                    P(t, "Pe" + nome + frente, PrimitiveType.Cube,
+                      0.36f * lado, 0.07f, (frente == 0 ? 0.62f : -0.58f),
+                      0.36f, 0.14f, 0.50f, Color.Lerp(cor, Color.black, 0.35f), s);
+                }
+            }
+            PR(t, "Cauda", PrimitiveType.Cylinder, 0f, corpoY + 0.28f, -1.12f,
+               0.20f, 0.75f, 0.20f, cor, s, new Vector3(52f, 0f, 0f));
+            P(t, "CaudaPonta", PrimitiveType.Sphere, 0f, corpoY + 0.72f, -1.48f,
+              0.34f, 0.34f, 0.34f, det, s, 0.4f);
+            // Crista de pelo/espinhos nas costas.
+            for (int i = 0; i < 3; i++)
+                CN(t, "Crista" + i, 0f, corpoY + 0.52f, 0.35f - i * 0.55f,
+                   0.16f, 0.48f - i * 0.07f, det, s, 7, 0.35f)
+                    .transform.localRotation = Quaternion.Euler(-16f, 0f, 0f);
+            OlhosMonstro(t, 0f, corpoY + 0.50f, 1.38f, 0.22f, det, s, 0.12f);
+            return corpoY + 1.15f;
+        }
+
+        static float MonstroInseto(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            P(t, "Casco", PrimitiveType.Sphere, 0f, 0.92f, -0.15f,
+              1.45f, 1.05f, 1.85f, cor, s, 0.22f);
+            P(t, "CascoLinha", PrimitiveType.Cube, 0f, 1.42f, -0.20f,
+              0.14f, 0.18f, 1.55f, det, s, 0.6f);
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 0.82f, 0.95f,
+              0.78f, 0.68f, 0.72f, Color.Lerp(cor, Color.black, 0.18f), s);
+            CN(t, "Chifre", 0f, 1.05f, 1.35f, 0.16f, 0.95f, det, s, 8, 0.55f)
+                .transform.localRotation = Quaternion.Euler(58f, 0f, 0f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                PR(t, "Antena" + nome, PrimitiveType.Cylinder, 0.34f * lado, 1.42f, 1.10f,
+                   0.07f, 0.62f, 0.07f, det, s, new Vector3(28f, 0f, -30f * lado));
+                P(t, "AntenaPonta" + nome, PrimitiveType.Sphere, 0.52f * lado, 1.72f, 1.28f,
+                  0.17f, 0.17f, 0.17f, det, s, 0.9f);
+                PR(t, "Asa" + nome, PrimitiveType.Cube, 0.78f * lado, 1.28f, -0.55f,
+                   0.85f, 0.06f, 1.15f, Color.Lerp(cor, Color.white, 0.45f), s,
+                   new Vector3(-8f, 16f * lado, 22f * lado), 0.35f);
+                for (int i = 0; i < 3; i++)
+                    PR(t, "Perna" + nome + i, PrimitiveType.Cylinder,
+                       0.82f * lado, 0.45f, 0.62f - i * 0.62f,
+                       0.15f, 0.85f, 0.15f, Color.Lerp(cor, Color.black, 0.30f), s,
+                       new Vector3((i - 1) * 22f, 0f, 48f * lado));
+            }
+            OlhosMonstro(t, 0f, 0.95f, 1.28f, 0.24f, det, s, 0.14f);
+            P(t, "Mandibula", PrimitiveType.Cube, 0f, 0.58f, 1.30f,
+              0.55f, 0.18f, 0.28f, det, s, 0.4f);
+            return 1.95f;
+        }
+
+        static float MonstroAranha(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            P(t, "Abdomen", PrimitiveType.Sphere, 0f, 1.12f, -0.72f,
+              1.35f, 1.20f, 1.45f, cor, s, 0.2f);
+            P(t, "MarcaAbdomen", PrimitiveType.Sphere, 0f, 1.55f, -0.85f,
+              0.55f, 0.35f, 0.70f, det, s, 0.9f);
+            P(t, "Torax", PrimitiveType.Sphere, 0f, 0.98f, 0.42f,
+              0.92f, 0.82f, 0.95f, Color.Lerp(cor, Color.black, 0.20f), s);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                for (int i = 0; i < 4; i++)
+                {
+                    float z = 0.78f - i * 0.48f;
+                    PR(t, "PernaAlta" + nome + i, PrimitiveType.Cylinder,
+                       0.95f * lado, 1.18f, z, 0.14f, 0.95f, 0.14f, cor, s,
+                       new Vector3((i - 1.5f) * 18f, 0f, 58f * lado));
+                    PR(t, "PernaBaixa" + nome + i, PrimitiveType.Cylinder,
+                       1.48f * lado, 0.55f, z + (i - 1.5f) * 0.18f,
+                       0.11f, 1.05f, 0.11f, Color.Lerp(cor, Color.black, 0.25f), s,
+                       new Vector3((i - 1.5f) * 14f, 0f, -18f * lado));
+                }
+                CN(t, "Presa" + nome, 0.22f * lado, 0.72f, 0.92f,
+                   0.09f, 0.42f, det, s, 6, 0.6f)
+                    .transform.localRotation = Quaternion.Euler(155f, 0f, -12f * lado);
+            }
+            OlhosMonstro(t, 0f, 1.12f, 0.88f, 0.20f, det, s, 0.13f);
+            OlhosMonstro(t, 0f, 1.34f, 0.82f, 0.30f, det, s, 0.09f);
+            return 1.95f;
+        }
+
+        static float MonstroCaranguejo(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            P(t, "Casco", PrimitiveType.Sphere, 0f, 0.85f, -0.10f,
+              1.95f, 1.00f, 1.45f, cor, s, 0.18f);
+            P(t, "CascoTopo", PrimitiveType.Sphere, 0f, 1.22f, -0.18f,
+              1.35f, 0.62f, 1.05f, Color.Lerp(cor, Color.white, 0.20f), s);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                PR(t, "BracoGarra" + nome, PrimitiveType.Cylinder, 1.05f * lado, 0.85f, 0.55f,
+                   0.30f, 0.80f, 0.30f, cor, s, new Vector3(55f, 0f, 38f * lado));
+                P(t, "Garra" + nome, PrimitiveType.Sphere, 1.38f * lado, 1.12f, 1.02f,
+                  0.72f, 0.82f, 0.72f, cor, s, 0.2f);
+                CN(t, "GarraPontaA" + nome, 1.38f * lado, 1.48f, 1.28f,
+                   0.20f, 0.62f, det, s, 8, 0.35f)
+                    .transform.localRotation = Quaternion.Euler(38f, 0f, -18f * lado);
+                CN(t, "GarraPontaB" + nome, 1.62f * lado, 1.38f, 1.18f,
+                   0.16f, 0.52f, det, s, 8, 0.35f)
+                    .transform.localRotation = Quaternion.Euler(38f, 0f, 24f * lado);
+                for (int i = 0; i < 3; i++)
+                    PR(t, "Perna" + nome + i, PrimitiveType.Cylinder,
+                       1.05f * lado, 0.42f, 0.28f - i * 0.52f,
+                       0.16f, 0.95f, 0.16f, Color.Lerp(cor, Color.black, 0.22f), s,
+                       new Vector3((i - 1) * 20f, 0f, 52f * lado));
+                P(t, "OlhoHaste" + nome, PrimitiveType.Cylinder, 0.30f * lado, 1.52f, 0.55f,
+                  0.11f, 0.48f, 0.11f, cor, s);
+            }
+            OlhosMonstro(t, 0f, 1.82f, 0.60f, 0.30f, Color.white, s, 0.15f);
+            P(t, "Boca", PrimitiveType.Cube, 0f, 0.72f, 0.68f,
+              0.62f, 0.16f, 0.16f, det, s, 0.4f);
+            return 2.05f;
+        }
+
+        static float MonstroSalamandra(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            PR(t, "Corpo", PrimitiveType.Capsule, 0f, 0.68f, -0.05f,
+               0.92f, 0.95f, 0.92f, cor, s, new Vector3(90f, 0f, 0f), 0.2f);
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 0.82f, 1.00f,
+              0.78f, 0.62f, 0.82f, cor, s, 0.2f);
+            P(t, "Focinho", PrimitiveType.Sphere, 0f, 0.68f, 1.42f,
+              0.58f, 0.40f, 0.50f, Color.Lerp(cor, det, 0.35f), s);
+            CN(t, "Cauda", 0f, 0.55f, -1.05f, 0.34f, 1.55f, cor, s, 9, 0.25f)
+                .transform.localRotation = Quaternion.Euler(-96f, 0f, 0f);
+            CN(t, "CaudaChama", 0f, 0.72f, -1.95f, 0.24f, 0.72f, det, s, 8, 1.1f)
+                .transform.localRotation = Quaternion.Euler(-72f, 0f, 0f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                for (int frente = 0; frente < 2; frente++)
+                {
+                    PR(t, "Pata" + nome + frente, PrimitiveType.Cylinder,
+                       0.62f * lado, 0.38f, frente == 0 ? 0.62f : -0.72f,
+                       0.28f, 0.72f, 0.28f, cor, s,
+                       new Vector3(0f, 0f, 34f * lado));
+                    P(t, "Pe" + nome + frente, PrimitiveType.Sphere,
+                      0.86f * lado, 0.12f, frente == 0 ? 0.72f : -0.82f,
+                      0.40f, 0.20f, 0.48f, det, s, 0.4f);
+                }
+                P(t, "Mancha" + nome, PrimitiveType.Sphere, 0.42f * lado, 1.02f, -0.15f,
+                  0.34f, 0.22f, 0.50f, det, s, 0.8f);
+            }
+            for (int i = 0; i < 4; i++)
+                CN(t, "Crista" + i, 0f, 1.12f - i * 0.08f, 0.55f - i * 0.48f,
+                   0.15f, 0.52f - i * 0.06f, det, s, 7, 0.9f)
+                    .transform.localRotation = Quaternion.Euler(-18f, 0f, 0f);
+            OlhosMonstro(t, 0f, 0.98f, 1.34f, 0.24f, Color.white, s, 0.13f);
+            return 1.70f;
+        }
+
+        static float MonstroSerpente(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            // Rosca no chao e pescoco erguido com capuz.
+            for (int i = 0; i < 7; i++)
+            {
+                float ang = i * Mathf.PI * 2f / 7f;
+                P(t, "Rosca" + i, PrimitiveType.Sphere, Mathf.Cos(ang) * 0.72f,
+                  0.30f, Mathf.Sin(ang) * 0.62f - 0.15f,
+                  0.62f, 0.52f, 0.62f, i % 2 == 0 ? cor : Color.Lerp(cor, det, 0.35f), s);
+            }
+            for (int i = 0; i < 4; i++)
+                P(t, "Pescoco" + i, PrimitiveType.Sphere, Mathf.Sin(i * 0.9f) * 0.14f,
+                  0.62f + i * 0.42f, 0.28f + i * 0.10f,
+                  0.62f - i * 0.05f, 0.55f, 0.58f - i * 0.04f,
+                  i % 2 == 0 ? cor : Color.Lerp(cor, Color.white, 0.18f), s);
+            P(t, "Capuz", PrimitiveType.Sphere, 0f, 2.05f, 0.28f,
+              1.15f, 1.15f, 0.42f, Color.Lerp(cor, det, 0.30f), s, 0.3f);
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 2.18f, 0.62f,
+              0.62f, 0.54f, 0.78f, cor, s);
+            P(t, "Mandibula", PrimitiveType.Cube, 0f, 1.92f, 0.82f,
+              0.48f, 0.16f, 0.62f, Color.Lerp(cor, Color.white, 0.30f), s);
+            for (int lado = -1; lado <= 1; lado += 2)
+                CN(t, lado < 0 ? "PresaE" : "PresaD", 0.18f * lado, 1.86f, 1.02f,
+                   0.06f, 0.34f, Color.white, s, 6)
+                    .transform.localRotation = Quaternion.Euler(168f, 0f, 0f);
+            PR(t, "Lingua", PrimitiveType.Cube, 0f, 1.98f, 1.28f,
+               0.10f, 0.04f, 0.48f, new Color(0.90f, 0.25f, 0.35f), s,
+               new Vector3(8f, 0f, 0f), 0.5f);
+            CN(t, "Cauda", 0.85f, 0.28f, -0.75f, 0.20f, 1.05f, cor, s, 8)
+                .transform.localRotation = Quaternion.Euler(-82f, 0f, -38f);
+            P(t, "Chocalho", PrimitiveType.Sphere, 1.28f, 0.62f, -1.18f,
+              0.34f, 0.42f, 0.34f, det, s, 0.5f);
+            OlhosMonstro(t, 0f, 2.30f, 0.96f, 0.19f, det, s, 0.12f);
+            return 2.75f;
+        }
+
+        static float MonstroVerme(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            for (int i = 0; i < 6; i++)
+            {
+                float raio = 0.62f + Mathf.Sin(i * 0.65f) * 0.16f;
+                P(t, "Segmento" + i, PrimitiveType.Sphere,
+                  Mathf.Sin(i * 0.8f) * 0.18f, raio * 0.82f, -1.15f + i * 0.46f,
+                  raio * 1.55f, raio * 1.45f, raio * 1.35f,
+                  i % 2 == 0 ? cor : Color.Lerp(cor, det, 0.40f), s);
+            }
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 0.95f, 1.55f,
+              1.05f, 1.00f, 0.85f, cor, s);
+            // Boca redonda cheia de dentes.
+            PR(t, "Boca", PrimitiveType.Cylinder, 0f, 0.92f, 1.98f,
+               0.78f, 0.16f, 0.78f, Color.Lerp(cor, Color.black, 0.55f), s,
+               new Vector3(90f, 0f, 0f));
+            for (int i = 0; i < 8; i++)
+            {
+                float ang = i * Mathf.PI * 2f / 8f;
+                CN(t, "Dente" + i, Mathf.Cos(ang) * 0.34f, 0.92f + Mathf.Sin(ang) * 0.34f,
+                   2.08f, 0.07f, 0.30f, Color.white, s, 5)
+                    .transform.localRotation = Quaternion.Euler(96f, 0f, 0f);
+            }
+            for (int i = 0; i < 4; i++)
+                CN(t, "Espinho" + i, 0f, 1.32f - i * 0.10f, 0.75f - i * 0.58f,
+                   0.13f, 0.48f, det, s, 7, 0.4f)
+                    .transform.localRotation = Quaternion.Euler(-20f, 0f, 0f);
+            OlhosMonstro(t, 0f, 1.48f, 1.82f, 0.30f, det, s, 0.11f);
+            return 1.85f;
+        }
+
+        static float MonstroPlanta(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            P(t, "VasoTerra", PrimitiveType.Cylinder, 0f, 0.28f, 0f,
+              1.35f, 0.55f, 1.35f, new Color(0.45f, 0.32f, 0.20f), s);
+            for (int i = 0; i < 5; i++)
+            {
+                float ang = i * Mathf.PI * 2f / 5f;
+                PR(t, "FolhaBase" + i, PrimitiveType.Cube, Mathf.Cos(ang) * 0.78f,
+                   0.62f, Mathf.Sin(ang) * 0.78f, 0.55f, 0.08f, 0.95f, cor, s,
+                   new Vector3(Mathf.Sin(ang) * 32f, -ang * 57.3f,
+                               -Mathf.Cos(ang) * 32f));
+            }
+            PR(t, "Caule", PrimitiveType.Cylinder, 0f, 1.15f, 0.05f,
+               0.34f, 1.15f, 0.34f, Color.Lerp(cor, Color.black, 0.18f), s,
+               new Vector3(-8f, 0f, 0f));
+            // Cabeca-boca em duas metades abertas.
+            PR(t, "BocaCima", PrimitiveType.Sphere, 0f, 2.05f, 0.42f,
+               1.05f, 0.62f, 1.15f, cor, s, new Vector3(-26f, 0f, 0f));
+            PR(t, "BocaBaixo", PrimitiveType.Sphere, 0f, 1.62f, 0.48f,
+               0.95f, 0.48f, 1.05f, Color.Lerp(cor, Color.black, 0.15f), s,
+               new Vector3(20f, 0f, 0f));
+            P(t, "BocaDentro", PrimitiveType.Sphere, 0f, 1.86f, 0.72f,
+              0.78f, 0.52f, 0.72f, det, s, 0.45f);
+            for (int i = -2; i <= 2; i++)
+            {
+                CN(t, "DenteCima" + (i + 2), i * 0.24f, 1.92f, 1.02f,
+                   0.06f, 0.34f, Color.white, s, 5)
+                    .transform.localRotation = Quaternion.Euler(172f, 0f, 0f);
+                CN(t, "DenteBaixo" + (i + 2), i * 0.22f, 1.72f, 1.00f,
+                   0.06f, 0.30f, Color.white, s, 5)
+                    .transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
+            }
+            for (int lado = -1; lado <= 1; lado += 2)
+                PR(t, lado < 0 ? "FolhaBracoE" : "FolhaBracoD", PrimitiveType.Cube,
+                   0.78f * lado, 1.25f, 0.15f, 0.85f, 0.08f, 0.55f, cor, s,
+                   new Vector3(0f, 12f * lado, 30f * lado));
+            OlhosMonstro(t, 0f, 2.28f, 0.78f, 0.26f, Color.white, s, 0.12f);
+            return 2.55f;
+        }
+
+        static float MonstroPeixe(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            bool tubarao = def.modelo.Contains("Tubarao");
+            P(t, "Corpo", PrimitiveType.Sphere, 0f, 1.05f, 0f,
+              0.95f, 1.00f, 2.05f, cor, s, 0.15f);
+            P(t, "Barriga", PrimitiveType.Sphere, 0f, 0.82f, 0.25f,
+              0.72f, 0.68f, 1.55f, det, s);
+            CN(t, "Focinho", 0f, 1.08f, 1.05f, 0.42f, 0.95f, cor, s, 10, 0.15f)
+                .transform.localRotation = Quaternion.Euler(92f, 0f, 0f);
+            if (!tubarao)
+                CN(t, "Espada", 0f, 1.18f, 1.85f, 0.10f, 1.25f, det, s, 8, 0.7f)
+                    .transform.localRotation = Quaternion.Euler(92f, 0f, 0f);
+            P(t, "Boca", PrimitiveType.Cube, 0f, 0.82f, 1.28f,
+              0.58f, 0.20f, 0.30f, Color.Lerp(cor, Color.black, 0.50f), s);
+            for (int i = -2; i <= 2; i++)
+                CN(t, "Dente" + (i + 2), i * 0.16f, 0.68f, 1.38f,
+                   0.05f, 0.24f, Color.white, s, 5)
+                    .transform.localRotation = Quaternion.Euler(176f, 0f, 0f);
+            // Cauda em leque e nadadeiras.
+            PR(t, "CaudaCima", PrimitiveType.Cube, 0f, 1.42f, -1.30f,
+               0.10f, 0.95f, 0.70f, det, s, new Vector3(32f, 0f, 0f), 0.35f);
+            PR(t, "CaudaBaixo", PrimitiveType.Cube, 0f, 0.72f, -1.30f,
+               0.10f, 0.85f, 0.65f, det, s, new Vector3(-32f, 0f, 0f), 0.35f);
+            CN(t, "Dorsal", 0f, 1.52f, -0.25f, 0.34f, 0.78f, det, s, 8, 0.4f)
+                .transform.localRotation = Quaternion.Euler(-18f, 0f, 0f);
+            for (int lado = -1; lado <= 1; lado += 2)
+                PR(t, lado < 0 ? "NadadeiraE" : "NadadeiraD", PrimitiveType.Cube,
+                   0.72f * lado, 0.82f, 0.35f, 0.85f, 0.08f, 0.55f, det, s,
+                   new Vector3(0f, 14f * lado, -28f * lado), 0.35f);
+            if (tubarao)
+            {
+                // Cabeca de martelo: barra larga com olho nas pontas.
+                PR(t, "Martelo", PrimitiveType.Cylinder, 0f, 1.28f, 1.05f,
+                   0.34f, 0.85f, 0.34f, cor, s, new Vector3(0f, 0f, 90f));
+                OlhosMonstro(t, 0f, 1.34f, 1.22f, 0.78f, Color.white, s, 0.13f);
+            }
+            else
+                OlhosMonstro(t, 0f, 1.28f, 1.02f, 0.34f, Color.white, s, 0.14f);
+            P(t, "Bolha", PrimitiveType.Sphere, 0.55f, 1.85f, 0.95f,
+              0.26f, 0.26f, 0.26f, Color.Lerp(det, Color.white, 0.55f), s, 0.7f);
+            P(t, "Bolha2", PrimitiveType.Sphere, 0.78f, 2.18f, 0.80f,
+              0.18f, 0.18f, 0.18f, Color.Lerp(det, Color.white, 0.55f), s, 0.7f);
+            return 2.15f;
+        }
+
+        static float MonstroAguaViva(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            P(t, "Cupula", PrimitiveType.Sphere, 0f, 1.85f, 0f,
+              1.55f, 1.25f, 1.45f, cor, s, 0.65f);
+            P(t, "CupulaDentro", PrimitiveType.Sphere, 0f, 1.72f, 0.28f,
+              1.05f, 0.85f, 0.85f, Color.Lerp(cor, Color.white, 0.40f), s, 0.8f);
+            P(t, "Saia", PrimitiveType.Cylinder, 0f, 1.38f, 0f,
+              1.35f, 0.28f, 1.25f, Color.Lerp(cor, det, 0.35f), s, 0.7f);
+            for (int i = -3; i <= 3; i++)
+            {
+                float x = i * 0.30f;
+                PR(t, "Tentaculo" + (i + 3), PrimitiveType.Cylinder, x, 0.78f,
+                   Mathf.Abs(i) * -0.08f, 0.15f, 0.62f, 0.15f, cor, s,
+                   new Vector3(6f * (i % 2), 0f, i * 7f), 0.65f);
+                P(t, "TentaculoPonta" + (i + 3), PrimitiveType.Sphere,
+                  x + i * 0.05f, 0.18f + (i % 2 == 0 ? 0.10f : 0f), 0f,
+                  0.20f, 0.26f, 0.20f, det, s, 1.1f);
+            }
+            // Faiscas eletricas em volta da cupula.
+            for (int i = 0; i < 4; i++)
+            {
+                float ang = i * 1.65f;
+                CN(t, "Faisca" + i, Mathf.Cos(ang) * 0.95f, 2.05f + (i % 2) * 0.35f,
+                   Mathf.Sin(ang) * 0.80f, 0.09f, 0.48f, det, s, 5, 1.3f)
+                    .transform.localRotation = Quaternion.Euler(
+                        Mathf.Sin(ang) * 55f, 0f, -Mathf.Cos(ang) * 55f);
+            }
+            OlhosMonstro(t, 0f, 1.95f, 0.68f, 0.28f, Color.white, s, 0.15f);
+            P(t, "Boca", PrimitiveType.Sphere, 0f, 1.66f, 0.72f,
+              0.28f, 0.14f, 0.10f, Color.Lerp(cor, Color.black, 0.40f), s);
+            return 2.55f;
+        }
+
+        static float MonstroPolvo(Transform t, MonstroDef def, float s, bool kraken)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 1.72f, 0f,
+              1.35f, 1.45f, 1.25f, cor, s, 0.18f);
+            P(t, "Rosto", PrimitiveType.Sphere, 0f, 1.52f, 0.42f,
+              0.92f, 0.95f, 0.62f, Color.Lerp(cor, Color.white, 0.35f), s);
+            for (int i = -3; i <= 3; i++)
+            {
+                float x = i * 0.34f;
+                PR(t, "Tentaculo" + (i + 3), PrimitiveType.Cylinder, x, 0.62f,
+                   0.18f - Mathf.Abs(i) * 0.10f, 0.30f, 0.62f, 0.30f, cor, s,
+                   new Vector3(10f, 0f, i * 13f));
+                P(t, "TentaculoPonta" + (i + 3), PrimitiveType.Sphere,
+                  x + i * 0.13f, 0.14f, 0.38f - Mathf.Abs(i) * 0.08f,
+                  0.34f, 0.24f, 0.38f, Color.Lerp(cor, det, 0.30f), s);
+            }
+            // Dois tentaculos erguidos nas laterais (ameacadores).
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                PR(t, lado < 0 ? "TentaculoAltoE" : "TentaculoAltoD",
+                   PrimitiveType.Cylinder, 1.05f * lado, 1.05f, -0.15f,
+                   0.32f, 0.85f, 0.32f, cor, s, new Vector3(0f, 0f, 34f * lado));
+            }
+            OlhosMonstro(t, 0f, 1.82f, 0.66f, 0.30f, Color.white, s, 0.17f);
+            P(t, "Boca", PrimitiveType.Sphere, 0f, 1.38f, 0.78f,
+              0.34f, 0.18f, 0.12f, Color.Lerp(cor, Color.black, 0.45f), s);
+            P(t, "BochechaE", PrimitiveType.Sphere, -0.52f, 1.52f, 0.62f,
+              0.24f, 0.16f, 0.12f, new Color(0.95f, 0.60f, 0.68f), s, 0.35f);
+            P(t, "BochechaD", PrimitiveType.Sphere, 0.52f, 1.52f, 0.62f,
+              0.24f, 0.16f, 0.12f, new Color(0.95f, 0.60f, 0.68f), s, 0.35f);
+            if (kraken)
+            {
+                P(t, "ChapeuCapitao", PrimitiveType.Cylinder, 0f, 2.48f, 0f,
+                  1.05f, 0.14f, 1.05f, det, s);
+                P(t, "ChapeuTopo", PrimitiveType.Cylinder, 0f, 2.68f, 0f,
+                  0.72f, 0.38f, 0.72f, det, s);
+                P(t, "CaveiraChapeu", PrimitiveType.Sphere, 0f, 2.68f, 0.40f,
+                  0.30f, 0.30f, 0.14f, Color.white, s, 0.4f);
+                return 2.95f;
+            }
+            P(t, "Laco", PrimitiveType.Sphere, 0.42f, 2.42f, 0.25f,
+              0.42f, 0.24f, 0.24f, det, s, 0.5f);
+            return 2.60f;
+        }
+
+        static float MonstroSereia(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            Color pele = new Color(1.00f, 0.85f, 0.70f);
+            // Cauda de peixe curvada apoiada no chao.
+            for (int i = 0; i < 4; i++)
+                P(t, "Cauda" + i, PrimitiveType.Sphere, Mathf.Sin(i * 0.85f) * 0.34f,
+                  0.32f + i * 0.30f, -0.55f + i * 0.22f,
+                  0.78f - i * 0.07f, 0.62f, 0.72f - i * 0.05f,
+                  i % 2 == 0 ? cor : Color.Lerp(cor, det, 0.35f), s, 0.3f);
+            PR(t, "NadadeiraCaudaE", PrimitiveType.Cube, -0.42f, 0.28f, -0.95f,
+               0.75f, 0.08f, 0.55f, det, s, new Vector3(18f, 24f, 26f), 0.5f);
+            PR(t, "NadadeiraCaudaD", PrimitiveType.Cube, 0.42f, 0.28f, -0.95f,
+               0.75f, 0.08f, 0.55f, det, s, new Vector3(18f, -24f, -26f), 0.5f);
+            P(t, "Tronco", PrimitiveType.Capsule, 0f, 1.72f, 0.18f,
+              0.72f, 0.52f, 0.56f, pele, s);
+            P(t, "TopoConcha", PrimitiveType.Sphere, 0f, 1.86f, 0.42f,
+              0.62f, 0.42f, 0.30f, det, s, 0.5f);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                PR(t, "Braco" + nome, PrimitiveType.Cylinder, 0.52f * lado, 1.62f, 0.28f,
+                   0.22f, 0.68f, 0.22f, pele, s, new Vector3(-20f, 0f, 26f * lado));
+                P(t, "Mao" + nome, PrimitiveType.Sphere, 0.72f * lado, 1.32f, 0.46f,
+                  0.24f, 0.24f, 0.24f, pele, s);
+            }
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 2.42f, 0.22f,
+              0.64f, 0.66f, 0.62f, pele, s);
+            P(t, "Cabelo", PrimitiveType.Sphere, 0f, 2.56f, 0.02f,
+              0.78f, 0.72f, 0.72f, det, s, 0.3f);
+            PR(t, "CabeloLongo", PrimitiveType.Cube, 0f, 1.95f, -0.28f,
+               0.72f, 1.15f, 0.16f, det, s, new Vector3(8f, 0f, 0f), 0.25f);
+            P(t, "EstrelaCabelo", PrimitiveType.Sphere, 0.36f, 2.72f, 0.34f,
+              0.26f, 0.26f, 0.14f, new Color(0.98f, 0.80f, 0.35f), s, 0.9f);
+            OlhosMonstro(t, 0f, 2.48f, 0.52f, 0.17f,
+                         new Color(0.16f, 0.30f, 0.42f), s, 0.12f);
+            // Tridente dourado.
+            PR(t, "TridenteCabo", PrimitiveType.Cylinder, 0.92f, 1.55f, 0.42f,
+               0.09f, 1.05f, 0.09f, new Color(0.95f, 0.78f, 0.30f), s,
+               new Vector3(0f, 0f, -8f), 0.6f);
+            for (int i = -1; i <= 1; i++)
+                CN(t, "TridentePonta" + (i + 1), 1.08f + i * 0.20f, 2.62f, 0.42f,
+                   0.07f, 0.48f, new Color(0.95f, 0.78f, 0.30f), s, 6, 0.8f);
+            return 3.05f;
+        }
+
+        static float MonstroCavaloMarinho(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            // Corpo em S: barriga para a frente, cauda enrolada atras.
+            float[,] pontos = { { 0.30f, 0.55f }, { 0.48f, 1.05f }, { 0.30f, 1.55f },
+                                { 0.42f, 2.00f } };
+            for (int i = 0; i < 4; i++)
+                P(t, "Corpo" + i, PrimitiveType.Sphere, 0f, pontos[i, 1], pontos[i, 0] - 0.35f,
+                  0.78f - i * 0.06f, 0.72f, 0.78f - i * 0.06f,
+                  i % 2 == 0 ? cor : Color.Lerp(cor, det, 0.30f), s, 0.3f);
+            for (int i = 0; i < 4; i++)
+            {
+                float ang = i * 1.35f;
+                P(t, "CaudaEnrolada" + i, PrimitiveType.Sphere,
+                  Mathf.Cos(ang) * 0.34f, 0.30f + Mathf.Sin(ang) * 0.22f,
+                  -0.72f - i * 0.10f, 0.42f - i * 0.05f, 0.40f - i * 0.04f,
+                  0.42f - i * 0.05f, cor, s, 0.3f);
+            }
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 2.32f, 0.28f,
+              0.60f, 0.58f, 0.66f, cor, s, 0.3f);
+            PR(t, "Focinho", PrimitiveType.Cylinder, 0f, 2.24f, 0.78f,
+               0.26f, 0.42f, 0.26f, Color.Lerp(cor, det, 0.35f), s,
+               new Vector3(90f, 0f, 0f));
+            P(t, "Boca", PrimitiveType.Sphere, 0f, 2.24f, 1.22f,
+              0.30f, 0.30f, 0.14f, det, s, 0.7f);
+            CN(t, "Corneta", 0f, 2.62f, 0.10f, 0.18f, 0.52f, det, s, 7, 0.9f);
+            for (int i = 0; i < 4; i++)
+                CN(t, "EspinhoCostas" + i, 0f, 2.02f - i * 0.48f, -0.48f - (i % 2) * 0.12f,
+                   0.13f, 0.48f, det, s, 7, 0.8f)
+                    .transform.localRotation = Quaternion.Euler(-38f, 0f, 0f);
+            for (int lado = -1; lado <= 1; lado += 2)
+                PR(t, lado < 0 ? "NadadeiraE" : "NadadeiraD", PrimitiveType.Cube,
+                   0.58f * lado, 1.72f, -0.18f, 0.65f, 0.07f, 0.50f, det, s,
+                   new Vector3(0f, 16f * lado, 34f * lado), 0.7f);
+            P(t, "Barriga", PrimitiveType.Sphere, 0f, 1.28f, 0.42f,
+              0.58f, 0.95f, 0.42f, Color.Lerp(cor, Color.white, 0.45f), s);
+            OlhosMonstro(t, 0f, 2.42f, 0.58f, 0.20f, Color.white, s, 0.13f);
+            P(t, "Raio", PrimitiveType.Sphere, 0.62f, 2.55f, 0.35f,
+              0.22f, 0.30f, 0.14f, det, s, 1.3f);
+            return 2.95f;
+        }
+
+        static float MonstroFoca(Transform t, MonstroDef def, float s)
+        {
+            Color cor = def.cor, det = def.detalhe;
+            PR(t, "Corpo", PrimitiveType.Capsule, 0f, 0.78f, -0.15f,
+               1.05f, 0.85f, 1.05f, cor, s, new Vector3(90f, 0f, 0f), 0.12f);
+            P(t, "Barriga", PrimitiveType.Sphere, 0f, 0.62f, 0.28f,
+              0.78f, 0.72f, 1.15f, Color.Lerp(cor, Color.white, 0.55f), s);
+            P(t, "Cabeca", PrimitiveType.Sphere, 0f, 1.32f, 0.85f,
+              0.78f, 0.72f, 0.72f, cor, s, 0.12f);
+            P(t, "Focinho", PrimitiveType.Sphere, 0f, 1.18f, 1.28f,
+              0.52f, 0.40f, 0.40f, Color.Lerp(cor, Color.white, 0.45f), s);
+            P(t, "Nariz", PrimitiveType.Sphere, 0f, 1.32f, 1.52f,
+              0.22f, 0.16f, 0.14f, new Color(0.25f, 0.20f, 0.28f), s);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                string nome = lado < 0 ? "E" : "D";
+                PR(t, "Nadadeira" + nome, PrimitiveType.Cube, 0.72f * lado, 0.55f, 0.45f,
+                   0.70f, 0.10f, 0.48f, Color.Lerp(cor, det, 0.35f), s,
+                   new Vector3(0f, 14f * lado, -24f * lado));
+                PR(t, "Cauda" + nome, PrimitiveType.Cube, 0.36f * lado, 0.42f, -1.28f,
+                   0.55f, 0.09f, 0.70f, Color.Lerp(cor, det, 0.35f), s,
+                   new Vector3(16f, 22f * lado, 0f));
+                P(t, "Bochecha" + nome, PrimitiveType.Sphere, 0.36f * lado, 1.18f, 1.22f,
+                  0.22f, 0.16f, 0.12f, new Color(0.95f, 0.65f, 0.70f), s, 0.35f);
+            }
+            OlhosMonstro(t, 0f, 1.48f, 1.22f, 0.22f,
+                         new Color(0.14f, 0.18f, 0.30f), s, 0.14f);
+            // Bola magica equilibrada no nariz.
+            P(t, "BolaMagica", PrimitiveType.Sphere, 0f, 1.92f, 1.42f,
+              0.52f, 0.52f, 0.52f, det, s, 1.0f);
+            P(t, "BolaFaixa", PrimitiveType.Cylinder, 0f, 1.92f, 1.42f,
+               0.54f, 0.12f, 0.54f, Color.white, s, 0.6f);
+            return 2.25f;
         }
 
         // ---------------- Pecas de cenario ----------------

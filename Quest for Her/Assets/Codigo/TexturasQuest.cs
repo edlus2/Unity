@@ -22,6 +22,10 @@ namespace QuestForHer
     // Tamanhos prudentes p/ Xbox: 512 nos terrenos, 256 em caminho/
     // ponte/praca/emissivos. Nada de Blit/ReadPixels: pixels nascem
     // em Color[] e vao direto p/ Texture2D sRGB com mipmaps.
+    // Lote 8: fallback com mais contraste por bioma (mancha,
+    // crista de duna, rachadura, espuma, centro gasto e borda
+    // escura no caminho) p/ o mapa ler bem mesmo sem o kit
+    // extraido -- com o kit, quem manda e o PNG pintado.
     // ------------------------------------------------------------------
     public static class TexturasQuest
     {
@@ -55,6 +59,7 @@ namespace QuestForHer
 
         public static Texture2D Obter(string chave)
         {
+            if (string.IsNullOrEmpty(chave)) chave = "grama_vila";
             Texture2D tex;
             // tex destruida (troca de cena/Play) compara == null no
             // Unity: recria/recarrega na hora, sem magenta.
@@ -149,16 +154,25 @@ namespace QuestForHer
 
         // Pontinhos (flores, pedrinhas, brilhos) desenhados com wrap:
         // o que sai por uma borda entra pela outra, sem cortar o tile.
+        private static double SorteioTextura(ref uint estado)
+        {
+            estado = unchecked(estado * 1664525u + 1013904223u);
+            return (estado >> 8) / 16777216.0;
+        }
+
         static void Pontos(Color[] px, int tamanho, int quantidade, float raio,
                            Color[] cores, int semente, float alpha)
         {
-            var rng = new System.Random(semente);
+            uint estado = unchecked((uint)semente * 2654435761u + 1u);
+            if (estado == 0u) estado = 1u;
             for (int i = 0; i < quantidade; i++)
             {
-                float cx = (float)rng.NextDouble() * tamanho;
-                float cy = (float)rng.NextDouble() * tamanho;
-                float r = raio * (0.6f + (float)rng.NextDouble() * 0.8f);
-                Color cor = cores[rng.Next(cores.Length)];
+                float cx = (float)SorteioTextura(ref estado) * tamanho;
+                float cy = (float)SorteioTextura(ref estado) * tamanho;
+                float r = raio * (0.6f +
+                    (float)SorteioTextura(ref estado) * 0.8f);
+                Color cor = cores[(int)(SorteioTextura(ref estado) *
+                                        cores.Length) % cores.Length];
                 for (int ox = -tamanho; ox <= tamanho; ox += tamanho)
                 for (int oy = -tamanho; oy <= tamanho; oy += tamanho)
                 {
@@ -238,9 +252,14 @@ namespace QuestForHer
                     cor = Misturar(cor, new Color(0.55f, 0.68f, 0.30f), 0.40f);
                 if (Fbm(u, v, 5, 14, 3) > 0.72f) // terra aparecendo
                     cor = Misturar(cor, new Color(0.62f, 0.50f, 0.32f), 0.45f);
+                float mancha = Fbm(u, v, 2, 15, 3);
+                if (mancha > 0.62f) // clareira ensolarada
+                    cor = Misturar(cor, new Color(0.58f, 0.78f, 0.34f), 0.35f);
+                else if (mancha < 0.38f) // sombra fresca
+                    cor = Misturar(cor, new Color(0.12f, 0.34f, 0.16f), 0.30f);
                 px[y * n + x] = cor;
             }
-            Pontos(px, n, 260, 2.2f,
+            Pontos(px, n, 340, 2.2f,
                    new[] { Color.white, new Color(1f, 0.85f, 0.30f),
                            new Color(1f, 0.55f, 0.70f) }, 21, 1f);
             Pontos(px, n, 1600, 1.6f,
@@ -264,9 +283,14 @@ namespace QuestForHer
                                   new Color(0.25f, 0.55f, 0.25f));
                 if (Fbm(u, v, 3, 33, 3) > 0.70f) // terra/musgo entre as arvores
                     cor = Misturar(cor, new Color(0.36f, 0.26f, 0.15f), 0.42f);
+                float musgo = Fbm(u, v, 6, 35, 3);
+                if (musgo > 0.66f) // musgo aceso na sombra
+                    cor = Misturar(cor, new Color(0.32f, 0.62f, 0.30f), 0.38f);
+                else if (musgo < 0.34f) // serapilheira escura
+                    cor = Misturar(cor, new Color(0.16f, 0.12f, 0.08f), 0.35f);
                 px[y * n + x] = cor;
             }
-            Pontos(px, n, 500, 2.0f,
+            Pontos(px, n, 700, 2.0f,
                    new[] { new Color(0.55f, 0.35f, 0.15f),
                            new Color(0.75f, 0.50f, 0.20f),
                            new Color(0.20f, 0.50f, 0.30f) }, 34, 0.8f);
@@ -289,13 +313,19 @@ namespace QuestForHer
                     2f * Mathf.PI * ((clara ? 2f : 3f) * u + (clara ? 6f : 7f) * v) +
                     Fbm(u, v, 3, semente + 1, 3) * 7f);
                 float t = Fbm(u, v, 4, semente, 4) * 0.65f + ond * 0.35f;
-                px[y * n + x] = clara
+                Color corAreia = clara
                     ? Rampa(t, new Color(0.82f, 0.70f, 0.48f),
                             new Color(0.93f, 0.83f, 0.60f),
                             new Color(0.99f, 0.93f, 0.76f))
                     : Rampa(t, new Color(0.72f, 0.52f, 0.30f),
                             new Color(0.88f, 0.70f, 0.44f),
                             new Color(0.97f, 0.85f, 0.60f));
+                if (ond > 0.90f) // crista da duna pegando sol
+                    corAreia = Misturar(corAreia, Color.white, 0.28f);
+                else if (ond < 0.14f) // vale entre dunas
+                    corAreia = Misturar(corAreia,
+                        new Color(0.62f, 0.46f, 0.28f), 0.30f);
+                px[y * n + x] = corAreia;
             }
             if (clara)
             {
@@ -341,6 +371,10 @@ namespace QuestForHer
                                 new Color(0.42f, 0.34f, 0.30f));
                     if (Fbm(u, v, 2, 63, 3) > 0.68f) // cinza vulcanica
                         cor = Misturar(cor, new Color(0.45f, 0.43f, 0.42f), 0.5f);
+                    float rachadura = Mathf.Clamp01(
+                        (Veio(u, v, 9, 65, 3) - 0.93f) / 0.07f);
+                    cor = Misturar(cor, new Color(0.05f, 0.04f, 0.04f),
+                                   rachadura * 0.65f);
                     cor = Misturar(cor, new Color(0.95f, 0.35f, 0.05f), lava);
                     cor = Misturar(cor, new Color(1f, 0.80f, 0.25f), nucleo);
                 }
@@ -365,9 +399,11 @@ namespace QuestForHer
                     cor = Misturar(cor, new Color(0.52f, 0.76f, 0.96f), 0.38f);
                 float linha = Mathf.Clamp01((Veio(u, v, 7, 73, 3) - 0.94f) / 0.06f);
                 cor = Misturar(cor, new Color(0.55f, 0.80f, 1f), linha * 0.7f);
+                if (Fbm(u, v, 3, 75, 3) < 0.36f) // sombra azul da neve
+                    cor = Misturar(cor, new Color(0.62f, 0.78f, 0.98f), 0.32f);
                 px[y * n + x] = cor;
             }
-            Pontos(px, n, 500, 1.2f, new[] { Color.white }, 74, 1f); // brilho
+            Pontos(px, n, 800, 1.2f, new[] { Color.white }, 74, 1f); // brilho
             return Montar("neve_gelo", n, px);
         }
 
@@ -385,7 +421,9 @@ namespace QuestForHer
                                   new Color(0.10f, 0.62f, 0.85f),
                                   new Color(0.25f, 0.82f, 0.88f));
                 float caustica = Mathf.Clamp01((Veio(u, v, 9, 82, 3) - 0.82f) / 0.18f);
-                cor = Misturar(cor, new Color(0.75f, 0.97f, 1f), caustica * 0.30f);
+                cor = Misturar(cor, new Color(0.75f, 0.97f, 1f), caustica * 0.42f);
+                float espuma = Mathf.Clamp01((Veio(u, v, 14, 84, 2) - 0.90f) / 0.10f);
+                cor = Misturar(cor, Color.white, espuma * 0.35f);
                 px[y * n + x] = cor;
             }
             Pontos(px, n, 240, 1.6f, new[] { Color.white }, 83, 0.8f); // espuma
@@ -417,6 +455,12 @@ namespace QuestForHer
                     cor = Rampa(t, new Color(0.13f, 0.10f, 0.24f),
                                 new Color(0.26f, 0.20f, 0.42f),
                                 new Color(0.42f, 0.33f, 0.60f));
+                    if (Fbm(u, v, 2, 94, 3) < 0.36f) // mancha profunda
+                        cor = Misturar(cor, new Color(0.08f, 0.06f, 0.16f), 0.45f);
+                    float veioFino = Mathf.Clamp01(
+                        (Veio(u, v, 11, 95, 3) - 0.94f) / 0.06f);
+                    cor = Misturar(cor, new Color(0.50f, 0.28f, 0.90f),
+                                   veioFino * 0.55f);
                     cor = Misturar(cor, new Color(0.62f, 0.30f, 1f), rachadura);
                     cor = Misturar(cor, new Color(0.90f, 0.70f, 1f), nucleo);
                 }
@@ -450,22 +494,33 @@ namespace QuestForHer
                 {
                     int cy = Mathf.FloorToInt(v * 5f);
                     float desloc = (cy % 2) * 0.5f;
+                    int cx = Mathf.FloorToInt((u + desloc / 4f) * 4f);
+                    float tomLaje = Hash(((cx % 4) + 4) % 4, cy, 113);
+                    cor = Misturar(cor,
+                        tomLaje > 0.5f ? new Color(0.72f, 0.74f, 0.80f)
+                                       : new Color(0.38f, 0.40f, 0.48f),
+                        0.30f);
                     float fx = Mathf.Abs(((u + desloc / 4f) * 4f) % 1f - 0.5f);
                     float fy = Mathf.Abs((v * 5f) % 1f - 0.5f);
                     float rejunte = Mathf.Clamp01(
                         (Mathf.Max(fx, fy) - 0.43f) / 0.07f);
-                    cor = Misturar(cor, new Color(0.34f, 0.32f, 0.28f),
-                                   rejunte * 0.65f);
+                    cor = Misturar(cor, new Color(0.22f, 0.22f, 0.20f),
+                                   rejunte * 0.75f);
                 }
+                float centroGasto = Mathf.Clamp01(
+                    (0.30f - Mathf.Abs(u - 0.5f)) / 0.30f);
+                cor = Misturar(cor, pedra ? new Color(0.78f, 0.80f, 0.86f)
+                                          : new Color(0.82f, 0.68f, 0.48f),
+                               centroGasto * 0.30f);
                 float borda = Mathf.Clamp01((Mathf.Abs(u - 0.5f) - 0.36f) / 0.14f);
-                cor = Misturar(cor, pedra ? new Color(0.30f, 0.32f, 0.38f)
-                                          : new Color(0.38f, 0.30f, 0.20f),
-                               borda * 0.65f);
+                cor = Misturar(cor, pedra ? new Color(0.24f, 0.26f, 0.32f)
+                                          : new Color(0.30f, 0.22f, 0.14f),
+                               borda * 0.78f);
                 if (!pedra)
                 {
                     float sulco = Mathf.Exp(
                         -Mathf.Pow(Mathf.Abs(u - 0.5f) - 0.20f, 2f) / 0.0012f);
-                    cor *= 1f - sulco * 0.18f; // trilhas de roda visiveis
+                    cor *= 1f - sulco * 0.26f; // trilhas de roda visiveis
                 }
                 px[y * n + x] = cor;
             }
@@ -494,9 +549,11 @@ namespace QuestForHer
                                   new Color(0.60f, 0.44f, 0.27f),
                                   new Color(0.76f, 0.58f, 0.38f));
                 float tabua = (v * 6f) % 1f;
+                int indiceTabua = Mathf.FloorToInt(v * 6f);
+                cor *= indiceTabua % 2 == 0 ? 1.06f : 0.92f;
                 float junta = Mathf.Clamp01(
                     (0.06f - Mathf.Min(tabua, 1f - tabua)) / 0.06f);
-                cor *= 1f - junta * 0.55f;
+                cor *= 1f - junta * 0.60f;
                 float veio = 0.5f + 0.5f * Mathf.Sin(
                     2f * Mathf.PI * 24f * u + Fbm(u, v, 4, 122, 3) * 9f);
                 cor *= 0.92f + veio * 0.13f;
@@ -530,7 +587,7 @@ namespace QuestForHer
                 float fx = Mathf.Abs(((u + desloc / celulas) * celulas) % 1f - 0.5f);
                 float fy = Mathf.Abs((v * celulas) % 1f - 0.5f);
                 float rejunte = Mathf.Clamp01((Mathf.Max(fx, fy) - 0.44f) / 0.06f);
-                cor = Misturar(cor, new Color(0.45f, 0.40f, 0.33f), rejunte * 0.5f);
+                cor = Misturar(cor, new Color(0.34f, 0.30f, 0.24f), rejunte * 0.65f);
                 px[y * n + x] = cor;
             }
             return Montar("calcamento", n, px);

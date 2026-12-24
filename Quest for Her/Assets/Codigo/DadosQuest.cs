@@ -740,7 +740,7 @@ namespace QuestForHer
                 new MonstroDef("Golem de Pedra", 4, C(0.50f,0.48f,0.50f), C(0.95f,0.45f,0.12f), 82, 18, 4, 78, 72, 138, 1, 0.00f, "Monstro_Vulcao_GolemDePedra", 3),
                 new MonstroDef("Esqueleto Flamejante", 0, C(0.92f,0.88f,0.80f), C(0.95f,0.50f,0.15f), 90, 19, 4, 86, 81, 153, 1, 0.00f, "Monstro_Vulcao_EsqueletoFlamejante", 2),
                 new MonstroDef("Cão de Lava", 1, C(0.40f,0.25f,0.22f), C(0.95f,0.45f,0.12f), 98, 20, 4, 94, 90, 168, 0, 0.00f, "Monstro_Vulcao_CaoDeLava", 7),
-                new MonstroDef("Fênix Jovem", 2, C(0.95f,0.55f,0.15f), C(1.00f,0.85f,0.30f), 106, 22, 5, 102, 99, 183, 1, 0.00f, "Monstro_Vulcao_FenixJovem", 2)
+                new MonstroDef("Fênix Jovem", 2, C(0.95f,0.55f,0.15f), C(1.00f,0.85f,0.30f), 94, 20, 5, 102, 99, 183, 1, 0.00f, "Monstro_Vulcao_FenixJovem", 2)
             },
             new[] // 2 Deserto (10 monstros da referencia)
             {
@@ -810,27 +810,30 @@ namespace QuestForHer
 
         };
 
-        // Subchefes (indice 0..4 = regioes 1..5) e chefe final. PROVISORIOS.
+        // Subchefes (indice 0..4 = regioes 1..5) e chefe final.
+        // Lote 8 (simulacao Monte Carlo, ver RELATORIO-LOTE8-BATALHA):
+        // HP/ataque subiram porque caiam em 3,8-6,4 turnos sem gastar
+        // pocao; agora duram ~6-11 turnos no nivel esperado.
         public static readonly MonstroDef[] Subchefes =
         {
-            new MonstroDef("Senhor das Brasas", 4, C(0.55f,0.20f,0.12f), C(1.00f,0.55f,0.10f), 170, 20, 8, 300, 300, 420, 1, 0.10f, "Chefe_Vulcao", 1),
-            new MonstroDef("Faraó das Dunas", 0, C(0.30f,0.26f,0.34f), C(0.95f,0.78f,0.30f), 235, 25, 11, 420, 450, 600, 1, 0.15f, "Chefe_Deserto", 5),
-            new MonstroDef("Kraken Capitão", 5, C(0.85f,0.50f,0.70f), C(0.25f,0.25f,0.40f), 320, 30, 12, 560, 600, 800, 0, 0.15f, "Chefe_Ilhas", 6),
-            new MonstroDef("Guardião Silvestre", 4, C(0.42f,0.35f,0.25f), C(0.30f,0.65f,0.30f), 400, 35, 15, 720, 750, 1000, 1, 0.20f, "Chefe_Floresta", 2),
-            new MonstroDef("Cavaleiro Glacial", 0, C(0.78f,0.90f,1.00f), C(0.30f,0.55f,0.95f), 490, 40, 17, 900, 950, 1250, 1, 0f, "Chefe_Gelo", 3)
+            new MonstroDef("Senhor das Brasas", 4, C(0.55f,0.20f,0.12f), C(1.00f,0.55f,0.10f), 260, 23, 8, 300, 300, 420, 1, 0.10f, "Chefe_Vulcao", 1),
+            new MonstroDef("Faraó das Dunas", 0, C(0.30f,0.26f,0.34f), C(0.95f,0.78f,0.30f), 360, 28, 11, 420, 450, 600, 1, 0.15f, "Chefe_Deserto", 5),
+            new MonstroDef("Kraken Capitão", 5, C(0.85f,0.50f,0.70f), C(0.25f,0.25f,0.40f), 470, 34, 12, 560, 600, 800, 0, 0.15f, "Chefe_Ilhas", 6),
+            new MonstroDef("Guardião Silvestre", 4, C(0.42f,0.35f,0.25f), C(0.30f,0.65f,0.30f), 610, 39, 15, 720, 750, 1000, 1, 0.20f, "Chefe_Floresta", 2),
+            new MonstroDef("Cavaleiro Glacial", 0, C(0.78f,0.90f,1.00f), C(0.30f,0.55f,0.95f), 750, 45, 17, 900, 950, 1250, 1, 0f, "Chefe_Gelo", 3)
         };
 
         public static readonly MonstroDef ChefeFinal =
-            new MonstroDef("Soberano das Sombras", 0, C(0.16f,0.12f,0.30f), C(0.72f,0.30f,1.00f), 700, 48, 20, 2000, 2000, 2500, 1, 0.20f, "Chefe_Final", 2);
+            new MonstroDef("Soberano das Sombras", 0, C(0.16f,0.12f,0.30f), C(0.72f,0.30f,1.00f), 950, 52, 20, 2000, 2000, 2500, 1, 0.20f, "Chefe_Final", 2);
 
         // Elite que fecha a horda de cada arena (indice 0..4)
         public static readonly MonstroDef[] ElitesArena =
         {
-            new MonstroDef("Campeão do Coliseu", 0, C(0.80f,0.45f,0.20f), C(0.95f,0.80f,0.30f), 150, 19, 8, 260, 250, 350, 0, 0f, "Arena_Vulcao_Elite"),
-            new MonstroDef("Campeão das Ruínas", 0, C(0.75f,0.60f,0.35f), C(0.90f,0.30f,0.25f), 210, 24, 10, 360, 350, 480, 1, 0.15f, "Arena_Deserto_Elite"),
-            new MonstroDef("Campeão do Farol", 5, C(0.30f,0.60f,0.75f), C(0.95f,0.85f,0.35f), 280, 29, 11, 480, 480, 650, 0, 0.10f, "Arena_Ilhas_Elite"),
-            new MonstroDef("Campeão da Floresta", 1, C(0.35f,0.60f,0.30f), C(0.85f,0.70f,0.30f), 360, 34, 13, 620, 620, 820, 1, 0.20f, "Arena_Floresta_Elite"),
-            new MonstroDef("Campeão do Anfiteatro", 4, C(0.85f,0.92f,1.00f), C(0.40f,0.65f,0.95f), 440, 39, 15, 780, 800, 1050, 1, 0f, "Arena_Gelo_Elite")
+            new MonstroDef("Campeão do Coliseu", 0, C(0.80f,0.45f,0.20f), C(0.95f,0.80f,0.30f), 190, 21, 8, 260, 250, 350, 0, 0f, "Arena_Vulcao_Elite"),
+            new MonstroDef("Campeão das Ruínas", 0, C(0.75f,0.60f,0.35f), C(0.90f,0.30f,0.25f), 250, 26, 10, 360, 350, 480, 1, 0.15f, "Arena_Deserto_Elite"),
+            new MonstroDef("Campeão do Farol", 5, C(0.30f,0.60f,0.75f), C(0.95f,0.85f,0.35f), 330, 32, 11, 480, 480, 650, 0, 0.10f, "Arena_Ilhas_Elite"),
+            new MonstroDef("Campeão da Floresta", 1, C(0.35f,0.60f,0.30f), C(0.85f,0.70f,0.30f), 430, 37, 13, 620, 620, 820, 1, 0.20f, "Arena_Floresta_Elite"),
+            new MonstroDef("Campeão do Anfiteatro", 4, C(0.85f,0.92f,1.00f), C(0.40f,0.65f,0.95f), 520, 42, 15, 780, 800, 1050, 1, 0f, "Arena_Gelo_Elite")
         };
     }
 
@@ -902,7 +905,7 @@ namespace QuestForHer
             float mitigacao = alvo.defesa * (magia ? 0.30f : 0.55f);
             float dano = (bruto - mitigacao) * UnityEngine.Random.Range(0.85f, 1.15f);
             bool fraqueza = (alvo.def.fraqueza == 1) == magia;
-            if (fraqueza) dano *= 1.5f;
+            if (fraqueza) dano *= 1.4f; // Lote 8: 1.5 derretia chefe fraco a magia
             return Mathf.Max(2, Mathf.RoundToInt(dano));
         }
 
@@ -937,9 +940,12 @@ namespace QuestForHer
                 (1f + relativo * 0.04f) * fatorNoite);
             inimigo.defesa = def.defesa + relativo / 3;
             inimigo.xp = Mathf.RoundToInt(def.xp * escala * fatorRecompensa);
+            // Lote 8: ouro tambem escala com a profundidade da casa
+            // (antes so XP escalava e o ouro comum ficava para tras
+            // frente aos precos de equipamento das regioes finais).
             inimigo.ouro = Mathf.RoundToInt(
                 UnityEngine.Random.Range(def.ouroMin, def.ouroMax + 1) *
-                fatorRecompensa);
+                escala * fatorRecompensa);
             return inimigo;
         }
 
