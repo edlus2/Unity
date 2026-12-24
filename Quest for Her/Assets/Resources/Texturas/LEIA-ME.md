@@ -1,4 +1,4 @@
-# Texturas pintadas — Quest for Her (Lote 7)
+# Texturas pintadas — Quest for Her (correção da estrada, vale este zip)
 
 Extrair o `QuestForHer_Texturas.zip` **dentro da pasta `Quest for Her`**
 (igual ao Orbit Dominion): os PNGs caem em `Assets/Resources/Texturas/`.
