@@ -666,7 +666,7 @@ namespace QuestForHer
                 regiaoViajante = casa.regiao;
                 MostrarViajanteVisual(casa);
             }
-            Toast("Bem-vindo de volta! " + TextoObjetivo());
+            Toast("Bem-vindo de volta!"); // objetivo ja esta no painel do topo
         }
 
         void RecriarHeroiVisual()

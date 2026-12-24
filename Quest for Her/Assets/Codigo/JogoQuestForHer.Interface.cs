@@ -257,6 +257,28 @@ namespace QuestForHer
         {
             bool focado;
             RegistrarBotao(rect, out focado);
+            // Fundo desenhado na mao (imagem do kit ou madeira por
+            // codigo), como no BotaoAcaoTurno: o fundo pelo GUIStyle
+            // sumia no botao contextual (foto: "ENTRAR NO VILAREJO"
+            // fantasma, texto branco sobre a grama).
+            bool fundoDesenhado = grande &&
+                DesenharImagemInterface("BotaoAcao", rect);
+            if (grande && !fundoDesenhado)
+            {
+                GUI.DrawTexture(rect, TexCor(grande
+                    ? new Color(0.62f, 0.42f, 0.18f, 0.98f)
+                    : new Color(0.46f, 0.31f, 0.17f, 0.97f)));
+                float borda = 3f * escalaUI;
+                Color dourado = new Color(0.92f, 0.72f, 0.30f);
+                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, borda),
+                                TexCor(dourado));
+                GUI.DrawTexture(new Rect(rect.x, rect.yMax - borda,
+                                         rect.width, borda), TexCor(dourado));
+                GUI.DrawTexture(new Rect(rect.x, rect.y, borda, rect.height),
+                                TexCor(dourado));
+                GUI.DrawTexture(new Rect(rect.xMax - borda, rect.y,
+                                         borda, rect.height), TexCor(dourado));
+            }
             Color fundoAnterior = GUI.backgroundColor;
             if (focado) GUI.backgroundColor = new Color(1.25f, 1.12f, 0.75f);
             GUIStyle estilo = grande ? estiloBotaoGrande : estiloBotao;
@@ -1107,7 +1129,10 @@ namespace QuestForHer
                 return;
             }
 
-            if (toastTimer > 0f && !string.IsNullOrEmpty(toast))
+            // Toast que e so o objetivo nao desenha: ele ja esta no
+            // painel do topo (foto: barra preta duplicada embaixo).
+            if (toastTimer > 0f && !string.IsNullOrEmpty(toast) &&
+                !toast.StartsWith("Objetivo:"))
             {
                 float tw = Mathf.Min(640f * escalaUI, Screen.width * 0.42f);
                 Rect toastRect = new Rect((Screen.width - tw) / 2f,

@@ -149,7 +149,7 @@ namespace QuestForHer
                     float comp = Vector3.Distance(a, b);
                     float ang = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
                     var faixa = ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa,
-                        "CaminhoDestacado", (a + b) * 0.5f + new Vector3(0f, 0.30f, 0f),
+                        "CaminhoDestacado", (a + b) * 0.5f + new Vector3(0f, 0.40f, 0f),
                         new Vector3(1.70f, 0.10f, comp),
                         new Color(1f, 0.85f, 0.30f), 1.15f, new Vector3(0f, ang, 0f));
                     destaques.Add(faixa);
@@ -190,7 +190,7 @@ namespace QuestForHer
             float comp = Vector3.Distance(a, b);
             float ang = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
             var faixa = ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa,
-                "RastroTurno", (a + b) * 0.5f + new Vector3(0f, 0.28f, 0f),
+                "RastroTurno", (a + b) * 0.5f + new Vector3(0f, 0.38f, 0f),
                 new Vector3(1.05f, 0.08f, comp),
                 new Color(0.45f, 0.95f, 1f), 0.95f, new Vector3(0f, ang, 0f));
             rastroTurno.Add(faixa);
@@ -521,6 +521,14 @@ namespace QuestForHer
 
         // Lote 4: disco de terreno com textura procedural repetindo a
         // cada tileMetros (UV planar do topo do cilindro).
+        // CORRECAO ESTRADA SUMIU (foto dele): o cilindro primitivo do
+        // Unity tem altura 2 (y de -1 a 1), nao 1 como o cubo. Com
+        // escala y = altura, o topo real ficava em 1,5*altura-0,06:
+        // o disco interno da vila (altura 0,16) subia a 0,18 e
+        // ENTERRAVA a estrada (cubo com topo em 0,16) e a juncao
+        // (0,17) -- os 87 trechos do vilarejo sumiam sob a grama.
+        // Escala y = altura/2 poe o topo onde o desenho pedia:
+        // altura-0,06 (vila interna 0,10, abaixo da estrada).
         GameObject DiscoTextura(Vector3 centro, float raio, float altura,
                                 string chaveTextura, Color tint, float tileMetros = 11f,
                                 float emissivo = 0f, string chaveEmissivo = null,
@@ -528,7 +536,8 @@ namespace QuestForHer
         {
             return ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, raizMapa,
                 "Terreno", centro + new Vector3(0f, altura * 0.5f - 0.06f, 0f),
-                new Vector3(raio * 2f, altura, raio * 2f), chaveTextura,
+                new Vector3(raio * 2f, altura * 0.5f, raio * 2f),
+                chaveTextura,
                 tileMetros, tint, emissivo, chaveEmissivo, brilho);
         }
 
@@ -551,7 +560,10 @@ namespace QuestForHer
             for (int i = 0; i < 3; i++)
             {
                 Color tintDegrau = Color.Lerp(verde, tint, 0.35f + i * 0.325f);
-                Vector3 escala = new Vector3(largura * fatores[i], alturas[i],
+                // Cilindro primitivo tem altura 2: escala y e metade
+                // da altura desenhada (ver DiscoTextura).
+                Vector3 escala = new Vector3(largura * fatores[i],
+                                             alturas[i] * 0.5f,
                                              comprimento * fatores[i]);
                 ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, raizMapa,
                     i == 2 ? "Terreno" : "TerrenoTransicao",
@@ -738,9 +750,11 @@ namespace QuestForHer
             GameObject plano = GameObject.CreatePrimitive(PrimitiveType.Plane);
             plano.name = "IconeCasa" + casa.id;
             plano.transform.SetParent(raizMapa, false);
+            // Acima do topo do disco colorido (Y=0,72) e do centro
+            // (0,73): em 0,72 o icone brigava/escondia no disco.
             plano.transform.localPosition =
-                casa.Posicao + new Vector3(0f, 0.72f, 0f);
-            float tamanho = raio * 1.50f;
+                casa.Posicao + new Vector3(0f, 0.86f, 0f);
+            float tamanho = raio * 1.65f;
             plano.transform.localScale =
                 new Vector3(tamanho / 10f, 1f, tamanho / 10f);
             Renderer r = plano.GetComponent<Renderer>();
@@ -803,8 +817,8 @@ namespace QuestForHer
         {
             Vector3 meio = (a + b) * 0.5f;
             ModelosQuest.PrimitivoTexturaUV(PrimitiveType.Cube, raizMapa, "Ponte",
-                meio + new Vector3(0f, 0.16f, 0f),
-                new Vector3(3.0f, 0.16f, comprimento), "madeira_ponte",
+                meio + new Vector3(0f, 0.18f, 0f),
+                new Vector3(3.6f, 0.20f, comprimento), "madeira_ponte",
                 new Vector2(1f, comprimento / 6f), Color.white, 0f, null, 0.2f,
                 new Vector3(0f, angulo, 0f), false);
             Vector3 rumo = (b - a).normalized;
@@ -845,6 +859,8 @@ namespace QuestForHer
 
         void CriarCaminhosECasas()
         {
+            int trechosEstrada = 0;
+            int trechosPonte = 0;
             foreach (CasaDados casa in Casas)
             {
                 foreach (int vizinho in casa.vizinhos)
@@ -860,6 +876,7 @@ namespace QuestForHer
                     if (ponteIlhas || ponteRio)
                     {
                         CriarPonte(a, b, comprimento, angulo, ponteRio);
+                        trechosPonte++;
                         continue;
                     }
                     int regiao = casa.regiao;
@@ -871,15 +888,26 @@ namespace QuestForHer
                     // textura (laterais escurecidas em TexturasQuest)
                     // e as pontas somem sob o disco de juncao de cada
                     // casa, entao bifurcacao vira praca redonda.
+                    // Estrada a prova de sumir: 3,8 m de largura (le
+                    // na TV sem voltar a tabua de 4,8+5,7 do lote 6) e
+                    // topo em Y=0,28, acima de qualquer disco de terreno
+                    // (vila interna 0,10 ja corrigida, bioma 0,06,
+                    // praca 0,10, grama das ilhas 0,24) e sem z-fight.
                     float trecho = Mathf.Max(2f, comprimento - 2.4f);
                     ModelosQuest.PrimitivoTexturaUV(PrimitiveType.Cube, raizMapa,
-                        "Caminho", meio + new Vector3(0f, 0.10f, 0f),
-                        new Vector3(3.1f, 0.12f, trecho),
+                        "Caminho", meio + new Vector3(0f, 0.18f, 0f),
+                        new Vector3(3.8f, 0.20f, trecho),
                         TexturaCaminho(regiao),
                         new Vector2(1f, trecho / 3.4f), TintCaminho(regiao),
                         0f, null, 0.04f, new Vector3(0f, angulo, 0f), false);
+                    trechosEstrada++;
                 }
             }
+            // Prova no Console de que as estradas foram criadas (se
+            // sumirem de novo, a foto do Console diz quantas nasceram).
+            Debug.Log("[Quest for Her] Estradas: " + trechosEstrada +
+                      " trechos, " + trechosPonte +
+                      " pontes, largura 3.8, topo Y 0.28");
             foreach (CasaDados casa in Casas)
             {
                 TipoCasa tipo = casa.TipoEnum;
@@ -902,9 +930,9 @@ namespace QuestForHer
                 tintJuncao.a = 1f;
                 ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, raizMapa,
                     "CasaJuncao" + casa.id,
-                    casa.Posicao + new Vector3(0f, 0.07f, 0f),
-                    new Vector3((raio + 0.70f) * 2f, 0.10f,
-                                (raio + 0.70f) * 2f),
+                    casa.Posicao + new Vector3(0f, 0.14f, 0f),
+                    new Vector3((raio + 0.85f) * 2f, 0.12f,
+                                (raio + 0.85f) * 2f),
                     texJuncao, 5f, tintJuncao, 0f, null, 0.04f,
                     Vector3.zero, false);
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
@@ -932,8 +960,8 @@ namespace QuestForHer
                 }
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "CasaCentro" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.65f, 0f),
-                    new Vector3(raio * 0.74f, 0.08f, raio * 0.74f),
-                    new Color(0.87f, 0.79f, 0.62f), 0f, Vector3.zero, false);
+                    new Vector3(raio * 0.60f, 0.08f, raio * 0.60f),
+                    new Color(0.80f, 0.69f, 0.50f), 0f, Vector3.zero, false);
                 // Icone do tipo: imagem do kit de interface se existir
                 // (Resources/Interface/IconeCasa*.png), senao o icone
                 // 3D por codigo abaixo.
@@ -1207,17 +1235,9 @@ namespace QuestForHer
             if (!TentarMarco("Marco_CasaHeroi", 10f, new Vector3(0f, 0f, 20f), 180f))
                 ModelosQuest.Casa(raizMapa, new Vector3(0f, 0f, 20f), 180f,
                     new Color(0.97f, 0.90f, 0.76f), new Color(0.85f, 0.28f, 0.20f), 2.5f);
-            ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "PlacaPosteE",
-                new Vector3(-4.2f, 1.5f, 10.5f), new Vector3(0.26f, 3f, 0.26f),
-                new Color(0.48f, 0.34f, 0.20f));
-            ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "PlacaPosteD",
-                new Vector3(4.2f, 1.5f, 10.5f), new Vector3(0.26f, 3f, 0.26f),
-                new Color(0.48f, 0.34f, 0.20f));
-            ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "PlacaVilarejo",
-                new Vector3(0f, 3.15f, 10.5f), new Vector3(9.6f, 1.6f, 0.32f),
-                new Color(0.58f, 0.40f, 0.22f));
-            CriarRotulo("Vilarejo Inicial", new Vector3(0f, 3.18f, 10.15f),
-                        0.085f, new Color(1f, 0.95f, 0.80f));
+            // Sem plaquinha "Vilarejo Inicial" no mundo: na foto ela
+            // aparecia minuscula sob o painel do HUD, duplicando o
+            // nome que ja esta no topo da tela.
 
             // Casinhas de telhado colorido em volta, fora das
             // estradas e das casas (anel entre a vila e o rio,

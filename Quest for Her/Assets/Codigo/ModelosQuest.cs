@@ -135,7 +135,11 @@ namespace QuestForHer
             if (shader == null) return null;
             m = new Material(shader);
             m.enableInstancing = true; // muitos primitivos iguais (Xbox)
+            cor.a = 1f; // opaco sempre: alpha zerado nao some com peca
             m.color = cor;
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+            if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 0f);
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
             if (m.HasProperty("_Color")) m.SetColor("_Color", cor);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.08f);
@@ -205,6 +209,10 @@ namespace QuestForHer
             if (shader == null) return null;
             m = new Material(shader);
             m.enableInstancing = true;
+            tint.a = 1f; // opaco sempre (estrada/chao nao somem)
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+            if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 0f);
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Geometry;
             Texture2D tex = TexturasQuest.Obter(chaveTextura);
             if (m.HasProperty("_BaseMap"))
             {
