@@ -23,6 +23,22 @@ namespace QuestForHer
     // com o segmento do valor sorteado sob o ponteiro, com o
     // numero vencedor pulsando. Quem chama decide os sons pelos
     // callbacks (aoTique recebe a velocidade relativa 0..1).
+    //
+    // Disco colorido (Lote 12, foto do Edlu: "roleta toda branca"):
+    // a causa era o fundo creme (filete) com a frente em z=-0,002,
+    // NA FRENTE do plano dos segmentos (z=0) -- ele cobria as 6
+    // fatias coloridas e so apareciam os numeros e o cubo. Agora
+    // a ordem em Z e garantida por medida: segmentos em z=-0,010,
+    // fundo escuro atras (frente em z=+0,015) e aro mais atras
+    // ainda; fundo escuro de proposito, para nunca existir disco
+    // branco em caminho nenhum. Cada numero tem a sua cor viva
+    // desenhada POR CODIGO (fallback completo, sem zip nenhum).
+    // Se existir Assets/Resources/Interface/DiscoRoleta.png (zip
+    // QuestForHer_Roleta.zip, vale o mais recente), as fatias usam
+    // essa imagem (so as fatias coloridas, SEM numeros pintados:
+    // os numeros sao sempre do codigo, uma vez so, nos dois
+    // caminhos). As UVs dos segmentos ja mapeiam o disco inteiro
+    // na imagem: fatia do valor v cai sobre a fatia v da imagem.
     // ------------------------------------------------------------------
     public class RoletaQuest : MonoBehaviour
     {
@@ -33,17 +49,26 @@ namespace QuestForHer
         int valorDestacado = -1;
         float anguloPonteiro;       // tremida da lingueta (graus)
         float velocidadePonteiro;
+        // Imagem do disco (Lote 12): null = fatias coloridas por
+        // codigo. Dois materiais proprios (normal e destaque do
+        // vencedor) para nao mexer no cache compartilhado.
+        Material materialDiscoImagem;
+        Material materialDiscoDestaque;
         public float Rotacao { get; private set; }
         public bool Girando { get; private set; }
 
+        // Uma cor viva por numero (pedido do Edlu: "cada numero
+        // com fundo colorido"). Sao as MESMAS cores pintadas nas
+        // fatias do DiscoRoleta.png do zip: com ou sem imagem, o
+        // 1 e vermelho, o 2 laranja, e assim por diante.
         static readonly Color[] CoresSegmento =
         {
-            new Color(0.85f, 0.18f, 0.16f), // 1 vermelho
-            new Color(0.94f, 0.50f, 0.10f), // 2 laranja
-            new Color(0.96f, 0.76f, 0.12f), // 3 amarelo
-            new Color(0.20f, 0.68f, 0.28f), // 4 verde
-            new Color(0.14f, 0.45f, 0.92f), // 5 azul
-            new Color(0.52f, 0.26f, 0.86f)  // 6 roxo
+            new Color(0.90f, 0.22f, 0.18f), // 1 vermelho
+            new Color(0.96f, 0.48f, 0.05f), // 2 laranja
+            new Color(0.98f, 0.75f, 0.08f), // 3 amarelo
+            new Color(0.15f, 0.69f, 0.29f), // 4 verde
+            new Color(0.12f, 0.45f, 0.92f), // 5 azul
+            new Color(0.54f, 0.26f, 0.86f)  // 6 roxo
         };
 
         public void Construir(Camera cam)
@@ -65,15 +90,28 @@ namespace QuestForHer
             Color madeira = new Color(0.42f, 0.28f, 0.16f);
             Color dourado = new Color(0.95f, 0.78f, 0.30f);
 
-            // Aro de madeira + filete dourado atras do disco
+            // Aro de madeira + fundo atras do disco. ORDEM EM Z
+            // (camera em -Z: menor z = mais perto). Lote 12: o
+            // fundo antigo era creme com frente em z=-0,002, na
+            // frente dos segmentos (z=0), e cobria as cores -- a
+            // roleta "toda branca" da foto. Agora, medido:
+            //   segmentos coloridos  z = -0,010 (plano)
+            //   fundo escuro          centro z=0,030, espessura
+            //                         0,03 -> frente em z=+0,015
+            //   aro de madeira        centro z=0,048, espessura
+            //                         0,05 -> frente em z=+0,023
+            // Fundo MARROM ESCURO de proposito: ele so aparece nas
+            // folgas de 4 graus entre fatias (le como divisoria) e
+            // garante que nao existe caminho com disco branco.
             var aro = ModelosQuest.Primitivo(PrimitiveType.Cylinder, transform, "Aro",
-                new Vector3(0f, 0f, 0.035f), new Vector3(0.78f, 0.05f, 0.78f), madeira);
+                new Vector3(0f, 0f, 0.048f), new Vector3(0.78f, 0.05f, 0.78f), madeira);
             aro.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            // Fundo creme: aparece so nas folgas entre segmentos.
             var filete = ModelosQuest.Primitivo(PrimitiveType.Cylinder, transform, "Filete",
-                new Vector3(0f, 0f, 0.018f), new Vector3(0.72f, 0.04f, 0.72f),
-                new Color(0.98f, 0.95f, 0.86f), 0.25f);
+                new Vector3(0f, 0f, 0.030f), new Vector3(0.71f, 0.03f, 0.71f),
+                new Color(0.30f, 0.18f, 0.10f), 0.15f);
             filete.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+            PrepararImagemDisco();
 
             disco = new GameObject("Disco").transform;
             disco.SetParent(transform, false);
@@ -163,20 +201,27 @@ namespace QuestForHer
             float rad = angCentro * Mathf.Deg2Rad;
             Vector3 posNum = new Vector3(Mathf.Sin(rad), Mathf.Cos(rad), 0f)
                              * 0.222f;
-            posNum.z = -0.035f;
+            posNum.z = -0.045f; // na frente das fatias (z=-0,010)
             var goNum = new GameObject("Numero" + (indice + 1));
             goNum.transform.SetParent(disco, false);
             goNum.transform.localPosition = posNum;
             goNum.transform.localRotation = Quaternion.Euler(0f, 0f, -angCentro);
             numeros[indice] = goNum.transform;
-            Color contorno = new Color(0.16f, 0.10f, 0.20f);
-            float d = 0.0075f;
+            // Contorno escuro grosso (8 copias atras): numero
+            // branco legivel na TV sobre QUALQUER cor de fatia,
+            // inclusive o amarelo do 3 (Lote 12).
+            Color contorno = new Color(0.13f, 0.08f, 0.16f);
+            float d = 0.009f;
             CriarTextoNumero(goNum.transform, indice, new Vector3(-d, 0f, 0.004f), contorno);
             CriarTextoNumero(goNum.transform, indice, new Vector3(d, 0f, 0.004f), contorno);
             CriarTextoNumero(goNum.transform, indice, new Vector3(0f, -d, 0.004f), contorno);
             CriarTextoNumero(goNum.transform, indice, new Vector3(0f, d, 0.004f), contorno);
+            CriarTextoNumero(goNum.transform, indice, new Vector3(-d, -d, 0.004f), contorno);
+            CriarTextoNumero(goNum.transform, indice, new Vector3(d, -d, 0.004f), contorno);
+            CriarTextoNumero(goNum.transform, indice, new Vector3(-d, d, 0.004f), contorno);
+            CriarTextoNumero(goNum.transform, indice, new Vector3(d, d, 0.004f), contorno);
             CriarTextoNumero(goNum.transform, indice, Vector3.zero,
-                             new Color(1f, 0.97f, 0.88f));
+                             new Color(1f, 0.98f, 0.93f));
         }
 
         void CriarTextoNumero(Transform pai, int indice, Vector3 pos,
@@ -188,7 +233,7 @@ namespace QuestForHer
             TextMesh tm = go.AddComponent<TextMesh>();
             tm.text = (indice + 1).ToString();
             tm.fontSize = 84;
-            tm.characterSize = 0.027f;
+            tm.characterSize = 0.030f; // maior p/ TV (Lote 12)
             tm.anchor = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
             tm.color = cor;
@@ -204,9 +249,9 @@ namespace QuestForHer
             Vector3 dir = new Vector3(Mathf.Sin(rad), Mathf.Cos(rad), 0f);
             var filete = ModelosQuest.Primitivo(PrimitiveType.Cube, disco,
                 "Divisoria" + Mathf.RoundToInt(angGraus),
-                dir * 0.215f + new Vector3(0f, 0f, -0.012f),
+                dir * 0.215f + new Vector3(0f, 0f, -0.022f),
                 new Vector3(0.014f, 0.25f, 0.012f),
-                new Color(0.98f, 0.95f, 0.86f), 0.35f);
+                new Color(0.98f, 0.92f, 0.78f), 0.35f);
             filete.transform.localRotation =
                 Quaternion.Euler(0f, 0f, -angGraus);
             ModelosQuest.Primitivo(PrimitiveType.Sphere, disco,
@@ -248,19 +293,104 @@ namespace QuestForHer
             mesh.SetVertices(vertices);
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangulos, 0);
-            mesh.RecalculateNormals();
+            // Normais explicitas para a camera (-Z): a fatia recebe
+            // luz como uma folha de frente, sem depender da ordem
+            // dos triangulos (e o material ja e dupla face, _Cull
+            // desligado no ModelosQuest.Mat).
+            var normais = new List<Vector3>();
+            for (int i = 0; i < vertices.Count; i++)
+                normais.Add(new Vector3(0f, 0f, -1f));
+            mesh.SetNormals(normais);
             mesh.RecalculateBounds();
 
             var go = new GameObject("Segmento" + (indice + 1));
             go.transform.SetParent(disco, false);
+            // z=-0,010: na frente do fundo escuro (frente +0,015)
+            // com folga de sobra -- foi a falta disto que deixou a
+            // roleta branca na foto do Lote 12.
+            go.transform.localPosition = new Vector3(0f, 0f, -0.010f);
             MeshFilter mf = go.AddComponent<MeshFilter>();
             mf.sharedMesh = mesh;
             MeshRenderer mr = go.AddComponent<MeshRenderer>();
-            Material matSeg = ModelosQuest.Mat(CoresSegmento[indice], 0.55f);
+            Material matSeg = MaterialSegmento(indice, false);
             if (matSeg != null) mr.sharedMaterial = matSeg;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             segmentos[indice] = mr;
+        }
+
+        // Material da fatia: imagem DiscoRoleta.png se ela existir
+        // (as UVs da fatia ja apontam para a fatia certa da
+        // imagem), senao a cor viva do numero por codigo. Nos dois
+        // caminhos a fatia e colorida -- nunca branca.
+        Material MaterialSegmento(int indice, bool destaque)
+        {
+            if (materialDiscoImagem != null)
+                return destaque ? materialDiscoDestaque
+                                : materialDiscoImagem;
+            if (destaque)
+            {
+                Color clara = Color.Lerp(CoresSegmento[indice],
+                                         Color.white, 0.35f);
+                return ModelosQuest.Mat(clara, 0.95f);
+            }
+            // Emissivo alto: a cor fica viva mesmo com o sol do
+            // mapa de costas para o disco preso a camera.
+            return ModelosQuest.Mat(CoresSegmento[indice], 0.70f);
+        }
+
+        // Le Resources/Interface/DiscoRoleta (zip da roleta) uma
+        // vez na construcao. Sem o PNG (ou sem shader compativel),
+        // fica null e valem as fatias coloridas por codigo. A
+        // imagem tem SO as fatias (sem numeros pintados): quem
+        // escreve os numeros e sempre o codigo, uma vez so.
+        void PrepararImagemDisco()
+        {
+            materialDiscoImagem = null;
+            materialDiscoDestaque = null;
+            Texture2D tex = ModelosQuest.TexturaInterface("DiscoRoleta");
+            if (tex == null)
+            {
+                Debug.Log("[Quest] Roleta: disco colorido por codigo " +
+                          "(sem DiscoRoleta.png; extrair " +
+                          "QuestForHer_Roleta.zip p/ a imagem).");
+                return;
+            }
+            string[] candidatos =
+            {
+                "Sprites/Default",
+                "Unlit/Transparent",
+                "Universal Render Pipeline/Particles/Unlit",
+                "Unlit/Texture"
+            };
+            Shader shader = null;
+            foreach (string nome in candidatos)
+            {
+                shader = Shader.Find(nome);
+                if (shader != null) break;
+            }
+            if (shader == null)
+            {
+                Debug.LogWarning("[Quest] Roleta: sem shader p/ o " +
+                                 "DiscoRoleta.png; fatias coloridas " +
+                                 "por codigo.");
+                return;
+            }
+            materialDiscoImagem = new Material(shader);
+            materialDiscoImagem.mainTexture = tex;
+            if (materialDiscoImagem.HasProperty("_BaseMap"))
+                materialDiscoImagem.SetTexture("_BaseMap", tex);
+            materialDiscoImagem.color = Color.white;
+            // Destaque do vencedor com imagem: mesmo desenho,
+            // tint acima de 1 clareando a fatia sorteada.
+            materialDiscoDestaque = new Material(shader);
+            materialDiscoDestaque.mainTexture = tex;
+            if (materialDiscoDestaque.HasProperty("_BaseMap"))
+                materialDiscoDestaque.SetTexture("_BaseMap", tex);
+            materialDiscoDestaque.color =
+                new Color(1.45f, 1.45f, 1.45f, 1f);
+            Debug.Log("[Quest] Roleta: disco colorido pela imagem " +
+                      "DiscoRoleta.png (numeros por codigo).");
         }
 
         public void Mostrar(bool mostrar)
@@ -358,8 +488,7 @@ namespace QuestForHer
             int i = valor - 1;
             if (segmentos[i] != null)
             {
-                Color clara = Color.Lerp(CoresSegmento[i], Color.white, 0.35f);
-                Material mat = ModelosQuest.Mat(clara, 0.9f);
+                Material mat = MaterialSegmento(i, true);
                 if (mat != null) segmentos[i].sharedMaterial = mat;
             }
             float tempo = 0f;
@@ -384,7 +513,7 @@ namespace QuestForHer
             int i = valorDestacado - 1;
             if (segmentos[i] != null)
             {
-                Material mat = ModelosQuest.Mat(CoresSegmento[i], 0.55f);
+                Material mat = MaterialSegmento(i, false);
                 if (mat != null) segmentos[i].sharedMaterial = mat;
             }
             if (numeros[i] != null)

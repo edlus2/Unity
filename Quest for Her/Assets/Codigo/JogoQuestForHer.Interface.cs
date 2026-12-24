@@ -2721,37 +2721,24 @@ namespace QuestForHer
                 }
             }
 
-            // Casas redondas: aro dourado, cor do tipo e icone do kit
+            // Lote 12: casas redondas lisas, cor e tamanho unicos
+            // (sem icone/cor/tamanho por tipo, igual a estrada)
             foreach (CasaDados casa in mapa.Casas)
             {
                 Vector2 p = ProjetarMapaAlto(casa.x, casa.z);
                 float folga = 24f * escalaUI;
                 if (p.x < -folga || p.x > vista.width + folga ||
                     p.y < -folga || p.y > vista.height + folga) continue;
-                bool especial = casa.TipoEnum == TipoCasa.Arena ||
-                                casa.TipoEnum == TipoCasa.Subchefe ||
-                                casa.TipoEnum == TipoCasa.Portao ||
-                                casa.TipoEnum == TipoCasa.ChefeFinal ||
-                                casa.TipoEnum == TipoCasa.Vilarejo;
-                float tam = (especial ? 17f : 11f) * escalaUI *
-                            Mathf.Sqrt(mapaZoom);
+                float tam = 11f * escalaUI * Mathf.Sqrt(mapaZoom);
                 Circulo(new Rect(p.x - tam / 2f, p.y - tam / 2f, tam, tam),
                         new Color(0.92f, 0.70f, 0.28f));
                 float dentro = tam * 0.76f;
-                Color corCasa = CorCasaMapaAlto(casa.TipoEnum);
+                Color corCasa = new Color(0.97f, 0.93f, 0.82f);
                 if (!save.RegiaoLiberada(casa.regiao))
                     corCasa = Color.Lerp(corCasa,
                                          new Color(0.35f, 0.37f, 0.42f), 0.55f);
                 Circulo(new Rect(p.x - dentro / 2f, p.y - dentro / 2f,
                                  dentro, dentro), corCasa);
-                if (especial || mapaZoom > 1.35f)
-                {
-                    float iconeTam = tam * 0.92f;
-                    DesenharImagemInterface(
-                        MapaQuest.NomeIconeInterface(casa.TipoEnum),
-                        new Rect(p.x - iconeTam / 2f, p.y - iconeTam / 2f,
-                                 iconeTam, iconeTam));
-                }
             }
 
             // Cadeado sobre o portao fisico de cada regiao trancada
@@ -3000,39 +2987,16 @@ namespace QuestForHer
             MolduraRetangulo(vista, new Color(0.92f, 0.72f, 0.30f, 0.95f),
                              3f * escalaUI);
 
-            // Legenda das casas (cor + nome medido, 7 itens)
-            TipoCasa[] tiposLegenda =
-            {
-                TipoCasa.Batalha, TipoCasa.Bau, TipoCasa.Evento,
-                TipoCasa.Neutra, TipoCasa.EntradaVilarejo,
-                TipoCasa.Arena, TipoCasa.Subchefe
-            };
-            string[] nomesLegenda =
-            {
-                "Batalha", "Baú", "Evento", "Viajante", "Vilarejo",
-                "Arena", "Chefe"
-            };
+            // Lote 12: sem legenda de tipos (nada revela a casa)
             float legendaY = vista.yMax + 10f * escalaUI;
-            float itemW = (area.width - 72f * escalaUI) / 7f;
-            for (int i = 0; i < tiposLegenda.Length; i++)
-            {
-                float ix = area.x + 36f * escalaUI + i * itemW;
-                Circulo(new Rect(ix, legendaY + 3f * escalaUI,
-                                 18f * escalaUI, 18f * escalaUI),
-                        CorCasaMapaAlto(tiposLegenda[i]));
-                RotuloUmaLinha(new Rect(ix + 23f * escalaUI, legendaY,
-                                        itemW - 27f * escalaUI,
-                                        24f * escalaUI),
-                               nomesLegenda[i], estiloPequeno);
-            }
             RotuloUmaLinha(new Rect(area.x + 36f * escalaUI,
-                                    legendaY + 28f * escalaUI,
+                                    legendaY + 0f * escalaUI,
                                     area.width - 72f * escalaUI,
                                     26f * escalaUI),
                            "Chaves: " + save.TotalChaves + "/5   ·   " +
                            TextoObjetivoCurto(), estiloPequenoCentro);
             RotuloUmaLinha(new Rect(area.x + 36f * escalaUI,
-                                    legendaY + 54f * escalaUI,
+                                    legendaY + 26f * escalaUI,
                                     area.width - 72f * escalaUI,
                                     26f * escalaUI),
                            "Rodinha/A: zoom (" + mapaZoom.ToString("0.0") +
@@ -3053,22 +3017,5 @@ namespace QuestForHer
             GUIUtility.RotateAroundPivot(-angulo, meio);
         }
 
-        Color CorCasaMapaAlto(TipoCasa tipo)
-        {
-            switch (tipo)
-            {
-                case TipoCasa.Batalha: return new Color(0.85f, 0.28f, 0.24f);
-                case TipoCasa.Evento: return new Color(0.96f, 0.80f, 0.22f);
-                case TipoCasa.Bau: return new Color(0.80f, 0.55f, 0.22f);
-                case TipoCasa.Neutra: return new Color(0.28f, 0.58f, 0.96f);
-                case TipoCasa.EntradaVilarejo: return new Color(0.38f, 0.86f, 0.46f);
-                case TipoCasa.Vilarejo: return new Color(0.97f, 0.96f, 0.90f);
-                case TipoCasa.Arena: return new Color(0.96f, 0.56f, 0.16f);
-                case TipoCasa.Subchefe: return new Color(0.58f, 0.12f, 0.16f);
-                case TipoCasa.Portao: return new Color(0.58f, 0.34f, 0.92f);
-                case TipoCasa.ChefeFinal: return new Color(0.18f, 0.12f, 0.34f);
-                default: return Color.white;
-            }
-        }
     }
 }

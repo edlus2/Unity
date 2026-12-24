@@ -30,6 +30,13 @@ namespace QuestForHer
     // saturado/escuro nas sombras, estrada de terra marrom cheia
     // com sulco forte e centro sem lavar, agua/gelo/areia com
     // mais contraste) p/ nao regredir sem o zip extraido.
+    // Lote 12: fallback acompanha o kit regerado -- manchas
+    // grandes de sol/sombra, placas (celulas periodicas) em
+    // basalto/gelo/sombras/pedra/calcamento com lava/roxo so em
+    // parte das juntas, detalhe agrupado (flor/pedrinha em
+    // grupinho, nao confete), duna modulada, agua mais funda e
+    // sulco de roda ondulado na estrada de terra. Sem o zip ja
+    // fica melhor que o Lote 10; com o zip, quem manda e o PNG.
     // ------------------------------------------------------------------
     public static class TexturasQuest
     {
@@ -198,12 +205,88 @@ namespace QuestForHer
             return Color.Lerp(baseCor, outra, Mathf.Clamp01(peso));
         }
 
+        // Detalhe GRANDE do Lote 12: mancha larga de sol/sombra
+        // (periodo 2 e 5) por cima da variacao media/fina, p/ o
+        // tile nao repetir obvio nem ler liso de longe.
+        static Color ManchasGrandes(Color cor, float u, float v, int semente,
+                                    Color clara, Color escura, float forca)
+        {
+            float m = Fbm(u, v, 2, semente, 3);
+            cor = Misturar(cor, clara,
+                           Mathf.Clamp((m - 0.56f) * 2.6f, 0f, forca));
+            cor = Misturar(cor, escura,
+                           Mathf.Clamp((0.44f - m) * 2.6f, 0f, forca));
+            float m2 = Fbm(u, v, 5, semente + 7, 3);
+            cor = Misturar(cor, clara,
+                           Mathf.Clamp((m2 - 0.62f) * 2.2f, 0f, forca * 0.55f));
+            cor = Misturar(cor, escura,
+                           Mathf.Clamp((0.38f - m2) * 2.2f, 0f, forca * 0.55f));
+            return cor;
+        }
+
+        // Placas periodicas (Voronoi com wrap): d1/d2 = distancia
+        // as duas placas mais perto (d2-d1 perto de 0 na junta),
+        // tom = sorteio estavel da placa. Fecha no tile igual ao
+        // ruido: a celula vizinha fora da borda e a do outro lado.
+        static void Celula(float u, float v, int celulas, int semente,
+                           out float d1, out float d2, out float tom)
+        {
+            float x = u * celulas;
+            float y = v * celulas;
+            int cx = Mathf.FloorToInt(x);
+            int cy = Mathf.FloorToInt(y);
+            d1 = 9f; d2 = 9f; tom = 0f;
+            for (int oy = -1; oy <= 1; oy++)
+            for (int ox = -1; ox <= 1; ox++)
+            {
+                int nx = cx + ox;
+                int ny = cy + oy;
+                int wx = ((nx % celulas) + celulas) % celulas;
+                int wy = ((ny % celulas) + celulas) % celulas;
+                float px = nx + 0.075f + 0.85f * Hash(wx, wy, semente);
+                float py = ny + 0.075f + 0.85f * Hash(wx, wy, semente + 31);
+                float dx = x - px;
+                float dy = y - py;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                if (d < d1)
+                {
+                    d2 = d1; d1 = d;
+                    tom = Hash(wx, wy, semente + 57);
+                }
+                else if (d < d2) d2 = d;
+            }
+        }
+
         // Pontinhos (flores, pedrinhas, brilhos) desenhados com wrap:
         // o que sai por uma borda entra pela outra, sem cortar o tile.
         private static double SorteioTextura(ref uint estado)
         {
             estado = unchecked(estado * 1664525u + 1013904223u);
             return (estado >> 8) / 16777216.0;
+        }
+
+        static void Circulo(Color[] px, int tamanho, float cx, float cy,
+                            float r, Color cor, float alpha)
+        {
+            for (int ox = -tamanho; ox <= tamanho; ox += tamanho)
+            for (int oy = -tamanho; oy <= tamanho; oy += tamanho)
+            {
+                int x0 = Mathf.Max(0, Mathf.FloorToInt(cx + ox - r - 1f));
+                int x1 = Mathf.Min(tamanho - 1, Mathf.CeilToInt(cx + ox + r + 1f));
+                int y0 = Mathf.Max(0, Mathf.FloorToInt(cy + oy - r - 1f));
+                int y1 = Mathf.Min(tamanho - 1, Mathf.CeilToInt(cy + oy + r + 1f));
+                for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float dx = x - (cx + ox);
+                    float dy = y - (cy + oy);
+                    if (dx * dx + dy * dy <= r * r)
+                    {
+                        int idx = y * tamanho + x;
+                        px[idx] = Misturar(px[idx], cor, alpha);
+                    }
+                }
+            }
         }
 
         static void Pontos(Color[] px, int tamanho, int quantidade, float raio,
@@ -219,24 +302,41 @@ namespace QuestForHer
                     (float)SorteioTextura(ref estado) * 0.8f);
                 Color cor = cores[(int)(SorteioTextura(ref estado) *
                                         cores.Length) % cores.Length];
-                for (int ox = -tamanho; ox <= tamanho; ox += tamanho)
-                for (int oy = -tamanho; oy <= tamanho; oy += tamanho)
+                Circulo(px, tamanho, cx, cy, r, cor, alpha);
+            }
+        }
+
+        // Lote 12: detalhe em grupinhos (canteiro de flores, monte
+        // de pedrinhas) em vez de espalhado por igual. faixaX
+        // limita onde o grupo nasce (centro/borda da estrada).
+        static void PontosAgrupados(Color[] px, int tamanho, int grupos,
+                                    int porGrupo, float raioGrupo, float raio,
+                                    Color[] cores, int semente, float alpha,
+                                    float faixaMin = 0f, float faixaMax = 1f)
+        {
+            uint estado = unchecked((uint)semente * 2654435761u + 1u);
+            if (estado == 0u) estado = 1u;
+            for (int g = 0; g < grupos; g++)
+            {
+                float gx = (faixaMin + (float)SorteioTextura(ref estado) *
+                            (faixaMax - faixaMin)) * tamanho;
+                float gy = (float)SorteioTextura(ref estado) * tamanho;
+                int qtd = porGrupo / 2 +
+                    (int)(SorteioTextura(ref estado) * (porGrupo / 2 + 1));
+                for (int i = 0; i < qtd; i++)
                 {
-                    int x0 = Mathf.Max(0, Mathf.FloorToInt(cx + ox - r - 1f));
-                    int x1 = Mathf.Min(tamanho - 1, Mathf.CeilToInt(cx + ox + r + 1f));
-                    int y0 = Mathf.Max(0, Mathf.FloorToInt(cy + oy - r - 1f));
-                    int y1 = Mathf.Min(tamanho - 1, Mathf.CeilToInt(cy + oy + r + 1f));
-                    for (int y = y0; y <= y1; y++)
-                    for (int x = x0; x <= x1; x++)
-                    {
-                        float dx = x - (cx + ox);
-                        float dy = y - (cy + oy);
-                        if (dx * dx + dy * dy <= r * r)
-                        {
-                            int idx = y * tamanho + x;
-                            px[idx] = Misturar(px[idx], cor, alpha);
-                        }
-                    }
+                    float desvioX = ((float)SorteioTextura(ref estado) +
+                                     (float)SorteioTextura(ref estado) - 1f) *
+                                    raioGrupo;
+                    float desvioY = ((float)SorteioTextura(ref estado) +
+                                     (float)SorteioTextura(ref estado) - 1f) *
+                                    raioGrupo;
+                    float r = raio * (0.6f +
+                        (float)SorteioTextura(ref estado) * 0.8f);
+                    Color cor = cores[(int)(SorteioTextura(ref estado) *
+                                            cores.Length) % cores.Length];
+                    Circulo(px, tamanho, gx + desvioX, gy + desvioY,
+                            r, cor, alpha);
                 }
             }
         }
@@ -290,27 +390,27 @@ namespace QuestForHer
             {
                 float u = x / (float)n;
                 float v = y / (float)n;
-                float t = Fbm(u, v, 4, 11, 4) * 0.75f + Fbm(u, v, 32, 12, 3) * 0.25f;
-                Color cor = Rampa(t, new Color(0.09f, 0.33f, 0.11f),
-                                  new Color(0.20f, 0.52f, 0.19f),
-                                  new Color(0.38f, 0.68f, 0.26f));
-                if (Fbm(u, v, 2, 13, 3) > 0.58f)
-                    cor = Misturar(cor, new Color(0.55f, 0.68f, 0.30f), 0.40f);
-                if (Fbm(u, v, 5, 14, 3) > 0.72f) // terra aparecendo
-                    cor = Misturar(cor, new Color(0.62f, 0.50f, 0.32f), 0.45f);
-                float mancha = Fbm(u, v, 2, 15, 3);
-                if (mancha > 0.62f) // clareira ensolarada
-                    cor = Misturar(cor, new Color(0.58f, 0.78f, 0.34f), 0.35f);
-                else if (mancha < 0.38f) // sombra fresca
-                    cor = Misturar(cor, new Color(0.12f, 0.34f, 0.16f), 0.30f);
+                float t = Fbm(u, v, 4, 11, 4) * 0.60f +
+                          Fbm(u, v, 16, 12, 3) * 0.25f +
+                          Fbm(u, v, 48, 17, 2) * 0.15f;
+                Color cor = Rampa(t, new Color(0.07f, 0.27f, 0.10f),
+                                  new Color(0.16f, 0.47f, 0.18f),
+                                  new Color(0.32f, 0.65f, 0.25f));
+                cor = ManchasGrandes(cor, u, v, 13,
+                                     new Color(0.52f, 0.72f, 0.30f),
+                                     new Color(0.08f, 0.32f, 0.14f), 0.34f);
+                if (Fbm(u, v, 5, 14, 3) > 0.74f) // terra rara
+                    cor = Misturar(cor, new Color(0.55f, 0.46f, 0.28f), 0.42f);
                 px[y * n + x] = cor;
             }
-            Pontos(px, n, 340, 2.2f,
-                   new[] { Color.white, new Color(1f, 0.85f, 0.30f),
-                           new Color(1f, 0.55f, 0.70f) }, 21, 1f);
-            Pontos(px, n, 1600, 1.6f,
-                   new[] { new Color(0.12f, 0.36f, 0.12f),
-                           new Color(0.55f, 0.85f, 0.35f) }, 22, 0.7f);
+            PontosAgrupados(px, n, 16, 6, 18f, 2.0f,
+                   new[] { new Color(1f, 0.97f, 0.94f),
+                           new Color(1f, 0.84f, 0.36f),
+                           new Color(1f, 0.66f, 0.77f),
+                           new Color(0.78f, 0.69f, 1f) }, 21, 1f);
+            Pontos(px, n, 1400, 1.5f,
+                   new[] { new Color(0.10f, 0.33f, 0.13f),
+                           new Color(0.49f, 0.80f, 0.33f) }, 22, 0.65f);
             return Montar("grama_vila", n, px);
         }
 
@@ -323,23 +423,28 @@ namespace QuestForHer
             {
                 float u = x / (float)n;
                 float v = y / (float)n;
-                float t = Fbm(u, v, 4, 31, 4) * 0.7f + Fbm(u, v, 32, 32, 3) * 0.3f;
-                Color cor = Rampa(t, new Color(0.04f, 0.19f, 0.09f),
-                                  new Color(0.11f, 0.38f, 0.17f),
-                                  new Color(0.24f, 0.57f, 0.24f));
-                if (Fbm(u, v, 3, 33, 3) > 0.70f) // terra/musgo entre as arvores
-                    cor = Misturar(cor, new Color(0.36f, 0.26f, 0.15f), 0.42f);
-                float musgo = Fbm(u, v, 6, 35, 3);
-                if (musgo > 0.66f) // musgo aceso na sombra
-                    cor = Misturar(cor, new Color(0.32f, 0.62f, 0.30f), 0.38f);
-                else if (musgo < 0.34f) // serapilheira escura
-                    cor = Misturar(cor, new Color(0.16f, 0.12f, 0.08f), 0.35f);
+                float t = Fbm(u, v, 4, 31, 4) * 0.60f +
+                          Fbm(u, v, 16, 32, 3) * 0.25f +
+                          Fbm(u, v, 48, 39, 2) * 0.15f;
+                Color cor = Rampa(t, new Color(0.03f, 0.16f, 0.08f),
+                                  new Color(0.10f, 0.36f, 0.16f),
+                                  new Color(0.22f, 0.55f, 0.24f));
+                cor = ManchasGrandes(cor, u, v, 33,
+                                     new Color(0.36f, 0.62f, 0.30f),
+                                     new Color(0.04f, 0.20f, 0.10f), 0.36f);
+                if (Fbm(u, v, 4, 34, 3) > 0.64f) // serapilheira
+                    cor = Misturar(cor, new Color(0.40f, 0.30f, 0.17f), 0.40f);
+                if (Fbm(u, v, 6, 35, 3) > 0.64f) // musgo aceso
+                    cor = Misturar(cor, new Color(0.28f, 0.54f, 0.34f), 0.45f);
                 px[y * n + x] = cor;
             }
-            Pontos(px, n, 700, 2.0f,
-                   new[] { new Color(0.55f, 0.35f, 0.15f),
-                           new Color(0.75f, 0.50f, 0.20f),
-                           new Color(0.20f, 0.50f, 0.30f) }, 34, 0.8f);
+            PontosAgrupados(px, n, 14, 10, 26f, 2.2f,
+                   new[] { new Color(0.62f, 0.42f, 0.21f),
+                           new Color(0.78f, 0.58f, 0.28f),
+                           new Color(0.36f, 0.50f, 0.23f) }, 34, 0.85f);
+            PontosAgrupados(px, n, 8, 7, 22f, 2.6f,
+                   new[] { new Color(0.38f, 0.39f, 0.35f),
+                           new Color(0.49f, 0.49f, 0.43f) }, 36, 0.9f);
             return Montar("grama_floresta", n, px);
         }
 
@@ -353,44 +458,68 @@ namespace QuestForHer
             {
                 float u = x / (float)n;
                 float v = y / (float)n;
-                // Ondulacao de duna: seno com frequencia inteira (fecha
-                // no tile) deformado pelo ruido.
+                // Duna modulada (Lote 12): a listra aparece e some
+                // conforme a mancha grande, em vez da onda regular
+                // que repetia. Seno de frequencia inteira fecha
+                // no tile; ripple fino por cima.
+                float modul = Mathf.Clamp(
+                    (Fbm(u, v, 2, semente + 6, 3) - 0.31f) * 2.2f, 0.15f, 1f);
                 float ond = 0.5f + 0.5f * Mathf.Sin(
                     2f * Mathf.PI * ((clara ? 2f : 3f) * u + (clara ? 6f : 7f) * v) +
-                    Fbm(u, v, 3, semente + 1, 3) * 7f);
-                float t = Fbm(u, v, 4, semente, 4) * 0.65f + ond * 0.35f;
+                    Fbm(u, v, 3, semente + 1, 3) * 8f);
+                ond = 0.5f + (ond - 0.5f) * modul;
+                float t = Fbm(u, v, 4, semente, 4) * 0.52f + ond * 0.48f;
                 Color corAreia = clara
-                    ? Rampa(t, new Color(0.76f, 0.62f, 0.40f),
-                            new Color(0.90f, 0.78f, 0.54f),
-                            new Color(0.98f, 0.89f, 0.68f))
-                    : Rampa(t, new Color(0.68f, 0.46f, 0.24f),
-                            new Color(0.85f, 0.64f, 0.38f),
-                            new Color(0.96f, 0.80f, 0.52f));
-                if (ond > 0.90f) // crista da duna pegando sol
-                    corAreia = Misturar(corAreia, Color.white, 0.28f);
-                else if (ond < 0.14f) // vale entre dunas
+                    ? Rampa(t, new Color(0.70f, 0.55f, 0.35f),
+                            new Color(0.87f, 0.73f, 0.50f),
+                            new Color(0.97f, 0.87f, 0.66f))
+                    : Rampa(t, new Color(0.62f, 0.42f, 0.22f),
+                            new Color(0.84f, 0.63f, 0.37f),
+                            new Color(0.95f, 0.79f, 0.53f));
+                corAreia = ManchasGrandes(corAreia, u, v, semente + 7,
+                    clara ? new Color(0.99f, 0.91f, 0.74f)
+                          : new Color(0.99f, 0.88f, 0.64f),
+                    clara ? new Color(0.72f, 0.56f, 0.38f)
+                          : new Color(0.66f, 0.46f, 0.26f), 0.25f);
+                if (ond > 0.87f) // crista pegando sol, sem estourar
                     corAreia = Misturar(corAreia,
-                        new Color(0.62f, 0.46f, 0.28f), 0.30f);
+                        new Color(1f, 0.93f, 0.74f), 0.38f);
+                else if (ond < 0.18f) // vale entre dunas
+                    corAreia = Misturar(corAreia,
+                        new Color(0.54f, 0.38f, 0.22f), 0.40f);
+                float ripple = 0.5f + 0.5f * Mathf.Sin(
+                    2f * Mathf.PI * ((clara ? 12f : 14f) * u +
+                                     (clara ? 30f : 34f) * v) +
+                    Fbm(u, v, 6, semente + 2, 3) * 10f);
+                corAreia *= 0.95f + ripple * 0.09f * modul;
                 px[y * n + x] = corAreia;
             }
             if (clara)
             {
-                Pontos(px, n, 160, 1.8f,
-                       new[] { Color.white, new Color(1f, 0.75f, 0.75f) }, 53, 1f);
+                PontosAgrupados(px, n, 10, 8, 22f, 2.0f,
+                       new[] { new Color(1f, 0.93f, 0.86f),
+                               new Color(1f, 0.78f, 0.75f),
+                               new Color(0.89f, 0.84f, 0.75f) }, 53, 1f);
+                Pontos(px, n, 900, 1.2f,
+                       new[] { new Color(1f, 0.98f, 0.93f),
+                               new Color(0.81f, 0.67f, 0.48f) }, 54, 0.55f);
             }
             else
             {
-                Pontos(px, n, 700, 1.3f,
-                       new[] { new Color(0.65f, 0.48f, 0.30f),
-                               new Color(1f, 0.92f, 0.72f) }, 43, 0.6f);
-                Pontos(px, n, 60, 3.0f,
-                       new[] { new Color(0.60f, 0.50f, 0.40f) }, 44, 0.9f);
+                Pontos(px, n, 1100, 1.2f,
+                       new[] { new Color(0.66f, 0.49f, 0.28f),
+                               new Color(1f, 0.94f, 0.80f) }, 43, 0.55f);
+                PontosAgrupados(px, n, 12, 9, 24f, 3.0f,
+                       new[] { new Color(0.62f, 0.49f, 0.38f),
+                               new Color(0.54f, 0.43f, 0.34f),
+                               new Color(0.78f, 0.64f, 0.48f) }, 44, 0.95f);
             }
             return Montar(clara ? "areia_clara" : "areia_deserto", n, px);
         }
 
-        // Rocha escura com veios de lava; a versao emissiva e preta com
-        // so os veios acesos (mesma semente = veios no mesmo lugar).
+        // Basalto em placas (Lote 12); lava so nas juntas que a
+        // mancha grande escolhe. Emissiva preta com as mesmas
+        // juntas acesas (mesma conta = mesmo lugar).
         static Texture2D Vulcao(bool emissivo)
         {
             int n = emissivo ? 256 : 512;
@@ -400,32 +529,46 @@ namespace QuestForHer
             {
                 float u = x / (float)n;
                 float v = y / (float)n;
-                float veio = Veio(u, v, 6, 64, 4);
-                float lava = Mathf.Clamp01((veio - 0.90f) / 0.10f);
-                float nucleo = Mathf.Clamp01((veio - 0.965f) / 0.035f);
+                float d1, d2, tomPlaca;
+                Celula(u, v, 6, 64, out d1, out d2, out tomPlaca);
+                float junta = Mathf.Clamp01((0.10f - (d2 - d1)) / 0.10f);
+                float ondeLava = Mathf.Clamp(
+                    (Fbm(u, v, 3, 68, 3) - 0.52f) * 3.4f, 0f, 1f);
+                float lava = junta * ondeLava;
+                float nucleo = Mathf.Clamp01(
+                    (0.035f - (d2 - d1)) / 0.035f) * ondeLava;
                 Color cor;
                 if (emissivo)
                 {
-                    cor = new Color(1f, 0.45f, 0.08f) * lava +
-                          new Color(1f, 0.85f, 0.30f) * nucleo;
+                    float juntaLarga = Mathf.Clamp01(
+                        (0.15f - (d2 - d1)) / 0.15f) * ondeLava;
+                    cor = new Color(1f, 0.42f, 0.06f) *
+                              Mathf.Clamp01(juntaLarga * 1.6f) +
+                          new Color(1f, 0.82f, 0.30f) * nucleo;
                 }
                 else
                 {
-                    float t = Fbm(u, v, 5, 61, 4) * 0.7f + Fbm(u, v, 32, 62, 3) * 0.3f;
-                    cor = Rampa(t, new Color(0.08f, 0.07f, 0.07f),
-                                new Color(0.20f, 0.16f, 0.15f),
-                                new Color(0.38f, 0.30f, 0.26f));
-                    if (Fbm(u, v, 2, 63, 3) > 0.68f) // cinza vulcanica
-                        cor = Misturar(cor, new Color(0.45f, 0.43f, 0.42f), 0.5f);
-                    float rachadura = Mathf.Clamp01(
-                        (Veio(u, v, 9, 65, 3) - 0.93f) / 0.07f);
-                    cor = Misturar(cor, new Color(0.05f, 0.04f, 0.04f),
-                                   rachadura * 0.65f);
-                    cor = Misturar(cor, new Color(0.95f, 0.35f, 0.05f), lava);
-                    cor = Misturar(cor, new Color(1f, 0.80f, 0.25f), nucleo);
+                    float t = tomPlaca * 0.55f + Fbm(u, v, 20, 62, 3) * 0.45f;
+                    cor = Rampa(t, new Color(0.10f, 0.09f, 0.09f),
+                                new Color(0.28f, 0.23f, 0.21f),
+                                new Color(0.48f, 0.39f, 0.34f));
+                    cor = ManchasGrandes(cor, u, v, 63,
+                                         new Color(0.52f, 0.47f, 0.44f),
+                                         new Color(0.12f, 0.10f, 0.10f), 0.30f);
+                    if (Fbm(u, v, 3, 65, 3) > 0.64f) // cinza vulcanica
+                        cor = Misturar(cor, new Color(0.55f, 0.52f, 0.50f), 0.42f);
+                    cor = Misturar(cor, new Color(0.06f, 0.05f, 0.05f),
+                                   junta * 0.55f);
+                    cor = Misturar(cor, new Color(0.82f, 0.30f, 0.05f),
+                                   Mathf.Clamp01(lava * 1.5f));
+                    cor = Misturar(cor, new Color(0.98f, 0.60f, 0.10f), nucleo);
                 }
                 px[y * n + x] = cor;
             }
+            if (!emissivo)
+                PontosAgrupados(px, n, 12, 9, 24f, 3.0f,
+                    new[] { new Color(0.26f, 0.22f, 0.21f),
+                            new Color(0.42f, 0.35f, 0.31f) }, 66, 0.95f);
             return Montar(emissivo ? "lava_emissivo" : "rocha_vulcao", n, px);
         }
 
@@ -438,18 +581,30 @@ namespace QuestForHer
             {
                 float u = x / (float)n;
                 float v = y / (float)n;
-                Color cor = Rampa(Fbm(u, v, 4, 71, 4),
-                                  new Color(0.60f, 0.77f, 0.95f),
-                                  new Color(0.82f, 0.91f, 0.99f), Color.white);
-                if (Fbm(u, v, 2, 72, 3) > 0.62f) // placas de gelo azulado
-                    cor = Misturar(cor, new Color(0.42f, 0.68f, 0.96f), 0.48f);
-                float linha = Mathf.Clamp01((Veio(u, v, 7, 73, 3) - 0.94f) / 0.06f);
-                cor = Misturar(cor, new Color(0.55f, 0.80f, 1f), linha * 0.7f);
-                if (Fbm(u, v, 3, 75, 3) < 0.36f) // sombra azul da neve
-                    cor = Misturar(cor, new Color(0.62f, 0.78f, 0.98f), 0.32f);
+                float d1, d2, tomPlaca;
+                Celula(u, v, 5, 74, out d1, out d2, out tomPlaca);
+                float t = tomPlaca * 0.45f + Fbm(u, v, 4, 71, 4) * 0.40f +
+                          Fbm(u, v, 24, 72, 3) * 0.15f;
+                Color cor = Rampa(t, new Color(0.52f, 0.70f, 0.92f),
+                                  new Color(0.78f, 0.89f, 0.98f),
+                                  new Color(0.94f, 0.97f, 1f));
+                cor = ManchasGrandes(cor, u, v, 73,
+                                     new Color(0.95f, 0.98f, 1f),
+                                     new Color(0.58f, 0.76f, 0.96f), 0.26f);
+                if (Fbm(u, v, 3, 75, 3) > 0.60f) // placa azulada
+                    cor = Misturar(cor, new Color(0.40f, 0.64f, 0.94f), 0.42f);
+                // Rachadura na junta, coberta de neve em parte.
+                float junta = Mathf.Clamp01((0.055f - (d2 - d1)) / 0.055f) *
+                    Mathf.Clamp((Fbm(u, v, 3, 79, 3) - 0.34f) * 2.6f,
+                                0.15f, 1f);
+                cor = Misturar(cor, new Color(0.34f, 0.60f, 0.92f),
+                               junta * 0.62f);
                 px[y * n + x] = cor;
             }
-            Pontos(px, n, 800, 1.2f, new[] { Color.white }, 74, 1f); // brilho
+            Pontos(px, n, 650, 1.2f, new[] { Color.white }, 76, 0.9f);
+            PontosAgrupados(px, n, 8, 7, 20f, 3.2f,
+                   new[] { new Color(0.85f, 0.93f, 1f),
+                           new Color(0.75f, 0.86f, 0.98f) }, 78, 0.95f);
             return Montar("neve_gelo", n, px);
         }
 
@@ -462,21 +617,27 @@ namespace QuestForHer
             {
                 float u = x / (float)n;
                 float v = y / (float)n;
-                Color cor = Rampa(Fbm(u, v, 5, 81, 4),
-                                  new Color(0.02f, 0.32f, 0.64f),
-                                  new Color(0.06f, 0.55f, 0.84f),
-                                  new Color(0.18f, 0.76f, 0.90f));
-                float caustica = Mathf.Clamp01((Veio(u, v, 9, 82, 3) - 0.82f) / 0.18f);
-                cor = Misturar(cor, new Color(0.75f, 0.97f, 1f), caustica * 0.42f);
-                float espuma = Mathf.Clamp01((Veio(u, v, 14, 84, 2) - 0.90f) / 0.10f);
-                cor = Misturar(cor, Color.white, espuma * 0.35f);
+                float t = Fbm(u, v, 5, 81, 4) * 0.60f +
+                          Fbm(u, v, 20, 82, 3) * 0.40f;
+                Color cor = Rampa(t, new Color(0.02f, 0.28f, 0.52f),
+                                  new Color(0.06f, 0.54f, 0.78f),
+                                  new Color(0.22f, 0.77f, 0.86f));
+                cor = ManchasGrandes(cor, u, v, 85,
+                                     new Color(0.30f, 0.82f, 0.88f),
+                                     new Color(0.02f, 0.30f, 0.58f), 0.28f);
+                float caustica = Mathf.Clamp01((Veio(u, v, 9, 83, 3) - 0.80f) / 0.20f);
+                cor = Misturar(cor, new Color(0.72f, 0.94f, 0.98f),
+                               caustica * 0.22f);
+                float espuma = Mathf.Clamp01((Veio(u, v, 14, 84, 2) - 0.92f) / 0.08f);
+                cor = Misturar(cor, Color.white, espuma * 0.28f);
                 px[y * n + x] = cor;
             }
-            Pontos(px, n, 240, 1.6f, new[] { Color.white }, 83, 0.8f); // espuma
+            Pontos(px, n, 380, 1.5f, new[] { Color.white }, 87, 0.65f); // espuma
             return Montar("agua", n, px);
         }
 
-        // Chao roxo rachado com brilho violeta nas rachaduras.
+        // Placas roxas profundas (Lote 12) com brilho violeta so
+        // em parte das juntas; emissiva com a mesma conta.
         static Texture2D Sombras(bool emissivo)
         {
             int n = emissivo ? 256 : 512;
@@ -486,37 +647,53 @@ namespace QuestForHer
             {
                 float u = x / (float)n;
                 float v = y / (float)n;
-                float veio = Veio(u, v, 6, 93, 4);
-                float rachadura = Mathf.Clamp01((veio - 0.915f) / 0.085f);
-                float nucleo = Mathf.Clamp01((veio - 0.97f) / 0.03f);
+                float d1, d2, tomPlaca;
+                Celula(u, v, 6, 93, out d1, out d2, out tomPlaca);
+                float junta = Mathf.Clamp01((0.09f - (d2 - d1)) / 0.09f);
+                float ondeBrilho = Mathf.Clamp(
+                    (Fbm(u, v, 3, 97, 3) - 0.46f) * 3.4f, 0f, 1f);
+                float brilho = junta * ondeBrilho;
+                float nucleo = Mathf.Clamp01(
+                    (0.030f - (d2 - d1)) / 0.030f) * ondeBrilho;
                 Color cor;
                 if (emissivo)
                 {
-                    cor = new Color(0.65f, 0.32f, 1f) * rachadura +
-                          new Color(0.90f, 0.70f, 1f) * nucleo;
+                    float juntaLarga = Mathf.Clamp01(
+                        (0.14f - (d2 - d1)) / 0.14f) * ondeBrilho;
+                    cor = new Color(0.62f, 0.32f, 1f) *
+                              Mathf.Clamp01(juntaLarga * 1.7f) +
+                          new Color(0.85f, 0.66f, 1f) * nucleo;
                 }
                 else
                 {
-                    float t = Fbm(u, v, 5, 91, 4) * 0.7f + Fbm(u, v, 32, 92, 3) * 0.3f;
-                    cor = Rampa(t, new Color(0.11f, 0.08f, 0.24f),
-                                new Color(0.24f, 0.18f, 0.42f),
-                                new Color(0.40f, 0.31f, 0.62f));
-                    if (Fbm(u, v, 2, 94, 3) < 0.36f) // mancha profunda
-                        cor = Misturar(cor, new Color(0.08f, 0.06f, 0.16f), 0.45f);
-                    float veioFino = Mathf.Clamp01(
-                        (Veio(u, v, 11, 95, 3) - 0.94f) / 0.06f);
-                    cor = Misturar(cor, new Color(0.50f, 0.28f, 0.90f),
-                                   veioFino * 0.55f);
-                    cor = Misturar(cor, new Color(0.62f, 0.30f, 1f), rachadura);
-                    cor = Misturar(cor, new Color(0.90f, 0.70f, 1f), nucleo);
+                    float t = tomPlaca * 0.50f + Fbm(u, v, 20, 92, 3) * 0.50f;
+                    cor = Rampa(t, new Color(0.10f, 0.07f, 0.22f),
+                                new Color(0.25f, 0.19f, 0.45f),
+                                new Color(0.43f, 0.34f, 0.64f));
+                    cor = ManchasGrandes(cor, u, v, 94,
+                                         new Color(0.52f, 0.44f, 0.74f),
+                                         new Color(0.10f, 0.07f, 0.20f), 0.30f);
+                    cor = Misturar(cor, new Color(0.08f, 0.06f, 0.16f),
+                                   junta * 0.50f);
+                    cor = Misturar(cor, new Color(0.55f, 0.28f, 0.92f),
+                                   Mathf.Clamp01(brilho * 1.4f));
+                    cor = Misturar(cor, new Color(0.82f, 0.62f, 1f), nucleo);
                 }
                 px[y * n + x] = cor;
             }
+            if (!emissivo)
+                PontosAgrupados(px, n, 12, 9, 24f, 3.0f,
+                    new[] { new Color(0.29f, 0.22f, 0.49f),
+                            new Color(0.45f, 0.35f, 0.67f) }, 95, 0.95f);
             return Montar(emissivo ? "sombras_emissivo" : "sombras", n, px);
         }
 
         // Caminho: u atravessa a largura (borda escura nas laterais,
         // centro gasto), v corre ao longo e repete sem emenda.
+        // Lote 12: terra com manchas ao longo do rumo e sulcos de
+        // roda ONDULADOS (seno de frequencia inteira em v fecha
+        // na emenda); pedra em placas irregulares com junta de
+        // terra. Sem faixa branca/acostamento nos dois.
         static Texture2D Caminho(bool pedra)
         {
             const int n = 256;
@@ -527,55 +704,86 @@ namespace QuestForHer
             {
                 float u = x / (float)n;
                 float v = y / (float)n;
-                float t = Fbm(u, v, 6, semente, 4) * 0.65f +
-                          Fbm(u, v, 24, semente + 1, 3) * 0.35f;
-                Color cor = pedra
-                    ? Rampa(t, new Color(0.28f, 0.30f, 0.36f),
-                            new Color(0.45f, 0.48f, 0.54f),
-                            new Color(0.64f, 0.67f, 0.72f))
-                    : Rampa(t, new Color(0.25f, 0.16f, 0.09f),
-                            new Color(0.44f, 0.31f, 0.18f),
-                            new Color(0.63f, 0.48f, 0.31f));
+                Color cor;
                 if (pedra)
                 {
-                    int cy = Mathf.FloorToInt(v * 5f);
-                    float desloc = (cy % 2) * 0.5f;
-                    int cx = Mathf.FloorToInt((u + desloc / 4f) * 4f);
-                    float tomLaje = Hash(((cx % 4) + 4) % 4, cy, 113);
-                    cor = Misturar(cor,
-                        tomLaje > 0.5f ? new Color(0.72f, 0.74f, 0.80f)
-                                       : new Color(0.38f, 0.40f, 0.48f),
-                        0.30f);
-                    float fx = Mathf.Abs(((u + desloc / 4f) * 4f) % 1f - 0.5f);
-                    float fy = Mathf.Abs((v * 5f) % 1f - 0.5f);
-                    float rejunte = Mathf.Clamp01(
-                        (Mathf.Max(fx, fy) - 0.43f) / 0.07f);
-                    cor = Misturar(cor, new Color(0.22f, 0.22f, 0.20f),
-                                   rejunte * 0.75f);
+                    float d1, d2, tomPlaca;
+                    Celula(u, v, 6, 111, out d1, out d2, out tomPlaca);
+                    float t = tomPlaca * 0.60f + Fbm(u, v, 24, 112, 3) * 0.40f;
+                    cor = Rampa(t, new Color(0.30f, 0.29f, 0.30f),
+                                new Color(0.52f, 0.51f, 0.50f),
+                                new Color(0.72f, 0.69f, 0.64f));
+                    float quente = Fbm(u, v, 3, 114, 3);
+                    cor = Misturar(cor, new Color(0.58f, 0.52f, 0.42f),
+                                   Mathf.Clamp((quente - 0.55f) * 2.6f,
+                                               0f, 0.38f));
+                    cor = Misturar(cor, new Color(0.42f, 0.48f, 0.58f),
+                                   Mathf.Clamp((0.45f - quente) * 2.6f,
+                                               0f, 0.34f));
+                    float junta = Mathf.Clamp01((0.09f - (d2 - d1)) / 0.09f);
+                    cor = Misturar(cor, new Color(0.20f, 0.18f, 0.15f),
+                                   junta * 0.72f);
                 }
-                float centroGasto = Mathf.Clamp01(
-                    (0.30f - Mathf.Abs(u - 0.5f)) / 0.30f);
-                cor = Misturar(cor, pedra ? new Color(0.74f, 0.76f, 0.82f)
+                else
+                {
+                    float t = Fbm(u, v, 6, semente, 4) * 0.55f +
+                              Fbm(u, v, 24, semente + 1, 3) * 0.45f;
+                    cor = Rampa(t, new Color(0.20f, 0.12f, 0.07f),
+                                new Color(0.42f, 0.29f, 0.17f),
+                                new Color(0.64f, 0.47f, 0.31f));
+                    float manchaV = Fbm(u, v, 3, 107, 3);
+                    cor = Misturar(cor, new Color(0.70f, 0.54f, 0.36f),
+                                   Mathf.Clamp((manchaV - 0.58f) * 2.6f,
+                                               0f, 0.34f));
+                    cor = Misturar(cor, new Color(0.30f, 0.20f, 0.12f),
+                                   Mathf.Clamp((0.42f - manchaV) * 2.6f,
+                                               0f, 0.34f));
+                }
+                float centroGasto = Mathf.Exp(
+                    -Mathf.Pow(u - 0.5f, 2f) / 0.018f);
+                cor = Misturar(cor, pedra ? new Color(0.78f, 0.76f, 0.72f)
                                           : new Color(0.76f, 0.62f, 0.44f),
-                               centroGasto * (pedra ? 0.22f : 0.12f));
-                float borda = Mathf.Clamp01((Mathf.Abs(u - 0.5f) - 0.36f) / 0.14f);
-                cor = Misturar(cor, pedra ? new Color(0.24f, 0.26f, 0.32f)
-                                          : new Color(0.30f, 0.22f, 0.14f),
-                               borda * 0.78f);
+                               centroGasto * (pedra ? 0.10f : 0.12f));
+                float borda = Mathf.Clamp01((Mathf.Abs(u - 0.5f) - 0.40f) / 0.10f);
+                cor = Misturar(cor, pedra ? new Color(0.22f, 0.22f, 0.24f)
+                                          : new Color(0.28f, 0.20f, 0.12f),
+                               borda * 0.60f);
                 if (!pedra)
                 {
-                    float sulco = Mathf.Exp(
-                        -Mathf.Pow(Mathf.Abs(u - 0.5f) - 0.20f, 2f) / 0.0012f);
-                    cor *= 1f - sulco * 0.38f; // trilhas de roda visiveis
+                    // Sulcos ondulados com crista clara ao lado.
+                    float onda = 0.024f * Mathf.Sin(2f * Mathf.PI * 2f * v + 1.3f) +
+                                 0.013f * Mathf.Sin(2f * Mathf.PI * 5f * v);
+                    for (int sinal = -1; sinal <= 1; sinal += 2)
+                    {
+                        float centroSulco = 0.5f + sinal * 0.19f + onda * sinal;
+                        float dist = Mathf.Abs(u - centroSulco);
+                        float sulco = Mathf.Exp(-dist * dist / 0.0016f);
+                        cor *= 1f - sulco * 0.38f;
+                        float crista = Mathf.Exp(
+                            -Mathf.Pow(dist - 0.055f, 2f) / 0.0009f);
+                        cor = Misturar(cor, new Color(0.80f, 0.64f, 0.44f),
+                                       crista * 0.20f);
+                    }
                 }
                 px[y * n + x] = cor;
             }
-            Pontos(px, n, pedra ? 130 : 220, 2.0f,
-                   pedra ? new[] { new Color(0.35f, 0.38f, 0.45f),
-                                   new Color(0.95f, 0.97f, 1f) }
-                         : new[] { new Color(0.55f, 0.50f, 0.45f),
-                                   new Color(0.90f, 0.82f, 0.65f) },
-                   semente + 2, 0.85f);
+            Pontos(px, n, pedra ? 260 : 420, 1.4f,
+                   pedra ? new[] { new Color(0.35f, 0.33f, 0.30f),
+                                   new Color(0.77f, 0.75f, 0.69f) }
+                         : new[] { new Color(0.32f, 0.24f, 0.15f),
+                                   new Color(0.78f, 0.67f, 0.50f) },
+                   semente + 2, 0.60f);
+            if (!pedra)
+            {
+                PontosAgrupados(px, n, 9, 10, 16f, 2.0f,
+                    new[] { new Color(0.49f, 0.44f, 0.38f),
+                            new Color(0.64f, 0.59f, 0.51f) },
+                    104, 0.95f, 0.12f, 0.88f);
+                PontosAgrupados(px, n, 10, 6, 12f, 1.7f,
+                    new[] { new Color(0.27f, 0.55f, 0.24f),
+                            new Color(0.38f, 0.65f, 0.30f) },
+                    108, 0.9f, 0.38f, 0.62f);
+            }
             return Montar(pedra ? "pedra_caminho" : "terra_caminho", n, px);
         }
 
@@ -591,18 +799,21 @@ namespace QuestForHer
                 float u = x / (float)n;
                 float v = y / (float)n;
                 Color cor = Rampa(Fbm(u, v, 8, 121, 4),
-                                  new Color(0.42f, 0.30f, 0.18f),
+                                  new Color(0.40f, 0.28f, 0.17f),
                                   new Color(0.60f, 0.44f, 0.27f),
-                                  new Color(0.76f, 0.58f, 0.38f));
+                                  new Color(0.78f, 0.60f, 0.39f));
                 float tabua = (v * 6f) % 1f;
                 int indiceTabua = Mathf.FloorToInt(v * 6f);
-                cor *= indiceTabua % 2 == 0 ? 1.06f : 0.92f;
+                cor *= 0.82f + Hash(indiceTabua, 3, 123) * 0.38f;
                 float junta = Mathf.Clamp01(
                     (0.06f - Mathf.Min(tabua, 1f - tabua)) / 0.06f);
-                cor *= 1f - junta * 0.60f;
+                cor *= 1f - junta * 0.62f;
+                float luzTopo = Mathf.Clamp01((0.10f - tabua) / 0.10f);
+                cor = Misturar(cor, new Color(0.85f, 0.68f, 0.46f),
+                               luzTopo * 0.25f);
                 float veio = 0.5f + 0.5f * Mathf.Sin(
-                    2f * Mathf.PI * 24f * u + Fbm(u, v, 4, 122, 3) * 9f);
-                cor *= 0.92f + veio * 0.13f;
+                    2f * Mathf.PI * 24f * u + Fbm(u, v, 4, 122, 3) * 11f);
+                cor *= 0.90f + veio * 0.16f;
                 float viga = Mathf.Clamp01((Mathf.Abs(u - 0.5f) - 0.40f) / 0.10f);
                 cor = Misturar(cor, new Color(0.34f, 0.24f, 0.14f), viga * 0.5f);
                 px[y * n + x] = cor;
@@ -610,32 +821,35 @@ namespace QuestForHer
             return Montar("madeira_ponte", n, px);
         }
 
-        // Calcamento da praca: pedras em fileiras desencontradas com
-        // rejunte escuro (grade divide o tile, entao repete fechado).
+        // Calcamento da praca: placas irregulares (Lote 12) com
+        // tom quente variado e junta escura; celula periodica,
+        // entao repete fechado.
         static Texture2D Calcamento()
         {
             const int n = 256;
-            const int celulas = 8;
             var px = new Color[n * n];
             for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
                 float u = x / (float)n;
                 float v = y / (float)n;
-                int cy = Mathf.FloorToInt(v * celulas);
-                float desloc = (cy % 2) * 0.5f;
-                int cx = Mathf.FloorToInt((u + desloc / celulas) * celulas);
-                float tom = Hash(((cx % celulas) + celulas) % celulas, cy, 131);
-                float t = tom * 0.7f + Fbm(u, v, 16, 132, 3) * 0.3f;
-                Color cor = Rampa(t, new Color(0.52f, 0.46f, 0.38f),
-                                  new Color(0.70f, 0.63f, 0.52f),
-                                  new Color(0.88f, 0.81f, 0.68f));
-                float fx = Mathf.Abs(((u + desloc / celulas) * celulas) % 1f - 0.5f);
-                float fy = Mathf.Abs((v * celulas) % 1f - 0.5f);
-                float rejunte = Mathf.Clamp01((Mathf.Max(fx, fy) - 0.44f) / 0.06f);
-                cor = Misturar(cor, new Color(0.34f, 0.30f, 0.24f), rejunte * 0.65f);
+                float d1, d2, tomPlaca;
+                Celula(u, v, 8, 131, out d1, out d2, out tomPlaca);
+                float t = tomPlaca * 0.60f + Fbm(u, v, 24, 132, 3) * 0.40f;
+                Color cor = Rampa(t, new Color(0.36f, 0.32f, 0.27f),
+                                  new Color(0.57f, 0.52f, 0.45f),
+                                  new Color(0.78f, 0.73f, 0.62f));
+                cor = Misturar(cor, new Color(0.72f, 0.60f, 0.44f),
+                               Mathf.Clamp((Fbm(u, v, 3, 134, 3) - 0.55f) *
+                                           2.6f, 0f, 0.36f));
+                float junta = Mathf.Clamp01((0.085f - (d2 - d1)) / 0.085f);
+                cor = Misturar(cor, new Color(0.28f, 0.24f, 0.19f),
+                               junta * 0.68f);
                 px[y * n + x] = cor;
             }
+            Pontos(px, n, 240, 1.3f,
+                   new[] { new Color(0.48f, 0.43f, 0.36f),
+                           new Color(0.83f, 0.78f, 0.70f) }, 136, 0.55f);
             return Montar("calcamento", n, px);
         }
     }

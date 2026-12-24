@@ -45,6 +45,11 @@ namespace QuestForHer
     // sol/nevoa modulados pelo dia da semana sobre o bioma
     // (DefinirDiaSemana/DefinirQualidadeClima, ver bloco abaixo).
     // Centros/estradas/casas/decoracao nao mudaram.
+    // Lote 12 (pedido dele 24/12, foto dos icones na estrada):
+    // casa virou ponto liso igual p/ todo tipo -- sem icone do
+    // kit, sem fallback 3D, sem cor/tamanho por tipo, sem
+    // plaquinha. So o bau 3D futuro dele (Decoracoes/Bau.fbx)
+    // entra, ao lado do ponto e fora do leito; sem FBX, nada.
     // ------------------------------------------------------------------
     public class MapaQuest : MonoBehaviour
     {
@@ -99,7 +104,6 @@ namespace QuestForHer
             new Dictionary<int, float>();
         readonly List<Renderer> discosCasa = new List<Renderer>();
         readonly List<int> regioesDiscoCasa = new List<int>();
-        readonly List<TipoCasa> tiposDiscoCasa = new List<TipoCasa>();
         Transform raizMapa;
         Transform raizInterno;
         Transform raizBatalha;
@@ -761,7 +765,8 @@ namespace QuestForHer
         // Lote 11 (regra do Edlu, 24/12): sem brilho de caminho.
         // Nada acende/pulsa sobre estrada ou casa destino e nao
         // ha rastro do turno: so a estrada normal (3,8 m, topo
-        // Y=0,28) e as casas com aro/icone mostram onde ir.
+        // Y=0,28) e as casas lisas (Lote 12, sem icone) mostram
+        // onde ir.
         // A API abaixo fica como no-op seguro p/ quem chama em
         // JogoQuestForHer nao quebrar; a regra "voltar devolve
         // passos" usa pilhaCaminhoTurno/passosRestantes de la,
@@ -817,17 +822,13 @@ namespace QuestForHer
                 int regiao = regioesDiscoCasa[i];
                 bool aberta = regiao <= 0 || regiao >= liberadas.Length ||
                               liberadas[regiao];
-                Color cor = CorCasa(tiposDiscoCasa[i]);
+                // Lote 12: cor neutra de bioma, igual p/ todo tipo
+                // de casa; regiao trancada so escurece o ponto.
+                Color cor = CorCasaNeutra(regiao);
                 if (!aberta)
                     cor = Color.Lerp(cor, new Color(0.30f, 0.30f, 0.34f),
                                      0.62f);
-                bool especial = tiposDiscoCasa[i] == TipoCasa.Arena ||
-                                tiposDiscoCasa[i] == TipoCasa.Subchefe ||
-                                tiposDiscoCasa[i] == TipoCasa.Portao ||
-                                tiposDiscoCasa[i] == TipoCasa.ChefeFinal ||
-                                tiposDiscoCasa[i] == TipoCasa.Vilarejo;
-                Material mat = ModelosQuest.Mat(cor,
-                    aberta ? (especial ? 0.22f : 0.10f) : 0f);
+                Material mat = ModelosQuest.Mat(cor, aberta ? 0.08f : 0f);
                 if (mat != null) discosCasa[i].sharedMaterial = mat;
             }
         }
@@ -1256,7 +1257,7 @@ namespace QuestForHer
         GameObject DiscoTextura(Vector3 centro, float raio, float altura,
                                 string chaveTextura, Color tint, float tileMetros = 11f,
                                 float emissivo = 0f, string chaveEmissivo = null,
-                                float brilho = 0.15f)
+                                float brilho = 0.07f)
         {
             return ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, raizMapa,
                 "Terreno", centro + new Vector3(0f, altura * 0.5f - 0.06f, 0f),
@@ -1280,7 +1281,7 @@ namespace QuestForHer
                         float largura = 144f * EscalaMapa,
                         float comprimento = 160f * EscalaMapa,
                         float emissivo = 0f, string chaveEmissivo = null,
-                        float brilho = 0.15f,
+                        float brilho = 0.07f,
                         Color corTransicao = default(Color))
         {
             Vector3 dir = centro.normalized;
@@ -1348,24 +1349,24 @@ namespace QuestForHer
             RegistrarAgua(mar, 0.010f);
             DiscoBioma(CentroVulcao, "rocha_vulcao", Color.white,
                        144f * EscalaMapa, 160f * EscalaMapa, 0.85f,
-                       "lava_emissivo", 0.15f,
+                       "lava_emissivo", 0.07f,
                        new Color(0.34f, 0.24f, 0.20f));
             DiscoBioma(CentroDeserto, "areia_deserto", Color.white,
                        144f * EscalaMapa, 160f * EscalaMapa, 0f, null,
-                       0.15f, new Color(0.72f, 0.60f, 0.36f));
+                       0.07f, new Color(0.78f, 0.62f, 0.38f));
             DiscoBioma(CentroFloresta, "grama_floresta", Color.white,
                        144f * EscalaMapa, 160f * EscalaMapa, 0f, null,
-                       0.15f, new Color(0.24f, 0.48f, 0.26f));
+                       0.07f, new Color(0.18f, 0.42f, 0.22f));
             DiscoBioma(CentroGelo, "neve_gelo", Color.white,
-                       144f * EscalaMapa, 160f * EscalaMapa, 0f, null, 0.5f,
-                       new Color(0.55f, 0.72f, 0.92f));
+                       144f * EscalaMapa, 160f * EscalaMapa, 0f, null, 0.25f,
+                       new Color(0.62f, 0.78f, 0.95f));
             // Praca de pedra no caminho do Portao + Sombras roxo rachado
             DiscoTextura(NoMapa(0f, 116f), 17f * EscalaMapa, 0.16f,
                          "pedra_caminho", new Color(0.85f, 0.80f, 0.95f), 8f);
             DiscoBioma(CentroSombras, "sombras", Color.white,
                        104f * EscalaMapa, 132f * EscalaMapa, 0.7f,
-                       "sombras_emissivo", 0.15f,
-                       new Color(0.30f, 0.24f, 0.52f));
+                       "sombras_emissivo", 0.07f,
+                       new Color(0.26f, 0.20f, 0.48f));
             // Vila central: campo verde proprio, anel de transicao
             DiscoTextura(Vector3.zero, 68f * EscalaMapa, 0.10f, "grama_vila",
                          new Color(0.80f, 0.90f, 0.76f));
@@ -1472,92 +1473,61 @@ namespace QuestForHer
             }
         }
 
-        Color CorCasa(TipoCasa tipo)
+        // Lote 12 (pedido do Edlu, 24/12): casa da estrada NAO
+        // revela o tipo -- sem icone, sem simbolo, sem cor por
+        // tipo. O disco e um ponto liso igual p/ todas, so com
+        // tint discreto do bioma (creme puxado 16% p/ a cor da
+        // regiao). Quem diz o tipo e o Examinar, nao a estrada.
+        Color CorCasaNeutra(int regiao)
         {
-            switch (tipo)
-            {
-                case TipoCasa.Batalha: return new Color(0.76f, 0.17f, 0.15f);
-                case TipoCasa.Evento: return new Color(0.85f, 0.66f, 0.12f);
-                case TipoCasa.Bau: return new Color(0.66f, 0.42f, 0.14f);
-                case TipoCasa.Neutra: return new Color(0.16f, 0.44f, 0.84f);
-                case TipoCasa.EntradaVilarejo: return new Color(0.22f, 0.70f, 0.34f);
-                case TipoCasa.Vilarejo: return new Color(0.80f, 0.78f, 0.70f);
-                case TipoCasa.Arena: return new Color(0.84f, 0.44f, 0.10f);
-                case TipoCasa.Subchefe: return new Color(0.55f, 0.10f, 0.12f);
-                case TipoCasa.Portao: return new Color(0.46f, 0.24f, 0.80f);
-                case TipoCasa.ChefeFinal: return new Color(0.15f, 0.10f, 0.30f);
-                default: return new Color(0.72f, 0.72f, 0.70f);
-            }
+            Color creme = new Color(0.88f, 0.80f, 0.64f);
+            Color bioma = Catalogo.CoresRegiao[
+                Mathf.Clamp(regiao, 0, Catalogo.CoresRegiao.Length - 1)];
+            Color cor = Color.Lerp(creme, bioma, 0.16f);
+            cor.a = 1f;
+            return cor;
         }
 
-        // Nome EXATO da imagem de interface de cada tipo de casa
-        // (Resources/Interface/<nome>.png, sem extensao no Load).
-        // Casa neutra e a do viajante/loja ambulante; a entrada do
-        // vilarejo usa o icone de loja (mercado/ferreiro la dentro).
-        public static string NomeIconeInterface(TipoCasa tipo)
+        // Lote 12: encaixe futuro do bau 3D do Edlu. Se existir
+        // Assets/Resources/Modelos3D/Decoracoes/Bau.fbx, ele entra
+        // nas casas de bau ao lado do ponto, fora do leito da
+        // estrada (rumo com mais folga dos caminhos, 3,4 m do
+        // centro), de frente p/ a casa, altura normalizada de
+        // 1,15 m e sem collider (nunca bloqueia). Sem o FBX, NADA
+        // no lugar: nem icone, nem provisorio (pedido dele --
+        // "deixa sem nada so a estrada mesmo"). So o bau ganhou
+        // encaixe; loja/arena/chefe nao, p/ nao voltar a revelar
+        // tipo na estrada sem ele pedir (arena/chefe ja tem os
+        // marcos grandes atras da casa).
+        bool CriarBauCasaSeExistir(CasaDados casa)
         {
-            switch (tipo)
+            GameObject modelo = ModelosQuest.TentarModelo(
+                "Modelos3D/Decoracoes/Bau", 1.15f, "BauCasa" + casa.id);
+            if (modelo == null) return false;
+            Vector3 pos = casa.Posicao + new Vector3(3.4f, 0f, 0f);
+            float melhorFolga = -1f;
+            for (int i = 0; i < 16; i++)
             {
-                case TipoCasa.Batalha: return "IconeCasaBatalha";
-                case TipoCasa.Bau: return "IconeCasaBau";
-                case TipoCasa.Neutra: return "IconeCasaNeutra";
-                case TipoCasa.Evento: return "IconeCasaEvento";
-                case TipoCasa.EntradaVilarejo: return "IconeCasaLoja";
-                case TipoCasa.Vilarejo: return "IconeCasaLoja";
-                case TipoCasa.Arena: return "IconeCasaArena";
-                case TipoCasa.Subchefe: return "IconeCasaChefe";
-                case TipoCasa.ChefeFinal: return "IconeCasaChefe";
-                case TipoCasa.Portao: return "IconePortaoTrancado";
-                default: return "IconeCasaNeutra";
+                float rad = i * Mathf.PI * 0.125f;
+                Vector3 candidata = casa.Posicao + new Vector3(
+                    Mathf.Cos(rad) * 3.4f, 0f, Mathf.Sin(rad) * 3.4f);
+                float folga = DistanciaDosCaminhos(candidata);
+                if (folga > melhorFolga)
+                {
+                    melhorFolga = folga;
+                    pos = candidata;
+                }
             }
-        }
-
-        // Icone plano do kit sobre o centro da casa. Retorna false
-        // sem a imagem, para o icone 3D por codigo entrar no lugar.
-        bool CriarIconeCasaImagem(CasaDados casa, TipoCasa tipo, float raio)
-        {
-            Material mat = ModelosQuest.MaterialInterface(
-                NomeIconeInterface(tipo));
-            if (mat == null) return false;
-            GameObject plano = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            plano.name = "IconeCasa" + casa.id;
-            plano.transform.SetParent(raizMapa, false);
-            // Acima do centro creme (topo Y=0,84 no Lote 8): rente
-            // ao disco o icone brigava/escondia (foto do Lote 7).
-            plano.transform.localPosition =
-                casa.Posicao + new Vector3(0f, 0.93f, 0f);
-            float tamanho = raio * 1.55f;
-            plano.transform.localScale =
-                new Vector3(tamanho / 10f, 1f, tamanho / 10f);
-            Renderer r = plano.GetComponent<Renderer>();
-            if (r != null)
-            {
-                r.sharedMaterial = mat;
-                r.shadowCastingMode =
-                    UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-            }
-            Collider col = plano.GetComponent<Collider>();
-            if (col != null) Destroy(col);
+            modelo.transform.SetParent(raizMapa, false);
+            modelo.transform.localPosition = pos;
+            Vector3 rumo = casa.Posicao - pos;
+            float rotY = Mathf.Atan2(rumo.x, rumo.z) * Mathf.Rad2Deg;
+            modelo.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
+            Collider[] colisores =
+                modelo.GetComponentsInChildren<Collider>();
+            for (int i = 0; i < colisores.Length; i++)
+                Destroy(colisores[i]);
             return true;
-        }
-
-        string SimboloCasa(TipoCasa tipo)
-        {
-            switch (tipo)
-            {
-                case TipoCasa.Batalha: return "X";
-                case TipoCasa.Evento: return "?";
-                case TipoCasa.Bau: return "$";
-                case TipoCasa.Neutra: return "L";
-                case TipoCasa.EntradaVilarejo: return "V";
-                case TipoCasa.Vilarejo: return "V";
-                case TipoCasa.Arena: return "A";
-                case TipoCasa.Subchefe: return "C";
-                case TipoCasa.Portao: return "P";
-                case TipoCasa.ChefeFinal: return "C";
-                default: return "";
-            }
         }
 
         // Segmento cruza o anel do rio vindo de dentro? (raios do
@@ -1680,13 +1650,15 @@ namespace QuestForHer
             Debug.Log("[Quest for Her] Estradas: " + trechosEstrada +
                       " trechos, " + trechosPonte +
                       " pontes, largura 3.8, topo Y 0.28");
+            int casasBau = 0;
+            int baus3D = 0;
             foreach (CasaDados casa in Casas)
             {
                 TipoCasa tipo = casa.TipoEnum;
-                bool especial = tipo == TipoCasa.Arena || tipo == TipoCasa.Subchefe ||
-                                tipo == TipoCasa.Portao || tipo == TipoCasa.ChefeFinal ||
-                                tipo == TipoCasa.Vilarejo;
-                float raio = especial ? 2.55f : 1.95f;
+                // Lote 12: mesmo tamanho p/ toda casa (antes arena/
+                // chefe/portao/vilarejo nasciam maiores e entregavam
+                // o tipo). Marco grande atras e portao continuam.
+                float raio = 1.95f;
                 // Lote 8: casa com relevo LEGIVEL de longe. O aro
                 // dourado do Lote 7 nascia escondido dentro da base
                 // (topo 0,64 contra 0,66 da base, diametro menor) e
@@ -1695,10 +1667,11 @@ namespace QuestForHer
                 // (altura 2: escala y = altura/2, topo = centro +
                 // escala y): juncao topo 0,26 (sob a estrada 0,28,
                 // cobre as pontas na bifurcacao), base de bronze
-                // topo 0,44, aro dourado topo 0,58, topo colorido
-                // do tipo topo 0,76 e centro creme largo topo 0,84
-                // de fundo p/ o icone (Y=0,93). Nenhuma peca plana
-                // projeta sombra (Xbox).
+                // topo 0,44, aro dourado topo 0,58, topo neutro
+                // de bioma topo 0,76
+                // e centro creme largo topo 0,84, liso e sem icone
+                // (Lote 12). Nenhuma peca plana projeta sombra
+                // (Xbox).
                 string texJuncao = TexturaCaminho(casa.regiao);
                 if (texJuncao == "madeira_ponte") texJuncao = "terra_caminho";
                 Color tintJuncao = TintCaminho(casa.regiao) * 0.94f;
@@ -1725,87 +1698,33 @@ namespace QuestForHer
                 GameObject disco = ModelosQuest.Primitivo(PrimitiveType.Cylinder,
                     raizMapa, "Casa" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.66f, 0f),
-                    new Vector3(raio * 1.78f, 0.10f, raio * 1.78f), CorCasa(tipo),
-                    especial ? 0.22f : 0.10f, Vector3.zero, false);
+                    new Vector3(raio * 1.78f, 0.10f, raio * 1.78f),
+                    CorCasaNeutra(casa.regiao), 0.08f, Vector3.zero, false);
                 Renderer discoRenderer = disco.GetComponent<Renderer>();
                 if (discoRenderer != null)
                 {
                     discosCasa.Add(discoRenderer);
                     regioesDiscoCasa.Add(casa.regiao);
-                    tiposDiscoCasa.Add(tipo);
                 }
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "CasaCentro" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.79f, 0f),
                     new Vector3(raio * 0.92f, 0.05f, raio * 0.92f),
                     new Color(0.88f, 0.78f, 0.58f), 0f, Vector3.zero, false);
-                // Icone do tipo: imagem do kit de interface se existir
-                // (Resources/Interface/IconeCasa*.png), senao o icone
-                // 3D por codigo abaixo.
-                bool temIconeImagem = CriarIconeCasaImagem(casa, tipo, raio);
-                if (temIconeImagem)
+                // Lote 12: sem icone/simbolo/plaquinha sobre a casa
+                // (nem imagem do kit, nem fallback 3D por codigo:
+                // espadas, bau provisorio, estrela, bandeira e
+                // coroa sairam). So o bau 3D futuro do Edlu entra,
+                // e so se o FBX dele existir.
+                if (tipo == TipoCasa.Bau)
                 {
-                    // icone plano ja desenhado; sem duplicar com o 3D
+                    casasBau++;
+                    if (CriarBauCasaSeExistir(casa)) baus3D++;
                 }
-                else if (tipo == TipoCasa.Bau)
-                {
-                    ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "BauCasa",
-                        casa.Posicao + new Vector3(0f, 1.24f, 0f),
-                        new Vector3(1.25f, 0.80f, 0.90f), new Color(0.55f, 0.36f, 0.18f));
-                    ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "BauTampa",
-                        casa.Posicao + new Vector3(0f, 1.78f, 0f),
-                        new Vector3(1.35f, 0.28f, 1.00f), new Color(0.92f, 0.72f, 0.25f), 0.35f);
-                }
-                else if (tipo == TipoCasa.Evento)
-                {
-                    ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "EventoPoste",
-                        casa.Posicao + new Vector3(0f, 1.19f, 0f),
-                        new Vector3(0.14f, 0.35f, 0.14f), new Color(0.45f, 0.32f, 0.20f));
-                    ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "EventoEstrela",
-                        casa.Posicao + new Vector3(0f, 1.85f, 0f),
-                        new Vector3(0.85f, 0.85f, 0.85f), new Color(1f, 0.85f, 0.25f), 0.9f);
-                }
-                else if (tipo == TipoCasa.Neutra)
-                {
-                    // Cilindro tem altura 2: escala y 1,1 = poste de
-                    // 2,2 m assentado no centro (0,84 ate 3,04).
-                    ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "LojaPoste",
-                        casa.Posicao + new Vector3(0f, 1.94f, 0f),
-                        new Vector3(0.14f, 1.10f, 0.14f), new Color(0.45f, 0.32f, 0.20f));
-                    ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "LojaBandeira",
-                        casa.Posicao + new Vector3(0.55f, 2.65f, 0f),
-                        new Vector3(1.1f, 0.62f, 0.08f), new Color(0.25f, 0.55f, 0.95f), 0.3f);
-                }
-                else if (tipo == TipoCasa.Batalha)
-                {
-                    // Espadas cruzadas simples sobre a casa vermelha
-                    ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "EspadaCasaA",
-                        casa.Posicao + new Vector3(0f, 0.95f, 0f),
-                        new Vector3(0.14f, 0.10f, 1.55f),
-                        new Color(0.88f, 0.92f, 0.98f), 0.35f,
-                        new Vector3(0f, 38f, 0f));
-                    ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "EspadaCasaB",
-                        casa.Posicao + new Vector3(0f, 0.95f, 0f),
-                        new Vector3(0.14f, 0.10f, 1.55f),
-                        new Color(0.88f, 0.92f, 0.98f), 0.35f,
-                        new Vector3(0f, -38f, 0f));
-                }
-                else if (tipo == TipoCasa.Arena || tipo == TipoCasa.Subchefe ||
-                         tipo == TipoCasa.ChefeFinal)
-                {
-                    // Coroa/marco dourado nas casas de desafio
-                    ModelosQuest.Cone(raizMapa, "MarcoDesafio",
-                        casa.Posicao + new Vector3(0f, 0.84f, 0f),
-                        0.85f, 1.35f, new Color(0.98f, 0.78f, 0.28f), 10, 0.65f);
-                    ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "MarcoGema",
-                        casa.Posicao + new Vector3(0f, 2.35f, 0f),
-                        new Vector3(0.42f, 0.42f, 0.42f),
-                        CorCasa(tipo), 0.8f);
-                }
-                if (!string.IsNullOrEmpty(casa.rotulo) &&
-                    tipo != TipoCasa.Vilarejo &&
-                    (especial || tipo == TipoCasa.EntradaVilarejo))
-                    CriarPlaquinha(casa.rotulo, casa.Posicao, raio);
             }
+            // Prova no Console: pontos lisos e quantos baus 3D
+            // entraram (0 ate o Edlu colocar Decoracoes/Bau.fbx).
+            Debug.Log("[Quest for Her] Casas sem icone: " + Casas.Count +
+                      " pontos lisos, baus 3D " + baus3D + "/" + casasBau);
         }
 
         // Portoes fisicos na entrada de cada regiao (Lote 6): o grafo
@@ -1963,43 +1882,6 @@ namespace QuestForHer
                 Catalogo.NomesRegiao[regiao].ToUpper();
             CriarRotulo(placa, new Vector3(0f, 9.38f, -1.30f), 0.075f,
                         new Color(1f, 0.93f, 0.75f), t);
-        }
-
-        // Plaquinha de madeira baixa ao lado da casa especial
-        // (entrada de regiao, arena, chefe, portao): poste + tabua
-        // + texto pequeno, sem cobrir a tela nem o caminho. Fica a
-        // sudeste da casa, fora do leito da estrada.
-        void CriarPlaquinha(string texto, Vector3 posCasa, float raioCasa)
-        {
-            // Lado com mais folga da estrada entre 8 rumos (antes
-            // era sudeste fixo e a tabua podia cair no leito).
-            Vector3 pos = posCasa + new Vector3(raioCasa + 1.9f, 0f, -1.6f);
-            float melhorFolga = -1f;
-            for (int i = 0; i < 8; i++)
-            {
-                float rad = i * Mathf.PI * 0.25f + 0.39f;
-                Vector3 candidata = posCasa + new Vector3(
-                    Mathf.Cos(rad) * (raioCasa + 2.6f), 0f,
-                    Mathf.Sin(rad) * (raioCasa + 2.6f));
-                float folga = DistanciaDosCaminhos(candidata);
-                if (folga > melhorFolga)
-                {
-                    melhorFolga = folga;
-                    pos = candidata;
-                }
-            }
-            ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
-                "PlaquinhaPoste", pos + new Vector3(0f, 0.85f, 0f),
-                new Vector3(0.22f, 1.7f, 0.22f),
-                new Color(0.48f, 0.34f, 0.20f));
-            float largura = Mathf.Clamp(1.6f + texto.Length * 0.34f,
-                                        3.2f, 7.2f);
-            ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa,
-                "PlaquinhaTabua", pos + new Vector3(0f, 1.85f, 0f),
-                new Vector3(largura, 0.95f, 0.22f),
-                new Color(0.58f, 0.40f, 0.22f));
-            CriarRotulo(texto, pos + new Vector3(0f, 1.88f, -0.20f),
-                        0.052f, new Color(1f, 0.95f, 0.80f));
         }
 
         void CriarRotulo(string texto, Vector3 pos, float tamanho, Color cor,

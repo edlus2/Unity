@@ -68,9 +68,12 @@ na pasta certa com o nome certo. Nenhum código precisa mudar.
 
 ## Decoracoes/
 
-Reservada para decorações futuras (árvores, casas, pedras dos biomas).
-Hoje as decorações são primitivas por código e esta pasta ainda não é
-lida pelo jogo.
+Marcos trocáveis do mapa (casa do herói, castelo/templo/farol/árvore/
+palácio atrás dos chefes, portão de região) e, desde o Lote 12, o
+baú 3D das casas de baú: `Bau.fbx` (1,15 m, ao lado do ponto da
+casa, fora da estrada; sem o arquivo não aparece nada no lugar —
+a estrada ficou sem ícone sobre as casas). Nomes exatos, frente e
+tamanhos no `LEIA-ME.md` dentro de `Decoracoes/`.
 
 ## Equipamentos/ (40 — Lote 10)
 
