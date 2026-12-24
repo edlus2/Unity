@@ -16,19 +16,22 @@ namespace QuestForHer
 
         static readonly Color[] CoresSegmento =
         {
-            new Color(0.90f, 0.30f, 0.25f), // 1 vermelho
-            new Color(0.95f, 0.62f, 0.18f), // 2 laranja
-            new Color(0.98f, 0.85f, 0.25f), // 3 amarelo
-            new Color(0.35f, 0.78f, 0.38f), // 4 verde
-            new Color(0.25f, 0.58f, 0.95f), // 5 azul
-            new Color(0.62f, 0.38f, 0.92f)  // 6 roxo
+            new Color(0.85f, 0.18f, 0.16f), // 1 vermelho
+            new Color(0.94f, 0.50f, 0.10f), // 2 laranja
+            new Color(0.96f, 0.76f, 0.12f), // 3 amarelo
+            new Color(0.20f, 0.68f, 0.28f), // 4 verde
+            new Color(0.14f, 0.45f, 0.92f), // 5 azul
+            new Color(0.52f, 0.26f, 0.86f)  // 6 roxo
         };
 
         public void Construir(Camera cam)
         {
             transform.SetParent(cam.transform, false);
-            transform.localPosition = new Vector3(0f, -0.38f, 1.55f);
+            // Pequena, no centro-baixo: nao cobre heroi nem casas.
+            // (Antes: diametro 0.78 a 1.55 m = metade da tela, foto.)
+            transform.localPosition = new Vector3(0f, -0.58f, 2.35f);
             transform.localRotation = Quaternion.identity;
+            transform.localScale = Vector3.one * 0.62f;
 
             Color madeira = new Color(0.42f, 0.28f, 0.16f);
             Color dourado = new Color(0.95f, 0.78f, 0.30f);
@@ -37,8 +40,10 @@ namespace QuestForHer
             var aro = ModelosQuest.Primitivo(PrimitiveType.Cylinder, transform, "Aro",
                 new Vector3(0f, 0f, 0.035f), new Vector3(0.78f, 0.05f, 0.78f), madeira);
             aro.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            // Fundo creme: aparece so nas folgas entre segmentos.
             var filete = ModelosQuest.Primitivo(PrimitiveType.Cylinder, transform, "Filete",
-                new Vector3(0f, 0f, 0.018f), new Vector3(0.72f, 0.04f, 0.72f), dourado, 0.35f);
+                new Vector3(0f, 0f, 0.018f), new Vector3(0.72f, 0.04f, 0.72f),
+                new Color(0.98f, 0.95f, 0.86f), 0.25f);
             filete.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
 
             disco = new GameObject("Disco").transform;
@@ -58,11 +63,13 @@ namespace QuestForHer
                 goNum.transform.localRotation = Quaternion.Euler(0f, 0f, -angCentro);
                 TextMesh tm = goNum.AddComponent<TextMesh>();
                 tm.text = (i + 1).ToString();
-                tm.fontSize = 72;
-                tm.characterSize = 0.020f;
+                tm.fontSize = 84;
+                tm.characterSize = 0.022f;
                 tm.anchor = TextAnchor.MiddleCenter;
                 tm.alignment = TextAlignment.Center;
-                tm.color = Color.white;
+                // Numero escuro sobre segmento vivo: contraste de verdade
+                // (branco sumia no amarelo, foto do Gelo).
+                tm.color = new Color(0.16f, 0.10f, 0.20f);
                 tm.fontStyle = FontStyle.Bold;
             }
 
@@ -105,9 +112,13 @@ namespace QuestForHer
             }
             for (int i = 0; i < passos; i++)
             {
+                // Ordem invertida de proposito: a face visivel olha para
+                // -Z (para a camera). Do jeito anterior os segmentos
+                // eram descartados por backface e so aparecia o fundo
+                // dourado -- a roleta "toda amarela" da foto.
                 triangulos.Add(0);
-                triangulos.Add(i + 2);
                 triangulos.Add(i + 1);
+                triangulos.Add(i + 2);
             }
             var mesh = new Mesh();
             mesh.name = "SegmentoRoleta" + (indice + 1);
@@ -122,7 +133,10 @@ namespace QuestForHer
             MeshFilter mf = go.AddComponent<MeshFilter>();
             mf.sharedMesh = mesh;
             MeshRenderer mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = ModelosQuest.Mat(CoresSegmento[indice], 0.30f);
+            Material matSeg = ModelosQuest.Mat(CoresSegmento[indice], 0.55f);
+            if (matSeg != null) mr.sharedMaterial = matSeg;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
         }
 
         public void Mostrar(bool mostrar)

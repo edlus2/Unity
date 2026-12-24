@@ -76,7 +76,7 @@ namespace QuestForHer
     [Serializable]
     public class SaveJogo
     {
-        public int versao = 2;
+        public int versao = 3;
         public int heroi;               // 0 = pai, 1 = mae
         public int nivel = 1;
         public int xp;
@@ -240,10 +240,10 @@ namespace QuestForHer
         {
             new Color(0.45f, 0.75f, 0.35f), // vilarejo
             new Color(0.35f, 0.22f, 0.20f), // vulcao
-            new Color(0.90f, 0.76f, 0.48f), // deserto
+            new Color(0.84f, 0.68f, 0.42f), // deserto
             new Color(0.16f, 0.45f, 0.75f), // ilhas (mar)
-            new Color(0.20f, 0.55f, 0.28f), // floresta
-            new Color(0.88f, 0.94f, 1.00f), // gelo
+            new Color(0.18f, 0.50f, 0.26f), // floresta
+            new Color(0.70f, 0.82f, 0.94f), // gelo
             new Color(0.30f, 0.26f, 0.42f)  // sombras
         };
 

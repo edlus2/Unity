@@ -10,9 +10,21 @@ namespace QuestForHer
     // de objetos montados na mao no Editor.
     public static class InicializadorQuest
     {
+        // Roda a cada Play, mesmo com "domain reload" desligado no
+        // Editor: sem isto, material/malha da sessao anterior (ja
+        // destruidos) voltam do cache e o mapa nasce roxo/magenta.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void LimparEstadoEntrePlays()
+        {
+            ModelosQuest.LimparCaches();
+            EntradaQuest.Reiniciar();
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Iniciar()
         {
+            ModelosQuest.LimparCaches();
+            EntradaQuest.Reiniciar();
             if (UnityEngine.Object.FindFirstObjectByType<JogoQuestForHer>() != null) return;
             var go = new GameObject("QuestForHer");
             go.AddComponent<JogoQuestForHer>();
@@ -36,8 +48,7 @@ namespace QuestForHer
         AguardandoRoleta,
         Girando,
         Movendo,
-        EscolhendoCaminho,
-        PerguntandoVilarejo
+        EscolhendoCaminho
     }
 
     // Classe principal. Interface (OnGUI), vilarejo e batalha ficam
@@ -60,6 +71,7 @@ namespace QuestForHer
         EstadoMapa estadoMapa = EstadoMapa.AguardandoRoleta;
 
         float zoom = 1f;
+        bool cameraSnap = true; // proximo frame posiciona sem deslizar
         int roletaMostrado = 1;
         int passosRestantes;
         int casaAnterior = -1;
@@ -67,7 +79,6 @@ namespace QuestForHer
         List<int> opcoesCaminho = new List<int>();
         int opcaoSelecionada;
         int escolhaCaminho = -1;
-        int decisaoVilarejo = -1; // 0 continuar, 1 entrar
 
         string toast = "";
         float toastTimer;
@@ -155,8 +166,13 @@ namespace QuestForHer
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.58f, 0.80f, 0.98f);
             cam.nearClipPlane = 0.3f;
-            cam.farClipPlane = 650f;
-            cam.fieldOfView = 48f;
+            cam.farClipPlane = 900f;
+            cam.fieldOfView = 46f;
+            // Nunca nascer na origem (dentro do heroi/terreno do spawn):
+            // comeca ja na vista do titulo e o primeiro AtualizarCamera
+            // encaixa direto (cameraSnap), sem atravessar objetos.
+            cam.transform.position = new Vector3(0f, 58f, -92f);
+            cam.transform.LookAt(new Vector3(0f, 0f, -4f));
             if (FindFirstObjectByType<AudioListener>() == null)
                 cam.gameObject.AddComponent<AudioListener>();
         }
@@ -192,20 +208,30 @@ namespace QuestForHer
                 Vector3 meio = (heroiT.position + inimigoObj.transform.position) * 0.5f;
                 alvo = meio + Vector3.up * 1.2f;
                 float yaw = heroiT.eulerAngles.y;
-                posicaoDesejada = meio + Quaternion.Euler(0f, yaw, 0f) * new Vector3(8f, 8.5f, -11.5f) * zoom;
+                posicaoDesejada = meio + Quaternion.Euler(0f, yaw, 0f) * new Vector3(9f, 9.5f, -13f) * zoom;
             }
             else if (heroiT != null)
             {
-                alvo = heroiT.position + new Vector3(0f, 1.2f, 2.6f);
+                // Tabuleiro 3D: heroi, casas vizinhas e marcos no quadro,
+                // sem voltar a ficar pequeno (pedido dele).
+                alvo = heroiT.position + new Vector3(0f, 0.8f, 2.8f);
                 Vector3 afastamento = tela == Tela.VilarejoInterno
-                    ? new Vector3(0f, 23f, -18f)
-                    : new Vector3(0f, 25f, -20f);
+                    ? new Vector3(0f, 29f, -20f)
+                    : new Vector3(0f, 34f, -23f);
                 posicaoDesejada = heroiT.position + afastamento * zoom;
             }
             else return;
 
-            float suavidade = 1f - Mathf.Exp(-3.2f * Time.deltaTime);
-            cam.transform.position = Vector3.Lerp(cam.transform.position, posicaoDesejada, suavidade);
+            if (cameraSnap)
+            {
+                cameraSnap = false;
+                cam.transform.position = posicaoDesejada;
+            }
+            else
+            {
+                float suavidade = 1f - Mathf.Exp(-3.2f * Time.deltaTime);
+                cam.transform.position = Vector3.Lerp(cam.transform.position, posicaoDesejada, suavidade);
+            }
             cam.transform.LookAt(alvo);
         }
 
@@ -332,12 +358,6 @@ namespace QuestForHer
                             sons.Tocar("clique");
                         }
                     }
-                    else if (estadoMapa == EstadoMapa.PerguntandoVilarejo)
-                    {
-                        NavegarFoco();
-                        if (EntradaQuest.Confirmar) confirmarPendente = true;
-                        if (EntradaQuest.Voltar) decisaoVilarejo = 0;
-                    }
                     // Girando/Movendo/EscolhendoCaminho: direcao e lida
                     // na corrotina de movimento (sem clicar para andar).
                     break;
@@ -414,11 +434,11 @@ namespace QuestForHer
                 SaveJogo s = JsonUtility.FromJson<SaveJogo>(PlayerPrefs.GetString(ChaveSave));
                 if (s == null) return null;
                 s.Normalizar();
-                if (s.versao < 2)
+                if (s.versao < 3)
                 {
                     // Lote 2: mapa gigante com ids novos. Mantem nivel,
                     // itens, chaves e ouro; a posicao volta ao vilarejo.
-                    s.versao = 2;
+                    s.versao = 3;
                     s.casaAtual = 0;
                 }
                 if (s.casaAtual < 0 || s.casaAtual >= mapa.Casas.Count) s.casaAtual = 0;
@@ -453,6 +473,7 @@ namespace QuestForHer
             if (filhaObj != null) { Destroy(filhaObj); filhaObj = null; }
             RecriarHeroiVisual();
             PosicionarHeroiNaCasa(0);
+            cameraSnap = true;
             Salvar();
             tela = Tela.Mapa;
             MostrarMensagem("Jornada por Ela",
@@ -478,6 +499,7 @@ namespace QuestForHer
             mapa.LimparDestaques();
             RecriarHeroiVisual();
             PosicionarHeroiNaCasa(save.casaAtual);
+            cameraSnap = true;
             tela = Tela.Mapa;
             Toast("Bem-vindo de volta! " + TextoObjetivo());
         }
@@ -487,7 +509,7 @@ namespace QuestForHer
             if (heroiObj != null) Destroy(heroiObj);
             heroiObj = ModelosQuest.CriarHeroi(save.heroi);
             heroiObj.transform.SetParent(transform, false);
-            heroiObj.transform.localScale = Vector3.one * 1.12f;
+            heroiObj.transform.localScale = Vector3.one * 1.28f;
             heroiT = heroiObj.transform;
         }
 
@@ -503,6 +525,16 @@ namespace QuestForHer
         string NomeHeroi()
         {
             return save.heroi == 0 ? "Pai" : "Mãe";
+        }
+
+        // Contador inspirado no RPG de tabuleiro da foto: cada turno
+        // completo (girar + andar ate pousar) avanca um dia.
+        string TextoSemanaDia()
+        {
+            string[] dias = { "Segunda", "Terça", "Quarta", "Quinta",
+                              "Sexta", "Sábado", "Domingo" };
+            int total = Mathf.Max(0, save.turnos);
+            return "Semana " + (1 + total / 7) + " · " + dias[total % 7];
         }
 
         string TextoObjetivo()
@@ -547,7 +579,6 @@ namespace QuestForHer
         {
             if (estadoMapa != EstadoMapa.AguardandoRoleta || tela != Tela.Mapa) return;
             if (mensagemAberta || promptAberto || menuPausa || bauAberto || mapaMundiAberto) return;
-            save.turnos++;
             int valor = UnityEngine.Random.Range(1, 7);
             int total = valor + (save.habilidades[1] ? 1 : 0); // Passo Leve
             estadoMapa = EstadoMapa.Girando;
@@ -685,46 +716,25 @@ namespace QuestForHer
 
                 CasaDados chegou = mapa.Casa(save.casaAtual);
 
-                // Portao: abre ao chegar com as 5 chaves; sem elas, para aqui.
-                if (chegou.TipoEnum == TipoCasa.Portao && !save.portaoAberto)
+                // REGRA DO EDLU: so para no fim da contagem da roleta.
+                // Passar por cima de vilarejo/arena/chefe/bau/loja/evento
+                // com passos restantes NAO dispara nada nem pergunta:
+                // ele tem que gastar todos os passos andando. O efeito
+                // da casa so acontece ao pousar nela no ultimo passo
+                // (ResolverCasaAtual, depois do laco).
+                // Unica excecao mecanica: o portao abre ao passar com as
+                // 5 chaves, senao nao daria para atravessar; sem as
+                // chaves, o caminho alem do portao nem e oferecido e ele
+                // escolhe outra direcao (sem parar nem abrir mensagem).
+                if (chegou.TipoEnum == TipoCasa.Portao && !save.portaoAberto &&
+                    save.TotalChaves >= 5)
                 {
-                    if (save.TotalChaves >= 5)
-                    {
-                        yield return StartCoroutine(AbrirPortaoAnimacao());
-                    }
-                    else if (passosRestantes > 0)
-                    {
-                        passosRestantes = 0;
-                        estadoMapa = EstadoMapa.AguardandoRoleta;
-                        Salvar();
-                        MostrarMensagem("Portão das 5 Chaves",
-                            "O portão está selado. Faltam " + (5 - save.TotalChaves) +
-                            " chave(s): você tem " + save.TotalChaves + " de 5.\n\n" +
-                            "Derrote os chefes das regiões para coletar todas.");
-                        yield break;
-                    }
-                }
-
-                // Passando por uma entrada do vilarejo: pode entrar.
-                if (passosRestantes > 0 && chegou.TipoEnum == TipoCasa.EntradaVilarejo)
-                {
-                    decisaoVilarejo = -1;
-                    estadoMapa = EstadoMapa.PerguntandoVilarejo;
-                    while (decisaoVilarejo < 0) yield return null;
-                    int decisao = decisaoVilarejo;
-                    decisaoVilarejo = -1;
-                    if (decisao == 1)
-                    {
-                        passosRestantes = 0;
-                        estadoMapa = EstadoMapa.AguardandoRoleta;
-                        Salvar();
-                        AbrirVilarejo();
-                        yield break;
-                    }
-                    estadoMapa = EstadoMapa.Movendo;
+                    yield return StartCoroutine(AbrirPortaoAnimacao());
                 }
             }
 
+            // Turno completo: pousou no fim da contagem, o dia avanca.
+            save.turnos++;
             estadoMapa = EstadoMapa.AguardandoRoleta;
             Salvar();
             ResolverCasaAtual();
@@ -1084,6 +1094,7 @@ namespace QuestForHer
         void EntrarVilarejoInterno()
         {
             tela = Tela.VilarejoInterno;
+            cameraSnap = true;
             mapa.DefinirMapaVisivel(false);
             mapa.DefinirVilarejoInternoVisivel(true);
             mapa.LimparDestaques();
@@ -1101,6 +1112,7 @@ namespace QuestForHer
             mapa.DefinirMapaVisivel(true);
             if (conjugeObj != null) { Destroy(conjugeObj); conjugeObj = null; }
             PosicionarHeroiNaCasa(save.casaAtual);
+            cameraSnap = true;
             tela = Tela.Mapa;
             estadoMapa = EstadoMapa.AguardandoRoleta;
             casaAnterior = -1;
@@ -1113,7 +1125,7 @@ namespace QuestForHer
             if (conjugeObj != null) Destroy(conjugeObj);
             conjugeObj = ModelosQuest.CriarHeroi(save.heroi == 0 ? 1 : 0);
             conjugeObj.transform.SetParent(transform, false);
-            conjugeObj.transform.localScale = Vector3.one * 1.12f;
+            conjugeObj.transform.localScale = Vector3.one * 1.28f;
             conjugeObj.transform.position =
                 MapaQuest.CentroVilarejoInterno + new Vector3(2.6f, 0.10f, 15.5f);
             conjugeObj.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
@@ -1290,6 +1302,7 @@ namespace QuestForHer
             pos.y = 0.10f;
             filhaObj.transform.position = pos;
             filhaObj.transform.rotation = heroiT.rotation;
+            cameraSnap = true;
         }
 
         // ---------------- Progresso ----------------
@@ -1386,6 +1399,7 @@ namespace QuestForHer
                     mapa.DefinirMapaVisivel(true);
                     if (conjugeObj != null) { Destroy(conjugeObj); conjugeObj = null; }
                     PosicionarHeroiNaCasa(0);
+                    cameraSnap = true;
                     sons.Tocar("magia");
                     Salvar();
                     tela = Tela.Mapa;

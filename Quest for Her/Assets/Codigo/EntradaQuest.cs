@@ -30,6 +30,22 @@ namespace QuestForHer
         static float proximaRepeticao;
         static Vector2 ultimaDirecaoAnalogico;
 
+        // Estado estatico nao pode vazar de uma sessao de Play para a
+        // outra (mesma familia do mapa roxo).
+        public static void Reiniciar()
+        {
+            Confirmar = false;
+            Voltar = false;
+            Start = false;
+            Direcao = Vector2.zero;
+            Continua = Vector2.zero;
+            ZoomDelta = 0f;
+            analogicoArmado = true;
+            tempoSegurando = 0f;
+            proximaRepeticao = 0f;
+            ultimaDirecaoAnalogico = Vector2.zero;
+        }
+
         public static void Atualizar()
         {
             Confirmar = false;

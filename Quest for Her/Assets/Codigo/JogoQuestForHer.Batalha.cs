@@ -43,6 +43,7 @@ namespace QuestForHer
                 new Vector3(13f, 0.14f, 13f),
                 Catalogo.CoresRegiao[Mathf.Clamp(casa.regiao, 0, 6)], 0.22f);
             tela = Tela.Batalha;
+            cameraSnap = true;
             AdicionarLog(intro);
             sons.Tocar("golpe");
         }
@@ -451,6 +452,7 @@ namespace QuestForHer
             batalhaOcupada = false;
             tela = Tela.Mapa;
             estadoMapa = EstadoMapa.AguardandoRoleta;
+            cameraSnap = true;
             Salvar();
         }
 
@@ -464,7 +466,7 @@ namespace QuestForHer
             // Painel do inimigo
             float painelW = Mathf.Min(460f * escalaUI, Screen.width * 0.46f);
             Rect painelInimigo = new Rect(Screen.width - painelW - 16f * escalaUI,
-                                          78f * escalaUI, painelW, 104f * escalaUI);
+                                          100f * escalaUI, painelW, 104f * escalaUI);
             Painel(painelInimigo);
             string selo = tipoBatalha == 3 ? "CHEFE FINAL"
                 : tipoBatalha == 2 ? "SUBCHEFE - " + Catalogo.NomesChave[regiaoBatalha - 1]

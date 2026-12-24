@@ -193,31 +193,41 @@ namespace QuestForHer
 
         void DesenharHud()
         {
-            float alt = 76f * escalaUI;
+            // Barra de status no topo, no espirito da foto de inspiracao:
+            // heroi/nivel, ataque/defesa, HP/MP, ouro/banco, chaves e
+            // semana/dia. Larguras proporcionais p/ nao cortar na TV.
+            float alt = 88f * escalaUI;
             Painel(new Rect(0f, 0f, Screen.width, alt), true);
             float x = 14f * escalaUI;
-            GUI.Label(new Rect(x, 4f * escalaUI, 190f * escalaUI, 30f * escalaUI),
+            GUI.Label(new Rect(x, 6f * escalaUI, 180f * escalaUI, 30f * escalaUI),
                       NomeHeroi() + "  Nível " + save.nivel, estiloTexto);
-            GUI.Label(new Rect(x, 32f * escalaUI, 190f * escalaUI, 24f * escalaUI),
+            GUI.Label(new Rect(x, 38f * escalaUI, 180f * escalaUI, 26f * escalaUI),
                       "XP " + save.xp + "/" + Regras.XpParaProximoNivel(save) +
-                      (save.envenenado ? "   ENVENENADO" : ""), estiloPequeno);
-            x += 200f * escalaUI;
-            Barra(new Rect(x, 8f * escalaUI, 220f * escalaUI, 22f * escalaUI),
+                      (save.envenenado ? "  ENVENENADO" : ""), estiloPequeno);
+            x += 188f * escalaUI;
+            GUI.Label(new Rect(x, 6f * escalaUI, 170f * escalaUI, 30f * escalaUI),
+                      "Ataque " + Regras.Ataque(save), estiloTexto);
+            GUI.Label(new Rect(x, 38f * escalaUI, 170f * escalaUI, 26f * escalaUI),
+                      "Defesa " + Regras.Defesa(save) +
+                      "   Magia " + Regras.Magia(save), estiloPequeno);
+            x += 178f * escalaUI;
+            Barra(new Rect(x, 10f * escalaUI, 215f * escalaUI, 24f * escalaUI),
                   (float)save.hp / Regras.HpMax(save), new Color(0.30f, 0.80f, 0.35f),
                   "HP " + save.hp + "/" + Regras.HpMax(save));
-            Barra(new Rect(x, 34f * escalaUI, 220f * escalaUI, 22f * escalaUI),
+            Barra(new Rect(x, 42f * escalaUI, 215f * escalaUI, 24f * escalaUI),
                   (float)save.mp / Regras.MpMax(save), new Color(0.30f, 0.55f, 0.95f),
                   "MP " + save.mp + "/" + Regras.MpMax(save));
-            x += 235f * escalaUI;
-            GUI.Label(new Rect(x, 6f * escalaUI, 210f * escalaUI, 26f * escalaUI),
+            x += 230f * escalaUI;
+            GUI.Label(new Rect(x, 6f * escalaUI, 180f * escalaUI, 30f * escalaUI),
                       "Ouro: " + save.ouro, estiloTexto);
-            GUI.Label(new Rect(x, 32f * escalaUI, 210f * escalaUI, 24f * escalaUI),
+            GUI.Label(new Rect(x, 38f * escalaUI, 180f * escalaUI, 26f * escalaUI),
                       "Banco: " + save.banco, estiloPequeno);
-            x += 205f * escalaUI;
-            string[] letras = { "F", "A", "T", "Fl", "G" };
+            x += 188f * escalaUI;
+            // Uma letra por chave: Fogo, Areia, Tempestade, Floresta (L), Gelo.
+            string[] letras = { "F", "A", "T", "L", "G" };
             for (int i = 0; i < 5; i++)
             {
-                Rect r = new Rect(x + i * 40f * escalaUI, 12f * escalaUI,
+                Rect r = new Rect(x + i * 40f * escalaUI, 14f * escalaUI,
                                   34f * escalaUI, 38f * escalaUI);
                 Color cor = save.chaves[i]
                     ? Catalogo.CoresChave[i]
@@ -225,12 +235,15 @@ namespace QuestForHer
                 GUI.DrawTexture(r, TexCor(cor));
                 GUI.Label(r, letras[i], estiloTextoCentro);
             }
-            float larguraObjetivo = Screen.width - (x + 215f * escalaUI);
-            if (larguraObjetivo > 180f)
+            GUI.Label(new Rect(x, 56f * escalaUI, 200f * escalaUI, 24f * escalaUI),
+                      "Chaves " + save.TotalChaves + "/5", estiloPequeno);
+            float larguraSemana = 230f * escalaUI;
+            Rect semana = new Rect(Screen.width - larguraSemana - 14f * escalaUI,
+                                   12f * escalaUI, larguraSemana, 64f * escalaUI);
+            if (semana.x > x + 210f * escalaUI)
             {
-                GUI.Label(new Rect(x + 215f * escalaUI, 8f * escalaUI,
-                                   larguraObjetivo - 12f, alt - 12f * escalaUI),
-                          TextoObjetivo(), estiloPequeno);
+                Painel(semana, true);
+                GUI.Label(semana, TextoSemanaDia(), estiloSubtitulo);
             }
         }
 
@@ -368,10 +381,14 @@ namespace QuestForHer
                 "Ilhas da Tempestade, Floresta Anciã e Reino de Gelo. Com as 5, abra o " +
                 "Portão das 5 Chaves ao norte e derrote o Soberano das Sombras para " +
                 "resgatar sua filha.\n\n" +
-                "ROLETA E ANDAR (sem clicar!): gire a roleta 3D com A/Enter/Espaço e " +
-                "ande casa a casa se movendo: setas ou WASD no teclado, analógico " +
-                "esquerdo ou D-pad no Xbox. Cada toque anda uma casa na direção " +
-                "apontada; as casas alcançáveis brilham com seta dourada.\n\n" +
+                "MENU DE TURNO (à esquerda): MOVER gira a roleta; EXAMINAR, " +
+                "USAR ITEM, DADOS e MAPA são consulta e não gastam o turno. " +
+                "Cada turno completo avança um dia da semana.\n\n" +
+                "ROLETA E ANDAR (sem clicar!): escolha MOVER e ande casa a casa " +
+                "se movendo: setas ou WASD no teclado, analógico esquerdo ou " +
+                "D-pad no Xbox. Você só para no fim da contagem da roleta: " +
+                "passar por cima de vilarejo, baú, arena ou chefe com passos " +
+                "restantes não dispara nada; o efeito é só da casa onde pousar.\n\n" +
                 "MENUS: setas/WASD/analógico/D-pad movem o foco dourado, A/Enter " +
                 "confirma, B/Esc volta. Start (Tab ou M) abre o mapa-múndi. " +
                 "Rodinha do mouse aproxima/afasta a câmera.\n\n" +
@@ -401,10 +418,20 @@ namespace QuestForHer
         {
             DesenharHud();
             CasaDados casa = mapa.Casa(save.casaAtual);
-            GUI.Label(new Rect(14f * escalaUI, 70f * escalaUI, 520f * escalaUI, 30f * escalaUI),
-                      Catalogo.NomesRegiao[casa.regiao] +
-                      (string.IsNullOrEmpty(casa.rotulo) ? "" : " - " + casa.rotulo) +
-                      "   (turno " + save.turnos + ")", estiloPequeno);
+            string ondeEstou = Catalogo.NomesRegiao[casa.regiao];
+            if (!string.IsNullOrEmpty(casa.rotulo) &&
+                casa.rotulo != ondeEstou)
+                ondeEstou += " - " + casa.rotulo;
+            Rect infoRect = new Rect(14f * escalaUI, 96f * escalaUI,
+                                     Mathf.Min(760f * escalaUI, Screen.width * 0.72f),
+                                     58f * escalaUI);
+            Painel(infoRect, true);
+            GUI.Label(new Rect(infoRect.x + 14f * escalaUI, infoRect.y + 4f * escalaUI,
+                               infoRect.width - 28f * escalaUI, 26f * escalaUI),
+                      ondeEstou + "   ·   " + TextoSemanaDia(), estiloTexto);
+            GUI.Label(new Rect(infoRect.x + 14f * escalaUI, infoRect.y + 30f * escalaUI,
+                               infoRect.width - 28f * escalaUI, 24f * escalaUI),
+                      TextoObjetivo(), estiloPequeno);
 
             if (menuPausa)
             {
@@ -417,7 +444,7 @@ namespace QuestForHer
             {
                 float tw = Mathf.Min(980f * escalaUI, Screen.width * 0.92f);
                 Rect toastRect = new Rect((Screen.width - tw) / 2f,
-                                          112f * escalaUI, tw, 60f * escalaUI);
+                                          162f * escalaUI, tw, 60f * escalaUI);
                 Painel(toastRect, true);
                 GUI.Label(toastRect, toast, estiloTextoCentro);
             }
@@ -426,15 +453,38 @@ namespace QuestForHer
             {
                 case EstadoMapa.AguardandoRoleta:
                 {
-                    float bh = 78f * escalaUI;
-                    // GIRAR primeiro (foco inicial), a direita da roleta 3D
-                    if (Botao(new Rect(Screen.width / 2f + 150f * escalaUI, baseY,
-                                       330f * escalaUI, bh),
-                              "GIRAR A ROLETA\n[A / Enter]", true))
+                    // Menu de turno a esquerda, no espirito da foto:
+                    // Mover / Examinar / Usar Item / Dados / Mapa.
+                    // So Mover gira a roleta e consome o turno; os
+                    // outros sao consulta e não gastam o dia.
+                    float menuX = 18f * escalaUI;
+                    float menuY = 166f * escalaUI;
+                    float menuW = 252f * escalaUI;
+                    float itemH = 56f * escalaUI;
+                    float passo = itemH + 8f * escalaUI;
+                    Painel(new Rect(menuX - 8f * escalaUI, menuY - 8f * escalaUI,
+                                    menuW + 16f * escalaUI,
+                                    passo * 5f + 16f * escalaUI), true);
+                    if (Botao(new Rect(menuX, menuY, menuW, itemH),
+                              "MOVER", true))
                         GirarRoleta();
-                    if (Botao(new Rect(18f * escalaUI, baseY, 220f * escalaUI, bh),
-                              "BOLSA / STATUS"))
+                    if (Botao(new Rect(menuX, menuY + passo, menuW, itemH),
+                              "EXAMINAR"))
+                        ExaminarCasaAtual();
+                    if (Botao(new Rect(menuX, menuY + passo * 2f, menuW, itemH),
+                              "USAR ITEM"))
                         AbrirBolsa();
+                    if (Botao(new Rect(menuX, menuY + passo * 3f, menuW, itemH),
+                              "DADOS"))
+                        MostrarDadosHeroi();
+                    if (Botao(new Rect(menuX, menuY + passo * 4f, menuW, itemH),
+                              "MAPA"))
+                    {
+                        mapaMundiAberto = true;
+                        sons.Tocar("clique");
+                    }
+                    // Acao da casa onde pousou (entrar no vilarejo, loja,
+                    // arena, chefe): continua disponivel sem girar.
                     TipoCasa tipo = casa.TipoEnum;
                     string rotuloContextual = null;
                     if (tipo == TipoCasa.EntradaVilarejo || tipo == TipoCasa.Vilarejo)
@@ -447,25 +497,23 @@ namespace QuestForHer
                         rotuloContextual = "DESAFIAR O CHEFE";
                     else if (tipo == TipoCasa.ChefeFinal && !save.chefeFinalDerrotado)
                         rotuloContextual = "ENFRENTAR O SOBERANO";
-                    if (rotuloContextual != null)
+                    if (rotuloContextual != null &&
+                        Botao(new Rect(menuX, menuY + passo * 5f + 10f * escalaUI,
+                                       menuW, itemH), rotuloContextual, true))
                     {
-                        if (Botao(new Rect(Screen.width - 338f * escalaUI,
-                                           baseY - bh - 14f * escalaUI,
-                                           320f * escalaUI, bh), rotuloContextual, true))
-                        {
-                            if (tipo == TipoCasa.EntradaVilarejo ||
-                                tipo == TipoCasa.Vilarejo)
-                                AbrirVilarejo();
-                            else if (tipo == TipoCasa.Neutra)
-                                AbrirLojaAmbulante();
-                            else
-                                ResolverCasaAtual();
-                        }
+                        if (tipo == TipoCasa.EntradaVilarejo ||
+                            tipo == TipoCasa.Vilarejo)
+                            AbrirVilarejo();
+                        else if (tipo == TipoCasa.Neutra)
+                            AbrirLojaAmbulante();
+                        else
+                            ResolverCasaAtual();
                     }
-                    GUI.Label(new Rect(Screen.width / 2f - 260f * escalaUI,
+                    GUI.Label(new Rect(Screen.width / 2f - 360f * escalaUI,
                                        Screen.height - 34f * escalaUI,
-                                       520f * escalaUI, 30f * escalaUI),
-                              "Start: mapa-múndi   •   B/Esc: pausa", estiloPequenoCentro);
+                                       720f * escalaUI, 30f * escalaUI),
+                              "Mover gira a roleta   •   Start: mapa-múndi   •   B/Esc: pausa",
+                              estiloPequenoCentro);
                     break;
                 }
                 case EstadoMapa.Girando:
@@ -481,7 +529,7 @@ namespace QuestForHer
                 case EstadoMapa.EscolhendoCaminho:
                 {
                     Rect r = new Rect(Screen.width / 2f - 330f * escalaUI,
-                                      Screen.height - 218f * escalaUI,
+                                      Screen.height - 252f * escalaUI,
                                       660f * escalaUI, 74f * escalaUI);
                     Painel(r, true);
                     GUI.Label(r, "Roleta: " + roletaMostrado +
@@ -491,28 +539,88 @@ namespace QuestForHer
                               estiloTextoCentro);
                     break;
                 }
-                case EstadoMapa.PerguntandoVilarejo:
-                {
-                    float largura = Mathf.Min(820f * escalaUI, Screen.width * 0.95f);
-                    float altura = 150f * escalaUI;
-                    Rect painel = new Rect((Screen.width - largura) / 2f,
-                                           Screen.height - altura - 16f * escalaUI,
-                                           largura, altura);
-                    Painel(painel);
-                    GUI.Label(new Rect(painel.x + 16f * escalaUI, painel.y + 10f * escalaUI,
-                                       largura - 32f * escalaUI, 38f * escalaUI),
-                              "Você passou por uma entrada do Vilarejo Inicial " +
-                              "(faltam " + passosRestantes + " casas).", estiloTextoCentro);
-                    float bw = (largura - 48f * escalaUI) / 2f;
-                    if (Botao(new Rect(painel.x + 16f * escalaUI, painel.y + 60f * escalaUI,
-                                       bw, 68f * escalaUI), "ENTRAR NO VILAREJO", true))
-                        decisaoVilarejo = 1;
-                    if (Botao(new Rect(painel.x + 32f * escalaUI + bw, painel.y + 60f * escalaUI,
-                                       bw, 68f * escalaUI), "CONTINUAR ANDANDO"))
-                        decisaoVilarejo = 0;
-                    break;
-                }
             }
+        }
+
+        void ExaminarCasaAtual()
+        {
+            CasaDados casa = mapa.Casa(save.casaAtual);
+            string descricao;
+            switch (casa.TipoEnum)
+            {
+                case TipoCasa.Vilarejo:
+                case TipoCasa.EntradaVilarejo:
+                    descricao = "Entrada do Vilarejo Inicial. Pousando aqui no fim " +
+                                "da contagem, você pode entrar, comprar, descansar " +
+                                "e conversar em casa.";
+                    break;
+                case TipoCasa.Batalha:
+                    descricao = "Território de monstros de " +
+                                Catalogo.NomesRegiao[casa.regiao] +
+                                ". Pousar aqui no fim da contagem chama batalha.";
+                    break;
+                case TipoCasa.Bau:
+                    descricao = "Um baú espera aqui. Pousando nele, a roletinha " +
+                                "decide premio ou armadilha.";
+                    break;
+                case TipoCasa.Evento:
+                    descricao = "Um lugar de sorte e surpresas. Pousar aqui pode " +
+                                "render ouro, cura... ou encrenca.";
+                    break;
+                case TipoCasa.Neutra:
+                    descricao = "Casa segura, com mercador ambulante por perto.";
+                    break;
+                case TipoCasa.Arena:
+                    descricao = "Arena opcional desta região: horda + elite, " +
+                                "recompensa única e sem fugir.";
+                    break;
+                case TipoCasa.Subchefe:
+                    descricao = "Aqui guarda uma das Chaves Elementais. " +
+                                "Derrote o chefe para ficá-la.";
+                    break;
+                case TipoCasa.Portao:
+                    descricao = "O Portao das 5 Chaves. Só abre com as cinco " +
+                                "chaves dos chefes das regioes.";
+                    break;
+                case TipoCasa.ChefeFinal:
+                    descricao = "O trono do Soberano das Sombras. Sua filha " +
+                                "está logo ali.";
+                    break;
+                default:
+                    descricao = "Uma casa do caminho.";
+                    break;
+            }
+            string titulo = string.IsNullOrEmpty(casa.rotulo)
+                ? Catalogo.NomesRegiao[casa.regiao]
+                : casa.rotulo;
+            MostrarMensagem(titulo,
+                descricao + "\n\nRegião: " + Catalogo.NomesRegiao[casa.regiao] +
+                "   ·   " + TextoSemanaDia() + "\n" + TextoObjetivo() +
+                "\n\nExaminar não gasta o turno: escolha MOVER quando " +
+                "quiser girar a roleta.");
+        }
+
+        void MostrarDadosHeroi()
+        {
+            string chaves = "";
+            for (int i = 0; i < 5; i++)
+                chaves += (save.chaves[i] ? "[X] " : "[ ] ") +
+                          Catalogo.NomesChave[i] + "\n";
+            MostrarMensagem("Dados de " + NomeHeroi(),
+                "Nível " + save.nivel + "   XP " + save.xp + "/" +
+                Regras.XpParaProximoNivel(save) + "\n" +
+                "HP " + save.hp + "/" + Regras.HpMax(save) +
+                "   MP " + save.mp + "/" + Regras.MpMax(save) + "\n" +
+                "Ataque " + Regras.Ataque(save) +
+                "   Defesa " + Regras.Defesa(save) +
+                "   Magia " + Regras.Magia(save) + "\n" +
+                "Ouro " + save.ouro + "   Banco " + save.banco + "\n\n" +
+                "Equipamentos: " + Catalogo.NomesEquipamento[0, save.armaNivel] +
+                ", " + Catalogo.NomesEquipamento[1, save.escudoNivel] +
+                ", " + Catalogo.NomesEquipamento[2, save.cajadoNivel] +
+                ", " + Catalogo.NomesEquipamento[3, save.armaduraNivel] + "\n\n" +
+                "Chaves (" + save.TotalChaves + "/5):\n" + chaves +
+                "\n" + TextoSemanaDia() + "   ·   " + TextoObjetivo());
         }
 
         string DirecaoTexto(CasaDados destino)

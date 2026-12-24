@@ -19,18 +19,59 @@ namespace QuestForHer
 
         static readonly Dictionary<string, Material> CacheMateriais = new Dictionary<string, Material>();
         static readonly Dictionary<int, Mesh> CacheCones = new Dictionary<int, Mesh>();
+        static Shader shaderBase;
+
+        // CORRECAO DO MAPA ROXO (foto do Edlu): ao sair do Play e entrar
+        // de novo no Editor sem recarregar o dominio, estes caches
+        // estaticos sobrevivem, mas os materiais/malhas criados na
+        // sessao anterior foram destruidos. Devolver material destruido
+        // renderiza magenta (roxo) em tudo. Por isso o bootstrap limpa
+        // os caches a cada Play e Mat/Cone tambem detectam objeto
+        // destruido (== null do Unity) e recriam na hora.
+        public static void LimparCaches()
+        {
+            CacheMateriais.Clear();
+            CacheCones.Clear();
+            shaderBase = null;
+        }
+
+        static Shader ShaderBase()
+        {
+            if (shaderBase != null) return shaderBase;
+            // URP se o projeto tiver, senao o pipeline embutido. Nunca
+            // criar material com shader nulo/incompativel (magenta).
+            string[] candidatos =
+            {
+                "Universal Render Pipeline/Lit",
+                "Standard",
+                "Legacy Shaders/Diffuse",
+                "Diffuse",
+                "Unlit/Color",
+                "Sprites/Default"
+            };
+            foreach (string nome in candidatos)
+            {
+                shaderBase = Shader.Find(nome);
+                if (shaderBase != null) return shaderBase;
+            }
+            Debug.LogError("[Quest for Her] Nenhum shader compativel encontrado.");
+            return null;
+        }
 
         public static Material Mat(Color cor, float emissivo = 0f)
         {
             string chave = cor.r.ToString("F3") + "," + cor.g.ToString("F3") + "," +
                            cor.b.ToString("F3") + "," + emissivo.ToString("F2");
             Material m;
-            if (CacheMateriais.TryGetValue(chave, out m)) return m;
-            Shader shader = Shader.Find("Standard");
-            if (shader == null) shader = Shader.Find("Diffuse");
+            if (CacheMateriais.TryGetValue(chave, out m) && m != null) return m;
+            Shader shader = ShaderBase();
+            if (shader == null) return null;
             m = new Material(shader);
             m.color = cor;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", cor);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.15f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.15f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
             if (emissivo > 0f && m.HasProperty("_EmissionColor"))
             {
@@ -59,7 +100,8 @@ namespace QuestForHer
             go.transform.localScale = escala;
             go.transform.localRotation = Quaternion.Euler(rotEuler);
             Renderer r = go.GetComponent<Renderer>();
-            if (r != null) r.sharedMaterial = Mat(cor, emissivo);
+            Material mat = Mat(cor, emissivo);
+            if (r != null && mat != null) r.sharedMaterial = mat;
             Collider col = go.GetComponent<Collider>();
             if (col != null) Object.Destroy(col);
             return go;
@@ -71,7 +113,7 @@ namespace QuestForHer
                                       int segmentos = 12, float emissivo = 0f)
         {
             Mesh mesh;
-            if (!CacheCones.TryGetValue(segmentos, out mesh))
+            if (!CacheCones.TryGetValue(segmentos, out mesh) || mesh == null)
             {
                 mesh = CriarMalhaCone(segmentos);
                 CacheCones[segmentos] = mesh;
@@ -83,7 +125,8 @@ namespace QuestForHer
             MeshFilter mf = go.AddComponent<MeshFilter>();
             mf.sharedMesh = mesh;
             MeshRenderer mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = Mat(cor, emissivo);
+            Material matCone = Mat(cor, emissivo);
+            if (matCone != null) mr.sharedMaterial = matCone;
             return go;
         }
 
