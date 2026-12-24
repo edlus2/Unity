@@ -17,8 +17,11 @@ Personagens:
 - `Lider_9_ImperadorGalactico.png`
 
 Tropas (mesmo nome do modelo 3D):
-- `Tropa_0_SoldadoRecruta.png` até `Tropa_10_RoverBlindado.png`
-  (0 SoldadoRecruta, 1 AtiradorPreciso, 2 TanqueBlindado, 3 ArtilhariaPesada, 4 ColossoDeCerco, 5 CorredorMutante, 6 SniperAlienigena, 7 WalkerDePlasma, 8 CanhaoOrbital, 9 TitaDestruidor, 10 RoverBlindado)
+- `Tropa_0_SoldadoRecruta.png` até `Tropa_12_CaminhaoMedico.png`
+  (0 SoldadoRecruta, 1 AtiradorPreciso, 2 TanqueBlindado, 3 ArtilhariaPesada, 4 ColossoDeCerco, 5 CorredorMutante, 6 SniperAlienigena, 7 WalkerDePlasma, 8 CanhaoOrbital, 9 TitaDestruidor, 10 RoverBlindado, 11 ET, 12 CaminhaoMedico)
+
+Comandante inimigo (cartão superior direito do HUD de batalha):
+- `Comandante_Inimigo.png` (reservas aceitas: `Retrato_Inimigo.png`, `Inimigo.png`)
 
 Nomes antigos também aceitos: `Lider_<número>.png` e `Tropa_<número>.png` (ex.: `Lider_0.png`, `Tropa_10.png`).
 
