@@ -71,6 +71,8 @@ namespace QuestForHer
             new HashSet<string>();
         static readonly HashSet<string> PacoteLogAviso =
             new HashSet<string>();
+        static readonly HashSet<string> PacoteLogMaterial =
+            new HashSet<string>();
         static bool pacoteIndexado;
         static int pacoteInstancias;
         // Contadores do Lote 11 p/ o log de contagem no Console
@@ -141,6 +143,7 @@ namespace QuestForHer
             PacoteLogAchado.Clear();
             PacoteLogFaltando.Clear();
             PacoteLogAviso.Clear();
+            PacoteLogMaterial.Clear();
             pacoteIndexado = false;
             pacoteInstancias = 0;
             shaderBase = null;
@@ -1181,7 +1184,7 @@ namespace QuestForHer
                 Material[] originais = renderers[i].sharedMaterials;
                 if (originais.Length == 0)
                 {
-                    Material unico = MaterialPacote(null, tint);
+                    Material unico = MaterialPacote(null, tint, nome);
                     if (unico == null) return false;
                     renderers[i].sharedMaterial = unico;
                     continue;
@@ -1189,7 +1192,7 @@ namespace QuestForHer
                 Material[] novos = new Material[originais.Length];
                 for (int j = 0; j < originais.Length; j++)
                 {
-                    novos[j] = MaterialPacote(originais[j], tint);
+                    novos[j] = MaterialPacote(originais[j], tint, nome);
                     if (novos[j] == null)
                     {
                         AvisoPacoteUmaVez("sem-shader:" + nome,
@@ -1204,10 +1207,101 @@ namespace QuestForHer
             return renderers.Length > 0;
         }
 
+        // Propriedade existe E e de cor/vetor (ShaderGraph pode
+        // ter _BaseColor como textura; GetColor ali nao vale).
+        static bool PropriedadeCor(Material mat, string nome)
+        {
+            if (mat == null || mat.shader == null ||
+                !mat.HasProperty(nome)) return false;
+            int indice = mat.shader.FindPropertyIndex(nome);
+            if (indice < 0) return false;
+            UnityEngine.Rendering.ShaderPropertyType tipo =
+                mat.shader.GetPropertyType(indice);
+            return tipo ==
+                UnityEngine.Rendering.ShaderPropertyType.Color ||
+                tipo ==
+                UnityEngine.Rendering.ShaderPropertyType.Vector;
+        }
+
+        static bool PropriedadeTextura(Material mat, string nome)
+        {
+            if (mat == null || mat.shader == null ||
+                !mat.HasProperty(nome)) return false;
+            int indice = mat.shader.FindPropertyIndex(nome);
+            return indice >= 0 && mat.shader.GetPropertyType(indice) ==
+                UnityEngine.Rendering.ShaderPropertyType.Texture;
+        }
+
+        // Textura difusa do material original, qualquer que seja
+        // o nome da propriedade: candidatos conhecidos primeiro
+        // (inclui _BaseColor-textura dos ShaderGraph do pacote),
+        // depois qualquer propriedade de textura que nao seja
+        // mapa auxiliar (metallic/normal/emissao/mascara...).
+        static Texture TexturaDifusaPacote(Material original,
+            out string fonte, out Vector2 escalaUV,
+            out Vector2 offsetUV)
+        {
+            fonte = "nenhuma";
+            escalaUV = Vector2.one;
+            offsetUV = Vector2.zero;
+            string[] candidatos =
+            {
+                "_BaseMap", "_MainTex", "_BaseColor", "_Diffuse",
+                "_Albedo", "_ColorMap", "_Tex", "_Texture"
+            };
+            for (int i = 0; i < candidatos.Length; i++)
+            {
+                if (!PropriedadeTextura(original, candidatos[i]))
+                    continue;
+                Texture tex = original.GetTexture(candidatos[i]);
+                if (tex == null) continue;
+                fonte = candidatos[i];
+                escalaUV = original.GetTextureScale(candidatos[i]);
+                offsetUV = original.GetTextureOffset(candidatos[i]);
+                return tex;
+            }
+            if (original.shader != null)
+            {
+                int total = original.shader.GetPropertyCount();
+                for (int i = 0; i < total; i++)
+                {
+                    if (original.shader.GetPropertyType(i) !=
+                        UnityEngine.Rendering.ShaderPropertyType
+                            .Texture) continue;
+                    string nome = original.shader.GetPropertyName(i);
+                    string minusculo = nome.ToLowerInvariant();
+                    if (minusculo.Contains("metallic") ||
+                        minusculo.Contains("smoothness") ||
+                        minusculo.Contains("normal") ||
+                        minusculo.Contains("bump") ||
+                        minusculo.Contains("emission") ||
+                        minusculo.Contains("occlusion") ||
+                        minusculo.Contains("mask") ||
+                        minusculo.Contains("spec") ||
+                        minusculo.Contains("height") ||
+                        minusculo.Contains("detail") ||
+                        nome == "_MS") continue;
+                    Texture tex = original.GetTexture(nome);
+                    if (tex == null) continue;
+                    fonte = nome + " (generica)";
+                    escalaUV = original.GetTextureScale(nome);
+                    offsetUV = original.GetTextureOffset(nome);
+                    return tex;
+                }
+            }
+            if (original.mainTexture != null)
+            {
+                fonte = "mainTexture";
+                return original.mainTexture;
+            }
+            return null;
+        }
+
         // Material do codigo a partir do original, com cache por
         // textura + cor final (base x tint) + modo + UV + extras.
         // Cache limpo entre Plays e material destruido recriado.
-        static Material MaterialPacote(Material original, Color? tint)
+        static Material MaterialPacote(Material original, Color? tint,
+            string nomePrefab)
         {
             Texture textura = null;
             Vector2 escalaUV = Vector2.one;
@@ -1218,30 +1312,62 @@ namespace QuestForHer
             Texture normalMap = null;
             float bumpScale = 1f;
             Color emissao = Color.black;
+            Texture emissaoMap = null;
+            string fonteTextura = "nenhuma";
             bool transparente = false;
             bool recorte = false;
             float cutoff = 0.5f;
 
             if (original != null)
             {
-                if (original.HasProperty("_BaseMap"))
-                {
-                    textura = original.GetTexture("_BaseMap");
-                    escalaUV = original.GetTextureScale("_BaseMap");
-                    offsetUV = original.GetTextureOffset("_BaseMap");
-                }
+                // Correcao arvore branca (24/12): nos materiais
+                // ShaderGraph do pacote (Tree01/Grass01, shader
+                // Grass) o atlas NAO esta em _BaseMap/_MainTex: a
+                // propriedade de textura se chama _BaseColor.
+                // Procurar so os nomes URP/Standard achava null e
+                // a copa nascia branca. Busca generica por tipo de
+                // propriedade do shader cobre esse e os proximos.
+                textura = TexturaDifusaPacote(original,
+                    out fonteTextura, out escalaUV, out offsetUV);
                 if (textura == null &&
-                    original.HasProperty("_MainTex"))
+                    (original.name.StartsWith("Tree") ||
+                     original.name.StartsWith("Grass") ||
+                     original.name.StartsWith("Flower")))
                 {
-                    textura = original.GetTexture("_MainTex");
-                    escalaUV = original.GetTextureScale("_MainTex");
-                    offsetUV = original.GetTextureOffset("_MainTex");
+                    // Ultimo recurso: atlas direto da pasta do
+                    // pacote (mesma textura que o material aponta).
+                    textura = Resources.Load<Texture2D>(
+                        PastaPacote + "/Texture/Base Map");
+                    if (textura != null)
+                        fonteTextura = "atlas direto Texture/Base Map";
                 }
-                if (textura == null) textura = original.mainTexture;
-                if (original.HasProperty("_BaseColor"))
+                // Cor so de propriedade de COR: _BaseColor nos
+                // ShaderGraph e textura, GetColor nele nao vale.
+                if (PropriedadeCor(original, "_BaseColor"))
                     corBase = original.GetColor("_BaseColor");
-                else if (original.HasProperty("_Color"))
+                else if (PropriedadeCor(original, "_Color"))
                     corBase = original.GetColor("_Color");
+                // Agua do pacote: cor vem de _DeepWaterColor, sem
+                // textura difusa; sem isto o rio/oceano nascia
+                // branco opaco.
+                if (PropriedadeCor(original, "_DeepWaterColor"))
+                {
+                    corBase = original.GetColor("_DeepWaterColor");
+                    transparente = true;
+                }
+                // Portal: _Color HDR (ex.: verde 3.7) e brilho;
+                // base fica na cor normalizada e o excesso vira
+                // emissao, em vez de estourar o difuso.
+                if (corBase.r > 1f || corBase.g > 1f ||
+                    corBase.b > 1f)
+                {
+                    emissao = corBase;
+                    float maior = Mathf.Max(corBase.r,
+                        Mathf.Max(corBase.g, corBase.b));
+                    corBase = new Color(corBase.r / maior,
+                        corBase.g / maior, corBase.b / maior,
+                        corBase.a);
+                }
                 if (original.HasProperty("_Smoothness"))
                     smoothness = original.GetFloat("_Smoothness");
                 else if (original.HasProperty("_Glossiness"))
@@ -1253,8 +1379,21 @@ namespace QuestForHer
                 if (normalMap != null &&
                     original.HasProperty("_BumpScale"))
                     bumpScale = original.GetFloat("_BumpScale");
-                if (original.HasProperty("_EmissionColor"))
+                if (PropriedadeCor(original, "_EmissionColor") &&
+                    emissao == Color.black)
                     emissao = original.GetColor("_EmissionColor");
+                if (original.HasProperty("_EmissionMap"))
+                    emissaoMap = original.GetTexture("_EmissionMap");
+                // DefaultPBR tem _EmissionColor 12x branco COM
+                // mapa (mapa e quase preto, so pontos acendem).
+                // Copiar a cor sem o mapa acendia a peca inteira
+                // de branco (pedra/portao/montanha da foto). Sem
+                // mapa, emissao fica no teto de 1 por canal.
+                if (emissaoMap == null)
+                    emissao = new Color(
+                        Mathf.Min(emissao.r, 1f),
+                        Mathf.Min(emissao.g, 1f),
+                        Mathf.Min(emissao.b, 1f), emissao.a);
                 if (original.HasProperty("_Cutoff"))
                     cutoff = original.GetFloat("_Cutoff");
 
@@ -1263,7 +1402,7 @@ namespace QuestForHer
                 // com Transparent/Water no nome ou alpha da cor.
                 string nomeShader = original.shader != null
                     ? original.shader.name : "";
-                transparente =
+                transparente = transparente ||
                     (original.HasProperty("_Surface") &&
                      original.GetFloat("_Surface") > 0.5f) ||
                     (original.HasProperty("_Mode") &&
@@ -1319,6 +1458,9 @@ namespace QuestForHer
                     ? normalMap.GetEntityId().GetHashCode().ToString()
                     : "sem-normal") + ":" +
                 bumpScale.ToString("F2") + ":" +
+                (emissaoMap != null
+                    ? emissaoMap.GetEntityId().GetHashCode().ToString()
+                    : "sem-emissao-map") + ":" +
                 (temEmissao
                     ? emissao.r.ToString("F2") + "," +
                       emissao.g.ToString("F2") + "," +
@@ -1374,7 +1516,30 @@ namespace QuestForHer
             {
                 m.EnableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor", emissao);
+                if (emissaoMap != null &&
+                    m.HasProperty("_EmissionMap"))
+                {
+                    m.SetTexture("_EmissionMap", emissaoMap);
+                    m.SetTextureScale("_EmissionMap", escalaUV);
+                    m.SetTextureOffset("_EmissionMap", offsetUV);
+                }
             }
+            // Prova no Console 1x por prefab+material: de onde a
+            // textura veio (ou que nao veio) e a cor/emissao.
+            if (original != null &&
+                PacoteLogMaterial.Add(nomePrefab + ":" +
+                                      original.name))
+                Debug.Log("[Quest] pacote " + nomePrefab +
+                    " material " + original.name + " shader " +
+                    (original.shader != null
+                        ? original.shader.name : "?") +
+                    " textura " +
+                    (textura != null ? textura.name : "NENHUMA") +
+                    " via " + fonteTextura + " cor " + cor +
+                    " emissao " + emissao +
+                    (emissaoMap != null
+                        ? " com mapa " + emissaoMap.name
+                        : " sem mapa") + ".");
 
             if (transparente)
             {
