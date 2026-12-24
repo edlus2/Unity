@@ -296,27 +296,17 @@ namespace QuestForHer
                 "HP " + save.hp + "/" + Regras.HpMax(save) +
                 "    MP " + save.mp + "/" + Regras.MpMax(save) +
                 "    Ouro carregado: " + save.ouro +
-                "    No banco: " + save.banco + "
-
-" +
-                TextoObjetivo() + "
-" +
+                "    No banco: " + save.banco + "\n\n" +
+                TextoObjetivo() + "\n" +
                 "Evento da semana: " + TextoEventoSemana() + " - " +
                 (EventoAtualDef() != null ? EventoAtualDef().descricao : "") +
-                "
-
-" +
-                "Mercado: poções, antídoto, elixir e pergaminho de viagem.
-" +
-                "Ferreiro: compre armas, escudos, roupas e cajados para a Bolsa.
-" +
+                "\n\n" +
+                "Mercado: poções, antídoto, elixir e pergaminho de viagem.\n" +
+                "Ferreiro: compre armas, escudos, roupas e cajados para a Bolsa.\n" +
                 "Hospedaria: recupere todo o HP e MP por " +
-                Regras.PrecoHospedaria + " de ouro.
-" +
-                "Taverna: missões secundárias e dicas sobre as fraquezas dos monstros.
-" +
-                "Banco: guarde o ouro para não perdê-lo se for derrotado.
-" +
+                Regras.PrecoHospedaria + " de ouro.\n" +
+                "Taverna: missões secundárias e dicas sobre as fraquezas dos monstros.\n" +
+                "Banco: guarde o ouro para não perdê-lo se for derrotado.\n" +
                 "Bolsa: itens e equipamentos colecionáveis para equipar.",
                 estiloTexto);
         }
