@@ -12,9 +12,16 @@ namespace QuestForHer
     // O grafo de casas vem de Assets/Resources/Mapa/mapa.json
     // (gerado e verificado fora do Unity: 423 casas, vila com 60 e 64-69 por regiao,
     // tudo conectado, rota final so pelo portao).
-    // Lote 2: mapa gigante, casas grandes, biomas bem distintos,
-    // destaques das casas alcancaveis e a area interna do vilarejo
-    // (afastada do mapa-mundi, mostrada/escondida conforme a tela).
+    // Lote 2: mapa gigante, casas grandes, biomas bem distintos
+    // e a area interna do vilarejo (afastada do mapa-mundi,
+    // mostrada/escondida conforme a tela).
+    // Lote 11 (pedido dele, 24/12: "nao quero esse negocio
+    // brilhando para onde pode ir, deixa sem nada"): NENHUM
+    // destaque de caminho/casa destino/rastro acende no mapa;
+    // so a estrada normal mostra onde da para ir. Os metodos
+    // DestacarCasas/LimparDestaques/MarcarRastro/LimparRastro/
+    // RemoverUltimoRastro ficam como no-op p/ nao quebrar quem
+    // chama (a pilha de passos vive em JogoQuestForHer).
     // Lote 7 (pedido dele: "mapa maior e com mais espaco entre os
     // pontos de andar, o mapa nao esta bonito"): as posicoes do
     // mapa.json sao multiplicadas por EscalaMapa na leitura (save
@@ -30,6 +37,14 @@ namespace QuestForHer
     // conforme o foco da camera; casas com relevo legivel (aro
     // dourado visivel, centro creme maior, icone acima do topo).
     // Estrada intocada: 3,8 m de largura, topo em Y=0,28.
+    // Lote 11 (clima e hora do dia, pedido dele 24/12): um
+    // ParticleSystem so seguindo o foco da camera (chuva nas
+    // Ilhas, neve no Gelo, brasas no Vulcao, poeira no Deserto,
+    // folhas/polen na Floresta, petalas douradas no Vilarejo,
+    // cinzas roxas nas Sombras; teto rigido de 320 vivas) e ceu/
+    // sol/nevoa modulados pelo dia da semana sobre o bioma
+    // (DefinirDiaSemana/DefinirQualidadeClima, ver bloco abaixo).
+    // Centros/estradas/casas/decoracao nao mudaram.
     // ------------------------------------------------------------------
     public class MapaQuest : MonoBehaviour
     {
@@ -53,11 +68,11 @@ namespace QuestForHer
         }
 
         // Centros dos biomas (casam com o gerador do mapa).
-        public static readonly Vector3 CentroVulcao = NoMapa(-138f, -100f);
-        public static readonly Vector3 CentroDeserto = NoMapa(-138f, 100f);
-        public static readonly Vector3 CentroIlhas = NoMapa(0f, -178f);
-        public static readonly Vector3 CentroFloresta = NoMapa(138f, -100f);
-        public static readonly Vector3 CentroGelo = NoMapa(138f, 100f);
+        public static readonly Vector3 CentroVulcao = NoMapa(-164.5f, -95f);
+        public static readonly Vector3 CentroDeserto = NoMapa(-164.5f, 95f);
+        public static readonly Vector3 CentroIlhas = NoMapa(0f, -190f);
+        public static readonly Vector3 CentroFloresta = NoMapa(164.5f, -95f);
+        public static readonly Vector3 CentroGelo = NoMapa(164.5f, 95f);
         public static readonly Vector3 CentroSombras = NoMapa(0f, 166f);
         public static readonly Vector3 CentroVilarejoInterno = new Vector3(0f, 0f, 820f);
 
@@ -73,7 +88,6 @@ namespace QuestForHer
         public readonly List<Vector3> ObstaculosInterno = new List<Vector3>();
 
         readonly List<TextMesh> rotulos = new List<TextMesh>();
-        readonly List<GameObject> destaques = new List<GameObject>();
         // Lote 6: portoes fisicos de regiao (grade que desce ao abrir),
         // posicao de cada um (cena curta da abertura) e discos das
         // casas por regiao para escurecer regiao ainda trancada.
@@ -89,7 +103,6 @@ namespace QuestForHer
         Transform raizMapa;
         Transform raizInterno;
         Transform raizBatalha;
-        readonly List<GameObject> rastroTurno = new List<GameObject>();
         public static readonly Vector3 CentroArenaBatalha = new Vector3(0f, 0f, -820f);
 
         // Lote 4: materiais de agua p/ animar o offset da textura
@@ -202,6 +215,497 @@ namespace QuestForHer
             }
         }
 
+        // ---------------- Clima e ceu por dia (Lote 11) ----------------
+        // Pedido do Edlu (24/12, "faca todos"): chuva nas Ilhas,
+        // neve caindo no Gelo, brasas no Vulcao, equivalentes leves
+        // nos outros biomas e ceu mudando conforme o dia da semana.
+        // UM ParticleSystem so, emissao manual (EmitParams por
+        // particula) seguindo o foco da camera: trocar de bioma
+        // mistura os parametros das particulas NOVAS pelos mesmos
+        // pesos do ambiente e as antigas morrem no tempo delas --
+        // transicao suave sem corte nem explosao. Teto rigido de
+        // 320 particulas vivas (maxParticles) e teto por qualidade
+        // abaixo; sem colisao, sem sombra, 1 draw call, material
+        // transparente unico em cache de instancia (nunca por
+        // frame). Particula pequena e alpha baixo: nao esconde
+        // estrada nem casa, e nao ha nevoa densa nova.
+        // Vilarejo interno e arena (z = +/-820): emissao desligada
+        // e particulas limpas na entrada -- clima do mapa nao vaza
+        // (o ceu por dia continua valendo la, como o ambiente do
+        // vilarejo ja valia).
+        const int TetoParticulasClima = 320;
+        static readonly int[] TetoClimaPorQualidade = { 110, 200, 320 };
+        static readonly float[] TaxaClimaPorQualidade = { 0.4f, 1f, 1.6f };
+        static readonly float[] RaioClimaPorQualidade = { 28f, 36f, 40f };
+        int qualidadeClima = 1; // 0 Baixa, 1 Media (padrao), 2 Alta
+        ParticleSystem sistemaClima;
+        Material materialClima;
+        bool climaIndisponivel;
+        bool climaLigado;
+        float acumuloEmissaoClima;
+        Vector3 ultimoFocoClima;
+        bool focoClimaValido;
+        readonly float[] pesosAmbiente = new float[7];
+
+        // Parametros por bioma (indice = regiao 0..6, como o
+        // ambiente). Taxa = particulas/segundo na qualidade Media;
+        // vivas em regime ~= taxa x vida (vila ~54, vulcao ~118,
+        // deserto ~105, ilhas ~187, floresta ~100, gelo ~187,
+        // sombras ~110), sempre abaixo do teto da Media (200) --
+        // na fronteira a mistura pode pedir mais e o teto segura.
+        static readonly float[] TaxaClimaPorBioma =
+            { 9f, 42f, 30f, 220f, 20f, 34f, 22f };
+        static readonly float[] VidaClimaPorBioma =
+            { 6f, 2.8f, 3.5f, 0.85f, 5f, 5.5f, 5f };
+        static readonly float[] TamanhoClimaPorBioma =
+            { 0.15f, 0.13f, 0.24f, 0.075f, 0.16f, 0.18f, 0.17f };
+        static readonly Color[] CorClimaPorBioma =
+        {
+            new Color(1.00f, 0.86f, 0.58f, 0.34f), // 0 petalas douradas
+            new Color(1.00f, 0.46f, 0.14f, 0.72f), // 1 brasas
+            new Color(0.96f, 0.83f, 0.56f, 0.26f), // 2 poeira de areia
+            new Color(0.76f, 0.88f, 1.00f, 0.48f), // 3 chuva
+            new Color(0.62f, 0.94f, 0.54f, 0.42f), // 4 folhas/polen
+            new Color(1.00f, 1.00f, 1.00f, 0.78f), // 5 neve
+            new Color(0.74f, 0.56f, 1.00f, 0.48f)  // 6 cinzas roxas
+        };
+        static readonly Vector3[] VelocidadeClimaPorBioma =
+        {
+            new Vector3(0.7f, -0.75f, 0.2f),
+            new Vector3(0.9f, 2.7f, 0.3f),    // brasas sobem
+            new Vector3(5.0f, -0.25f, 1.2f),  // vento lateral
+            new Vector3(2.6f, -21f, 0.6f),    // chuva inclinada
+            new Vector3(0.9f, -1.05f, 0.3f),
+            new Vector3(0.8f, -2.3f, 0.25f),  // neve cai devagar
+            new Vector3(1.1f, -0.95f, 0.4f)
+        };
+        // Altura de nascimento (min, max) acima do chao: chuva e
+        // neve nascem alto e morrem perto do chao; brasa nasce
+        // rente e sobe; petala/folha/cinza flutuam no meio.
+        static readonly Vector2[] AlturaClimaPorBioma =
+        {
+            new Vector2(2.5f, 9f), new Vector2(0.3f, 3.2f),
+            new Vector2(0.4f, 6f), new Vector2(14f, 20f),
+            new Vector2(3f, 10f), new Vector2(10f, 16f),
+            new Vector2(3.5f, 11f)
+        };
+        // Giro maximo (graus/s, sorteado +/-) e dispersao da
+        // velocidade: chuva nao gira e cai quase igual; folha e
+        // petala giram e variam bem mais.
+        static readonly float[] GiroClimaPorBioma =
+            { 55f, 20f, 15f, 0f, 70f, 35f, 25f };
+        static readonly float[] DispersaoClimaPorBioma =
+            { 0.45f, 0.40f, 0.35f, 0.07f, 0.45f, 0.40f, 0.40f };
+
+        // Ceu por dia da semana (0 Segunda .. 6 Domingo, mesma
+        // conta do TextoSemanaDia: save.turnos % 7). Ciclo:
+        // manha clara -> tarde dourada -> entardecer -> noite
+        // leve azul-violeta, e Domingo->Segunda clareia de volta.
+        // E modulacao SOBRE o bioma (multiplica/mistura), nunca
+        // troca o bioma: Vulcao a noite continua vulcao, so mais
+        // fechado. Pisos pensados p/ nao escurecer a ponto de
+        // esconder estrada/casa (simulado fora do Unity nos 7x7
+        // dia x bioma, ver relatorio do lote). Sem estrelas
+        // pontuais: o fundo e cor solida e estrela perto da
+        // camera viraria vagalume; a noite e o ceu azul-violeta
+        // com sol (lua) roxo-azulado mais fraco e mais baixo.
+        static readonly Color[] TintCeuPorDia =
+        {
+            new Color(1.00f, 1.00f, 1.00f), new Color(1.01f, 0.98f, 0.90f),
+            new Color(1.02f, 0.94f, 0.80f), new Color(1.03f, 0.89f, 0.70f),
+            new Color(1.00f, 0.80f, 0.62f), new Color(0.84f, 0.76f, 0.88f),
+            new Color(0.66f, 0.72f, 0.95f)
+        };
+        static readonly Color[] CorCeuPorDia =
+        {
+            new Color(0.58f, 0.80f, 0.98f), new Color(0.60f, 0.80f, 0.95f),
+            new Color(0.62f, 0.78f, 0.90f), new Color(0.70f, 0.72f, 0.82f),
+            new Color(0.88f, 0.58f, 0.48f), new Color(0.42f, 0.38f, 0.62f),
+            new Color(0.14f, 0.18f, 0.38f)
+        };
+        static readonly float[] ForcaCeuPorDia =
+            { 0f, 0.06f, 0.10f, 0.16f, 0.28f, 0.34f, 0.42f };
+        static readonly Color[] TintAmbientePorDia =
+        {
+            new Color(1.00f, 1.00f, 1.00f), new Color(1.00f, 0.98f, 0.92f),
+            new Color(1.00f, 0.95f, 0.86f), new Color(1.01f, 0.91f, 0.78f),
+            new Color(0.98f, 0.84f, 0.72f), new Color(0.86f, 0.80f, 0.92f),
+            new Color(0.72f, 0.78f, 1.02f)
+        };
+        static readonly Color[] CorSolPorDia =
+        {
+            new Color(1.00f, 0.94f, 0.82f), new Color(1.00f, 0.93f, 0.78f),
+            new Color(1.00f, 0.90f, 0.70f), new Color(1.00f, 0.84f, 0.60f),
+            new Color(1.00f, 0.72f, 0.50f), new Color(0.92f, 0.78f, 0.82f),
+            new Color(0.72f, 0.80f, 1.00f)
+        };
+        static readonly float[] ForcaSolPorDia =
+            { 0f, 0.15f, 0.25f, 0.40f, 0.55f, 0.50f, 0.65f };
+        static readonly float[] IntensidadeSolPorDia =
+            { 1f, 1f, 0.98f, 0.95f, 0.90f, 0.82f, 0.74f };
+        // Sol desce conforme a semana anda (graus somados ao
+        // angulo do bioma, com piso em AtualizarAmbiente p/
+        // sombra nao virar noite fechada).
+        static readonly float[] AnguloSolPorDia =
+            { 0f, -3f, -7f, -12f, -19f, -25f, -29f };
+        static readonly float[] NevoaPorDia =
+            { 1f, 1f, 0.99f, 0.98f, 0.96f, 0.94f, 0.92f };
+
+        int diaSemanaAlvo;          // 0 Segunda .. 6 Domingo
+        float faseDiaAtual;         // dia continuo (interpola)
+        float faseDiaAlvo;
+        bool diaSemanaDefinido;
+
+        // Qualidade do clima (o coordenador liga na opcao de
+        // qualidade da pausa): 0 Baixa (40% da taxa, teto 110
+        // vivas, raio de emissao menor), 1 Media (padrao),
+        // 2 Alta (160% da taxa, teto 320).
+        public void DefinirQualidadeClima(int nivel)
+        {
+            qualidadeClima = Mathf.Clamp(nivel, 0, 2);
+        }
+
+        // Dia da semana do ceu: 0 Segunda .. 6 Domingo (aceita
+        // qualquer inteiro, ex. save.turnos direto: normaliza
+        // % 7). Primeira chamada encaixa direto (save carregado
+        // ja nasce no dia certo); as seguintes andam p/ frente
+        // no ciclo com transicao suave de alguns segundos,
+        // Domingo->Segunda inclusive. Sem chamada nenhuma, fica
+        // Segunda de manha (visual atual).
+        public void DefinirDiaSemana(int dia)
+        {
+            int normalizado = ((dia % 7) + 7) % 7;
+            if (!diaSemanaDefinido)
+            {
+                diaSemanaDefinido = true;
+                diaSemanaAlvo = normalizado;
+                faseDiaAtual = normalizado;
+                faseDiaAlvo = normalizado;
+                return;
+            }
+            int avanco = ((normalizado - diaSemanaAlvo) % 7 + 7) % 7;
+            diaSemanaAlvo = normalizado;
+            faseDiaAlvo += avanco;
+        }
+
+        struct AmostraDia
+        {
+            public Color tintCeu;
+            public Color corCeu;
+            public float forcaCeu;
+            public Color tintAmbiente;
+            public Color corSol;
+            public float forcaSol;
+            public float intensidadeSol;
+            public float anguloSol;
+            public float nevoa;
+        }
+
+        // Interpola os presets do dia atual p/ o seguinte com
+        // smoothstep: fase fracionaria = meio da virada de dia.
+        private AmostraDia AmostrarDia()
+        {
+            float fase = faseDiaAtual;
+            int dia = ((Mathf.FloorToInt(fase) % 7) + 7) % 7;
+            int proximo = (dia + 1) % 7;
+            float t = fase - Mathf.Floor(fase);
+            t = t * t * (3f - 2f * t);
+            AmostraDia a;
+            a.tintCeu = Color.Lerp(TintCeuPorDia[dia],
+                                   TintCeuPorDia[proximo], t);
+            a.corCeu = Color.Lerp(CorCeuPorDia[dia],
+                                  CorCeuPorDia[proximo], t);
+            a.forcaCeu = Mathf.Lerp(ForcaCeuPorDia[dia],
+                                    ForcaCeuPorDia[proximo], t);
+            a.tintAmbiente = Color.Lerp(TintAmbientePorDia[dia],
+                                        TintAmbientePorDia[proximo], t);
+            a.corSol = Color.Lerp(CorSolPorDia[dia],
+                                  CorSolPorDia[proximo], t);
+            a.forcaSol = Mathf.Lerp(ForcaSolPorDia[dia],
+                                    ForcaSolPorDia[proximo], t);
+            a.intensidadeSol = Mathf.Lerp(IntensidadeSolPorDia[dia],
+                                          IntensidadeSolPorDia[proximo], t);
+            a.anguloSol = Mathf.Lerp(AnguloSolPorDia[dia],
+                                     AnguloSolPorDia[proximo], t);
+            a.nevoa = Mathf.Lerp(NevoaPorDia[dia],
+                                 NevoaPorDia[proximo], t);
+            return a;
+        }
+
+        void CriarClima()
+        {
+            if (sistemaClima != null)
+            {
+                Destroy(sistemaClima.gameObject);
+                sistemaClima = null;
+            }
+            climaIndisponivel = false;
+            climaLigado = false;
+            focoClimaValido = false;
+            acumuloEmissaoClima = 0f;
+            var go = new GameObject("ClimaBiomas");
+            go.transform.SetParent(transform, false);
+            sistemaClima = go.AddComponent<ParticleSystem>();
+            ParticleSystem.MainModule principal = sistemaClima.main;
+            principal.loop = true;
+            principal.playOnAwake = false;
+            principal.duration = 1f;
+            principal.maxParticles = TetoParticulasClima;
+            principal.simulationSpace =
+                ParticleSystemSimulationSpace.World;
+            principal.gravityModifier = 0f;
+            principal.startSpeed = 0f;
+            // Emissao 100% manual (AtualizarClima): modulo de
+            // emissao e forma desligados, nada nasce sozinho.
+            ParticleSystem.EmissionModule emissao =
+                sistemaClima.emission;
+            emissao.enabled = false;
+            ParticleSystem.ShapeModule forma = sistemaClima.shape;
+            forma.enabled = false;
+            ParticleSystem.CollisionModule colisao =
+                sistemaClima.collision;
+            colisao.enabled = false;
+            // Flutter leve p/ petala/folha/neve; na chuva
+            // (21 m/s) 0,35 de ruido nao entorta o risco.
+            ParticleSystem.NoiseModule ruido = sistemaClima.noise;
+            ruido.enabled = true;
+            ruido.strength = 0.35f;
+            ruido.frequency = 0.6f;
+            ruido.scrollSpeed = 0.4f;
+            ruido.damping = true;
+            // Nasce e morre transparente: sem pop no nascimento
+            // nem sumico seco no fim da vida.
+            ParticleSystem.ColorOverLifetimeModule corVida =
+                sistemaClima.colorOverLifetime;
+            corVida.enabled = true;
+            var gradiente = new UnityEngine.Gradient();
+            gradiente.SetKeys(
+                new[]
+                {
+                    new UnityEngine.GradientColorKey(Color.white, 0f),
+                    new UnityEngine.GradientColorKey(Color.white, 1f)
+                },
+                new[]
+                {
+                    new UnityEngine.GradientAlphaKey(0f, 0f),
+                    new UnityEngine.GradientAlphaKey(1f, 0.15f),
+                    new UnityEngine.GradientAlphaKey(1f, 0.8f),
+                    new UnityEngine.GradientAlphaKey(0f, 1f)
+                });
+            corVida.color = gradiente;
+
+            ParticleSystemRenderer desenhista =
+                go.GetComponent<ParticleSystemRenderer>();
+            if (desenhista == null)
+            {
+                climaIndisponivel = true;
+                return;
+            }
+            desenhista.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            desenhista.receiveShadows = false;
+            // Estica ao longo da velocidade: chuva rapida vira
+            // risco fino; neve/petala lenta fica quase redonda.
+            // Um sistema so atende os 7 biomas.
+            desenhista.renderMode = ParticleSystemRenderMode.Stretch;
+            desenhista.velocityScale = 0.045f;
+            desenhista.lengthScale = 1f;
+            desenhista.cameraVelocityScale = 0f;
+            desenhista.maxParticleSize = 0.35f;
+            // Material unico em cache de instancia. Clone do
+            // material padrao do ParticleSystem: shader e textura
+            // (disco suave) garantidos no build, transparente e
+            // com cor por particula -- sem depender de Shader.Find
+            // de shader legado que o build pode podar. Se o padrao
+            // sumir, tenta a cadeia conhecida; sem nenhum, clima
+            // desliga com aviso (nunca magenta).
+            if (materialClima == null)
+            {
+                Material padrao = desenhista.sharedMaterial;
+                if (padrao != null)
+                {
+                    materialClima = new Material(padrao);
+                }
+                else
+                {
+                    string[] candidatos =
+                    {
+                        "Universal Render Pipeline/Particles/Unlit",
+                        "Legacy Shaders/Particles/Alpha Blended",
+                        "Sprites/Default",
+                        "Particles/Standard Unlit",
+                        "Unlit/Transparent"
+                    };
+                    foreach (string nome in candidatos)
+                    {
+                        Shader shader = Shader.Find(nome);
+                        if (shader == null) continue;
+                        materialClima = new Material(shader);
+                        break;
+                    }
+                }
+                if (materialClima != null)
+                {
+                    materialClima.color = Color.white;
+                    if (materialClima.HasProperty("_BaseColor"))
+                        materialClima.SetColor("_BaseColor",
+                                               Color.white);
+                    if (materialClima.HasProperty("_Surface"))
+                        materialClima.SetFloat("_Surface", 1f);
+                    if (materialClima.HasProperty("_SrcBlend"))
+                        materialClima.SetFloat("_SrcBlend",
+                            (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    if (materialClima.HasProperty("_DstBlend"))
+                        materialClima.SetFloat("_DstBlend",
+                            (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    if (materialClima.HasProperty("_ZWrite"))
+                        materialClima.SetFloat("_ZWrite", 0f);
+                    materialClima.renderQueue =
+                        (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                }
+            }
+            if (materialClima == null)
+            {
+                climaIndisponivel = true;
+                Debug.LogWarning("[Quest] sem material p/ o clima " +
+                                 "dos biomas; clima desligado.");
+                return;
+            }
+            desenhista.sharedMaterial = materialClima;
+            sistemaClima.Play();
+            Debug.Log("[Quest] clima dos biomas pronto: teto " +
+                      TetoParticulasClima + " particulas vivas " +
+                      "(Baixa " + TetoClimaPorQualidade[0] +
+                      ", Media " + TetoClimaPorQualidade[1] +
+                      ", Alta " + TetoClimaPorQualidade[2] + ").");
+        }
+
+        // Emissao manual seguindo o foco da camera, parametros
+        // misturados pelos pesos dos biomas (mesmos do ambiente).
+        // Fora do mapa-mundi (vilarejo interno/arena) desliga e
+        // limpa; teleporte do foco (snap de camera, entrar/sair
+        // de area) limpa p/ nao arrastar particula velha -- a
+        // reposicao e gradual pela taxa, sem explosao.
+        void AtualizarClima(Vector3 foco, bool dentroMapa)
+        {
+            if (sistemaClima == null || climaIndisponivel) return;
+            // Material destruido entre Plays (dominio sem
+            // recarregar): recria o sistema inteiro em vez de
+            // desenhar magenta, mesmo padrao dos caches.
+            if (materialClima == null)
+            {
+                CriarClima();
+                if (sistemaClima == null || climaIndisponivel) return;
+            }
+            if (!dentroMapa)
+            {
+                if (climaLigado)
+                {
+                    sistemaClima.Clear();
+                    climaLigado = false;
+                    focoClimaValido = false;
+                    acumuloEmissaoClima = 0f;
+                }
+                return;
+            }
+            if (focoClimaValido &&
+                Vector3.Distance(foco, ultimoFocoClima) > 90f)
+            {
+                sistemaClima.Clear();
+                acumuloEmissaoClima = 0f;
+            }
+            ultimoFocoClima = foco;
+            focoClimaValido = true;
+            climaLigado = true;
+            int teto = TetoClimaPorQualidade[qualidadeClima];
+            if (sistemaClima.particleCount >= teto)
+            {
+                acumuloEmissaoClima = 0f;
+                return;
+            }
+            float taxa = 0f;
+            float vida = 0f;
+            float tamanho = 0f;
+            float giro = 0f;
+            float dispersao = 0f;
+            Color cor = Color.black;
+            Vector3 velocidade = Vector3.zero;
+            Vector2 altura = Vector2.zero;
+            for (int regiao = 0; regiao <= 6; regiao++)
+            {
+                float peso = pesosAmbiente[regiao];
+                if (peso <= 0.0001f) continue;
+                taxa += TaxaClimaPorBioma[regiao] * peso;
+                vida += VidaClimaPorBioma[regiao] * peso;
+                tamanho += TamanhoClimaPorBioma[regiao] * peso;
+                giro += GiroClimaPorBioma[regiao] * peso;
+                dispersao += DispersaoClimaPorBioma[regiao] * peso;
+                cor += CorClimaPorBioma[regiao] * peso;
+                velocidade += VelocidadeClimaPorBioma[regiao] * peso;
+                altura += AlturaClimaPorBioma[regiao] * peso;
+            }
+            taxa *= TaxaClimaPorQualidade[qualidadeClima];
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            acumuloEmissaoClima += taxa * dt;
+            int emitir = Mathf.FloorToInt(acumuloEmissaoClima);
+            if (emitir <= 0) return;
+            acumuloEmissaoClima -= emitir;
+            // Teto por frame: voltar de pausa/hitch nao cospe um
+            // bolo de particulas de uma vez.
+            if (emitir > 40) emitir = 40;
+            if (sistemaClima.particleCount + emitir > teto)
+                emitir = Mathf.Max(0,
+                    teto - sistemaClima.particleCount);
+            float raio = RaioClimaPorQualidade[qualidadeClima];
+            for (int i = 0; i < emitir; i++)
+            {
+                float angulo = UnityEngine.Random.Range(0f,
+                    Mathf.PI * 2f);
+                float distancia = raio * Mathf.Sqrt(
+                    UnityEngine.Random.Range(0f, 1f));
+                Vector3 posicao = foco + new Vector3(
+                    Mathf.Cos(angulo) * distancia,
+                    UnityEngine.Random.Range(altura.x, altura.y),
+                    Mathf.Sin(angulo) * distancia);
+                float varX = 1f + UnityEngine.Random.Range(
+                    -dispersao, dispersao);
+                float varY = 1f + UnityEngine.Random.Range(
+                    -dispersao, dispersao) * 0.6f;
+                float varZ = 1f + UnityEngine.Random.Range(
+                    -dispersao, dispersao);
+                Vector3 vel = new Vector3(
+                    velocidade.x * varX +
+                        UnityEngine.Random.Range(-0.3f, 0.3f),
+                    velocidade.y * varY,
+                    velocidade.z * varZ +
+                        UnityEngine.Random.Range(-0.3f, 0.3f));
+                var parametros =
+                    new UnityEngine.ParticleSystem.EmitParams();
+                parametros.position = posicao;
+                parametros.velocity = vel;
+                parametros.startColor = cor;
+                parametros.startSize = tamanho *
+                    UnityEngine.Random.Range(0.65f, 1.4f);
+                parametros.startLifetime = vida *
+                    UnityEngine.Random.Range(0.75f, 1.25f);
+                parametros.rotation =
+                    UnityEngine.Random.Range(0f, 360f);
+                parametros.angularVelocity =
+                    UnityEngine.Random.Range(-giro, giro);
+                sistemaClima.Emit(parametros, 1);
+            }
+        }
+
+        void OnDestroy()
+        {
+            // Material criado por codigo nao morre com o objeto:
+            // destroi p/ nao vazar entre Plays nem sobrar
+            // referencia destruida (magenta) na sessao seguinte.
+            if (materialClima != null) Destroy(materialClima);
+            materialClima = null;
+            sistemaClima = null;
+        }
+
         // Lote 8: teto de primitivos de decoracao+detalhes+barcos
         // p/ Xbox. Contado de verdade ao criar (contador abaixo) e
         // impresso no Console; detalhe miudo e o primeiro corte se
@@ -223,16 +727,15 @@ namespace QuestForHer
         // deteccao de ponte sobre a agua usam a mesma lista.
         static readonly Vector3[] IlhasCentros =
         {
-            NoMapa(-36f, -146f), NoMapa(-52f, -190f),
-            NoMapa(10f, -164f), NoMapa(46f, -206f),
-            NoMapa(-18f, -222f), NoMapa(38f, -142f),
-            NoMapa(-60f, -156f)
+            NoMapa(0f, -152f), NoMapa(-19f, -177f), NoMapa(19f, -177f),
+            NoMapa(-19f, -202f), NoMapa(19f, -202f), NoMapa(0f, -228f),
+            NoMapa(0f, -190f)
         };
         static readonly float[] IlhasRaios =
         {
-            30f * EscalaMapa, 24f * EscalaMapa, 32f * EscalaMapa,
-            25f * EscalaMapa, 21f * EscalaMapa, 22f * EscalaMapa,
-            16f * EscalaMapa
+            30f * EscalaMapa, 28f * EscalaMapa, 28f * EscalaMapa,
+            28f * EscalaMapa, 28f * EscalaMapa, 30f * EscalaMapa,
+            28f * EscalaMapa
         };
 
         void RegistrarAgua(GameObject go, float velocidade)
@@ -255,99 +758,37 @@ namespace QuestForHer
             if (raizInterno != null) raizInterno.gameObject.SetActive(visivel);
         }
 
-        // Anel dourado brilhante sobre cada casa alcancavel e a
-        // LIGACAO (estrada) da casa atual ate cada destino acesa,
-        // para ver de onde ele esta vindo e para onde pode ir.
-        // Lote 6, pedido dele: SEM setas nas bifurcacoes/caminho --
-        // a estrada larga, o anel do destino e o rastro bastam.
+        // Lote 11 (regra do Edlu, 24/12): sem brilho de caminho.
+        // Nada acende/pulsa sobre estrada ou casa destino e nao
+        // ha rastro do turno: so a estrada normal (3,8 m, topo
+        // Y=0,28) e as casas com aro/icone mostram onde ir.
+        // A API abaixo fica como no-op seguro p/ quem chama em
+        // JogoQuestForHer nao quebrar; a regra "voltar devolve
+        // passos" usa pilhaCaminhoTurno/passosRestantes de la,
+        // nao o rastro visual que existia aqui.
         public void DestacarCasas(List<int> casas, int origem = -1)
         {
-            LimparDestaques();
-            if (casas == null) return;
-            foreach (int id in casas)
-            {
-                if (!CasaValida(id))
-                {
-                    Debug.LogWarning("[Quest] destaque de casa invalida " +
-                                     "pulado: " + id);
-                    continue;
-                }
-                if (origem >= 0)
-                {
-                    Vector3 a = PosicaoCasa(origem);
-                    Vector3 b = PosicaoCasa(id);
-                    float comp = Vector3.Distance(a, b);
-                    float ang = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
-                    var faixa = ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa,
-                        "CaminhoDestacado", (a + b) * 0.5f + new Vector3(0f, 0.40f, 0f),
-                        new Vector3(1.70f, 0.10f, comp),
-                        new Color(1f, 0.85f, 0.30f), 1.15f, new Vector3(0f, ang, 0f));
-                    destaques.Add(faixa);
-                }
-                var grupo = new GameObject("DestaqueCasa" + id);
-                grupo.transform.SetParent(raizMapa, false);
-                grupo.transform.localPosition = PosicaoCasa(id);
-                // Anel dourado largo + halo claro pulsando (sem seta).
-                ModelosQuest.Primitivo(PrimitiveType.Cylinder, grupo.transform, "Anel",
-                    new Vector3(0f, 0.68f, 0f), new Vector3(5.7f, 0.10f, 5.7f),
-                    new Color(1f, 0.85f, 0.25f), 1.1f);
-                ModelosQuest.Primitivo(PrimitiveType.Cylinder, grupo.transform, "HaloDestino",
-                    new Vector3(0f, 0.78f, 0f), new Vector3(4.6f, 0.08f, 4.6f),
-                    new Color(1f, 0.95f, 0.65f), 1.25f);
-                destaques.Add(grupo);
-            }
+            // Sem destaque visual de proposito (ver acima).
         }
 
         public void LimparDestaques()
         {
-            foreach (GameObject g in destaques)
-                if (g != null) Destroy(g);
-            destaques.Clear();
+            // Nada criado, nada a limpar.
         }
 
-        // Rastro brilhante do turno: cada passo andado acende a
-        // ligacao percorrida, mostrando de onde ele veio.
         public void MarcarRastro(int deId, int paraId)
         {
-            if (!CasaValida(deId) || !CasaValida(paraId))
-            {
-                Debug.LogWarning("[Quest] rastro pulado (casas " + deId +
-                                 " -> " + paraId + ").");
-                return;
-            }
-            Vector3 a = PosicaoCasa(deId);
-            Vector3 b = PosicaoCasa(paraId);
-            float comp = Vector3.Distance(a, b);
-            float ang = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
-            var faixa = ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa,
-                "RastroTurno", (a + b) * 0.5f + new Vector3(0f, 0.38f, 0f),
-                new Vector3(1.05f, 0.08f, comp),
-                new Color(0.45f, 0.95f, 1f), 0.95f, new Vector3(0f, ang, 0f));
-            rastroTurno.Add(faixa);
-            var ponto = ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
-                "RastroPonto", b + new Vector3(0f, 0.84f, 0f),
-                new Vector3(1.5f, 0.05f, 1.5f),
-                new Color(0.45f, 0.95f, 1f), 0.95f);
-            rastroTurno.Add(ponto);
+            // Sem rastro visual de proposito (ver acima).
         }
 
         public void LimparRastro()
         {
-            foreach (GameObject g in rastroTurno)
-                if (g != null) Destroy(g);
-            rastroTurno.Clear();
+            // Nada criado, nada a limpar.
         }
 
-        // Lote 6 (voltar devolve passos): desfazer o ultimo passo
-        // apaga o rastro dele (faixa + ponto marcados em MarcarRastro).
         public void RemoverUltimoRastro()
         {
-            for (int i = 0; i < 2 && rastroTurno.Count > 0; i++)
-            {
-                int ultimo = rastroTurno.Count - 1;
-                if (rastroTurno[ultimo] != null) Destroy(rastroTurno[ultimo]);
-                rastroTurno.RemoveAt(ultimo);
-            }
+            // Nada criado, nada a remover.
         }
 
         // ---------------- Portoes de regiao (Lote 6) ----------------
@@ -538,17 +979,6 @@ namespace QuestForHer
             Quaternion rot = cam.transform.rotation;
             for (int i = 0; i < rotulos.Count; i++)
                 if (rotulos[i] != null) rotulos[i].transform.rotation = rot;
-            float pulo = Mathf.Abs(Mathf.Sin(Time.time * 4.2f)) * 0.30f;
-            for (int i = 0; i < destaques.Count; i++)
-            {
-                if (destaques[i] == null) continue;
-                // So o anel do destino pulsa; a faixa da estrada fica
-                // rente ao chao (antes ela tambem subia e descia).
-                if (!destaques[i].name.StartsWith("DestaqueCasa")) continue;
-                Vector3 p = destaques[i].transform.localPosition;
-                p.y = pulo;
-                destaques[i].transform.localPosition = p;
-            }
             // Grades dos portoes de regiao deslizando p/ o alvo
             foreach (KeyValuePair<int, Transform> par in gradesPortaoRegiao)
             {
@@ -629,6 +1059,7 @@ namespace QuestForHer
 
             PrepararTrechos();
             CriarLuzECeu();
+            CriarClima();
             CriarTerrenos();
             CriarCaminhosECasas();
             CriarPortoesRegiao();
@@ -693,13 +1124,27 @@ namespace QuestForHer
         // camera (ponto olhado, ~ onde o heroi esta) ao centro de
         // cada regiao: na fronteira mistura meio a meio, no centro
         // do bioma manda ele. Vilarejo interno e arena (z = +/-820)
-        // voltam ao ambiente do vilarejo.
+        // voltam ao ambiente do vilarejo. Lote 11: sobre a mistura
+        // do bioma entra a modulacao do dia da semana (DefinirDia-
+        // Semana) e os mesmos pesos alimentam o clima de
+        // particulas (AtualizarClima, so dentro do mapa-mundi).
         void AtualizarAmbiente(Camera cam)
         {
             if (!ambienteIniciado || cam == null) return;
+            // Virada de dia suave: a fase persegue o alvo em
+            // alguns segundos (o turno ja resolveu a casa; o ceu
+            // muda atras do painel/mensagem, sem corte seco).
+            float kDia = 1f - Mathf.Exp(-0.35f * Time.deltaTime);
+            faseDiaAtual = Mathf.Lerp(faseDiaAtual, faseDiaAlvo, kDia);
+            if (Mathf.Abs(faseDiaAlvo - faseDiaAtual) < 0.001f)
+                faseDiaAtual = faseDiaAlvo;
             Vector3 foco = cam.transform.position +
                            cam.transform.forward * 34f;
             foco.y = 0f;
+            bool dentroMapa = Mathf.Abs(foco.z) <= 600f;
+            for (int regiao = 0; regiao <= 6; regiao++)
+                pesosAmbiente[regiao] = 0f;
+            pesosAmbiente[0] = 1f;
             Color ceuAlvo = CeuPorBioma[0];
             Color nevoaAlvo = NevoaPorBioma[0];
             Color ambienteAlvo = AmbientePorBioma[0];
@@ -707,9 +1152,9 @@ namespace QuestForHer
             float intensidadeAlvo = IntensidadeSolPorBioma[0];
             float inicioAlvo = NevoaInicioPorBioma[0];
             float fimAlvo = NevoaFimPorBioma[0];
-            Quaternion rotacaoAlvo = Quaternion.Euler(
-                AnguloSolPorBioma[0].x, AnguloSolPorBioma[0].y, 0f);
-            if (Mathf.Abs(foco.z) <= 600f)
+            float angXAlvo = AnguloSolPorBioma[0].x;
+            float angYAlvo = AnguloSolPorBioma[0].y;
+            if (dentroMapa)
             {
                 float somaPesos = 0f;
                 ceuAlvo = Color.black;
@@ -729,6 +1174,7 @@ namespace QuestForHer
                     float dist = Mathf.Sqrt(dx * dx + dz * dz);
                     float razao = dist / 95f;
                     float peso = 1f / (1f + razao * razao * razao * razao);
+                    pesosAmbiente[regiao] = peso;
                     somaPesos += peso;
                     ceuAlvo += CeuPorBioma[regiao] * peso;
                     nevoaAlvo += NevoaPorBioma[regiao] * peso;
@@ -744,6 +1190,8 @@ namespace QuestForHer
                 if (somaPesos > 0.0001f)
                 {
                     float inv = 1f / somaPesos;
+                    for (int regiao = 0; regiao <= 6; regiao++)
+                        pesosAmbiente[regiao] *= inv;
                     ceuAlvo *= inv;
                     nevoaAlvo *= inv;
                     ambienteAlvo *= inv;
@@ -751,10 +1199,28 @@ namespace QuestForHer
                     intensidadeAlvo *= inv;
                     inicioAlvo *= inv;
                     fimAlvo *= inv;
-                    rotacaoAlvo = Quaternion.Euler(
-                        angX * inv, angY * inv, 0f);
+                    angXAlvo = angX * inv;
+                    angYAlvo = angY * inv;
                 }
             }
+            // Dia da semana sobre o bioma: tint multiplica, cor do
+            // ceu/sol mistura por forca, sol desce e enfraquece e
+            // a nevoa fecha um pouco a noite -- sem apagar o
+            // bioma nem escurecer a ponto de esconder a estrada
+            // (pisos na simulacao do relatorio). Piso de 16 graus
+            // no sol: sombra longa de entardecer, nao noite.
+            AmostraDia dia = AmostrarDia();
+            ceuAlvo = Color.Lerp(ceuAlvo * dia.tintCeu,
+                                 dia.corCeu, dia.forcaCeu);
+            nevoaAlvo = nevoaAlvo * dia.tintCeu;
+            ambienteAlvo = ambienteAlvo * dia.tintAmbiente;
+            solAlvo = Color.Lerp(solAlvo, dia.corSol, dia.forcaSol);
+            intensidadeAlvo *= dia.intensidadeSol;
+            inicioAlvo *= dia.nevoa;
+            fimAlvo *= dia.nevoa;
+            Quaternion rotacaoAlvo = Quaternion.Euler(
+                Mathf.Max(16f, angXAlvo + dia.anguloSol),
+                angYAlvo, 0f);
             ceuAlvo.a = 1f;
             nevoaAlvo.a = 1f;
             ambienteAlvo.a = 1f;
@@ -774,6 +1240,7 @@ namespace QuestForHer
             rotacaoSolAtual = Quaternion.Slerp(
                 rotacaoSolAtual, rotacaoAlvo, k);
             AplicarAmbiente(cam);
+            AtualizarClima(foco, dentroMapa);
         }
 
         // Lote 4: disco de terreno com textura procedural repetindo a
@@ -810,8 +1277,8 @@ namespace QuestForHer
         // dentro = cor cheia. Estrada (topo 0,28) segue acima de
         // todos os degraus (topos 0,02/0,04/0,06).
         void DiscoBioma(Vector3 centro, string chaveTextura, Color tint,
-                        float largura = 128f * EscalaMapa,
-                        float comprimento = 184f * EscalaMapa,
+                        float largura = 144f * EscalaMapa,
+                        float comprimento = 160f * EscalaMapa,
                         float emissivo = 0f, string chaveEmissivo = null,
                         float brilho = 0.15f,
                         Color corTransicao = default(Color))
@@ -875,28 +1342,28 @@ namespace QuestForHer
                 new Vector3(560f * EscalaMapa, 0.5f, 640f * EscalaMapa),
                 "grama_vila", 16f, new Color(0.88f, 0.96f, 0.86f));
             // Mar turquesa ao sul (Ilhas) e biomas bem distintos/separados.
-            GameObject mar = DiscoTextura(CentroIlhas, 86f * EscalaMapa,
+            GameObject mar = DiscoTextura(CentroIlhas, 76f * EscalaMapa,
                                           0.06f, "agua", Color.white, 14f,
                                           0f, null, 0.8f);
             RegistrarAgua(mar, 0.010f);
             DiscoBioma(CentroVulcao, "rocha_vulcao", Color.white,
-                       128f * EscalaMapa, 184f * EscalaMapa, 0.85f,
+                       144f * EscalaMapa, 160f * EscalaMapa, 0.85f,
                        "lava_emissivo", 0.15f,
                        new Color(0.34f, 0.24f, 0.20f));
             DiscoBioma(CentroDeserto, "areia_deserto", Color.white,
-                       128f * EscalaMapa, 184f * EscalaMapa, 0f, null,
+                       144f * EscalaMapa, 160f * EscalaMapa, 0f, null,
                        0.15f, new Color(0.72f, 0.60f, 0.36f));
             DiscoBioma(CentroFloresta, "grama_floresta", Color.white,
-                       128f * EscalaMapa, 184f * EscalaMapa, 0f, null,
+                       144f * EscalaMapa, 160f * EscalaMapa, 0f, null,
                        0.15f, new Color(0.24f, 0.48f, 0.26f));
             DiscoBioma(CentroGelo, "neve_gelo", Color.white,
-                       128f * EscalaMapa, 184f * EscalaMapa, 0f, null, 0.5f,
+                       144f * EscalaMapa, 160f * EscalaMapa, 0f, null, 0.5f,
                        new Color(0.55f, 0.72f, 0.92f));
             // Praca de pedra no caminho do Portao + Sombras roxo rachado
-            DiscoTextura(NoMapa(0f, 90f), 21f * EscalaMapa, 0.16f,
+            DiscoTextura(NoMapa(0f, 116f), 17f * EscalaMapa, 0.16f,
                          "pedra_caminho", new Color(0.85f, 0.80f, 0.95f), 8f);
             DiscoBioma(CentroSombras, "sombras", Color.white,
-                       118f * EscalaMapa, 196f * EscalaMapa, 0.7f,
+                       104f * EscalaMapa, 132f * EscalaMapa, 0.7f,
                        "sombras_emissivo", 0.15f,
                        new Color(0.30f, 0.24f, 0.52f));
             // Vila central: campo verde proprio, anel de transicao
@@ -917,7 +1384,7 @@ namespace QuestForHer
             for (int i = 0; i < 3; i++)
             {
                 GameObject redemoinho = DiscoTextura(
-                    NoMapa(2f, -246f) + new Vector3(0f, 0.02f + i * 0.02f, 0f),
+                    NoMapa(34f, -248f) + new Vector3(0f, 0.02f + i * 0.02f, 0f),
                     (8f - i * 2f) * EscalaMapa, 0.08f,
                     "agua", i % 2 == 0 ? new Color(0.85f, 0.96f, 1f)
                                        : new Color(0.55f, 0.80f, 1f),
@@ -936,8 +1403,8 @@ namespace QuestForHer
             for (int i = 0; i < 16; i++)
             {
                 float raioPoco = 3.8f + (float)ProximoSorteio(ref rng) * 3.0f;
-                if (!TentarPontoDecoracao(ref rng, CentroVulcao, 0f, 125f,
-                                          88f, raioPoco, out p))
+                if (!TentarPontoDecoracao(ref rng, CentroVulcao, 0f, 112f,
+                                          84f, raioPoco, out p))
                     continue;
                 DiscoTextura(p, raioPoco, 0.10f,
                              "lava_emissivo", Color.white, 6f, 1.1f,
@@ -945,8 +1412,8 @@ namespace QuestForHer
             }
             for (int i = 0; i < 3; i++)
             {
-                if (!TentarPontoDecoracao(ref rng, CentroDeserto, 0f, 120f,
-                                          86f, 8.6f, out p))
+                if (!TentarPontoDecoracao(ref rng, CentroDeserto, 0f, 108f,
+                                          82f, 8.6f, out p))
                     continue;
                 DiscoTextura(p, 8.6f, 0.18f, "areia_clara",
                              new Color(0.95f, 0.90f, 0.78f));
@@ -956,8 +1423,8 @@ namespace QuestForHer
             }
             for (int i = 0; i < 3; i++)
             {
-                if (!TentarPontoDecoracao(ref rng, CentroGelo, 0f, 120f,
-                                          86f, 7.6f, out p))
+                if (!TentarPontoDecoracao(ref rng, CentroGelo, 0f, 108f,
+                                          82f, 7.6f, out p))
                     continue;
                 GameObject lago = DiscoTextura(p, 7.6f, 0.18f, "agua",
                     new Color(0.75f, 0.90f, 1f), 9f, 0.1f, null, 0.85f);
@@ -965,8 +1432,8 @@ namespace QuestForHer
             }
             for (int i = 0; i < 5; i++)
             {
-                if (!TentarPontoDecoracao(ref rng, CentroFloresta, 0f, 120f,
-                                          86f, 5.6f, out p))
+                if (!TentarPontoDecoracao(ref rng, CentroFloresta, 0f, 108f,
+                                          82f, 5.6f, out p))
                     continue;
                 DiscoTextura(p, 5.6f, 0.18f, "grama_vila",
                              new Color(0.98f, 1.00f, 0.90f), 8f);
@@ -1106,7 +1573,7 @@ namespace QuestForHer
         // Ponto sobre a agua do mar das Ilhas (fora dos discos de areia)?
         bool SobreAguaIlhas(Vector3 p)
         {
-            if (Vector3.Distance(p, CentroIlhas) > 86f * EscalaMapa)
+            if (Vector3.Distance(p, CentroIlhas) > 76f * EscalaMapa)
                 return false;
             for (int i = 0; i < IlhasCentros.Length; i++)
                 if (Vector3.Distance(p, IlhasCentros[i]) < IlhasRaios[i] * 0.92f)
@@ -1364,7 +1831,8 @@ namespace QuestForHer
         void CriarPortaoRegiao(int regiao, Vector3 ladoVilarejo,
                                Vector3 ladoRegiao)
         {
-            Vector3 meio = (ladoVilarejo + ladoRegiao) * 0.5f;
+            // Lote 11: logo apos a ponte (raio ~74), nao no rio.
+            Vector3 meio = Vector3.Lerp(ladoVilarejo, ladoRegiao, 0.82f);
             Vector3 rumo = ladoRegiao - ladoVilarejo;
             rumo.y = 0f;
             if (rumo.sqrMagnitude < 0.01f) rumo = Vector3.forward;
@@ -1918,15 +2386,15 @@ namespace QuestForHer
             // afastado -- em NoMapa(-212,-132) o cone de raio 30
             // cobria casa a 9,6 m do centro (simulado no mapa.json);
             // aqui a casa mais perto fica a ~57 m.
-            ModelosQuest.ConeTextura(raizMapa, "VulcaoGrande", NoMapa(-240f, -152f),
+            ModelosQuest.ConeTextura(raizMapa, "VulcaoGrande", NoMapa(-252f, -126f),
                 28f, 36f, "rocha_vulcao", new Vector2(8f, 3f), Color.white, 14,
                 0.85f, "lava_emissivo");
-            DiscoTextura(NoMapa(-240f, -152f) + new Vector3(0f, 35f, 0f), 7f, 0.7f,
+            DiscoTextura(NoMapa(-252f, -126f) + new Vector3(0f, 35f, 0f), 7f, 0.7f,
                          "lava_emissivo", Color.white, 5f, 1.2f, "lava_emissivo", 0.4f);
-            ModelosQuest.ConeTextura(raizMapa, "VulcaoMenor", NoMapa(-92f, -168f),
+            ModelosQuest.ConeTextura(raizMapa, "VulcaoMenor", NoMapa(-129f, -162f),
                 18f, 23f, "rocha_vulcao", new Vector2(6f, 2.5f), Color.white, 12,
                 0.85f, "lava_emissivo");
-            DiscoTextura(NoMapa(-92f, -168f) + new Vector3(0f, 22.2f, 0f), 4.6f, 0.6f,
+            DiscoTextura(NoMapa(-129f, -162f) + new Vector3(0f, 22.2f, 0f), 4.6f, 0.6f,
                          "lava_emissivo", Color.white, 4f, 1.2f, "lava_emissivo", 0.4f);
             // Montanhas das Sombras (norte) e do Gelo (nordeste)
             var rng = new System.Random(4242);
@@ -1935,16 +2403,16 @@ namespace QuestForHer
                 float x = (-72f + i * 16f + (float)rng.NextDouble() * 5f) * EscalaMapa;
                 float altura = 28f + (float)rng.NextDouble() * 19f;
                 ModelosQuest.ConeTextura(raizMapa, "MontanhaSombra",
-                    new Vector3(x, 0f, 238f * EscalaMapa),
+                    new Vector3(x, 0f, 252f * EscalaMapa),
                     17f + (float)rng.NextDouble() * 8f, altura, "sombras",
                     new Vector2(6f, 3f), Color.white, 9, 0.6f, "sombras_emissivo");
             }
             for (int i = 0; i < 6; i++)
             {
-                float x = (104f + i * 18f) * EscalaMapa;
+                float x = (120f + i * 18f) * EscalaMapa;
                 float altura = 22f + (float)rng.NextDouble() * 15f;
                 ModelosQuest.ConeTextura(raizMapa, "MontanhaGelo",
-                    new Vector3(x, 0f, 188f * EscalaMapa),
+                    new Vector3(x, 0f, 168f * EscalaMapa),
                     15f + (float)rng.NextDouble() * 7f, altura, "neve_gelo",
                     new Vector2(6f, 3f), Color.white, 9);
             }
@@ -1957,7 +2425,7 @@ namespace QuestForHer
             {
                 float variacao = (float)ProximoSorteio(ref rngDuna);
                 if (!TentarPontoDecoracao(ref rngDuna, CentroDeserto, 0f,
-                                          125f, 88f, 9f, out pDuna))
+                                          112f, 84f, 9f, out pDuna))
                     continue;
                 ModelosQuest.PrimitivoTextura(PrimitiveType.Sphere, raizMapa, "Duna",
                     pDuna + new Vector3(0f, -1.4f, 0f),
@@ -2060,7 +2528,7 @@ namespace QuestForHer
                 return false; // anel do rio
             float dxIlhas = p.x - CentroIlhas.x;
             float dzIlhas = p.z - CentroIlhas.z;
-            if (dxIlhas * dxIlhas + dzIlhas * dzIlhas < 148f * 148f)
+            if (dxIlhas * dxIlhas + dzIlhas * dzIlhas < 132f * 132f)
             {
                 bool emIlha = false;
                 for (int i = 0; i < IlhasCentros.Length; i++)
@@ -2542,8 +3010,8 @@ namespace QuestForHer
                 int sorte = InteiroSorteio(ref rng, 10);
                 float pegada = sorte <= 2 ? 2.0f : sorte <= 4 ? 1.6f
                     : sorte <= 7 ? 1.7f : sorte == 8 ? 1.8f : 2.6f;
-                if (!SortearPontoDecoracao(ref rng, CentroVulcao, 0f, 132f,
-                                           92f, pegada, out p, out v,
+                if (!SortearPontoDecoracao(ref rng, CentroVulcao, 0f, 118f,
+                                           88f, pegada, out p, out v,
                                            out giro))
                     continue;
                 gruposDecoracao++;
@@ -2569,8 +3037,8 @@ namespace QuestForHer
                 float pegada = sorte <= 2 ? 1.5f : sorte <= 4 ? 2.3f
                     : sorte <= 6 ? 1.8f : sorte == 7 ? 3.2f
                     : sorte == 8 ? 2.6f : 1.4f;
-                if (!SortearPontoDecoracao(ref rng, CentroDeserto, 0f, 132f,
-                                           92f, pegada, out p, out v,
+                if (!SortearPontoDecoracao(ref rng, CentroDeserto, 0f, 118f,
+                                           88f, pegada, out p, out v,
                                            out giro))
                     continue;
                 gruposDecoracao++;
@@ -2614,9 +3082,9 @@ namespace QuestForHer
             // dentro do disco do mar.
             Vector3[] posicoesBarco =
             {
-                NoMapa(-44f, -238f), NoMapa(-16f, -198f),
-                NoMapa(12f, -238f), NoMapa(58f, -178f),
-                NoMapa(30f, -250f)
+                NoMapa(-52f, -160f), NoMapa(-58f, -190f),
+                NoMapa(-52f, -220f), NoMapa(52f, -160f),
+                NoMapa(58f, -190f)
             };
             for (int i = 0; i < posicoesBarco.Length; i++)
                 BarcoDecor(posicoesBarco[i], 20f + i * 67f);
@@ -2626,8 +3094,8 @@ namespace QuestForHer
                 int sorte = InteiroSorteio(ref rng, 10);
                 float pegada = sorte <= 3 ? 2.4f : sorte <= 5 ? 2.0f
                     : sorte <= 7 ? 1.3f : sorte == 8 ? 1.6f : 2.6f;
-                if (!SortearPontoDecoracao(ref rng, CentroFloresta, 0f, 132f,
-                                           92f, pegada, out p, out v,
+                if (!SortearPontoDecoracao(ref rng, CentroFloresta, 0f, 118f,
+                                           88f, pegada, out p, out v,
                                            out giro))
                     continue;
                 gruposDecoracao++;
@@ -2653,8 +3121,8 @@ namespace QuestForHer
                 int sorte = InteiroSorteio(ref rng, 10);
                 float pegada = sorte <= 3 ? 2.0f : sorte <= 6 ? 1.7f
                     : sorte <= 8 ? 1.8f : 1.2f;
-                if (!SortearPontoDecoracao(ref rng, CentroGelo, 0f, 132f,
-                                           92f, pegada, out p, out v,
+                if (!SortearPontoDecoracao(ref rng, CentroGelo, 0f, 118f,
+                                           88f, pegada, out p, out v,
                                            out giro))
                     continue;
                 gruposDecoracao++;
@@ -2676,8 +3144,8 @@ namespace QuestForHer
                 int sorte = InteiroSorteio(ref rng, 10);
                 float pegada = sorte <= 2 ? 1.6f : sorte <= 5 ? 1.7f
                     : sorte <= 7 ? 1.8f : 2.6f;
-                if (!SortearPontoDecoracao(ref rng, CentroSombras, 0f, 112f,
-                                           72f, pegada, out p, out v,
+                if (!SortearPontoDecoracao(ref rng, CentroSombras, 0f, 104f,
+                                           70f, pegada, out p, out v,
                                            out giro))
                     continue;
                 gruposDecoracao++;
@@ -2737,8 +3205,8 @@ namespace QuestForHer
             // Cabanas de lenhador na Floresta e tendas no Deserto
             for (int i = 0; i < 4; i++)
             {
-                if (!SortearPontoDecoracao(ref rng, CentroFloresta, 0f, 115f,
-                                           82f, 4.2f, out p, out v,
+                if (!SortearPontoDecoracao(ref rng, CentroFloresta, 0f, 104f,
+                                           78f, 4.2f, out p, out v,
                                            out giro))
                     continue;
                 gruposDecoracao++;
@@ -2749,8 +3217,8 @@ namespace QuestForHer
             }
             for (int i = 0; i < 4; i++)
             {
-                if (!SortearPontoDecoracao(ref rng, CentroDeserto, 0f, 115f,
-                                           82f, 3.4f, out p, out v,
+                if (!SortearPontoDecoracao(ref rng, CentroDeserto, 0f, 104f,
+                                           78f, 3.4f, out p, out v,
                                            out giro))
                     continue;
                 gruposDecoracao++;
@@ -2772,11 +3240,11 @@ namespace QuestForHer
         {
             uint rng = SementeSorteio(20261225);
             DetalhesBioma(ref rng, Vector3.zero, 0f, 102f, 102f, 56, 0);
-            DetalhesBioma(ref rng, CentroFloresta, 0f, 135f, 95f, 48, 4);
-            DetalhesBioma(ref rng, CentroDeserto, 0f, 135f, 95f, 28, 2);
-            DetalhesBioma(ref rng, CentroVulcao, 0f, 135f, 95f, 28, 1);
-            DetalhesBioma(ref rng, CentroGelo, 0f, 135f, 95f, 36, 5);
-            DetalhesBioma(ref rng, CentroSombras, 0f, 115f, 75f, 28, 6);
+            DetalhesBioma(ref rng, CentroFloresta, 0f, 122f, 90f, 48, 4);
+            DetalhesBioma(ref rng, CentroDeserto, 0f, 122f, 90f, 28, 2);
+            DetalhesBioma(ref rng, CentroVulcao, 0f, 122f, 90f, 28, 1);
+            DetalhesBioma(ref rng, CentroGelo, 0f, 122f, 90f, 36, 5);
+            DetalhesBioma(ref rng, CentroSombras, 0f, 104f, 72f, 28, 6);
             for (int i = 0; i < 20; i++)
             {
                 if (primitivosDecoracao >= TetoPrimitivosDecoracao) break;

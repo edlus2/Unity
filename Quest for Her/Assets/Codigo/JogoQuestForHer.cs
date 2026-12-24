@@ -152,11 +152,71 @@ namespace QuestForHer
         Action aoPromptSim;
         Action aoPromptNao;
 
+        int QualidadeEfetiva()
+        {
+            if (save != null && save.qualidadeGrafica >= 1)
+                return Mathf.Clamp(save.qualidadeGrafica, 1, 3);
+            bool console =
+                Application.platform == RuntimePlatform.GameCoreXboxOne ||
+                Application.platform == RuntimePlatform.GameCoreXboxSeries;
+            return console ? 1 : 2;
+        }
+
+        string NomeQualidade()
+        {
+            int q = QualidadeEfetiva();
+            string nome = q == 1 ? "BAIXA" : q == 3 ? "ALTA" : "MEDIA";
+            if (save == null || save.qualidadeGrafica == 0)
+                nome += " (AUTO)";
+            return nome;
+        }
+
+        void AplicarQualidade()
+        {
+            int q = QualidadeEfetiva();
+            if (q == 1)
+            {
+                QualitySettings.shadows = ShadowQuality.Disable;
+                QualitySettings.shadowDistance = 60f;
+                QualitySettings.shadowResolution = ShadowResolution.Low;
+                QualitySettings.pixelLightCount = 1;
+                QualitySettings.antiAliasing = 0;
+                QualitySettings.anisotropicFiltering =
+                    AnisotropicFiltering.Disable;
+                TexturasQuest.DefinirAnisotropia(2);
+            }
+            else if (q == 3)
+            {
+                QualitySettings.shadows = ShadowQuality.All;
+                QualitySettings.shadowDistance = 220f;
+                QualitySettings.shadowResolution = ShadowResolution.High;
+                QualitySettings.pixelLightCount = 4;
+                QualitySettings.antiAliasing = 4;
+                QualitySettings.anisotropicFiltering =
+                    AnisotropicFiltering.PerTexture;
+                TexturasQuest.DefinirAnisotropia(8);
+            }
+            else
+            {
+                QualitySettings.shadows = ShadowQuality.HardOnly;
+                QualitySettings.shadowDistance = 120f;
+                QualitySettings.shadowResolution = ShadowResolution.Medium;
+                QualitySettings.pixelLightCount = 2;
+                QualitySettings.antiAliasing = 2;
+                QualitySettings.anisotropicFiltering =
+                    AnisotropicFiltering.PerTexture;
+                TexturasQuest.DefinirAnisotropia(4);
+            }
+            if (mapa != null) mapa.DefinirQualidadeClima(q - 1);
+            Debug.Log("[Quest for Her] Qualidade: " + NomeQualidade());
+        }
+
         void Awake()
         {
             sons = gameObject.AddComponent<SonsQuest>();
             mapa = gameObject.AddComponent<MapaQuest>();
             mapa.Construir();
+            ModelosQuest.RegistrarContagemDesempenho();
             CriarCamera();
             var roletaGo = new GameObject("Roleta3D");
             roleta = roletaGo.AddComponent<RoletaQuest>();
@@ -166,6 +226,8 @@ namespace QuestForHer
             SaveJogo carregado = CarregarSave();
             save = carregado != null ? carregado : NovoSave(0);
             save.Normalizar();
+            AplicarQualidade();
+            mapa.DefinirDiaSemana(save.turnos);
             GarantirEventoSemana();
             GarantirQuadroMissoes();
             sons.DefinirMusicaLigada(save.musicaLigada);
@@ -418,18 +480,34 @@ namespace QuestForHer
             }
             if (menuPausa)
             {
-                // Lote 9: esquerda/direita nas linhas de volume
-                // (foco 4 = musica, 5 = efeitos) ajusta em vez de
-                // navegar; cima/baixo continuam navegando.
+                // Lote 9/11: esquerda/direita em volume, texto e
+                // qualidade (foco 4 a 7) ajusta em vez de navegar.
                 if (EntradaQuest.Direcao.x != 0f &&
-                    (focoIndice == 4 || focoIndice == 5))
+                    focoIndice >= 4 && focoIndice <= 7)
                 {
                     float delta = EntradaQuest.Direcao.x > 0f ? 0.1f : -0.1f;
                     if (focoIndice == 4) sons.AjustarVolumeMusica(delta);
-                    else
+                    else if (focoIndice == 5)
                     {
                         sons.AjustarVolumeEfeitos(delta);
                         sons.Tocar("confirmar");
+                    }
+                    else if (focoIndice == 6)
+                    {
+                        save.tamanhoTexto =
+                            (save.tamanhoTexto + (delta > 0f ? 1 : 2)) % 3;
+                        sons.Tocar("confirmar");
+                        Salvar();
+                    }
+                    else
+                    {
+                        int atual = QualidadeEfetiva();
+                        save.qualidadeGrafica = delta > 0f
+                            ? (atual >= 3 ? 1 : atual + 1)
+                            : (atual <= 1 ? 3 : atual - 1);
+                        AplicarQualidade();
+                        sons.Tocar("confirmar");
+                        Salvar();
                     }
                 }
                 else NavegarFoco();
@@ -643,6 +721,12 @@ namespace QuestForHer
                     s.versao = 7;
                     s.Normalizar();
                 }
+                if (s.versao < 8)
+                {
+                    // Lote 11: texto/qualidade aditivos.
+                    s.versao = 8;
+                    s.Normalizar();
+                }
                 if (s.casaAtual < 0 || s.casaAtual >= mapa.Casas.Count) s.casaAtual = 0;
                 s.hp = Mathf.Clamp(s.hp, 1, Regras.HpMax(s));
                 s.mp = Mathf.Clamp(s.mp, 0, Regras.MpMax(s));
@@ -662,7 +746,13 @@ namespace QuestForHer
 
         void ComecarNovoJogo(int heroi)
         {
+            int textoAntes = save != null ? save.tamanhoTexto : 0;
+            int qualidadeAntes = save != null ? save.qualidadeGrafica : 0;
             save = NovoSave(heroi);
+            save.tamanhoTexto = textoAntes;
+            save.qualidadeGrafica = qualidadeAntes;
+            AplicarQualidade();
+            mapa.DefinirDiaSemana(save.turnos);
             GarantirEventoSemana();
             GarantirQuadroMissoes();
             sons.DefinirMusicaLigada(save.musicaLigada);
@@ -693,6 +783,8 @@ namespace QuestForHer
             SaveJogo carregado = CarregarSave();
             if (carregado == null) return;
             save = carregado;
+            AplicarQualidade();
+            mapa.DefinirDiaSemana(save.turnos);
             GarantirEventoSemana();
             GarantirQuadroMissoes();
             sons.DefinirMusicaLigada(save.musicaLigada);
@@ -949,29 +1041,14 @@ namespace QuestForHer
         // ate o segmento sorteado parar no ponteiro.
         IEnumerator AnimarRoleta(int valor, int total)
         {
-            float inicio = roleta.Rotacao;
-            float alvo = roleta.AnguloFinalPara(valor, 4);
-            float duracao = 1.75f;
-            float tempo = 0f;
-            int ultimoSegmento = Mathf.FloorToInt(inicio / 60f);
-            while (tempo < duracao)
-            {
-                tempo += Time.deltaTime;
-                float frac = Mathf.Clamp01(tempo / duracao);
-                float suave = 1f - Mathf.Pow(1f - frac, 3f); // desacelera
-                float rotacao = Mathf.Lerp(inicio, alvo, suave);
-                roleta.DefinirRotacao(rotacao);
-                int segmento = Mathf.FloorToInt(rotacao / 60f);
-                if (segmento != ultimoSegmento)
-                {
-                    ultimoSegmento = segmento;
-                    sons.Tocar("roleta");
-                }
-                yield return null;
-            }
-            roleta.DefinirRotacao(alvo);
+            // Lote 11: disco girando de verdade dentro da moldura,
+            // tique por pino desacelerando, parada exata no valor.
+            yield return roleta.GirarPara(valor,
+                intensidade => sons.Tocar("roleta",
+                    0.55f + 0.45f * intensidade,
+                    0.92f + 0.25f * (1f - intensidade)),
+                () => sons.Tocar("roletaParada"));
             roletaMostrado = total;
-            sons.Tocar("roletaParada");
             if (total != valor)
                 Toast("Roleta: " + valor + " + " + (total - valor) +
                       (EventoAtivo(2) && save.TemHabilidade(1)
@@ -979,7 +1056,7 @@ namespace QuestForHer
                           : EventoAtivo(2) ? " do Vento a Favor"
                           : " do Passo Leve") +
                       " = " + total + " casas!");
-            yield return new WaitForSeconds(0.45f);
+            yield return new WaitForSeconds(0.15f);
             passosRestantes = total;
             pilhaCaminhoTurno.Clear();
             pilhaCaminhoTurno.Add(save.casaAtual);
@@ -1162,6 +1239,7 @@ namespace QuestForHer
             // assim que a tela estiver livre).
             pilhaCaminhoTurno.Clear();
             save.turnos++;
+            mapa.DefinirDiaSemana(save.turnos);
             estadoMapa = EstadoMapa.AguardandoRoleta;
             Salvar();
             VerificarConquistas();

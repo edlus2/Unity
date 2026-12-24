@@ -80,7 +80,7 @@ namespace QuestForHer
         // Campos novos sao aditivos; save antigo sem eles carrega
         // com os padroes e o Normalizar recria/completa as listas
         // (sem transformar dado nenhum).
-        public int versao = 7;
+        public int versao = 8;
         public int heroi;               // 0 = pai, 1 = mae
         public int nivel = 1;
         public int xp;
@@ -155,6 +155,11 @@ namespace QuestForHer
         // migracao versao < 7 marca veterano como tudo aprendido.
         public int tutorialDicasAprendidas;
         public int tutorialPartidas;
+        // Lote 11: preferencias da pausa. tamanhoTexto 0=Normal
+        // 1=Grande 2=Muito grande; qualidadeGrafica 0=automatica
+        // 1=Baixa 2=Media 3=Alta. Save antigo carrega 0/0.
+        public int tamanhoTexto;
+        public int qualidadeGrafica;
 
         public int TotalChaves
         {
@@ -306,6 +311,8 @@ namespace QuestForHer
             equipEscudo = GarantirEquipado(equipEscudo, 1);
             equipRoupa = GarantirEquipado(equipRoupa, 2);
             equipCajado = GarantirEquipado(equipCajado, 3);
+            tamanhoTexto = Mathf.Clamp(tamanhoTexto, 0, 2);
+            qualidadeGrafica = Mathf.Clamp(qualidadeGrafica, 0, 3);
         }
 
         int GarantirEquipado(int id, int slot)

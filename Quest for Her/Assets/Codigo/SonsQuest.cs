@@ -220,7 +220,7 @@ namespace QuestForHer
         {
             switch (nome)
             {
-                case "roleta": return 0.03f;
+                case "roleta": return 0.02f;
                 case "foco":
                 case "clique": return 0.04f;
                 case "passo": return 0.09f;
@@ -343,12 +343,18 @@ namespace QuestForHer
                     Ruido(d, 0f, 0.09f, 0.55f, 0.18f, 0.003f, 7f, 13,
                           false);
                     break;
-                case "roleta": // tique do giro (segmento passando)
-                    d = NovoBuffer(0.05f);
-                    Tom(d, 0f, 0.05f, 1568f, 1568f, 0.20f, 0.002f, 9f,
+                case "roleta": // tique do giro: pino batendo na
+                    // lingueta do ponteiro (Lote 11: mais seco e
+                    // curto, para acompanhar o giro rapido do
+                    // comeco sem virar zumbido; quem chama sobe o
+                    // tom conforme desacelera)
+                    d = NovoBuffer(0.045f);
+                    Tom(d, 0f, 0.045f, 2093f, 1760f, 0.22f, 0.001f,
+                        11f, 0.25f, 0f);
+                    Ruido(d, 0f, 0.028f, 0.30f, 0.88f, 0.001f, 12f,
+                          17, true);
+                    Tom(d, 0f, 0.03f, 523f, 392f, 0.12f, 0.001f, 10f,
                         0.20f, 0f);
-                    Ruido(d, 0f, 0.035f, 0.20f, 0.85f, 0.001f, 10f, 17,
-                          true);
                     break;
                 case "roletaParada": // baque + sininho de chegada
                     d = NovoBuffer(0.50f);

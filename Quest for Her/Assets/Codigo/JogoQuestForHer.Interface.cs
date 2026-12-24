@@ -45,6 +45,21 @@ namespace QuestForHer
             return tex;
         }
 
+        float FatorFonte()
+        {
+            if (save == null) return 1f;
+            if (save.tamanhoTexto == 2) return 1.30f;
+            if (save.tamanhoTexto == 1) return 1.15f;
+            return 1f;
+        }
+
+        string NomeTamanhoTexto()
+        {
+            if (save != null && save.tamanhoTexto == 2) return "MUITO GRANDE";
+            if (save != null && save.tamanhoTexto == 1) return "GRANDE";
+            return "NORMAL";
+        }
+
         void PrepararEstilos()
         {
             // Lote 7: escala pela largura E altura. So pela altura, em
@@ -159,14 +174,16 @@ namespace QuestForHer
                 estiloSubtituloEsquerda = new GUIStyle(estiloSubtitulo);
                 estiloSubtituloEsquerda.alignment = TextAnchor.MiddleLeft;
             }
-            estiloTitulo.fontSize = Mathf.RoundToInt(58f * escalaUI);
-            estiloSubtitulo.fontSize = Mathf.RoundToInt(30f * escalaUI);
-            estiloTexto.fontSize = Mathf.RoundToInt(22f * escalaUI);
+            float fator = FatorFonte();
+            float fatorTitulo = 1f + (fator - 1f) * 0.5f;
+            estiloTitulo.fontSize = Mathf.RoundToInt(58f * escalaUI * fatorTitulo);
+            estiloSubtitulo.fontSize = Mathf.RoundToInt(30f * escalaUI * fatorTitulo);
+            estiloTexto.fontSize = Mathf.RoundToInt(22f * escalaUI * fator);
             estiloTextoCentro.fontSize = estiloTexto.fontSize;
-            estiloPequeno.fontSize = Mathf.RoundToInt(17f * escalaUI);
+            estiloPequeno.fontSize = Mathf.RoundToInt(17f * escalaUI * fator);
             estiloPequenoCentro.fontSize = estiloPequeno.fontSize;
-            estiloBotao.fontSize = Mathf.RoundToInt(21f * escalaUI);
-            estiloBotaoGrande.fontSize = Mathf.RoundToInt(27f * escalaUI);
+            estiloBotao.fontSize = Mathf.RoundToInt(21f * escalaUI * fator);
+            estiloBotaoGrande.fontSize = Mathf.RoundToInt(27f * escalaUI * fator);
             if (estiloBotaoTexto != null)
             {
                 estiloBotaoTexto.fontSize = estiloBotao.fontSize;
@@ -176,13 +193,13 @@ namespace QuestForHer
                 estiloSubtituloEsquerda.fontSize = estiloSubtitulo.fontSize;
             if (estiloPlacaMapa != null)
             {
-                estiloPlacaMapa.fontSize = Mathf.RoundToInt(15f * escalaUI);
-                estiloPlacaDetalhe.fontSize = Mathf.RoundToInt(12.5f * escalaUI);
-                estiloPlacaMapaPequena.fontSize = Mathf.RoundToInt(12f * escalaUI);
-                estiloAcaoTitulo.fontSize = Mathf.RoundToInt(21f * escalaUI);
-                estiloAcaoSub.fontSize = Mathf.RoundToInt(13.5f * escalaUI);
-                estiloEventoTitulo.fontSize = Mathf.RoundToInt(17f * escalaUI);
-                estiloEventoTexto.fontSize = Mathf.RoundToInt(14f * escalaUI);
+                estiloPlacaMapa.fontSize = Mathf.RoundToInt(15f * escalaUI * fator);
+                estiloPlacaDetalhe.fontSize = Mathf.RoundToInt(12.5f * escalaUI * fator);
+                estiloPlacaMapaPequena.fontSize = Mathf.RoundToInt(12f * escalaUI * fator);
+                estiloAcaoTitulo.fontSize = Mathf.RoundToInt(21f * escalaUI * fator);
+                estiloAcaoSub.fontSize = Mathf.RoundToInt(13.5f * escalaUI * fator);
+                estiloEventoTitulo.fontSize = Mathf.RoundToInt(17f * escalaUI * fator);
+                estiloEventoTexto.fontSize = Mathf.RoundToInt(14f * escalaUI * fator);
             }
         }
 
@@ -195,7 +212,7 @@ namespace QuestForHer
             bool quebra = estilo.wordWrap;
             estilo.wordWrap = false;
             GUIContent conteudo = new GUIContent(texto);
-            int minimo = Mathf.Max(9, Mathf.RoundToInt(fonte * 0.50f));
+            int minimo = Mathf.Max(9, Mathf.RoundToInt(fonte * 0.42f));
             while (estilo.fontSize > minimo &&
                    estilo.CalcSize(conteudo).x > rect.width)
                 estilo.fontSize--;
@@ -210,7 +227,7 @@ namespace QuestForHer
             bool quebra = estilo.wordWrap;
             estilo.wordWrap = true;
             GUIContent conteudo = new GUIContent(texto);
-            int minimo = Mathf.Max(9, Mathf.RoundToInt(fonte * 0.55f));
+            int minimo = Mathf.Max(9, Mathf.RoundToInt(fonte * 0.45f));
             while (estilo.fontSize > minimo &&
                    estilo.CalcHeight(conteudo, rect.width) > rect.height)
                 estilo.fontSize--;
@@ -346,7 +363,7 @@ namespace QuestForHer
             int fonte = estilo.fontSize;
             estilo.wordWrap = false;
             GUIContent conteudo = new GUIContent(texto);
-            int minimo = Mathf.Max(9, Mathf.RoundToInt(fonte * 0.50f));
+            int minimo = Mathf.Max(9, Mathf.RoundToInt(fonte * 0.42f));
             while (estilo.fontSize > minimo &&
                    (estilo.CalcSize(conteudo).x >
                         rect.width - 30f * escalaUI ||
@@ -849,18 +866,23 @@ namespace QuestForHer
                 FundoBotaoKit(rect, selecionada, true, focadoLinha,
                               selecionada ? "BotaoAbaAtiva" : null);
                 float selo = Mathf.Min(26f * e, rect.height - 10f * e);
-                Circulo(new Rect(rect.x + 11f * e,
+                float iconeLista = Mathf.Min(38f * e, rect.height - 6f * e);
+                bool temIcone = DesenharIconeEquipamento(peca, new Rect(
+                    rect.x + 6f * e,
+                    rect.y + (rect.height - iconeLista) / 2f,
+                    iconeLista, iconeLista));
+                if (!temIcone) Circulo(new Rect(rect.x + 11f * e,
                                  rect.y + (rect.height - selo) / 2f,
                                  selo, selo),
                         Catalogo.CoresRaridade[
                             Catalogo.RaridadeDoTier(tier)]);
-                Circulo(new Rect(rect.x + 11f * e + selo * 0.18f,
+                if (!temIcone) Circulo(new Rect(rect.x + 11f * e + selo * 0.18f,
                                  rect.y + (rect.height - selo) / 2f +
                                      selo * 0.18f,
                                  selo * 0.64f, selo * 0.64f), peca.cor);
                 float raridadeW = 104f * e;
-                RotuloUmaLinha(new Rect(rect.x + 46f * e, rect.y,
-                                        rect.width - 46f * e -
+                RotuloUmaLinha(new Rect(rect.x + 56f * e, rect.y,
+                                        rect.width - 56f * e -
                                             raridadeW - 10f * e,
                                         rect.height),
                                peca.nome +
@@ -898,8 +920,10 @@ namespace QuestForHer
             float cabH = Mathf.Clamp(detalhe.height * 0.17f,
                                      56f * e, 80f * e);
             float iconeD = cabH - 12f * e;
-            DesenharIconeSlot(sel.slot, new Rect(
-                detalhe.x + margemD, detalhe.y + 8f * e, iconeD, iconeD));
+            if (!DesenharIconeEquipamento(sel, new Rect(
+                    detalhe.x + margemD, detalhe.y + 8f * e, iconeD, iconeD)))
+                DesenharIconeSlot(sel.slot, new Rect(
+                    detalhe.x + margemD, detalhe.y + 8f * e, iconeD, iconeD));
             Circulo(new Rect(detalhe.x + margemD + iconeD - 16f * e,
                              detalhe.y + 8f * e + iconeD - 16f * e,
                              22f * e, 22f * e),
@@ -975,9 +999,12 @@ namespace QuestForHer
                 EquipDef pecaC = Catalogo.EquipPorId(equipadosAgora[slotC]);
                 float yC = conjunto.y + 34f * e + slotC * linhaC;
                 float iconeC = Mathf.Min(40f * e, linhaC - 8f * e);
-                DesenharIconeSlot(slotC, new Rect(
-                    conjunto.x + margemC,
-                    yC + (linhaC - iconeC) / 2f, iconeC, iconeC));
+                if (!DesenharIconeEquipamento(pecaC, new Rect(
+                        conjunto.x + margemC,
+                        yC + (linhaC - iconeC) / 2f, iconeC, iconeC)))
+                    DesenharIconeSlot(slotC, new Rect(
+                        conjunto.x + margemC,
+                        yC + (linhaC - iconeC) / 2f, iconeC, iconeC));
                 Color corAnteriorC = estiloPequeno.normal.textColor;
                 if (slotC == sel.slot)
                     estiloPequeno.normal.textColor =
@@ -1037,6 +1064,16 @@ namespace QuestForHer
         }
 
         // Icone do slot do kit; sem o PNG, selo desenhado por codigo.
+        // Lote 11: icone da peca (Resources/Interface/Equipamentos/
+        // <modelo>.png, kit QuestForHer_IconesEquipamentos.zip).
+        // Sem o PNG retorna false e quem chama usa o desenho atual.
+        bool DesenharIconeEquipamento(EquipDef peca, Rect rect)
+        {
+            if (peca == null) return false;
+            return DesenharImagemInterface(
+                "Equipamentos/" + peca.modelo, rect);
+        }
+
         void DesenharIconeSlot(int slot, Rect rect)
         {
             if (DesenharImagemInterface(Catalogo.IconeDoSlot(slot), rect))
@@ -1423,13 +1460,39 @@ namespace QuestForHer
             GUIUtility.RotateAroundPivot(18f, r.center);
         }
 
+        // Lote 11: arte de fundo da tela inicial
+        // (Resources/Interface/FundoTelaInicial.png, kit
+        // QuestForHer_TelaInicial.zip). Sem o PNG retorna false.
+        bool DesenharFundoTelaInicial()
+        {
+            Texture2D tex =
+                ModelosQuest.TexturaInterface("FundoTelaInicial");
+            if (tex == null) return false;
+            Color anterior = GUI.color;
+            GUI.color = Color.white;
+            GUI.DrawTexture(
+                new Rect(0f, 0f, Screen.width, Screen.height),
+                tex, ScaleMode.ScaleAndCrop, true);
+            GUI.color = anterior;
+            return true;
+        }
+
         void DesenharTitulo()
         {
+            bool temFundo = DesenharFundoTelaInicial();
             float largura = Mathf.Min(680f * escalaUI, Screen.width * 0.94f);
             float altura = Mathf.Min(560f * escalaUI, Screen.height * 0.94f);
             Rect painel = new Rect((Screen.width - largura) / 2f,
                                    (Screen.height - altura) / 2f, largura, altura);
-            Painel(painel);
+            if (temFundo)
+            {
+                GUI.DrawTexture(painel,
+                    TexCor(new Color(0.22f, 0.14f, 0.08f, 0.62f)));
+                MolduraRetangulo(painel,
+                    new Color(0.85f, 0.65f, 0.28f, 1f),
+                    4f * escalaUI);
+            }
+            else Painel(painel);
             float margem = 36f * escalaUI;
             GUI.Label(new Rect(painel.x + margem, painel.y + 22f * escalaUI,
                                largura - margem * 2f, 72f * escalaUI),
@@ -2231,10 +2294,10 @@ namespace QuestForHer
                            "  ·  " + save.ouro + " G",
                            estiloPequenoCentro);
             float bw = largura - 72f * escalaUI;
-            // Lote 9: 7 botoes (conquistas + 2 volumes) + objetivo
+            // Lote 11: 9 botoes (+ texto e qualidade) + objetivo
             float bh = Mathf.Clamp(
-                (altura - 236f * escalaUI) / 7f,
-                40f * escalaUI, 54f * escalaUI);
+                (altura - 236f * escalaUI) / 9f,
+                34f * escalaUI, 54f * escalaUI);
             float by = painel.y + 106f * escalaUI;
             float passo = bh + 12f * escalaUI;
             if (Botao(new Rect(painel.x + 36f * escalaUI, by, bw, bh),
@@ -2283,6 +2346,20 @@ namespace QuestForHer
                 sons.Tocar("confirmar");
             }
             if (Botao(new Rect(painel.x + 36f * escalaUI, by + passo * 6f, bw, bh),
+                      "TEXTO: " + NomeTamanhoTexto() + "   < >"))
+            {
+                save.tamanhoTexto = (save.tamanhoTexto + 1) % 3;
+                Salvar();
+            }
+            if (Botao(new Rect(painel.x + 36f * escalaUI, by + passo * 7f, bw, bh),
+                      "QUALIDADE: " + NomeQualidade() + "   < >"))
+            {
+                int atual = QualidadeEfetiva();
+                save.qualidadeGrafica = atual >= 3 ? 1 : atual + 1;
+                AplicarQualidade();
+                Salvar();
+            }
+            if (Botao(new Rect(painel.x + 36f * escalaUI, by + passo * 8f, bw, bh),
                       "SALVAR E VOLTAR AO TÍTULO"))
             {
                 Salvar();
@@ -2296,7 +2373,7 @@ namespace QuestForHer
                 }
                 tela = Tela.Titulo;
             }
-            float objetivoY = by + passo * 7f + 2f * escalaUI;
+            float objetivoY = by + passo * 9f + 2f * escalaUI;
             RotuloQuebra(new Rect(painel.x + 36f * escalaUI, objetivoY,
                                   bw, painel.yMax - objetivoY - 14f * escalaUI),
                          TextoObjetivoCurto(), estiloPequenoCentro);
@@ -2567,13 +2644,13 @@ namespace QuestForHer
                                   area.height - 148f * escalaUI);
             vistaMapaAlto = vista;
 
-            float minX = float.MaxValue, maxX = float.MinValue;
-            float minZ = float.MaxValue, maxZ = float.MinValue;
-            foreach (CasaDados casa in mapa.Casas)
-            {
-                minX = Mathf.Min(minX, casa.x); maxX = Mathf.Max(maxX, casa.x);
-                minZ = Mathf.Min(minZ, casa.z); maxZ = Mathf.Max(maxZ, casa.z);
-            }
+            // Lote 11: enquadramento fixo do mundo organizado (cada
+            // regiao no seu canto, centros a 190 do vilarejo no
+            // desenho do mapa.json, x1,7 aqui), incluindo as manchas
+            // de bioma inteiras -- antes o enquadramento era so o
+            // retangulo das casas e a mancha vazava da vista.
+            float minX = -435f, maxX = 435f;
+            float minZ = -465f, maxZ = 415f;
             mundoLarguraMapa = Mathf.Max(1f, maxX - minX);
             mundoAlturaMapa = Mathf.Max(1f, maxZ - minZ);
             float escalaBase = Mathf.Min(vista.width / mundoLarguraMapa,
@@ -2586,20 +2663,29 @@ namespace QuestForHer
             GUI.DrawTexture(new Rect(0f, 0f, vista.width, vista.height),
                             TexCor(new Color(0.55f, 0.76f, 0.44f, 1f)));
 
-            // Manchas de bioma (regiao trancada nasce apagada)
-            float[] raioBioma = { 105f, 133f, 133f, 146f, 133f, 133f, 105f };
-            Vector2[] centrosBioma = new Vector2[7];
-            int[] contagemBioma = new int[7];
-            foreach (CasaDados casa in mapa.Casas)
+            // Manchas de bioma (regiao trancada nasce apagada).
+            // Lote 11: centros FIXOS do layout calculado (os mesmos
+            // de MapaQuest.CentroVulcao etc., ja x1,7), nao mais o
+            // centroide das casas -- que puxava a mancha e a placa
+            // para perto do vilarejo e embolava tudo no meio.
+            // Raios = disco de bioma do mundo (json x1,7): vila 68,
+            // regioes 80, mar das Ilhas 76, Sombras 66. Centros
+            // vizinhos a 323 m e raios somando no maximo 272 m:
+            // mancha nenhuma encosta na outra (folga >= 51 m).
+            Vector2[] centrosBioma =
             {
-                int regiaoCasa = Mathf.Clamp(casa.regiao, 0, 6);
-                centrosBioma[regiaoCasa] += new Vector2(casa.x, casa.z);
-                contagemBioma[regiaoCasa]++;
-            }
+                new Vector2(0f, 0f),            // vilarejo
+                new Vector2(-279.7f, -161.5f),  // Vulcao (sudoeste)
+                new Vector2(-279.7f, 161.5f),   // Deserto (noroeste)
+                new Vector2(0f, -323f),         // Ilhas (sul)
+                new Vector2(279.7f, -161.5f),   // Floresta (sudeste)
+                new Vector2(279.7f, 161.5f),    // Gelo (nordeste)
+                new Vector2(0f, 282.2f)         // Sombras (norte)
+            };
+            float[] raioBioma =
+                { 115.6f, 136f, 136f, 129.2f, 136f, 136f, 112.2f };
             for (int regiao = 0; regiao <= 6; regiao++)
             {
-                if (contagemBioma[regiao] == 0) continue;
-                centrosBioma[regiao] /= contagemBioma[regiao];
                 Vector2 c = ProjetarMapaAlto(centrosBioma[regiao].x,
                                              centrosBioma[regiao].y);
                 float r = raioBioma[regiao] * escalaMapaAlto;
@@ -2607,7 +2693,7 @@ namespace QuestForHer
                 if (!save.RegiaoLiberada(regiao))
                     cor = Color.Lerp(cor, new Color(0.35f, 0.38f, 0.42f), 0.55f);
                 cor.a = regiao == 3 ? 0.95f : 0.72f;
-                Circulo(new Rect(c.x - r, c.y - r * 0.82f, r * 2f, r * 1.64f), cor);
+                Circulo(new Rect(c.x - r, c.y - r, r * 2f, r * 2f), cor);
             }
 
             // Estrada larga e continua com borda, ligando as casas
@@ -2625,9 +2711,12 @@ namespace QuestForHer
                                  b.x > -folga && b.x < vista.width + folga &&
                                  b.y > -folga && b.y < vista.height + folga;
                     if (!perto) continue;
-                    LinhaMapaAlto(a, b, 10f * escalaUI * Mathf.Sqrt(mapaZoom),
+                    // Lote 11: estrada mais fina no mapa do alto
+                    // (8/5 em vez de 10/7): com as casas a ~14 m uma
+                    // da outra, a faixa grossa virava um tabuado.
+                    LinhaMapaAlto(a, b, 8f * escalaUI * Mathf.Sqrt(mapaZoom),
                                   new Color(0.40f, 0.33f, 0.26f, 0.95f));
-                    LinhaMapaAlto(a, b, 7f * escalaUI * Mathf.Sqrt(mapaZoom),
+                    LinhaMapaAlto(a, b, 5f * escalaUI * Mathf.Sqrt(mapaZoom),
                                   new Color(0.96f, 0.88f, 0.66f, 0.98f));
                 }
             }
@@ -2644,7 +2733,7 @@ namespace QuestForHer
                                 casa.TipoEnum == TipoCasa.Portao ||
                                 casa.TipoEnum == TipoCasa.ChefeFinal ||
                                 casa.TipoEnum == TipoCasa.Vilarejo;
-                float tam = (especial ? 19f : 12.5f) * escalaUI *
+                float tam = (especial ? 17f : 11f) * escalaUI *
                             Mathf.Sqrt(mapaZoom);
                 Circulo(new Rect(p.x - tam / 2f, p.y - tam / 2f, tam, tam),
                         new Color(0.92f, 0.70f, 0.28f));
@@ -2689,37 +2778,50 @@ namespace QuestForHer
                 }
             }
 
-            // Placas das regioes: posicao desejada perto do centro
-            // do bioma, presa na vista e SEM sobreposicao entre si.
-            // O empurrao abaixo separa pares que se encostam (zoom,
-            // pan ou janela estreita) pelo eixo de menor invasao,
-            // sempre dentro da vista; 32 passadas bastam para 7
-            // placas do tamanho usado (simulado fora do Unity).
+            // Placas das regioes (Lote 11): cada placa nasce FORA da
+            // mancha da sua regiao, afastada do centro na direcao do
+            // canto dela (a do vilarejo, embaixo, para nao cobrir o
+            // heroi nem as casas da vila), presa na vista e ligada
+            // ao centro por uma linha fina da cor da regiao. Antes a
+            // placa ficava sobre o centroide das casas, no meio do
+            // embolamento. O empurrao abaixo separa pares que se
+            // encostam (zoom, pan ou janela estreita) pelo eixo de
+            // menor invasao, sempre dentro da vista; 32 passadas
+            // bastam para 7 placas (simulado fora do Unity em
+            // 1920x1080, 1366x768 e 1024x600: sem sobreposicao).
             string[] chefes =
             {
                 "Sua casa", "Senhor das Brasas", "Faraó das Dunas",
                 "Kraken Capitão", "Guardião Silvestre", "Cavaleiro Glacial",
                 "Soberano das Sombras"
             };
-            float[] placaDy = { -92f, -88f, -104f, -100f, -88f, -104f, 30f };
-            float[] placaDx = { 0f, -8f, -20f, 0f, 8f, 20f, 0f };
             float placaW = Mathf.Min(216f * escalaUI, vista.width * 0.23f);
             float placaH = 70f * escalaUI;
             Rect[] placas = new Rect[7];
             bool[] placaVisivel = new bool[7];
+            Vector2[] centrosTela = new Vector2[7];
             for (int regiao = 0; regiao <= 6; regiao++)
             {
-                if (contagemBioma[regiao] == 0) continue;
                 Vector2 c = ProjetarMapaAlto(centrosBioma[regiao].x,
                                              centrosBioma[regiao].y);
                 if (c.x < 0f || c.x > vista.width ||
                     c.y < 0f || c.y > vista.height) continue;
                 placaVisivel[regiao] = true;
+                centrosTela[regiao] = c;
+                // Direcao do canto na tela (z do mundo vira -y).
+                Vector2 dirFora = regiao == 0
+                    ? new Vector2(0f, 1f)
+                    : new Vector2(centrosBioma[regiao].x,
+                                  -centrosBioma[regiao].y).normalized;
+                float afastamento = raioBioma[regiao] * escalaMapaAlto +
+                                    placaH * 0.72f + 8f * escalaUI +
+                                    Mathf.Abs(dirFora.x) * placaW * 0.30f;
+                Vector2 alvo = c + dirFora * afastamento;
                 placas[regiao] = new Rect(
-                    Mathf.Clamp(c.x - placaW / 2f + placaDx[regiao] * escalaUI,
+                    Mathf.Clamp(alvo.x - placaW / 2f,
                                 6f * escalaUI,
                                 vista.width - placaW - 6f * escalaUI),
-                    Mathf.Clamp(c.y + placaDy[regiao] * escalaUI,
+                    Mathf.Clamp(alvo.y - placaH / 2f,
                                 6f * escalaUI,
                                 vista.height - placaH - 6f * escalaUI),
                     placaW, placaH);
@@ -2768,6 +2870,17 @@ namespace QuestForHer
                     }
                 }
                 if (!mexeu) break;
+            }
+
+            // Linha fina da placa ate o centro da regiao (a placa
+            // fica fora da mancha; a linha diz de quem ela e).
+            for (int regiao = 0; regiao <= 6; regiao++)
+            {
+                if (!placaVisivel[regiao]) continue;
+                Color corLinha = Catalogo.CoresRegiao[regiao];
+                corLinha.a = 0.55f;
+                LinhaMapaAlto(placas[regiao].center, centrosTela[regiao],
+                              3f * escalaUI, corLinha);
             }
 
             for (int regiao = 0; regiao <= 6; regiao++)

@@ -30,6 +30,67 @@ namespace QuestForHer
         static readonly Dictionary<string, Material> CacheMaterialInterface =
             new Dictionary<string, Material>();
         static Shader shaderBase;
+        static Shader shaderTransparente;
+        // Lote 11 (desempenho/Xbox): malha embutida de cada primitiva
+        // guardada uma vez so. Antes cada Primitivo usava
+        // CreatePrimitive, que nasce com Collider p/ logo em seguida
+        // ser destruido (nenhum codigo usa Physics/Raycast/Collider
+        // nos primitivos). Agora o objeto nasce so com MeshFilter +
+        // MeshRenderer compartilhando a MESMA malha embutida: visual
+        // identico, sem criar/destruir componente a toa.
+        static readonly Dictionary<PrimitiveType, Mesh> CacheMalhasPrimitivas =
+            new Dictionary<PrimitiveType, Mesh>();
+        // Lote 11: prefab FBX (e a ausencia dele) em cache. Sem FBX
+        // extraido, cada batalha/previa repetia Resources.Load que
+        // falhava; com o cache, a busca acontece 1x por caminho por
+        // Play. LimparCaches limpa, entao FBX recem-extraido aparece
+        // no proximo Play (mesma regra da interface).
+        static readonly Dictionary<string, GameObject> CachePrefabs =
+            new Dictionary<string, GameObject>();
+        static readonly HashSet<string> PrefabsAusentes =
+            new HashSet<string>();
+        // Contadores do Lote 11 p/ o log de contagem no Console
+        // (RegistrarContagemDesempenho). Zerados em LimparCaches,
+        // que o bootstrap chama antes de construir o mapa.
+        static int materiaisCriados;
+        static int materiaisReutilizados;
+        static int primitivosCriados;
+        static int objetosConeCriados;
+        static int malhasConeCriadas;
+        static int aneisCriados;
+        static int prefabsCarregados;
+        static int prefabsReutilizados;
+        static int prefabsAusentesEvitados;
+
+        public static int MateriaisCriados { get { return materiaisCriados; } }
+        public static int MateriaisReutilizados
+        { get { return materiaisReutilizados; } }
+        public static int PrimitivosCriados { get { return primitivosCriados; } }
+        public static int MateriaisEmCache { get { return CacheMateriais.Count; } }
+
+        // Resumo de uma linha p/ Console (coordenador chama apos
+        // mapa.Construir() e/ou ao abrir a pausa). Nao cria nada.
+        public static string ResumoDesempenho()
+        {
+            return "[Quest for Her] Desempenho: materiais " +
+                materiaisCriados + " criados / " +
+                materiaisReutilizados + " reutilizados (cache " +
+                CacheMateriais.Count + " + interface " +
+                CacheMaterialInterface.Count + "), primitivos " +
+                primitivosCriados + ", cones " + objetosConeCriados +
+                " (malhas " + malhasConeCriadas + "), aneis " +
+                aneisCriados + ", malhas primitivas em cache " +
+                CacheMalhasPrimitivas.Count + ", prefabs " +
+                prefabsCarregados + " carregados / " +
+                prefabsReutilizados + " reutilizados / " +
+                prefabsAusentesEvitados + " ausentes sem nova busca, " +
+                TexturasQuest.ResumoDesempenho() + ".";
+        }
+
+        public static void RegistrarContagemDesempenho()
+        {
+            Debug.Log(ResumoDesempenho());
+        }
 
         // CORRECAO DO MAPA ROXO (foto do Edlu): ao sair do Play e entrar
         // de novo no Editor sem recarregar o dominio, estes caches
@@ -45,7 +106,20 @@ namespace QuestForHer
             CacheInterface.Clear();
             InterfaceAusente.Clear();
             CacheMaterialInterface.Clear();
+            CacheMalhasPrimitivas.Clear();
+            CachePrefabs.Clear();
+            PrefabsAusentes.Clear();
             shaderBase = null;
+            shaderTransparente = null;
+            materiaisCriados = 0;
+            materiaisReutilizados = 0;
+            primitivosCriados = 0;
+            objetosConeCriados = 0;
+            malhasConeCriadas = 0;
+            aneisCriados = 0;
+            prefabsCarregados = 0;
+            prefabsReutilizados = 0;
+            prefabsAusentesEvitados = 0;
             // Lote 4: texturas procedurais seguem a mesma regra, senao
             // material novo aponta p/ textura destruida da sessao
             // anterior. O bootstrap ja chama LimparCaches a cada Play.
@@ -80,13 +154,22 @@ namespace QuestForHer
         {
             Material m;
             if (CacheMaterialInterface.TryGetValue(nome, out m) && m != null)
+            {
+                materiaisReutilizados++;
                 return m;
+            }
             Texture2D tex = TexturaInterface(nome);
             if (tex == null) return null;
-            Shader shader = Shader.Find("Sprites/Default");
-            if (shader == null) shader = Shader.Find("Unlit/Transparent");
-            if (shader == null) shader = Shader.Find(
-                "Universal Render Pipeline/Particles/Unlit");
+            if (shaderTransparente == null)
+            {
+                shaderTransparente = Shader.Find("Sprites/Default");
+                if (shaderTransparente == null)
+                    shaderTransparente = Shader.Find("Unlit/Transparent");
+                if (shaderTransparente == null)
+                    shaderTransparente = Shader.Find(
+                        "Universal Render Pipeline/Particles/Unlit");
+            }
+            Shader shader = shaderTransparente;
             if (shader == null)
             {
                 Debug.LogWarning("[Quest] sem shader transparente para " +
@@ -98,6 +181,7 @@ namespace QuestForHer
             m.mainTexture = tex;
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             m.color = Color.white;
+            materiaisCriados++;
             CacheMaterialInterface[nome] = m;
             return m;
         }
@@ -127,10 +211,17 @@ namespace QuestForHer
 
         public static Material Mat(Color cor, float emissivo = 0f)
         {
-            string chave = cor.r.ToString("F3") + "," + cor.g.ToString("F3") + "," +
-                           cor.b.ToString("F3") + "," + emissivo.ToString("F2");
+            // Lote 11: chave com 2 casas (antes 3). Cores que diferem
+            // menos de 0,005 por canal (~1/255) reusam o material:
+            // diferenca invisivel, menos materiais no Xbox.
+            string chave = cor.r.ToString("F2") + "," + cor.g.ToString("F2") + "," +
+                           cor.b.ToString("F2") + "," + emissivo.ToString("F2");
             Material m;
-            if (CacheMateriais.TryGetValue(chave, out m) && m != null) return m;
+            if (CacheMateriais.TryGetValue(chave, out m) && m != null)
+            {
+                materiaisReutilizados++;
+                return m;
+            }
             Shader shader = ShaderBase();
             if (shader == null) return null;
             m = new Material(shader);
@@ -150,6 +241,7 @@ namespace QuestForHer
                 m.EnableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor", cor * emissivo);
             }
+            materiaisCriados++;
             CacheMateriais[chave] = m;
             return m;
         }
@@ -161,6 +253,62 @@ namespace QuestForHer
             return Primitivo(tipo, pai, nome, pos, escala, cor, emissivo, Vector3.zero);
         }
 
+        // Malha embutida da primitiva, buscada 1x por tipo por Play.
+        // O molde do CreatePrimitive nasce desativado e e destruido
+        // na hora; a malha e asset embutido do Unity e sobrevive.
+        static Mesh MalhaPrimitiva(PrimitiveType tipo)
+        {
+            Mesh mesh;
+            if (CacheMalhasPrimitivas.TryGetValue(tipo, out mesh) &&
+                mesh != null)
+                return mesh;
+            GameObject molde = GameObject.CreatePrimitive(tipo);
+            molde.SetActive(false);
+            MeshFilter filtro = molde.GetComponent<MeshFilter>();
+            mesh = filtro != null ? filtro.sharedMesh : null;
+            Object.Destroy(molde);
+            if (mesh != null) CacheMalhasPrimitivas[tipo] = mesh;
+            return mesh;
+        }
+
+        // Objeto primitivo sem Collider: mesma malha, mesmo material
+        // compartilhado e mesmas sombras do CreatePrimitive antigo.
+        // Se a malha embutida faltar (nao deve), cai no caminho
+        // antigo em vez de nascer invisivel.
+        static GameObject CriarPrimitivoBase(PrimitiveType tipo,
+            Transform pai, string nome, Vector3 pos, Vector3 escala,
+            Vector3 rotEuler, Material mat, bool projetarSombra)
+        {
+            primitivosCriados++;
+            Mesh mesh = MalhaPrimitiva(tipo);
+            GameObject go;
+            MeshRenderer mr;
+            if (mesh != null)
+            {
+                go = new GameObject(nome);
+                MeshFilter mf = go.AddComponent<MeshFilter>();
+                mf.sharedMesh = mesh;
+                mr = go.AddComponent<MeshRenderer>();
+            }
+            else
+            {
+                go = GameObject.CreatePrimitive(tipo);
+                go.name = nome;
+                mr = go.GetComponent<MeshRenderer>();
+                Collider col = go.GetComponent<Collider>();
+                if (col != null) Object.Destroy(col);
+            }
+            go.transform.SetParent(pai, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = escala;
+            go.transform.localRotation = Quaternion.Euler(rotEuler);
+            if (mr != null && mat != null) mr.sharedMaterial = mat;
+            if (mr != null && !projetarSombra)
+                mr.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
+        }
+
         // projetarSombra=false p/ peca plana rente ao chao (estrada,
         // juncao, topo de casa): sombra dela nao se ve e so custa
         // no mapa de sombras (Xbox). Receber sombra continua.
@@ -169,21 +317,8 @@ namespace QuestForHer
                                            float emissivo, Vector3 rotEuler,
                                            bool projetarSombra = true)
         {
-            GameObject go = GameObject.CreatePrimitive(tipo);
-            go.name = nome;
-            go.transform.SetParent(pai, false);
-            go.transform.localPosition = pos;
-            go.transform.localScale = escala;
-            go.transform.localRotation = Quaternion.Euler(rotEuler);
-            Renderer r = go.GetComponent<Renderer>();
-            Material mat = Mat(cor, emissivo);
-            if (r != null && mat != null) r.sharedMaterial = mat;
-            if (r != null && !projetarSombra)
-                r.shadowCastingMode =
-                    UnityEngine.Rendering.ShadowCastingMode.Off;
-            Collider col = go.GetComponent<Collider>();
-            if (col != null) Object.Destroy(col);
-            return go;
+            return CriarPrimitivoBase(tipo, pai, nome, pos, escala,
+                rotEuler, Mat(cor, emissivo), projetarSombra);
         }
 
         // ---------------- Lote 4: materiais com textura ----------------
@@ -198,13 +333,24 @@ namespace QuestForHer
                                           string chaveEmissivo = null,
                                           float brilho = 0.04f)
         {
+            // Lote 11: escala de UV quantizada antes da chave E da
+            // aplicacao. A escala nasce continua (tamanho/tile), entao
+            // cada estrada/terreno de tamanho novo criava material
+            // novo; quantizar funde os vizinhos com erro de densidade
+            // <= ~3% (invisivel em terra/grama/pedra).
+            escalaUV = new Vector2(QuantizarUV(escalaUV.x),
+                                   QuantizarUV(escalaUV.y));
             string chave = "tex:" + chaveTextura + ":" +
-                escalaUV.x.ToString("F1") + "x" + escalaUV.y.ToString("F1") + ":" +
+                escalaUV.x.ToString("F2") + "x" + escalaUV.y.ToString("F2") + ":" +
                 tint.r.ToString("F2") + "," + tint.g.ToString("F2") + "," +
                 tint.b.ToString("F2") + ":" + emissivo.ToString("F2") + ":" +
                 (chaveEmissivo ?? "-") + ":" + brilho.ToString("F2");
             Material m;
-            if (CacheMateriais.TryGetValue(chave, out m) && m != null) return m;
+            if (CacheMateriais.TryGetValue(chave, out m) && m != null)
+            {
+                materiaisReutilizados++;
+                return m;
+            }
             Shader shader = ShaderBase();
             if (shader == null) return null;
             m = new Material(shader);
@@ -249,8 +395,17 @@ namespace QuestForHer
                     m.SetColor("_EmissionColor", tint * emissivo);
                 }
             }
+            materiaisCriados++;
             CacheMateriais[chave] = m;
             return m;
+        }
+
+        static float QuantizarUV(float valor)
+        {
+            float absoluto = Mathf.Abs(valor);
+            float passo = absoluto >= 10f ? 0.5f
+                        : absoluto >= 4f ? 0.25f : 0.1f;
+            return Mathf.Round(valor / passo) * passo;
         }
 
         // Primitivo com textura repetindo a cada tileMetros no topo
@@ -286,22 +441,9 @@ namespace QuestForHer
             string chaveEmissivo = null, float brilho = 0.04f,
             Vector3 rotEuler = default(Vector3), bool projetarSombra = true)
         {
-            GameObject go = GameObject.CreatePrimitive(tipo);
-            go.name = nome;
-            go.transform.SetParent(pai, false);
-            go.transform.localPosition = pos;
-            go.transform.localScale = escala;
-            go.transform.localRotation = Quaternion.Euler(rotEuler);
-            Renderer r = go.GetComponent<Renderer>();
-            Material mat = MatTextura(chaveTextura, escalaUV, tint, emissivo,
-                                      chaveEmissivo, brilho);
-            if (r != null && mat != null) r.sharedMaterial = mat;
-            if (r != null && !projetarSombra)
-                r.shadowCastingMode =
-                    UnityEngine.Rendering.ShadowCastingMode.Off;
-            Collider col = go.GetComponent<Collider>();
-            if (col != null) Object.Destroy(col);
-            return go;
+            return CriarPrimitivoBase(tipo, pai, nome, pos, escala,
+                rotEuler, MatTextura(chaveTextura, escalaUV, tint,
+                    emissivo, chaveEmissivo, brilho), projetarSombra);
         }
 
         // Cone com textura (montanhas/vulcao): UV do cone ja existe
@@ -315,6 +457,7 @@ namespace QuestForHer
             if (!CacheCones.TryGetValue(segmentos, out mesh) || mesh == null)
             {
                 mesh = CriarMalhaCone(segmentos);
+                malhasConeCriadas++;
                 CacheCones[segmentos] = mesh;
             }
             GameObject go = new GameObject(nome);
@@ -327,6 +470,7 @@ namespace QuestForHer
             Material mat = MatTextura(chaveTextura, escalaUV, tint, emissivo,
                                       chaveEmissivo);
             if (mat != null) mr.sharedMaterial = mat;
+            objetosConeCriados++;
             return go;
         }
 
@@ -379,6 +523,7 @@ namespace QuestForHer
             Material mat = MatTextura(chaveTextura, Vector2.one, tint, 0f, null,
                                       brilho);
             if (mat != null) mr.sharedMaterial = mat;
+            aneisCriados++;
             return go;
         }
 
@@ -391,6 +536,7 @@ namespace QuestForHer
             if (!CacheCones.TryGetValue(segmentos, out mesh) || mesh == null)
             {
                 mesh = CriarMalhaCone(segmentos);
+                malhasConeCriadas++;
                 CacheCones[segmentos] = mesh;
             }
             GameObject go = new GameObject(nome);
@@ -402,6 +548,7 @@ namespace QuestForHer
             MeshRenderer mr = go.AddComponent<MeshRenderer>();
             Material matCone = Mat(cor, emissivo);
             if (matCone != null) mr.sharedMaterial = matCone;
+            objetosConeCriados++;
             return go;
         }
 
@@ -436,11 +583,40 @@ namespace QuestForHer
             return mesh;
         }
 
+        // Prefab de Resources com cache positivo e negativo (Lote
+        // 11). Prefab destruido entre Plays compara == null e e
+        // recarregado; LimparCaches tambem limpa os dois caches.
+        static GameObject ObterPrefab(string caminhoResources)
+        {
+            if (string.IsNullOrEmpty(caminhoResources)) return null;
+            if (PrefabsAusentes.Contains(caminhoResources))
+            {
+                prefabsAusentesEvitados++;
+                return null;
+            }
+            GameObject prefab;
+            if (CachePrefabs.TryGetValue(caminhoResources, out prefab) &&
+                prefab != null)
+            {
+                prefabsReutilizados++;
+                return prefab;
+            }
+            prefab = Resources.Load<GameObject>(caminhoResources);
+            if (prefab == null)
+            {
+                PrefabsAusentes.Add(caminhoResources);
+                return null;
+            }
+            prefabsCarregados++;
+            CachePrefabs[caminhoResources] = prefab;
+            return prefab;
+        }
+
         // Tenta instanciar FBX de Resources; normaliza altura/origem.
         // Retorna null se nao houver modelo (ai entra o provisorio).
         public static GameObject TentarModelo(string caminhoResources, float alturaAlvo, string nome)
         {
-            GameObject prefab = Resources.Load<GameObject>(caminhoResources);
+            GameObject prefab = ObterPrefab(caminhoResources);
             if (prefab == null) return null;
 
             GameObject raiz = new GameObject(nome);
@@ -871,7 +1047,7 @@ namespace QuestForHer
 
         static GameObject TentarModeloEquipamento(EquipDef e)
         {
-            GameObject prefab = Resources.Load<GameObject>(
+            GameObject prefab = ObterPrefab(
                 Catalogo.CaminhoModeloEquip(e.id));
             if (prefab == null) return null;
             var raiz = new GameObject("Peca_" + e.modelo);

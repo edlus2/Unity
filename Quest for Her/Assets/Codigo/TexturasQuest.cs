@@ -36,9 +36,42 @@ namespace QuestForHer
         static readonly Dictionary<string, Texture2D> Cache =
             new Dictionary<string, Texture2D>();
 
+        // Lote 11: contadores p/ o log de desempenho e anisotropia
+        // ajustavel pela qualidade grafica (Baixa 2 / Media 4 /
+        // Alta 8). A anisotropia NAO volta p/ 8 no LimparCaches:
+        // e preferencia, nao objeto; assim a textura do proximo
+        // Play ja nasce no nivel escolhido e DefinirAnisotropia
+        // tambem corrige as que ja estao em cache.
+        static int texturasDoKit;
+        static int texturasGeradas;
+        static int texturasReutilizadas;
+        static int anisotropia = 8;
+
+        public static int TexturasEmCache { get { return Cache.Count; } }
+        public static int Anisotropia { get { return anisotropia; } }
+
+        public static void DefinirAnisotropia(int nivel)
+        {
+            anisotropia = Mathf.Clamp(nivel, 1, 8);
+            foreach (Texture2D tex in Cache.Values)
+                if (tex != null) tex.anisoLevel = anisotropia;
+        }
+
+        public static string ResumoDesempenho()
+        {
+            return "texturas " + (texturasDoKit + texturasGeradas) +
+                " criadas (" + texturasDoKit + " do kit, " +
+                texturasGeradas + " geradas) / " +
+                texturasReutilizadas + " reutilizadas (cache " +
+                Cache.Count + ", aniso " + anisotropia + ")";
+        }
+
         public static void LimparCaches()
         {
             Cache.Clear();
+            texturasDoKit = 0;
+            texturasGeradas = 0;
+            texturasReutilizadas = 0;
         }
 
         // Chave atual -> arquivo do kit (sem extensao, como o Load pede).
@@ -67,9 +100,18 @@ namespace QuestForHer
             Texture2D tex;
             // tex destruida (troca de cena/Play) compara == null no
             // Unity: recria/recarrega na hora, sem magenta.
-            if (Cache.TryGetValue(chave, out tex) && tex != null) return tex;
+            if (Cache.TryGetValue(chave, out tex) && tex != null)
+            {
+                texturasReutilizadas++;
+                return tex;
+            }
             tex = CarregarDoKit(chave);
-            if (tex == null) tex = Gerar(chave);
+            if (tex != null) texturasDoKit++;
+            else
+            {
+                tex = Gerar(chave);
+                texturasGeradas++;
+            }
             Cache[chave] = tex;
             return tex;
         }
@@ -82,7 +124,7 @@ namespace QuestForHer
             if (tex == null) return null; // kit nao extraido: fallback
             tex.wrapMode = TextureWrapMode.Repeat;
             tex.filterMode = FilterMode.Trilinear;
-            tex.anisoLevel = 8; // chao visto de rasante nao borra
+            tex.anisoLevel = anisotropia; // qualidade (Lote 11)
             Debug.Log("[Quest for Her] Textura do kit: " + arquivo);
             return tex;
         }
@@ -205,7 +247,7 @@ namespace QuestForHer
             tex.name = "Quest_" + nome;
             tex.wrapMode = TextureWrapMode.Repeat;
             tex.filterMode = FilterMode.Trilinear;
-            tex.anisoLevel = 8; // chao visto de rasante nao borra
+            tex.anisoLevel = anisotropia; // qualidade (Lote 11)
             var px32 = new Color32[px.Length];
             for (int i = 0; i < px.Length; i++) px32[i] = px[i];
             tex.SetPixels32(px32);

@@ -1,18 +1,40 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace QuestForHer
 {
     // ------------------------------------------------------------------
-    // Roleta 3D embaixo da tela (Lote 2): disco colorido com segmentos
-    // 1-6 e ponteiro dourado no topo, preso a camera para ficar sempre
-    // visivel na parte inferior durante o mapa. O giro (com
-    // desaceleracao) e controlado pelo jogo via DefinirRotacao.
+    // Roleta 3D embaixo da tela (Lote 2; giro refeito no Lote 11):
+    // disco colorido com segmentos 1-6 e ponteiro dourado no topo,
+    // preso a camera para ficar sempre visivel na parte inferior
+    // durante o mapa. A moldura bonita (faixa do titulo, aro de
+    // madeira/dourado, gema-ponteiro e placa GIRAR) e a imagem
+    // MolduraRoleta.png do HUD, com o centro vazado: o disco daqui
+    // gira DENTRO dela. Sem a imagem extraida, o aro/contas/
+    // engrenagens 3D daqui continuam sendo a moldura por codigo
+    // (fallback intacto, nada muda de lugar).
+    //
+    // Giro (Lote 11): GirarPara(valor, aoTique, aoParar) gira 5+
+    // voltas em ~3 s com desaceleracao longa (ease-out quartico:
+    // sai rapido e vai "crepitando" devagar no fim), tique a cada
+    // pino de segmento que passa pelo ponteiro (o ponteiro treme
+    // junto, como lingueta de roleta de verdade) e para EXATAMENTE
+    // com o segmento do valor sorteado sob o ponteiro, com o
+    // numero vencedor pulsando. Quem chama decide os sons pelos
+    // callbacks (aoTique recebe a velocidade relativa 0..1).
     // ------------------------------------------------------------------
     public class RoletaQuest : MonoBehaviour
     {
         Transform disco;
+        Transform ponteiroPivo;
+        readonly Transform[] numeros = new Transform[6];
+        readonly MeshRenderer[] segmentos = new MeshRenderer[6];
+        int valorDestacado = -1;
+        float anguloPonteiro;       // tremida da lingueta (graus)
+        float velocidadePonteiro;
         public float Rotacao { get; private set; }
+        public bool Girando { get; private set; }
 
         static readonly Color[] CoresSegmento =
         {
@@ -33,7 +55,9 @@ namespace QuestForHer
             // 0,50 da diametro de ~19% da altura da tela (antes ~34%)
             // e y -0,78 poe o centro a ~89% da altura: metade de
             // baixo atras da placa GIRAR e fora da tela, topo do aro
-            // a ~79%, longe do centro e de quem anda.
+            // a ~79%, longe do centro e de quem anda. O vazado da
+            // MolduraRoleta nova (Lote 11) foi desenhado em volta
+            // destas mesmas medidas: nao mexer sem refazer a imagem.
             transform.localPosition = new Vector3(0f, -0.78f, 2.35f);
             transform.localRotation = Quaternion.identity;
             transform.localScale = Vector3.one * 0.50f;
@@ -58,24 +82,8 @@ namespace QuestForHer
             {
                 float angCentro = i * 60f; // graus a partir do topo, sentido horario
                 CriarSegmento(i, angCentro);
-                // Numero do segmento (fica em pe quando para no ponteiro)
-                float rad = angCentro * Mathf.Deg2Rad;
-                Vector3 posNum = new Vector3(Mathf.Sin(rad), Mathf.Cos(rad), -0.035f) * 0.215f;
-                posNum.z = -0.035f;
-                var goNum = new GameObject("Numero" + (i + 1));
-                goNum.transform.SetParent(disco, false);
-                goNum.transform.localPosition = posNum;
-                goNum.transform.localRotation = Quaternion.Euler(0f, 0f, -angCentro);
-                TextMesh tm = goNum.AddComponent<TextMesh>();
-                tm.text = (i + 1).ToString();
-                tm.fontSize = 84;
-                tm.characterSize = 0.022f;
-                tm.anchor = TextAnchor.MiddleCenter;
-                tm.alignment = TextAlignment.Center;
-                // Numero escuro sobre segmento vivo: contraste de verdade
-                // (branco sumia no amarelo, foto do Gelo).
-                tm.color = new Color(0.16f, 0.10f, 0.20f);
-                tm.fontStyle = FontStyle.Bold;
+                CriarDivisoriaEPino(angCentro + 30f, dourado);
+                CriarNumero(i, angCentro);
             }
 
             // Cubo central dourado com estrela
@@ -124,15 +132,87 @@ namespace QuestForHer
                 new Vector3(0f, 0.435f, -0.06f), new Vector3(0.09f, 0.13f, 0.06f),
                 new Color(0.30f, 0.80f, 1.00f), 1.0f);
 
-            // Ponteiro dourado fixo no topo, apontando para baixo
-            ModelosQuest.Cone(transform, "Ponteiro", new Vector3(0f, 0.46f, -0.04f),
+            // Ponteiro dourado fixo no topo, apontando para baixo,
+            // pendurado num pivo: a cada pino que passa no giro ele
+            // e empurrado e volta tremendo (lingueta de roleta).
+            // Com a MolduraRoleta nova, a ponta dele aparece logo
+            // abaixo da gema vermelha da imagem, na mesma vertical:
+            // gema (imagem) + ponteiro (3D) leem como uma peca so.
+            ponteiroPivo = new GameObject("PonteiroPivo").transform;
+            ponteiroPivo.SetParent(transform, false);
+            ponteiroPivo.localPosition = new Vector3(0f, 0.47f, -0.04f);
+            ModelosQuest.Cone(ponteiroPivo, "Ponteiro",
+                new Vector3(0f, -0.075f, 0f),
                 0.075f, 0.20f, dourado, 10, 0.8f)
                 .transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
-            ModelosQuest.Primitivo(PrimitiveType.Sphere, transform, "PonteiroBase",
-                new Vector3(0f, 0.47f, -0.04f), new Vector3(0.10f, 0.10f, 0.10f),
+            ModelosQuest.Primitivo(PrimitiveType.Sphere, ponteiroPivo,
+                "PonteiroBase", Vector3.zero,
+                new Vector3(0.10f, 0.10f, 0.10f),
                 new Color(0.85f, 0.25f, 0.28f), 0.6f);
 
             DefinirRotacao(0f);
+        }
+
+        // Numero do segmento (fica em pe quando para no ponteiro).
+        // Creme com contorno escuro (4 copias deslocadas atras):
+        // le na TV sobre qualquer cor de segmento -- o numero
+        // escuro de antes sumia no azul/roxo e o branco sumiria
+        // no amarelo.
+        void CriarNumero(int indice, float angCentro)
+        {
+            float rad = angCentro * Mathf.Deg2Rad;
+            Vector3 posNum = new Vector3(Mathf.Sin(rad), Mathf.Cos(rad), 0f)
+                             * 0.222f;
+            posNum.z = -0.035f;
+            var goNum = new GameObject("Numero" + (indice + 1));
+            goNum.transform.SetParent(disco, false);
+            goNum.transform.localPosition = posNum;
+            goNum.transform.localRotation = Quaternion.Euler(0f, 0f, -angCentro);
+            numeros[indice] = goNum.transform;
+            Color contorno = new Color(0.16f, 0.10f, 0.20f);
+            float d = 0.0075f;
+            CriarTextoNumero(goNum.transform, indice, new Vector3(-d, 0f, 0.004f), contorno);
+            CriarTextoNumero(goNum.transform, indice, new Vector3(d, 0f, 0.004f), contorno);
+            CriarTextoNumero(goNum.transform, indice, new Vector3(0f, -d, 0.004f), contorno);
+            CriarTextoNumero(goNum.transform, indice, new Vector3(0f, d, 0.004f), contorno);
+            CriarTextoNumero(goNum.transform, indice, Vector3.zero,
+                             new Color(1f, 0.97f, 0.88f));
+        }
+
+        void CriarTextoNumero(Transform pai, int indice, Vector3 pos,
+                              Color cor)
+        {
+            var go = new GameObject("Texto");
+            go.transform.SetParent(pai, false);
+            go.transform.localPosition = pos;
+            TextMesh tm = go.AddComponent<TextMesh>();
+            tm.text = (indice + 1).ToString();
+            tm.fontSize = 84;
+            tm.characterSize = 0.027f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.color = cor;
+            tm.fontStyle = FontStyle.Bold;
+        }
+
+        // Filete dourado entre segmentos + pino na beirada: e o
+        // pino que "bate" no ponteiro a cada 60 graus do giro
+        // (tique e tremida sincronizados com o que se ve).
+        void CriarDivisoriaEPino(float angGraus, Color dourado)
+        {
+            float rad = angGraus * Mathf.Deg2Rad;
+            Vector3 dir = new Vector3(Mathf.Sin(rad), Mathf.Cos(rad), 0f);
+            var filete = ModelosQuest.Primitivo(PrimitiveType.Cube, disco,
+                "Divisoria" + Mathf.RoundToInt(angGraus),
+                dir * 0.215f + new Vector3(0f, 0f, -0.012f),
+                new Vector3(0.014f, 0.25f, 0.012f),
+                new Color(0.98f, 0.95f, 0.86f), 0.35f);
+            filete.transform.localRotation =
+                Quaternion.Euler(0f, 0f, -angGraus);
+            ModelosQuest.Primitivo(PrimitiveType.Sphere, disco,
+                "Pino" + Mathf.RoundToInt(angGraus),
+                dir * 0.345f + new Vector3(0f, 0f, -0.025f),
+                new Vector3(0.038f, 0.038f, 0.038f), dourado, 0.8f);
         }
 
         void CriarSegmento(int indice, float angCentroGraus)
@@ -180,6 +260,7 @@ namespace QuestForHer
             if (matSeg != null) mr.sharedMaterial = matSeg;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
+            segmentos[indice] = mr;
         }
 
         public void Mostrar(bool mostrar)
@@ -196,15 +277,134 @@ namespace QuestForHer
 
         // Angulo final para o valor parar no ponteiro, girando pelo
         // menos "voltas" voltas completas a partir da posicao atual.
-        // Segmento do valor v fica a (v-1)*60 graus do topo; girar o
-        // disco nesse angulo (sentido anti-horario no eixo Z) traz o
-        // segmento para o topo.
+        // Segmento do valor v fica a (v-1)*60 graus do topo (sentido
+        // horario); girar o disco (valor-1)*60 no eixo Z traz esse
+        // segmento de volta ao topo, sob o ponteiro, com o numero
+        // em pe. So aceita 1-6: bonus de evento/habilidade soma
+        // DEPOIS, no total que o jogo mostra (roletaMostrado pode
+        // ser 7 ou 8; o disco para no valor sorteado 1-6).
         public float AnguloFinalPara(int valor, int voltas)
         {
-            float alvo = (valor - 1) * 60f;
+            float alvo = (Mathf.Clamp(valor, 1, 6) - 1) * 60f;
             float minimo = Rotacao + voltas * 360f;
             while (alvo < minimo) alvo += 360f;
             return alvo;
+        }
+
+        // ----------------------------------------------------------
+        // Giro de verdade (Lote 11). Uso pelo jogo:
+        //   yield return roleta.GirarPara(valor,
+        //       intensidade => sons.Tocar("roleta",
+        //           0.55f + 0.45f * intensidade,
+        //           0.92f + 0.25f * (1f - intensidade)),
+        //       () => sons.Tocar("roletaParada"));
+        // aoTique(intensidade 0..1) dispara a cada pino que passa
+        // pelo ponteiro, ja desacelerando junto com o disco;
+        // aoParar dispara no instante em que para no numero, e a
+        // corrotina ainda segura ~0,55 s com o numero vencedor
+        // pulsando antes de devolver o controle.
+        // ----------------------------------------------------------
+        public IEnumerator GirarPara(int valor,
+                                     System.Action<float> aoTique,
+                                     System.Action aoParar)
+        {
+            valor = Mathf.Clamp(valor, 1, 6);
+            LimparDestaque();
+            Girando = true;
+            // Normaliza a posicao de partida (visual identico) para
+            // a rotacao nao crescer sem fim ao longo da sessao.
+            DefinirRotacao(Mathf.Repeat(Rotacao, 360f));
+            float inicio = Rotacao;
+            float alvo = AnguloFinalPara(valor, 5);
+            const float duracao = 3.0f;
+            float tempo = 0f;
+            // Pino sob o ponteiro a cada rotacao = 30 + 60k (fronteira
+            // entre segmentos); tique quando cruza uma fronteira.
+            int ultimoPino = Mathf.FloorToInt((inicio - 30f) / 60f);
+            while (tempo < duracao)
+            {
+                tempo += Time.deltaTime;
+                float frac = Mathf.Clamp01(tempo / duracao);
+                // Ease-out quartico: saida forte e cauda longa de
+                // desaceleracao, o numero final "chegando" devagar.
+                float restante = 1f - frac;
+                float suave = 1f - restante * restante * restante * restante;
+                float rotacao = Mathf.Lerp(inicio, alvo, suave);
+                DefinirRotacao(rotacao);
+                int pino = Mathf.FloorToInt((rotacao - 30f) / 60f);
+                if (pino != ultimoPino)
+                {
+                    ultimoPino = pino;
+                    // Velocidade relativa do disco (derivada da
+                    // curva): 1 no comeco, ~0 no fim.
+                    float intensidade = restante * restante * restante;
+                    velocidadePonteiro -= 260f * (0.35f + 0.65f * intensidade);
+                    if (aoTique != null) aoTique(intensidade);
+                }
+                yield return null;
+            }
+            // Para EXATAMENTE no valor (normalizado, mesmo visual).
+            DefinirRotacao(Mathf.Repeat(alvo, 360f));
+            Girando = false;
+            if (aoParar != null) aoParar();
+            yield return DestacarVencedor(valor);
+        }
+
+        // Segmento vencedor clareia e o numero pulsa duas vezes;
+        // o destaque fica ate o proximo giro comecar.
+        IEnumerator DestacarVencedor(int valor)
+        {
+            valorDestacado = valor;
+            int i = valor - 1;
+            if (segmentos[i] != null)
+            {
+                Color clara = Color.Lerp(CoresSegmento[i], Color.white, 0.35f);
+                Material mat = ModelosQuest.Mat(clara, 0.9f);
+                if (mat != null) segmentos[i].sharedMaterial = mat;
+            }
+            float tempo = 0f;
+            const float duracao = 0.55f;
+            while (tempo < duracao)
+            {
+                tempo += Time.deltaTime;
+                float frac = Mathf.Clamp01(tempo / duracao);
+                float pulso = 1f + 0.30f * Mathf.Sin(frac * Mathf.PI * 2f)
+                              * (1f - frac);
+                if (numeros[i] != null)
+                    numeros[i].localScale = Vector3.one * pulso;
+                yield return null;
+            }
+            if (numeros[i] != null)
+                numeros[i].localScale = Vector3.one * 1.15f;
+        }
+
+        void LimparDestaque()
+        {
+            if (valorDestacado < 1) return;
+            int i = valorDestacado - 1;
+            if (segmentos[i] != null)
+            {
+                Material mat = ModelosQuest.Mat(CoresSegmento[i], 0.55f);
+                if (mat != null) segmentos[i].sharedMaterial = mat;
+            }
+            if (numeros[i] != null)
+                numeros[i].localScale = Vector3.one;
+            valorDestacado = -1;
+        }
+
+        // Mola da lingueta: cada pino empurra o ponteiro e ele
+        // volta tremendo ate assentar no centro.
+        void Update()
+        {
+            if (ponteiroPivo == null) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            float aceleracao = -900f * anguloPonteiro
+                               - 14f * velocidadePonteiro;
+            velocidadePonteiro += aceleracao * dt;
+            anguloPonteiro += velocidadePonteiro * dt;
+            anguloPonteiro = Mathf.Clamp(anguloPonteiro, -20f, 20f);
+            ponteiroPivo.localRotation =
+                Quaternion.Euler(0f, 0f, anguloPonteiro);
         }
     }
 }
