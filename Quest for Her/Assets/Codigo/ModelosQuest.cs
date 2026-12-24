@@ -612,6 +612,78 @@ namespace QuestForHer
             return prefab;
         }
 
+        // Remove o que nao e modelo de jogo de um FBX importado:
+        // Camera/Light/AudioListener da cena de origem (Blender/
+        // Tripo). Camera importada ligada toma a tela inteira
+        // (foto do Pai FBX 2026-12-24: fundo cinza, heroi
+        // gigante, mundo e disco da roleta sumidos). Destroy
+        // imediato nao existe p/ componente em Play sem
+        // DestroyImmediate; desativar ja tira da renderizacao e
+        // o Destroy limpa no fim do frame.
+        static void LimparImportado(GameObject instancia, string nome)
+        {
+            Camera[] cameras =
+                instancia.GetComponentsInChildren<Camera>(true);
+            for (int i = 0; i < cameras.Length; i++)
+            {
+                cameras[i].enabled = false;
+                Object.Destroy(cameras[i]);
+            }
+            Light[] luzes =
+                instancia.GetComponentsInChildren<Light>(true);
+            for (int i = 0; i < luzes.Length; i++)
+            {
+                luzes[i].enabled = false;
+                Object.Destroy(luzes[i]);
+            }
+            AudioListener[] ouvidos =
+                instancia.GetComponentsInChildren<AudioListener>(true);
+            for (int i = 0; i < ouvidos.Length; i++)
+            {
+                ouvidos[i].enabled = false;
+                Object.Destroy(ouvidos[i]);
+            }
+            if (cameras.Length + luzes.Length + ouvidos.Length > 0)
+                Debug.Log("[Quest] modelo " + nome + ": removidos " +
+                          cameras.Length + " camera(s), " +
+                          luzes.Length + " luz(es), " +
+                          ouvidos.Length + " audio listener(s) " +
+                          "importados do FBX");
+            // Aviso de textura faltando: material sem textura
+            // nenhuma entra cinza liso (arquivo do Edlu sem o
+            // Image_0 ao lado). Nao quebra o resto; so avisa.
+            Renderer[] malhas = RenderersMalha(instancia);
+            bool temTextura = false;
+            for (int i = 0; i < malhas.Length && !temTextura; i++)
+            {
+                Material[] mats = malhas[i].sharedMaterials;
+                for (int j = 0; j < mats.Length; j++)
+                    if (mats[j] != null && mats[j].mainTexture != null)
+                    {
+                        temTextura = true;
+                        break;
+                    }
+            }
+            if (malhas.Length > 0 && !temTextura)
+                Debug.LogWarning("[Quest] modelo " + nome +
+                    " sem textura: entra cinza. Colocar o arquivo " +
+                    "de textura (ex.: Image_0) na mesma pasta do FBX.");
+        }
+
+        // So renderers de malha de verdade p/ bounds: particula/
+        // linha/sprite importados nao entram na normalizacao.
+        static Renderer[] RenderersMalha(GameObject instancia)
+        {
+            Renderer[] todos =
+                instancia.GetComponentsInChildren<Renderer>();
+            var malhas = new System.Collections.Generic.List<Renderer>();
+            for (int i = 0; i < todos.Length; i++)
+                if (todos[i] is MeshRenderer ||
+                    todos[i] is SkinnedMeshRenderer)
+                    malhas.Add(todos[i]);
+            return malhas.ToArray();
+        }
+
         // Tenta instanciar FBX de Resources; normaliza altura/origem.
         // Retorna null se nao houver modelo (ai entra o provisorio).
         public static GameObject TentarModelo(string caminhoResources, float alturaAlvo, string nome)
@@ -622,12 +694,21 @@ namespace QuestForHer
             GameObject raiz = new GameObject(nome);
             GameObject instancia = Object.Instantiate(prefab);
             instancia.name = nome + "_FBX";
+            // Correcao Pai FBX (foto 2026-12-24 17:42): FBX
+            // exportado do Blender/Tripo pode trazer Camera e
+            // Light da cena de origem LIGADAS. A camera importada
+            // renderiza por cima da principal com o fundo cinza
+            // dela: mundo some, heroi aparece gigante de perto e
+            // o disco da roleta (filho da camera principal) some.
+            // Modelo de jogo nunca traz camera/luz proprias:
+            // remove antes de qualquer bounds/uso.
+            LimparImportado(instancia, nome);
             instancia.transform.SetParent(raiz.transform, false);
             instancia.transform.localPosition = Vector3.zero;
             instancia.transform.localRotation = Quaternion.Euler(0f, RotacaoModeloY, 0f);
             instancia.transform.localScale = Vector3.one;
 
-            Renderer[] renderers = instancia.GetComponentsInChildren<Renderer>();
+            Renderer[] renderers = RenderersMalha(instancia);
             if (renderers.Length == 0)
             {
                 Object.Destroy(raiz);
@@ -641,7 +722,7 @@ namespace QuestForHer
                 instancia.transform.localScale = Vector3.one * fator;
             }
             // Recalcula e apoia no chao, centralizado em X/Z.
-            renderers = instancia.GetComponentsInChildren<Renderer>();
+            renderers = RenderersMalha(instancia);
             if (renderers.Length == 0)
             {
                 Debug.LogWarning("[Quest] modelo sem renderer pulado: " + nome);
@@ -1004,13 +1085,13 @@ namespace QuestForHer
             var raiz = new GameObject("Peca_" + e.modelo);
             GameObject instancia = Object.Instantiate(prefab);
             instancia.name = e.modelo + "_FBX";
+            LimparImportado(instancia, e.modelo);
             instancia.transform.SetParent(raiz.transform, false);
             instancia.transform.localPosition = Vector3.zero;
             instancia.transform.localRotation =
                 Quaternion.Euler(0f, RotacaoModeloY, 0f);
             instancia.transform.localScale = Vector3.one;
-            Renderer[] renderers =
-                instancia.GetComponentsInChildren<Renderer>();
+            Renderer[] renderers = RenderersMalha(instancia);
             if (renderers.Length == 0)
             {
                 Object.Destroy(raiz);
@@ -1022,7 +1103,7 @@ namespace QuestForHer
             if (limites.size.y > 0.01f)
                 instancia.transform.localScale =
                     Vector3.one * (AlturaPeca(e) / limites.size.y);
-            renderers = instancia.GetComponentsInChildren<Renderer>();
+            renderers = RenderersMalha(instancia);
             limites = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++)
                 limites.Encapsulate(renderers[i].bounds);

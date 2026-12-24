@@ -460,6 +460,11 @@ namespace QuestForHer
             acumuloEmissaoClima = 0f;
             var go = new GameObject("ClimaBiomas");
             go.transform.SetParent(transform, false);
+            // Correcao 2026-12-24: AddComponent num objeto ativo
+            // ja nasce tocando (playOnAwake padrao) e setar
+            // duration tocando da o erro vermelho do Console.
+            // Nasce inativo, configura tudo, ativa no fim.
+            go.SetActive(false);
             sistemaClima = go.AddComponent<ParticleSystem>();
             ParticleSystem.MainModule principal = sistemaClima.main;
             principal.loop = true;
@@ -587,6 +592,7 @@ namespace QuestForHer
                 return;
             }
             desenhista.sharedMaterial = materialClima;
+            go.SetActive(true);
             sistemaClima.Play();
             Debug.Log("[Quest] clima dos biomas pronto: teto " +
                       TetoParticulasClima + " particulas vivas " +
