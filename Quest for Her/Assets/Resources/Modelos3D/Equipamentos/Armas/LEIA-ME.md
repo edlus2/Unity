@@ -1,7 +1,7 @@
 # Armas (espadas) — nomes exatos dos FBX (Lote 10)
 
 Coloque cada FBX com o **nome exato** nesta pasta (`Assets/Resources/Modelos3D/Equipamentos/Armas/`).
-No jogo a peça encaixa: **mão direita do Pai; nas costas da Mãe** (socket — ver `../LEIA-ME.md`).
+No jogo a peça encaixa: **mão direita dos dois heróis** (socket — ver `../LEIA-ME.md`).
 Sem o arquivo, o jogo usa a peça provisória por código (forma/cor do tier), sem quebrar nada.
 Trocar a peça = só jogar o FBX aqui com o nome certo e dar Push; nenhum código muda.
 Equipar outra peça na Bolsa troca na hora no mapa, na batalha e na prévia da Bolsa.

@@ -75,14 +75,14 @@ casa, fora da estrada; sem o arquivo não aparece nada no lugar —
 a estrada ficou sem ícone sobre as casas). Nomes exatos, frente e
 tamanhos no `LEIA-ME.md` dentro de `Decoracoes/`.
 
-## Equipamentos/ (40 — Lote 10)
+## Equipamentos/ (30 — Lote 14, sem cajado)
 
-Armas, escudos, roupas e cajados são modelos **separados** do boneco:
+Armas, escudos e roupas são modelos **separados** do boneco:
 o herói vem sem arma na mão e o jogo encaixa a peça equipada num
-socket (`SocketMaoDireita`, `SocketMaoEsquerda`, `SocketCostas`,
-`SocketCorpo`). Equipar na Bolsa troca na hora no mapa, na batalha
+socket (`SocketMaoDireita`, `SocketMaoEsquerda`, `SocketCorpo`).
+Equipar na Bolsa troca na hora no mapa, na batalha
 e na prévia da Bolsa. Nomes exatos (10 por pasta) e convenções de
-cada peça nos LEIA-ME de `Equipamentos/Armas/`, `Equipamentos/Escudos/`,
-`Equipamentos/Roupas/` e `Equipamentos/Cajados/`; sockets e onde cada
+cada peça nos LEIA-ME de `Equipamentos/Armas/`, `Equipamentos/Escudos/`
+e `Equipamentos/Roupas/`; sockets e onde cada
 peça encaixa em `Equipamentos/LEIA-ME.md`. Sem o FBX de uma peça,
 entra a provisória por código com a forma/cor dela.

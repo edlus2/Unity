@@ -8,21 +8,21 @@ Guia visual: `personagens-chefes-referencia.png` (família).
   capa e lenço vermelhos. **Sem espada/escudo colados** (Lote 10): as peças equipadas encaixam nos sockets.
 - `Heroi_Mae.fbx` — A Mãe (A Estrategista): pele morena, cabelo castanho
   cacheado volumoso com folhinha verde, roupa e capa verdes.
-  **Sem cajado/arco colados** (Lote 10): as peças equipadas encaixam nos sockets.
+  **Sem arma/arco colados** (Lote 10): as peças equipadas encaixam nos sockets.
 - `Filha.fbx` — A Filha (bebê): cabelo castanho com laço verde, vestido
   verde, lenço vermelho, ursinho.
 
 ## Sockets de equipamento (Lote 10)
 
-Gere o boneco **só do personagem, sem arma na mão**: espada, escudo,
-cajado e roupa são modelos separados em `../Equipamentos/` e o jogo
+Gere o boneco **só do personagem, sem arma na mão**: espada,
+escudo e roupa são modelos separados em `../Equipamentos/` e o jogo
 encaixa a peça equipada na Bolsa. Se o modelo tiver objetos vazios
 (ou ossos) chamados `SocketMaoDireita`, `SocketMaoEsquerda`,
-`SocketCostas` e `SocketCorpo`, a peça encaixa exatamente ali;
+`SocketCorpo`, a peça encaixa exatamente ali;
 nomes de rig comuns (`RightHand`, `hand_r`, `mixamorig:RightHand`,
 `LeftHand`...) também são aceitos. Sem socket reconhecido, o código
 cria um na posição estimada da mão. Pai: espada na mão direita,
-escudo na esquerda, cajado diagonal nas costas. Mãe: cajado na mão
-direita, escudo na esquerda, espada diagonal nas costas. Roupa vai
+escudo na esquerda. Mãe: espada encantada na mão
+direita, escudo na esquerda. Roupa vai
 por cima do corpo (capa/manto/armadura). Detalhe em
 `../Equipamentos/LEIA-ME.md`.

@@ -8,12 +8,12 @@ namespace QuestForHer
     // Roleta 3D embaixo da tela (Lote 2; giro refeito no Lote 11):
     // disco colorido com segmentos 1-6 e ponteiro dourado no topo,
     // preso a camera para ficar sempre visivel na parte inferior
-    // durante o mapa. A moldura bonita (faixa do titulo, aro de
-    // madeira/dourado, gema-ponteiro e placa GIRAR) e a imagem
+    // durante o mapa. A moldura bonita (aro trancado com pontas
+    // e gemas, gema-ponteiro e placa GIRAR) e a imagem
     // MolduraRoleta.png do HUD, com o centro vazado: o disco daqui
-    // gira DENTRO dela. Sem a imagem extraida, o aro/contas/
-    // engrenagens 3D daqui continuam sendo a moldura por codigo
-    // (fallback intacto, nada muda de lugar).
+    // gira DENTRO dela. Sem a imagem extraida, o aro/pontas/
+    // contas 3D daqui sao a moldura por codigo (fallback no
+    // mesmo lugar, nada muda de posicao nem de tamanho).
     //
     // Giro (Lote 11): GirarPara(valor, aoTique, aoParar) gira 5+
     // voltas em ~3 s com desaceleracao longa (ease-out quartico:
@@ -24,6 +24,28 @@ namespace QuestForHer
     // numero vencedor pulsando. Quem chama decide os sons pelos
     // callbacks (aoTique recebe a velocidade relativa 0..1).
     //
+    // Imagem do Edlu (Lote 14: "roleta troca ela pela imagem que
+    // mandei, gere o modelo de fora e dentro"): FORA e a
+    // MolduraRoleta.png (aro trancado dourado com 12 pontas e
+    // gemas, gema-ponteiro vermelha no topo, placa do GIRAR
+    // ROLETA embaixo, centro vazado, sem texto pintado) e DENTRO
+    // e a DiscoRoleta.png (6 fatias 1 vermelho 2 laranja 3
+    // amarelo 4 verde 5 azul 6 roxo, divisorias e centro
+    // dourados, numeros dourados serifados PINTADOS no padrao da
+    // imagem). As duas nascem por codigo (roleta-kit/
+    // gerar_roleta_lote14.py), entao fatia/numero/parada alinham
+    // exato por construcao. Numero UMA vez so: com a imagem do
+    // disco o codigo NAO desenha numero, divisoria, pino nem
+    // cubo por cima (tudo ja pintado); sem ela, o fallback por
+    // codigo desenha o mais perto possivel ja no Play (fatias
+    // nas mesmas cores antigas, numeros dourados padrao com
+    // contorno marrom, aro marrom/dourado com pontas e gemas).
+    // Com a imagem da moldura, o ornamento 3D (aro/contas/
+    // engrenagens/gema) tambem nao nasce: quem enfeita e a
+    // imagem, e o ponteiro 3D tremendo continua sendo a
+    // lingueta logo abaixo da gema vermelha. O caminho usado
+    // (imagem ou codigo, disco e moldura) vai pro Console.
+    //
     // Disco colorido (Lote 12, foto do Edlu: "roleta toda branca"):
     // a causa era o fundo creme (filete) com a frente em z=-0,002,
     // NA FRENTE do plano dos segmentos (z=0) -- ele cobria as 6
@@ -31,14 +53,13 @@ namespace QuestForHer
     // a ordem em Z e garantida por medida: segmentos em z=-0,010,
     // fundo escuro atras (frente em z=+0,015) e aro mais atras
     // ainda; fundo escuro de proposito, para nunca existir disco
-    // branco em caminho nenhum. Cada numero tem a sua cor viva
-    // desenhada POR CODIGO (fallback completo, sem zip nenhum).
-    // Se existir Assets/Resources/Interface/DiscoRoleta.png (zip
-    // QuestForHer_Roleta.zip, vale o mais recente), as fatias usam
-    // essa imagem (so as fatias coloridas, SEM numeros pintados:
-    // os numeros sao sempre do codigo, uma vez so, nos dois
-    // caminhos). As UVs dos segmentos ja mapeiam o disco inteiro
-    // na imagem: fatia do valor v cai sobre a fatia v da imagem.
+    // branco em caminho nenhum. (Lote 12 o disco-imagem era so
+    // fatias e o numero era do codigo; no Lote 14 o numero
+    // dourado vai pintado na imagem e o codigo so desenha
+    // numero no fallback sem imagem -- uma vez so nos dois
+    // caminhos, ver acima.) As UVs dos segmentos mapeiam o
+    // disco inteiro na imagem: fatia do valor v cai sobre a
+    // fatia v da imagem, com o numero v pintado nela.
     //
     // Numeros padrao (Lote 13, foto do Edlu: "uns estao preto e
     // outros branco"): a cor ja era a mesma nos 6 (branco com
@@ -53,8 +74,8 @@ namespace QuestForHer
     // sortingOrder explicito (contorno 20, preenchimento 21,
     // iguais nos 6 numeros) e separacao em Z de 0,028 entre
     // contorno e preenchimento, maior que qualquer deslocamento
-    // no plano. Vencedor continua pulsando so na escala, sem
-    // mudar cor nenhuma.
+    // no plano. Vale pro numero do codigo (fallback); o numero
+    // pintado do Lote 14 nao tem copia nenhuma p/ inverter.
     // ------------------------------------------------------------------
     public class RoletaQuest : MonoBehaviour
     {
@@ -70,6 +91,11 @@ namespace QuestForHer
         // vencedor) para nao mexer no cache compartilhado.
         Material materialDiscoImagem;
         Material materialDiscoDestaque;
+        // Lote 14: quais imagens do zip existem. Disco com imagem
+        // = numeros pintados (codigo nao desenha numero nenhum);
+        // moldura com imagem = sem ornamento 3D em volta.
+        bool temImagemDisco;
+        bool temImagemMoldura;
         public float Rotacao { get; private set; }
         public bool Girando { get; private set; }
 
@@ -79,12 +105,12 @@ namespace QuestForHer
         // 1 e vermelho, o 2 laranja, e assim por diante.
         static readonly Color[] CoresSegmento =
         {
-            new Color(0.90f, 0.22f, 0.18f), // 1 vermelho
-            new Color(0.96f, 0.48f, 0.05f), // 2 laranja
-            new Color(0.98f, 0.75f, 0.08f), // 3 amarelo
-            new Color(0.15f, 0.69f, 0.29f), // 4 verde
-            new Color(0.12f, 0.45f, 0.92f), // 5 azul
-            new Color(0.54f, 0.26f, 0.86f)  // 6 roxo
+            new Color(0.69f, 0.19f, 0.19f), // 1 vermelho
+            new Color(0.85f, 0.48f, 0.15f), // 2 laranja
+            new Color(0.89f, 0.72f, 0.23f), // 3 amarelo
+            new Color(0.24f, 0.54f, 0.31f), // 4 verde
+            new Color(0.18f, 0.43f, 0.71f), // 5 azul
+            new Color(0.48f, 0.29f, 0.62f)  // 6 roxo
         };
 
         public void Construir(Camera cam)
@@ -103,8 +129,10 @@ namespace QuestForHer
             transform.localRotation = Quaternion.identity;
             transform.localScale = Vector3.one * 0.50f;
 
-            Color madeira = new Color(0.42f, 0.28f, 0.16f);
-            Color dourado = new Color(0.95f, 0.78f, 0.30f);
+            Color madeira = new Color(0.43f, 0.30f, 0.16f);
+            Color dourado = new Color(0.83f, 0.64f, 0.24f);
+
+            PrepararImagens();
 
             // Aro de madeira + fundo atras do disco. ORDEM EM Z
             // (camera em -Z: menor z = mais perto). Lote 12: o
@@ -119,15 +147,19 @@ namespace QuestForHer
             // Fundo MARROM ESCURO de proposito: ele so aparece nas
             // folgas de 4 graus entre fatias (le como divisoria) e
             // garante que nao existe caminho com disco branco.
-            var aro = ModelosQuest.Primitivo(PrimitiveType.Cylinder, transform, "Aro",
-                new Vector3(0f, 0f, 0.048f), new Vector3(0.78f, 0.05f, 0.78f), madeira);
-            aro.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            // Fundo escuro atras das fatias nasce SEMPRE (e ele
+            // que garante disco nunca branco, com ou sem imagem);
+            // o aro de madeira so no fallback sem moldura-imagem.
+            if (!temImagemMoldura)
+            {
+                var aro = ModelosQuest.Primitivo(PrimitiveType.Cylinder, transform, "Aro",
+                    new Vector3(0f, 0f, 0.048f), new Vector3(0.78f, 0.05f, 0.78f), madeira);
+                aro.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
             var filete = ModelosQuest.Primitivo(PrimitiveType.Cylinder, transform, "Filete",
                 new Vector3(0f, 0f, 0.030f), new Vector3(0.71f, 0.03f, 0.71f),
-                new Color(0.30f, 0.18f, 0.10f), 0.15f);
+                new Color(0.27f, 0.18f, 0.10f), 0.15f);
             filete.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-
-            PrepararImagemDisco();
 
             disco = new GameObject("Disco").transform;
             disco.SetParent(transform, false);
@@ -136,55 +168,86 @@ namespace QuestForHer
             {
                 float angCentro = i * 60f; // graus a partir do topo, sentido horario
                 CriarSegmento(i, angCentro);
-                CriarDivisoriaEPino(angCentro + 30f, dourado);
-                CriarNumero(i, angCentro);
-            }
-
-            // Cubo central dourado com estrela
-            var cubo = ModelosQuest.Primitivo(PrimitiveType.Cylinder, disco, "Cubo",
-                new Vector3(0f, 0f, -0.03f), new Vector3(0.20f, 0.05f, 0.20f), dourado, 0.45f);
-            cubo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            ModelosQuest.Primitivo(PrimitiveType.Sphere, disco, "CuboCentro",
-                new Vector3(0f, 0f, -0.065f), new Vector3(0.09f, 0.09f, 0.09f),
-                new Color(0.90f, 0.30f, 0.35f), 0.7f);
-
-            // Aro ornamentado: contas douradas em volta + gema no topo
-            for (int i = 0; i < 18; i++)
-            {
-                float ang = i * Mathf.PI * 2f / 18f;
-                ModelosQuest.Primitivo(PrimitiveType.Sphere, transform, "Conta" + i,
-                    new Vector3(Mathf.Sin(ang), Mathf.Cos(ang), -0.02f) * 0.415f,
-                    new Vector3(0.055f, 0.055f, 0.055f),
-                    i % 3 == 0 ? new Color(0.35f, 0.75f, 0.98f) : dourado, 0.7f);
-            }
-            // Engrenagens decorativas nas laterais inferiores
-            for (int lado = -1; lado <= 1; lado += 2)
-            {
-                var engrenagem = ModelosQuest.Primitivo(PrimitiveType.Cylinder,
-                    transform, "Engrenagem" + lado,
-                    new Vector3(lado * 0.52f, -0.30f, 0.03f),
-                    new Vector3(0.30f, 0.05f, 0.30f),
-                    new Color(0.72f, 0.54f, 0.22f), 0.35f);
-                engrenagem.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                for (int dente = 0; dente < 8; dente++)
+                // Com a imagem do disco, divisoria/pino/numero ja
+                // estao pintados nela: desenhar por cima duplicaria
+                // (numero uma vez so). O tique continua pela conta
+                // do giro, a cada fronteira de 60 graus.
+                if (!temImagemDisco)
                 {
-                    float ang = dente * Mathf.PI / 4f;
-                    ModelosQuest.Primitivo(PrimitiveType.Cube, transform,
-                        "Dente" + lado + "_" + dente,
-                        new Vector3(lado * 0.52f + Mathf.Sin(ang) * 0.17f,
-                                    -0.30f + Mathf.Cos(ang) * 0.17f, 0.03f),
-                        new Vector3(0.07f, 0.07f, 0.05f),
-                        new Color(0.72f, 0.54f, 0.22f), 0.35f,
-                        new Vector3(0f, 0f, -ang * Mathf.Rad2Deg));
+                    CriarDivisoriaEPino(angCentro + 30f, dourado);
+                    CriarNumero(i, angCentro);
                 }
             }
-            // Sem texto 3D ROLETA: o titulo vai uma vez so, no HUD,
-            // sobre a faixa da MolduraRoleta (antes o TextMesh
-            // aparecia fantasma atras da faixa, duplicado).
-            // Gema azul no topo do aro
-            ModelosQuest.Primitivo(PrimitiveType.Sphere, transform, "GemaTopo",
-                new Vector3(0f, 0.435f, -0.06f), new Vector3(0.09f, 0.13f, 0.06f),
-                new Color(0.30f, 0.80f, 1.00f), 1.0f);
+
+            // Cupula central dourada (fallback; com a imagem ela
+            // ja vem pintada no disco).
+            if (!temImagemDisco)
+            {
+                var cubo = ModelosQuest.Primitivo(PrimitiveType.Cylinder, disco, "Cubo",
+                    new Vector3(0f, 0f, -0.03f), new Vector3(0.20f, 0.05f, 0.20f),
+                    new Color(0.57f, 0.40f, 0.13f), 0.35f);
+                cubo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                ModelosQuest.Primitivo(PrimitiveType.Sphere, disco, "CuboCentro",
+                    new Vector3(0f, 0f, -0.055f), new Vector3(0.14f, 0.14f, 0.08f),
+                    new Color(0.98f, 0.85f, 0.48f), 0.65f);
+            }
+
+            // Ornamento do aro SO no fallback sem a imagem da
+            // moldura (Lote 14), o mais perto da imagem do Edlu:
+            // 12 pontas douradas apontando para fora, contas
+            // douradas no aro marrom, gemas coloridas nas
+            // fronteiras das fatias e gema vermelha no topo.
+            // Com a MolduraRoleta.png nada disto nasce (a imagem
+            // ja traz aro trancado, pontas e gemas; duplicar
+            // sujaria o vazado). Sem texto 3D ROLETA: titulo uma
+            // vez so, no HUD.
+            if (!temImagemMoldura)
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    float angGraus = i * 30f;
+                    float rad = angGraus * Mathf.Deg2Rad;
+                    Vector3 dir = new Vector3(Mathf.Sin(rad),
+                                              Mathf.Cos(rad), 0f);
+                    ModelosQuest.Cone(transform, "Ponta" + i,
+                        dir * 0.425f + new Vector3(0f, 0f, 0.01f),
+                        0.045f, 0.15f, dourado, 8, 0.55f)
+                        .transform.localRotation =
+                        Quaternion.Euler(0f, 0f, -angGraus);
+                }
+                for (int i = 0; i < 24; i++)
+                {
+                    float ang = i * Mathf.PI * 2f / 24f;
+                    ModelosQuest.Primitivo(PrimitiveType.Sphere, transform,
+                        "Conta" + i,
+                        new Vector3(Mathf.Sin(ang), Mathf.Cos(ang), -0.02f)
+                            * 0.395f,
+                        new Vector3(0.045f, 0.045f, 0.045f),
+                        i % 2 == 0 ? dourado
+                                   : new Color(0.43f, 0.30f, 0.16f), 0.6f);
+                }
+                Color[] coresGema =
+                {
+                    new Color(0.78f, 0.19f, 0.21f),
+                    new Color(0.16f, 0.66f, 0.38f),
+                    new Color(0.15f, 0.65f, 0.67f)
+                };
+                for (int i = 0; i < 6; i++)
+                {
+                    float rad = (i * 60f + 30f) * Mathf.Deg2Rad;
+                    ModelosQuest.Primitivo(PrimitiveType.Sphere, transform,
+                        "Gema" + i,
+                        new Vector3(Mathf.Sin(rad), Mathf.Cos(rad), -0.045f)
+                            * 0.375f,
+                        new Vector3(0.05f, 0.05f, 0.05f),
+                        coresGema[i % 3], 0.9f);
+                }
+                ModelosQuest.Primitivo(PrimitiveType.Sphere, transform,
+                    "GemaTopo",
+                    new Vector3(0f, 0.375f, -0.05f),
+                    new Vector3(0.07f, 0.07f, 0.06f),
+                    new Color(0.78f, 0.19f, 0.21f), 1.0f);
+            }
 
             // Ponteiro dourado fixo no topo, apontando para baixo,
             // pendurado num pivo: a cada pino que passa no giro ele
@@ -207,17 +270,20 @@ namespace QuestForHer
             DefinirRotacao(0f);
         }
 
-        // Estilo UNICO dos numeros 1-6 (Lote 13): preenchimento
-        // branco puro com contorno escuro grosso, o mesmo nos 6,
-        // no vencedor e nos demais. Medido (contraste WCAG
-        // contra cada fatia): branco sozinho some no amarelo do
-        // 3 (1,67) e escuro sozinho enfraquece no roxo do 6
-        // (3,24); juntos, toda fatia tem uma borda forte (pior
-        // caso 4,24 no vermelho) e a borda branco x contorno e
-        // 17,5 -- le na TV sobre qualquer cor.
-        static readonly Color CorNumeroPreenchimento = Color.white;
+        // Estilo UNICO dos numeros 1-6 (Lote 14, imagem do Edlu):
+        // dourado claro com contorno marrom escuro grosso, o
+        // mesmo padrao pintado no DiscoRoleta.png e o mesmo nos
+        // 6, no vencedor e nos demais. Estes numeros do codigo
+        // so nascem no fallback sem a imagem do disco (com ela,
+        // vale o numero pintado, uma vez so). A leitura na TV
+        // vem da borda: dourado x contorno e forte em qualquer
+        // fatia, e o contorno marrom segura ate o amarelo do 3
+        // (onde dourado sozinho sumiria). Camadas do Lote 13
+        // intactas (sortingOrder + separacao em Z).
+        static readonly Color CorNumeroPreenchimento =
+            new Color(1.00f, 0.87f, 0.52f);
         static readonly Color CorNumeroContorno =
-            new Color(0.13f, 0.08f, 0.16f);
+            new Color(0.29f, 0.17f, 0.06f);
         // Camadas de desenho dos numeros (Lote 13): contorno
         // sempre atras do preenchimento, por sortingOrder e nao
         // pela distancia a camera (era ela que invertia o 4 e o
@@ -299,7 +365,7 @@ namespace QuestForHer
                 "Divisoria" + Mathf.RoundToInt(angGraus),
                 dir * 0.215f + new Vector3(0f, 0f, -0.022f),
                 new Vector3(0.014f, 0.25f, 0.012f),
-                new Color(0.98f, 0.92f, 0.78f), 0.35f);
+                new Color(0.83f, 0.64f, 0.24f), 0.5f);
             filete.transform.localRotation =
                 Quaternion.Euler(0f, 0f, -angGraus);
             ModelosQuest.Primitivo(PrimitiveType.Sphere, disco,
@@ -310,11 +376,15 @@ namespace QuestForHer
 
         void CriarSegmento(int indice, float angCentroGraus)
         {
-            // Fatia de 56 graus (folga de 4) com raio 0.34, no plano XY.
+            // Fatia de 59 graus (folga de 1) com raio 0.34, no
+            // plano XY. Lote 14: quase encostando na vizinha para
+            // a divisoria dourada pintada no DiscoRoleta.png
+            // aparecer inteira (com 56 graus ela era cortada e
+            // sobrava faixa escura do fundo entre as fatias).
             const float raio = 0.34f;
             const int passos = 10;
-            float inicio = (angCentroGraus - 28f) * Mathf.Deg2Rad;
-            float fim = (angCentroGraus + 28f) * Mathf.Deg2Rad;
+            float inicio = (angCentroGraus - 29.5f) * Mathf.Deg2Rad;
+            float fim = (angCentroGraus + 29.5f) * Mathf.Deg2Rad;
             var vertices = new List<Vector3> { Vector3.zero };
             var uvs = new List<Vector2> { new Vector2(0.5f, 0.5f) };
             var triangulos = new List<int>();
@@ -387,19 +457,34 @@ namespace QuestForHer
             return ModelosQuest.Mat(CoresSegmento[indice], 0.70f);
         }
 
-        // Le Resources/Interface/DiscoRoleta (zip da roleta) uma
-        // vez na construcao. Sem o PNG (ou sem shader compativel),
-        // fica null e valem as fatias coloridas por codigo. A
-        // imagem tem SO as fatias (sem numeros pintados): quem
-        // escreve os numeros e sempre o codigo, uma vez so.
-        void PrepararImagemDisco()
+        // Le as imagens do zip da roleta uma vez na construcao
+        // (Lote 14): MolduraRoleta (fora) e DiscoRoleta (dentro,
+        // COM os numeros dourados pintados no padrao da imagem
+        // do Edlu). Com o disco-imagem, o codigo nao desenha
+        // numero/divisoria/cubo por cima; sem ele (ou sem shader
+        // compativel), vale o fallback desenhado por codigo nas
+        // mesmas cores, com numeros dourados do codigo. Com a
+        // moldura-imagem, o ornamento 3D nao nasce. O caminho
+        // usado vai pro Console, p/ conferir no Play.
+        void PrepararImagens()
         {
             materialDiscoImagem = null;
             materialDiscoDestaque = null;
+            temImagemDisco = false;
+            temImagemMoldura =
+                ModelosQuest.TexturaInterface("MolduraRoleta") != null;
+            Debug.Log("[Quest] Roleta: moldura " +
+                      (temImagemMoldura
+                          ? "pela imagem MolduraRoleta.png " +
+                            "(aro trancado, pontas e gemas)."
+                          : "desenhada por codigo (sem " +
+                            "MolduraRoleta.png; extrair " +
+                            "QuestForHer_Roleta.zip)."));
             Texture2D tex = ModelosQuest.TexturaInterface("DiscoRoleta");
             if (tex == null)
             {
-                Debug.Log("[Quest] Roleta: disco colorido por codigo " +
+                Debug.Log("[Quest] Roleta: disco desenhado por " +
+                          "codigo, numeros dourados do codigo " +
                           "(sem DiscoRoleta.png; extrair " +
                           "QuestForHer_Roleta.zip p/ a imagem).");
                 return;
@@ -420,8 +505,8 @@ namespace QuestForHer
             if (shader == null)
             {
                 Debug.LogWarning("[Quest] Roleta: sem shader p/ o " +
-                                 "DiscoRoleta.png; fatias coloridas " +
-                                 "por codigo.");
+                                 "DiscoRoleta.png; disco e numeros " +
+                                 "dourados por codigo.");
                 return;
             }
             materialDiscoImagem = new Material(shader);
@@ -437,8 +522,10 @@ namespace QuestForHer
                 materialDiscoDestaque.SetTexture("_BaseMap", tex);
             materialDiscoDestaque.color =
                 new Color(1.45f, 1.45f, 1.45f, 1f);
-            Debug.Log("[Quest] Roleta: disco colorido pela imagem " +
-                      "DiscoRoleta.png (numeros por codigo).");
+            temImagemDisco = true;
+            Debug.Log("[Quest] Roleta: disco pela imagem " +
+                      "DiscoRoleta.png (numeros dourados pintados; " +
+                      "codigo nao desenha numero por cima).");
         }
 
         public void Mostrar(bool mostrar)
@@ -528,7 +615,9 @@ namespace QuestForHer
             yield return DestacarVencedor(valor);
         }
 
-        // Segmento vencedor clareia e o numero pulsa duas vezes;
+        // Segmento vencedor clareia e pulsa duas vezes (fallback:
+        // escala do numero do codigo; com imagem: brilho da
+        // fatia, sem tocar no numero pintado nem no padrao dele);
         // o destaque fica ate o proximo giro comecar.
         IEnumerator DestacarVencedor(int valor)
         {
@@ -549,10 +638,19 @@ namespace QuestForHer
                               * (1f - frac);
                 if (numeros[i] != null)
                     numeros[i].localScale = Vector3.one * pulso;
+                if (temImagemDisco && materialDiscoDestaque != null)
+                {
+                    float brilho = 1.30f + 0.35f * (pulso - 1f) / 0.30f;
+                    materialDiscoDestaque.color =
+                        new Color(brilho, brilho, brilho, 1f);
+                }
                 yield return null;
             }
             if (numeros[i] != null)
                 numeros[i].localScale = Vector3.one * 1.15f;
+            if (temImagemDisco && materialDiscoDestaque != null)
+                materialDiscoDestaque.color =
+                    new Color(1.45f, 1.45f, 1.45f, 1f);
         }
 
         void LimparDestaque()

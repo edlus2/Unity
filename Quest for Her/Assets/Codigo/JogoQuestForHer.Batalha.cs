@@ -735,19 +735,17 @@ namespace QuestForHer
             {
                 // Carrega a magia (esfera crescendo + brilhos), dispara
                 // com rastro e explode na cor do elemento da regiao.
-                // Lote 10: a carga nasce no socket do cajado equipado
-                // (mao direita da mae, costas do pai) e mistura a cor
-                // da peca com a do elemento.
+                // Lote 14 (sem cajado): a carga nasce no socket da
+                // arma equipada (mao direita dos dois herois) e
+                // mistura a cor da lamina com a do elemento.
                 corMagia = Color.Lerp(corMagia,
-                    Catalogo.EquipPorId(save.equipCajado).cor, 0.45f);
-                Vector3 posCajado;
-                string socketCajado = save.heroi == 0
-                    ? ModelosQuest.SocketCostas
-                    : ModelosQuest.SocketMaoDireita;
+                    Catalogo.EquipPorId(save.equipArma).cor, 0.45f);
+                Vector3 posArma;
                 Vector3 origemCarga =
-                    ModelosQuest.PosicaoSocket(heroiObj, socketCajado,
-                                               out posCajado)
-                        ? posCajado + new Vector3(0.6f, 1.5f, 0f)
+                    ModelosQuest.PosicaoSocket(heroiObj,
+                                               ModelosQuest.SocketMaoDireita,
+                                               out posArma)
+                        ? posArma + new Vector3(0.6f, 1.5f, 0f)
                         : posOriginal + new Vector3(1.7f, 2.7f, 0f);
                 GameObject carga = ModelosQuest.Primitivo(PrimitiveType.Sphere,
                     transform, "CargaMagia", origemCarga,
@@ -798,7 +796,7 @@ namespace QuestForHer
             if (!magia) sons.Tocar("golpe");
             AdicionarLog(NomeHeroi() + (magia
                              ? " lançou magia com " +
-                               Catalogo.EquipPorId(save.equipCajado).nome
+                               Catalogo.EquipPorId(save.equipArma).nome
                              : " atacou com " +
                                Catalogo.EquipPorId(save.equipArma).nome) +
                          (critico ? " - CRITICO!" : "") + ": " + dano +

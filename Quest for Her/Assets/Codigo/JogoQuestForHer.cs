@@ -343,15 +343,28 @@ namespace QuestForHer
                 // heroi ficar pequeno. O alvo fica AO SUL do heroi
                 // (antes era +2,8 m ao norte): isso sobe o heroi no
                 // quadro, p/ cima da roleta/HUD de baixo -- na foto
-                // do Lote 6 ele sumia atras da roleta. Chao visivel
-                // aprox. z=-21..+22 m em volta do heroi (16:9).
+                // do Lote 6 ele sumia atras da roleta.
+                // Lote 14 (pedido dele, foto do Lote 13: "deixa a
+                // tela um pouco afastada"): SO o mapa recua x1,20
+                // no mesmo raio -- afastamento (37,-25,5) ->
+                // (44,4,-30,6), distancia ao heroi 44,9 -> 53,9 m,
+                // mesmo angulo de ~61 graus (nao vira camera de
+                // cima) e FOV segue 46. O alvo sul escala junto
+                // (-5,2 -> -6,24) p/ o heroi ficar na MESMA altura
+                // do quadro (~39% do topo, longe da roleta); chao
+                // visivel (16:9) vai de z=-21..+22 p/ z=-26..+27 m
+                // e a largura na altura do heroi de ~68 p/ ~81 m:
+                // as casas vizinhas de ~20 m entram no quadro sem
+                // encostar no HUD. Vilarejo interno, batalha,
+                // titulo e cena do portao NAO mudam (ramos acima/
+                // abaixo); o mapa do alto e desenho 2D, sem camera.
                 bool interno = tela == Tela.VilarejoInterno;
                 alvo = heroiT.position + (interno
                     ? new Vector3(0f, 0.8f, 1.5f)
-                    : new Vector3(0f, 0.8f, -5.2f));
+                    : new Vector3(0f, 0.8f, -6.24f));
                 Vector3 afastamento = interno
                     ? new Vector3(0f, 29f, -20f)
-                    : new Vector3(0f, 37f, -25.5f);
+                    : new Vector3(0f, 44.4f, -30.6f);
                 posicaoDesejada = heroiT.position +
                     afastamento * zoom * fatorAspecto;
             }
@@ -660,18 +673,22 @@ namespace QuestForHer
                     // Lote 3: equipamentos viram pecas colecionaveis da
                     // Bolsa. O nivel antigo do ferreiro (0..5) vira a
                     // peca daquele tier, ja equipada, sem perder forca.
+                    // Lote 14: so arma/escudo/roupa (slots 0..2, ids
+                    // 0..29 sem renumerar); o 4o slot antigo nao e
+                    // mais convertido nem equipado. Campo velho no
+                    // JSON e ignorado pelo JsonUtility e peca velha
+                    // na lista sai no Normalizar (fora do catalogo).
                     int[] niveisAntigos = { s.armaNivel, s.escudoNivel,
-                                            s.armaduraNivel, s.cajadoNivel };
-                    int[] slotsAntigos = { 0, 1, 2, 3 };
-                    for (int i = 0; i < 4; i++)
+                                            s.armaduraNivel };
+                    int[] slotsAntigos = { 0, 1, 2 };
+                    for (int i = 0; i < slotsAntigos.Length; i++)
                     {
                         int tier = Mathf.Clamp(niveisAntigos[i], 0, 9);
                         int id = slotsAntigos[i] * 10 + tier;
                         if (!s.equipamentos.Contains(id)) s.equipamentos.Add(id);
                         if (slotsAntigos[i] == 0) s.equipArma = id;
                         else if (slotsAntigos[i] == 1) s.equipEscudo = id;
-                        else if (slotsAntigos[i] == 2) s.equipRoupa = id;
-                        else s.equipCajado = id;
+                        else s.equipRoupa = id;
                     }
                     s.versao = 4;
                     s.Normalizar();
@@ -843,12 +860,11 @@ namespace QuestForHer
             Quaternion rotAntes = heroiT != null ? heroiT.rotation : Quaternion.identity;
             bool tinhaPosicao = heroiT != null;
             if (heroiObj != null) Destroy(heroiObj);
-            // Cores das pecas equipadas na Bolsa (Lote 3)
-            heroiObj = ModelosQuest.CriarHeroi(save.heroi,
-                Catalogo.EquipPorId(save.equipArma).cor,
-                Catalogo.EquipPorId(save.equipEscudo).cor,
-                Catalogo.EquipPorId(save.equipRoupa).cor,
-                Catalogo.EquipPorId(save.equipCajado).cor);
+            // Pecas equipadas na Bolsa (arma/escudo/roupa, Lote
+            // 14): caminho exato por id do save, sem passar cor
+            // de peca que nao existe mais nem adivinhar tier.
+            heroiObj = ModelosQuest.CriarHeroiEquipado(
+                save.heroi, save);
             heroiObj.transform.SetParent(transform, false);
             heroiObj.transform.localScale = Vector3.one * 1.28f;
             heroiT = heroiObj.transform;
@@ -887,7 +903,10 @@ namespace QuestForHer
         // Retorna texto para a mensagem de recompensa.
         string GanharEquipamento(int id)
         {
-            if (id < 0)
+            // Id fora do catalogo atual (sorteio antigo) nunca
+            // entra na Bolsa nem vira outra peca pelo clamp do
+            // EquipPorId: vende como repetido, igual ao -1.
+            if (id < 0 || id >= Catalogo.Equipamentos.Length)
             {
                 save.ouro += 250;
                 return "\nEquipamento repetido vendido por 250 de ouro.";

@@ -110,16 +110,23 @@ namespace QuestForHer
         public List<bool> habilidades = new List<bool> { false, false, false, false, false };
         public int armaNivel;
         public int escudoNivel;
+        // Lote 14: nao ha cajado (so arma, escudo e roupa). Os
+        // campos cajadoNivel/equipCajado ficam no save SO para o
+        // JSON antigo carregar sem erro; ninguem le o valor e o
+        // Normalizar zera equipCajado e tira os ids 30-39 da
+        // lista. Nao renumerar nada: arma 0-9, escudo 10-19 e
+        // roupa 20-29 continuam os mesmos ids de sempre.
         public int cajadoNivel;
         public int armaduraNivel;
         // Lote 3: equipamentos colecionaveis da Bolsa. ids do catalogo
-        // (slot*10 + tier): 0-9 armas, 10-19 escudos, 20-29 roupas,
-        // 30-39 cajados. armaNivel etc. ficam so para migrar save antigo.
-        public List<int> equipamentos = new List<int> { 0, 10, 20, 30 };
+        // (slot*10 + tier): 0-9 armas, 10-19 escudos, 20-29 roupas
+        // (30 pecas, Lote 14). armaNivel etc. ficam so para migrar
+        // save antigo.
+        public List<int> equipamentos = new List<int> { 0, 10, 20 };
         public int equipArma = 0;
         public int equipEscudo = 10;
         public int equipRoupa = 20;
-        public int equipCajado = 30;
+        public int equipCajado = -1; // legado, ver acima
         // Ate o Lote 3: uma missao por vez, paga sozinha ao completar.
         // Ficam so para migrar o save antigo sem perder progresso.
         public int missaoAtual = -1;
@@ -360,14 +367,24 @@ namespace QuestForHer
             tutorialDicasAprendidas &= (1 << 9) - 1;
             tutorialPartidas = Mathf.Clamp(tutorialPartidas, 0, 999);
             if (equipamentos == null) equipamentos = new List<int>();
+            // Lote 14 (migracao sem cajado): id fora do catalogo
+            // atual (30-39 do cajado antigo, negativo, editado)
+            // sai da lista e repetido nao infla a colecao x/30.
+            // Idempotente: rodar de novo nao muda mais nada, e a
+            // peca equipada dos 3 slots continua a mesma.
+            var equipamentosOk = new List<int>();
+            foreach (int id in equipamentos)
+                if (id >= 0 && id < Catalogo.Equipamentos.Length &&
+                    !equipamentosOk.Contains(id))
+                    equipamentosOk.Add(id);
+            equipamentos = equipamentosOk;
             // Peca inicial de cada slot sempre na Bolsa.
-            for (int slot = 0; slot < 4; slot++)
+            for (int slot = 0; slot < 3; slot++)
                 if (!equipamentos.Contains(slot * 10)) equipamentos.Add(slot * 10);
-            equipamentos.RemoveAll(id => id < 0 || id >= Catalogo.Equipamentos.Length);
             equipArma = GarantirEquipado(equipArma, 0);
             equipEscudo = GarantirEquipado(equipEscudo, 1);
             equipRoupa = GarantirEquipado(equipRoupa, 2);
-            equipCajado = GarantirEquipado(equipCajado, 3);
+            equipCajado = -1; // legado do save antigo, sem uso
             tamanhoTexto = Mathf.Clamp(tamanhoTexto, 0, 2);
             qualidadeGrafica = Mathf.Clamp(qualidadeGrafica, 0, 3);
         }
@@ -409,7 +426,7 @@ namespace QuestForHer
     }
 
     // Peca de equipamento colecionavel da Bolsa (Lote 3).
-    // slot: 0 arma, 1 escudo, 2 roupa/armadura, 3 cajado.
+    // slot: 0 arma, 1 escudo, 2 roupa/armadura (Lote 14: sem cajado).
     public class EquipDef
     {
         public int id;
@@ -435,9 +452,8 @@ namespace QuestForHer
         public string modelo;
         public string pasta;
         // Socket onde a peca encaixa no heroi:
-        // "SocketMaoDireita" (arma do pai / cajado da mae),
-        // "SocketMaoEsquerda" (escudo), "SocketCostas" (a outra
-        // arma/cajado, diagonal nas costas) ou "SocketCorpo"
+        // "SocketMaoDireita" (arma, nos dois herois),
+        // "SocketMaoEsquerda" (escudo) ou "SocketCorpo"
         // (roupa: capa/manto/armadura sobreposta). Ver
         // ModelosQuest.AplicarEquipamento e o LEIA-ME de
         // Modelos3D/Equipamentos.
@@ -615,7 +631,7 @@ namespace QuestForHer
         {
             "Espada de Lava + Resistência ao Fogo",
             "Botas do Passo Leve",
-            "Cajado da Tempestade + Bênção das Marés",
+            "Bênção das Marés + Amuleto da Tempestade",
             "Armadura de Carvalho + Pele de Carvalho",
             "Escudo Glacial + Coração Gelado"
         };
@@ -638,20 +654,19 @@ namespace QuestForHer
             new ItemDef("Pergaminho de Viagem", "Volta na hora para o Vilarejo Inicial (fora de batalha).", 80)
         };
 
-        // Equipamentos do ferreiro: 4 pecas x niveis 0..5 (provisorio)
-        public static readonly string[] NomesPeca = { "Arma", "Escudo", "Roupa", "Cajado" };
+        // Equipamentos do ferreiro: 3 pecas x niveis 0..5 (provisorio,
+        // legado; o catalogo colecionavel abaixo e o que vale)
+        public static readonly string[] NomesPeca = { "Arma", "Escudo", "Roupa" };
         public static readonly string[,] NomesEquipamento =
         {
             { "Espada de Madeira", "Espada Curta", "Espada de Ferro", "Espada de Aço", "Espada Rúnica", "Espada Real" },
             { "Escudo de Madeira", "Escudo Reforçado", "Escudo de Ferro", "Escudo de Aço", "Escudo Rúnico", "Escudo Real" },
-            { "Cajado Simples", "Cajado de Carvalho", "Cajado de Cristal", "Cajado Rúnico", "Cajado do Arcanjo", "Cajado Real" },
             { "Roupa de Viagem", "Armadura de Couro", "Couro Reforçado", "Cota de Malha", "Armadura de Placas", "Armadura Real" }
         };
         public static readonly int[,] BonusEquipamento =
         {
             { 0, 3, 6, 10, 15, 21 },   // arma -> ataque
             { 1, 3, 5, 8, 11, 15 },    // escudo -> defesa
-            { 1, 3, 6, 10, 15, 21 },   // cajado -> magia
             { 0, 2, 4, 7, 10, 14 }     // armadura -> defesa
         };
         // preco para subir DO nivel i para i+1
@@ -659,10 +674,11 @@ namespace QuestForHer
 
         // ----- Equipamentos colecionaveis (Lote 3) -----
         // 10 pecas por slot em escada de poder, nomes por elemento/
-        // regiao. Extensivel: acrescentar tier novo e so estender as
-        // listas (ids sao slot*10+tier; nao renumerar os existentes).
+        // regiao. Lote 14: 3 slots (arma/escudo/roupa), 30 pecas;
+        // ids slot*10+tier sem renumerar (save antigo mantem as
+        // pecas 0-29 e perde so as 30-39 do cajado, no Normalizar).
         public static readonly string[] NomesSlotEquip =
-            { "Armas", "Escudos", "Roupas", "Cajados" };
+            { "Armas", "Escudos", "Roupas" };
         public static readonly string[] NomesRaridade =
             { "Comum", "Incomum", "Raro", "Épico", "Lendário", "Mítico" };
         public static readonly Color[] CoresRaridade =
@@ -702,12 +718,7 @@ namespace QuestForHer
                         "Manto de Cinzas", "Manto do Oásis",
                         "Capa das Marés", "Manto da Floresta",
                         "Manto de Neve Eterna", "Armadura Rúnica",
-                        "Armadura Real", "Manto do Amanhecer" },
-                new[] { "Cajado Simples", "Cajado de Carvalho",
-                        "Cajado de Brasa Viva", "Cajado do Gênio",
-                        "Cajado da Tempestade", "Cajado da Árvore Sagrada",
-                        "Cajado de Cristal Glacial", "Cajado Rúnico",
-                        "Cajado da Estrela Real", "Cajado do Amanhecer" }
+                        "Armadura Real", "Manto do Amanhecer" }
             };
             string[] origens =
             {
@@ -751,14 +762,9 @@ namespace QuestForHer
                         "Roupa_2_MantoCinzas", "Roupa_3_MantoOasis",
                         "Roupa_4_CapaMares", "Roupa_5_MantoFloresta",
                         "Roupa_6_MantoNeveEterna", "Roupa_7_ArmaduraRunica",
-                        "Roupa_8_ArmaduraReal", "Roupa_9_MantoAmanhecer" },
-                new[] { "Cajado_0_Simples", "Cajado_1_Carvalho",
-                        "Cajado_2_BrasaViva", "Cajado_3_DoGenio",
-                        "Cajado_4_Tempestade", "Cajado_5_ArvoreSagrada",
-                        "Cajado_6_CristalGlacial", "Cajado_7_Runico",
-                        "Cajado_8_EstrelaReal", "Cajado_9_DoAmanhecer" }
+                        "Roupa_8_ArmaduraReal", "Roupa_9_MantoAmanhecer" }
             };
-            string[] pastas = { "Armas", "Escudos", "Roupas", "Cajados" };
+            string[] pastas = { "Armas", "Escudos", "Roupas" };
             // Cor do detalhe (gema/emblema) por tier: contrasta com
             // a cor principal para a peca ler de longe no mapa.
             Color[] coresDetalhe =
@@ -770,7 +776,7 @@ namespace QuestForHer
                 new Color(0.88f, 0.22f, 0.28f), new Color(1.00f, 0.90f, 0.55f)
             };
             var lista = new List<EquipDef>();
-            for (int slot = 0; slot < 4; slot++)
+            for (int slot = 0; slot < 3; slot++)
             {
                 for (int tier = 0; tier < 10; tier++)
                 {
@@ -788,15 +794,27 @@ namespace QuestForHer
                     e.descricao = "Peça " + origens[tier] + ", " +
                         NomesRaridade[RaridadeDoTier(tier)].ToLower() +
                         ". Guarde na Bolsa e equipe quando quiser.";
-                    if (slot == 0) { e.ataque = poder[tier]; e.magia = tier / 3; }
+                    // Lote 14 (sem cajado): a Magia que era do
+                    // cajado foi redistribuida p/ arma (lamina
+                    // encantada, 55% do poder) e roupa (amuleto/
+                    // manto, 1+tier). Tier 0-1 ficam iguais ao
+                    // inicio antigo; no tier 9 sao 28 de Magia de
+                    // equipamento contra 39 de antes (simulacao
+                    // em ferramentas/simular_lote14_bolsa.py:
+                    // chefes duram +0,1 a +1,3 turnos, vitoria
+                    // mantida nos dois herois).
+                    if (slot == 0)
+                    {
+                        e.ataque = poder[tier];
+                        e.magia = Mathf.RoundToInt(poder[tier] * 0.55f);
+                    }
                     if (slot == 1) { e.defesa = poderDefesa[tier]; e.hpBonus = tier * 3; }
                     if (slot == 2)
                     {
                         e.defesa = Mathf.Max(0, poderDefesa[tier] - 1);
                         e.hpBonus = tier * 5;
-                        e.magia = tier / 4;
+                        e.magia = 1 + tier;
                     }
-                    if (slot == 3) { e.magia = poder[tier] + 1; e.ataque = tier / 4; }
                     lista.Add(e);
                 }
             }
@@ -808,20 +826,17 @@ namespace QuestForHer
             return Equipamentos[Mathf.Clamp(id, 0, Equipamentos.Length - 1)];
         }
 
-        // Lote 10: socket padrao de cada slot. Arma e cajado
-        // disputam a mao direita: quem vai na mao e a peca do
-        // oficio do heroi (pai = espada, mae = cajado) e a outra
-        // vai diagonal nas costas - as duas aparecem sempre, e a
-        // mesma peca aparece no mapa, na batalha e na previa da
-        // Bolsa. O ModelosQuest decide mao x costas pelo heroi.
+        // Socket padrao de cada slot (Lote 14, sem cajado): arma
+        // na mao direita dos dois herois, escudo na esquerda,
+        // roupa no corpo - a mesma peca no mapa, na batalha e
+        // na previa da Bolsa.
         public static string SocketDoSlot(int slot)
         {
             switch (slot)
             {
-                case 0: return "SocketMaoDireita";   // arma
                 case 1: return "SocketMaoEsquerda";  // escudo
                 case 2: return "SocketCorpo";        // roupa
-                default: return "SocketMaoDireita";  // cajado
+                default: return "SocketMaoDireita";  // arma
             }
         }
 
@@ -844,10 +859,9 @@ namespace QuestForHer
         {
             switch (slot)
             {
-                case 0: return "IconeArma";
                 case 1: return "IconeEscudo";
                 case 2: return "IconeRoupa";
-                default: return "IconeCajado";
+                default: return "IconeArma";
             }
         }
 
@@ -855,10 +869,9 @@ namespace QuestForHer
         {
             switch (slot)
             {
-                case 0: return s.equipArma;
                 case 1: return s.equipEscudo;
                 case 2: return s.equipRoupa;
-                default: return s.equipCajado;
+                default: return s.equipArma;
             }
         }
 
@@ -872,7 +885,7 @@ namespace QuestForHer
             tierMin = Mathf.Clamp(tierMin, 0, 9);
             for (int tentativa = 0; tentativa < 24; tentativa++)
             {
-                int slot = UnityEngine.Random.Range(0, 4);
+                int slot = UnityEngine.Random.Range(0, 3); // Lote 14: sem cajado
                 int tier = UnityEngine.Random.Range(tierMin, tierMax + 1);
                 int id = slot * 10 + tier;
                 if (!s.equipamentos.Contains(id)) return id;
@@ -1159,8 +1172,7 @@ namespace QuestForHer
             int baseAtk = s.heroi == 0 ? 14 : 11;
             int crescimento = (s.nivel - 1) * (s.heroi == 0 ? 2 : 1) + (s.nivel - 1) / 2;
             int total = baseAtk + crescimento
-                + Catalogo.EquipPorId(s.equipArma).ataque
-                + Catalogo.EquipPorId(s.equipCajado).ataque;
+                + Catalogo.EquipPorId(s.equipArma).ataque;
             if (s.TemHabilidade(0)) total += 8; // Espada de Lava
             return total;
         }
@@ -1180,11 +1192,12 @@ namespace QuestForHer
         {
             int baseMag = s.heroi == 0 ? 9 : 15;
             int crescimento = (s.nivel - 1) * (s.heroi == 0 ? 1 : 2);
+            // Lote 14: Magia vem do nivel + arma encantada +
+            // roupa/amuleto (sem cajado; ver CriarEquipamentos).
             int total = baseMag + crescimento
-                + Catalogo.EquipPorId(s.equipCajado).magia
                 + Catalogo.EquipPorId(s.equipArma).magia
                 + Catalogo.EquipPorId(s.equipRoupa).magia;
-            if (s.TemHabilidade(2)) total += 5; // Cajado da Tempestade
+            if (s.TemHabilidade(2)) total += 5; // Amuleto da Tempestade
             return total;
         }
 

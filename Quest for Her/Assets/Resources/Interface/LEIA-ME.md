@@ -1,4 +1,4 @@
-# Interface — kit de imagens (Lote 13, vale o zip mais recente)
+# Interface — kit de imagens (Lote 14, vale o zip mais recente)
 
 Extraia o zip do kit **dentro de `Quest for Her/`** para os PNGs caírem
 nesta pasta (`Assets/Resources/Interface/`), com os nomes exatos abaixo.
@@ -26,14 +26,15 @@ Play de novo (o cache de imagens limpa a cada Play).
 | `BotaoEquipar.png` | Botão EQUIPAR da Bolsa | Largo verde/dourado, **sem texto** (o código escreve EQUIPAR) |
 | `BotaoAbaAtiva.png` | Aba, slot e linha selecionada da Bolsa | Largo âmbar/dourado, sem texto |
 | `BotaoAcaoFoco.png` | Botão com foco do controle | Madeira clara com aro dourado aceso, sem texto |
-| `MolduraPrevia.png` | Moldura da prévia 3D do herói na Bolsa | Em pé, **centro vazado** (o herói aparece no meio) |
+| `PergaminhoBolsa.png` | Fundo do detalhe da peça na Bolsa nova (direita) | Quadrado 768, pergaminho claro com borda ornamental, **sem texto** (zip QuestForHer_Bolsa.zip) |
+| `MolduraCirculoEquip.png` | Aro dos 3 círculos Arma/Escudo/Roupa da prévia da Bolsa | Quadrado 512, **fundo e centro transparentes**, aro dourado (zip QuestForHer_Bolsa.zip) |
+| `MolduraPrevia.png` | (Legado) moldura antiga da prévia; a Bolsa nova não usa mais | Pode ficar na pasta, sem efeito |
 | `IconeArma.png` | Slot Armas da Bolsa | Quadrado, espada em ficha de madeira/dourado |
 | `IconeEscudo.png` | Slot Escudos da Bolsa | Quadrado, escudo com coração |
 | `IconeRoupa.png` | Slot Roupas da Bolsa | Quadrado, capa vermelha + ombreira |
-| `IconeCajado.png` | Slot Cajados da Bolsa | Quadrado, cajado com estrela |
 | `RetratoPai.png` | Retrato do Pai no círculo do HUD (e batalha/Bolsa/mapa) | Quadrado 1024, cantos transparentes, sem texto |
 | `RetratoMae.png` | Retrato da Mãe no círculo do HUD (e batalha/Bolsa/mapa) | Quadrado 1024, cantos transparentes, sem texto |
 
-São 24 imagens (22 até o Lote 10 + 2 retratos no Lote 13; bases de botão/painel refeitas no Lote 13). Os IconeCasa*.png não são mais usados desde o Lote 12. Nome diferente do da tabela = o jogo ignora e usa o
+São 25 imagens em uso (sem o IconeCajado, aposentado no Lote 14 junto com o cajado; + PergaminhoBolsa e MolduraCirculoEquip no zip QuestForHer_Bolsa.zip, extrair dentro de `Quest for Her/`). Os ícones das 30 peças ficam em `Equipamentos/<modelo>.png` (zip de ícones; os Cajado_*.png antigos podem ser apagados). Os IconeCasa*.png não são mais usados desde o Lote 12. Nome diferente do da tabela = o jogo ignora e usa o
 desenho por código, então confira o nome exato (maiúsculas incluídas)
 antes de subir pelo GitHub Desktop.
