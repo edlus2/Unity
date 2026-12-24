@@ -10742,10 +10742,10 @@ public class HUDXbox : MonoBehaviour
         DadosLider dadosEq = perfil.ObterLiderEquipado();
         DesenharCaixaPoder(caixaPoder1, perfil.liderEquipadoId, 1,
             Btn("PODER 1 [B]", "PODER 1 [R]"),
-            dadosEq.descricaoPoder1.ToUpperInvariant(), cd1);
+            dadosEq.descricaoPoder1, cd1);
         DesenharCaixaPoder(caixaPoder2, perfil.liderEquipadoId, 2,
             Btn("PODER 2 [Y]", "PODER 2 [T]"),
-            dadosEq.descricaoPoder2.ToUpperInvariant(), cd2);
+            dadosEq.descricaoPoder2, cd2);
 
         // Acabamento dos poderes: borda (dourada quando pronto) e barrinha
         // de recarga no rodapé da própria caixa.
@@ -11205,7 +11205,7 @@ public class HUDXbox : MonoBehaviour
     {
         bool pronto = cooldown == "PRONTO";
         titulo = IdiomaOrbit.Traduzir(titulo); // idioma (pronto ja conferido acima)
-        nomePoder = IdiomaOrbit.Traduzir(nomePoder);
+        nomePoder = IdiomaOrbit.Traduzir(nomePoder).ToUpperInvariant();
         cooldown = IdiomaOrbit.Traduzir(cooldown);
         Texture2D imagem = ObterImagemPoder(liderId, numeroPoder);
         if (imagem == null)
@@ -11213,7 +11213,7 @@ public class HUDXbox : MonoBehaviour
             GUIStyle stCaixaPoder = new GUIStyle(
                 pronto ? estiloPoderPronto : estiloPoderRecarga);
             stCaixaPoder.padding = new RectOffset(4, 4, 4, 4);
-            stCaixaPoder.clipping = TextClipping.Overflow;
+            stCaixaPoder.clipping = TextClipping.Clip;
             stCaixaPoder.wordWrap = false;
             EncolherFonteParaCaber(stCaixaPoder, titulo, caixa.width - 8f, 9);
             EncolherFonteParaCaber(stCaixaPoder, nomePoder, caixa.width - 8f, 9);
@@ -11253,6 +11253,7 @@ public class HUDXbox : MonoBehaviour
 
         GUIStyle stNomePoder = EstiloTextoBatalha(13,
             pronto ? Color.green : new Color(0.75f, 0.80f, 0.85f));
+        stNomePoder.clipping = TextClipping.Clip;
         EncolherFonteParaCaber(stNomePoder, nomePoder, textoW, 8);
         if (estreita) stNomePoder.alignment = TextAnchor.MiddleCenter;
         GUI.Label(new Rect(textoX, textoY + (estreita ? 14f : 24f), textoW, 18f),
