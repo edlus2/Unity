@@ -231,11 +231,11 @@ namespace QuestForHer
                 float u = x / (float)n;
                 float v = y / (float)n;
                 float t = Fbm(u, v, 4, 11, 4) * 0.75f + Fbm(u, v, 32, 12, 3) * 0.25f;
-                Color cor = Rampa(t, new Color(0.23f, 0.52f, 0.20f),
-                                  new Color(0.38f, 0.68f, 0.26f),
-                                  new Color(0.58f, 0.82f, 0.34f));
+                Color cor = Rampa(t, new Color(0.15f, 0.40f, 0.16f),
+                                  new Color(0.27f, 0.55f, 0.22f),
+                                  new Color(0.42f, 0.68f, 0.29f));
                 if (Fbm(u, v, 2, 13, 3) > 0.58f)
-                    cor = Misturar(cor, new Color(0.72f, 0.82f, 0.34f), 0.45f);
+                    cor = Misturar(cor, new Color(0.55f, 0.68f, 0.30f), 0.40f);
                 if (Fbm(u, v, 5, 14, 3) > 0.72f) // terra aparecendo
                     cor = Misturar(cor, new Color(0.62f, 0.50f, 0.32f), 0.45f);
                 px[y * n + x] = cor;
@@ -440,12 +440,12 @@ namespace QuestForHer
                 float t = Fbm(u, v, 6, semente, 4) * 0.65f +
                           Fbm(u, v, 24, semente + 1, 3) * 0.35f;
                 Color cor = pedra
-                    ? Rampa(t, new Color(0.42f, 0.44f, 0.50f),
-                            new Color(0.62f, 0.65f, 0.70f),
-                            new Color(0.82f, 0.85f, 0.90f))
-                    : Rampa(t, new Color(0.48f, 0.36f, 0.22f),
-                            new Color(0.68f, 0.54f, 0.36f),
-                            new Color(0.84f, 0.70f, 0.48f));
+                    ? Rampa(t, new Color(0.30f, 0.32f, 0.38f),
+                            new Color(0.46f, 0.49f, 0.55f),
+                            new Color(0.64f, 0.67f, 0.72f))
+                    : Rampa(t, new Color(0.34f, 0.24f, 0.15f),
+                            new Color(0.52f, 0.40f, 0.26f),
+                            new Color(0.70f, 0.56f, 0.39f));
                 if (pedra)
                 {
                     int cy = Mathf.FloorToInt(v * 5f);
@@ -460,12 +460,12 @@ namespace QuestForHer
                 float borda = Mathf.Clamp01((Mathf.Abs(u - 0.5f) - 0.36f) / 0.14f);
                 cor = Misturar(cor, pedra ? new Color(0.30f, 0.32f, 0.38f)
                                           : new Color(0.38f, 0.30f, 0.20f),
-                               borda * 0.45f);
+                               borda * 0.65f);
                 if (!pedra)
                 {
                     float sulco = Mathf.Exp(
                         -Mathf.Pow(Mathf.Abs(u - 0.5f) - 0.20f, 2f) / 0.0012f);
-                    cor *= 1f - sulco * 0.07f; // trilhas de roda discretas
+                    cor *= 1f - sulco * 0.18f; // trilhas de roda visiveis
                 }
                 px[y * n + x] = cor;
             }

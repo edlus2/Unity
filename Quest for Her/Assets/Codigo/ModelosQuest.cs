@@ -138,8 +138,8 @@ namespace QuestForHer
             m.color = cor;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
             if (m.HasProperty("_Color")) m.SetColor("_Color", cor);
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.15f);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.15f);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.08f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.08f);
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
             if (emissivo > 0f && m.HasProperty("_EmissionColor"))
             {

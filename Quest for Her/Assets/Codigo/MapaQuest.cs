@@ -508,10 +508,10 @@ namespace QuestForHer
             luzGo.transform.rotation = Quaternion.Euler(52f, -32f, 0f);
             Light luz = luzGo.AddComponent<Light>();
             luz.type = LightType.Directional;
-            luz.intensity = 1.02f;
+            luz.intensity = 0.86f;
             luz.color = new Color(1f, 0.94f, 0.82f);
             luz.shadows = LightShadows.Soft;
-            RenderSettings.ambientLight = new Color(0.42f, 0.47f, 0.55f);
+            RenderSettings.ambientLight = new Color(0.30f, 0.34f, 0.40f);
             RenderSettings.fog = true;
             RenderSettings.fogColor = new Color(0.78f, 0.88f, 0.98f);
             RenderSettings.fogMode = FogMode.Linear;
@@ -545,7 +545,7 @@ namespace QuestForHer
             Vector3 dir = centro.normalized;
             if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
             float rotY = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
-            Color verde = new Color(0.72f, 0.95f, 0.66f);
+            Color verde = new Color(0.55f, 0.78f, 0.52f);
             float[] fatores = { 1.16f, 1.08f, 1f };
             float[] alturas = { 0.12f, 0.14f, 0.16f };
             for (int i = 0; i < 3; i++)
@@ -584,7 +584,7 @@ namespace QuestForHer
             ModelosQuest.PrimitivoTextura(PrimitiveType.Cube, raizMapa, "ChaoBase",
                 NoMapa(0f, -20f) + new Vector3(0f, -0.35f, 0f),
                 new Vector3(560f * EscalaMapa, 0.5f, 640f * EscalaMapa),
-                "grama_vila", 16f, new Color(0.80f, 0.90f, 0.78f));
+                "grama_vila", 16f, new Color(0.72f, 0.82f, 0.70f));
             // Mar turquesa ao sul (Ilhas) e biomas bem distintos/separados.
             GameObject mar = DiscoTextura(CentroIlhas, 86f * EscalaMapa,
                                           0.06f, "agua", Color.white, 14f,
@@ -605,9 +605,9 @@ namespace QuestForHer
                        "sombras_emissivo");
             // Vila central: campo verde proprio, anel de transicao
             DiscoTextura(Vector3.zero, 68f * EscalaMapa, 0.10f, "grama_vila",
-                         new Color(0.88f, 0.96f, 0.82f));
+                         new Color(0.82f, 0.90f, 0.78f));
             DiscoTextura(Vector3.zero, 61f * EscalaMapa, 0.16f, "grama_vila",
-                         Color.white, 9f);
+                         new Color(0.86f, 0.92f, 0.84f), 9f);
             CriarRio();
             // Ilhas (areia clara + grama) sobre o mar
             for (int i = 0; i < IlhasCentros.Length; i++)
@@ -615,7 +615,7 @@ namespace QuestForHer
                 DiscoTextura(IlhasCentros[i], IlhasRaios[i], 0.22f,
                              "areia_clara", Color.white);
                 DiscoTextura(IlhasCentros[i], IlhasRaios[i] * 0.80f, 0.30f,
-                             "grama_vila", new Color(0.90f, 1f, 0.88f), 9f);
+                             "grama_vila", new Color(0.80f, 0.88f, 0.78f), 9f);
             }
             // Redemoinho ao sul das Ilhas
             for (int i = 0; i < 3; i++)
@@ -658,7 +658,7 @@ namespace QuestForHer
             {
                 Vector3 p = PontoNoBioma(rng, CentroFloresta, 62f * EscalaMapa, 9f);
                 DiscoTextura(p, 7f, 0.18f, "grama_vila",
-                             new Color(0.92f, 1f, 0.85f), 8f);
+                             new Color(0.82f, 0.90f, 0.76f), 8f);
             }
         }
 
@@ -679,12 +679,12 @@ namespace QuestForHer
         {
             switch (regiao)
             {
-                case 1: return new Color(0.88f, 0.66f, 0.55f);
-                case 2: return new Color(1f, 0.94f, 0.80f);
-                case 4: return new Color(0.94f, 0.88f, 0.74f);
-                case 5: return new Color(0.85f, 0.93f, 1f);
-                case 6: return new Color(0.74f, 0.64f, 0.96f);
-                default: return new Color(1f, 0.96f, 0.90f);
+                case 1: return new Color(0.74f, 0.60f, 0.52f);
+                case 2: return new Color(0.86f, 0.80f, 0.68f);
+                case 4: return new Color(0.82f, 0.78f, 0.66f);
+                case 5: return new Color(0.74f, 0.82f, 0.90f);
+                case 6: return new Color(0.64f, 0.56f, 0.86f);
+                default: return new Color(0.88f, 0.84f, 0.78f);
             }
         }
 
@@ -692,17 +692,17 @@ namespace QuestForHer
         {
             switch (tipo)
             {
-                case TipoCasa.Batalha: return new Color(0.85f, 0.25f, 0.22f);
-                case TipoCasa.Evento: return new Color(0.95f, 0.80f, 0.20f);
-                case TipoCasa.Bau: return new Color(0.75f, 0.52f, 0.20f);
-                case TipoCasa.Neutra: return new Color(0.25f, 0.55f, 0.95f);
-                case TipoCasa.EntradaVilarejo: return new Color(0.35f, 0.85f, 0.45f);
-                case TipoCasa.Vilarejo: return new Color(0.95f, 0.95f, 0.90f);
-                case TipoCasa.Arena: return new Color(0.95f, 0.55f, 0.15f);
+                case TipoCasa.Batalha: return new Color(0.76f, 0.17f, 0.15f);
+                case TipoCasa.Evento: return new Color(0.85f, 0.66f, 0.12f);
+                case TipoCasa.Bau: return new Color(0.66f, 0.42f, 0.14f);
+                case TipoCasa.Neutra: return new Color(0.16f, 0.44f, 0.84f);
+                case TipoCasa.EntradaVilarejo: return new Color(0.22f, 0.70f, 0.34f);
+                case TipoCasa.Vilarejo: return new Color(0.80f, 0.78f, 0.70f);
+                case TipoCasa.Arena: return new Color(0.84f, 0.44f, 0.10f);
                 case TipoCasa.Subchefe: return new Color(0.55f, 0.10f, 0.12f);
-                case TipoCasa.Portao: return new Color(0.55f, 0.30f, 0.90f);
+                case TipoCasa.Portao: return new Color(0.46f, 0.24f, 0.80f);
                 case TipoCasa.ChefeFinal: return new Color(0.15f, 0.10f, 0.30f);
-                default: return Color.white;
+                default: return new Color(0.72f, 0.72f, 0.70f);
             }
         }
 
@@ -876,8 +876,8 @@ namespace QuestForHer
                         "Caminho", meio + new Vector3(0f, 0.10f, 0f),
                         new Vector3(3.1f, 0.12f, trecho),
                         TexturaCaminho(regiao),
-                        new Vector2(1f, trecho / 7f), TintCaminho(regiao),
-                        0f, null, 0.15f, new Vector3(0f, angulo, 0f), false);
+                        new Vector2(1f, trecho / 3.4f), TintCaminho(regiao),
+                        0f, null, 0.04f, new Vector3(0f, angulo, 0f), false);
                 }
             }
             foreach (CasaDados casa in Casas)
@@ -905,18 +905,18 @@ namespace QuestForHer
                     casa.Posicao + new Vector3(0f, 0.07f, 0f),
                     new Vector3((raio + 0.70f) * 2f, 0.10f,
                                 (raio + 0.70f) * 2f),
-                    texJuncao, 5f, tintJuncao, 0f, null, 0.15f,
+                    texJuncao, 5f, tintJuncao, 0f, null, 0.04f,
                     Vector3.zero, false);
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
                     "CasaBase" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.26f, 0f),
                     new Vector3(raio * 2.16f, 0.40f, raio * 2.16f),
-                    new Color(0.55f, 0.38f, 0.20f), 0.08f);
+                    new Color(0.46f, 0.31f, 0.16f), 0.08f);
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
                     "CasaAro" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.48f, 0f),
                     new Vector3(raio * 2.02f, 0.16f, raio * 2.02f),
-                    new Color(0.92f, 0.70f, 0.28f), 0.35f, Vector3.zero,
+                    new Color(0.80f, 0.58f, 0.20f), 0.35f, Vector3.zero,
                     false);
                 GameObject disco = ModelosQuest.Primitivo(PrimitiveType.Cylinder,
                     raizMapa, "Casa" + casa.id,
@@ -932,8 +932,8 @@ namespace QuestForHer
                 }
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "CasaCentro" + casa.id,
                     casa.Posicao + new Vector3(0f, 0.65f, 0f),
-                    new Vector3(raio * 1.15f, 0.08f, raio * 1.15f),
-                    new Color(0.96f, 0.91f, 0.78f), 0f, Vector3.zero, false);
+                    new Vector3(raio * 0.74f, 0.08f, raio * 0.74f),
+                    new Color(0.87f, 0.79f, 0.62f), 0f, Vector3.zero, false);
                 // Icone do tipo: imagem do kit de interface se existir
                 // (Resources/Interface/IconeCasa*.png), senao o icone
                 // 3D por codigo abaixo.
@@ -1942,19 +1942,19 @@ namespace QuestForHer
             // Chao, praca e caminhos em cruz
             ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, t, "ChaoInterno",
                 new Vector3(0f, 0.02f, 0f), new Vector3(72f, 0.10f, 72f),
-                "grama_vila", 9f, Color.white);
+                "grama_vila", 9f, new Color(0.86f, 0.92f, 0.84f));
             ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, t, "Praca",
                 new Vector3(0f, 0.10f, 0f), new Vector3(17f, 0.10f, 17f),
-                "calcamento", 8f, Color.white);
+                "calcamento", 8f, new Color(0.88f, 0.84f, 0.78f));
             ModelosQuest.PrimitivoTexturaUV(PrimitiveType.Cube, t, "CaminhoNS",
                 new Vector3(0f, 0.09f, 0f), new Vector3(4.4f, 0.08f, 58f),
-                "terra_caminho", new Vector2(1f, 58f / 6f),
-                new Color(1f, 0.96f, 0.90f));
+                "terra_caminho", new Vector2(1f, 58f / 4.6f),
+                new Color(0.88f, 0.84f, 0.78f), 0f, null, 0.04f);
             // Girado 90 graus p/ o u da textura atravessar a largura
             ModelosQuest.PrimitivoTexturaUV(PrimitiveType.Cube, t, "CaminhoLO",
                 new Vector3(0f, 0.09f, 0f), new Vector3(4.4f, 0.08f, 58f),
-                "terra_caminho", new Vector2(1f, 58f / 6f),
-                new Color(1f, 0.96f, 0.90f), 0f, null, 0.15f,
+                "terra_caminho", new Vector2(1f, 58f / 4.6f),
+                new Color(0.88f, 0.84f, 0.78f), 0f, null, 0.04f,
                 new Vector3(0f, 90f, 0f));
 
             // Predios dos servicos + casa do heroi
