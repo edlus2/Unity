@@ -49,6 +49,30 @@ namespace QuestForHer
             new Dictionary<string, GameObject>();
         static readonly HashSet<string> PrefabsAusentes =
             new HashSet<string>();
+        // Lote 16 (pacote RPG Tiny Fantasy Forest PBR): prefabs do
+        // pacote importado pelo Edlu em
+        // Resources/Modelos3D/RPG Tiny Fantasy Forest PBR/. O pacote
+        // nao esta no staging: o codigo carrega em runtime no PC
+        // dele e quem chama usa o provisorio se voltar null. Cache
+        // por nome do prefab (sem depender da subpasta), indice do
+        // LoadAll feito 1x por Play, materiais refeitos pelo codigo
+        // (nunca o material URP original, risco rosa) e logs 1x por
+        // prefab. Tudo limpo em LimparCaches, como os demais.
+        const string PastaPacote =
+            "Modelos3D/RPG Tiny Fantasy Forest PBR";
+        static readonly Dictionary<string, GameObject> CachePacote =
+            new Dictionary<string, GameObject>(
+                System.StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<string, Material>
+            CacheMateriaisPacote = new Dictionary<string, Material>();
+        static readonly HashSet<string> PacoteLogAchado =
+            new HashSet<string>();
+        static readonly HashSet<string> PacoteLogFaltando =
+            new HashSet<string>();
+        static readonly HashSet<string> PacoteLogAviso =
+            new HashSet<string>();
+        static bool pacoteIndexado;
+        static int pacoteInstancias;
         // Contadores do Lote 11 p/ o log de contagem no Console
         // (RegistrarContagemDesempenho). Zerados em LimparCaches,
         // que o bootstrap chama antes de construir o mapa.
@@ -84,6 +108,9 @@ namespace QuestForHer
                 prefabsCarregados + " carregados / " +
                 prefabsReutilizados + " reutilizados / " +
                 prefabsAusentesEvitados + " ausentes sem nova busca, " +
+                "pacote " + CachePacote.Count + " prefab(s) em cache" +
+                " / " + pacoteInstancias + " instancia(s) / " +
+                CacheMateriaisPacote.Count + " material(is), " +
                 TexturasQuest.ResumoDesempenho() + ".";
         }
 
@@ -109,6 +136,13 @@ namespace QuestForHer
             CacheMalhasPrimitivas.Clear();
             CachePrefabs.Clear();
             PrefabsAusentes.Clear();
+            CachePacote.Clear();
+            CacheMateriaisPacote.Clear();
+            PacoteLogAchado.Clear();
+            PacoteLogFaltando.Clear();
+            PacoteLogAviso.Clear();
+            pacoteIndexado = false;
+            pacoteInstancias = 0;
             shaderBase = null;
             shaderTransparente = null;
             materiaisCriados = 0;
@@ -734,6 +768,671 @@ namespace QuestForHer
             instancia.transform.localPosition = new Vector3(
                 -limites.center.x, -limites.min.y, -limites.center.z);
             return raiz;
+        }
+
+        // ---------------- Pacote Tiny Fantasy Forest (Lote 16) ----
+        // API publica combinada com a outra frente:
+        //   TentarPacote(nome, pai, posicao, alturaAlvo, rotacaoY,
+        //                tint) -> instancia normalizada ou null
+        //   PacoteTem(nome) -> so consulta, nao instancia
+        // nomePrefab e so o nome (ex.: "Tree02", "Rock01",
+        // "Bridge06"), sem pasta e sem extensao. posicao e local
+        // ao pai: o centro X/Z dos bounds vai nela e a base
+        // (bounds.min.y) apoia em posicao.y. alturaAlvo > 0 escala
+        // uniforme ate essa altura de bounds; alturaAlvo <= 0
+        // mantem a escala original do prefab (peca plana tipo
+        // Ocean/Road/Shore deve usar <= 0, senao a altura fina
+        // estica a peca inteira). tint null = sem tint; com tint,
+        // multiplica a cor base do material original. Null limpo
+        // se o prefab nao existir: fallback e de quem chama.
+
+        public static bool PacoteTem(string nomePrefab)
+        {
+            return ObterPrefabPacote(nomePrefab) != null;
+        }
+
+        public static GameObject TentarPacote(string nomePrefab,
+            Transform pai, Vector3 posicao, float alturaAlvo,
+            float rotacaoY, Color? tint)
+        {
+            string nome = NormalizarNomePacote(nomePrefab);
+            GameObject prefab = ObterPrefabPacote(nome);
+            if (prefab == null) return null;
+
+            GameObject raiz = new GameObject(nome);
+            raiz.transform.SetParent(pai, false);
+            raiz.transform.localPosition = posicao;
+            raiz.transform.localRotation =
+                Quaternion.Euler(0f, rotacaoY, 0f);
+            raiz.transform.localScale = Vector3.one;
+
+            GameObject instancia = Object.Instantiate(prefab);
+            instancia.name = nome + "_Pacote";
+            // Prefab salvo desativado nao renderiza nem entra nos
+            // bounds (RenderersMalha so ve objeto ativo).
+            instancia.SetActive(true);
+            LimparImportado(instancia, nome);
+            RemoverColisoresPacote(instancia);
+            instancia.transform.SetParent(raiz.transform, false);
+            // Posicao do prefab e descartada (bounds recentram);
+            // rotacao e escala proprias do prefab sao preservadas
+            // (FBX/prefab pode nascer virado ou em outra unidade).
+            instancia.transform.localPosition = Vector3.zero;
+
+            if (!TrocarMateriaisPacote(instancia, nome, tint))
+            {
+                Object.Destroy(raiz);
+                return null;
+            }
+
+            Bounds limites;
+            if (!BoundsPacote(instancia, out limites))
+            {
+                AvisoPacoteUmaVez("sem-malha:" + nome,
+                    "[Quest] pacote " + nome + " sem renderer de " +
+                    "malha; instancia descartada, fallback de quem " +
+                    "chamou.");
+                Object.Destroy(raiz);
+                return null;
+            }
+            if (alturaAlvo > 0f)
+            {
+                if (limites.size.y > 0.001f)
+                {
+                    float fator = alturaAlvo / limites.size.y;
+                    Vector3 escala = instancia.transform.localScale;
+                    instancia.transform.localScale = new Vector3(
+                        escala.x * fator, escala.y * fator,
+                        escala.z * fator);
+                }
+                else
+                {
+                    AvisoPacoteUmaVez("plano:" + nome,
+                        "[Quest] pacote " + nome + " e plano (altura " +
+                        "de bounds quase zero); mantida a escala " +
+                        "original em vez de esticar pela alturaAlvo.");
+                }
+            }
+            if (!BoundsPacote(instancia, out limites))
+            {
+                AvisoPacoteUmaVez("sem-malha:" + nome,
+                    "[Quest] pacote " + nome + " sem renderer de " +
+                    "malha; instancia descartada, fallback de quem " +
+                    "chamou.");
+                Object.Destroy(raiz);
+                return null;
+            }
+            // Desloca em espaco da raiz: centro X/Z na origem da
+            // raiz (que esta em posicao, ja girada) e base no y 0
+            // local. InverseTransformPoint cobre a rotacao Y e um
+            // pai deslocado/girado em Y; pai com escala nao unitaria
+            // ou rotacao fora de Y deixa a alturaAlvo aproximada.
+            Vector3 centroLocal =
+                raiz.transform.InverseTransformPoint(limites.center);
+            Vector3 baseLocal = raiz.transform.InverseTransformPoint(
+                new Vector3(limites.center.x, limites.min.y,
+                            limites.center.z));
+            instancia.transform.localPosition += new Vector3(
+                -centroLocal.x, -baseLocal.y, -centroLocal.z);
+            pacoteInstancias++;
+            return raiz;
+        }
+
+        static string NormalizarNomePacote(string nomePrefab)
+        {
+            if (string.IsNullOrEmpty(nomePrefab)) return "";
+            string nome = nomePrefab.Trim();
+            if (nome.EndsWith(".prefab",
+                    System.StringComparison.OrdinalIgnoreCase))
+                nome = nome.Substring(0, nome.Length - 7);
+            int barra = nome.LastIndexOf('/');
+            if (barra >= 0 && barra < nome.Length - 1)
+                nome = nome.Substring(barra + 1);
+            return nome.Trim();
+        }
+
+        // Busca sem depender da subpasta exata: 1) cache por nome;
+        // 2) caminhos candidatos sob a pasta do pacote (categoria
+        // provavel pelo prefixo primeiro, depois as demais); 3) se
+        // nada achar, Resources.LoadAll da pasta do pacote 1 unica
+        // vez por Play, indexando por nome (cobre subpasta nao
+        // prevista, ex.: pasta extra dentro do pacote). Log 1x por
+        // prefab achado ou faltando.
+        static GameObject ObterPrefabPacote(string nomePrefab)
+        {
+            string nome = NormalizarNomePacote(nomePrefab);
+            if (nome.Length == 0) return null;
+
+            GameObject prefab;
+            if (CachePacote.TryGetValue(nome, out prefab))
+            {
+                if (prefab != null) return prefab;
+                // Destruido entre Plays sem LimparCaches: invalida
+                // o indice p/ o LoadAll poder rodar de novo.
+                CachePacote.Remove(nome);
+                pacoteIndexado = false;
+            }
+
+            string[] categorias = CategoriasPacote(nome);
+            // Ordem: Prefabs/<categoria>, <categoria>, Prefab/
+            // <categoria> p/ cada categoria, depois Prefabs/<nome>,
+            // Prefab/<nome> e <nome> direto na pasta do pacote.
+            for (int i = 0; i < categorias.Length; i++)
+            {
+                prefab = TentarCaminhoPacote(nome,
+                    PastaPacote + "/Prefabs/" + categorias[i] +
+                    "/" + nome);
+                if (prefab != null) return prefab;
+                prefab = TentarCaminhoPacote(nome,
+                    PastaPacote + "/" + categorias[i] + "/" + nome);
+                if (prefab != null) return prefab;
+                prefab = TentarCaminhoPacote(nome,
+                    PastaPacote + "/Prefab/" + categorias[i] +
+                    "/" + nome);
+                if (prefab != null) return prefab;
+            }
+            prefab = TentarCaminhoPacote(nome,
+                PastaPacote + "/Prefabs/" + nome);
+            if (prefab != null) return prefab;
+            prefab = TentarCaminhoPacote(nome,
+                PastaPacote + "/Prefab/" + nome);
+            if (prefab != null) return prefab;
+            prefab = TentarCaminhoPacote(nome, PastaPacote + "/" + nome);
+            if (prefab != null) return prefab;
+
+            IndexarPacoteUmaVez();
+            if (CachePacote.TryGetValue(nome, out prefab) &&
+                prefab != null)
+            {
+                LogPacoteAchado(nome, "indice LoadAll da pasta");
+                return prefab;
+            }
+            if (PacoteLogFaltando.Add(nome))
+                Debug.LogWarning("[Quest] pacote prefab nao " +
+                    "encontrado: " + nome + " (procurado em " +
+                    PastaPacote + "); fallback provisorio de quem " +
+                    "chamou.");
+            return null;
+        }
+
+        static GameObject TentarCaminhoPacote(string nome,
+            string caminho)
+        {
+            // ObterPrefab ja tem cache positivo/negativo por caminho
+            // e detecta prefab destruido entre Plays.
+            GameObject prefab = ObterPrefab(caminho);
+            if (prefab == null) return null;
+            CachePacote[nome] = prefab;
+            LogPacoteAchado(nome, caminho);
+            return prefab;
+        }
+
+        static void LogPacoteAchado(string nome, string onde)
+        {
+            if (PacoteLogAchado.Add(nome))
+                Debug.Log("[Quest] pacote prefab achado: " + nome +
+                          " em " + onde);
+        }
+
+        static void AvisoPacoteUmaVez(string chave, string mensagem)
+        {
+            if (PacoteLogAviso.Add(chave))
+                Debug.LogWarning(mensagem);
+        }
+
+        // Categorias conhecidas do pacote, provavel primeiro (pelo
+        // prefixo do nome) p/ acertar em poucas tentativas.
+        static string[] CategoriasPacote(string nome)
+        {
+            string provavel = null;
+            if (nome.StartsWith("Bridge") || nome.StartsWith("Gate") ||
+                nome.StartsWith("Portal") || nome.StartsWith("Ramp") ||
+                nome.StartsWith("Stair") ||
+                nome.StartsWith("TreeStump"))
+                provavel = "BuildingUtilityDeco";
+            else if (nome.StartsWith("GroundPadding"))
+                provavel = "GroundPadding";
+            else if (nome.StartsWith("LM") ||
+                     nome.StartsWith("Ocean") ||
+                     nome.StartsWith("Shore"))
+                provavel = "LandMass";
+            else if (nome.StartsWith("RockMountain") ||
+                     nome.StartsWith("Mountain"))
+                provavel = "Mountains";
+            else if (nome.StartsWith("River") ||
+                     nome.StartsWith("Road") ||
+                     nome.StartsWith("Waterfall") ||
+                     nome.StartsWith("Lake"))
+                provavel = "RiverRoadLakeFall";
+            else if (nome.StartsWith("Cobble") ||
+                     nome.StartsWith("Rock"))
+                provavel = "Rock";
+            else if (nome.StartsWith("Flower") ||
+                     nome.StartsWith("Grass") ||
+                     nome.StartsWith("Tree"))
+                provavel = "TreePlants";
+
+            string[] todas =
+            {
+                "BuildingUtilityDeco", "GroundPadding", "LandMass",
+                "Mountains", "RiverRoadLakeFall", "Rock", "TreePlants"
+            };
+            var ordenadas = new List<string>();
+            if (provavel != null) ordenadas.Add(provavel);
+            for (int i = 0; i < todas.Length; i++)
+                if (todas[i] != provavel) ordenadas.Add(todas[i]);
+            return ordenadas.ToArray();
+        }
+
+        // LoadAll 1x por Play (flag limpa em LimparCaches e quando
+        // um prefab indexado aparece destruido). Indexa por nome
+        // do GameObject; nome repetido em duas subpastas fica com
+        // o primeiro e avisa 1x. Pasta ausente/vazia: indice vazio
+        // e nenhum LoadAll repetido neste Play.
+        static void IndexarPacoteUmaVez()
+        {
+            if (pacoteIndexado)
+            {
+                // Indice de sessao anterior com objeto destruido:
+                // refaz em vez de responder faltando p/ sempre.
+                bool algumDestruido = false;
+                foreach (GameObject guardado in CachePacote.Values)
+                    if (guardado == null) algumDestruido = true;
+                if (!algumDestruido) return;
+                CachePacote.Clear();
+                pacoteIndexado = false;
+            }
+            pacoteIndexado = true;
+            GameObject[] todos =
+                Resources.LoadAll<GameObject>(PastaPacote);
+            int indexados = 0;
+            for (int i = 0; i < todos.Length; i++)
+            {
+                if (todos[i] == null) continue;
+                string nome = todos[i].name;
+                if (CachePacote.ContainsKey(nome))
+                {
+                    AvisoPacoteUmaVez("duplicado:" + nome,
+                        "[Quest] pacote com nome repetido: " + nome +
+                        "; mantido o primeiro do indice LoadAll.");
+                    continue;
+                }
+                CachePacote[nome] = todos[i];
+                indexados++;
+            }
+            if (indexados == 0)
+                Debug.LogWarning("[Quest] pacote nao indexado: " +
+                    "nenhum prefab em Resources/" + PastaPacote +
+                    " (pacote ausente ou fora de Resources); " +
+                    "fallback provisorio.");
+            else
+                Debug.Log("[Quest] pacote indexado via LoadAll: " +
+                          indexados + " prefab(s) em " + PastaPacote);
+        }
+
+        // Collider importado nao serve ao jogo (nenhum codigo usa
+        // Physics nos modelos) e pode travar empurrando o heroi;
+        // Rigidbody sem collider cairia, AudioSource tocaria
+        // sozinho. Desativa antes do Destroy (que e fim de frame).
+        static void RemoverColisoresPacote(GameObject instancia)
+        {
+            Collider[] colisores =
+                instancia.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colisores.Length; i++)
+            {
+                colisores[i].enabled = false;
+                Object.Destroy(colisores[i]);
+            }
+            Rigidbody[] corpos =
+                instancia.GetComponentsInChildren<Rigidbody>(true);
+            for (int i = 0; i < corpos.Length; i++)
+                Object.Destroy(corpos[i]);
+            AudioSource[] sons =
+                instancia.GetComponentsInChildren<AudioSource>(true);
+            for (int i = 0; i < sons.Length; i++)
+            {
+                sons[i].enabled = false;
+                Object.Destroy(sons[i]);
+            }
+        }
+
+        // Bounds de malha considerando LOD0: renderer que so
+        // existe em LOD1+ fica fora (bounds dele pode vir menor,
+        // maior ou zerado e entortar escala/centro); renderer fora
+        // de qualquer LODGroup entra sempre. LODGroup e mantido na
+        // instancia. Sem renderer util, false.
+        static bool BoundsPacote(GameObject instancia,
+            out Bounds limites)
+        {
+            limites = new Bounds();
+            Renderer[] renderers = RenderersMalha(instancia);
+            if (renderers.Length == 0) return false;
+
+            var lod0 = new List<Renderer>();
+            var emLod = new List<Renderer>();
+            LODGroup[] grupos =
+                instancia.GetComponentsInChildren<LODGroup>(true);
+            for (int g = 0; g < grupos.Length; g++)
+            {
+                LOD[] lods = grupos[g].GetLODs();
+                for (int l = 0; l < lods.Length; l++)
+                {
+                    Renderer[] doNivel = lods[l].renderers;
+                    if (doNivel == null) continue;
+                    for (int r = 0; r < doNivel.Length; r++)
+                    {
+                        if (doNivel[r] == null) continue;
+                        if (!emLod.Contains(doNivel[r]))
+                            emLod.Add(doNivel[r]);
+                        if (l == 0 && !lod0.Contains(doNivel[r]))
+                            lod0.Add(doNivel[r]);
+                    }
+                }
+            }
+
+            bool achou = false;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                bool util = lod0.Contains(renderers[i]) ||
+                            !emLod.Contains(renderers[i]);
+                if (!util) continue;
+                if (!achou)
+                {
+                    limites = renderers[i].bounds;
+                    achou = true;
+                }
+                else
+                    limites.Encapsulate(renderers[i].bounds);
+            }
+            if (!achou)
+            {
+                // So LOD1+ ativo na malha: usa todos em vez de
+                // descartar a peca.
+                limites = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++)
+                    limites.Encapsulate(renderers[i].bounds);
+                achou = true;
+            }
+            return achou;
+        }
+
+        // Troca o material de cada slot de todos os renderers
+        // de malha por material do codigo (cadeia robusta do
+        // ShaderBase): o DefaultPBR original e URP Lit e, se o
+        // pipeline do projeto nao for URP, entra rosa. Preserva
+        // textura do atlas, cor base, escala/offset de UV, normal
+        // map, smoothness/metallic, emissao e o modo transparente
+        // ou recorte alfa (alpha clip) quando detectavel.
+        // false = sem shader compativel (instancia descartada).
+        static bool TrocarMateriaisPacote(GameObject instancia,
+            string nome, Color? tint)
+        {
+            Renderer[] renderers = RenderersMalha(instancia);
+            if (renderers.Length == 0)
+            {
+                AvisoPacoteUmaVez("sem-malha:" + nome,
+                    "[Quest] pacote " + nome + " sem renderer de " +
+                    "malha; instancia descartada, fallback de quem " +
+                    "chamou.");
+                return false;
+            }
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material[] originais = renderers[i].sharedMaterials;
+                if (originais.Length == 0)
+                {
+                    Material unico = MaterialPacote(null, tint);
+                    if (unico == null) return false;
+                    renderers[i].sharedMaterial = unico;
+                    continue;
+                }
+                Material[] novos = new Material[originais.Length];
+                for (int j = 0; j < originais.Length; j++)
+                {
+                    novos[j] = MaterialPacote(originais[j], tint);
+                    if (novos[j] == null)
+                    {
+                        AvisoPacoteUmaVez("sem-shader:" + nome,
+                            "[Quest] pacote " + nome + " sem shader " +
+                            "compativel p/ refazer o material; " +
+                            "instancia descartada.");
+                        return false;
+                    }
+                }
+                renderers[i].sharedMaterials = novos;
+            }
+            return renderers.Length > 0;
+        }
+
+        // Material do codigo a partir do original, com cache por
+        // textura + cor final (base x tint) + modo + UV + extras.
+        // Cache limpo entre Plays e material destruido recriado.
+        static Material MaterialPacote(Material original, Color? tint)
+        {
+            Texture textura = null;
+            Vector2 escalaUV = Vector2.one;
+            Vector2 offsetUV = Vector2.zero;
+            Color corBase = Color.white;
+            float smoothness = 0.08f;
+            float metallic = 0f;
+            Texture normalMap = null;
+            float bumpScale = 1f;
+            Color emissao = Color.black;
+            bool transparente = false;
+            bool recorte = false;
+            float cutoff = 0.5f;
+
+            if (original != null)
+            {
+                if (original.HasProperty("_BaseMap"))
+                {
+                    textura = original.GetTexture("_BaseMap");
+                    escalaUV = original.GetTextureScale("_BaseMap");
+                    offsetUV = original.GetTextureOffset("_BaseMap");
+                }
+                if (textura == null &&
+                    original.HasProperty("_MainTex"))
+                {
+                    textura = original.GetTexture("_MainTex");
+                    escalaUV = original.GetTextureScale("_MainTex");
+                    offsetUV = original.GetTextureOffset("_MainTex");
+                }
+                if (textura == null) textura = original.mainTexture;
+                if (original.HasProperty("_BaseColor"))
+                    corBase = original.GetColor("_BaseColor");
+                else if (original.HasProperty("_Color"))
+                    corBase = original.GetColor("_Color");
+                if (original.HasProperty("_Smoothness"))
+                    smoothness = original.GetFloat("_Smoothness");
+                else if (original.HasProperty("_Glossiness"))
+                    smoothness = original.GetFloat("_Glossiness");
+                if (original.HasProperty("_Metallic"))
+                    metallic = original.GetFloat("_Metallic");
+                if (original.HasProperty("_BumpMap"))
+                    normalMap = original.GetTexture("_BumpMap");
+                if (normalMap != null &&
+                    original.HasProperty("_BumpScale"))
+                    bumpScale = original.GetFloat("_BumpScale");
+                if (original.HasProperty("_EmissionColor"))
+                    emissao = original.GetColor("_EmissionColor");
+                if (original.HasProperty("_Cutoff"))
+                    cutoff = original.GetFloat("_Cutoff");
+
+                // Transparente/agua detectavel: _Surface 1 (URP),
+                // _Mode 2/3 (Standard), fila transparente, shader
+                // com Transparent/Water no nome ou alpha da cor.
+                string nomeShader = original.shader != null
+                    ? original.shader.name : "";
+                transparente =
+                    (original.HasProperty("_Surface") &&
+                     original.GetFloat("_Surface") > 0.5f) ||
+                    (original.HasProperty("_Mode") &&
+                     original.GetFloat("_Mode") > 1.5f) ||
+                    original.renderQueue >=
+                        (int)UnityEngine.Rendering.RenderQueue
+                            .Transparent ||
+                    nomeShader.Contains("Transparent") ||
+                    nomeShader.Contains("Water") ||
+                    corBase.a < 0.999f;
+                // Recorte alfa (folha/flor/grama): _AlphaClip (URP),
+                // _Mode 1 (Standard Cutout), keyword ou fila
+                // AlphaTest. Sem isto a folha vira retangulo.
+                recorte = !transparente &&
+                    ((original.HasProperty("_AlphaClip") &&
+                      original.GetFloat("_AlphaClip") > 0.5f) ||
+                     (original.HasProperty("_Mode") &&
+                      Mathf.Abs(original.GetFloat("_Mode") - 1f) <
+                          0.5f) ||
+                     original.IsKeywordEnabled("_ALPHATEST_ON") ||
+                     original.renderQueue ==
+                         (int)UnityEngine.Rendering.RenderQueue
+                             .AlphaTest);
+            }
+
+            Color cor = corBase;
+            if (tint.HasValue) cor = cor * tint.Value;
+            // Opaco/recorte forca alpha 1 (regra do Mat); no
+            // transparente o alpha preservado e o da cor base,
+            // multiplicado pelo alpha do tint se houver tint.
+            if (!transparente) cor.a = 1f;
+            cor.a = Mathf.Clamp01(cor.a);
+            bool temEmissao = emissao.r > 0.01f ||
+                              emissao.g > 0.01f ||
+                              emissao.b > 0.01f;
+
+            string chave = "pacote:" +
+                (textura != null ? textura.GetInstanceID().ToString()
+                                 : "sem-tex") + ":" +
+                cor.r.ToString("F3") + "," + cor.g.ToString("F3") +
+                "," + cor.b.ToString("F3") + "," +
+                cor.a.ToString("F3") + ":" +
+                (transparente ? "transp" : recorte ? "recorte"
+                                                   : "opaco") + ":" +
+                cutoff.ToString("F2") + ":" +
+                escalaUV.x.ToString("F3") + "x" +
+                escalaUV.y.ToString("F3") + "+" +
+                offsetUV.x.ToString("F3") + "+" +
+                offsetUV.y.ToString("F3") + ":" +
+                smoothness.ToString("F2") + ":" +
+                metallic.ToString("F2") + ":" +
+                (normalMap != null
+                    ? normalMap.GetInstanceID().ToString()
+                    : "sem-normal") + ":" +
+                bumpScale.ToString("F2") + ":" +
+                (temEmissao
+                    ? emissao.r.ToString("F2") + "," +
+                      emissao.g.ToString("F2") + "," +
+                      emissao.b.ToString("F2")
+                    : "sem-emissao");
+            Material m;
+            if (CacheMateriaisPacote.TryGetValue(chave, out m) &&
+                m != null &&
+                (textura == null || m.mainTexture == textura))
+            {
+                materiaisReutilizados++;
+                return m;
+            }
+
+            Shader shader = ShaderBase();
+            if (shader == null) return null;
+            m = new Material(shader);
+            m.enableInstancing = true;
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+            if (m.HasProperty("_BaseMap"))
+            {
+                m.SetTexture("_BaseMap", textura);
+                m.SetTextureScale("_BaseMap", escalaUV);
+                m.SetTextureOffset("_BaseMap", offsetUV);
+            }
+            if (m.HasProperty("_MainTex"))
+            {
+                m.SetTexture("_MainTex", textura);
+                m.SetTextureScale("_MainTex", escalaUV);
+                m.SetTextureOffset("_MainTex", offsetUV);
+            }
+            m.mainTexture = textura;
+            m.mainTextureScale = escalaUV;
+            m.mainTextureOffset = offsetUV;
+            m.color = cor;
+            if (m.HasProperty("_BaseColor"))
+                m.SetColor("_BaseColor", cor);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", cor);
+            if (m.HasProperty("_Glossiness"))
+                m.SetFloat("_Glossiness", smoothness);
+            if (m.HasProperty("_Smoothness"))
+                m.SetFloat("_Smoothness", smoothness);
+            if (m.HasProperty("_Metallic"))
+                m.SetFloat("_Metallic", metallic);
+            if (normalMap != null && m.HasProperty("_BumpMap"))
+            {
+                m.SetTexture("_BumpMap", normalMap);
+                if (m.HasProperty("_BumpScale"))
+                    m.SetFloat("_BumpScale", bumpScale);
+                m.EnableKeyword("_NORMALMAP");
+            }
+            if (temEmissao && m.HasProperty("_EmissionColor"))
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", emissao);
+            }
+
+            if (transparente)
+            {
+                // URP Lit e Standard aceitam virar transparente;
+                // shader legado sem essas propriedades fica opaco
+                // (alpha perdido, mas sem rosa e sem sumir).
+                if (m.HasProperty("_Surface"))
+                {
+                    m.SetFloat("_Surface", 1f);
+                    if (m.HasProperty("_Blend"))
+                        m.SetFloat("_Blend", 0f);
+                    m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                }
+                if (m.HasProperty("_Mode"))
+                    m.SetFloat("_Mode", 3f);
+                if (m.HasProperty("_SrcBlend"))
+                    m.SetInt("_SrcBlend",
+                        (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                if (m.HasProperty("_DstBlend"))
+                    m.SetInt("_DstBlend",
+                        (int)UnityEngine.Rendering.BlendMode
+                            .OneMinusSrcAlpha);
+                if (m.HasProperty("_ZWrite"))
+                    m.SetFloat("_ZWrite", 0f);
+                m.EnableKeyword("_ALPHABLEND_ON");
+                m.renderQueue =
+                    (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            }
+            else if (recorte)
+            {
+                if (m.HasProperty("_Surface"))
+                    m.SetFloat("_Surface", 0f);
+                if (m.HasProperty("_AlphaClip"))
+                    m.SetFloat("_AlphaClip", 1f);
+                if (m.HasProperty("_Mode"))
+                    m.SetFloat("_Mode", 1f);
+                if (m.HasProperty("_Cutoff"))
+                    m.SetFloat("_Cutoff", cutoff);
+                if (m.HasProperty("_ZWrite"))
+                    m.SetFloat("_ZWrite", 1f);
+                m.EnableKeyword("_ALPHATEST_ON");
+                m.renderQueue =
+                    (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            }
+            else
+            {
+                if (m.HasProperty("_Surface"))
+                    m.SetFloat("_Surface", 0f);
+                if (m.HasProperty("_AlphaClip"))
+                    m.SetFloat("_AlphaClip", 0f);
+                if (m.HasProperty("_Mode"))
+                    m.SetFloat("_Mode", 0f);
+                m.renderQueue =
+                    (int)UnityEngine.Rendering.RenderQueue.Geometry;
+            }
+            materiaisCriados++;
+            CacheMateriaisPacote[chave] = m;
+            return m;
         }
 
         // ---------------- Herois (provisorios) ----------------

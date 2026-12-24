@@ -74,6 +74,20 @@ namespace QuestForHer
     // bioma ganharam plataforma de ponte com ponta de rocha
     // embaixo. Grafo/casas/save/ordem/portoes/vilarejos/marcos
     // intactos: so a geometria do terreno/fundo mudou.
+    // Lote 16 (pacote RPG Tiny Fantasy Forest PBR, importado
+    // pelo Edlu em Resources/Modelos3D/): prefabs do pacote
+    // entram via ModelosQuest.TentarPacote/PacoteTem (frente A)
+    // SUBSTITUINDO o provisorio equivalente no mesmo ponto ja
+    // conferido (arvore, pedra, detalhe de chao, moldura dos
+    // portoes, portal, montanha de fundo, ilhota decorativa);
+    // sem prefab, o provisorio de sempre fica e nada muda.
+    // Teto rigido proprio (TetoObjetosPacote) + teto por tipo,
+    // contagem impressa no Console ([Quest] pacote ...).
+    // Bridge06 NAO entra: sem ver o prefab nao da p/ garantir
+    // leito de 3,8 m/topo Y=0,28, entao a ponte de tabuas do
+    // codigo (provada jogando) continua sozinha na travessia.
+    // Road/Ramp/Stair/Scene/BigIsland/shaders/Skybox do pacote
+    // tambem nao entram. Grafo/casas/save/regras intactos.
     // ------------------------------------------------------------------
     public class MapaQuest : MonoBehaviour
     {
@@ -758,6 +772,18 @@ namespace QuestForHer
         // ModelosQuest com instancing), nunca cor sorteada por
         // objeto -- cor aleatoria criava um material por arvore.
         const int TetoPrimitivosDecoracao = 1500;
+        // Lote 16: teto rigido de objetos do pacote (Xbox) e
+        // contagem por tipo p/ o log do Console. Cada chamada
+        // declara tambem o teto do seu tipo; estourou qualquer
+        // teto (ou prefab ausente), volta o provisorio.
+        const int TetoObjetosPacote = 280; // auditoria lote 16
+        int objetosPacote;
+        int rodizioPedraPacote;
+        int rodizioPaddingPacote;
+        readonly Dictionary<string, int> contagemPacote =
+            new Dictionary<string, int>();
+        readonly Dictionary<string, bool> existePacote =
+            new Dictionary<string, bool>();
         int primitivosDecoracao;
         int gruposDecoracao;
         int detalhesDecoracao;
@@ -1103,6 +1129,148 @@ namespace QuestForHer
             return true;
         }
 
+        // ---------------- pacote Tiny Fantasy (Lote 16) ----------------
+        // API da frente A (ModelosQuest): TentarPacote devolve
+        // null se nao achou (base apoiada em posicao.y, centrado
+        // em X/Z, alturaAlvo<=0 mantem a escala do prefab) e
+        // PacoteTem diz se o prefab existe. Aqui so colocacao:
+        // pai sempre raizMapa (identidade, entao posicao local =
+        // mundo, sem depender de grupo girado), teto total + teto
+        // por tipo contados de verdade e existencia em cache p/
+        // nao procurar o mesmo prefab ausente centenas de vezes.
+        bool PacoteExiste(string nome)
+        {
+            bool existe;
+            if (!existePacote.TryGetValue(nome, out existe))
+            {
+                existe = ModelosQuest.PacoteTem(nome);
+                existePacote[nome] = existe;
+            }
+            return existe;
+        }
+
+        GameObject TentarPacoteContado(string nome, Vector3 posicao,
+                                       float alturaAlvo, float rotacaoY,
+                                       Color? tint, int tetoTipo)
+        {
+            if (objetosPacote >= TetoObjetosPacote) return null;
+            int atual;
+            contagemPacote.TryGetValue(nome, out atual);
+            if (atual >= tetoTipo) return null;
+            if (!PacoteExiste(nome)) return null;
+            GameObject go = ModelosQuest.TentarPacote(nome, raizMapa,
+                posicao, alturaAlvo, rotacaoY, tint);
+            if (go == null)
+            {
+                existePacote[nome] = false;
+                return null;
+            }
+            objetosPacote++;
+            contagemPacote[nome] = atual + 1;
+            return go;
+        }
+
+        // Pedras do pacote em rodizio deterministico (mesma
+        // sequencia a cada Play): se a variante da vez nao
+        // existir, tenta a proxima antes de cair no provisorio.
+        // Tint bem leve so p/ casar com o bioma (quase branco,
+        // p/ nao quebrar atlas/textura do prefab); Floresta,
+        // Vilarejo e Ilhas vao sem tint (null).
+        static readonly string[] PedrasPacote =
+        {
+            "Rock01", "Rock03_1", "Rock04", "Rock06_1",
+            "Cobble01", "Cobble02", "Cobble03", "Cobble04",
+            "Cobble05", "Cobble06", "RockCliff05", "RockCliff06"
+        };
+
+        bool TentarPacotePedra(string nome, Vector3 p, float altura,
+                               float giro, int regiao, int tetoTipo)
+        {
+            Color? tint = null;
+            if (regiao == 1) tint = new Color(1f, 0.92f, 0.87f);
+            else if (regiao == 2) tint = new Color(1f, 0.95f, 0.85f);
+            else if (regiao == 5) tint = new Color(0.93f, 0.97f, 1f);
+            else if (regiao == 6) tint = new Color(0.90f, 0.86f, 1f);
+            return TentarPacoteContado(nome, p, altura, giro, tint,
+                                       tetoTipo) != null;
+        }
+
+        bool TentarPedraPacote(Vector3 p, float variacao, float giro,
+                               int regiao)
+        {
+            for (int tentativa = 0;
+                 tentativa < PedrasPacote.Length; tentativa++)
+            {
+                string nome = PedrasPacote[
+                    rodizioPedraPacote % PedrasPacote.Length];
+                rodizioPedraPacote++;
+                float altura = nome.StartsWith("RockCliff")
+                    ? 3.2f + variacao * 0.6f
+                    : nome.StartsWith("Cobble")
+                        ? 1.4f + variacao * 0.7f
+                        : 2.1f + variacao * 0.9f;
+                if (TentarPacotePedra(nome, p, altura, giro, regiao,
+                                      14))
+                    return true;
+            }
+            return false;
+        }
+
+        // Pedrinha de detalhe de chao: so Cobble01..06, baixinho
+        // (0,65 m) no ponto de pegada 0,45 ja conferido.
+        bool TentarCobblePacote(Vector3 p, int regiao)
+        {
+            float giro = (detalhesDecoracao * 53f) % 360f;
+            for (int tentativa = 0; tentativa < 6; tentativa++)
+            {
+                string nome = PedrasPacote[
+                    4 + rodizioPedraPacote % 6];
+                rodizioPedraPacote++;
+                if (TentarPacotePedra(nome, p, 0.65f, giro, regiao,
+                                      18))
+                    return true;
+            }
+            return false;
+        }
+
+        // GroundPadding06_1..4: so como base/pedestal discreto
+        // sob montanha de fundo (longe de casa/estrada), na
+        // escala nativa (peca chata: altura-alvo distorceria a
+        // largura). Sem montanha do pacote, nao entra.
+        void TentarPaddingPacote(Vector3 p, float giro)
+        {
+            string nome = "GroundPadding06_" +
+                (1 + rodizioPaddingPacote % 4);
+            rodizioPaddingPacote++;
+            Vector3 basePad = p;
+            basePad.y = -0.15f;
+            TentarPacoteContado(nome, basePad, 0f, giro, null, 3);
+        }
+
+        void LogPacote()
+        {
+            List<string> nomes = new List<string>(contagemPacote.Keys);
+            nomes.Sort();
+            string detalhe = "";
+            foreach (string nome in nomes)
+                detalhe += (detalhe.Length > 0 ? ", " : "") + nome +
+                           " x" + contagemPacote[nome];
+            List<string> ausentes = new List<string>();
+            foreach (KeyValuePair<string, bool> par in existePacote)
+                if (!par.Value) ausentes.Add(par.Key);
+            ausentes.Sort();
+            Debug.Log("[Quest] pacote RPG Tiny Fantasy Forest: " +
+                      objetosPacote + " objetos (teto " +
+                      TetoObjetosPacote + ")" +
+                      (detalhe.Length > 0
+                          ? ": " + detalhe
+                          : "; nenhum entrou, provisorio mantido") +
+                      (ausentes.Count > 0
+                          ? ". Sem prefab (provisorio): " +
+                            string.Join(", ", ausentes.ToArray())
+                          : ""));
+        }
+
         bool avisouCasaInvalida;
         public CasaDados Casa(int id)
         {
@@ -1190,6 +1358,10 @@ namespace QuestForHer
             primitivosDecoracao = 0;
             gruposDecoracao = 0;
             detalhesDecoracao = 0;
+            objetosPacote = 0;
+            rodizioPedraPacote = 0;
+            rodizioPaddingPacote = 0;
+            contagemPacote.Clear();
             raizMapa = new GameObject("Mapa").transform;
             raizMapa.SetParent(transform, false);
 
@@ -1245,6 +1417,7 @@ namespace QuestForHer
             CriarPontosDeInteresse();
             CriarDecoracoes();
             CriarDetalhesChao();
+            LogPacote();
             // Prova no Console das ilhas flutuantes (Lote 15): se
             // algo sumir, a foto do Console diz quantas nasceram.
             Debug.Log("[Quest for Her] Ilhas flutuantes: " + ilhas.Count +
@@ -1633,6 +1806,90 @@ namespace QuestForHer
             }
             // Corpos das ilhas flutuantes + nuvens + ilhotas
             CriarCorposIlhas();
+            CriarAguaPacote();
+        }
+
+        // Lote 16: agua do pacote onde nao cobre estrada/casa.
+        // Waterfall01 na borda da ilha (Floresta e Ilhas), caindo
+        // p/ o vazio: busca deterministica de angulo com centro
+        // a mais de 22 m de qualquer casa/trecho (simulado no
+        // mapa.json: Floresta 34,1 m, Ilhas 24,6 m de estrada).
+        // Shore01 dentro do mar das Ilhas, centro a mais de 20 m
+        // de casa/estrada (simulado 20,7 m), escala nativa.
+        // Ocean so como fundo ao sul das Ilhas, 20 m abaixo do
+        // nivel do mapa e 34,6 m da casa mais perto em X/Z.
+        // RiverE02 vai nas ilhotas decorativas (CriarIlhotas).
+        // Ponto que entrou fica registrado em pontosDecoracao
+        // p/ a decoracao nao nascer em cima depois.
+        void CriarAguaPacote()
+        {
+            IlhaDef floresta = IlhaDaRegiao(4);
+            if (floresta != null)
+            {
+                for (int k = 0; k < 72; k++)
+                {
+                    float ang = -0.6f + k * Mathf.PI / 36f;
+                    Vector3 pos = floresta.centro +
+                        (floresta.eixoCurto *
+                             (Mathf.Cos(ang) * floresta.raioCurto) +
+                         floresta.eixoLongo *
+                             (Mathf.Sin(ang) * floresta.raioLongo)) *
+                        0.98f;
+                    pos.y = 0f;
+                    if (DistanciaDosCaminhos(pos) <= 22f ||
+                        !LongeDasCasas(pos, 22f))
+                        continue;
+                    Vector3 dir = pos - floresta.centro;
+                    dir.y = 0f;
+                    float rotY = Mathf.Atan2(dir.x, dir.z) *
+                                 Mathf.Rad2Deg;
+                    pos.y = -8.5f;
+                    if (TentarPacoteContado("Waterfall01", pos, 10.5f,
+                            rotY, null, 2) != null)
+                        pontosDecoracao.Add(
+                            new Vector3(pos.x, 7f, pos.z));
+                    break;
+                }
+            }
+            for (int k = 0; k < 72; k++)
+            {
+                float ang = -Mathf.PI * 0.5f + k * Mathf.PI / 36f;
+                Vector3 dir = new Vector3(Mathf.Cos(ang), 0f,
+                                          Mathf.Sin(ang));
+                Vector3 pos = CentroIlhas +
+                              dir * (76f * EscalaMapa * 0.98f);
+                if (DistanciaDosCaminhos(pos) <= 22f ||
+                    !LongeDasCasas(pos, 22f))
+                    continue;
+                float rotY = Mathf.Atan2(dir.x, dir.z) *
+                             Mathf.Rad2Deg;
+                pos.y = -8f;
+                if (TentarPacoteContado("Waterfall01", pos, 9.5f,
+                        rotY, null, 2) != null)
+                    pontosDecoracao.Add(
+                        new Vector3(pos.x, 7f, pos.z));
+                break;
+            }
+            for (int k = 0; k < 72; k++)
+            {
+                float ang = Mathf.PI * 0.75f + k * Mathf.PI / 36f;
+                Vector3 dir = new Vector3(Mathf.Cos(ang), 0f,
+                                          Mathf.Sin(ang));
+                Vector3 pos = CentroIlhas + dir * 112f;
+                if (DistanciaDosCaminhos(pos) <= 20f ||
+                    !LongeDasCasas(pos, 20f))
+                    continue;
+                float rotY = Mathf.Atan2(dir.x, dir.z) *
+                             Mathf.Rad2Deg;
+                pos.y = 0.12f;
+                if (TentarPacoteContado("Shore01", pos, 0f, rotY,
+                        null, 2) != null)
+                    pontosDecoracao.Add(
+                        new Vector3(pos.x, 8f, pos.z));
+                break;
+            }
+            TentarPacoteContado("Ocean", new Vector3(0f, -20f, -480f),
+                                0f, 0f, null, 1);
         }
 
         // ---------------- corpo da ilha (Lote 15) ----------------
@@ -2034,12 +2291,31 @@ namespace QuestForHer
                               new Color(0.72f, 0.88f, 1.08f),
                               new Color(0.98f, 0.80f, 0.62f),
                               new Color(0.52f, 0.44f, 0.82f) };
+            // Lote 16: ilhota do pacote (LM20/LM40RND/LM100RND em
+            // rodizio) substitui disco+ponta+arvore provisorios
+            // no mesmo ponto conferido do Lote 15 (casa/estrada a
+            // 54 m ou mais, topo abaixo do nivel do mapa: nao e
+            // lugar jogavel nem bloqueia travessia). A ilha
+            // jogavel de cada regiao NAO muda. Altura-alvo 17 m
+            // nas diagonais e 21 m nas pontas norte/sul, com a
+            // base rebaixada p/ o topo ficar onde o disco ficava.
+            string[] ilhotasPacote = { "LM20", "LM40RND", "LM100RND" };
             for (int i = 0; i < 6; i++)
             {
                 if (objetosIlhas + 2 > TetoObjetosIlhas) return;
                 Vector3 pos = NoMapa(dados[i, 0], dados[i, 1]);
                 pos.y = dados[i, 3];
                 float raio = dados[i, 2] * EscalaMapa;
+                float alturaLm = i < 4 ? 17f : 21f;
+                Vector3 baseLm = pos;
+                baseLm.y = pos.y + 0.5f - alturaLm;
+                if (TentarPacoteContado(ilhotasPacote[i % 3], baseLm,
+                        alturaLm, i * 53f, null, 3) != null)
+                {
+                    ilhotasIlhas++;
+                    objetosIlhas++;
+                    continue;
+                }
                 DiscoTextura(pos, raio, 0.5f, texturas[i],
                              Color.white, 8f);
                 objetosIlhas++;
@@ -2059,6 +2335,19 @@ namespace QuestForHer
                 else
                     ArvoreFolhosaDecor(topo, 1.15f, FolhasVila[1],
                                        FolhasFloresta[1], i * 47f);
+                // Lote 16: rio/margem do pacote so na ilhota
+                // provisoria (topo conhecido, longe de estrada),
+                // escala nativa, do lado oposto da arvore.
+                Vector3 aguaIlhota = pos + new Vector3(
+                    -raio * 0.38f, 0.55f, raio * 0.22f);
+                if ((i == 0 || i == 1) &&
+                    TentarPacoteContado("RiverE02", aguaIlhota, 0f,
+                        i * 70f + 20f, null, 2) != null)
+                    objetosIlhas++;
+                else if (i == 4 &&
+                    TentarPacoteContado("Shore01", aguaIlhota, 0f,
+                        35f, null, 2) != null)
+                    objetosIlhas++;
             }
         }
 
@@ -2668,6 +2957,18 @@ namespace QuestForHer
                 modelo.transform.SetParent(t, false);
                 modelo.transform.localPosition = new Vector3(0f, 0f, 0.8f);
             }
+            // Lote 16: moldura do pacote (Gate01 nas regioes
+            // impares, Gate03 nas pares, 9 m) so se o FBX do Edlu
+            // nao existir; grade/cadeado/placa por codigo ficam
+            // nos dois casos (e a grade que abre/fecha). Pai e a
+            // raiz do mapa com a posicao/rumo do grupo, entao a
+            // moldura nasce no mesmo lugar das torres provisorias.
+            else if (TentarPacoteContado(
+                         regiao % 2 == 1 ? "Gate01" : "Gate03",
+                         meio, 9f, rotY, null, 3) != null)
+            {
+                // Moldura do pacote no lugar; nada a somar aqui.
+            }
             else
             {
                 Color pedra = Color.Lerp(new Color(0.62f, 0.58f, 0.55f),
@@ -3211,12 +3512,26 @@ namespace QuestForHer
                 centro + new Vector3(-27f, 3.8f, 0f), new Vector3(38f, 7.6f, 2.2f), pedra);
             ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "MuralhaD",
                 centro + new Vector3(27f, 3.8f, 0f), new Vector3(38f, 7.6f, 2.2f), pedra);
-            ModelosQuest.Torre(raizMapa, centro + new Vector3(-7.2f, 0f, 0f),
-                pedra, new Color(0.50f, 0.22f, 0.80f), 12.5f, 2.5f);
-            ModelosQuest.Torre(raizMapa, centro + new Vector3(7.2f, 0f, 0f),
-                pedra, new Color(0.50f, 0.22f, 0.80f), 12.5f, 2.5f);
-            ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "ArcoPortao",
-                centro + new Vector3(0f, 9.8f, 0f), new Vector3(17.5f, 2.0f, 2.6f), pedra);
+            // Lote 16: Portal01 (12 m) substitui torres+arco
+            // provisorios; muralha, porta que desce e as 5
+            // fechaduras ficam. Se o FBX Portao_CincoChaves do
+            // Edlu existir (conferido abaixo), o portal do pacote
+            // nem tenta, p/ nao duplicar moldura.
+            GameObject modeloPortao = ModelosQuest.TentarModelo(
+                "Modelos3D/Vilarejo/Portao_CincoChaves", 13f,
+                "Portao_CincoChaves");
+            bool portalPacote = modeloPortao == null &&
+                TentarPacoteContado("Portal01", centro, 12f, 0f,
+                    new Color(0.90f, 0.86f, 1f), 1) != null;
+            if (!portalPacote)
+            {
+                ModelosQuest.Torre(raizMapa, centro + new Vector3(-7.2f, 0f, 0f),
+                    pedra, new Color(0.50f, 0.22f, 0.80f), 12.5f, 2.5f);
+                ModelosQuest.Torre(raizMapa, centro + new Vector3(7.2f, 0f, 0f),
+                    pedra, new Color(0.50f, 0.22f, 0.80f), 12.5f, 2.5f);
+                ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "ArcoPortao",
+                    centro + new Vector3(0f, 9.8f, 0f), new Vector3(17.5f, 2.0f, 2.6f), pedra);
+            }
             // Porta que desce ao abrir (referencia guardada p/ animacao)
             PortaPortao = ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "PortaDas5Chaves",
                 centro + new Vector3(0f, PortaFechadaY, 0f), new Vector3(9.4f, 9f, 1.0f),
@@ -3229,12 +3544,11 @@ namespace QuestForHer
             }
             // Modelo trocavel do portao no lugar certo, atras da porta
             // que desce (a animacao e as fechaduras continuam valendo).
-            GameObject modelo = ModelosQuest.TentarModelo(
-                "Modelos3D/Vilarejo/Portao_CincoChaves", 13f, "Portao_CincoChaves");
-            if (modelo != null)
+            if (modeloPortao != null)
             {
-                modelo.transform.SetParent(raizMapa, false);
-                modelo.transform.localPosition = centro + new Vector3(0f, 0f, 5f);
+                modeloPortao.transform.SetParent(raizMapa, false);
+                modeloPortao.transform.localPosition =
+                    centro + new Vector3(0f, 0f, 5f);
             }
         }
 
@@ -3270,10 +3584,24 @@ namespace QuestForHer
                 float x = (-72f + i * 16f + (float)rng.NextDouble() * 5f) * EscalaMapa;
                 float altura = 28f + (float)rng.NextDouble() * 19f;
                 float raioMontanha = 17f + (float)rng.NextDouble() * 8f;
-                ModelosQuest.ConeTextura(raizMapa, "MontanhaSombra",
-                    new Vector3(x, 0f, 252f * EscalaMapa),
-                    raioMontanha, altura, "sombras",
-                    new Vector2(6f, 3f), Color.white, 9, 0.6f, "sombras_emissivo");
+                // Lote 16: 3 dos cones das Sombras viram
+                // RockMountain do pacote no mesmo centro de fundo
+                // (casa/estrada a 52 m ou mais, simulado), altura
+                // contida em 20..30 m; ponta de rocha fica.
+                bool montanhaPacote = i % 3 == 1 &&
+                    TentarPacoteContado(
+                        i % 2 == 0 ? "RockMountain01" : "RockMountain03",
+                        new Vector3(x, 0f, 252f * EscalaMapa),
+                        Mathf.Clamp(altura * 0.8f, 20f, 30f), i * 47f,
+                        new Color(0.90f, 0.86f, 1f), 6) != null;
+                if (!montanhaPacote)
+                    ModelosQuest.ConeTextura(raizMapa, "MontanhaSombra",
+                        new Vector3(x, 0f, 252f * EscalaMapa),
+                        raioMontanha, altura, "sombras",
+                        new Vector2(6f, 3f), Color.white, 9, 0.6f, "sombras_emissivo");
+                else
+                    TentarPaddingPacote(
+                        new Vector3(x, 0f, 252f * EscalaMapa), i * 31f);
                 CriarPontaRocha(new Vector3(x, -0.2f, 252f * EscalaMapa),
                                 raioMontanha * 0.95f, 20f,
                                 new Color(0.52f, 0.44f, 0.82f),
@@ -3285,15 +3613,46 @@ namespace QuestForHer
                 float x = (120f + i * 18f) * EscalaMapa;
                 float altura = 22f + (float)rng.NextDouble() * 15f;
                 float raioMontanha = 15f + (float)rng.NextDouble() * 7f;
-                ModelosQuest.ConeTextura(raizMapa, "MontanhaGelo",
-                    new Vector3(x, 0f, 185f * EscalaMapa),
-                    raioMontanha, altura, "neve_gelo",
-                    new Vector2(6f, 3f), Color.white, 9);
+                // Lote 16: 2 cones do Gelo viram RockMountain
+                // (19..28 m, mesmo centro de fundo, casa a 43 m
+                // ou mais); sem prefab, cone de sempre.
+                bool montanhaPacote = (i == 1 || i == 4) &&
+                    TentarPacoteContado(
+                        i == 1 ? "RockMountain03" : "RockMountain01",
+                        new Vector3(x, 0f, 185f * EscalaMapa),
+                        Mathf.Clamp(altura * 0.85f, 19f, 28f),
+                        i * 59f, new Color(0.93f, 0.97f, 1f), 6) != null;
+                if (!montanhaPacote)
+                    ModelosQuest.ConeTextura(raizMapa, "MontanhaGelo",
+                        new Vector3(x, 0f, 185f * EscalaMapa),
+                        raioMontanha, altura, "neve_gelo",
+                        new Vector2(6f, 3f), Color.white, 9);
+                else
+                    TentarPaddingPacote(
+                        new Vector3(x, 0f, 185f * EscalaMapa), i * 31f);
                 CriarPontaRocha(new Vector3(x, -0.2f, 185f * EscalaMapa),
                                 raioMontanha * 0.95f, 18f,
                                 new Color(0.72f, 0.88f, 1.08f),
                                 null, 0f, "MontanhaGeloPonta");
             }
+            // Lote 16: pico satelite do pacote p/ Deserto,
+            // Floresta e Ilhas, espelhando o vulcao grande (casa/
+            // estrada a 43,6 m no Deserto/Floresta e 119,5 m nas
+            // Ilhas, simulado). So nasce se o prefab entrar: sem
+            // pacote, nenhum cone novo nem ponta solta. Vulcao
+            // mantem os cones de lava (identidade do bioma) e o
+            // Vilarejo nao ganha montanha (anel do rio).
+            MontanhaSatelitePacote("RockMountain03",
+                NoMapa(-252f, 126f), 24f, 35f,
+                new Color(1f, 0.95f, 0.85f),
+                new Color(1.08f, 0.86f, 0.56f), null, 0f);
+            MontanhaSatelitePacote("RockMountain01",
+                NoMapa(252f, -126f), 26f, 120f,
+                new Color(0.92f, 1f, 0.92f),
+                new Color(0.70f, 0.64f, 0.46f), null, 0f);
+            MontanhaSatelitePacote("RockMountain01",
+                NoMapa(120f, -252f), 22f, 210f, null,
+                new Color(0.98f, 0.80f, 0.62f), null, 0f);
             // Dunas do Deserto com pegada: antes a esfera de ate
             // 34 m de largura podia enterrar a estrada (topo da
             // duna acima do leito). Agora menor e longe do caminho.
@@ -3310,6 +3669,20 @@ namespace QuestForHer
                     new Vector3(15f + variacao * 6f, 5f, 11f + variacao * 3f),
                     "areia_deserto", 9f, new Color(1f, 0.97f, 0.90f));
             }
+        }
+
+        void MontanhaSatelitePacote(string nome, Vector3 pos,
+                                    float altura, float giro,
+                                    Color? tint, Color tintPonta,
+                                    string emissivo, float forca)
+        {
+            if (TentarPacoteContado(nome, pos, altura, giro, tint, 6)
+                    == null)
+                return;
+            CriarPontaRocha(pos + new Vector3(0f, -0.2f, 0f),
+                            altura * 0.72f, altura * 0.85f, tintPonta,
+                            emissivo, forca, "MontanhaPacotePonta");
+            TentarPaddingPacote(pos, giro);
         }
 
         // ---------------- Lote 8: colocacao da decoracao ----------------
@@ -3881,6 +4254,12 @@ namespace QuestForHer
         // rio + 16 fora, 4 cabanas, 4 tendas = 311 grupos. Com os
         // detalhes de chao, o teto e TetoPrimitivosDecoracao
         // (contado e impresso no Console ao fim dos detalhes).
+        // Lote 16: no mesmo ponto/pegada ja conferidos, arvore
+        // folhosa da Floresta/Vilarejo vira Tree02, grupo de
+        // pedras de qualquer bioma vira Rock/Cobble/RockCliff em
+        // rodizio e parte dos arbustos vira TreeStump01 -- so se
+        // o prefab entrar; senao o provisorio nasce igual, sem
+        // duplicar os dois no mesmo ponto.
         void CriarDecoracoes()
         {
             uint rng = SementeSorteio(20261224);
@@ -3907,9 +4286,12 @@ namespace QuestForHer
                     CristalDecor(p, 0.9f + v * 0.6f,
                                  new Color(1f, 0.50f, 0.12f), 0.85f, giro);
                 else if (sorte == 8)
-                    PedraGrupoDecor(p, 0.9f + v * 0.5f,
-                                    new Color(0.32f, 0.28f, 0.28f),
-                                    new Color(0.42f, 0.36f, 0.34f), giro);
+                {
+                    if (!TentarPedraPacote(p, v, giro, 1))
+                        PedraGrupoDecor(p, 0.9f + v * 0.5f,
+                                        new Color(0.32f, 0.28f, 0.28f),
+                                        new Color(0.42f, 0.36f, 0.34f), giro);
+                }
                 else
                     RuinaDecor(p, 0.9f + v * 0.35f,
                                new Color(0.42f, 0.36f, 0.34f), giro);
@@ -3929,9 +4311,12 @@ namespace QuestForHer
                 if (sorte <= 2) CactoDecor(p, 0.95f + v * 0.55f, giro);
                 else if (sorte <= 4) PalmeiraDecor(p, 0.9f + v * 0.35f, giro);
                 else if (sorte <= 6)
-                    PedraGrupoDecor(p, 0.9f + v * 0.5f,
-                                    new Color(0.82f, 0.68f, 0.45f),
-                                    new Color(0.76f, 0.60f, 0.40f), giro);
+                {
+                    if (!TentarPedraPacote(p, v, giro, 2))
+                        PedraGrupoDecor(p, 0.9f + v * 0.5f,
+                                        new Color(0.82f, 0.68f, 0.45f),
+                                        new Color(0.76f, 0.60f, 0.40f), giro);
+                }
                 else if (sorte == 7) PiramideDecor(p, 0.9f + v * 0.3f, giro);
                 else if (sorte == 8)
                     RuinaDecor(p, 0.9f + v * 0.35f,
@@ -3953,9 +4338,12 @@ namespace QuestForHer
                 gruposDecoracao++;
                 if (sorte <= 4) PalmeiraDecor(p, 0.9f + v * 0.35f, giro);
                 else if (sorte <= 7)
-                    PedraGrupoDecor(p, 0.8f + v * 0.45f,
-                                    new Color(0.60f, 0.62f, 0.65f),
-                                    new Color(0.70f, 0.72f, 0.74f), giro);
+                {
+                    if (!TentarPedraPacote(p, v, giro, 3))
+                        PedraGrupoDecor(p, 0.8f + v * 0.45f,
+                                        new Color(0.60f, 0.62f, 0.65f),
+                                        new Color(0.70f, 0.72f, 0.74f), giro);
+                }
                 else
                     ArbustoDecor(p, 0.9f + v * 0.4f,
                                  CorPaleta(FolhasVila, v),
@@ -3984,17 +4372,25 @@ namespace QuestForHer
                     continue;
                 gruposDecoracao++;
                 if (sorte <= 3)
-                    ArvoreFolhosaDecor(p, 0.95f + v * 0.4f,
-                                       CorPaleta(FolhasFloresta, v),
-                                       CorPaleta(FolhasVila, v), giro);
+                {
+                    if (TentarPacoteContado("Tree02", p,
+                            6.8f + v * 1.6f, giro, null, 42) == null)
+                        ArvoreFolhosaDecor(p, 0.95f + v * 0.4f,
+                                           CorPaleta(FolhasFloresta, v),
+                                           CorPaleta(FolhasVila, v), giro);
+                }
                 else if (sorte <= 5)
                     PinheiroDecor(p, 0.95f + v * 0.35f,
                                   CorPaleta(PinheiroFloresta, v), false);
                 else if (sorte <= 7) CogumeloDecor(p, 0.9f + v * 0.5f, giro);
                 else if (sorte == 8)
-                    ArbustoDecor(p, 0.9f + v * 0.4f,
-                                 CorPaleta(FolhasFloresta, v),
-                                 CorPaleta(FloresDecoracao, v));
+                {
+                    if (TentarPacoteContado("TreeStump01", p,
+                            1.0f + v * 0.4f, giro, null, 10) == null)
+                        ArbustoDecor(p, 0.9f + v * 0.4f,
+                                     CorPaleta(FolhasFloresta, v),
+                                     CorPaleta(FloresDecoracao, v));
+                }
                 else
                     RuinaDecor(p, 0.9f + v * 0.35f,
                                new Color(0.62f, 0.66f, 0.60f), giro);
@@ -4017,9 +4413,12 @@ namespace QuestForHer
                     CristalDecor(p, 0.9f + v * 0.6f,
                                  new Color(0.70f, 0.92f, 1f), 0.45f, giro);
                 else if (sorte <= 8)
-                    PedraGrupoDecor(p, 0.9f + v * 0.5f,
-                                    new Color(0.92f, 0.96f, 1f),
-                                    new Color(0.80f, 0.88f, 0.98f), giro);
+                {
+                    if (!TentarPedraPacote(p, v, giro, 5))
+                        PedraGrupoDecor(p, 0.9f + v * 0.5f,
+                                        new Color(0.92f, 0.96f, 1f),
+                                        new Color(0.80f, 0.88f, 0.98f), giro);
+                }
                 else BonecoNeveDecor(p, 0.9f + v * 0.3f, giro);
             }
             // Sombras: arvores mortas, cristais roxos, pedras, ruinas
@@ -4040,9 +4439,12 @@ namespace QuestForHer
                     CristalDecor(p, 0.9f + v * 0.6f,
                                  new Color(0.65f, 0.35f, 1f), 0.85f, giro);
                 else if (sorte <= 7)
-                    PedraGrupoDecor(p, 0.9f + v * 0.5f,
-                                    new Color(0.30f, 0.28f, 0.40f),
-                                    new Color(0.40f, 0.36f, 0.52f), giro);
+                {
+                    if (!TentarPedraPacote(p, v, giro, 6))
+                        PedraGrupoDecor(p, 0.9f + v * 0.5f,
+                                        new Color(0.30f, 0.28f, 0.40f),
+                                        new Color(0.40f, 0.36f, 0.52f), giro);
+                }
                 else
                     RuinaDecor(p, 0.9f + v * 0.35f,
                                new Color(0.40f, 0.36f, 0.52f), giro);
@@ -4060,9 +4462,19 @@ namespace QuestForHer
                     continue;
                 gruposDecoracao++;
                 if (sorte <= 5)
-                    ArvoreFolhosaDecor(p, 0.95f + v * 0.4f,
-                                       CorPaleta(FolhasVila, v),
-                                       CorPaleta(FolhasFloresta, v), giro);
+                {
+                    if (TentarPacoteContado("Tree02", p,
+                            6.5f + v * 1.5f, giro, null, 42) == null)
+                        ArvoreFolhosaDecor(p, 0.95f + v * 0.4f,
+                                           CorPaleta(FolhasVila, v),
+                                           CorPaleta(FolhasFloresta, v), giro);
+                }
+                else if (gruposDecoracao % 2 == 0 &&
+                         TentarPacoteContado("TreeStump01", p,
+                             1.0f + v * 0.4f, giro, null, 10) != null)
+                {
+                    // Toco do pacote no lugar do arbusto.
+                }
                 else
                     ArbustoDecor(p, 0.9f + v * 0.4f,
                                  CorPaleta(FolhasVila, v),
@@ -4153,6 +4565,20 @@ namespace QuestForHer
             }
         }
 
+        // Lote 16: detalhe do pacote no mesmo ponto de pegada
+        // 0,45 -- Flower01/Grass01 so Floresta e Vilarejo, com
+        // teto rigido por tipo (26/30) p/ nao virar tapete de
+        // prefab; pedrinha dos outros biomas vira Cobble baixo.
+        // ContarPrimitivos(1) fica mesmo com prefab: contagem
+        // conservadora contra o teto de decoracao.
+        bool TentarDetalhePacote(Vector3 p, string nome, float altura,
+                                 int tetoTipo)
+        {
+            float giro = (detalhesDecoracao * 53f) % 360f;
+            return TentarPacoteContado(nome, p, altura, giro, null,
+                                       tetoTipo) != null;
+        }
+
         void CriarDetalhe(Vector3 p, int regiao, int sorte)
         {
             detalhesDecoracao++;
@@ -4161,13 +4587,19 @@ namespace QuestForHer
             if (regiao == 0)
             {
                 if (sorte <= 1)
-                    ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
-                        "FlorChao", p + new Vector3(0f, 0.32f, 0f),
-                        new Vector3(0.42f, 0.42f, 0.42f), flor,
-                        0.35f, Vector3.zero, false);
+                {
+                    if (!TentarDetalhePacote(p, "Flower01", 0.75f, 26))
+                        ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
+                            "FlorChao", p + new Vector3(0f, 0.32f, 0f),
+                            new Vector3(0.42f, 0.42f, 0.42f), flor,
+                            0.35f, Vector3.zero, false);
+                }
                 else if (sorte == 2)
-                    SemSombra(ModelosQuest.Cone(raizMapa, "TufoGrama", p,
-                        0.38f, 0.65f, new Color(0.35f, 0.72f, 0.28f), 7));
+                {
+                    if (!TentarDetalhePacote(p, "Grass01", 0.85f, 30))
+                        SemSombra(ModelosQuest.Cone(raizMapa, "TufoGrama", p,
+                            0.38f, 0.65f, new Color(0.35f, 0.72f, 0.28f), 7));
+                }
                 else
                     ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
                         "ArbustoMiudo", p + new Vector3(0f, 0.30f, 0f),
@@ -4178,13 +4610,19 @@ namespace QuestForHer
             else if (regiao == 4)
             {
                 if (sorte == 0)
-                    ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
-                        "FlorChao", p + new Vector3(0f, 0.30f, 0f),
-                        new Vector3(0.40f, 0.40f, 0.40f), flor,
-                        0.35f, Vector3.zero, false);
+                {
+                    if (!TentarDetalhePacote(p, "Flower01", 0.75f, 26))
+                        ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
+                            "FlorChao", p + new Vector3(0f, 0.30f, 0f),
+                            new Vector3(0.40f, 0.40f, 0.40f), flor,
+                            0.35f, Vector3.zero, false);
+                }
                 else if (sorte == 1)
-                    SemSombra(ModelosQuest.Cone(raizMapa, "TufoGrama", p,
-                        0.42f, 0.75f, new Color(0.16f, 0.46f, 0.20f), 7));
+                {
+                    if (!TentarDetalhePacote(p, "Grass01", 0.85f, 30))
+                        SemSombra(ModelosQuest.Cone(raizMapa, "TufoGrama", p,
+                            0.42f, 0.75f, new Color(0.16f, 0.46f, 0.20f), 7));
+                }
                 else if (sorte == 2)
                     ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
                         "CogumeloMiudo", p + new Vector3(0f, 0.28f, 0f),
@@ -4201,12 +4639,15 @@ namespace QuestForHer
             else if (regiao == 2)
             {
                 if (sorte <= 1)
-                    ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
-                        "PedrinhaDeserto", p + new Vector3(0f, 0.20f, 0f),
-                        new Vector3(0.60f, 0.40f, 0.50f),
-                        sorte == 0 ? new Color(0.80f, 0.66f, 0.45f)
-                                   : new Color(0.94f, 0.90f, 0.80f),
-                        0f, Vector3.zero, false);
+                {
+                    if (!TentarCobblePacote(p, 2))
+                        ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
+                            "PedrinhaDeserto", p + new Vector3(0f, 0.20f, 0f),
+                            new Vector3(0.60f, 0.40f, 0.50f),
+                            sorte == 0 ? new Color(0.80f, 0.66f, 0.45f)
+                                       : new Color(0.94f, 0.90f, 0.80f),
+                            0f, Vector3.zero, false);
+                }
                 else if (sorte == 2)
                     ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
                         "OssoDeserto", p + new Vector3(0f, 0.20f, 0f),
@@ -4220,11 +4661,14 @@ namespace QuestForHer
             else if (regiao == 1)
             {
                 if (sorte % 2 == 0)
-                    ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
-                        "PedraVulcaoMiuda", p + new Vector3(0f, 0.22f, 0f),
-                        new Vector3(0.65f, 0.45f, 0.55f),
-                        new Color(0.25f, 0.21f, 0.21f),
-                        0f, Vector3.zero, false);
+                {
+                    if (!TentarCobblePacote(p, 1))
+                        ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
+                            "PedraVulcaoMiuda", p + new Vector3(0f, 0.22f, 0f),
+                            new Vector3(0.65f, 0.45f, 0.55f),
+                            new Color(0.25f, 0.21f, 0.21f),
+                            0f, Vector3.zero, false);
+                }
                 else
                     SemSombra(ModelosQuest.Cone(raizMapa,
                         "CristalLavaMiudo", p, 0.30f, 0.90f,
@@ -4233,11 +4677,14 @@ namespace QuestForHer
             else if (regiao == 5)
             {
                 if (sorte == 0)
-                    ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
-                        "PedraNeveMiuda", p + new Vector3(0f, 0.22f, 0f),
-                        new Vector3(0.65f, 0.45f, 0.55f),
-                        new Color(0.93f, 0.96f, 1f),
-                        0f, Vector3.zero, false);
+                {
+                    if (!TentarCobblePacote(p, 5))
+                        ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
+                            "PedraNeveMiuda", p + new Vector3(0f, 0.22f, 0f),
+                            new Vector3(0.65f, 0.45f, 0.55f),
+                            new Color(0.93f, 0.96f, 1f),
+                            0f, Vector3.zero, false);
+                }
                 else if (sorte == 2)
                     ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
                         "BolaNeve", p + new Vector3(0f, 0.30f, 0f),
@@ -4256,11 +4703,14 @@ namespace QuestForHer
                         "CristalSombraMiudo", p, 0.32f, 1.00f,
                         new Color(0.68f, 0.38f, 1f), 6, 0.9f));
                 else if (sorte == 1)
-                    ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
-                        "PedraSombraMiuda", p + new Vector3(0f, 0.22f, 0f),
-                        new Vector3(0.65f, 0.45f, 0.55f),
-                        new Color(0.30f, 0.27f, 0.42f),
-                        0f, Vector3.zero, false);
+                {
+                    if (!TentarCobblePacote(p, 6))
+                        ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
+                            "PedraSombraMiuda", p + new Vector3(0f, 0.22f, 0f),
+                            new Vector3(0.65f, 0.45f, 0.55f),
+                            new Color(0.30f, 0.27f, 0.42f),
+                            0f, Vector3.zero, false);
+                }
                 else
                     ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
                         "CogumeloSombra", p + new Vector3(0f, 0.30f, 0f),
@@ -4278,11 +4728,14 @@ namespace QuestForHer
                                    : Color.white,
                         0.15f, Vector3.zero, false);
                 else if (sorte == 2)
-                    ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
-                        "PedrinhaIlha", p + new Vector3(0f, 0.20f, 0f),
-                        new Vector3(0.55f, 0.38f, 0.48f),
-                        new Color(0.65f, 0.67f, 0.70f),
-                        0f, Vector3.zero, false);
+                {
+                    if (!TentarCobblePacote(p, 3))
+                        ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa,
+                            "PedrinhaIlha", p + new Vector3(0f, 0.20f, 0f),
+                            new Vector3(0.55f, 0.38f, 0.48f),
+                            new Color(0.65f, 0.67f, 0.70f),
+                            0f, Vector3.zero, false);
+                }
                 else
                     SemSombra(ModelosQuest.Cone(raizMapa, "TufoIlha", p,
                         0.36f, 0.60f, new Color(0.35f, 0.70f, 0.34f), 7));
