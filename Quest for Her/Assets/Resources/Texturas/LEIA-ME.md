@@ -1,13 +1,22 @@
-# Texturas pintadas — Quest for Her (Lote 7)
+# Texturas pintadas — Quest for Her (Lote 10, vale este zip)
 
 Extrair o `QuestForHer_Texturas.zip` **dentro da pasta `Quest for Her`**
 (igual ao Orbit Dominion): os PNGs caem em `Assets/Resources/Texturas/`.
-Sem extrair, o jogo continua funcionando com a textura gerada por código
-(fallback do `TexturasQuest.cs`) — só fica menos bonito.
+Vale só o kit mais recente: extrair por cima substitui os PNGs antigos
+(mesmos nomes). Sem extrair, o jogo continua funcionando com a textura
+gerada por código (fallback do `TexturasQuest.cs`, também atualizado
+no Lote 10) — só fica menos bonito.
 
-Todas são tileáveis (sem emenda), sem texto dentro da imagem. No Console,
-cada textura do kit que entrar aparece como `[Quest for Her] Textura do
-kit: <nome>` — se não aparecer, o zip não foi extraído no lugar certo.
+Lote 10: paleta mais rica e com mais contraste/leitura no estilo das
+referências do mapa-múndi — grama/floresta mais saturadas, areia do
+deserto e das ilhas com sombra de duna (sem lavar), gelo com placas e
+rachaduras azuis mais marcadas, água mais funda, basalto e sombras
+mais escuros, estrada de terra marrom cheia com sulcos fortes e borda
+de pedra com luz/sombra, estrada de pedra e calçamento sem o brilho
+branco em "pílula". Todas tileáveis (sem emenda no eixo que repete),
+sem texto dentro da imagem. No Console, cada textura do kit que
+entrar aparece como `[Quest for Her] Textura do kit: <nome>` — se não
+aparecer, o zip não foi extraído no lugar certo.
 
 | Arquivo | Onde aparece |
 |---|---|
