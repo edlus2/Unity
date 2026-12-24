@@ -895,16 +895,20 @@ public class Projetil : MonoBehaviour
         alvo = null;
         float melhorDist2 = alcance * alcance;
         // Candidatos: tropas, guardas e os dois líderes.
-        foreach (TropaController tropa in RegistroOrbit.Tropas)
+        // Laço por índice, sem enumerador: se a lista mudar no
+        // meio da varredura, não estoura "Collection was modified".
+        for (int i = 0; i < RegistroOrbit.Tropas.Count; i++)
         {
+            TropaController tropa = RegistroOrbit.Tropas[i];
             if (tropa == null || !AlvoPerseguivel(tropa)) continue;
             float d2 = Dist2Plana(origem, tropa.posicaoCache);
             if (d2 < melhorDist2 && FrenteOk(origem,
                     tropa.posicaoCache, exigirFrente))
             { melhorDist2 = d2; alvo = tropa; }
         }
-        foreach (GuardaNeutro guarda in RegistroOrbit.Guardas)
+        for (int i = 0; i < RegistroOrbit.Guardas.Count; i++)
         {
+            GuardaNeutro guarda = RegistroOrbit.Guardas[i];
             if (guarda == null || !AlvoPerseguivel(guarda)) continue;
             float d2 = Dist2Plana(origem, guarda.posicaoCache);
             if (d2 < melhorDist2 && FrenteOk(origem,
@@ -1004,7 +1008,11 @@ public class Projetil : MonoBehaviour
                 jog.ReceberDano(danoArea);
             return;
         }
-        foreach (TropaController tropa in RegistroOrbit.Tropas)
+        // Cópia da lista: o dano em área pode matar a tropa, e a
+        // morte remove ela de RegistroOrbit.Tropas na hora — sem a
+        // cópia, o laço estourava "Collection was modified"
+        // (Console 24/12, RegistrarImpacto -> AplicarDanoArea).
+        foreach (TropaController tropa in RegistroOrbit.Tropas.ToArray())
         {
             if (tropa == null || tropa == excluir
                 || tropa.dono == dono || tropa.sendoCarregada) continue;
@@ -1012,7 +1020,7 @@ public class Projetil : MonoBehaviour
                 tropa.ReceberDano(danoArea);
         }
         if (dono != BaseController.Dono.Neutro)
-            foreach (GuardaNeutro guarda in RegistroOrbit.Guardas)
+            foreach (GuardaNeutro guarda in RegistroOrbit.Guardas.ToArray())
             {
                 if (guarda == null || guarda == excluir) continue;
                 if (Dist2Plana(centro, guarda.posicaoCache) <= raio2)
@@ -1033,7 +1041,8 @@ public class Projetil : MonoBehaviour
         if (GameManager.Instance != null
             && GameManager.Instance.todasAsBases != null)
             foreach (BaseController b in
-                     GameManager.Instance.todasAsBases)
+                     (BaseController[])GameManager.Instance
+                         .todasAsBases.Clone())
             {
                 if (b == null || b == excluir
                     || !b.gameObject.activeInHierarchy
@@ -1298,8 +1307,9 @@ public class Projetil : MonoBehaviour
 
         // Tropas adversárias no chão (registro pronto, distância ao
         // quadrado: isto roda a cada quadro para cada projétil vivo)
-        foreach (TropaController tropa in RegistroOrbit.Tropas)
+        for (int i = 0; i < RegistroOrbit.Tropas.Count; i++)
         {
+            TropaController tropa = RegistroOrbit.Tropas[i];
             if (tropa == null || tropa.dono == dono || tropa.sendoCarregada
                 || JaAcertou(tropa)) continue;
             // posicaoCache: sem chamada nativa por candidato em
@@ -1318,8 +1328,9 @@ public class Projetil : MonoBehaviour
         // Guardas Neutros nas bases neutras
         if (dono != BaseController.Dono.Neutro)
         {
-            foreach (GuardaNeutro guarda in RegistroOrbit.Guardas)
+            for (int i = 0; i < RegistroOrbit.Guardas.Count; i++)
             {
+                GuardaNeutro guarda = RegistroOrbit.Guardas[i];
                 if (guarda == null || JaAcertou(guarda)) continue;
                 float dx = guarda.posicaoCache.x - posProj2D.x;
                 float dz = guarda.posicaoCache.z - posProj2D.y;
@@ -1375,8 +1386,10 @@ public class Projetil : MonoBehaviour
         // Bases adversárias ou neutras (só recebem dano de tiros no solo!)
         if (GameManager.Instance != null && GameManager.Instance.todasAsBases != null)
         {
-            foreach (BaseController b in GameManager.Instance.todasAsBases)
+            for (int i = 0;
+                 i < GameManager.Instance.todasAsBases.Length; i++)
             {
+                BaseController b = GameManager.Instance.todasAsBases[i];
                 if (b == null || !b.gameObject.activeInHierarchy || b.dono == dono) continue;
                 if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia && !b.ehBaseCentral) continue;
 
