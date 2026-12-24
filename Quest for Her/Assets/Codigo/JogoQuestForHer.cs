@@ -193,7 +193,7 @@ namespace QuestForHer
                 QualitySettings.pixelLightCount = 4;
                 QualitySettings.antiAliasing = 4;
                 QualitySettings.anisotropicFiltering =
-                    AnisotropicFiltering.PerTexture;
+                    AnisotropicFiltering.Enable;
                 TexturasQuest.DefinirAnisotropia(8);
             }
             else
@@ -204,7 +204,7 @@ namespace QuestForHer
                 QualitySettings.pixelLightCount = 2;
                 QualitySettings.antiAliasing = 2;
                 QualitySettings.anisotropicFiltering =
-                    AnisotropicFiltering.PerTexture;
+                    AnisotropicFiltering.Enable;
                 TexturasQuest.DefinirAnisotropia(4);
             }
             if (mapa != null) mapa.DefinirQualidadeClima(q - 1);
