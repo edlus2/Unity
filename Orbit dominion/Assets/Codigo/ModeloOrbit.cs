@@ -625,6 +625,13 @@ public static class ModeloOrbit
             return null;
         }
 
+        // Arvore Fantasy Forest: o FBX traz LOD0/LOD1/LOD2 soltos
+        // (o LODGroup era do prefab do pacote). Sem isto os tres
+        // desenham juntos; com isto, longe troca pelo leve, igual
+        // ao prefab original (0,55 / 0,15 / 0,01).
+        if (opcoes.nomeModelo == "Decoracao_ArvoreFantasia")
+            ConfigurarLodArvoreFantasia(instancia);
+
         AplicarTexturaSeFaltar(instancia, opcoes);
 
         if (opcoes.aplicarTint)
@@ -835,6 +842,32 @@ public static class ModeloOrbit
         return !primeiro;
     }
 
+    private static void ConfigurarLodArvoreFantasia(GameObject instancia)
+    {
+        Renderer[] lod0 = null, lod1 = null, lod2 = null;
+        foreach (Transform filho in
+                 instancia.GetComponentsInChildren<Transform>(true))
+        {
+            if (filho.name.Contains("_LOD0"))
+                lod0 = filho.GetComponentsInChildren<Renderer>(true);
+            else if (filho.name.Contains("_LOD1"))
+                lod1 = filho.GetComponentsInChildren<Renderer>(true);
+            else if (filho.name.Contains("_LOD2"))
+                lod2 = filho.GetComponentsInChildren<Renderer>(true);
+        }
+        if (lod0 == null || lod0.Length == 0) return;
+        LODGroup grupo = instancia.GetComponent<LODGroup>();
+        if (grupo == null) grupo = instancia.AddComponent<LODGroup>();
+        var lods = new System.Collections.Generic.List<LOD>();
+        lods.Add(new LOD(0.55f, lod0));
+        if (lod1 != null && lod1.Length > 0)
+            lods.Add(new LOD(0.15f, lod1));
+        if (lod2 != null && lod2.Length > 0)
+            lods.Add(new LOD(0.01f, lod2));
+        grupo.SetLODs(lods.ToArray());
+        grupo.RecalculateBounds();
+    }
+
     // ------------------------------------------------------------- textura
     // O Unity nem sempre extrai a textura embutida do FBX (Tripo): o
     // material importado vem sem mapa e o modelo aparece branco. A textura
@@ -950,6 +983,19 @@ public static class ModeloOrbit
                     (material.name.Contains("FactionColor") ||
                      material.name.Contains("ChaoTeamColor")))
                     continue;
+                // Modelo com 2+ materiais e textura por material
+                // (arvore Fantasy: casca bark01_bottom + folhas
+                // tree_branches): a textura solta leva o nome do
+                // material, nao uma unica _Color para todos.
+                Texture2D texturaMaterial =
+                    TexturaDoMaterial(opcoes.nomeModelo, material.name);
+                if (texturaMaterial != null)
+                {
+                    materiais[m] = MaterialComTextura(
+                        material, texturaMaterial);
+                    mudou = true;
+                    continue;
+                }
                 bool temMapa =
                     (material.HasProperty("_BaseMap") && material.GetTexture("_BaseMap") != null) ||
                     (material.HasProperty("_MainTex") && material.GetTexture("_MainTex") != null);
@@ -968,6 +1014,28 @@ public static class ModeloOrbit
             }
             if (mudou) r.sharedMaterials = materiais;
         }
+    }
+
+    private static Texture2D TexturaDoMaterial(
+        string nomeModelo, string nomeMaterial)
+    {
+        if (string.IsNullOrEmpty(nomeModelo) ||
+            string.IsNullOrEmpty(nomeMaterial)) return null;
+        string[] conhecidos =
+            { "bark01_bottom", "tree_branches", "grassmesh" };
+        foreach (string conhecido in conhecidos)
+        {
+            if (!nomeMaterial.Contains(conhecido)) continue;
+            string caminho = "Modelos3D/Texturas/Decoracoes/" +
+                nomeModelo + "_" + conhecido;
+            if (!cacheTexturas.TryGetValue(caminho, out Texture2D tex))
+            {
+                tex = Resources.Load<Texture2D>(caminho);
+                cacheTexturas[caminho] = tex;
+            }
+            return tex;
+        }
+        return null;
     }
 
     // Clones únicos por (material de origem + textura/cor aplicada):
@@ -994,6 +1062,24 @@ public static class ModeloOrbit
             material.SetColor("_BaseColor", Color.white);
         else if (material.HasProperty("_Color"))
             material.SetColor("_Color", Color.white);
+        // Folha/grama recortada (tree_branches, grassmesh): alfa
+        // vira recorte e desenha dos dois lados, como o shader
+        // antigo do pacote fazia, mas no URP Lit.
+        if (textura.name != null &&
+            (textura.name.Contains("tree_branches") ||
+             textura.name.Contains("grassmesh") ||
+             textura.name.Contains("GramaFantasia")))
+        {
+            if (material.HasProperty("_AlphaClip"))
+                material.SetFloat("_AlphaClip", 1f);
+            if (material.HasProperty("_Cutoff"))
+                material.SetFloat("_Cutoff", 0.45f);
+            if (material.HasProperty("_Cull"))
+                material.SetFloat("_Cull", 0f);
+            if (material.HasProperty("_Smoothness"))
+                material.SetFloat("_Smoothness", 0f);
+            material.EnableKeyword("_ALPHATEST_ON");
+        }
         cacheMateriaisTextura[chave] = material;
         return material;
     }

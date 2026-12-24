@@ -3232,11 +3232,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         List<Vector3>[] vertices = new List<Vector3>[4];
         List<int>[] indices = new List<int>[4];
+        List<Vector2>[] uvs = new List<Vector2>[4];
         for (int g = 0; g < 4; g++)
         {
             vertices[g] = new List<Vector3>();
             indices[g] = new List<int>();
+            uvs[g] = new List<Vector2>();
         }
+        // Tufo texturizado do pacote Fantasy Forest (24/12), so no
+        // Mapa 1: cruz de 2 quads com a arte da grama, fundido na
+        // mesma malha (4 triangulos por tufo contra 9 do tufo
+        // primitivo). Sem a textura, tufo primitivo de sempre.
+        Texture2D texturaGrama = indiceMapa == 0
+            ? Resources.Load<Texture2D>(
+                "Modelos3D/Texturas/Decoracoes/" +
+                "Decoracao_GramaFantasia_Color")
+            : null;
 
         System.Random rng = new System.Random(
             semente * 31 + indiceMapa * 977 + 20261221);
@@ -3276,6 +3287,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 float escala = 0.46f + (float)rng.NextDouble() * 0.46f;
                 AdicionarTufoDetalhe(vertices[2], indices[2],
+                                     uvs[2], texturaGrama != null,
                                      posicao, escala, giro, rng);
             }
             else if (sorteio < pTufo + pEspecial)
@@ -3332,6 +3344,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 float escala = 0.52f + (float)rng.NextDouble() * 0.52f;
                 AdicionarTufoDetalhe(vertices[2], indices[2],
+                                     uvs[2], texturaGrama != null,
                                      posicao, escala, giro, rng);
             }
             else
@@ -3352,14 +3365,44 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (indices[g].Count == 0) continue;
             Mesh malha = new Mesh { name = nomes[g] };
             malha.SetVertices(vertices[g]);
+            if (uvs[g].Count == vertices[g].Count)
+                malha.SetUVs(0, uvs[g]);
             malha.SetTriangles(indices[g], 0);
-            malha.RecalculateNormals();
+            if (g == 2 && texturaGrama != null)
+            {
+                // Normal para cima: o tufo em cruz recebe a luz do
+                // sol como o chao, sem um lado escuro e outro claro.
+                Vector3[] normais = new Vector3[vertices[g].Count];
+                for (int n = 0; n < normais.Length; n++)
+                    normais[n] = Vector3.up;
+                malha.normals = normais;
+            }
+            else malha.RecalculateNormals();
             malha.RecalculateBounds();
             GameObject objeto = new GameObject(nomes[g]);
             objeto.transform.SetParent(pai, false);
             objeto.AddComponent<MeshFilter>().sharedMesh = malha;
             MeshRenderer render = objeto.AddComponent<MeshRenderer>();
             Material material = MaterialEstrutura(cores[g]);
+            if (g == 2 && texturaGrama != null)
+            {
+                // Arte da grama com recorte alfa (sem o shader
+                // antigo do pacote, que e do Built-in e nao do URP).
+                material = new Material(material);
+                if (material.HasProperty("_BaseMap"))
+                    material.SetTexture("_BaseMap", texturaGrama);
+                if (material.HasProperty("_MainTex"))
+                    material.SetTexture("_MainTex", texturaGrama);
+                if (material.HasProperty("_BaseColor"))
+                    material.SetColor("_BaseColor", Color.white);
+                if (material.HasProperty("_Color"))
+                    material.SetColor("_Color", Color.white);
+                if (material.HasProperty("_AlphaClip"))
+                    material.SetFloat("_AlphaClip", 1f);
+                if (material.HasProperty("_Cutoff"))
+                    material.SetFloat("_Cutoff", 0.45f);
+                material.EnableKeyword("_ALPHATEST_ON");
+            }
             if (material.HasProperty("_Smoothness"))
                 material.SetFloat("_Smoothness", 0f);
             if (material.HasProperty("_Cull"))
@@ -3412,9 +3455,40 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // (material dos dois lados), fundido na malha da vegetacao.
     // Antes eram 7 espinhos finos e altos, verde neon na foto.
     private static void AdicionarTufoDetalhe(List<Vector3> vertices,
-        List<int> indices, Vector3 posicao, float escala, float giro,
+        List<int> indices, List<Vector2> uvs, bool texturizado,
+        Vector3 posicao, float escala, float giro,
         System.Random rng)
     {
+        if (texturizado)
+        {
+            // Cruz de 2 quads com a arte do tufo (grassmesh).
+            float meiaLargura = escala * 0.55f;
+            float alturaTufo = escala *
+                (0.85f + (float)rng.NextDouble() * 0.35f);
+            for (int q = 0; q < 2; q++)
+            {
+                float angulo = giro + q * Mathf.PI * 0.5f;
+                Vector3 lado = new Vector3(Mathf.Cos(angulo), 0f,
+                                           Mathf.Sin(angulo));
+                Vector3 baseTufo = posicao - Vector3.up * 0.03f;
+                int inicioQuad = vertices.Count;
+                vertices.Add(baseTufo - lado * meiaLargura);
+                vertices.Add(baseTufo + lado * meiaLargura);
+                vertices.Add(baseTufo + lado * meiaLargura +
+                             Vector3.up * alturaTufo);
+                vertices.Add(baseTufo - lado * meiaLargura +
+                             Vector3.up * alturaTufo);
+                uvs.Add(new Vector2(0f, 0f));
+                uvs.Add(new Vector2(1f, 0f));
+                uvs.Add(new Vector2(1f, 1f));
+                uvs.Add(new Vector2(0f, 1f));
+                indices.Add(inicioQuad); indices.Add(inicioQuad + 1);
+                indices.Add(inicioQuad + 2);
+                indices.Add(inicioQuad); indices.Add(inicioQuad + 2);
+                indices.Add(inicioQuad + 3);
+            }
+            return;
+        }
         for (int i = 0; i < 9; i++)
         {
             float angulo = giro + i * (Mathf.PI * 2f / 9f)
@@ -3431,6 +3505,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
             vertices.Add(baseCentro + lado * largura);
             vertices.Add(baseCentro + direcao * escala * 0.52f
                          + Vector3.up * altura);
+            uvs.Add(Vector2.zero); uvs.Add(Vector2.zero);
+            uvs.Add(Vector2.zero);
             indices.Add(inicio); indices.Add(inicio + 1);
             indices.Add(inicio + 2);
         }
@@ -3990,6 +4066,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         // FBX plugável do Edlu tem prioridade sobre a primitiva composta.
         string arquivo = ArquivoDecoracao(tipo);
+        // Arvore do pacote Fantasy Forest (24/12): so no Mapa 1
+        // (Planicie), sem apagar a Decoracao_Arvore do Tripo dos
+        // outros mapas. Sem o FBX novo, cai na arvore de sempre.
+        if (tipo == TipoDecoracao.Arvore && indiceMapa == 0 &&
+            ModeloOrbit.ExisteModelo(
+                "Modelos3D/Decoracao_ArvoreFantasia"))
+            arquivo = "Modelos3D/Decoracao_ArvoreFantasia";
         if (arquivo != null)
         {
             GameObject modelo = ModeloOrbit.PlugarEmPosicao(pai, arquivo, posicao, rotacaoY,
