@@ -26,11 +26,26 @@ suas tropas e derruba a **base central** adversária — voando ou pousado, em f
   **Caminhão Médico**, que não atira e cura os aliados ao redor.
 - **Ordens para as tropas:** Avançar, Seguir, Defender e **Patrulhar**, além de
   **reciclar unidade** (devolve parte da energia) e **fila de construção automática**.
+- **Estruturas compráveis — Torre Fixa e Gerador de Energia:** constrói na base,
+  embarca na nave e solta fixa onde quiser (reembarcar reposiciona; ordem não move
+  estrutura). A Torre atira sozinha e o Gerador rende **+3 de energia/s**.
+  O modelo 3D definitivo ainda será gerado no Tripo; por enquanto o visual é
+  provisório, feito por código.
+- **Limite de manutenção:** teto de **12** unidades móveis, **+4 por Posto Avançado
+  dominado** e **+4 por Gerador solto** em campo (Torre, Gerador e soldadinhos
+  automáticos não contam no limite).
+- **Captura por infantaria:** destrua o Posto Avançado até neutralizar e mantenha
+  **2 ou mais infantaria dentro do anel por 4 s** para dominar.
+- **Bônus de dominância:** quem tem mais Postos Avançados ganha **+2 de energia/s
+  por posto a mais** que o adversário, com teto de **+4/s**.
+- **Renascimento pago (opcional):** ao cair, a contagem de 5 s continua grátis;
+  quem quiser acelerar paga energia da partida (**20 por segundo** que falta).
 - **Mapas gerados por código** em 5 biomas fotográficos (Planície, Deserto, Lua, Pântano
   e Cratera), com estradas curvas ligando as bases, ponte sobre cânion e cratera com rampa.
 - **Bases por personagem** e fundação na cor da facção de quem domina cada posto.
 - **Progressão:** patentes por XP, **conquistas em 20 famílias com níveis 1–5**
-  (com porcentagem e recompensa de XP/moedas), Loja e Bolsa.
+  (com porcentagem e recompensa de XP/moedas), **3 desafios diários** na aba
+  Conquistas (recompensa de XP + moedas), Loja e Bolsa.
 - **IA inimiga** que captura postos por valor, defende, recua para curar, usa poderes
   e monta a composição contra o seu exército.
 - **3 idiomas:** Português (Brasil), English e Español — inclusive arte da tela
@@ -46,14 +61,14 @@ suas tropas e derruba a **base central** adversária — voando ou pousado, em f
 | --- | --- |
 | Analógico esquerdo | Mover a nave / navegar nos menus |
 | Analógico direito | Mirar e atirar |
-| **A** | Voar / pousar (transformar) |
+| **A** | Voar / pousar (transformar); morto, renascer já pagando energia |
 | **X** | Atirar na mira |
 | **B** / **Y** | Poder 1 / Poder 2 |
 | **LB** | Selecionar tropas próximas (segurar: reciclar unidade) |
 | **RB** | Pegar / soltar tropas (até 5 embarcadas) |
 | D-pad **← →** | Trocar o card de tropa |
 | D-pad **↑** | Criar tropa (segurar: fila automática) |
-| D-pad **↓** | Trocar a ordem das tropas |
+| D-pad **↓** | Trocar a ordem das tropas (Avançar, Seguir, Defender, Patrulhar) |
 | **L3** | Evoluir a base |
 | **R3** | Repetir a última construção (segurar: cancelar) |
 | **LT** / **RT** | Zoom |
@@ -66,10 +81,10 @@ suas tropas e derruba a **base central** adversária — voando ou pousado, em f
 | --- | --- |
 | **WASD** / setas | Mover a nave |
 | Mouse | Mirar e atirar |
-| **Space** | Voar / pousar (transformar) |
+| **Espaço** | Voar / pousar (transformar); morto, renascer já pagando energia |
 | **F** | Pegar / soltar tropas |
 | **Q** (segurar) | Reciclar unidade |
-| **G** | Trocar a ordem das tropas |
+| **G** | Ordem Patrulhar (teclas **1/2/3**: Avançar, Seguir, Defender) |
 | **C** / clique direito no card | Fila de construção automática |
 | **V** / **Backspace** | Repetir / cancelar a última construção |
 | **Enter** | Iniciar a onda (Sobrevivência) |
