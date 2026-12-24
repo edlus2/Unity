@@ -660,54 +660,27 @@ namespace QuestForHer
         // Herois chibi da referencia do Edlu (Lote 2): cabeca grande,
         // cores vivas. Lote 10: o corpo nasce SEM arma colada - as
         // pecas equipadas encaixam nos sockets (mao direita,
-        // esquerda, costas, corpo), do FBX proprio da peca ou do
+        // esquerda, corpo), do FBX proprio da peca ou do
         // provisorio por codigo. O boneco 3D que o Edlu gerar deve
-        // vir so o personagem, sem espada/escudo/cajado na mao.
+        // vir so o personagem, sem espada/escudo na mao.
         public static GameObject CriarHeroi(int heroi)
         {
             // Pecas iniciais da Bolsa (conjuge/historia).
-            return CriarHeroi(heroi, 0, 10, 20, 30);
-        }
-
-        // Compatibilidade (Lote 3): quem ainda passa so as cores
-        // das pecas (RecriarHeroiVisual) continua funcionando - a
-        // cor identifica o tier no catalogo e a peca certa entra
-        // na mao. O caminho exato e CriarHeroiEquipado(heroi, save).
-        public static GameObject CriarHeroi(int heroi, Color corArma,
-            Color corEscudo, Color corRoupa, Color corCajado)
-        {
-            return CriarHeroi(heroi,
-                IdPelaCor(0, corArma), IdPelaCor(1, corEscudo),
-                IdPelaCor(2, corRoupa), IdPelaCor(3, corCajado));
-        }
-
-        static int IdPelaCor(int slot, Color cor)
-        {
-            int melhor = slot * 10;
-            float menor = float.MaxValue;
-            for (int tier = 0; tier < 10; tier++)
-            {
-                Color c = Catalogo.EquipPorId(slot * 10 + tier).cor;
-                float d = (c.r - cor.r) * (c.r - cor.r) +
-                          (c.g - cor.g) * (c.g - cor.g) +
-                          (c.b - cor.b) * (c.b - cor.b);
-                if (d < menor) { menor = d; melhor = slot * 10 + tier; }
-            }
-            return melhor;
+            return CriarHeroi(heroi, 0, 10, 20);
         }
 
         // Heroi com as pecas equipadas (ids do catalogo). E o mesmo
         // caminho do mapa, da batalha e da previa da Bolsa: a mesma
         // espada aparece nos tres lugares.
         public static GameObject CriarHeroi(int heroi, int equipArma,
-            int equipEscudo, int equipRoupa, int equipCajado)
+            int equipEscudo, int equipRoupa)
         {
             string arquivo = heroi == 0 ? "Heroi_Pai" : "Heroi_Mae";
             GameObject modelo = TentarModelo("Modelos3D/Herois/" + arquivo, 2.6f, arquivo);
             if (modelo != null)
             {
-                AplicarEquipamento(modelo, heroi, equipArma, equipEscudo,
-                                   equipRoupa, equipCajado);
+                AplicarEquipamento(modelo, equipArma, equipEscudo,
+                                   equipRoupa);
                 return modelo;
             }
             Color corRoupa = Catalogo.EquipPorId(equipRoupa).cor;
@@ -785,24 +758,22 @@ namespace QuestForHer
                 Primitivo(PrimitiveType.Sphere, t, "LacoTranca", new Vector3(0.50f, 0.66f, -0.18f), new Vector3(0.16f, 0.16f, 0.16f), new Color(0.35f, 0.70f, 0.85f));
                 Primitivo(PrimitiveType.Sphere, t, "OlhoE", new Vector3(-0.16f, 1.88f, 0.39f), new Vector3(0.11f, 0.11f, 0.11f), olho);
                 Primitivo(PrimitiveType.Sphere, t, "OlhoD", new Vector3(0.16f, 1.88f, 0.39f), new Vector3(0.11f, 0.11f, 0.11f), olho);
-                // Lote 10: sem cajado/arco colados - cajado na mao
-                // direita e arma diagonal nas costas, pelos sockets.
+                // Lote 10/14: sem arma/arco colados - a espada
+                // equipada entra na mao direita pelo socket.
             }
             // Sockets nas maos desenhadas (Lote 10): a empunhadura
-            // da peca nasce na mao, lamina/cajado para cima e um
-            // pouco para a frente; costas diagonal; corpo no tronco.
+            // da peca nasce na mao, lamina para cima e um pouco
+            // para a frente; corpo no tronco.
             float maoX = heroi == 0 ? 0.58f : 0.48f;
             float maoY = heroi == 0 ? 0.64f : 0.68f;
             CriarSocketProvisorio(t, SocketMaoDireita,
                 new Vector3(maoX, maoY, 0.14f), new Vector3(-10f, 0f, -14f));
             CriarSocketProvisorio(t, SocketMaoEsquerda,
                 new Vector3(-maoX, maoY, 0.14f), new Vector3(0f, -16f, 6f));
-            CriarSocketProvisorio(t, SocketCostas,
-                new Vector3(0.02f, 0.95f, -0.44f), new Vector3(14f, 0f, 40f));
             CriarSocketProvisorio(t, SocketCorpo,
                 new Vector3(0f, 1.02f, 0f), Vector3.zero);
-            AplicarEquipamento(raiz, heroi, equipArma, equipEscudo,
-                               equipRoupa, equipCajado);
+            AplicarEquipamento(raiz, equipArma, equipEscudo,
+                               equipRoupa);
             return raiz;
         }
 
@@ -811,11 +782,10 @@ namespace QuestForHer
         // os modelos das armas/pecas SEPARADOS; o jogo encaixa cada
         // peca num socket, entao equipar na Bolsa troca a peca na
         // mao no mapa, na batalha (mesmo heroiObj) e na previa da
-        // Bolsa (mesmo CriarHeroiEquipado). Sockets:
-        //   SocketMaoDireita  - arma (pai) ou cajado (mae)
+        // Bolsa (mesmo CriarHeroiEquipado). Sockets (Lote 14, so
+        // arma/escudo/roupa, sem cajado nem peca nas costas):
+        //   SocketMaoDireita  - arma (nos dois herois)
         //   SocketMaoEsquerda - escudo
-        //   SocketCostas      - a outra peca (cajado do pai / arma
-        //                       da mae), diagonal nas costas
         //   SocketCorpo       - roupa (capa/manto/armadura por cima)
         // No FBX do heroi, se existir um objeto/osso com um desses
         // nomes (ou nome de mao comum de rig), a peca encaixa nele;
@@ -827,26 +797,25 @@ namespace QuestForHer
 
         public const string SocketMaoDireita = "SocketMaoDireita";
         public const string SocketMaoEsquerda = "SocketMaoEsquerda";
-        public const string SocketCostas = "SocketCostas";
         public const string SocketCorpo = "SocketCorpo";
 
         // Heroi ja equipado a partir do save (mapa, batalha, previa).
         public static GameObject CriarHeroiEquipado(int heroi, SaveJogo save)
         {
-            if (save == null) return CriarHeroi(heroi, 0, 10, 20, 30);
+            if (save == null) return CriarHeroi(heroi, 0, 10, 20);
             return CriarHeroi(heroi, save.equipArma, save.equipEscudo,
-                              save.equipRoupa, save.equipCajado);
+                              save.equipRoupa);
         }
 
         // Troca as pecas de um heroi ja criado, sem recriar o corpo
         // (previa da Bolsa ao selecionar outra peca). Remove so os
         // filhos "Peca_*" dos sockets; corpo/osso nao sao tocados.
-        public static void AtualizarEquipamento(GameObject heroiObj, int heroi,
-            int equipArma, int equipEscudo, int equipRoupa, int equipCajado)
+        public static void AtualizarEquipamento(GameObject heroiObj,
+            int equipArma, int equipEscudo, int equipRoupa)
         {
             if (heroiObj == null) return;
             string[] sockets = { SocketMaoDireita, SocketMaoEsquerda,
-                                 SocketCostas, SocketCorpo };
+                                 SocketCorpo };
             foreach (string nome in sockets)
             {
                 Transform socket = EncontrarSocket(heroiObj, nome);
@@ -860,24 +829,19 @@ namespace QuestForHer
                         Object.DestroyImmediate(filho.gameObject);
                 }
             }
-            AplicarEquipamento(heroiObj, heroi, equipArma, equipEscudo,
-                               equipRoupa, equipCajado);
+            AplicarEquipamento(heroiObj, equipArma, equipEscudo,
+                               equipRoupa);
         }
 
-        // Encaixa as 4 pecas equipadas nos sockets do heroi.
-        public static void AplicarEquipamento(GameObject heroiObj, int heroi,
-            int equipArma, int equipEscudo, int equipRoupa, int equipCajado)
+        // Encaixa as 3 pecas equipadas nos sockets do heroi.
+        public static void AplicarEquipamento(GameObject heroiObj,
+            int equipArma, int equipEscudo, int equipRoupa)
         {
             if (heroiObj == null) return;
-            // Mao direita = peca do oficio; a outra vai nas costas.
-            int maoDireita = heroi == 0 ? equipArma : equipCajado;
-            int costas = heroi == 0 ? equipCajado : equipArma;
-            AnexarPeca(heroiObj, maoDireita, SocketMaoDireita,
+            AnexarPeca(heroiObj, equipArma, SocketMaoDireita,
                        Vector3.zero, Vector3.zero);
             AnexarPeca(heroiObj, equipEscudo, SocketMaoEsquerda,
                        new Vector3(-0.10f, 0.34f, 0.20f), Vector3.zero);
-            AnexarPeca(heroiObj, costas, SocketCostas,
-                       Vector3.zero, Vector3.zero);
             AnexarPeca(heroiObj, equipRoupa, SocketCorpo,
                        Vector3.zero, Vector3.zero);
         }
@@ -916,9 +880,6 @@ namespace QuestForHer
                 aliases = new[] { SocketMaoEsquerda, "MaoEsquerda",
                     "LeftHand", "hand_l", "Hand_L", "mixamorig:LeftHand",
                     "Bip001 L Hand", "Left Hand" };
-            else if (nome == SocketCostas)
-                aliases = new[] { SocketCostas, "Costas", "Spine2",
-                    "Chest", "mixamorig:Spine2", "Bip001 Spine2" };
             else
                 aliases = new[] { SocketCorpo, "Corpo", "Spine1",
                     "mixamorig:Spine1", "Bip001 Spine1" };
@@ -941,8 +902,8 @@ namespace QuestForHer
             return null;
         }
 
-        // Posicao de mundo do socket (batalha: carga da magia sai
-        // do cajado, arco do golpe sai da arma). false = sem socket.
+        // Posicao de mundo do socket (batalha: carga da magia e
+        // arco do golpe saem da arma). false = sem socket.
         public static bool PosicaoSocket(GameObject raiz, string nome,
                                          out Vector3 posicao)
         {
@@ -976,13 +937,6 @@ namespace QuestForHer
                 socket.transform.localRotation =
                     Quaternion.Euler(0f, -16f, 6f);
             }
-            else if (nome == SocketCostas)
-            {
-                socket.transform.localPosition =
-                    new Vector3(0.02f, 1.30f, -0.42f);
-                socket.transform.localRotation =
-                    Quaternion.Euler(14f, 0f, 40f);
-            }
             else
             {
                 socket.transform.localPosition =
@@ -1008,26 +962,24 @@ namespace QuestForHer
         {
             switch (e.slot)
             {
-                case 0: return 1.45f + e.tier * 0.045f;  // arma
                 case 1: return 0.98f + e.tier * 0.030f;  // escudo
                 case 2: return 1.55f;                    // roupa
-                default: return 1.90f + e.tier * 0.040f; // cajado
+                default: return 1.45f + e.tier * 0.045f; // arma
             }
         }
 
         // Fracao da altura onde fica a empunhadura/centro: o codigo
         // apoia esse ponto no socket. Arma: cabo embaixo (16%);
-        // cajado: mao no terco de baixo (28%); escudo/roupa: centro.
+        // escudo/roupa: centro.
         static float FracaoEmpunhadura(EquipDef e)
         {
             if (e.slot == 0) return 0.16f;
-            if (e.slot == 3) return 0.28f;
             return 0.50f;
         }
 
         // Peca pronta p/ encaixar: FBX do Edlu se existir (altura
-        // normalizada, empunhadura na origem, frente +Z, lamina/
-        // cajado para cima +Y), senao o provisorio por codigo.
+        // normalizada, empunhadura na origem, frente +Z, lamina
+        // para cima +Y), senao o provisorio por codigo.
         public static GameObject CriarPecaEquipamento(int equipId)
         {
             EquipDef e = Catalogo.EquipPorId(equipId);
@@ -1037,10 +989,9 @@ namespace QuestForHer
             Transform t = raiz.transform;
             switch (e.slot)
             {
-                case 0: ConstruirArmaProvisoria(t, e); break;
                 case 1: ConstruirEscudoProvisorio(t, e); break;
                 case 2: ConstruirRoupaProvisoria(t, e); break;
-                default: ConstruirCajadoProvisorio(t, e); break;
+                default: ConstruirArmaProvisoria(t, e); break;
             }
             return raiz;
         }
@@ -1416,136 +1367,6 @@ namespace QuestForHer
                         -0.30f, 0.07f, 0.42f, 0.05f, detalhe,
                         new Vector3(0f, 0f, -ang), 0.9f);
                 }
-        }
-
-        // Cajado provisorio: haste com topo proprio por tier
-        // (brasa, lampada do genio, raio, arvore, cristal, estrela).
-        static void ConstruirCajadoProvisorio(Transform t, EquipDef e)
-        {
-            Color cor = e.cor;
-            Color detalhe = e.corDetalhe;
-            float altura = AlturaPeca(e);
-            float topo = altura * 0.72f;
-            Color haste = e.tier <= 1
-                ? new Color(0.45f, 0.30f, 0.16f)
-                : Color.Lerp(new Color(0.40f, 0.28f, 0.18f), cor, 0.45f);
-            PP(t, "Haste", PrimitiveType.Cylinder, 0f,
-               topo * 0.42f - 0.28f, 0f, 0.11f, topo * 0.58f, 0.11f,
-               haste);
-            PP(t, "PontaBaixo", PrimitiveType.Sphere, 0f, -0.62f, 0f,
-               0.15f, 0.15f, 0.15f, detalhe, 0.5f);
-            for (int i = 0; i < 2; i++)
-                PP(t, "Anel" + i, PrimitiveType.Cylinder, 0f,
-                   0.18f + i * 0.55f, 0f, 0.16f, 0.05f, 0.16f,
-                   detalhe, 0.5f);
-            float y = topo + 0.12f;
-            switch (e.tier)
-            {
-                case 0: // no de madeira
-                    PP(t, "Topo", PrimitiveType.Sphere, 0f, y, 0f,
-                       0.30f, 0.34f, 0.30f, cor, 0.15f);
-                    break;
-                case 1: // carvalho com folhas
-                    PP(t, "Topo", PrimitiveType.Sphere, 0f, y, 0f,
-                       0.34f, 0.34f, 0.34f, detalhe, 0.6f);
-                    for (int lado = -1; lado <= 1; lado += 2)
-                        PPR(t, "Folha" + lado, PrimitiveType.Sphere,
-                            0.24f * lado, y + 0.10f, 0f,
-                            0.34f, 0.14f, 0.20f, cor,
-                            new Vector3(0f, 0f, 32f * lado), 0.4f);
-                    break;
-                case 2: // brasa viva: chama
-                    PCone(t, "Chama", 0f, y - 0.18f, 0f, 0.24f, 0.72f,
-                          cor, 1.2f, 9);
-                    PP(t, "Brasa", PrimitiveType.Sphere, 0f, y - 0.05f, 0f,
-                       0.30f, 0.30f, 0.30f, detalhe, 1.1f);
-                    break;
-                case 3: // lampada do genio
-                    PP(t, "Lampada", PrimitiveType.Sphere, 0f, y, 0f,
-                       0.46f, 0.32f, 0.34f, cor, 0.7f);
-                    PPR(t, "BicoLampada", PrimitiveType.Cylinder,
-                        0.34f, y + 0.04f, 0f, 0.10f, 0.22f, 0.10f,
-                        cor, new Vector3(0f, 0f, -70f), 0.6f);
-                    PCone(t, "Fumaca", 0f, y + 0.16f, 0f, 0.16f, 0.55f,
-                          detalhe, 0.9f, 8);
-                    break;
-                case 4: // tempestade: raio em zigue-zague
-                    for (int i = 0; i < 3; i++)
-                        PPR(t, "Raio" + i, PrimitiveType.Cube,
-                            (i % 2 == 0 ? -0.10f : 0.10f),
-                            y + 0.28f - i * 0.30f, 0f,
-                            0.14f, 0.42f, 0.08f, detalhe,
-                            new Vector3(0f, 0f, i % 2 == 0 ? 28f : -28f),
-                            1.2f);
-                    PP(t, "Nuvem", PrimitiveType.Sphere, 0f, y + 0.42f, 0f,
-                       0.52f, 0.30f, 0.40f, cor, 0.5f);
-                    break;
-                case 5: // arvore sagrada: galhos e copa
-                    for (int lado = -1; lado <= 1; lado += 2)
-                        PPR(t, "Galho" + lado, PrimitiveType.Cylinder,
-                            0.20f * lado, y + 0.05f, 0f,
-                            0.08f, 0.34f, 0.08f, haste,
-                            new Vector3(0f, 0f, -42f * lado));
-                    PP(t, "Copa", PrimitiveType.Sphere, 0f, y + 0.34f, 0f,
-                       0.62f, 0.52f, 0.56f, cor, 0.45f);
-                    PP(t, "Fruto", PrimitiveType.Sphere, 0.18f, y + 0.22f,
-                       0.24f, 0.16f, 0.16f, 0.16f, detalhe, 0.9f);
-                    break;
-                case 6: // cristal glacial
-                    GameObject cristal = PCone(t, "Cristal", 0f,
-                        y - 0.22f, 0f, 0.24f, 0.85f, cor, 0.9f, 6);
-                    cristal.transform.localScale = new Vector3(
-                        cristal.transform.localScale.x,
-                        cristal.transform.localScale.y,
-                        cristal.transform.localScale.z * 0.6f);
-                    for (int lado = -1; lado <= 1; lado += 2)
-                    {
-                        GameObject lasca = PCone(t, "Lasca" + lado,
-                            0.22f * lado, y - 0.20f, 0f, 0.12f, 0.50f,
-                            detalhe, 0.8f, 6);
-                        lasca.transform.localRotation =
-                            Quaternion.Euler(0f, 0f, -26f * lado);
-                    }
-                    break;
-                case 7: // runico: anel de runas flutuando
-                    PP(t, "Orbe", PrimitiveType.Sphere, 0f, y + 0.10f, 0f,
-                       0.34f, 0.34f, 0.34f, cor, 1.1f);
-                    for (int i = 0; i < 6; i++)
-                    {
-                        float ang = i * Mathf.PI / 3f;
-                        PPR(t, "Runa" + i, PrimitiveType.Cube,
-                            Mathf.Cos(ang) * 0.40f,
-                            y + 0.10f + Mathf.Sin(ang) * 0.40f, 0f,
-                            0.11f, 0.11f, 0.05f, detalhe,
-                            new Vector3(0f, 0f, 45f), 1.1f);
-                    }
-                    break;
-                case 8: // estrela real
-                    PP(t, "Estrela", PrimitiveType.Sphere, 0f, y + 0.08f,
-                       0f, 0.34f, 0.34f, 0.34f, cor, 1.1f);
-                    PP(t, "EstrelaH", PrimitiveType.Cube, 0f, y + 0.08f,
-                       0f, 0.72f, 0.16f, 0.16f, cor, 1.1f);
-                    PP(t, "EstrelaV", PrimitiveType.Cube, 0f, y + 0.08f,
-                       0f, 0.16f, 0.72f, 0.16f, cor, 1.1f);
-                    PP(t, "GemaEstrela", PrimitiveType.Sphere, 0f,
-                       y + 0.08f, 0.16f, 0.18f, 0.18f, 0.10f, detalhe,
-                       1.0f);
-                    break;
-                default: // 9 amanhecer: sol nascente
-                    PP(t, "Sol", PrimitiveType.Sphere, 0f, y + 0.08f, 0f,
-                       0.42f, 0.42f, 0.30f, cor, 1.1f);
-                    for (int i = 0; i < 8; i++)
-                    {
-                        float ang = i * 45f;
-                        PPR(t, "RaioSol" + i, PrimitiveType.Cube,
-                            Mathf.Cos(ang * Mathf.Deg2Rad) * 0.42f,
-                            y + 0.08f + Mathf.Sin(ang * Mathf.Deg2Rad) *
-                                0.42f, -0.04f, 0.08f, 0.34f, 0.06f,
-                            detalhe, new Vector3(0f, 0f, ang - 90f),
-                            1.0f);
-                    }
-                    break;
-            }
         }
 
         // A filha (bebe de ursinho da referencia): resgate e intro.

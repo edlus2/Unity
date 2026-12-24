@@ -113,10 +113,17 @@ namespace QuestForHer
                 FonteConquista.ConversasCasa, 0,
                 new[] { 1, 5, 15, 30, 60 }, 40, 15,
                 new Color(0.92f, 0.45f, 0.55f)),
+            // Lote 14: catalogo de 30 pecas (arma/escudo/roupa,
+            // 10 de cada). Metas proporcionais as antigas de 40
+            // (x0,75): 6/10/16/24/40 -> 5/8/12/18/30, nivel 5 =
+            // colecao completa (x/30). Nivel ja pago nao regride
+            // nem paga de novo (conquistasPagas manda); quem ja
+            // tinha peca bastante pode desbloquear o proximo
+            // nivel na verificacao, sem duplicar recompensa.
             new FamiliaConquista("Colecionador",
-                "Junte peças de equipamento diferentes na Bolsa.",
+                "Colete armas, escudos e roupas na Bolsa.",
                 FonteConquista.Equipamentos, 0,
-                new[] { 6, 10, 16, 24, 40 }, 60, 20,
+                new[] { 5, 8, 12, 18, 30 }, 60, 20,
                 new Color(0.62f, 0.48f, 0.90f)),
             new FamiliaConquista("Fortuna Guardada",
                 "Guarde ouro no banco do vilarejo (vale o saldo).",
@@ -247,11 +254,16 @@ namespace QuestForHer
                     return Mathf.Max(0, save.conversasCasa);
                 case FonteConquista.Equipamentos:
                 {
-                    // Pecas DIFERENTES na Bolsa (repetida nao conta).
+                    // Pecas DIFERENTES na Bolsa (repetida nao
+                    // conta) e so do catalogo atual (0..29 no
+                    // Lote 14): id velho fora dele nao infla o
+                    // x/30 mesmo se ainda estiver na lista.
                     if (save.equipamentos == null) return 0;
                     var vistas = new List<int>();
                     foreach (int id in save.equipamentos)
-                        if (id >= 0 && !vistas.Contains(id)) vistas.Add(id);
+                        if (id >= 0 &&
+                            id < Catalogo.Equipamentos.Length &&
+                            !vistas.Contains(id)) vistas.Add(id);
                     return vistas.Count;
                 }
                 case FonteConquista.Banco:

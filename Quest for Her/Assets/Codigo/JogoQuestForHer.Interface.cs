@@ -29,6 +29,11 @@ namespace QuestForHer
         GUIStyle estiloAcaoSub;
         GUIStyle estiloEventoTitulo;
         GUIStyle estiloEventoTexto;
+        // Lote 14: textos escuros sobre o pergaminho da Bolsa
+        GUIStyle estiloPergaminhoTitulo;
+        GUIStyle estiloPergaminhoTexto;
+        GUIStyle estiloPergaminhoCentro;
+        GUIStyle estiloPergaminhoDireita;
         GUIStyle estiloSubtituloEsquerda;
         readonly Dictionary<string, Texture2D> texturasCor = new Dictionary<string, Texture2D>();
 
@@ -171,6 +176,26 @@ namespace QuestForHer
                 estiloEventoTexto.normal.textColor =
                     new Color(0.36f, 0.26f, 0.16f);
                 estiloEventoTexto.wordWrap = true;
+                // Pergaminho da Bolsa (Lote 14): marrom escuro
+                // sobre creme, titulo centrado em negrito.
+                estiloPergaminhoTitulo = new GUIStyle(GUI.skin.label);
+                estiloPergaminhoTitulo.alignment = TextAnchor.MiddleCenter;
+                estiloPergaminhoTitulo.fontStyle = FontStyle.Bold;
+                estiloPergaminhoTitulo.normal.textColor =
+                    new Color(0.28f, 0.18f, 0.09f);
+                estiloPergaminhoTitulo.wordWrap = true;
+                estiloPergaminhoTexto = new GUIStyle(GUI.skin.label);
+                estiloPergaminhoTexto.alignment = TextAnchor.MiddleLeft;
+                estiloPergaminhoTexto.normal.textColor =
+                    new Color(0.32f, 0.22f, 0.13f);
+                estiloPergaminhoTexto.wordWrap = true;
+                estiloPergaminhoCentro =
+                    new GUIStyle(estiloPergaminhoTexto);
+                estiloPergaminhoCentro.alignment = TextAnchor.MiddleCenter;
+                estiloPergaminhoDireita =
+                    new GUIStyle(estiloPergaminhoTexto);
+                estiloPergaminhoDireita.alignment = TextAnchor.MiddleRight;
+                estiloPergaminhoDireita.fontStyle = FontStyle.Bold;
                 estiloSubtituloEsquerda = new GUIStyle(estiloSubtitulo);
                 estiloSubtituloEsquerda.alignment = TextAnchor.MiddleLeft;
             }
@@ -191,6 +216,17 @@ namespace QuestForHer
             }
             if (estiloSubtituloEsquerda != null)
                 estiloSubtituloEsquerda.fontSize = estiloSubtitulo.fontSize;
+            if (estiloPergaminhoTitulo != null)
+            {
+                estiloPergaminhoTitulo.fontSize =
+                    Mathf.RoundToInt(27f * escalaUI * fator);
+                estiloPergaminhoTexto.fontSize =
+                    Mathf.RoundToInt(19f * escalaUI * fator);
+                estiloPergaminhoCentro.fontSize =
+                    Mathf.RoundToInt(17f * escalaUI * fator);
+                estiloPergaminhoDireita.fontSize =
+                    estiloPergaminhoTexto.fontSize;
+            }
             if (estiloPlacaMapa != null)
             {
                 estiloPlacaMapa.fontSize = Mathf.RoundToInt(15f * escalaUI * fator);
@@ -698,9 +734,9 @@ namespace QuestForHer
             }
             else
             {
-                // Estrela do cajado
+                // Estrela da arma encantada (Lote 14, sem cajado)
                 Circulo(new Rect(cx + r * 0.52f, cy + r * 0.42f, r * 0.34f, r * 0.34f),
-                        Catalogo.EquipPorId(save.equipCajado).cor);
+                        Catalogo.EquipPorId(save.equipArma).cor);
             }
             // Selo de nivel no canto do retrato
             float selo = rect.width * 0.34f;
@@ -873,337 +909,606 @@ namespace QuestForHer
             return "Objetivo: derrote o Soberano e resgate sua filha!";
         }
 
-        // ---------------- Bolsa nova (Lote 10) ----------------
-        // Bolsa redesenhada no padrao madeira/dourado: abas com
-        // imagem do kit (BotaoAbaAtiva), filtro de slot com icone
-        // (IconeArma/Escudo/Roupa/Cajado), lista das 10 pecas,
-        // PREVIA 3D do heroi equipando a peca selecionada (mesmo
-        // CriarHeroiEquipado do mapa/batalha, renderizado numa
-        // RenderTexture longe do mapa) e detalhe com comparacao e
-        // EQUIPAR (BotaoEquipar). Sem os PNGs do kit, tudo cai no
-        // desenho por codigo de sempre. A aba Itens/Status reusa
-        // as telas existentes do Vilarejo.cs.
-        // HOOK (1 linha, Vilarejo.cs): case 6 chama
-        // DesenharBolsaNova(area) no lugar de DesenharBolsa(area).
+        // ---------------- Bolsa nova (Lote 14) ----------------
+        // Tela cheia no desenho que o Edlu aprovou (foto-alvo),
+        // SEM cajado: so arma, escudo e roupa (30 pecas).
+        // Topo: BOLSA + ouro + status do heroi. Abas ITENS /
+        // EQUIPAMENTOS / STATUS / CHAVES. Equipamentos em 3
+        // colunas: esquerda grade 3 colunas por categoria
+        // (icone, cadeado+raridade no que nao achou, EQUIPADO,
+        // Colecao x/30), centro previa 3D do heroi no pedestal
+        // com 3 circulos ligados (Arma/Escudo/Roupa) mostrando
+        // a peca equipada (ou a selecionada, em previa), direita
+        // pergaminho com icone grande, nome, raridade/tipo,
+        // descricao, comparacao Ataque/Defesa/Magia/HP e botao
+        // EQUIPAR/JA EQUIPADO. Rodape: VOLTAR [B] + dicas (ou a
+        // mensagem da acao). Controle/teclado pelo foco de
+        // sempre (ordem de registro = ordem logica da tela),
+        // foco so moldura, texto medido (RotuloUmaLinha/Quebra).
+        // Imagem x codigo: PergaminhoBolsa e MolduraCirculoEquip
+        // vem do zip QuestForHer_Bolsa.zip (Resources/Interface,
+        // sem texto); icones das pecas do kit de equipamentos;
+        // todo o resto e desenho do codigo, com fallback bonito
+        // sem nenhum PNG. A previa usa o mesmo CriarHeroi do
+        // mapa/batalha: a mesma peca nos tres lugares.
 
         GameObject previaHeroiObj;
         GameObject previaCenarioObj;
         Camera cameraPrevia;
         RenderTexture texturaPrevia;
         string chavePrevia = "";
+        bool logPreviaFeito;
         static readonly Vector3 PosPreviaHeroi = new Vector3(0f, -600f, 0f);
 
-        void DesenharBolsaNova(Rect area)
+        void DesenharBolsaTelaCheia()
         {
-            TituloConteudo(area, "BOLSA");
-            string[] abas = { "ITENS", "EQUIPAMENTOS", "STATUS / CHAVES" };
-            float abaW = (area.width - 24f * escalaUI) / 3f;
+            float e = escalaUI;
+            if (abaBolsa < 0 || abaBolsa > 3) abaBolsa = 1;
+            if (slotBolsa < 0 || slotBolsa > 2) slotBolsa = 0;
+            Rect painel = new Rect(10f * e, 10f * e,
+                                   Screen.width - 20f * e,
+                                   Screen.height - 20f * e);
+            PainelMadeira(painel);
+            float pad = 18f * e;
+            Rect interno = new Rect(painel.x + pad, painel.y + 14f * e,
+                                    painel.width - pad * 2f,
+                                    painel.height - 28f * e);
+
+            // ----- Cabecalho: BOLSA | ouro | status -----
+            float cabH = 92f * e;
+            Rect cab = new Rect(interno.x, interno.y, interno.width, cabH);
+            DesenharIconeMochila(new Rect(cab.x + 2f * e,
+                                          cab.y + 14f * e,
+                                          58f * e, 64f * e));
+            RotuloUmaLinha(new Rect(cab.x + 72f * e, cab.y + 4f * e,
+                                    340f * e, 48f * e),
+                           "BOLSA", estiloSubtituloEsquerda);
+            RotuloUmaLinha(new Rect(cab.x + 74f * e, cab.y + 52f * e,
+                                    340f * e, 30f * e),
+                           "Armas, escudos e roupas", estiloPequeno);
+
+            float statusW = Mathf.Min(452f * e, cab.width * 0.34f);
+            Rect status = new Rect(cab.xMax - statusW, cab.y,
+                                   statusW, cabH);
+            Painel(status, true);
+            float retrato = 76f * e;
+            DesenharRetrato(new Rect(status.x + 10f * e,
+                                     status.y + 8f * e,
+                                     retrato, retrato));
+            float tx = status.x + retrato + 22f * e;
+            float tw = status.xMax - tx - 12f * e;
+            RotuloUmaLinha(new Rect(tx, status.y + 3f * e, tw, 26f * e),
+                           (save.heroi == 0 ? "PAI · O GUARDIÃO"
+                                            : "MÃE · A ESTRATEGISTA") +
+                           "  Nv. " + save.nivel, estiloTexto);
+            Barra(new Rect(tx, status.y + 30f * e, tw, 19f * e),
+                  (float)save.hp / Regras.HpMax(save),
+                  new Color(0.88f, 0.30f, 0.25f),
+                  "HP " + save.hp + "/" + Regras.HpMax(save));
+            Barra(new Rect(tx, status.y + 51f * e, tw, 19f * e),
+                  (float)save.mp / Regras.MpMax(save),
+                  new Color(0.30f, 0.55f, 0.95f),
+                  "Magia " + save.mp + "/" + Regras.MpMax(save));
+            RotuloUmaLinha(new Rect(tx, status.y + 71f * e, tw, 20f * e),
+                           "ATQ " + Regras.Ataque(save) +
+                           "  DEF " + Regras.Defesa(save) +
+                           "  MAG " + Regras.Magia(save) +
+                           "   Chaves " + save.TotalChaves + "/5" +
+                           (save.envenenado ? "  ENVENENADO" : ""),
+                           estiloPequeno);
+
+            float ouroW = 196f * e;
+            Rect ouro = new Rect(status.x - ouroW - 14f * e, cab.y,
+                                 ouroW, cabH);
+            Painel(ouro, true);
+            Circulo(new Rect(ouro.x + 16f * e, ouro.y + 16f * e,
+                             34f * e, 34f * e),
+                    new Color(0.98f, 0.80f, 0.28f));
+            Circulo(new Rect(ouro.x + 23f * e, ouro.y + 23f * e,
+                             20f * e, 20f * e),
+                    new Color(0.85f, 0.62f, 0.18f));
+            RotuloUmaLinha(new Rect(ouro.x + 58f * e, ouro.y + 12f * e,
+                                    ouroW - 66f * e, 40f * e),
+                           save.ouro + " G", estiloSubtituloEsquerda);
+            RotuloUmaLinha(new Rect(ouro.x + 16f * e, ouro.y + 56f * e,
+                                    ouroW - 24f * e, 26f * e),
+                           "(banco " + save.banco + ")", estiloPequeno);
+
+            // ----- Abas -----
+            string[] abas = { "ITENS", "EQUIPAMENTOS", "STATUS", "CHAVES" };
+            float abaH = 52f * e;
+            float abaY = cab.yMax + 10f * e;
+            float abaW = (interno.width - 36f * e) / 4f;
             for (int i = 0; i < abas.Length; i++)
             {
+                Rect rectAba = new Rect(interno.x + i * (abaW + 12f * e),
+                                        abaY, abaW, abaH);
                 bool ativa = abaBolsa == i;
-                if (Botao(new Rect(area.x + i * (abaW + 12f * escalaUI),
-                                   area.y + 56f * escalaUI, abaW,
-                                   50f * escalaUI),
-                          (ativa ? "▶ " : "") + abas[i], ativa,
-                          ativa ? "BotaoAbaAtiva" : null))
+                bool focadoAba;
+                RegistrarBotao(rectAba, out focadoAba);
+                FundoBotaoKit(rectAba, ativa, true, focadoAba,
+                              ativa ? "BotaoAbaAtiva" : null);
+                float iconeAba = 34f * e;
+                Rect rectIcone = new Rect(rectAba.x + 14f * e,
+                    rectAba.y + (abaH - iconeAba) / 2f,
+                    iconeAba, iconeAba);
+                if (i == 0) DesenharIconeMochila(rectIcone);
+                else if (i == 1) DesenharIconeSlot(0, rectIcone);
+                else if (i == 2) DesenharRetrato(rectIcone);
+                else DesenharCadeado(rectIcone,
+                                     new Color(0.98f, 0.80f, 0.28f));
+                RotuloUmaLinha(new Rect(rectAba.x + iconeAba + 24f * e,
+                                        rectAba.y,
+                                        rectAba.width - iconeAba - 34f * e,
+                                        abaH),
+                               abas[i],
+                               ativa ? estiloBotaoTextoGrande
+                                     : estiloBotaoTexto);
+                bool clicouAba = GUI.Button(rectAba, GUIContent.none,
+                                            GUIStyle.none);
+                if (ConfirmacaoDoFoco(focadoAba)) clicouAba = true;
+                if (clicouAba && abaBolsa != i)
                 {
+                    sons.Tocar("clique");
                     abaBolsa = i;
                     mensagemVilarejo = "";
                 }
             }
-            Rect conteudo = new Rect(area.x, area.y + 120f * escalaUI,
-                                     area.width,
-                                     area.height - 120f * escalaUI);
+
+            // ----- Conteudo da aba -----
+            float rodapeH = 64f * e;
+            Rect conteudo = new Rect(interno.x, abaY + abaH + 12f * e,
+                interno.width,
+                interno.yMax - rodapeH - (abaY + abaH + 12f * e));
             if (abaBolsa == 0) DesenharBolsaItens(conteudo);
             else if (abaBolsa == 1) DesenharBolsaEquipamentosNova(conteudo);
-            else DesenharBolsaStatus(conteudo);
+            else if (abaBolsa == 2) DesenharBolsaStatus(conteudo);
+            else DesenharBolsaChaves(conteudo);
+
+            // ----- Rodape: voltar + dicas/mensagem -----
+            Rect rodape = new Rect(interno.x, interno.yMax - rodapeH,
+                                   interno.width, rodapeH);
+            string rotuloVoltar = origemVilarejo == 5
+                ? "VOLTAR AO VIAJANTE  [B]"
+                : origemVilarejo == 2
+                    ? "VOLTAR AO MAPA  [B]"
+                    : "VOLTAR AO VILAREJO  [B]";
+            if (Botao(new Rect(rodape.x, rodape.y + 4f * e,
+                               340f * e, 56f * e), rotuloVoltar, true))
+                FecharVilarejo();
+            bool temMensagem = !string.IsNullOrEmpty(mensagemVilarejo);
+            RotuloQuebra(new Rect(rodape.x + 364f * e, rodape.y,
+                                  rodape.width - 364f * e, rodapeH),
+                         temMensagem
+                             ? mensagemVilarejo
+                             : "[Direcional] Navegar  ·  [A] Confirmar" +
+                               "  ·  [B] Voltar",
+                         temMensagem ? estiloTexto : estiloPequeno);
         }
 
         void DesenharBolsaEquipamentosNova(Rect area)
         {
             float e = escalaUI;
-            // Filtro por slot com icone do kit (4 x 10 = 40 pecas)
-            float slotH = 48f * e;
-            float slotW = (area.width - 36f * e) / 4f;
-            for (int slot = 0; slot < 4; slot++)
+            float gap = 14f * e;
+            float colEsq = (area.width - gap * 2f) * 0.30f;
+            float colCentro = (area.width - gap * 2f) * 0.34f;
+            float colDir = (area.width - gap * 2f) * 0.36f;
+            Rect esquerda = new Rect(area.x, area.y, colEsq, area.height);
+            Rect centro = new Rect(esquerda.xMax + gap, area.y,
+                                   colCentro, area.height);
+            Rect direita = new Rect(centro.xMax + gap, area.y,
+                                    colDir, area.height);
+
+            int equipadoId = Catalogo.EquipadoDoSlot(save, slotBolsa);
+            if (equipSelecionado < slotBolsa * 10 ||
+                equipSelecionado >= slotBolsa * 10 + 10)
+                equipSelecionado = equipadoId;
+            EquipDef sel = Catalogo.EquipPorId(equipSelecionado);
+            EquipDef atual = Catalogo.EquipPorId(equipadoId);
+            bool selPossui = save.equipamentos.Contains(equipSelecionado);
+            // Peca que a previa/circulos mostram em cada slot: a
+            // selecionada (se ja achou) no slot dela, equipada no resto.
+            int[] idsPrevia = { save.equipArma, save.equipEscudo,
+                                save.equipRoupa };
+            if (selPossui) idsPrevia[sel.slot] = sel.id;
+
+            // ----- Esquerda: categorias + grade + colecao -----
+            Painel(esquerda, true);
+            float catH = 64f * e;
+            float catW = (esquerda.width - 32f * e) / 3f;
+            for (int slot = 0; slot < 3; slot++)
             {
                 int quantidade = 0;
                 foreach (int id in save.equipamentos)
                     if (id / 10 == slot) quantidade++;
-                Rect rectSlot = new Rect(area.x + slot * (slotW + 12f * e),
-                                         area.y, slotW, slotH);
+                Rect rectCat = new Rect(
+                    esquerda.x + 8f * e + slot * (catW + 8f * e),
+                    esquerda.y + 8f * e, catW, catH);
                 bool ativo = slotBolsa == slot;
-                bool focadoSlot;
-                RegistrarBotao(rectSlot, out focadoSlot);
-                FundoBotaoKit(rectSlot, ativo, true, focadoSlot,
+                bool focadoCat;
+                RegistrarBotao(rectCat, out focadoCat);
+                FundoBotaoKit(rectCat, ativo, true, focadoCat,
                               ativo ? "BotaoAbaAtiva" : null);
-                float icone = slotH - 10f * e;
+                float iconeCat = 30f * e;
                 DesenharIconeSlot(slot, new Rect(
-                    rectSlot.x + 10f * e, rectSlot.y + 5f * e, icone, icone));
-                RotuloUmaLinha(new Rect(rectSlot.x + icone + 18f * e,
-                                        rectSlot.y,
-                                        rectSlot.width - icone - 26f * e,
-                                        rectSlot.height),
+                    rectCat.center.x - iconeCat / 2f,
+                    rectCat.y + 5f * e, iconeCat, iconeCat));
+                RotuloUmaLinha(new Rect(rectCat.x + 4f * e,
+                                        rectCat.y + 37f * e,
+                                        rectCat.width - 8f * e, 24f * e),
                                Catalogo.NomesSlotEquip[slot] + " (" +
                                quantidade + "/10)",
-                               ativo ? estiloBotaoTextoGrande
-                                     : estiloBotaoTexto);
-                bool clicouSlot = GUI.Button(rectSlot, GUIContent.none,
-                                             GUIStyle.none);
-                if (ConfirmacaoDoFoco(focadoSlot)) clicouSlot = true;
-                if (clicouSlot)
+                               estiloPequenoCentro);
+                bool clicouCat = GUI.Button(rectCat, GUIContent.none,
+                                            GUIStyle.none);
+                if (ConfirmacaoDoFoco(focadoCat)) clicouCat = true;
+                if (clicouCat && slotBolsa != slot)
                 {
                     sons.Tocar("clique");
                     slotBolsa = slot;
-                    equipSelecionado = Catalogo.EquipadoDoSlot(save, slot);
+                    equipSelecionado =
+                        Catalogo.EquipadoDoSlot(save, slot);
+                    // Recalcula a selecao ja neste frame p/ a
+                    // previa/detalhe nao mostrarem a peca velha.
+                    equipadoId = equipSelecionado;
+                    sel = Catalogo.EquipPorId(equipSelecionado);
+                    atual = sel;
+                    selPossui = true;
+                    idsPrevia = new[] { save.equipArma,
+                                        save.equipEscudo,
+                                        save.equipRoupa };
                 }
             }
 
-            float topoColunas = area.y + slotH + 12f * e;
-            float alturaColunas = area.yMax - topoColunas;
-            float gap = 14f * e;
-            // Previa em retrato (moldura/RenderTexture 0,65 de
-            // largura por altura): largura sai da altura da coluna,
-            // senao o heroi estica. O resto vai p/ lista/detalhe.
-            float previaW = Mathf.Clamp(
-                (alturaColunas - 16f * e) * 0.65f + 16f * e,
-                210f * e, area.width * 0.30f);
-            float listaW = area.width * 0.37f;
-            float detalheW = area.width - listaW - previaW - gap * 2f;
-            Rect lista = new Rect(area.x, topoColunas, listaW, alturaColunas);
-            Rect previa = new Rect(lista.xMax + gap, topoColunas,
-                                   previaW, alturaColunas);
-            Rect detalhe = new Rect(previa.xMax + gap, topoColunas,
-                                    detalheW, alturaColunas);
-
-            int equipadoId = Catalogo.EquipadoDoSlot(save, slotBolsa);
-            if (equipSelecionado < slotBolsa * 10 ||
-                equipSelecionado >= slotBolsa * 10 + 10 ||
-                !save.equipamentos.Contains(equipSelecionado))
-                equipSelecionado = equipadoId;
-
-            // Lista das 10 pecas do slot (forte em cima)
-            float linhaH = alturaColunas / 10f;
-            int linha = 0;
-            for (int tier = 9; tier >= 0; tier--)
+            float colecaoH = 44f * e;
+            float gradeY = esquerda.y + catH + 18f * e;
+            float gradeH = esquerda.yMax - colecaoH - 8f * e - gradeY;
+            float celulaW = (esquerda.width - 32f * e) / 3f;
+            float celulaH = (gradeH - 30f * e) / 4f;
+            // Grade 3 colunas: pecas ja achadas primeiro (forte
+            // em cima, equipada no topo como na foto-alvo), depois
+            // as travadas da mais rara p/ a mais comum. A selecao
+            // acompanha o foco do controle/mouse.
+            var ordemGrade = new List<int>();
+            for (int tierOrdem = 9; tierOrdem >= 0; tierOrdem--)
+                if (save.equipamentos.Contains(
+                        slotBolsa * 10 + tierOrdem))
+                    ordemGrade.Add(tierOrdem);
+            for (int tierOrdem = 9; tierOrdem >= 0; tierOrdem--)
+                if (!save.equipamentos.Contains(
+                        slotBolsa * 10 + tierOrdem))
+                    ordemGrade.Add(tierOrdem);
+            for (int indice = 0; indice < 12; indice++)
             {
+                int coluna = indice % 3;
+                int linha = indice / 3;
+                Rect celula = new Rect(
+                    esquerda.x + 8f * e + coluna * (celulaW + 8f * e),
+                    gradeY + linha * (celulaH + 10f * e),
+                    celulaW, celulaH);
+                if (indice >= 10)
+                {
+                    // Casa vazia da grade (10 pecas em 12 lugares):
+                    // enfeite/dica em vez de buraco preto
+                    Painel(celula, true);
+                    if (indice == 10)
+                    {
+                        float losango = 22f * e;
+                        Circulo(new Rect(
+                            celula.center.x - losango / 2f,
+                            celula.center.y - losango / 2f - 14f * e,
+                            losango, losango),
+                            new Color(0.92f, 0.72f, 0.30f, 0.55f));
+                        RotuloUmaLinha(new Rect(celula.x + 6f * e,
+                            celula.center.y + 14f * e,
+                            celula.width - 12f * e, 26f * e),
+                            "Colete as 30!", estiloPequenoCentro);
+                    }
+                    else
+                        RotuloQuebra(new Rect(celula.x + 8f * e,
+                            celula.y + 10f * e,
+                            celula.width - 16f * e,
+                            celula.height - 20f * e),
+                            "O ferreiro vende as próximas peças.",
+                            estiloPequenoCentro);
+                    continue;
+                }
+                int tier = ordemGrade[indice];
                 int id = slotBolsa * 10 + tier;
                 bool possui = save.equipamentos.Contains(id);
                 EquipDef peca = Catalogo.EquipPorId(id);
-                Rect rect = new Rect(lista.x, lista.y + linha * linhaH,
-                                     lista.width, linhaH - 5f * e);
-                linha++;
-                if (!possui)
+                bool focadoCelula;
+                RegistrarBotao(celula, out focadoCelula);
+                if (focadoCelula && equipSelecionado != id)
                 {
-                    Painel(rect, true);
-                    float tamCadeado = Mathf.Min(26f * e,
-                                                 rect.height - 8f * e);
-                    DesenharCadeado(new Rect(
-                        rect.x + 9f * e,
-                        rect.y + (rect.height - tamCadeado) / 2f,
-                        tamCadeado, tamCadeado),
-                        Catalogo.CoresRaridade[
-                            Catalogo.RaridadeDoTier(tier)]);
-                    RotuloUmaLinha(new Rect(rect.x + 44f * e, rect.y,
-                                            rect.width - 54f * e,
-                                            rect.height),
-                                   "???  (" +
-                                   Catalogo.NomesRaridade[
-                                       Catalogo.RaridadeDoTier(tier)] +
-                                   " - ainda não achou)", estiloPequeno);
-                    continue;
+                    equipSelecionado = id;
+                    sel = peca;
+                    selPossui = possui;
+                    idsPrevia = new[] { save.equipArma,
+                                        save.equipEscudo,
+                                        save.equipRoupa };
+                    if (possui) idsPrevia[sel.slot] = sel.id;
                 }
                 bool selecionada = id == equipSelecionado;
-                bool focadoLinha;
-                RegistrarBotao(rect, out focadoLinha);
-                // A previa acompanha o foco do controle/mouse: so
-                // passar por cima ja mostra a peca no heroi.
-                if (focadoLinha && equipSelecionado != id)
-                    equipSelecionado = id;
-                selecionada = id == equipSelecionado;
-                FundoBotaoKit(rect, selecionada, true, focadoLinha,
-                              selecionada ? "BotaoAbaAtiva" : null);
-                float selo = Mathf.Min(26f * e, rect.height - 10f * e);
-                float iconeLista = Mathf.Min(38f * e, rect.height - 6f * e);
-                bool temIcone = DesenharIconeEquipamento(peca, new Rect(
-                    rect.x + 6f * e,
-                    rect.y + (rect.height - iconeLista) / 2f,
-                    iconeLista, iconeLista));
-                if (!temIcone) Circulo(new Rect(rect.x + 11f * e,
-                                 rect.y + (rect.height - selo) / 2f,
-                                 selo, selo),
+                if (possui)
+                    FundoBotaoKit(celula, selecionada, true,
+                                  focadoCelula,
+                                  selecionada ? "BotaoAbaAtiva" : null);
+                else
+                    Painel(celula, true);
+                if (selecionada)
+                    MolduraRetangulo(
+                        new Rect(celula.x + 4f * e, celula.y + 4f * e,
+                                 celula.width - 8f * e,
+                                 celula.height - 8f * e),
+                        new Color(1f, 0.85f, 0.35f, 0.95f), 3f * e);
+                // Gema da raridade no canto
+                float gema = 15f * e;
+                Circulo(new Rect(celula.xMax - gema - 7f * e,
+                                 celula.y + 7f * e, gema, gema),
                         Catalogo.CoresRaridade[
                             Catalogo.RaridadeDoTier(tier)]);
-                if (!temIcone) Circulo(new Rect(rect.x + 11f * e + selo * 0.18f,
-                                 rect.y + (rect.height - selo) / 2f +
-                                     selo * 0.18f,
-                                 selo * 0.64f, selo * 0.64f), peca.cor);
-                float raridadeW = 104f * e;
-                RotuloUmaLinha(new Rect(rect.x + 56f * e, rect.y,
-                                        rect.width - 56f * e -
-                                            raridadeW - 10f * e,
-                                        rect.height),
-                               peca.nome +
-                               (id == equipadoId ? "   ★ EQUIPADO" : ""),
-                               estiloTexto);
-                RotuloUmaLinha(new Rect(rect.xMax - raridadeW - 8f * e,
-                                        rect.y, raridadeW, rect.height),
-                               Catalogo.NomesRaridade[
-                                   Catalogo.RaridadeDoTier(tier)],
-                               estiloPequenoCentro);
-                bool clicou = GUI.Button(rect, GUIContent.none,
-                                         GUIStyle.none);
-                if (ConfirmacaoDoFoco(focadoLinha)) clicou = true;
-                if (clicou)
+                float rotuloH = 38f * e;
+                float iconeTam = Mathf.Min(celula.width - 20f * e,
+                    celula.height - rotuloH - 10f * e);
+                Rect rectIcone = new Rect(
+                    celula.center.x - iconeTam / 2f,
+                    celula.y + 7f * e, iconeTam, iconeTam);
+                if (possui)
+                {
+                    if (!DesenharIconeEquipamento(peca, rectIcone))
+                        DesenharIconeSlot(peca.slot, rectIcone);
+                    if (id == equipadoId)
+                    {
+                        // Faixa EQUIPADO + visto, como na foto-alvo
+                        Rect faixa = new Rect(celula.x + 6f * e,
+                            rectIcone.yMax - 24f * e,
+                            celula.width - 12f * e, 24f * e);
+                        GUI.DrawTexture(faixa,
+                            TexCor(new Color(0.16f, 0.10f, 0.05f, 0.88f)));
+                        MolduraRetangulo(faixa,
+                            new Color(0.92f, 0.72f, 0.30f, 0.9f),
+                            1.6f * e);
+                        RotuloUmaLinha(faixa, "✓ EQUIPADO",
+                                       estiloPequenoCentro);
+                    }
+                    RotuloQuebra(new Rect(celula.x + 6f * e,
+                                          celula.yMax - rotuloH,
+                                          celula.width - 12f * e,
+                                          rotuloH),
+                                 peca.nome, estiloPequenoCentro);
+                }
+                else
+                {
+                    // Nao achou: icone apagado, cadeado e raridade
+                    Color corAntes = GUI.color;
+                    GUI.color = new Color(0.45f, 0.45f, 0.50f, 0.55f);
+                    if (!DesenharIconeEquipamento(peca, rectIcone))
+                        DesenharIconeSlot(peca.slot, rectIcone);
+                    GUI.color = corAntes;
+                    float cadeado = Mathf.Min(34f * e, iconeTam * 0.55f);
+                    DesenharCadeado(new Rect(
+                        celula.center.x - cadeado / 2f,
+                        rectIcone.center.y - cadeado / 2f,
+                        cadeado, cadeado),
+                        Catalogo.CoresRaridade[
+                            Catalogo.RaridadeDoTier(tier)]);
+                    RotuloUmaLinha(new Rect(celula.x + 6f * e,
+                                            celula.yMax - rotuloH,
+                                            celula.width - 12f * e,
+                                            rotuloH),
+                                   "??? (" + Catalogo.NomesRaridade[
+                                       Catalogo.RaridadeDoTier(tier)] +
+                                   ")",
+                                   estiloPequenoCentro);
+                }
+                bool clicouCelula = GUI.Button(celula, GUIContent.none,
+                                               GUIStyle.none);
+                if (ConfirmacaoDoFoco(focadoCelula)) clicouCelula = true;
+                if (clicouCelula && equipSelecionado != id)
                 {
                     sons.Tocar("clique");
                     equipSelecionado = id;
+                    sel = peca;
+                    selPossui = possui;
+                    idsPrevia = new[] { save.equipArma,
+                                        save.equipEscudo,
+                                        save.equipRoupa };
+                    if (possui) idsPrevia[sel.slot] = sel.id;
                 }
             }
+            Rect colecao = new Rect(esquerda.x + 14f * e,
+                                    esquerda.yMax - colecaoH,
+                                    esquerda.width - 28f * e,
+                                    colecaoH - 8f * e);
+            RotuloUmaLinha(new Rect(colecao.x, colecao.y,
+                                    150f * e, colecao.height),
+                           "★ Coleção: " + save.equipamentos.Count +
+                           "/30", estiloPequeno);
+            Barra(new Rect(colecao.x + 152f * e,
+                           colecao.y + (colecao.height - 20f * e) / 2f,
+                           colecao.width - 152f * e, 20f * e),
+                  save.equipamentos.Count / 30f,
+                  new Color(0.92f, 0.72f, 0.30f), "");
 
-            EquipDef sel = Catalogo.EquipPorId(equipSelecionado);
-            EquipDef atual = Catalogo.EquipPorId(equipadoId);
+            // ----- Centro: previa 3D + 3 circulos + stats -----
+            DesenharPreviaHeroi(centro, sel, selPossui, idsPrevia);
 
-            // Previa 3D: heroi com a peca SELECIONADA vestida (o
-            // resto continua o equipado), para ver antes de equipar.
-            DesenharPreviaHeroi(previa, sel);
+            // ----- Direita: pergaminho do detalhe -----
+            DesenharDetalhePergaminho(direita, sel, atual, selPossui);
+        }
 
-            // Detalhe + comparacao + EQUIPAR
-            PainelMadeira(detalhe);
-            float margemD = 18f * e;
-            // Esquerda: stats/comparacao. Direita: conjunto
-            // equipado agora (4 slots) + colecao.
-            float larguraTotalD = detalhe.width - margemD * 2f;
-            float larguraD = (larguraTotalD - 14f * e) * 0.56f;
-            float cabH = Mathf.Clamp(detalhe.height * 0.17f,
-                                     56f * e, 80f * e);
-            float iconeD = cabH - 12f * e;
-            if (!DesenharIconeEquipamento(sel, new Rect(
-                    detalhe.x + margemD, detalhe.y + 8f * e, iconeD, iconeD)))
-                DesenharIconeSlot(sel.slot, new Rect(
-                    detalhe.x + margemD, detalhe.y + 8f * e, iconeD, iconeD));
-            Circulo(new Rect(detalhe.x + margemD + iconeD - 16f * e,
-                             detalhe.y + 8f * e + iconeD - 16f * e,
-                             22f * e, 22f * e),
+        // Pergaminho do detalhe: imagem do kit em 9 fatias se o
+        // zip foi extraido, senao o mesmo pergaminho desenhado
+        // por codigo (creme, borda marrom/dourada, cantos).
+        void DesenharPergaminho(Rect rect)
+        {
+            float e = escalaUI;
+            if (DesenharBase9Fatias("PergaminhoBolsa", rect,
+                                    0.12f, 0.12f,
+                                    42f * e, 42f * e))
+                return;
+            int faixas = 16;
+            for (int i = 0; i < faixas; i++)
+            {
+                float t = (float)i / (faixas - 1);
+                Color cor = Color.Lerp(
+                    new Color(0.96f, 0.90f, 0.76f),
+                    new Color(0.90f, 0.80f, 0.62f), t);
+                GUI.DrawTexture(new Rect(rect.x,
+                    rect.y + rect.height * i / faixas,
+                    rect.width, rect.height / faixas + 1f),
+                    TexCor(cor));
+            }
+            MolduraRetangulo(rect, new Color(0.42f, 0.28f, 0.14f),
+                             4f * e);
+            MolduraRetangulo(new Rect(rect.x + 10f * e,
+                                      rect.y + 10f * e,
+                                      rect.width - 20f * e,
+                                      rect.height - 20f * e),
+                             new Color(0.66f, 0.49f, 0.24f), 2f * e);
+            float canto = 15f * e;
+            float[] cx = { rect.x + 22f * e, rect.xMax - 22f * e };
+            float[] cy = { rect.y + 22f * e, rect.yMax - 22f * e };
+            foreach (float x in cx)
+                foreach (float y in cy)
+                    Circulo(new Rect(x - canto / 2f, y - canto / 2f,
+                                     canto, canto),
+                            new Color(0.59f, 0.42f, 0.22f));
+        }
+
+        void DesenharDetalhePergaminho(Rect area, EquipDef sel,
+                                       EquipDef atual, bool possui)
+        {
+            float e = escalaUI;
+            DesenharPergaminho(area);
+            float padX = 42f * e;
+            float largura = area.width - padX * 2f;
+            float x = area.x + padX;
+            float y = area.y + 28f * e;
+            float botaoH = 56f * e;
+            float disponivel = area.height - 28f * e - botaoH - 26f * e;
+            float iconeTam = Mathf.Min(160f * e, disponivel * 0.26f);
+            Rect rectIcone = new Rect(area.center.x - iconeTam / 2f, y,
+                                      iconeTam, iconeTam);
+            if (possui)
+            {
+                if (!DesenharIconeEquipamento(sel, rectIcone))
+                    DesenharIconeSlot(sel.slot, rectIcone);
+            }
+            else
+            {
+                Color corAntes = GUI.color;
+                GUI.color = new Color(0.40f, 0.40f, 0.45f, 0.60f);
+                if (!DesenharIconeEquipamento(sel, rectIcone))
+                    DesenharIconeSlot(sel.slot, rectIcone);
+                GUI.color = corAntes;
+                float cadeado = iconeTam * 0.42f;
+                DesenharCadeado(new Rect(
+                    area.center.x - cadeado / 2f,
+                    rectIcone.center.y - cadeado / 2f,
+                    cadeado, cadeado),
                     Catalogo.CoresRaridade[
                         Catalogo.RaridadeDoTier(sel.tier)]);
-            RotuloQuebra(new Rect(detalhe.x + margemD + iconeD + 12f * e,
-                                  detalhe.y + 8f * e,
-                                  larguraTotalD - iconeD - 12f * e,
-                                  cabH * 0.60f),
-                         sel.nome, estiloTexto);
-            RotuloUmaLinha(new Rect(detalhe.x + margemD + iconeD + 12f * e,
-                                    detalhe.y + 8f * e + cabH * 0.62f,
-                                    larguraTotalD - iconeD - 12f * e,
-                                    cabH * 0.34f),
-                           Catalogo.NomesPeca[sel.slot] + " · " +
+            }
+            y += iconeTam + 8f * e;
+            // Faixa do nome (madeira clara, texto escuro uma vez)
+            Rect faixaNome = new Rect(x, y, largura, 46f * e);
+            if (!DesenharBaseBotao("BotaoAbaAtiva", faixaNome))
+                DesenharMadeiraCodigo(faixaNome,
+                    new Color(0.82f, 0.66f, 0.42f, 0.98f),
+                    new Color(0.68f, 0.50f, 0.28f, 0.98f), true);
+            RotuloUmaLinha(new Rect(faixaNome.x + 14f * e, faixaNome.y,
+                                    faixaNome.width - 28f * e,
+                                    faixaNome.height),
+                           possui ? sel.nome : "???",
+                           estiloPergaminhoTitulo);
+            y += 52f * e;
+            RotuloUmaLinha(new Rect(x, y, largura, 28f * e),
                            Catalogo.NomesRaridade[
                                Catalogo.RaridadeDoTier(sel.tier)] +
-                           " · " + TextoOndeEncaixa(sel),
-                           estiloPequeno);
-            float botaoH = 56f * e;
-            float disponivel = detalhe.height - cabH - botaoH - 40f * e;
-            float dy = detalhe.y + cabH + 10f * e;
-            RotuloUmaLinha(new Rect(detalhe.x + margemD, dy, larguraD,
-                                    disponivel * 0.12f),
-                           TextoStatsEquip(sel), estiloTexto);
-            dy += disponivel * 0.12f + 3f * e;
-            RotuloQuebra(new Rect(detalhe.x + margemD, dy, larguraD,
-                                  disponivel * 0.15f),
-                         sel.descricao, estiloPequeno);
-            dy += disponivel * 0.15f + 3f * e;
-            RotuloUmaLinha(new Rect(detalhe.x + margemD, dy, larguraD,
-                                    disponivel * 0.11f),
-                           "Vs. " + atual.nome + " (equipado):",
-                           estiloPequeno);
-            dy += disponivel * 0.11f + 2f * e;
-            // Comparacao linha a linha, verde sobe / vermelho desce
-            dy = DesenharLinhaComparacao(detalhe.x + margemD, dy,
-                                         larguraD, disponivel * 0.095f,
-                                         "Ataque", sel.ataque - atual.ataque);
-            dy = DesenharLinhaComparacao(detalhe.x + margemD, dy,
-                                         larguraD, disponivel * 0.095f,
-                                         "Defesa", sel.defesa - atual.defesa);
-            dy = DesenharLinhaComparacao(detalhe.x + margemD, dy,
-                                         larguraD, disponivel * 0.095f,
-                                         "Magia", sel.magia - atual.magia);
-            dy = DesenharLinhaComparacao(detalhe.x + margemD, dy,
-                                         larguraD, disponivel * 0.095f,
-                                         "HP", sel.hpBonus - atual.hpBonus);
-            dy += 3f * e;
-            RotuloQuebra(new Rect(detalhe.x + margemD, dy, larguraD,
-                                  disponivel * 0.13f),
-                         "Stats do herói: Ataque " + Regras.Ataque(save) +
-                         " · Defesa " + Regras.Defesa(save) +
-                         " · Magia " + Regras.Magia(save),
-                         estiloPequeno);
-            // Coluna direita: o que esta equipado agora
-            float direitaX = detalhe.x + margemD + larguraD + 14f * e;
-            Rect conjunto = new Rect(direitaX, detalhe.y + cabH + 10f * e,
-                                     detalhe.xMax - margemD - direitaX,
-                                     disponivel + 6f * e);
-            Painel(conjunto, true);
-            float margemC = 14f * e;
-            float larguraC = conjunto.width - margemC * 2f;
-            RotuloUmaLinha(new Rect(conjunto.x + margemC,
-                                    conjunto.y + 6f * e, larguraC,
-                                    24f * e),
-                           "EQUIPADO AGORA", estiloPequenoCentro);
-            float linhaC = (conjunto.height - 72f * e) / 4f;
-            int[] equipadosAgora = { save.equipArma, save.equipEscudo,
-                                     save.equipRoupa, save.equipCajado };
-            for (int slotC = 0; slotC < 4; slotC++)
-            {
-                EquipDef pecaC = Catalogo.EquipPorId(equipadosAgora[slotC]);
-                float yC = conjunto.y + 34f * e + slotC * linhaC;
-                float iconeC = Mathf.Min(40f * e, linhaC - 8f * e);
-                if (!DesenharIconeEquipamento(pecaC, new Rect(
-                        conjunto.x + margemC,
-                        yC + (linhaC - iconeC) / 2f, iconeC, iconeC)))
-                    DesenharIconeSlot(slotC, new Rect(
-                        conjunto.x + margemC,
-                        yC + (linhaC - iconeC) / 2f, iconeC, iconeC));
-                Color corAnteriorC = estiloPequeno.normal.textColor;
-                if (slotC == sel.slot)
-                    estiloPequeno.normal.textColor =
-                        new Color(1f, 0.85f, 0.42f);
-                RotuloQuebra(new Rect(conjunto.x + margemC + iconeC + 10f * e,
-                                      yC + 2f * e,
-                                      larguraC - iconeC - 10f * e,
-                                      linhaC - 4f * e),
-                             pecaC.nome, estiloPequeno);
-                estiloPequeno.normal.textColor = corAnteriorC;
-            }
-            Barra(new Rect(conjunto.x + margemC,
-                           conjunto.yMax - 32f * e, larguraC, 22f * e),
-                  save.equipamentos.Count / 40f,
-                  new Color(0.92f, 0.72f, 0.30f),
-                  "Coleção " + save.equipamentos.Count + "/40");
-            bool jaEquipado = equipSelecionado == equipadoId;
-            GUI.enabled = !jaEquipado;
-            if (Botao(new Rect(detalhe.x + margemD,
-                               detalhe.yMax - botaoH - 14f * e,
-                               larguraTotalD, botaoH),
-                      jaEquipado ? "★ JÁ EQUIPADO" : "EQUIPAR  [A]",
-                      true, jaEquipado ? null : "BotaoEquipar"))
-                EquiparPeca(equipSelecionado);
+                           " · " + Catalogo.NomesPeca[sel.slot] +
+                           " (" + TextoOndeEncaixa(sel) + ")",
+                           estiloPergaminhoCentro);
+            y += 32f * e;
+            RotuloQuebra(new Rect(x, y, largura, 48f * e),
+                         possui
+                             ? sel.descricao
+                             : "Peça ainda não encontrada. Batalhas, " +
+                               "baús, arenas, chefes e o ferreiro " +
+                               "podem revelar esta peça.",
+                         estiloPergaminhoCentro);
+            y += 54f * e;
+            // Comparacao com a peca equipada do mesmo slot
+            float linhaH = 33f * e;
+            y = DesenharLinhaComparacao(x, y, largura, linhaH,
+                                        "Ataque",
+                                        sel.ataque - atual.ataque, possui);
+            y = DesenharLinhaComparacao(x, y, largura, linhaH,
+                                        "Defesa",
+                                        sel.defesa - atual.defesa, possui);
+            y = DesenharLinhaComparacao(x, y, largura, linhaH,
+                                        "Magia",
+                                        sel.magia - atual.magia, possui);
+            y = DesenharLinhaComparacao(x, y, largura, linhaH,
+                                        "HP",
+                                        sel.hpBonus - atual.hpBonus,
+                                        possui);
+            y += 8f * e;
+            Rect faixaStatus = new Rect(x, y, largura, 38f * e);
+            GUI.DrawTexture(faixaStatus,
+                TexCor(new Color(0.30f, 0.20f, 0.11f, 0.92f)));
+            RotuloUmaLinha(new Rect(faixaStatus.x + 10f * e,
+                                    faixaStatus.y,
+                                    faixaStatus.width - 20f * e,
+                                    faixaStatus.height),
+                           "Status do Herói: Ataque " +
+                           Regras.Ataque(save) + " · Defesa " +
+                           Regras.Defesa(save) + " · Magia " +
+                           Regras.Magia(save),
+                           estiloPequenoCentro);
+            bool jaEquipado = possui && sel.id == atual.id;
+            GUI.enabled = possui && !jaEquipado;
+            if (Botao(new Rect(x, area.yMax - botaoH - 24f * e,
+                               largura, botaoH),
+                      !possui ? "AINDA NÃO ACHOU"
+                              : jaEquipado ? "★ JÁ EQUIPADO"
+                                           : "EQUIPAR  [A]",
+                      true, possui && !jaEquipado
+                                ? "BotaoEquipar" : null))
+                EquiparPeca(sel.id);
             GUI.enabled = true;
         }
 
         float DesenharLinhaComparacao(float x, float y, float largura,
-                                      float altura, string nome, int dif)
+                                      float altura, string nome, int dif,
+                                      bool possui)
         {
-            string texto = dif == 0
-                ? nome + " igual"
-                : nome + " " + (dif > 0 ? "+" : "") + dif +
+            float e = escalaUI;
+            RotuloUmaLinha(new Rect(x, y, largura * 0.34f, altura),
+                           nome, estiloPergaminhoTexto);
+            // Pontilhado ligando nome e valor, como na foto-alvo
+            float pontosX = x + largura * 0.36f;
+            float pontosW = largura * 0.24f;
+            for (float px = pontosX; px < pontosX + pontosW;
+                 px += 9f * e)
+                Circulo(new Rect(px, y + altura * 0.58f,
+                                 3f * e, 3f * e),
+                        new Color(0.55f, 0.42f, 0.26f, 0.65f));
+            string texto = !possui ? "?"
+                : dif == 0 ? "= sem alteração"
+                : (dif > 0 ? "+" : "") + dif +
                   (dif > 0 ? "  ▲" : "  ▼");
-            Color anterior = estiloPequeno.normal.textColor;
-            estiloPequeno.normal.textColor = dif > 0
-                ? new Color(0.55f, 0.95f, 0.55f)
-                : dif < 0 ? new Color(0.98f, 0.55f, 0.50f) : anterior;
-            RotuloUmaLinha(new Rect(x, y, largura, altura), texto,
-                           estiloPequeno);
-            estiloPequeno.normal.textColor = anterior;
+            Color anterior = estiloPergaminhoDireita.normal.textColor;
+            estiloPergaminhoDireita.normal.textColor = !possui
+                ? anterior
+                : dif > 0 ? new Color(0.14f, 0.42f, 0.18f)
+                : dif < 0 ? new Color(0.62f, 0.16f, 0.12f)
+                          : anterior;
+            RotuloUmaLinha(new Rect(x + largura * 0.60f, y,
+                                    largura * 0.40f, altura),
+                           texto, estiloPergaminhoDireita);
+            estiloPergaminhoDireita.normal.textColor = anterior;
             return y + altura;
         }
 
@@ -1212,19 +1517,15 @@ namespace QuestForHer
         {
             switch (peca.slot)
             {
-                case 0: return save.heroi == 0 ? "na mão direita"
-                                               : "nas costas";
-                case 1: return "na mão esquerda";
+                case 1: return "mão esquerda";
                 case 2: return "no corpo";
-                default: return save.heroi == 0 ? "nas costas"
-                                                : "na mão direita";
+                default: return "mão direita";
             }
         }
 
-        // Icone do slot do kit; sem o PNG, selo desenhado por codigo.
-        // Lote 11: icone da peca (Resources/Interface/Equipamentos/
-        // <modelo>.png, kit QuestForHer_IconesEquipamentos.zip).
-        // Sem o PNG retorna false e quem chama usa o desenho atual.
+        // Icone da peca (Resources/Interface/Equipamentos/
+        // <modelo>.png, kit de icones). Sem o PNG retorna false
+        // e quem chama usa o desenho por codigo.
         bool DesenharIconeEquipamento(EquipDef peca, Rect rect)
         {
             if (peca == null) return false;
@@ -1249,26 +1550,28 @@ namespace QuestForHer
                     equipado.cor);
         }
 
-        // Previa 3D do heroi equipado dentro da moldura do kit.
-        void DesenharPreviaHeroi(Rect area, EquipDef selecionada)
+        // Centro da Bolsa: heroi 3D em pe no pedestal equipando a
+        // peca selecionada, 3 circulos ligados (Arma/Escudo/Roupa)
+        // com a peca de cada slot e pilulas ATQ/DEF/MAG embaixo.
+        void DesenharPreviaHeroi(Rect area, EquipDef selecionada,
+                                 bool selPossui, int[] idsPrevia)
         {
             float e = escalaUI;
             Painel(area, true);
-            float legendaH = 54f * e;
-            // Moldura ocupa a coluna toda; a legenda vai numa faixa
-            // escura sobre o rodape dela (sem roubar altura do heroi)
-            Rect moldura = new Rect(area.x + 8f * e, area.y + 8f * e,
-                                    area.width - 16f * e,
-                                    area.height - 16f * e);
-            // Heroi da previa com a peca selecionada vestida
-            int[] ids = { save.equipArma, save.equipEscudo,
-                          save.equipRoupa, save.equipCajado };
-            ids[selecionada.slot] = selecionada.id;
-            GarantirPreviaHeroi(ids);
-            Rect dentro = new Rect(moldura.x + moldura.width * 0.055f,
-                                   moldura.y + moldura.height * 0.045f,
-                                   moldura.width * 0.89f,
-                                   moldura.height * 0.89f);
+            GarantirPreviaHeroi(idsPrevia);
+            float pilulasH = 54f * e;
+            float palcoH = area.height - pilulasH;
+            // Retrato da RenderTexture (512x704) sem esticar
+            float rtH = palcoH * 0.97f;
+            float rtW = rtH * 512f / 704f;
+            if (rtW > area.width * 0.68f)
+            {
+                rtW = area.width * 0.68f;
+                rtH = rtW * 704f / 512f;
+            }
+            Rect dentro = new Rect(area.center.x - rtW / 2f,
+                                   area.y + (palcoH - rtH) / 2f,
+                                   rtW, rtH);
             if (texturaPrevia != null && cameraPrevia != null)
             {
                 if (Event.current.type == EventType.Repaint)
@@ -1277,13 +1580,19 @@ namespace QuestForHer
                     if (previaHeroiObj != null)
                         previaHeroiObj.transform.rotation =
                             Quaternion.Euler(0f,
-                                -22f + Mathf.Sin(Time.time * 0.55f) * 17f,
+                                -20f + Mathf.Sin(Time.time * 0.55f) * 16f,
                                 0f);
                     cameraPrevia.Render();
                 }
-                // RenderTexture no IMGUI vem virada no D3D (Xbox/PC)
-                GUI.DrawTextureWithTexCoords(dentro, texturaPrevia,
-                                             new Rect(0f, 1f, 1f, -1f));
+                // Lote 14 (causa da previa de cabeca para baixo da
+                // foto do Edlu): o desenho antigo virava a textura
+                // na mao com Rect(0,1,1,-1) achando que a
+                // RenderTexture vinha invertida no D3D. O IMGUI do
+                // Unity 6 ja entrega a RenderTexture na orientacao
+                // certa no GUI.DrawTexture, entao o flip manual
+                // invertia o heroi (pedestal em cima, cabeca
+                // embaixo). Desenho direto, sem flip: heroi em pe.
+                GUI.DrawTexture(dentro, texturaPrevia);
             }
             else
             {
@@ -1297,25 +1606,136 @@ namespace QuestForHer
                                  dentro.yMax - 84f * e, 52f * e, 52f * e),
                         selecionada.cor);
             }
-            // Moldura ornamental por cima (centro vazado no PNG)
-            DesenharImagemInterface("MolduraPrevia", moldura);
-            Painel(new Rect(area.x + 10f * e, area.yMax - legendaH - 8f * e,
-                            area.width - 20f * e, legendaH), true);
-            RotuloUmaLinha(new Rect(area.x + 12f * e,
-                                    area.yMax - legendaH - 4f * e,
-                                    area.width - 24f * e, 28f * e),
-                           selecionada.nome,
-                           estiloPequenoCentro);
-            RotuloUmaLinha(new Rect(area.x + 12f * e,
-                                    area.yMax - legendaH + 24f * e,
-                                    area.width - 24f * e, 24f * e),
-                           "prévia · " + TextoOndeEncaixa(selecionada) +
-                           (selecionada.id ==
-                                Catalogo.EquipadoDoSlot(save,
-                                                        selecionada.slot)
-                               ? " · equipado"
-                               : ""),
-                           estiloPequenoCentro);
+
+            // 3 circulos nas posicoes da foto-alvo (sem o 4o, do
+            // cajado): Arma topo-esquerda, Escudo topo-direita,
+            // Roupa baixo-esquerda. Clicar/confimar troca a
+            // categoria da grade.
+            float d = Mathf.Min(112f * e,
+                        Mathf.Min(area.width * 0.21f, palcoH * 0.22f));
+            Vector2[] centros =
+            {
+                new Vector2(area.x + d * 0.66f, area.y + palcoH * 0.23f),
+                new Vector2(area.xMax - d * 0.66f, area.y + palcoH * 0.23f),
+                new Vector2(area.x + d * 0.66f, area.y + palcoH * 0.64f)
+            };
+            Vector2 coracao = new Vector2(area.center.x,
+                                          area.y + palcoH * 0.44f);
+            for (int slot = 0; slot < 3; slot++)
+            {
+                EquipDef peca = Catalogo.EquipPorId(idsPrevia[slot]);
+                Rect circulo = new Rect(centros[slot].x - d / 2f,
+                                        centros[slot].y - d / 2f, d, d);
+                // Linha pontilhada ligando o circulo ao heroi
+                for (float t = 0.18f; t < 0.92f; t += 0.09f)
+                {
+                    Vector2 ponto = Vector2.Lerp(centros[slot],
+                                                 coracao, t);
+                    float pontoTam = 5f * e;
+                    Circulo(new Rect(ponto.x - pontoTam / 2f,
+                                     ponto.y - pontoTam / 2f,
+                                     pontoTam, pontoTam),
+                            new Color(0.92f, 0.72f, 0.30f, 0.75f));
+                }
+                bool focadoCirculo;
+                RegistrarBotao(circulo, out focadoCirculo);
+                bool slotAtivo = slotBolsa == slot;
+                if (slotAtivo)
+                    Circulo(new Rect(circulo.x - 6f * e,
+                                     circulo.y - 6f * e,
+                                     d + 12f * e, d + 12f * e),
+                            new Color(1f, 0.85f, 0.35f, 0.35f));
+                Circulo(circulo, new Color(0.24f, 0.16f, 0.10f, 0.96f));
+                float iconeTam = d * 0.66f;
+                if (!DesenharIconeEquipamento(peca, new Rect(
+                        circulo.center.x - iconeTam / 2f,
+                        circulo.center.y - iconeTam / 2f,
+                        iconeTam, iconeTam)))
+                    DesenharIconeSlot(slot, new Rect(
+                        circulo.center.x - iconeTam / 2f,
+                        circulo.center.y - iconeTam / 2f,
+                        iconeTam, iconeTam));
+                // Aro: imagem do kit ou aneis por codigo
+                if (!DesenharImagemInterface("MolduraCirculoEquip",
+                                             circulo))
+                {
+                    float aro = 7f * e;
+                    // Sem a imagem do aro: 24 pontos dourados no
+                    // circulo (o IMGUI nao tem anel vazado).
+                    for (int i = 0; i < 24; i++)
+                    {
+                        float ang = i * Mathf.PI * 2f / 24f;
+                        float px = circulo.center.x +
+                                   Mathf.Cos(ang) * (d / 2f - aro / 2f);
+                        float py = circulo.center.y +
+                                   Mathf.Sin(ang) * (d / 2f - aro / 2f);
+                        Circulo(new Rect(px - aro / 2f, py - aro / 2f,
+                                         aro, aro),
+                                new Color(0.92f, 0.72f, 0.30f));
+                    }
+                }
+                // Rotulo: nome da peca + tipo (previa se selecionada
+                // ainda nao equipada)
+                bool emPrevia = selPossui && selecionada.slot == slot &&
+                                selecionada.id !=
+                                    Catalogo.EquipadoDoSlot(save, slot);
+                float rotuloW = area.width * 0.36f;
+                float rotuloX = slot == 1
+                    ? area.xMax - rotuloW - 8f * e
+                    : area.x + 8f * e;
+                Rect rotulo = new Rect(rotuloX, circulo.yMax + 4f * e,
+                                       rotuloW, 58f * e);
+                GUI.DrawTexture(rotulo,
+                    TexCor(new Color(0.10f, 0.07f, 0.04f, 0.72f)));
+                RotuloQuebra(new Rect(rotulo.x + 6f * e, rotulo.y,
+                                      rotulo.width - 12f * e,
+                                      36f * e),
+                             peca.nome, estiloPequenoCentro);
+                RotuloUmaLinha(new Rect(rotulo.x + 6f * e,
+                                        rotulo.y + 36f * e,
+                                        rotulo.width - 12f * e,
+                                        20f * e),
+                               Catalogo.NomesPeca[slot] +
+                               (emPrevia ? " · prévia" : ""),
+                               estiloPequenoCentro);
+                bool clicouCirculo = GUI.Button(circulo, GUIContent.none,
+                                                GUIStyle.none);
+                if (ConfirmacaoDoFoco(focadoCirculo)) clicouCirculo = true;
+                if (clicouCirculo && slotBolsa != slot)
+                {
+                    sons.Tocar("clique");
+                    slotBolsa = slot;
+                    equipSelecionado =
+                        Catalogo.EquipadoDoSlot(save, slot);
+                }
+            }
+
+            // Pilulas ATQ/DEF/MAG embaixo do palco
+            string[] pilulas =
+            {
+                "ATQ " + Regras.Ataque(save),
+                "DEF " + Regras.Defesa(save),
+                "MAG " + Regras.Magia(save)
+            };
+            float pilulaW = (area.width - 48f * e) / 3f;
+            for (int i = 0; i < 3; i++)
+            {
+                Rect pilula = new Rect(
+                    area.x + 12f * e + i * (pilulaW + 12f * e),
+                    area.yMax - pilulasH + 6f * e,
+                    pilulaW, 42f * e);
+                Painel(pilula, true);
+                float iconePilula = 26f * e;
+                DesenharIconeSlot(i, new Rect(
+                    pilula.x + 10f * e,
+                    pilula.y + (pilula.height - iconePilula) / 2f,
+                    iconePilula, iconePilula));
+                RotuloUmaLinha(new Rect(pilula.x + iconePilula + 16f * e,
+                                        pilula.y,
+                                        pilula.width - iconePilula - 22f * e,
+                                        pilula.height),
+                               pilulas[i], estiloTexto);
+            }
         }
 
         // Cria/atualiza o heroi da previa longe do mapa (y=-600,
@@ -1324,11 +1744,11 @@ namespace QuestForHer
         void GarantirPreviaHeroi(int[] ids)
         {
             string chave = save.heroi + "|" + ids[0] + "|" + ids[1] +
-                           "|" + ids[2] + "|" + ids[3];
+                           "|" + ids[2];
             if (previaHeroiObj == null)
             {
                 previaHeroiObj = ModelosQuest.CriarHeroi(save.heroi,
-                    ids[0], ids[1], ids[2], ids[3]);
+                    ids[0], ids[1], ids[2]);
                 previaHeroiObj.name = "PreviaHeroiBolsa";
                 previaHeroiObj.transform.position = PosPreviaHeroi;
                 previaHeroiObj.transform.localScale = Vector3.one * 1.28f;
@@ -1341,6 +1761,11 @@ namespace QuestForHer
                     new Vector3(0f, 0.10f, 0f),
                     new Vector3(2.6f, 0.20f, 2.6f),
                     new Color(0.80f, 0.60f, 0.26f), 0.45f);
+                ModelosQuest.Primitivo(PrimitiveType.Cylinder,
+                    previaCenarioObj.transform, "PedestalTopoPrevia",
+                    new Vector3(0f, 0.26f, 0f),
+                    new Vector3(2.0f, 0.14f, 2.0f),
+                    new Color(0.98f, 0.82f, 0.38f), 0.65f);
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder,
                     previaCenarioObj.transform, "FundoPrevia",
                     new Vector3(0f, 2.1f, -1.6f),
@@ -1359,9 +1784,9 @@ namespace QuestForHer
                                            true);
                 var camObj = new GameObject("CameraPreviaBolsa");
                 camObj.transform.position =
-                    PosPreviaHeroi + new Vector3(1.0f, 2.0f, 8.2f);
+                    PosPreviaHeroi + new Vector3(0.9f, 1.95f, 7.4f);
                 camObj.transform.LookAt(
-                    PosPreviaHeroi + new Vector3(0f, 1.50f, 0f));
+                    PosPreviaHeroi + new Vector3(0f, 1.45f, 0f));
                 cameraPrevia = camObj.AddComponent<Camera>();
                 cameraPrevia.enabled = false;
                 cameraPrevia.clearFlags = CameraClearFlags.SolidColor;
@@ -1380,12 +1805,20 @@ namespace QuestForHer
                     Object.Destroy(texturaPrevia);
                     texturaPrevia = null;
                 }
+                if (!logPreviaFeito)
+                {
+                    logPreviaFeito = true;
+                    Debug.Log("[Quest] previa da Bolsa criada " +
+                        "(graphicsUVStartsAtTop=" +
+                        SystemInfo.graphicsUVStartsAtTop +
+                        ", desenho direto sem flip - Lote 14).");
+                }
             }
             else if (chave != chavePrevia)
             {
                 // Troca so as pecas nos sockets (corpo nao recria)
                 ModelosQuest.AtualizarEquipamento(previaHeroiObj,
-                    save.heroi, ids[0], ids[1], ids[2], ids[3]);
+                    ids[0], ids[1], ids[2]);
                 chavePrevia = chave;
             }
         }
@@ -1753,7 +2186,7 @@ namespace QuestForHer
                 "HP 120    MP 30\nAtaque 14    Defesa 9\nMagia 10");
             DesenharCardHeroi(new Rect(painel.x + 60f * escalaUI + cardW, cardY, cardW, cardH), 1,
                 "A MÃE - A ESTRATEGISTA",
-                "Pele morena, cabelo cacheado com\nfolhinha, roupa e capa verdes, arco\nnas costas e cajado de estrela dourada.\nMais MP e magia.\n\n" +
+                "Pele morena, cabelo cacheado com\nfolhinha, roupa e capa verdes, espada\nencantada e escudo com coração.\nMais MP e magia.\n\n" +
                 "HP 100    MP 55\nAtaque 11    Defesa 8\nMagia 16");
 
             if (Botao(new Rect(painel.x + largura / 2f - 130f * escalaUI,
@@ -1818,7 +2251,7 @@ namespace QuestForHer
                 "Y/LB (I ou B) abre a Bolsa. Rodinha do mouse aproxima/afasta " +
                 "a câmera e o zoom do mapa.\n\n" +
                 "BOLSA (canto esquerdo): itens e equipamentos colecionáveis " +
-                "(armas, escudos, roupas e cajados). Batalhas, baús, arenas e " +
+                "(armas, escudos e roupas - 30 peças). Batalhas, baús, arenas e " +
                 "chefes derrubam peças; o ferreiro vende as próximas. Selecione " +
                 "a peça, compare os números e confirme EQUIPAR.\n\n" +
                 "CASAS: os pontos da estrada são todos iguais, sem ícone " +
@@ -2128,26 +2561,13 @@ namespace QuestForHer
             bool temImagem = DesenharImagemInterface("MolduraRoleta", moldura);
             if (!temImagem)
             {
-                // Sem o PNG: faixa e placa de madeira por codigo nos
-                // mesmos lugares, para o texto nao mudar de posicao.
-                PainelMadeira(new Rect(moldura.x + moldura.width * 0.14f,
-                                       moldura.y + moldura.height * 0.02f,
-                                       moldura.width * 0.72f,
-                                       moldura.height * 0.16f));
+                // Sem o PNG: placa de madeira por codigo no mesmo
+                // lugar da imagem, para o texto nao mudar de posicao.
                 PainelMadeira(RectPlacaGirar(moldura));
             }
-            // Escrita UMA vez so, sobre as pecas da imagem: titulo
-            // na faixa creme de cima, GIRAR na placa de madeira de
-            // baixo (sem botao com imagem por cima da placa e sem
-            // o texto 3D ROLETA atras da faixa, que duplicava).
-            GUIStyle estiloFaixa = new GUIStyle(estiloSubtitulo);
-            estiloFaixa.normal.textColor = new Color(0.42f, 0.28f, 0.12f);
-            estiloFaixa.fontSize = Mathf.RoundToInt(18f * escalaUI);
-            RotuloUmaLinha(new Rect(moldura.x + moldura.width * 0.20f,
-                                    moldura.y + moldura.height * 0.045f,
-                                    moldura.width * 0.60f,
-                                    moldura.height * 0.13f),
-                           "ROLETA DE MOVIMENTO", estiloFaixa);
+            // Lote 14: sem faixa de titulo (a roleta da imagem do
+            // Edlu nao tem faixa; o texto flutuava sobre o mapa).
+            // GIRAR uma vez so, na placa de bronze de baixo.
             Rect placa = RectPlacaGirar(moldura);
             GUI.enabled = interativo;
             GUIStyle estiloGirar = new GUIStyle(estiloSubtitulo);

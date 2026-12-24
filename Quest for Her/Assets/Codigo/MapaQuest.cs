@@ -1159,7 +1159,7 @@ namespace QuestForHer
             if (Mathf.Abs(faseDiaAlvo - faseDiaAtual) < 0.001f)
                 faseDiaAtual = faseDiaAlvo;
             Vector3 foco = cam.transform.position +
-                           cam.transform.forward * 34f;
+                           cam.transform.forward * 44.5f // Lote 14: camera recuada, foco do clima acompanha;
             foco.y = 0f;
             bool dentroMapa = Mathf.Abs(foco.z) <= 600f;
             for (int regiao = 0; regiao <= 6; regiao++)
