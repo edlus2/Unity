@@ -1304,14 +1304,22 @@ namespace QuestForHer
             return null;
         }
 
-        // Atlas de reserva por familia de modelo (Lote 17): so
-        // entra se o material original nao trouxer textura
-        // difusa nenhuma. Pandazole/Occa/PolyRonin/PolyOne vem
-        // com prefab+material+textura ligados por GUID, entao
-        // normalmente nem precisam disto.
+        // Atlas da familia de modelo (Lote 17, corrigido apos a
+        // foto de 24/12 com tudo branco): e a PRIMEIRA fonte de
+        // textura, nao a ultima. Motivo provado nos arquivos:
+        // os materiais dos pacotes sao URP Lit/ShaderGraph e o
+        // projeto nao tem URP no manifest; com o shader ausente
+        // a leitura de propriedade do material original nao e
+        // confiavel. O atlas de cada familia e conhecido e o
+        // caminho dele no ZIP foi conferido arquivo a arquivo.
+        // Agua/portal ficam de fora (cor propria, transparente).
         static string AtlasReservaPacote(string nomePrefab)
         {
             string nome = nomePrefab ?? "";
+            if (nome.StartsWith("Waterfall") ||
+                nome.StartsWith("River") ||
+                nome.StartsWith("Ocean"))
+                return null;
             if (nome == "Tree02" || nome == "Flower01" ||
                 nome == "Grass01" || nome.StartsWith("Gate") ||
                 nome.StartsWith("Portal") ||
@@ -1349,6 +1357,57 @@ namespace QuestForHer
             return PastaPacote + "/CartoonNature/Palette_Nature";
         }
 
+        // Cor de reserva por modelo: se nem atlas nem textura
+        // do material existirem, a peca nasce com esta cor em
+        // vez de branca, e o Console avisa em amarelo nomeando
+        // o modelo. Nunca branco silencioso.
+        static Color TintReservaPacote(string nomePrefab)
+        {
+            string nome = nomePrefab ?? "";
+            if (nome.Contains("Sakura"))
+                return new Color(0.95f, 0.62f, 0.72f);
+            if (nome.Contains("Mushroom_FlyAgaric") ||
+                nome.Contains("Flower_Red") ||
+                nome.Contains("Tulip"))
+                return new Color(0.82f, 0.25f, 0.20f);
+            if (nome.Contains("Flower_Pink"))
+                return new Color(0.94f, 0.55f, 0.72f);
+            if (nome.Contains("Flower_Blue"))
+                return new Color(0.35f, 0.50f, 0.92f);
+            if (nome.Contains("Cactus") || nome.Contains("Oak") ||
+                nome.Contains("Spruce") || nome.Contains("Palm") ||
+                nome.Contains("Bush") || nome.Contains("Grass") ||
+                nome == "Tree02" || nome == "Flower01" ||
+                nome == "Grass01" || nome.StartsWith("pine_"))
+                return new Color(0.30f, 0.62f, 0.28f);
+            if (nome.Contains("Acacia") || nome.Contains("Log") ||
+                nome.Contains("TreeStump") ||
+                nome.Contains("Mushroom_Brown") || nome == "Boat")
+                return new Color(0.52f, 0.36f, 0.22f);
+            if (nome.StartsWith("Rock") ||
+                nome.StartsWith("Cobble") ||
+                nome.StartsWith("Gate") ||
+                nome.StartsWith("GroundPadding"))
+                return new Color(0.55f, 0.55f, 0.58f);
+            if (nome.StartsWith("LM") || nome.StartsWith("Shore"))
+                return new Color(0.45f, 0.62f, 0.38f);
+            if (nome.StartsWith("House"))
+                return new Color(0.85f, 0.68f, 0.48f);
+            if (nome.StartsWith("Jem_"))
+                return new Color(0.35f, 0.85f, 0.90f);
+            if (nome.StartsWith("Bones_"))
+                return new Color(0.88f, 0.84f, 0.74f);
+            if (nome == "Campfire")
+                return new Color(0.90f, 0.48f, 0.20f);
+            if (nome.StartsWith("Tent_"))
+                return new Color(0.78f, 0.70f, 0.52f);
+            if (nome.StartsWith("SM_Rewards_"))
+                return new Color(0.92f, 0.72f, 0.25f);
+            if (nome.StartsWith("Portal"))
+                return new Color(0.45f, 0.80f, 0.55f);
+            return new Color(0.62f, 0.58f, 0.52f);
+        }
+
         // Material do codigo a partir do original, com cache por
         // textura + cor final (base x tint) + modo + UV + extras.
         // Cache limpo entre Plays e material destruido recriado.
@@ -1379,24 +1438,34 @@ namespace QuestForHer
                 // Procurar so os nomes URP/Standard achava null e
                 // a copa nascia branca. Busca generica por tipo de
                 // propriedade do shader cobre esse e os proximos.
-                textura = TexturaDifusaPacote(original,
-                    out fonteTextura, out escalaUV, out offsetUV);
-                if (textura == null)
+                // Atlas da familia primeiro (caminho conferido
+                // no ZIP); textura do material original so se o
+                // atlas nao carregar. O caminho antigo da paleta
+                // do Cartoon (dentro de Scenes/...fbm) tambem e
+                // tentado, p/ quem nao reextrair o ZIP novo.
+                string atlas = AtlasReservaPacote(nomePrefab);
+                if (atlas != null)
                 {
-                    // Ultimo recurso: atlas direto da pasta do
-                    // pacote de origem (mesma textura que o
-                    // material aponta). Cobre material importado
-                    // sem textura (FBX cru do Cartoon Nature e
-                    // dos Pinheiros) e o Tree01/Grass01 do
-                    // TinyFantasy, cujo atlas mora em _BaseColor.
-                    string atlas = AtlasReservaPacote(nomePrefab);
-                    if (atlas != null)
+                    textura = Resources.Load<Texture2D>(atlas);
+                    if (textura != null)
+                        fonteTextura = "atlas da familia " + atlas;
+                    else if (atlas.EndsWith("Palette_Nature"))
                     {
-                        textura = Resources.Load<Texture2D>(atlas);
+                        string antigo = PastaPacote +
+                            "/CartoonNature/Scenes/Main_Scene/" +
+                            "Materials_And_Textures.fbm/" +
+                            "Palette_Nature";
+                        textura =
+                            Resources.Load<Texture2D>(antigo);
                         if (textura != null)
-                            fonteTextura = "atlas direto " + atlas;
+                            fonteTextura =
+                                "atlas da familia " + antigo;
                     }
                 }
+                if (textura == null)
+                    textura = TexturaDifusaPacote(original,
+                        out fonteTextura, out escalaUV,
+                        out offsetUV);
                 // Cor so de propriedade de COR: _BaseColor nos
                 // ShaderGraph e textura, GetColor nele nao vale.
                 if (PropriedadeCor(original, "_BaseColor"))
@@ -1446,10 +1515,27 @@ namespace QuestForHer
                 // de branco (pedra/portao/montanha da foto). Sem
                 // mapa, emissao fica no teto de 1 por canal.
                 if (emissaoMap == null)
-                    emissao = new Color(
+                {
+                    // Sem mapa, emissao do material original e
+                    // ignorada: Rewards_M traz _EmissionColor
+                    // branco (1,1,1) com a keyword desligada e
+                    // o bau acenderia branco; DefaultPBR traz
+                    // 12x branco. So o portal HDR (cor base
+                    // estourada, tratada acima) mantem brilho.
+                    bool portalHdr =
+                        (nomePrefab ?? "").StartsWith("Portal") ||
+                        (nomePrefab ?? "").StartsWith("Gate03");
+                    if (!portalHdr) emissao = Color.black;
+                    else emissao = new Color(
                         Mathf.Min(emissao.r, 1f),
                         Mathf.Min(emissao.g, 1f),
                         Mathf.Min(emissao.b, 1f), emissao.a);
+                }
+                else
+                    emissao = new Color(
+                        Mathf.Min(emissao.r, 1.5f),
+                        Mathf.Min(emissao.g, 1.5f),
+                        Mathf.Min(emissao.b, 1.5f), emissao.a);
                 if (original.HasProperty("_Cutoff"))
                     cutoff = original.GetFloat("_Cutoff");
 
@@ -1484,6 +1570,39 @@ namespace QuestForHer
                              .AlphaTest);
             }
 
+            // Agua pelo nome: material ShaderGraph sem URP nao
+            // entrega cor/transparencia; sem isto rio/oceano/
+            // cachoeira nascem branco opaco.
+            string nomeAgua = nomePrefab ?? "";
+            if (nomeAgua.StartsWith("Waterfall") ||
+                nomeAgua.StartsWith("River") ||
+                nomeAgua.StartsWith("Ocean"))
+            {
+                transparente = true;
+                recorte = false;
+                if (corBase.r > 0.95f && corBase.g > 0.95f &&
+                    corBase.b > 0.95f)
+                    corBase = new Color(0.25f, 0.55f, 0.85f,
+                                        0.75f);
+                else if (corBase.a > 0.95f)
+                    corBase.a = 0.75f;
+            }
+            // Low-poly fosco: DefaultPBR vem com smoothness 1
+            // (espelho) e o topo da pedra estoura branco no
+            // sol. Teto baixo e metallic zero p/ todo pacote.
+            smoothness = Mathf.Min(smoothness, 0.35f);
+            metallic = 0f;
+            if (textura == null && !transparente)
+            {
+                // Ultima rede: cor de reserva do modelo em vez
+                // de branco, com aviso amarelo nomeando ele.
+                corBase = TintReservaPacote(nomePrefab);
+                fonteTextura = "SEM TEXTURA, tint de reserva";
+                AvisoPacoteUmaVez("sem-textura:" + nomePrefab,
+                    "[Quest] pacote " + nomePrefab +
+                    " SEM textura (atlas e material falharam); " +
+                    "usado tint de reserva " + corBase + ".");
+            }
             Color cor = corBase;
             if (tint.HasValue) cor = cor * tint.Value;
             // Opaco/recorte forca alpha 1 (regra do Mat); no
@@ -1522,6 +1641,20 @@ namespace QuestForHer
                       emissao.g.ToString("F2") + "," +
                       emissao.b.ToString("F2")
                     : "sem-emissao");
+            if (original != null &&
+                PacoteLogMaterial.Add(nomePrefab + ":" +
+                                      original.name))
+                Debug.Log("[Quest] pacote " + nomePrefab +
+                    " material " + original.name + " shader " +
+                    (original.shader != null
+                        ? original.shader.name : "?") +
+                    " textura " +
+                    (textura != null ? textura.name : "NENHUMA") +
+                    " via " + fonteTextura + " cor " + cor +
+                    " emissao " + emissao +
+                    (emissaoMap != null
+                        ? " com mapa " + emissaoMap.name
+                        : " sem mapa") + ".");
             Material m;
             if (CacheMateriaisPacote.TryGetValue(chave, out m) &&
                 m != null &&
@@ -1580,23 +1713,6 @@ namespace QuestForHer
                     m.SetTextureOffset("_EmissionMap", offsetUV);
                 }
             }
-            // Prova no Console 1x por prefab+material: de onde a
-            // textura veio (ou que nao veio) e a cor/emissao.
-            if (original != null &&
-                PacoteLogMaterial.Add(nomePrefab + ":" +
-                                      original.name))
-                Debug.Log("[Quest] pacote " + nomePrefab +
-                    " material " + original.name + " shader " +
-                    (original.shader != null
-                        ? original.shader.name : "?") +
-                    " textura " +
-                    (textura != null ? textura.name : "NENHUMA") +
-                    " via " + fonteTextura + " cor " + cor +
-                    " emissao " + emissao +
-                    (emissaoMap != null
-                        ? " com mapa " + emissaoMap.name
-                        : " sem mapa") + ".");
-
             if (transparente)
             {
                 // URP Lit e Standard aceitam virar transparente;

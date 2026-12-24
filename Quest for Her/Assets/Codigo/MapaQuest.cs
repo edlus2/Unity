@@ -2464,44 +2464,25 @@ namespace QuestForHer
             emissivosPecaCasa.Add(emissivo);
         }
 
-        // Lote 12: encaixe futuro do bau 3D do Edlu. Se existir
-        // Assets/Resources/Modelos3D/Decoracoes/Bau.fbx, ele entra
-        // nas casas de bau ao lado do ponto, fora do leito da
-        // estrada (rumo com mais folga dos caminhos, 3,4 m do
-        // centro), de frente p/ a casa, altura normalizada de
-        // 1,15 m e sem collider (nunca bloqueia). Sem o FBX, NADA
-        // no lugar: nem icone, nem provisorio (pedido dele --
-        // "deixa sem nada so a estrada mesmo"). So o bau ganhou
-        // encaixe; loja/arena/chefe nao, p/ nao voltar a revelar
-        // tipo na estrada sem ele pedir (arena/chefe ja tem os
-        // marcos grandes atras da casa).
+        // Bau da casa de bau (pedido do Edlu 24/12 a noite):
+        // EM CIMA do ponto onde ele anda, um pouco maior, p/
+        // saber que ali tem bau. Fica sobre o disco da casa,
+        // 1,1 m atras do centro (+Z, lado oposto da camera,
+        // que fica ao sul): o heroi pousa no centro com 2,6 m
+        // e o bau de 1,9 m atras nao esconde ele, mas aparece
+        // inteiro atras/ao lado da cabeca. Vale p/ o bau
+        // dourado do pacote e p/ o Bau.fbx dele quando existir
+        // (o dele manda). Sem collider, nunca bloqueia.
         bool CriarBauCasaSeExistir(CasaDados casa)
         {
+            Vector3 pos = casa.Posicao + new Vector3(0f, 0f, 1.1f);
+            float rotY = 180f; // frente p/ a camera (sul)
             GameObject modelo = ModelosQuest.TentarModelo(
-                "Modelos3D/Decoracoes/Bau", 1.15f, "BauCasa" + casa.id);
-            Vector3 pos = casa.Posicao + new Vector3(3.4f, 0f, 0f);
-            float melhorFolga = -1f;
-            for (int i = 0; i < 16; i++)
-            {
-                float rad = i * Mathf.PI * 0.125f;
-                Vector3 candidata = casa.Posicao + new Vector3(
-                    Mathf.Cos(rad) * 3.4f, 0f, Mathf.Sin(rad) * 3.4f);
-                float folga = DistanciaDosCaminhos(candidata);
-                if (folga > melhorFolga)
-                {
-                    melhorFolga = folga;
-                    pos = candidata;
-                }
-            }
-            Vector3 rumo = casa.Posicao - pos;
-            float rotY = Mathf.Atan2(rumo.x, rumo.z) * Mathf.Rad2Deg;
+                "Modelos3D/Decoracoes/Bau", 1.9f, "BauCasa" + casa.id);
             if (modelo == null)
             {
-                // Lote 17: sem o Bau.fbx do Edlu, entra o bau
-                // dourado do pacote de recompensas no mesmo
-                // ponto (o FBX dele, quando existir, manda).
                 return TentarPacoteContado(
-                    "SM_Rewards_ChestGold", pos, 1.15f, rotY,
+                    "SM_Rewards_ChestGold", pos, 1.9f, rotY,
                     null, 80) != null;
             }
             modelo.transform.SetParent(raizMapa, false);
