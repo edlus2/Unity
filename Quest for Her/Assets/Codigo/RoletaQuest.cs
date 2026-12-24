@@ -27,14 +27,16 @@ namespace QuestForHer
         public void Construir(Camera cam)
         {
             transform.SetParent(cam.transform, false);
-            // Lote 3, referencia do Edlu: roleta embaixo no meio, com a
-            // metade inferior saindo da tela e o titulo ROLETA acima.
-            // Equilibrio com a reclamacao dele de roleta grande: o topo
-            // do aro fica abaixo do centro da tela, sem cobrir o heroi
-            // nem o caminho (diametro ~1/3 da altura da tela).
-            transform.localPosition = new Vector3(0f, -0.74f, 2.35f);
+            // Lote 7 (foto do Play: roleta gigante cobrindo heroi e
+            // caminho): bem menor e mais baixa, casando com o vazado
+            // da MolduraRoleta do HUD. Com FOV 46 a 2,35 m, escala
+            // 0,50 da diametro de ~19% da altura da tela (antes ~34%)
+            // e y -0,78 poe o centro a ~89% da altura: metade de
+            // baixo atras da placa GIRAR e fora da tela, topo do aro
+            // a ~79%, longe do centro e de quem anda.
+            transform.localPosition = new Vector3(0f, -0.78f, 2.35f);
             transform.localRotation = Quaternion.identity;
-            transform.localScale = Vector3.one * 0.88f;
+            transform.localScale = Vector3.one * 0.50f;
 
             Color madeira = new Color(0.42f, 0.28f, 0.16f);
             Color dourado = new Color(0.95f, 0.78f, 0.30f);
@@ -114,18 +116,9 @@ namespace QuestForHer
                         new Vector3(0f, 0f, -ang * Mathf.Rad2Deg));
                 }
             }
-            // Titulo ROLETA dourado acima do aro, como na referencia
-            var goTitulo = new GameObject("TituloRoleta");
-            goTitulo.transform.SetParent(transform, false);
-            goTitulo.transform.localPosition = new Vector3(0f, 0.60f, -0.05f);
-            TextMesh tmTitulo = goTitulo.AddComponent<TextMesh>();
-            tmTitulo.text = "ROLETA";
-            tmTitulo.fontSize = 96;
-            tmTitulo.characterSize = 0.030f;
-            tmTitulo.anchor = TextAnchor.MiddleCenter;
-            tmTitulo.alignment = TextAlignment.Center;
-            tmTitulo.fontStyle = FontStyle.Bold;
-            tmTitulo.color = new Color(1f, 0.84f, 0.35f);
+            // Sem texto 3D ROLETA: o titulo vai uma vez so, no HUD,
+            // sobre a faixa da MolduraRoleta (antes o TextMesh
+            // aparecia fantasma atras da faixa, duplicado).
             // Gema azul no topo do aro
             ModelosQuest.Primitivo(PrimitiveType.Sphere, transform, "GemaTopo",
                 new Vector3(0f, 0.435f, -0.06f), new Vector3(0.09f, 0.13f, 0.06f),

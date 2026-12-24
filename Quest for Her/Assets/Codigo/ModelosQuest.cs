@@ -157,9 +157,13 @@ namespace QuestForHer
             return Primitivo(tipo, pai, nome, pos, escala, cor, emissivo, Vector3.zero);
         }
 
+        // projetarSombra=false p/ peca plana rente ao chao (estrada,
+        // juncao, topo de casa): sombra dela nao se ve e so custa
+        // no mapa de sombras (Xbox). Receber sombra continua.
         public static GameObject Primitivo(PrimitiveType tipo, Transform pai, string nome,
                                            Vector3 pos, Vector3 escala, Color cor,
-                                           float emissivo, Vector3 rotEuler)
+                                           float emissivo, Vector3 rotEuler,
+                                           bool projetarSombra = true)
         {
             GameObject go = GameObject.CreatePrimitive(tipo);
             go.name = nome;
@@ -170,6 +174,9 @@ namespace QuestForHer
             Renderer r = go.GetComponent<Renderer>();
             Material mat = Mat(cor, emissivo);
             if (r != null && mat != null) r.sharedMaterial = mat;
+            if (r != null && !projetarSombra)
+                r.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
             Collider col = go.GetComponent<Collider>();
             if (col != null) Object.Destroy(col);
             return go;
@@ -185,7 +192,7 @@ namespace QuestForHer
         public static Material MatTextura(string chaveTextura, Vector2 escalaUV,
                                           Color tint, float emissivo = 0f,
                                           string chaveEmissivo = null,
-                                          float brilho = 0.15f)
+                                          float brilho = 0.04f)
         {
             string chave = "tex:" + chaveTextura + ":" +
                 escalaUV.x.ToString("F1") + "x" + escalaUV.y.ToString("F1") + ":" +
@@ -245,7 +252,7 @@ namespace QuestForHer
         public static GameObject PrimitivoTextura(PrimitiveType tipo, Transform pai,
             string nome, Vector3 pos, Vector3 escala, string chaveTextura,
             float tileMetros, Color tint, float emissivo = 0f,
-            string chaveEmissivo = null, float brilho = 0.15f)
+            string chaveEmissivo = null, float brilho = 0.04f)
         {
             return PrimitivoTextura(tipo, pai, nome, pos, escala, chaveTextura,
                 tileMetros, tint, emissivo, chaveEmissivo, brilho, Vector3.zero);
@@ -254,12 +261,13 @@ namespace QuestForHer
         public static GameObject PrimitivoTextura(PrimitiveType tipo, Transform pai,
             string nome, Vector3 pos, Vector3 escala, string chaveTextura,
             float tileMetros, Color tint, float emissivo, string chaveEmissivo,
-            float brilho, Vector3 rotEuler)
+            float brilho, Vector3 rotEuler, bool projetarSombra = true)
         {
             Vector2 escalaUV = new Vector2(escala.x / tileMetros,
                                            escala.z / tileMetros);
             return PrimitivoTexturaUV(tipo, pai, nome, pos, escala, chaveTextura,
-                escalaUV, tint, emissivo, chaveEmissivo, brilho, rotEuler);
+                escalaUV, tint, emissivo, chaveEmissivo, brilho, rotEuler,
+                projetarSombra);
         }
 
         // Versao com escala de UV explicita (caminho: u = largura
@@ -267,8 +275,8 @@ namespace QuestForHer
         public static GameObject PrimitivoTexturaUV(PrimitiveType tipo, Transform pai,
             string nome, Vector3 pos, Vector3 escala, string chaveTextura,
             Vector2 escalaUV, Color tint, float emissivo = 0f,
-            string chaveEmissivo = null, float brilho = 0.15f,
-            Vector3 rotEuler = default(Vector3))
+            string chaveEmissivo = null, float brilho = 0.04f,
+            Vector3 rotEuler = default(Vector3), bool projetarSombra = true)
         {
             GameObject go = GameObject.CreatePrimitive(tipo);
             go.name = nome;
@@ -280,6 +288,9 @@ namespace QuestForHer
             Material mat = MatTextura(chaveTextura, escalaUV, tint, emissivo,
                                       chaveEmissivo, brilho);
             if (r != null && mat != null) r.sharedMaterial = mat;
+            if (r != null && !projetarSombra)
+                r.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
             Collider col = go.GetComponent<Collider>();
             if (col != null) Object.Destroy(col);
             return go;
@@ -317,9 +328,9 @@ namespace QuestForHer
         public static GameObject AnelTextura(Transform pai, string nome,
             Vector3 centro, float raioInterno, float raioExterno, float y,
             string chaveTextura, float tileMetros, Color tint,
-            float brilho = 0.15f)
+            float brilho = 0.04f)
         {
-            const int segmentos = 96;
+            const int segmentos = 128; // rio maior no Lote 7
             var vertices = new List<Vector3>();
             var uvs = new List<Vector2>();
             var triangulos = new List<int>();
@@ -871,9 +882,12 @@ namespace QuestForHer
 
         public static void Pedra(Transform pai, Vector3 pos, float escala, Color cor)
         {
+            // Giro deterministico pela posicao (nada de Random do
+            // Unity: o mapa tem que nascer igual a cada Play).
+            float giro = Mathf.Repeat(pos.x * 37.7f + pos.z * 91.3f, 360f);
             Primitivo(PrimitiveType.Sphere, pai, "Pedra", pos + new Vector3(0f, escala * 0.35f, 0f),
                       new Vector3(escala * 1.4f, escala * 0.9f, escala * 1.1f), cor,
-                      0f, new Vector3(0f, Random.Range(0f, 360f), 0f));
+                      0f, new Vector3(0f, giro, 0f));
         }
     }
 }

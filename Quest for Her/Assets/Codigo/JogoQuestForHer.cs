@@ -188,13 +188,16 @@ namespace QuestForHer
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.58f, 0.80f, 0.98f);
             cam.nearClipPlane = 0.3f;
-            cam.farClipPlane = 900f;
+            // Lote 7: mapa 1,7x maior e vilarejo interno/arena
+            // afastados p/ z=+-820; far maior p/ titulo enxergar o
+            // fundo do mapa sem cortar montanha.
+            cam.farClipPlane = 1500f;
             cam.fieldOfView = 46f;
             // Nunca nascer na origem (dentro do heroi/terreno do spawn):
             // comeca ja na vista do titulo e o primeiro AtualizarCamera
             // encaixa direto (cameraSnap), sem atravessar objetos.
-            cam.transform.position = new Vector3(0f, 58f, -92f);
-            cam.transform.LookAt(new Vector3(0f, 0f, -4f));
+            cam.transform.position = new Vector3(0f, 82f, -124f);
+            cam.transform.LookAt(new Vector3(0f, 0f, -6f));
             if (FindFirstObjectByType<AudioListener>() == null)
                 cam.gameObject.AddComponent<AudioListener>();
         }
@@ -229,11 +232,19 @@ namespace QuestForHer
             if (cam == null) return;
             Vector3 alvo;
             Vector3 posicaoDesejada;
+            // Janela mais estreita que 16:9 (PC) enxerga menos dos
+            // lados com o mesmo FOV vertical: afasta a camera na
+            // proporcao, com teto, p/ casas vizinhas nao sumirem.
+            // Na TV 16:9 o fator e 1 (enquadramento de referencia).
+            float aspecto = cam.aspect > 0.1f ? cam.aspect : 1.78f;
+            float fatorAspecto = Mathf.Clamp(1.78f / aspecto, 1f, 1.5f);
             if (tela == Tela.Titulo || tela == Tela.EscolhaHeroi || tela == Tela.ComoJogar)
             {
                 float ang = Time.time * 0.045f;
-                alvo = new Vector3(0f, 0f, -4f);
-                posicaoDesejada = alvo + new Vector3(Mathf.Sin(ang) * 74f, 50f, -Mathf.Cos(ang) * 74f);
+                alvo = new Vector3(0f, 0f, -6f);
+                posicaoDesejada = alvo + new Vector3(
+                    Mathf.Sin(ang) * 118f, 80f,
+                    -Mathf.Cos(ang) * 118f) * fatorAspecto;
             }
             else if (regiaoCenaPortao >= 2 && Time.time < fimCenaPortao &&
                      tela == Tela.Mapa)
@@ -247,8 +258,8 @@ namespace QuestForHer
                     doVilarejo = Vector3.back;
                 doVilarejo.Normalize();
                 alvo = portao + new Vector3(0f, 4.2f, 0f);
-                posicaoDesejada = portao + doVilarejo * 27f +
-                                  new Vector3(0f, 15f, 0f);
+                posicaoDesejada = portao + doVilarejo * 30f * fatorAspecto +
+                                  new Vector3(0f, 17f, 0f);
             }
             else if (tela == Tela.Batalha)
             {
@@ -256,17 +267,27 @@ namespace QuestForHer
                 // heroi a esquerda, monstro a direita, fundo do bioma.
                 alvo = MapaQuest.CentroArenaBatalha + new Vector3(0f, 2.6f, 0f);
                 posicaoDesejada = MapaQuest.CentroArenaBatalha +
-                    new Vector3(0f, 7.5f, -25f) * zoom;
+                    new Vector3(0f, 7.5f, -25f) * zoom * fatorAspecto;
             }
             else if (heroiT != null)
             {
-                // Tabuleiro 3D: heroi, casas vizinhas e marcos no quadro,
-                // sem voltar a ficar pequeno (pedido dele).
-                alvo = heroiT.position + new Vector3(0f, 0.8f, 2.8f);
-                Vector3 afastamento = tela == Tela.VilarejoInterno
+                // Tabuleiro 3D (Lote 7): casas vizinhas agora ficam a
+                // ~20 m; camera um pouco mais alta/afastada que no
+                // Lote 6 mostra heroi + vizinhas + caminho sem o
+                // heroi ficar pequeno. O alvo fica AO SUL do heroi
+                // (antes era +2,8 m ao norte): isso sobe o heroi no
+                // quadro, p/ cima da roleta/HUD de baixo -- na foto
+                // do Lote 6 ele sumia atras da roleta. Chao visivel
+                // aprox. z=-21..+22 m em volta do heroi (16:9).
+                bool interno = tela == Tela.VilarejoInterno;
+                alvo = heroiT.position + (interno
+                    ? new Vector3(0f, 0.8f, 1.5f)
+                    : new Vector3(0f, 0.8f, -5.2f));
+                Vector3 afastamento = interno
                     ? new Vector3(0f, 29f, -20f)
-                    : new Vector3(0f, 34f, -23f);
-                posicaoDesejada = heroiT.position + afastamento * zoom;
+                    : new Vector3(0f, 37f, -25.5f);
+                posicaoDesejada = heroiT.position +
+                    afastamento * zoom * fatorAspecto;
             }
             else return;
 
@@ -1101,7 +1122,7 @@ namespace QuestForHer
             Vector3 para = mapa.PosicaoCasa(destinoId);
             para.y = 0.10f;
             float distancia = Vector3.Distance(de, para);
-            float duracao = Mathf.Clamp(distancia / 11f, 0.32f, 1.4f);
+            float duracao = Mathf.Clamp(distancia / 15f, 0.32f, 1.4f); // Lote 7: mapa 1,7x
             Vector3 direcao = para - de;
             direcao.y = 0f;
             Quaternion rotAlvo = direcao.sqrMagnitude > 0.01f

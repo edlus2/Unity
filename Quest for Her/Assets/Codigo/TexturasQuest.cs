@@ -4,6 +4,14 @@ using UnityEngine;
 namespace QuestForHer
 {
     // ------------------------------------------------------------------
+    // Lote 7: primeiro tenta a textura PINTADA do kit
+    // (Resources/Texturas/<Arquivo>.png, zip QuestForHer_Texturas.zip
+    // extraido dentro de "Quest for Her"); sem o kit, cai na geracao
+    // por codigo abaixo (melhorada: mais variacao, manchas e detalhe,
+    // nada de verde liso). Licao do Orbit: imagem original direto no
+    // material tileada, nunca recriar pixels via Blit/ReadPixels.
+    // As chaves de Obter() sao as mesmas do Lote 4; o mapa abaixo so
+    // traduz chave -> nome do arquivo, quem chama nao muda.
     // Lote 4: texturas de chao geradas por codigo (sem binario externo).
     // Cada textura e ruido de valor periodico (a rede de pontos faz
     // wrap no periodo), entao repete em Repeat sem emenda visivel.
@@ -25,12 +33,48 @@ namespace QuestForHer
             Cache.Clear();
         }
 
+        // Chave atual -> arquivo do kit (sem extensao, como o Load pede).
+        static readonly Dictionary<string, string> ArquivoDaChave =
+            new Dictionary<string, string>
+            {
+                { "grama_vila", "Chao_Vilarejo" },
+                { "grama_floresta", "Chao_Floresta" },
+                { "areia_deserto", "Chao_Deserto" },
+                { "areia_clara", "Chao_Ilhas" },
+                { "rocha_vulcao", "Chao_Vulcao" },
+                { "lava_emissivo", "Lava_Emissivo" },
+                { "neve_gelo", "Chao_Gelo" },
+                { "agua", "Agua_Rio" },
+                { "sombras", "Chao_Sombras" },
+                { "sombras_emissivo", "Sombras_Emissivo" },
+                { "terra_caminho", "Estrada_Terra" },
+                { "pedra_caminho", "Estrada_Pedra" },
+                { "madeira_ponte", "Madeira_Ponte" },
+                { "calcamento", "Calcamento_Praca" },
+            };
+
         public static Texture2D Obter(string chave)
         {
             Texture2D tex;
+            // tex destruida (troca de cena/Play) compara == null no
+            // Unity: recria/recarrega na hora, sem magenta.
             if (Cache.TryGetValue(chave, out tex) && tex != null) return tex;
-            tex = Gerar(chave);
+            tex = CarregarDoKit(chave);
+            if (tex == null) tex = Gerar(chave);
             Cache[chave] = tex;
+            return tex;
+        }
+
+        static Texture2D CarregarDoKit(string chave)
+        {
+            string arquivo;
+            if (!ArquivoDaChave.TryGetValue(chave, out arquivo)) return null;
+            Texture2D tex = Resources.Load<Texture2D>("Texturas/" + arquivo);
+            if (tex == null) return null; // kit nao extraido: fallback
+            tex.wrapMode = TextureWrapMode.Repeat;
+            tex.filterMode = FilterMode.Trilinear;
+            tex.anisoLevel = 8; // chao visto de rasante nao borra
+            Debug.Log("[Quest for Her] Textura do kit: " + arquivo);
             return tex;
         }
 
@@ -187,17 +231,19 @@ namespace QuestForHer
                 float u = x / (float)n;
                 float v = y / (float)n;
                 float t = Fbm(u, v, 4, 11, 4) * 0.75f + Fbm(u, v, 32, 12, 3) * 0.25f;
-                Color cor = Rampa(t, new Color(0.16f, 0.42f, 0.14f),
-                                  new Color(0.30f, 0.62f, 0.22f),
-                                  new Color(0.48f, 0.78f, 0.30f));
-                if (Fbm(u, v, 2, 13, 3) > 0.62f)
-                    cor = Misturar(cor, new Color(0.62f, 0.80f, 0.32f), 0.4f);
+                Color cor = Rampa(t, new Color(0.23f, 0.52f, 0.20f),
+                                  new Color(0.38f, 0.68f, 0.26f),
+                                  new Color(0.58f, 0.82f, 0.34f));
+                if (Fbm(u, v, 2, 13, 3) > 0.58f)
+                    cor = Misturar(cor, new Color(0.72f, 0.82f, 0.34f), 0.45f);
+                if (Fbm(u, v, 5, 14, 3) > 0.72f) // terra aparecendo
+                    cor = Misturar(cor, new Color(0.62f, 0.50f, 0.32f), 0.45f);
                 px[y * n + x] = cor;
             }
             Pontos(px, n, 260, 2.2f,
                    new[] { Color.white, new Color(1f, 0.85f, 0.30f),
                            new Color(1f, 0.55f, 0.70f) }, 21, 1f);
-            Pontos(px, n, 900, 1.4f,
+            Pontos(px, n, 1600, 1.6f,
                    new[] { new Color(0.12f, 0.36f, 0.12f),
                            new Color(0.55f, 0.85f, 0.35f) }, 22, 0.7f);
             return Montar("grama_vila", n, px);
@@ -339,7 +385,7 @@ namespace QuestForHer
                                   new Color(0.10f, 0.62f, 0.85f),
                                   new Color(0.25f, 0.82f, 0.88f));
                 float caustica = Mathf.Clamp01((Veio(u, v, 9, 82, 3) - 0.82f) / 0.18f);
-                cor = Misturar(cor, new Color(0.75f, 0.97f, 1f), caustica * 0.45f);
+                cor = Misturar(cor, new Color(0.75f, 0.97f, 1f), caustica * 0.30f);
                 px[y * n + x] = cor;
             }
             Pontos(px, n, 240, 1.6f, new[] { Color.white }, 83, 0.8f); // espuma
@@ -400,6 +446,17 @@ namespace QuestForHer
                     : Rampa(t, new Color(0.48f, 0.36f, 0.22f),
                             new Color(0.68f, 0.54f, 0.36f),
                             new Color(0.84f, 0.70f, 0.48f));
+                if (pedra)
+                {
+                    int cy = Mathf.FloorToInt(v * 5f);
+                    float desloc = (cy % 2) * 0.5f;
+                    float fx = Mathf.Abs(((u + desloc / 4f) * 4f) % 1f - 0.5f);
+                    float fy = Mathf.Abs((v * 5f) % 1f - 0.5f);
+                    float rejunte = Mathf.Clamp01(
+                        (Mathf.Max(fx, fy) - 0.43f) / 0.07f);
+                    cor = Misturar(cor, new Color(0.34f, 0.32f, 0.28f),
+                                   rejunte * 0.65f);
+                }
                 float borda = Mathf.Clamp01((Mathf.Abs(u - 0.5f) - 0.36f) / 0.14f);
                 cor = Misturar(cor, pedra ? new Color(0.30f, 0.32f, 0.38f)
                                           : new Color(0.38f, 0.30f, 0.20f),
@@ -408,7 +465,7 @@ namespace QuestForHer
                 {
                     float sulco = Mathf.Exp(
                         -Mathf.Pow(Mathf.Abs(u - 0.5f) - 0.20f, 2f) / 0.0012f);
-                    cor *= 1f - sulco * 0.18f; // trilhas de roda
+                    cor *= 1f - sulco * 0.07f; // trilhas de roda discretas
                 }
                 px[y * n + x] = cor;
             }

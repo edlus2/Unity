@@ -15,6 +15,12 @@ namespace QuestForHer
     // Lote 2: mapa gigante, casas grandes, biomas bem distintos,
     // destaques das casas alcancaveis e a area interna do vilarejo
     // (afastada do mapa-mundi, mostrada/escondida conforme a tela).
+    // Lote 7 (pedido dele: "mapa maior e com mais espaco entre os
+    // pontos de andar, o mapa nao esta bonito"): as posicoes do
+    // mapa.json sao multiplicadas por EscalaMapa na leitura (save
+    // guarda id de casa, continua valido), a estrada estreitou e
+    // perdeu a caixa de borda, as casas ganharam relevo e os nomes
+    // gigantes flutuantes de regiao sairam do mundo.
     // ------------------------------------------------------------------
     public class MapaQuest : MonoBehaviour
     {
@@ -23,14 +29,28 @@ namespace QuestForHer
         public const float PortaFechadaY = 4.5f;
         public const float PortaAbertaY = -4.2f;
 
+        // Lote 7: fator do mapa-mundi. Vizinho mediano sai de
+        // 11,6 m para 19,7 m (minimo 8,6 -> 14,6 m) sem tocar no
+        // grafo nem no save (que guarda o id da casa).
+        public const float EscalaMapa = 1.7f;
+
+        // Posicao do desenho original (mapa.json/gerador) na escala
+        // atual do mundo. Tudo que e ancorado no mapa-mundi passa
+        // por aqui; vilarejo interno e arena sao areas separadas e
+        // NAO escalam (so foram afastados p/ nao encostar no mapa).
+        static Vector3 NoMapa(float x, float z)
+        {
+            return new Vector3(x * EscalaMapa, 0f, z * EscalaMapa);
+        }
+
         // Centros dos biomas (casam com o gerador do mapa).
-        public static readonly Vector3 CentroVulcao = new Vector3(-138f, 0f, -100f);
-        public static readonly Vector3 CentroDeserto = new Vector3(-138f, 0f, 100f);
-        public static readonly Vector3 CentroIlhas = new Vector3(0f, 0f, -178f);
-        public static readonly Vector3 CentroFloresta = new Vector3(138f, 0f, -100f);
-        public static readonly Vector3 CentroGelo = new Vector3(138f, 0f, 100f);
-        public static readonly Vector3 CentroSombras = new Vector3(0f, 0f, 166f);
-        public static readonly Vector3 CentroVilarejoInterno = new Vector3(0f, 0f, 460f);
+        public static readonly Vector3 CentroVulcao = NoMapa(-138f, -100f);
+        public static readonly Vector3 CentroDeserto = NoMapa(-138f, 100f);
+        public static readonly Vector3 CentroIlhas = NoMapa(0f, -178f);
+        public static readonly Vector3 CentroFloresta = NoMapa(138f, -100f);
+        public static readonly Vector3 CentroGelo = NoMapa(138f, 100f);
+        public static readonly Vector3 CentroSombras = NoMapa(0f, 166f);
+        public static readonly Vector3 CentroVilarejoInterno = new Vector3(0f, 0f, 820f);
 
         public class PontoInteracao
         {
@@ -61,7 +81,7 @@ namespace QuestForHer
         Transform raizInterno;
         Transform raizBatalha;
         readonly List<GameObject> rastroTurno = new List<GameObject>();
-        public static readonly Vector3 CentroArenaBatalha = new Vector3(0f, 0f, -460f);
+        public static readonly Vector3 CentroArenaBatalha = new Vector3(0f, 0f, -820f);
 
         // Lote 4: materiais de agua p/ animar o offset da textura
         // (mar, rio, oasis, lagos, fontes). Compartilhados pelo
@@ -73,12 +93,17 @@ namespace QuestForHer
         // deteccao de ponte sobre a agua usam a mesma lista.
         static readonly Vector3[] IlhasCentros =
         {
-            new Vector3(-36f, 0f, -146f), new Vector3(-52f, 0f, -190f),
-            new Vector3(10f, 0f, -164f), new Vector3(46f, 0f, -206f),
-            new Vector3(-18f, 0f, -222f), new Vector3(38f, 0f, -142f),
-            new Vector3(-60f, 0f, -156f)
+            NoMapa(-36f, -146f), NoMapa(-52f, -190f),
+            NoMapa(10f, -164f), NoMapa(46f, -206f),
+            NoMapa(-18f, -222f), NoMapa(38f, -142f),
+            NoMapa(-60f, -156f)
         };
-        static readonly float[] IlhasRaios = { 30f, 24f, 32f, 25f, 21f, 22f, 16f };
+        static readonly float[] IlhasRaios =
+        {
+            30f * EscalaMapa, 24f * EscalaMapa, 32f * EscalaMapa,
+            25f * EscalaMapa, 21f * EscalaMapa, 22f * EscalaMapa,
+            16f * EscalaMapa
+        };
 
         void RegistrarAgua(GameObject go, float velocidade)
         {
@@ -124,8 +149,8 @@ namespace QuestForHer
                     float comp = Vector3.Distance(a, b);
                     float ang = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
                     var faixa = ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa,
-                        "CaminhoDestacado", (a + b) * 0.5f + new Vector3(0f, 0.34f, 0f),
-                        new Vector3(1.55f, 0.10f, comp),
+                        "CaminhoDestacado", (a + b) * 0.5f + new Vector3(0f, 0.30f, 0f),
+                        new Vector3(1.70f, 0.10f, comp),
                         new Color(1f, 0.85f, 0.30f), 1.15f, new Vector3(0f, ang, 0f));
                     destaques.Add(faixa);
                 }
@@ -134,10 +159,10 @@ namespace QuestForHer
                 grupo.transform.localPosition = PosicaoCasa(id);
                 // Anel dourado largo + halo claro pulsando (sem seta).
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, grupo.transform, "Anel",
-                    new Vector3(0f, 0.42f, 0f), new Vector3(4.9f, 0.10f, 4.9f),
+                    new Vector3(0f, 0.68f, 0f), new Vector3(5.7f, 0.10f, 5.7f),
                     new Color(1f, 0.85f, 0.25f), 1.1f);
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, grupo.transform, "HaloDestino",
-                    new Vector3(0f, 0.52f, 0f), new Vector3(3.9f, 0.08f, 3.9f),
+                    new Vector3(0f, 0.78f, 0f), new Vector3(4.6f, 0.08f, 4.6f),
                     new Color(1f, 0.95f, 0.65f), 1.25f);
                 destaques.Add(grupo);
             }
@@ -165,12 +190,12 @@ namespace QuestForHer
             float comp = Vector3.Distance(a, b);
             float ang = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
             var faixa = ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa,
-                "RastroTurno", (a + b) * 0.5f + new Vector3(0f, 0.30f, 0f),
+                "RastroTurno", (a + b) * 0.5f + new Vector3(0f, 0.28f, 0f),
                 new Vector3(1.05f, 0.08f, comp),
                 new Color(0.45f, 0.95f, 1f), 0.95f, new Vector3(0f, ang, 0f));
             rastroTurno.Add(faixa);
             var ponto = ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
-                "RastroPonto", b + new Vector3(0f, 0.36f, 0f),
+                "RastroPonto", b + new Vector3(0f, 0.60f, 0f),
                 new Vector3(1.5f, 0.08f, 1.5f),
                 new Color(0.45f, 0.95f, 1f), 0.95f);
             rastroTurno.Add(ponto);
@@ -436,6 +461,15 @@ namespace QuestForHer
                 });
             }
 
+            // Lote 7: mapa maior de verdade. Escala aplicada so na
+            // posicao lida do json; id/vizinhos/tipo nao mudam, entao
+            // save antigo pousa na mesma casa, so mais espacada.
+            foreach (CasaDados casa in Casas)
+            {
+                casa.x *= EscalaMapa;
+                casa.z *= EscalaMapa;
+            }
+
             // Vizinhos vindos do json: nunca nulos nem apontando
             // para casa inexistente (caminho/setas/movimento leem).
             foreach (CasaDados casa in Casas)
@@ -450,6 +484,7 @@ namespace QuestForHer
                                      "removido(s).");
             }
 
+            PrepararTrechos();
             CriarLuzECeu();
             CriarTerrenos();
             CriarCaminhosECasas();
@@ -458,7 +493,10 @@ namespace QuestForHer
             CriarPontosDeInteresse();
             CriarDecoracoes();
             CriarDetalhesChao();
-            CriarRotulosRegiao();
+            // Lote 7: sem nome gigante flutuante de regiao no mundo
+            // (a foto do Lote 6 tinha "VILAREJO INICIAL" cobrindo a
+            // tela). O nome da regiao vive no HUD/mapa do alto e nas
+            // plaquinhas de madeira dos portoes e das casas especiais.
             CriarVilarejoInterno();
             DefinirVilarejoInternoVisivel(false);
         }
@@ -477,8 +515,8 @@ namespace QuestForHer
             RenderSettings.fog = true;
             RenderSettings.fogColor = new Color(0.78f, 0.88f, 0.98f);
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 230f;
-            RenderSettings.fogEndDistance = 620f;
+            RenderSettings.fogStartDistance = 360f;
+            RenderSettings.fogEndDistance = 1050f;
         }
 
         // Lote 4: disco de terreno com textura procedural repetindo a
@@ -499,7 +537,8 @@ namespace QuestForHer
         // tint puxando p/ o verde da grama base, dentro na cor cheia.
         // Le como gradiente entre biomas sem material transparente.
         void DiscoBioma(Vector3 centro, string chaveTextura, Color tint,
-                        float largura = 128f, float comprimento = 184f,
+                        float largura = 128f * EscalaMapa,
+                        float comprimento = 184f * EscalaMapa,
                         float emissivo = 0f, string chaveEmissivo = null,
                         float brilho = 0.15f)
         {
@@ -526,15 +565,16 @@ namespace QuestForHer
         // Rio em anel em volta do vilarejo (referencia do Edlu): as 6
         // entradas dos biomas cruzam por ponte de madeira (ver
         // CriarCaminhosECasas). Raio escolhido p/ nao molhar casa
-        // nenhuma: casas de entrada ficam em r~64 e r~75-78.
+        // nenhuma: casas de entrada ficam em r~109 e r~128-133
+        // (desenho original 64 e 75-78, vezes EscalaMapa).
         void CriarRio()
         {
             ModelosQuest.AnelTextura(raizMapa, "RioMargem", Vector3.zero,
-                66.6f, 72.4f, 0.015f, "areia_clara", 9f,
-                new Color(0.92f, 0.88f, 0.72f));
+                66.6f * EscalaMapa, 72.4f * EscalaMapa, 0.015f,
+                "areia_clara", 9f, new Color(0.92f, 0.88f, 0.72f));
             GameObject rio = ModelosQuest.AnelTextura(raizMapa, "Rio",
-                Vector3.zero, 67.6f, 71.4f, 0.05f, "agua", 13f,
-                new Color(0.85f, 0.97f, 1f), 0.75f);
+                Vector3.zero, 67.6f * EscalaMapa, 71.4f * EscalaMapa,
+                0.05f, "agua", 13f, new Color(0.85f, 0.97f, 1f), 0.75f);
             RegistrarAgua(rio, 0.016f);
         }
 
@@ -542,27 +582,32 @@ namespace QuestForHer
         {
             // Base geral (grama) cobrindo o mapa gigante
             ModelosQuest.PrimitivoTextura(PrimitiveType.Cube, raizMapa, "ChaoBase",
-                new Vector3(0f, -0.35f, -20f), new Vector3(560f, 0.5f, 640f),
+                NoMapa(0f, -20f) + new Vector3(0f, -0.35f, 0f),
+                new Vector3(560f * EscalaMapa, 0.5f, 640f * EscalaMapa),
                 "grama_vila", 16f, new Color(0.80f, 0.90f, 0.78f));
             // Mar turquesa ao sul (Ilhas) e biomas bem distintos/separados.
-            GameObject mar = DiscoTextura(CentroIlhas, 86f, 0.06f, "agua",
-                                          Color.white, 14f, 0f, null, 0.8f);
+            GameObject mar = DiscoTextura(CentroIlhas, 86f * EscalaMapa,
+                                          0.06f, "agua", Color.white, 14f,
+                                          0f, null, 0.8f);
             RegistrarAgua(mar, 0.010f);
             DiscoBioma(CentroVulcao, "rocha_vulcao", Color.white,
-                       128f, 184f, 0.85f, "lava_emissivo");
+                       128f * EscalaMapa, 184f * EscalaMapa, 0.85f,
+                       "lava_emissivo");
             DiscoBioma(CentroDeserto, "areia_deserto", Color.white);
             DiscoBioma(CentroFloresta, "grama_floresta", Color.white);
             DiscoBioma(CentroGelo, "neve_gelo", Color.white,
-                       128f, 184f, 0f, null, 0.5f);
+                       128f * EscalaMapa, 184f * EscalaMapa, 0f, null, 0.5f);
             // Praca de pedra no caminho do Portao + Sombras roxo rachado
-            DiscoTextura(new Vector3(0f, 0f, 90f), 21f, 0.16f, "pedra_caminho",
-                         new Color(0.85f, 0.80f, 0.95f), 8f);
+            DiscoTextura(NoMapa(0f, 90f), 21f * EscalaMapa, 0.16f,
+                         "pedra_caminho", new Color(0.85f, 0.80f, 0.95f), 8f);
             DiscoBioma(CentroSombras, "sombras", Color.white,
-                       118f, 196f, 0.7f, "sombras_emissivo");
+                       118f * EscalaMapa, 196f * EscalaMapa, 0.7f,
+                       "sombras_emissivo");
             // Vila central: campo verde proprio, anel de transicao
-            DiscoTextura(Vector3.zero, 68f, 0.10f, "grama_vila",
+            DiscoTextura(Vector3.zero, 68f * EscalaMapa, 0.10f, "grama_vila",
                          new Color(0.88f, 0.96f, 0.82f));
-            DiscoTextura(Vector3.zero, 61f, 0.16f, "grama_vila", Color.white, 9f);
+            DiscoTextura(Vector3.zero, 61f * EscalaMapa, 0.16f, "grama_vila",
+                         Color.white, 9f);
             CriarRio();
             // Ilhas (areia clara + grama) sobre o mar
             for (int i = 0; i < IlhasCentros.Length; i++)
@@ -576,7 +621,8 @@ namespace QuestForHer
             for (int i = 0; i < 3; i++)
             {
                 GameObject redemoinho = DiscoTextura(
-                    new Vector3(2f, 0.02f + i * 0.02f, -246f), 8f - i * 2f, 0.08f,
+                    NoMapa(2f, -246f) + new Vector3(0f, 0.02f + i * 0.02f, 0f),
+                    (8f - i * 2f) * EscalaMapa, 0.08f,
                     "agua", i % 2 == 0 ? new Color(0.85f, 0.96f, 1f)
                                        : new Color(0.55f, 0.80f, 1f),
                     7f, 0.15f, null, 0.8f);
@@ -587,31 +633,31 @@ namespace QuestForHer
             // superficie: brilha de verdade, nao so cor chapada)
             for (int i = 0; i < 14; i++)
             {
-                Vector3 p = PontoNoBioma(rng, CentroVulcao, 66f, 7f);
-                DiscoTextura(p, 3.6f + (float)rng.NextDouble() * 4f, 0.10f,
+                Vector3 p = PontoNoBioma(rng, CentroVulcao, 66f * EscalaMapa, 9f);
+                DiscoTextura(p, 5f + (float)rng.NextDouble() * 5.5f, 0.10f,
                              "lava_emissivo", Color.white, 6f, 1.1f,
                              "lava_emissivo", 0.4f);
             }
             for (int i = 0; i < 3; i++)
             {
-                Vector3 p = PontoNoBioma(rng, CentroDeserto, 58f, 9f);
-                DiscoTextura(p, 8.5f, 0.18f, "areia_clara",
+                Vector3 p = PontoNoBioma(rng, CentroDeserto, 58f * EscalaMapa, 11f);
+                DiscoTextura(p, 11.5f, 0.18f, "areia_clara",
                              new Color(0.95f, 0.90f, 0.78f));
-                GameObject oasis = DiscoTextura(p, 6.4f, 0.24f, "agua",
+                GameObject oasis = DiscoTextura(p, 8.6f, 0.24f, "agua",
                     new Color(0.80f, 0.96f, 1f), 8f, 0.1f, null, 0.8f);
                 RegistrarAgua(oasis, 0.008f);
             }
             for (int i = 0; i < 3; i++)
             {
-                Vector3 p = PontoNoBioma(rng, CentroGelo, 58f, 9f);
-                GameObject lago = DiscoTextura(p, 7.5f, 0.18f, "agua",
+                Vector3 p = PontoNoBioma(rng, CentroGelo, 58f * EscalaMapa, 11f);
+                GameObject lago = DiscoTextura(p, 10f, 0.18f, "agua",
                     new Color(0.75f, 0.90f, 1f), 9f, 0.1f, null, 0.85f);
                 RegistrarAgua(lago, 0.006f);
             }
             for (int i = 0; i < 5; i++)
             {
-                Vector3 p = PontoNoBioma(rng, CentroFloresta, 62f, 7f);
-                DiscoTextura(p, 5.2f, 0.18f, "grama_vila",
+                Vector3 p = PontoNoBioma(rng, CentroFloresta, 62f * EscalaMapa, 9f);
+                DiscoTextura(p, 7f, 0.18f, "grama_vila",
                              new Color(0.92f, 1f, 0.85f), 8f);
             }
         }
@@ -693,8 +739,8 @@ namespace QuestForHer
             plano.name = "IconeCasa" + casa.id;
             plano.transform.SetParent(raizMapa, false);
             plano.transform.localPosition =
-                casa.Posicao + new Vector3(0f, 0.60f, 0f);
-            float tamanho = raio * 1.55f;
+                casa.Posicao + new Vector3(0f, 0.72f, 0f);
+            float tamanho = raio * 1.50f;
             plano.transform.localScale =
                 new Vector3(tamanho / 10f, 1f, tamanho / 10f);
             Renderer r = plano.GetComponent<Renderer>();
@@ -728,18 +774,21 @@ namespace QuestForHer
             }
         }
 
-        // Segmento cruza o anel do rio (r 67..72) vindo de dentro?
+        // Segmento cruza o anel do rio vindo de dentro? (raios do
+        // desenho original vezes EscalaMapa, como em CriarRio)
         bool CruzaRio(Vector3 a, Vector3 b)
         {
             float ra = new Vector2(a.x, a.z).magnitude;
             float rb = new Vector2(b.x, b.z).magnitude;
-            return Mathf.Min(ra, rb) < 67f && Mathf.Max(ra, rb) > 72f;
+            return Mathf.Min(ra, rb) < 67f * EscalaMapa &&
+                   Mathf.Max(ra, rb) > 72f * EscalaMapa;
         }
 
         // Ponto sobre a agua do mar das Ilhas (fora dos discos de areia)?
         bool SobreAguaIlhas(Vector3 p)
         {
-            if (Vector3.Distance(p, CentroIlhas) > 86f) return false;
+            if (Vector3.Distance(p, CentroIlhas) > 86f * EscalaMapa)
+                return false;
             for (int i = 0; i < IlhasCentros.Length; i++)
                 if (Vector3.Distance(p, IlhasCentros[i]) < IlhasRaios[i] * 0.92f)
                     return false;
@@ -755,9 +804,9 @@ namespace QuestForHer
             Vector3 meio = (a + b) * 0.5f;
             ModelosQuest.PrimitivoTexturaUV(PrimitiveType.Cube, raizMapa, "Ponte",
                 meio + new Vector3(0f, 0.16f, 0f),
-                new Vector3(3.3f, 0.16f, comprimento), "madeira_ponte",
+                new Vector3(3.0f, 0.16f, comprimento), "madeira_ponte",
                 new Vector2(1f, comprimento / 6f), Color.white, 0f, null, 0.2f,
-                new Vector3(0f, angulo, 0f));
+                new Vector3(0f, angulo, 0f), false);
             Vector3 rumo = (b - a).normalized;
             Vector3 lado = new Vector3(rumo.z, 0f, -rumo.x);
             int pares = comCorrimao ? 4 : 2;
@@ -770,7 +819,7 @@ namespace QuestForHer
                 {
                     ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
                         "PonteEstaca",
-                        baseEstaca + lado * (1.45f * s) + new Vector3(0f, 0.0f, 0f),
+                        baseEstaca + lado * (1.32f * s) + new Vector3(0f, 0.0f, 0f),
                         new Vector3(0.28f, 1.5f, 0.28f),
                         new Color(0.40f, 0.29f, 0.18f));
                 }
@@ -779,13 +828,13 @@ namespace QuestForHer
             for (int s = -1; s <= 1; s += 2)
             {
                 ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "PonteCorrimao",
-                    meio + lado * (1.45f * s) + new Vector3(0f, 0.82f, 0f),
+                    meio + lado * (1.32f * s) + new Vector3(0f, 0.82f, 0f),
                     new Vector3(0.16f, 0.16f, comprimento),
                     new Color(0.48f, 0.35f, 0.21f), 0f, new Vector3(0f, angulo, 0f));
                 for (int i = 0; i <= 3; i++)
                 {
                     Vector3 poste = Vector3.Lerp(a, b, i / 3f) +
-                                    lado * (1.45f * s);
+                                    lado * (1.32f * s);
                     ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
                         "PontePoste", poste + new Vector3(0f, 0.55f, 0f),
                         new Vector3(0.20f, 0.85f, 0.20f),
@@ -814,19 +863,21 @@ namespace QuestForHer
                         continue;
                     }
                     int regiao = casa.regiao;
-                    // Estrada larga e continua ligando as casas (Lote 6,
-                    // referencia v2): borda de pedra escura embaixo +
-                    // leito texturizado claro por cima, sem setas.
-                    ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa,
-                        "CaminhoBorda", meio + new Vector3(0f, 0.06f, 0f),
-                        new Vector3(5.7f, 0.10f, comprimento),
-                        new Color(0.40f, 0.33f, 0.26f), 0f, new Vector3(0f, angulo, 0f));
+                    // Lote 7: estrada de terra/pedra ESTREITA (3,1 m,
+                    // era 4,8 m sobre caixa de borda de 5,7 m -- as
+                    // duas caixas retas se cruzando nas bifurcacoes
+                    // eram o "tabuado" da foto). Sem caixa de borda
+                    // nem acostamento: a borda suave vem da propria
+                    // textura (laterais escurecidas em TexturasQuest)
+                    // e as pontas somem sob o disco de juncao de cada
+                    // casa, entao bifurcacao vira praca redonda.
+                    float trecho = Mathf.Max(2f, comprimento - 2.4f);
                     ModelosQuest.PrimitivoTexturaUV(PrimitiveType.Cube, raizMapa,
-                        "Caminho", meio + new Vector3(0f, 0.13f, 0f),
-                        new Vector3(4.8f, 0.14f, comprimento),
+                        "Caminho", meio + new Vector3(0f, 0.10f, 0f),
+                        new Vector3(3.1f, 0.12f, trecho),
                         TexturaCaminho(regiao),
-                        new Vector2(1f, comprimento / 6f), TintCaminho(regiao),
-                        0f, null, 0.15f, new Vector3(0f, angulo, 0f));
+                        new Vector2(1f, trecho / 7f), TintCaminho(regiao),
+                        0f, null, 0.15f, new Vector3(0f, angulo, 0f), false);
                 }
             }
             foreach (CasaDados casa in Casas)
@@ -835,19 +886,43 @@ namespace QuestForHer
                 bool especial = tipo == TipoCasa.Arena || tipo == TipoCasa.Subchefe ||
                                 tipo == TipoCasa.Portao || tipo == TipoCasa.ChefeFinal ||
                                 tipo == TipoCasa.Vilarejo;
-                float raio = especial ? 2.35f : 1.78f;
-                // Lote 6 (referencia v2): casa REDONDA colorida com aro
-                // dourado grosso, cor do tipo dentro e centro creme
-                // onde vai o icone do tipo.
-                ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "CasaBorda" + casa.id,
-                    casa.Posicao + new Vector3(0f, 0.16f, 0f),
-                    new Vector3(raio * 2.24f, 0.30f, raio * 2.24f),
-                    new Color(0.92f, 0.70f, 0.28f), 0.30f);
+                float raio = especial ? 2.55f : 1.95f;
+                // Lote 7: casa com RELEVO de verdade (antes eram
+                // discos chapados empilhados). De baixo p/ cima:
+                // disco de juncao/contato com a textura da estrada
+                // (cobre as pontas das estradas na bifurcacao e faz
+                // a sombra de contato), base cilindrica de bronze,
+                // aro dourado, topo colorido do tipo e centro creme
+                // com o icone. Topo em ~0,62 m: o heroi (pe em
+                // 0,10 m sobre o pedestal dourado dele) continua
+                // visivel por cima, com o anel pulsante em volta.
+                string texJuncao = TexturaCaminho(casa.regiao);
+                if (texJuncao == "madeira_ponte") texJuncao = "terra_caminho";
+                Color tintJuncao = TintCaminho(casa.regiao) * 0.82f;
+                tintJuncao.a = 1f;
+                ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, raizMapa,
+                    "CasaJuncao" + casa.id,
+                    casa.Posicao + new Vector3(0f, 0.07f, 0f),
+                    new Vector3((raio + 0.70f) * 2f, 0.10f,
+                                (raio + 0.70f) * 2f),
+                    texJuncao, 5f, tintJuncao, 0f, null, 0.15f,
+                    Vector3.zero, false);
+                ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
+                    "CasaBase" + casa.id,
+                    casa.Posicao + new Vector3(0f, 0.26f, 0f),
+                    new Vector3(raio * 2.16f, 0.40f, raio * 2.16f),
+                    new Color(0.55f, 0.38f, 0.20f), 0.08f);
+                ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
+                    "CasaAro" + casa.id,
+                    casa.Posicao + new Vector3(0f, 0.48f, 0f),
+                    new Vector3(raio * 2.02f, 0.16f, raio * 2.02f),
+                    new Color(0.92f, 0.70f, 0.28f), 0.35f, Vector3.zero,
+                    false);
                 GameObject disco = ModelosQuest.Primitivo(PrimitiveType.Cylinder,
                     raizMapa, "Casa" + casa.id,
-                    casa.Posicao + new Vector3(0f, 0.34f, 0f),
-                    new Vector3(raio * 2.02f, 0.34f, raio * 2.02f), CorCasa(tipo),
-                    especial ? 0.22f : 0.10f);
+                    casa.Posicao + new Vector3(0f, 0.54f, 0f),
+                    new Vector3(raio * 1.82f, 0.18f, raio * 1.82f), CorCasa(tipo),
+                    especial ? 0.22f : 0.10f, Vector3.zero, false);
                 Renderer discoRenderer = disco.GetComponent<Renderer>();
                 if (discoRenderer != null)
                 {
@@ -856,9 +931,9 @@ namespace QuestForHer
                     tiposDiscoCasa.Add(tipo);
                 }
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "CasaCentro" + casa.id,
-                    casa.Posicao + new Vector3(0f, 0.53f, 0f),
-                    new Vector3(raio * 1.18f, 0.08f, raio * 1.18f),
-                    new Color(0.96f, 0.91f, 0.78f), 0f);
+                    casa.Posicao + new Vector3(0f, 0.65f, 0f),
+                    new Vector3(raio * 1.15f, 0.08f, raio * 1.15f),
+                    new Color(0.96f, 0.91f, 0.78f), 0f, Vector3.zero, false);
                 // Icone do tipo: imagem do kit de interface se existir
                 // (Resources/Interface/IconeCasa*.png), senao o icone
                 // 3D por codigo abaixo.
@@ -870,37 +945,37 @@ namespace QuestForHer
                 else if (tipo == TipoCasa.Bau)
                 {
                     ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "BauCasa",
-                        casa.Posicao + new Vector3(0f, 0.75f, 0f),
+                        casa.Posicao + new Vector3(0f, 1.05f, 0f),
                         new Vector3(1.25f, 0.80f, 0.90f), new Color(0.55f, 0.36f, 0.18f));
                     ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "BauTampa",
-                        casa.Posicao + new Vector3(0f, 1.22f, 0f),
+                        casa.Posicao + new Vector3(0f, 1.52f, 0f),
                         new Vector3(1.35f, 0.28f, 1.00f), new Color(0.92f, 0.72f, 0.25f), 0.35f);
                 }
                 else if (tipo == TipoCasa.Evento)
                 {
                     ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "EventoEstrela",
-                        casa.Posicao + new Vector3(0f, 1.25f, 0f),
+                        casa.Posicao + new Vector3(0f, 1.55f, 0f),
                         new Vector3(0.85f, 0.85f, 0.85f), new Color(1f, 0.85f, 0.25f), 0.9f);
                 }
                 else if (tipo == TipoCasa.Neutra)
                 {
                     ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "LojaPoste",
-                        casa.Posicao + new Vector3(0f, 1.1f, 0f),
+                        casa.Posicao + new Vector3(0f, 1.4f, 0f),
                         new Vector3(0.14f, 2.2f, 0.14f), new Color(0.45f, 0.32f, 0.20f));
                     ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "LojaBandeira",
-                        casa.Posicao + new Vector3(0.55f, 1.95f, 0f),
+                        casa.Posicao + new Vector3(0.55f, 2.25f, 0f),
                         new Vector3(1.1f, 0.62f, 0.08f), new Color(0.25f, 0.55f, 0.95f), 0.3f);
                 }
                 else if (tipo == TipoCasa.Batalha)
                 {
                     // Espadas cruzadas simples sobre a casa vermelha
                     ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "EspadaCasaA",
-                        casa.Posicao + new Vector3(0f, 0.72f, 0f),
+                        casa.Posicao + new Vector3(0f, 0.85f, 0f),
                         new Vector3(0.14f, 0.10f, 1.55f),
                         new Color(0.88f, 0.92f, 0.98f), 0.35f,
                         new Vector3(0f, 38f, 0f));
                     ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "EspadaCasaB",
-                        casa.Posicao + new Vector3(0f, 0.72f, 0f),
+                        casa.Posicao + new Vector3(0f, 0.85f, 0f),
                         new Vector3(0.14f, 0.10f, 1.55f),
                         new Color(0.88f, 0.92f, 0.98f), 0.35f,
                         new Vector3(0f, -38f, 0f));
@@ -910,19 +985,17 @@ namespace QuestForHer
                 {
                     // Coroa/marco dourado nas casas de desafio
                     ModelosQuest.Cone(raizMapa, "MarcoDesafio",
-                        casa.Posicao + new Vector3(0f, 0.55f, 0f),
+                        casa.Posicao + new Vector3(0f, 0.68f, 0f),
                         0.85f, 1.35f, new Color(0.98f, 0.78f, 0.28f), 10, 0.65f);
                     ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "MarcoGema",
-                        casa.Posicao + new Vector3(0f, 2.05f, 0f),
+                        casa.Posicao + new Vector3(0f, 2.18f, 0f),
                         new Vector3(0.42f, 0.42f, 0.42f),
                         CorCasa(tipo), 0.8f);
                 }
                 if (!string.IsNullOrEmpty(casa.rotulo) &&
+                    tipo != TipoCasa.Vilarejo &&
                     (especial || tipo == TipoCasa.EntradaVilarejo))
-                {
-                    CriarRotulo(casa.rotulo, casa.Posicao + new Vector3(0f, 4.6f, 0f),
-                                0.10f, Color.white);
-                }
+                    CriarPlaquinha(casa.rotulo, casa.Posicao, raio);
             }
         }
 
@@ -1070,11 +1143,37 @@ namespace QuestForHer
                 alvoGradePortao[regiao] = 0f;
             }
 
-            // Placa com a ordem e o nome da regiao, virada p/ o vilarejo
+            // Placa com a ordem e o nome da regiao, virada p/ o
+            // vilarejo: tabua de madeira no arco, texto pequeno
+            // (Lote 7: nada de nome gigante flutuando no mundo).
+            ModelosQuest.Primitivo(PrimitiveType.Cube, t, "PlacaPortaoRegiao",
+                new Vector3(0f, 9.35f, -1.05f), new Vector3(7.6f, 1.35f, 0.30f),
+                new Color(0.58f, 0.40f, 0.22f));
             string placa = regiao + " · " +
                 Catalogo.NomesRegiao[regiao].ToUpper();
-            CriarRotulo(placa, new Vector3(0f, 9.6f, -1.2f), 0.115f,
+            CriarRotulo(placa, new Vector3(0f, 9.38f, -1.30f), 0.075f,
                         new Color(1f, 0.93f, 0.75f), t);
+        }
+
+        // Plaquinha de madeira baixa ao lado da casa especial
+        // (entrada de regiao, arena, chefe, portao): poste + tabua
+        // + texto pequeno, sem cobrir a tela nem o caminho. Fica a
+        // sudeste da casa, fora do leito da estrada.
+        void CriarPlaquinha(string texto, Vector3 posCasa, float raioCasa)
+        {
+            Vector3 pos = posCasa + new Vector3(raioCasa + 1.9f, 0f, -1.6f);
+            ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
+                "PlaquinhaPoste", pos + new Vector3(0f, 0.85f, 0f),
+                new Vector3(0.22f, 1.7f, 0.22f),
+                new Color(0.48f, 0.34f, 0.20f));
+            float largura = Mathf.Clamp(1.6f + texto.Length * 0.34f,
+                                        3.2f, 7.2f);
+            ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa,
+                "PlaquinhaTabua", pos + new Vector3(0f, 1.85f, 0f),
+                new Vector3(largura, 0.95f, 0.22f),
+                new Color(0.58f, 0.40f, 0.22f));
+            CriarRotulo(texto, pos + new Vector3(0f, 1.88f, -0.20f),
+                        0.052f, new Color(1f, 0.95f, 0.80f));
         }
 
         void CriarRotulo(string texto, Vector3 pos, float tamanho, Color cor,
@@ -1101,40 +1200,53 @@ namespace QuestForHer
                 new Color(0.85f, 0.28f, 0.20f), new Color(0.35f, 0.50f, 0.85f),
                 new Color(0.88f, 0.60f, 0.22f), new Color(0.42f, 0.68f, 0.35f)
             };
-            // Casa grande do heroi atras do ponto inicial + placa do vilarejo
-            if (!TentarMarco("Marco_CasaHeroi", 9f, new Vector3(0f, 0f, 11.5f), 180f))
-                ModelosQuest.Casa(raizMapa, new Vector3(0f, 0f, 11.5f), 180f,
-                    new Color(0.97f, 0.90f, 0.76f), new Color(0.85f, 0.28f, 0.20f), 2.3f);
+            // Casa grande do heroi atras do ponto inicial + placa do
+            // vilarejo (plaquinha de madeira, nao nome flutuante).
+            // Posicoes na escala nova: casas da vila vao ate r~88 e
+            // o rio fica em r~115-121.
+            if (!TentarMarco("Marco_CasaHeroi", 10f, new Vector3(0f, 0f, 20f), 180f))
+                ModelosQuest.Casa(raizMapa, new Vector3(0f, 0f, 20f), 180f,
+                    new Color(0.97f, 0.90f, 0.76f), new Color(0.85f, 0.28f, 0.20f), 2.5f);
             ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "PlacaPosteE",
-                new Vector3(-4.6f, 1.7f, 6.2f), new Vector3(0.28f, 3.4f, 0.28f),
+                new Vector3(-4.2f, 1.5f, 10.5f), new Vector3(0.26f, 3f, 0.26f),
                 new Color(0.48f, 0.34f, 0.20f));
             ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "PlacaPosteD",
-                new Vector3(4.6f, 1.7f, 6.2f), new Vector3(0.28f, 3.4f, 0.28f),
+                new Vector3(4.2f, 1.5f, 10.5f), new Vector3(0.26f, 3f, 0.26f),
                 new Color(0.48f, 0.34f, 0.20f));
             ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "PlacaVilarejo",
-                new Vector3(0f, 3.6f, 6.2f), new Vector3(10.5f, 1.9f, 0.35f),
+                new Vector3(0f, 3.15f, 10.5f), new Vector3(9.6f, 1.6f, 0.32f),
                 new Color(0.58f, 0.40f, 0.22f));
-            CriarRotulo("Vilarejo Inicial", new Vector3(0f, 3.65f, 5.75f), 0.13f,
-                        new Color(1f, 0.95f, 0.80f));
+            CriarRotulo("Vilarejo Inicial", new Vector3(0f, 3.18f, 10.15f),
+                        0.085f, new Color(1f, 0.95f, 0.80f));
 
-            // Casinhas de telhado colorido em volta, fora das saidas/casas
-            float[] angulos = { 12f, 58f, 104f, 152f, 196f, 242f, 288f, 334f };
-            for (int i = 0; i < angulos.Length; i++)
+            // Casinhas de telhado colorido em volta, fora das
+            // estradas e das casas (anel entre a vila e o rio,
+            // posicao testada contra caminho/casa, deterministico).
+            var rngVila = new System.Random(13579);
+            int casinhas = 0;
+            for (int tentativa = 0; tentativa < 90 && casinhas < 12; tentativa++)
             {
-                float rad = angulos[i] * Mathf.Deg2Rad;
-                Vector3 pos = new Vector3(Mathf.Cos(rad) * 58f, 0f, Mathf.Sin(rad) * 58f);
+                float rad = (float)rngVila.NextDouble() * Mathf.PI * 2f;
+                float raioAnel = 96f + (float)rngVila.NextDouble() * 10f;
+                Vector3 pos = new Vector3(Mathf.Cos(rad) * raioAnel, 0f,
+                                          Mathf.Sin(rad) * raioAnel);
+                if (!LongeDosCaminhos(pos, 8f) || !LongeDasCasas(pos, 9f))
+                    continue;
                 float rotY = Mathf.Atan2(-pos.x, -pos.z) * Mathf.Rad2Deg;
                 ModelosQuest.Casa(raizMapa, pos, rotY,
-                    new Color(0.96f, 0.90f, 0.76f), telhados[i % telhados.Length], 1.55f);
+                    new Color(0.96f, 0.90f, 0.76f),
+                    telhados[casinhas % telhados.Length],
+                    1.55f + (float)rngVila.NextDouble() * 0.45f);
+                casinhas++;
             }
             // Fonte deslocada do centro (o heroi nasce no centro)
-            Vector3 fonte = new Vector3(13f, 0f, 13f);
+            Vector3 fonte = new Vector3(22f, 0f, 22f);
             ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "FonteBase",
-                fonte + new Vector3(0f, 0.45f, 0f), new Vector3(4.4f, 0.9f, 4.4f),
+                fonte + new Vector3(0f, 0.45f, 0f), new Vector3(4.8f, 0.9f, 4.8f),
                 new Color(0.78f, 0.80f, 0.84f));
             RegistrarAgua(ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder,
                 raizMapa, "FonteAgua", fonte + new Vector3(0f, 0.95f, 0f),
-                new Vector3(3.9f, 0.12f, 3.9f), "agua", 3.5f,
+                new Vector3(4.2f, 0.12f, 4.2f), "agua", 3.5f,
                 new Color(0.85f, 0.96f, 1f), 0.2f, null, 0.8f), 0.02f);
             ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "FontePilar",
                 fonte + new Vector3(0f, 1.5f, 0f), new Vector3(0.45f, 1.9f, 0.45f),
@@ -1142,27 +1254,53 @@ namespace QuestForHer
             ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "FonteTopo",
                 fonte + new Vector3(0f, 2.7f, 0f), new Vector3(0.75f, 0.75f, 0.75f),
                 new Color(0.55f, 0.87f, 1f), 0.6f);
-            // Barracas de mercado e lampioes
-            for (int i = 0; i < 4; i++)
+            // Barracas de mercado no anel, longe da estrada
+            int barracas = 0;
+            for (int tentativa = 0; tentativa < 60 && barracas < 5; tentativa++)
             {
-                float rad = (24f + i * 90f) * Mathf.Deg2Rad;
-                Vector3 pos = new Vector3(Mathf.Cos(rad) * 58f, 0f, Mathf.Sin(rad) * 58f);
+                float rad = (float)rngVila.NextDouble() * Mathf.PI * 2f;
+                Vector3 pos = new Vector3(Mathf.Cos(rad) * 100f, 0f,
+                                          Mathf.Sin(rad) * 100f);
+                if (!LongeDosCaminhos(pos, 7f) || !LongeDasCasas(pos, 8f))
+                    continue;
                 ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "Barraca",
-                    pos + new Vector3(0f, 0.95f, 0f), new Vector3(3.3f, 1.9f, 2.2f),
+                    pos + new Vector3(0f, 0.95f, 0f), new Vector3(3.6f, 1.9f, 2.4f),
                     new Color(0.72f, 0.54f, 0.35f));
                 ModelosQuest.Cone(raizMapa, "Toldo", pos + new Vector3(0f, 1.9f, 0f),
-                    2.6f, 1.4f, telhados[i % telhados.Length], 4);
+                    2.8f, 1.5f, telhados[barracas % telhados.Length], 4);
+                barracas++;
             }
-            for (int i = 0; i < 6; i++)
+            // Lampioes ao redor da praca central, fora das estradas
+            int lampioes = 0;
+            for (int tentativa = 0; tentativa < 60 && lampioes < 8; tentativa++)
             {
-                float rad = (30f + i * 60f) * Mathf.Deg2Rad;
-                Vector3 pos = new Vector3(Mathf.Cos(rad) * 17f, 0f, Mathf.Sin(rad) * 17f);
+                float rad = (float)rngVila.NextDouble() * Mathf.PI * 2f;
+                float raioLamp = 27f + (float)rngVila.NextDouble() * 14f;
+                Vector3 pos = new Vector3(Mathf.Cos(rad) * raioLamp, 0f,
+                                          Mathf.Sin(rad) * raioLamp);
+                if (!LongeDosCaminhos(pos, 4.5f) || !LongeDasCasas(pos, 5f))
+                    continue;
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "LampiaoPoste",
-                    pos + new Vector3(0f, 1.5f, 0f), new Vector3(0.18f, 3f, 0.18f),
+                    pos + new Vector3(0f, 1.6f, 0f), new Vector3(0.18f, 3.2f, 0.18f),
                     new Color(0.30f, 0.28f, 0.32f));
                 ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "Lampiao",
-                    pos + new Vector3(0f, 3.2f, 0f), new Vector3(0.58f, 0.58f, 0.58f),
+                    pos + new Vector3(0f, 3.4f, 0f), new Vector3(0.62f, 0.62f, 0.62f),
                     new Color(1f, 0.88f, 0.55f), 1.0f);
+                lampioes++;
+            }
+            // Cercas de madeira nos quintais do anel (preenche o
+            // vazio novo sem bloquear caminho: longe da estrada)
+            int cercas = 0;
+            for (int tentativa = 0; tentativa < 80 && cercas < 12; tentativa++)
+            {
+                float rad = (float)rngVila.NextDouble() * Mathf.PI * 2f;
+                float raioCerca = 78f + (float)rngVila.NextDouble() * 26f;
+                Vector3 pos = new Vector3(Mathf.Cos(rad) * raioCerca, 0f,
+                                          Mathf.Sin(rad) * raioCerca);
+                if (!LongeDosCaminhos(pos, 6f) || !LongeDasCasas(pos, 7f))
+                    continue;
+                CriarCerca(pos, (float)rngVila.NextDouble() * 360f);
+                cercas++;
             }
             // Modelo trocavel opcional do vilarejo (centro decorativo)
             GameObject modelo = ModelosQuest.TentarModelo(
@@ -1170,8 +1308,38 @@ namespace QuestForHer
             if (modelo != null)
             {
                 modelo.transform.SetParent(raizMapa, false);
-                modelo.transform.localPosition = new Vector3(-64f, 0f, 30f);
+                modelo.transform.localPosition = new Vector3(-88f, 0f, 38f);
             }
+        }
+
+        // Cerca curta: 3 postes + 2 travessas (5 primitivos).
+        void CriarCerca(Vector3 pos, float rotY)
+        {
+            var raiz = new GameObject("Cerca");
+            raiz.transform.SetParent(raizMapa, false);
+            raiz.transform.localPosition = pos;
+            raiz.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
+            Transform t = raiz.transform;
+            Color madeira = new Color(0.52f, 0.38f, 0.22f);
+            for (int i = -1; i <= 1; i++)
+                ModelosQuest.Primitivo(PrimitiveType.Cube, t, "CercaPoste",
+                    new Vector3(i * 1.9f, 0.62f, 0f),
+                    new Vector3(0.20f, 1.25f, 0.20f), madeira);
+            for (int i = 0; i < 2; i++)
+                ModelosQuest.Primitivo(PrimitiveType.Cube, t, "CercaTravessa",
+                    new Vector3(0f, 0.45f + i * 0.45f, 0f),
+                    new Vector3(4.1f, 0.16f, 0.12f), madeira);
+        }
+
+        bool LongeDasCasas(Vector3 p, float distancia)
+        {
+            foreach (CasaDados casa in Casas)
+            {
+                float dx = casa.x - p.x;
+                float dz = casa.z - p.z;
+                if (dx * dx + dz * dz < distancia * distancia) return false;
+            }
+            return true;
         }
 
         CasaDados AcharCasa(TipoCasa tipo, int regiao)
@@ -1200,43 +1368,43 @@ namespace QuestForHer
             chefe = AcharCasa(TipoCasa.Subchefe, 1);
             if (chefe != null)
             {
-                Vector3 pos = AtrasDaCasa(chefe, 14f, out rotY);
-                if (!TentarMarco("Marco_CasteloLava", 15f, pos, rotY))
+                Vector3 pos = AtrasDaCasa(chefe, 21f, out rotY);
+                if (!TentarMarco("Marco_CasteloLava", 16f, pos, rotY))
                     ModelosQuest.Castelo(raizMapa, pos, rotY,
                         new Color(0.32f, 0.25f, 0.25f), new Color(0.88f, 0.30f, 0.12f), 1.65f);
             }
             chefe = AcharCasa(TipoCasa.Subchefe, 2);
             if (chefe != null)
             {
-                Vector3 pos = AtrasDaCasa(chefe, 15f, out rotY);
-                if (!TentarMarco("Marco_TemploEsfinge", 13f, pos, rotY))
+                Vector3 pos = AtrasDaCasa(chefe, 22f, out rotY);
+                if (!TentarMarco("Marco_TemploEsfinge", 14f, pos, rotY))
                     CriarTemploEsfinge(pos, rotY);
             }
             chefe = AcharCasa(TipoCasa.Subchefe, 3);
             if (chefe != null)
             {
-                Vector3 pos = AtrasDaCasa(chefe, 14f, out rotY);
-                if (!TentarMarco("Marco_FarolFortaleza", 16f, pos, rotY))
+                Vector3 pos = AtrasDaCasa(chefe, 21f, out rotY);
+                if (!TentarMarco("Marco_FarolFortaleza", 17f, pos, rotY))
                     ModelosQuest.Castelo(raizMapa, pos, rotY,
                         new Color(0.58f, 0.62f, 0.66f), new Color(0.18f, 0.42f, 0.75f), 1.6f);
             }
             chefe = AcharCasa(TipoCasa.Subchefe, 4);
             if (chefe != null)
             {
-                Vector3 pos = AtrasDaCasa(chefe, 13f, out rotY);
-                if (!TentarMarco("Marco_ArvoreSagrada", 17f, pos, rotY))
+                Vector3 pos = AtrasDaCasa(chefe, 20f, out rotY);
+                if (!TentarMarco("Marco_ArvoreSagrada", 18f, pos, rotY))
                 {
-                    ModelosQuest.Arvore(raizMapa, pos, 5.2f, new Color(0.22f, 0.68f, 0.30f), false);
+                    ModelosQuest.Arvore(raizMapa, pos, 5.8f, new Color(0.22f, 0.68f, 0.30f), false);
                     ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "OrbeArvore",
-                        pos + new Vector3(0f, 10f, 0f), new Vector3(1.7f, 1.7f, 1.7f),
+                        pos + new Vector3(0f, 11f, 0f), new Vector3(1.7f, 1.7f, 1.7f),
                         new Color(0.55f, 1f, 0.60f), 1.0f);
                 }
             }
             chefe = AcharCasa(TipoCasa.Subchefe, 5);
             if (chefe != null)
             {
-                Vector3 pos = AtrasDaCasa(chefe, 14f, out rotY);
-                if (!TentarMarco("Marco_PalacioGelo", 16f, pos, rotY))
+                Vector3 pos = AtrasDaCasa(chefe, 21f, out rotY);
+                if (!TentarMarco("Marco_PalacioGelo", 17f, pos, rotY))
                 {
                     ModelosQuest.Castelo(raizMapa, pos, rotY,
                         new Color(0.90f, 0.95f, 1f), new Color(0.42f, 0.70f, 0.98f), 1.7f);
@@ -1257,10 +1425,10 @@ namespace QuestForHer
             CasaDados final = AcharCasa(TipoCasa.ChefeFinal, 6);
             if (final != null)
             {
-                ModelosQuest.Castelo(raizMapa, final.Posicao + new Vector3(0f, 0f, 18f), 180f,
-                    new Color(0.17f, 0.13f, 0.30f), new Color(0.48f, 0.20f, 0.78f), 2.4f);
+                ModelosQuest.Castelo(raizMapa, final.Posicao + new Vector3(0f, 0f, 27f), 180f,
+                    new Color(0.17f, 0.13f, 0.30f), new Color(0.48f, 0.20f, 0.78f), 2.6f);
                 ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "OlhoFortaleza",
-                    final.Posicao + new Vector3(0f, 19f, 12f), new Vector3(2.4f, 2.4f, 2.4f),
+                    final.Posicao + new Vector3(0f, 20f, 18f), new Vector3(2.4f, 2.4f, 2.4f),
                     new Color(0.75f, 0.35f, 1f), 1.1f);
             }
             CriarMontanhas();
@@ -1294,11 +1462,11 @@ namespace QuestForHer
         {
             if (arena == null) return;
             float rotArena;
-            Vector3 centro = AtrasDaCasa(arena, 11f, out rotArena);
+            Vector3 centro = AtrasDaCasa(arena, 17f, out rotArena);
             for (int i = 0; i < 14; i++)
             {
                 float rad = i * Mathf.PI * 2f / 14f;
-                Vector3 pos = centro + new Vector3(Mathf.Cos(rad) * 7.8f, 0f, Mathf.Sin(rad) * 7.8f);
+                Vector3 pos = centro + new Vector3(Mathf.Cos(rad) * 9.5f, 0f, Mathf.Sin(rad) * 9.5f);
                 ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "ColiseuParede",
                     pos + new Vector3(0f, 2.2f, 0f), new Vector3(3.4f, 4.4f, 1.0f),
                     new Color(0.72f, 0.58f, 0.44f), 0f,
@@ -1310,12 +1478,12 @@ namespace QuestForHer
         {
             if (arena == null) return;
             float rotArena;
-            Vector3 centro = AtrasDaCasa(arena, 11f, out rotArena);
+            Vector3 centro = AtrasDaCasa(arena, 17f, out rotArena);
             var rng = new System.Random(arena.id * 31 + 7);
             for (int i = 0; i < 7; i++)
             {
                 float rad = i * Mathf.PI * 2f / 7f;
-                Vector3 pos = centro + new Vector3(Mathf.Cos(rad) * 7.5f, 0f, Mathf.Sin(rad) * 7.5f);
+                Vector3 pos = centro + new Vector3(Mathf.Cos(rad) * 9.2f, 0f, Mathf.Sin(rad) * 9.2f);
                 float altura = 2.4f + (float)rng.NextDouble() * 3.8f;
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "ColunaRuina",
                     pos + new Vector3(0f, altura * 0.5f, 0f), new Vector3(0.9f, altura, 0.9f), pedra);
@@ -1327,7 +1495,7 @@ namespace QuestForHer
         void CriarFarol(CasaDados arena)
         {
             if (arena == null) return;
-            Vector3 pos = arena.Posicao + new Vector3(-6.5f, 0f, -4f);
+            Vector3 pos = arena.Posicao + new Vector3(-10f, 0f, -6f);
             for (int i = 0; i < 4; i++)
                 ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "FarolFaixa",
                     pos + new Vector3(0f, 1.6f + i * 3.2f, 0f),
@@ -1344,11 +1512,11 @@ namespace QuestForHer
         {
             if (arena == null) return;
             float rotArena;
-            Vector3 centro = AtrasDaCasa(arena, 11f, out rotArena);
+            Vector3 centro = AtrasDaCasa(arena, 17f, out rotArena);
             for (int i = 0; i < 12; i++)
             {
                 float rad = i * Mathf.PI * 2f / 12f;
-                Vector3 pos = centro + new Vector3(Mathf.Cos(rad) * 7.8f, 0f, Mathf.Sin(rad) * 7.8f);
+                Vector3 pos = centro + new Vector3(Mathf.Cos(rad) * 9.5f, 0f, Mathf.Sin(rad) * 9.5f);
                 ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "BlocoGelo",
                     pos + new Vector3(0f, 1.7f, 0f), new Vector3(3.7f, 3.4f, 1.3f),
                     new Color(0.80f, 0.92f, 1f), 0.20f,
@@ -1364,15 +1532,15 @@ namespace QuestForHer
             Color pedra = new Color(0.34f, 0.31f, 0.44f);
             // Muralha para os dois lados
             ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "MuralhaE",
-                centro + new Vector3(-19f, 3.8f, 0f), new Vector3(25f, 7.6f, 2.2f), pedra);
+                centro + new Vector3(-27f, 3.8f, 0f), new Vector3(38f, 7.6f, 2.2f), pedra);
             ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "MuralhaD",
-                centro + new Vector3(19f, 3.8f, 0f), new Vector3(25f, 7.6f, 2.2f), pedra);
-            ModelosQuest.Torre(raizMapa, centro + new Vector3(-6.8f, 0f, 0f),
+                centro + new Vector3(27f, 3.8f, 0f), new Vector3(38f, 7.6f, 2.2f), pedra);
+            ModelosQuest.Torre(raizMapa, centro + new Vector3(-7.2f, 0f, 0f),
                 pedra, new Color(0.50f, 0.22f, 0.80f), 12.5f, 2.5f);
-            ModelosQuest.Torre(raizMapa, centro + new Vector3(6.8f, 0f, 0f),
+            ModelosQuest.Torre(raizMapa, centro + new Vector3(7.2f, 0f, 0f),
                 pedra, new Color(0.50f, 0.22f, 0.80f), 12.5f, 2.5f);
             ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "ArcoPortao",
-                centro + new Vector3(0f, 9.8f, 0f), new Vector3(16.5f, 2.0f, 2.6f), pedra);
+                centro + new Vector3(0f, 9.8f, 0f), new Vector3(17.5f, 2.0f, 2.6f), pedra);
             // Porta que desce ao abrir (referencia guardada p/ animacao)
             PortaPortao = ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "PortaDas5Chaves",
                 centro + new Vector3(0f, PortaFechadaY, 0f), new Vector3(9.4f, 9f, 1.0f),
@@ -1397,108 +1565,113 @@ namespace QuestForHer
         void CriarMontanhas()
         {
             // Vulcao grande a oeste da regiao de lava
-            ModelosQuest.ConeTextura(raizMapa, "VulcaoGrande", new Vector3(-212f, 0f, -132f),
-                20f, 27f, "rocha_vulcao", new Vector2(8f, 3f), Color.white, 14,
+            ModelosQuest.ConeTextura(raizMapa, "VulcaoGrande", NoMapa(-212f, -132f),
+                30f, 38f, "rocha_vulcao", new Vector2(8f, 3f), Color.white, 14,
                 0.85f, "lava_emissivo");
-            DiscoTextura(new Vector3(-212f, 26.2f, -132f), 5.2f, 0.7f,
+            DiscoTextura(NoMapa(-212f, -132f) + new Vector3(0f, 37f, 0f), 7.5f, 0.7f,
                          "lava_emissivo", Color.white, 5f, 1.2f, "lava_emissivo", 0.4f);
-            ModelosQuest.ConeTextura(raizMapa, "VulcaoMenor", new Vector3(-92f, 0f, -168f),
-                12f, 16f, "rocha_vulcao", new Vector2(6f, 2.5f), Color.white, 12,
+            ModelosQuest.ConeTextura(raizMapa, "VulcaoMenor", NoMapa(-92f, -168f),
+                18f, 23f, "rocha_vulcao", new Vector2(6f, 2.5f), Color.white, 12,
                 0.85f, "lava_emissivo");
-            DiscoTextura(new Vector3(-92f, 15.4f, -168f), 3.2f, 0.6f,
+            DiscoTextura(NoMapa(-92f, -168f) + new Vector3(0f, 22.2f, 0f), 4.6f, 0.6f,
                          "lava_emissivo", Color.white, 4f, 1.2f, "lava_emissivo", 0.4f);
             // Montanhas das Sombras (norte) e do Gelo (nordeste)
             var rng = new System.Random(4242);
             for (int i = 0; i < 10; i++)
             {
-                float x = -72f + i * 16f + (float)rng.NextDouble() * 5f;
-                float altura = 20f + (float)rng.NextDouble() * 14f;
-                ModelosQuest.ConeTextura(raizMapa, "MontanhaSombra", new Vector3(x, 0f, 238f),
-                    12f + (float)rng.NextDouble() * 6f, altura, "sombras",
+                float x = (-72f + i * 16f + (float)rng.NextDouble() * 5f) * EscalaMapa;
+                float altura = 28f + (float)rng.NextDouble() * 19f;
+                ModelosQuest.ConeTextura(raizMapa, "MontanhaSombra",
+                    new Vector3(x, 0f, 238f * EscalaMapa),
+                    17f + (float)rng.NextDouble() * 8f, altura, "sombras",
                     new Vector2(6f, 3f), Color.white, 9, 0.6f, "sombras_emissivo");
             }
             for (int i = 0; i < 6; i++)
             {
-                float x = 104f + i * 18f;
-                float altura = 16f + (float)rng.NextDouble() * 11f;
-                ModelosQuest.ConeTextura(raizMapa, "MontanhaGelo", new Vector3(x, 0f, 188f),
-                    11f + (float)rng.NextDouble() * 5f, altura, "neve_gelo",
+                float x = (104f + i * 18f) * EscalaMapa;
+                float altura = 22f + (float)rng.NextDouble() * 15f;
+                ModelosQuest.ConeTextura(raizMapa, "MontanhaGelo",
+                    new Vector3(x, 0f, 188f * EscalaMapa),
+                    15f + (float)rng.NextDouble() * 7f, altura, "neve_gelo",
                     new Vector2(6f, 3f), Color.white, 9);
             }
             // Dunas do Deserto
             for (int i = 0; i < 9; i++)
             {
-                Vector3 p = PontoNoBioma(rng, CentroDeserto, 64f, 8f);
+                Vector3 p = PontoNoBioma(rng, CentroDeserto, 64f * EscalaMapa, 12f);
                 ModelosQuest.PrimitivoTextura(PrimitiveType.Sphere, raizMapa, "Duna",
-                    p + new Vector3(0f, -0.9f, 0f),
-                    new Vector3(14f + (float)rng.NextDouble() * 10f, 4f, 9f),
+                    p + new Vector3(0f, -1.2f, 0f),
+                    new Vector3(20f + (float)rng.NextDouble() * 14f, 5.5f, 13f),
                     "areia_deserto", 9f, new Color(1f, 0.97f, 0.90f));
             }
         }
 
+        // Ponto sorteado (seed fixa = mesmo mapa todo Play) longe
+        // das casas E das estradas: decoracao nunca nasce no leito
+        // do caminho nem em cima de uma casa.
         Vector3 PontoNoBioma(System.Random rng, Vector3 centro, float raio, float longeDasCasas)
         {
-            for (int tentativa = 0; tentativa < 40; tentativa++)
+            for (int tentativa = 0; tentativa < 60; tentativa++)
             {
                 double ang = rng.NextDouble() * Mathf.PI * 2.0;
                 double dist = Mathf.Sqrt((float)rng.NextDouble()) * raio;
                 Vector3 p = centro + new Vector3((float)(System.Math.Cos(ang) * dist), 0f,
                                                  (float)(System.Math.Sin(ang) * dist));
-                bool ok = true;
-                foreach (CasaDados casa in Casas)
-                {
-                    float dx = casa.x - p.x;
-                    float dz = casa.z - p.z;
-                    if (dx * dx + dz * dz < longeDasCasas * longeDasCasas) { ok = false; break; }
-                }
-                if (ok) return p;
+                if (!LongeDasCasas(p, longeDasCasas)) continue;
+                if (!LongeDosCaminhos(p, 4.8f)) continue;
+                return p;
             }
             return centro + new Vector3(raio, 0f, 0f);
         }
 
+        // Lote 7: area 2,89x maior pede mais decoracao p/ nao
+        // virar deserto verde; contagens ~1,5x as do Lote 6 com
+        // teto pensado p/ Xbox (primitivos com material em cache
+        // e instancing; plano nao projeta sombra).
         void CriarDecoracoes()
         {
             var rng = new System.Random(20261224);
             // Vulcao: pedras escuras, arvores mortas, cristais de lava
-            for (int i = 0; i < 34; i++)
+            for (int i = 0; i < 52; i++)
             {
-                Vector3 p = PontoNoBioma(rng, CentroVulcao, 66f, 6.4f);
+                Vector3 p = PontoNoBioma(rng, CentroVulcao, 66f * EscalaMapa, 7.5f);
                 int sorte = rng.Next(3);
                 if (sorte == 0) ModelosQuest.Pedra(raizMapa, p, 0.8f + (float)rng.NextDouble(), new Color(0.28f, 0.24f, 0.24f));
-                else if (sorte == 1) ModelosQuest.Arvore(raizMapa, p, 0.9f, new Color(0.25f, 0.20f, 0.18f), true);
-                else ModelosQuest.Cone(raizMapa, "CristalLava", p, 0.45f, 1.6f, new Color(1f, 0.50f, 0.12f), 6, 0.8f);
+                else if (sorte == 1) ModelosQuest.Arvore(raizMapa, p, 1.15f, new Color(0.25f, 0.20f, 0.18f), true);
+                else ModelosQuest.Cone(raizMapa, "CristalLava", p, 0.55f, 2f, new Color(1f, 0.50f, 0.12f), 6, 0.8f);
             }
             // Deserto: cactos, palmeiras, pedras de areia, piramides pequenas
-            for (int i = 0; i < 34; i++)
+            for (int i = 0; i < 52; i++)
             {
-                Vector3 p = PontoNoBioma(rng, CentroDeserto, 66f, 6.4f);
+                Vector3 p = PontoNoBioma(rng, CentroDeserto, 66f * EscalaMapa, 7.5f);
                 int sorte = rng.Next(4);
                 if (sorte == 0) CriarCacto(p);
                 else if (sorte == 1) CriarPalmeira(p);
                 else if (sorte == 2) ModelosQuest.Pedra(raizMapa, p, 0.7f + (float)rng.NextDouble(), new Color(0.82f, 0.68f, 0.45f));
-                else ModelosQuest.Cone(raizMapa, "PiramidePequena", p, 2.4f, 2.6f, new Color(0.88f, 0.74f, 0.50f), 4)
+                else ModelosQuest.Cone(raizMapa, "PiramidePequena", p, 3f, 3.2f, new Color(0.88f, 0.74f, 0.50f), 4)
                         .transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
             }
             // Ilhas: palmeiras e pedras nas ilhas, barcos no mar
-            for (int i = 0; i < 26; i++)
+            for (int i = 0; i < 40; i++)
             {
-                Vector3 centro = IlhasCentros[rng.Next(IlhasCentros.Length - 1)];
-                Vector3 p = PontoNoBioma(rng, centro, 19f, 6.2f);
+                int ilha = rng.Next(IlhasCentros.Length - 1);
+                Vector3 p = PontoNoBioma(rng, IlhasCentros[ilha],
+                                         IlhasRaios[ilha] * 0.72f, 7.2f);
                 if (rng.Next(2) == 0) CriarPalmeira(p);
                 else ModelosQuest.Pedra(raizMapa, p, 0.6f + (float)rng.NextDouble() * 0.7f, new Color(0.60f, 0.62f, 0.65f));
             }
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
-                Vector3 p = new Vector3(-44f + i * 28f, 0f, -238f + (i % 2) * 40f);
+                Vector3 p = NoMapa(-44f + i * 28f, -238f + (i % 2) * 40f);
                 CriarBarco(p, rng.Next(360));
             }
             // Floresta: arvores, cogumelos, flores
-            for (int i = 0; i < 48; i++)
+            for (int i = 0; i < 72; i++)
             {
-                Vector3 p = PontoNoBioma(rng, CentroFloresta, 66f, 6.2f);
+                Vector3 p = PontoNoBioma(rng, CentroFloresta, 66f * EscalaMapa, 7.2f);
                 int sorte = rng.Next(4);
                 if (sorte <= 1)
-                    ModelosQuest.Arvore(raizMapa, p, 1.15f + (float)rng.NextDouble() * 0.8f,
+                    ModelosQuest.Arvore(raizMapa, p, 1.4f + (float)rng.NextDouble() * 0.95f,
                         new Color(0.20f + (float)rng.NextDouble() * 0.15f, 0.55f, 0.28f), rng.Next(3) == 0);
                 else if (sorte == 2) CriarCogumelo(p);
                 else ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "Flor",
@@ -1506,38 +1679,81 @@ namespace QuestForHer
                         new Color(0.95f, 0.55f + (float)rng.NextDouble() * 0.3f, 0.75f), 0.3f);
             }
             // Gelo: pinheiros nevados, cristais, pedras de neve
-            for (int i = 0; i < 36; i++)
+            for (int i = 0; i < 54; i++)
             {
-                Vector3 p = PontoNoBioma(rng, CentroGelo, 66f, 6.4f);
+                Vector3 p = PontoNoBioma(rng, CentroGelo, 66f * EscalaMapa, 7.5f);
                 int sorte = rng.Next(3);
-                if (sorte == 0) ModelosQuest.Arvore(raizMapa, p, 1.1f + (float)rng.NextDouble() * 0.7f, new Color(0.55f, 0.78f, 0.72f), true);
-                else if (sorte == 1) ModelosQuest.Cone(raizMapa, "CristalGelo", p, 0.55f, 2.2f, new Color(0.70f, 0.92f, 1f), 6, 0.45f);
+                if (sorte == 0) ModelosQuest.Arvore(raizMapa, p, 1.35f + (float)rng.NextDouble() * 0.85f, new Color(0.55f, 0.78f, 0.72f), true);
+                else if (sorte == 1) ModelosQuest.Cone(raizMapa, "CristalGelo", p, 0.65f, 2.7f, new Color(0.70f, 0.92f, 1f), 6, 0.45f);
                 else ModelosQuest.Pedra(raizMapa, p, 0.8f + (float)rng.NextDouble(), new Color(0.92f, 0.96f, 1f));
             }
             // Sombras: arvores mortas, cristais roxos, pedras escuras
-            for (int i = 0; i < 34; i++)
+            for (int i = 0; i < 52; i++)
             {
-                Vector3 p = PontoNoBioma(rng, CentroSombras, 52f, 6.4f);
+                Vector3 p = PontoNoBioma(rng, CentroSombras, 52f * EscalaMapa, 7.5f);
                 int sorte = rng.Next(3);
-                if (sorte == 0) ModelosQuest.Arvore(raizMapa, p, 1f, new Color(0.20f, 0.16f, 0.30f), true);
-                else if (sorte == 1) ModelosQuest.Cone(raizMapa, "CristalSombra", p, 0.5f, 2f, new Color(0.65f, 0.35f, 1f), 6, 0.8f);
+                if (sorte == 0) ModelosQuest.Arvore(raizMapa, p, 1.25f, new Color(0.20f, 0.16f, 0.30f), true);
+                else if (sorte == 1) ModelosQuest.Cone(raizMapa, "CristalSombra", p, 0.6f, 2.5f, new Color(0.65f, 0.35f, 1f), 6, 0.8f);
                 else ModelosQuest.Pedra(raizMapa, p, 0.8f + (float)rng.NextDouble(), new Color(0.30f, 0.28f, 0.40f));
             }
-            // Arredores do vilarejo: arvores e flores
-            for (int i = 0; i < 16; i++)
+            // Vilarejo por dentro do rio: arvores nos quintais
+            for (int i = 0; i < 30; i++)
             {
-                Vector3 p = PontoNoBioma(rng, Vector3.zero, 82f, 6.4f);
-                if (p.magnitude < 73f) continue; // nao plantar no rio
-                ModelosQuest.Arvore(raizMapa, p, 1.05f, new Color(0.35f, 0.70f, 0.35f), rng.Next(2) == 0);
+                Vector3 p = PontoNoBioma(rng, Vector3.zero,
+                                         64f * EscalaMapa, 7.5f);
+                if (p.magnitude > 66f * EscalaMapa) continue;
+                ModelosQuest.Arvore(raizMapa, p,
+                    1.25f + (float)rng.NextDouble() * 0.6f,
+                    new Color(0.35f, 0.70f, 0.35f), rng.Next(2) == 0);
+            }
+            // Arredores do vilarejo, fora do rio: arvores
+            for (int i = 0; i < 22; i++)
+            {
+                Vector3 p = PontoNoBioma(rng, Vector3.zero, 82f * EscalaMapa, 7.5f);
+                if (p.magnitude < 73f * EscalaMapa) continue; // nao plantar no rio
+                ModelosQuest.Arvore(raizMapa, p, 1.3f, new Color(0.35f, 0.70f, 0.35f), rng.Next(2) == 0);
+            }
+            // Cabanas de lenhador na Floresta e tendas no Deserto:
+            // casinha decorativa longe de estrada/casa.
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p = PontoNoBioma(rng, CentroFloresta,
+                                         58f * EscalaMapa, 10f);
+                ModelosQuest.Casa(raizMapa, p, rng.Next(360),
+                    new Color(0.80f, 0.66f, 0.48f),
+                    new Color(0.42f, 0.55f, 0.30f), 1.35f);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p = PontoNoBioma(rng, CentroDeserto,
+                                         58f * EscalaMapa, 10f);
+                ModelosQuest.Cone(raizMapa, "TendaDeserto", p, 2.6f, 2.8f,
+                    new Color(0.92f, 0.80f, 0.58f), 8);
             }
         }
 
         // ---------------- Lote 4: detalhes no chao ----------------
         // Flores, tufos, pedrinhas e cristais miudos por bioma, com
-        // teto total (~210 objetos de 1 primitivo cada) p/ Xbox e
-        // longe das casas e dos caminhos p/ nao poluir a rota.
+        // teto total (~330 objetos de 1 primitivo cada no Lote 7)
+        // p/ Xbox e longe das casas e dos caminhos p/ nao poluir a
+        // rota. Os trechos de estrada sao preparados logo na
+        // Construir: terreno, vilarejo e decoracao tambem usam
+        // LongeDosCaminhos p/ nao nascer em cima da estrada.
         readonly List<Vector3> trechosA = new List<Vector3>();
         readonly List<Vector3> trechosB = new List<Vector3>();
+
+        void PrepararTrechos()
+        {
+            trechosA.Clear();
+            trechosB.Clear();
+            foreach (CasaDados casa in Casas)
+                foreach (int vizinho in casa.vizinhos)
+                    if (vizinho > casa.id)
+                    {
+                        trechosA.Add(casa.Posicao);
+                        trechosB.Add(Casa(vizinho).Posicao);
+                    }
+        }
 
         bool LongeDosCaminhos(Vector3 p, float distancia)
         {
@@ -1559,23 +1775,14 @@ namespace QuestForHer
         {
             for (int tentativa = 0; tentativa < 24; tentativa++)
             {
-                Vector3 p = PontoNoBioma(rng, centro, raio, 3.6f);
-                if (LongeDosCaminhos(p, 2.6f)) return p;
+                Vector3 p = PontoNoBioma(rng, centro, raio, 4.6f);
+                if (LongeDosCaminhos(p, 3.4f)) return p;
             }
             return Vector3.zero; // sem lugar bom: quem chama pula
         }
 
         void CriarDetalhesChao()
         {
-            trechosA.Clear();
-            trechosB.Clear();
-            foreach (CasaDados casa in Casas)
-                foreach (int vizinho in casa.vizinhos)
-                    if (vizinho > casa.id)
-                    {
-                        trechosA.Add(casa.Posicao);
-                        trechosB.Add(Casa(vizinho).Posicao);
-                    }
             var rng = new System.Random(20261225);
             Color[] flores =
             {
@@ -1583,9 +1790,9 @@ namespace QuestForHer
                 Color.white, new Color(0.75f, 0.55f, 1f)
             };
             // Vilarejo + margens do rio: flores e tufos
-            for (int i = 0; i < 44; i++)
+            for (int i = 0; i < 72; i++)
             {
-                Vector3 p = PontoDetalhe(rng, Vector3.zero, 60f);
+                Vector3 p = PontoDetalhe(rng, Vector3.zero, 60f * EscalaMapa);
                 if (p == Vector3.zero) continue;
                 if (rng.Next(2) == 0)
                     ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "FlorChao",
@@ -1596,9 +1803,9 @@ namespace QuestForHer
                         new Color(0.35f, 0.72f, 0.28f), 7);
             }
             // Floresta: cogumelos miudos, flores e tufos escuros
-            for (int i = 0; i < 40; i++)
+            for (int i = 0; i < 64; i++)
             {
-                Vector3 p = PontoDetalhe(rng, CentroFloresta, 64f);
+                Vector3 p = PontoDetalhe(rng, CentroFloresta, 64f * EscalaMapa);
                 if (p == Vector3.zero) continue;
                 int sorte = rng.Next(3);
                 if (sorte == 0)
@@ -1614,18 +1821,18 @@ namespace QuestForHer
                         new Color(0.85f, 0.35f, 0.28f), 0.2f);
             }
             // Deserto: pedrinhas e ossos claros
-            for (int i = 0; i < 24; i++)
+            for (int i = 0; i < 38; i++)
             {
-                Vector3 p = PontoDetalhe(rng, CentroDeserto, 64f);
+                Vector3 p = PontoDetalhe(rng, CentroDeserto, 64f * EscalaMapa);
                 if (p == Vector3.zero) continue;
                 ModelosQuest.Pedra(raizMapa, p, 0.35f + (float)rng.NextDouble() * 0.4f,
                     rng.Next(2) == 0 ? new Color(0.80f, 0.66f, 0.45f)
                                      : new Color(0.94f, 0.90f, 0.80f));
             }
             // Vulcao: pedras escuras e cristais de lava miudos
-            for (int i = 0; i < 24; i++)
+            for (int i = 0; i < 38; i++)
             {
-                Vector3 p = PontoDetalhe(rng, CentroVulcao, 64f);
+                Vector3 p = PontoDetalhe(rng, CentroVulcao, 64f * EscalaMapa);
                 if (p == Vector3.zero) continue;
                 if (rng.Next(2) == 0)
                     ModelosQuest.Pedra(raizMapa, p, 0.4f + (float)rng.NextDouble() * 0.4f,
@@ -1635,9 +1842,9 @@ namespace QuestForHer
                         new Color(1f, 0.52f, 0.14f), 6, 0.9f);
             }
             // Gelo: pedras de neve e cristais miudos
-            for (int i = 0; i < 28; i++)
+            for (int i = 0; i < 44; i++)
             {
-                Vector3 p = PontoDetalhe(rng, CentroGelo, 64f);
+                Vector3 p = PontoDetalhe(rng, CentroGelo, 64f * EscalaMapa);
                 if (p == Vector3.zero) continue;
                 if (rng.Next(2) == 0)
                     ModelosQuest.Pedra(raizMapa, p, 0.4f + (float)rng.NextDouble() * 0.4f,
@@ -1647,9 +1854,9 @@ namespace QuestForHer
                         new Color(0.72f, 0.92f, 1f), 6, 0.5f);
             }
             // Sombras: cristais roxos miudos e pedras escuras
-            for (int i = 0; i < 24; i++)
+            for (int i = 0; i < 38; i++)
             {
-                Vector3 p = PontoDetalhe(rng, CentroSombras, 50f);
+                Vector3 p = PontoDetalhe(rng, CentroSombras, 50f * EscalaMapa);
                 if (p == Vector3.zero) continue;
                 if (rng.Next(2) == 0)
                     ModelosQuest.Cone(raizMapa, "CristalSombraMiudo", p, 0.32f, 1.0f,
@@ -1659,7 +1866,7 @@ namespace QuestForHer
                         new Color(0.30f, 0.27f, 0.42f));
             }
             // Ilhas: conchas e pedrinhas na areia
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < 30; i++)
             {
                 int ilha = rng.Next(IlhasCentros.Length);
                 Vector3 p = PontoDetalhe(rng, IlhasCentros[ilha],
@@ -1866,15 +2073,5 @@ namespace QuestForHer
             ObstaculosInterno.Add(new Vector3(pos.x, 4.9f, pos.z));
         }
 
-        void CriarRotulosRegiao()
-        {
-            CriarRotulo("VILAREJO INICIAL", new Vector3(0f, 17f, 0f), 0.17f, Color.white);
-            CriarRotulo("1. VULCÃO", CentroVulcao + new Vector3(0f, 19f, 0f), 0.19f, new Color(1f, 0.75f, 0.55f));
-            CriarRotulo("2. DESERTO", CentroDeserto + new Vector3(0f, 19f, 0f), 0.19f, new Color(1f, 0.92f, 0.70f));
-            CriarRotulo("3. ILHAS DA TEMPESTADE", CentroIlhas + new Vector3(0f, 19f, 0f), 0.17f, new Color(0.80f, 0.92f, 1f));
-            CriarRotulo("4. FLORESTA ANCIÃ", CentroFloresta + new Vector3(0f, 19f, 0f), 0.19f, new Color(0.80f, 1f, 0.80f));
-            CriarRotulo("5. REINO DE GELO", CentroGelo + new Vector3(0f, 19f, 0f), 0.19f, Color.white);
-            CriarRotulo("6. REINO DAS SOMBRAS", CentroSombras + new Vector3(0f, 22f, 0f), 0.19f, new Color(0.87f, 0.72f, 1f));
-        }
     }
 }
