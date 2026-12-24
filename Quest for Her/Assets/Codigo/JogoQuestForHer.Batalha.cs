@@ -1169,6 +1169,7 @@ namespace QuestForHer
             }
 
             Salvar();
+            VerificarConquistas();
             MostrarMensagem(titulo, texto, depois);
             batalhaOcupada = false;
         }
@@ -1199,6 +1200,7 @@ namespace QuestForHer
             int perda = Mathf.RoundToInt(save.ouro * 0.30f);
             save.ouro -= perda;
             save.derrotas++;
+            VerificarConquistas();
             save.hp = Mathf.RoundToInt(Regras.HpMax(save) * 0.5f);
             save.mp = Regras.MpMax(save);
             save.envenenado = false;

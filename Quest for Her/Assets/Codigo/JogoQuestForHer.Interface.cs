@@ -348,7 +348,7 @@ namespace QuestForHer
             estilo.fontSize = fonte;
             estilo.normal.textColor = textoAnterior;
             if (ConfirmacaoDoFoco(focado)) clicou = true;
-            if (clicou) sons.Tocar("clique");
+            if (clicou) sons.Tocar("confirmar");
             return clicou;
         }
 
@@ -360,7 +360,7 @@ namespace QuestForHer
             RegistrarBotao(rect, out focado);
             bool clicou = GUI.Button(rect, GUIContent.none, GUIStyle.none);
             if (ConfirmacaoDoFoco(focado)) clicou = true;
-            if (clicou) sons.Tocar("clique");
+            if (clicou) sons.Tocar("confirmar");
             return clicou;
         }
 
@@ -600,6 +600,7 @@ namespace QuestForHer
             totalBotoesFrame = 0;
             botoesHabilitadosFrame.Clear();
             DesenharInterface();
+            DesenharAvisoConquista(); // lote 9: cartao sobre o HUD
             mouseAnterior = Event.current.mousePosition;
             mouseConhecido = true;
             botoesHabilitadosUltimo = new List<bool>(botoesHabilitadosFrame);
@@ -610,6 +611,16 @@ namespace QuestForHer
             if (mapaMundiAberto)
             {
                 DesenharMapaMundi();
+                return;
+            }
+            if (painelConquistas)
+            {
+                if (tela == Tela.Mapa || tela == Tela.Vilarejo ||
+                    tela == Tela.VilarejoInterno)
+                    DesenharHud();
+                DesenharConquistas();
+                if (mensagemAberta || promptAberto) DesenharOverlays();
+                DesenharTransicao();
                 return;
             }
             if (bauAberto)
@@ -1126,7 +1137,7 @@ namespace QuestForHer
                            subtitulo, estiloAcaoSub);
             bool clicou = GUI.Button(rect, GUIContent.none, GUIStyle.none);
             if (ConfirmacaoDoFoco(focado)) clicou = true;
-            if (clicou) sons.Tocar("clique");
+            if (clicou) sons.Tocar("confirmar");
             return clicou;
         }
 
@@ -1697,7 +1708,7 @@ namespace QuestForHer
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height),
                             TexCor(new Color(0f, 0f, 0f, 0.45f)));
             float largura = Mathf.Min(560f * escalaUI, Screen.width * 0.94f);
-            float altura = Mathf.Min(552f * escalaUI, Screen.height * 0.94f);
+            float altura = Mathf.Min(780f * escalaUI, Screen.height * 0.96f);
             Rect painel = new Rect((Screen.width - largura) / 2f,
                                    (Screen.height - altura) / 2f, largura, altura);
             PainelMadeira(painel);
@@ -1713,10 +1724,10 @@ namespace QuestForHer
                            "  ·  " + save.ouro + " G",
                            estiloPequenoCentro);
             float bw = largura - 72f * escalaUI;
-            // 4 botoes + objetivo + prompt cabendo na altura real
+            // Lote 9: 7 botoes (conquistas + 2 volumes) + objetivo
             float bh = Mathf.Clamp(
-                (altura - 236f * escalaUI) / 4f,
-                46f * escalaUI, 58f * escalaUI);
+                (altura - 236f * escalaUI) / 7f,
+                40f * escalaUI, 54f * escalaUI);
             float by = painel.y + 106f * escalaUI;
             float passo = bh + 12f * escalaUI;
             if (Botao(new Rect(painel.x + 36f * escalaUI, by, bw, bh),
@@ -1730,6 +1741,14 @@ namespace QuestForHer
                 tela = Tela.ComoJogar;
             }
             if (Botao(new Rect(painel.x + 36f * escalaUI, by + passo * 2f, bw, bh),
+                      "CONQUISTAS E PROGRESSO  (" +
+                      TotalNiveisConquista() + "/" +
+                      (TotalFamiliasConquista * 5) + ")"))
+            {
+                menuPausa = false;
+                AbrirConquistas();
+            }
+            if (Botao(new Rect(painel.x + 36f * escalaUI, by + passo * 3f, bw, bh),
                       save.musicaLigada ? "MÚSICA: LIGADA (desligar)"
                                         : "MÚSICA: DESLIGADA (ligar)"))
             {
@@ -1737,7 +1756,26 @@ namespace QuestForHer
                 sons.DefinirMusicaLigada(save.musicaLigada);
                 Salvar();
             }
-            if (Botao(new Rect(painel.x + 36f * escalaUI, by + passo * 3f, bw, bh),
+            // Volumes: esquerda/direita no controle (interceptado em
+            // AtualizarEntrada); A/clique soma 10% e volta a 0.
+            if (Botao(new Rect(painel.x + 36f * escalaUI, by + passo * 4f, bw, bh),
+                      "VOLUME DA MÚSICA: " +
+                      Mathf.RoundToInt(sons.VolumeMusica * 100f) +
+                      "%   < >"))
+            {
+                float v = sons.VolumeMusica;
+                sons.DefinirVolumeMusica(v >= 0.99f ? 0f : v + 0.1f);
+            }
+            if (Botao(new Rect(painel.x + 36f * escalaUI, by + passo * 5f, bw, bh),
+                      "VOLUME DOS EFEITOS: " +
+                      Mathf.RoundToInt(sons.VolumeEfeitos * 100f) +
+                      "%   < >"))
+            {
+                float v = sons.VolumeEfeitos;
+                sons.DefinirVolumeEfeitos(v >= 0.99f ? 0f : v + 0.1f);
+                sons.Tocar("confirmar");
+            }
+            if (Botao(new Rect(painel.x + 36f * escalaUI, by + passo * 6f, bw, bh),
                       "SALVAR E VOLTAR AO TÍTULO"))
             {
                 Salvar();
@@ -1751,7 +1789,7 @@ namespace QuestForHer
                 }
                 tela = Tela.Titulo;
             }
-            float objetivoY = by + passo * 4f + 2f * escalaUI;
+            float objetivoY = by + passo * 7f + 2f * escalaUI;
             RotuloQuebra(new Rect(painel.x + 36f * escalaUI, objetivoY,
                                   bw, painel.yMax - objetivoY - 14f * escalaUI),
                          TextoObjetivoCurto(), estiloPequenoCentro);

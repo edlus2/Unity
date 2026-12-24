@@ -76,7 +76,10 @@ namespace QuestForHer
     [Serializable]
     public class SaveJogo
     {
-        public int versao = 5;
+        // v6 (Lote 9): conquistas. Campos novos sao aditivos; save
+        // antigo sem eles carrega com os padroes e o Normalizar
+        // recria/completa as listas (sem transformar dado nenhum).
+        public int versao = 6;
         public int heroi;               // 0 = pai, 1 = mae
         public int nivel = 1;
         public int xp;
@@ -129,6 +132,21 @@ namespace QuestForHer
         public int conversasCasa;
         public int vitorias;
         public int derrotas;
+        // Lote 9: contadores das conquistas que ainda nao existiam
+        // (os demais reusam vitorias/nivel/chaves/arenas/missoes/
+        // turnos/conversas/equipamentos/banco/derrotas/regioes).
+        // Save antigo comeca do zero nestes tres: nao ha como saber
+        // quantos baus/eventos/compras ja aconteceram.
+        public int bausAbertos;
+        public int eventosVividos;
+        public int comprasFeitas;
+        // Lote 9: maior nivel de conquista JA PAGO por familia
+        // (0..5), na ordem de FamiliasConquistas (Conquistas.cs).
+        // E o que impede recompensa duplicada ao recarregar: nivel
+        // <= valor guardado nunca paga de novo. Lista curta/nula de
+        // save antigo e completada no Normalizar/Conquistas.cs,
+        // nunca indexada sem conferir o tamanho.
+        public List<int> conquistasPagas = new List<int>();
 
         public int TotalChaves
         {
@@ -242,9 +260,30 @@ namespace QuestForHer
             if (eventoSemana < -1 || eventoSemana >= Catalogo.EventosSemana.Length)
                 eventoSemana = -1;
             Garantir(ref derrotadosPorRegiao, 7, 0);
+            for (int i = 0; i < derrotadosPorRegiao.Count; i++)
+                derrotadosPorRegiao[i] = Mathf.Max(0, derrotadosPorRegiao[i]);
             nivel = Mathf.Max(1, nivel);
             ouro = Mathf.Max(0, ouro);
             banco = Mathf.Max(0, banco);
+            // Lote 9: contadores nunca negativos e lista de niveis
+            // pagos sempre existente, com valores presos em 0..5.
+            // Completar ate o numero de familias e papel do
+            // Conquistas.cs (quem conhece o catalogo de familias).
+            turnos = Mathf.Max(0, turnos);
+            conversasCasa = Mathf.Max(0, conversasCasa);
+            vitorias = Mathf.Max(0, vitorias);
+            derrotas = Mathf.Max(0, derrotas);
+            bausAbertos = Mathf.Max(0, bausAbertos);
+            eventosVividos = Mathf.Max(0, eventosVividos);
+            comprasFeitas = Mathf.Max(0, comprasFeitas);
+            if (conquistasPagas == null)
+            {
+                Debug.LogWarning("[Quest] save com conquistasPagas nula " +
+                                 "recriada.");
+                conquistasPagas = new List<int>();
+            }
+            for (int i = 0; i < conquistasPagas.Count; i++)
+                conquistasPagas[i] = Mathf.Clamp(conquistasPagas[i], 0, 5);
             if (equipamentos == null) equipamentos = new List<int>();
             // Peca inicial de cada slot sempre na Bolsa.
             for (int slot = 0; slot < 4; slot++)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace QuestForHer
@@ -25,6 +26,14 @@ namespace QuestForHer
         void AbrirVilarejo()
         {
             EntrarVilarejoInterno();
+            // Lote 9: a camada de beleza/vida do vilarejo nasce na
+            // primeira entrada (a area 3D base e do MapaQuest; aqui
+            // entram placa legivel, porta na face da praca, fonte
+            // animada, moradores andando e os obstaculos novos).
+            GarantirVilarejoBonito();
+            // Equipar na Bolsa recria o heroi: a vida do vilarejo
+            // precisa da referencia nova p/ mostrar/esconder.
+            if (vidaVilarejo != null) vidaVilarejo.heroi = heroiT;
         }
 
         void AbrirServicoVilarejo(int subTela)
@@ -69,6 +78,7 @@ namespace QuestForHer
 
         void FecharVilarejo()
         {
+            if (vidaVilarejo != null) vidaVilarejo.heroi = heroiT;
             Salvar();
             sons.Tocar("clique");
             if (origemVilarejo == 5)
@@ -389,7 +399,8 @@ namespace QuestForHer
                     save.itens[i]++;
                     sons.Tocar("moeda");
                     mensagemVilarejo = "Comprou " + item.nome +
-                        ". Agora você tem " + save.QtdItem(i) + ".";
+                        ". Agora você tem " + save.QtdItem(i) + "." +
+                        RegistrarCompraFeita();
                     Salvar();
                 }
                 GUI.enabled = true;
@@ -480,7 +491,7 @@ namespace QuestForHer
                         sons.Tocar("moeda");
                         mensagemVilarejo = peca.nome +
                             " foi para a Bolsa. Abra a Bolsa e " +
-                            "confirme EQUIPAR!";
+                            "confirme EQUIPAR!" + RegistrarCompraFeita();
                         Salvar();
                     }
                     GUI.enabled = true;
@@ -635,6 +646,7 @@ namespace QuestForHer
                           pronta ? "ENTREGAR" : "ENTREGAR (falta)", true))
                 {
                     mensagemVilarejo = EntregarMissao(indice);
+                    VerificarConquistas();
                     return; // listas mudaram: redesenha no proximo frame
                 }
                 GUI.enabled = true;
@@ -811,7 +823,8 @@ namespace QuestForHer
                             save.equipamentos.Add(pecaId);
                             sons.Tocar("moeda");
                             mensagemVilarejo = viajante.falaCompra + " " +
-                                peca.nome + " foi para a Bolsa!";
+                                peca.nome + " foi para a Bolsa!" +
+                                RegistrarCompraFeita();
                             Salvar();
                         }
                         GUI.enabled = true;
@@ -955,7 +968,8 @@ namespace QuestForHer
                 save.itens[indice]++;
                 sons.Tocar("moeda");
                 mensagemVilarejo = viajante.falaCompra + " Comprou " +
-                    item.nome + " (agora tem " + save.QtdItem(indice) + ").";
+                    item.nome + " (agora tem " + save.QtdItem(indice) + ")." +
+                    RegistrarCompraFeita();
                 Salvar();
             }
             GUI.enabled = true;
@@ -1019,6 +1033,7 @@ namespace QuestForHer
                     mensagemVilarejo = "Depositou " + valor +
                         ". Banco: " + save.banco + ".";
                     Salvar();
+                    VerificarConquistas();
                 }
                 GUI.enabled = save.banco >= valor;
                 if (Botao(new Rect(area.x + i * (colW + gap),
@@ -1046,6 +1061,7 @@ namespace QuestForHer
                 mensagemVilarejo = "Tudo guardado. Banco: " +
                                    save.banco + ".";
                 Salvar();
+                VerificarConquistas();
             }
             GUI.enabled = save.banco > 0;
             if (Botao(new Rect(area.x + tudoW + gap, tudoY, tudoW, bh),
@@ -1502,6 +1518,1564 @@ namespace QuestForHer
                          "Evento da semana: " + TextoEventoSemana() +
                          "   ·   Missões entregues: " +
                          save.missoesConcluidasTotal, estiloPequeno);
+        }
+
+        // =====================================================
+        // Lote 9: vilarejo por dentro bonito.
+        //
+        // A area interna base (chao, praca, caminhos, casinhas,
+        // fonte, barracas, arvores, lampioes e pontos de
+        // interacao) continua sendo montada pelo MapaQuest
+        // (CriarVilarejoInterno/PredioInterno) e o andar livre
+        // pelo AtualizarVilarejoInterno. Esta camada, montada
+        // uma unica vez na primeira entrada, so ACRESCENTA:
+        // porta + placa legivel na face voltada a praca (a
+        // porta original da Casa generica olhava p/ fora em 4
+        // dos 6 predios), moldura de madeira, janelas com
+        // floreira, toldo, chamine, props de cada servico,
+        // fonte com agua visivel e jatos animados, bancos,
+        // bandeirinhas, jardim da familia com cerca/portao e
+        // 6 moradores andando (rotas simuladas fora do Unity
+        // em ferramentas/simular_lote9_vilarejo.py).
+        //
+        // Altura Y conferida peca a peca: cilindro do Unity
+        // tem altura 2 (h = 2*scaleY), cubo/esfera h = scaleY
+        // e o Cone do ModelosQuest nasce na base. Era isso que
+        // escondia a agua velha da fonte (topo 1,19) dentro da
+        // base solida (topo 1,50) e fazia o poste do lampiao
+        // espetar ate 5,10 atraves da esfera de luz.
+        //
+        // Colisao: so circulos novos em mapa.ObstaculosInterno
+        // (barracas, bancos da praca, lampioes, postes da
+        // saida, quadro, carroca, cerca do jardim, caixa de
+        // correio e o canto da saia da casa). Morador NAO tem
+        // obstaculo: ele para/desvia do heroi, nunca bloqueia.
+        // =====================================================
+
+        bool vilarejoBonitoCriado;
+        VilarejoVidaQuest vidaVilarejo;
+        int pecasVilarejoBonito;
+        int obstaculosVilarejoBonito;
+
+        // Face de um predio (centro/normal/lateral no plano XZ,
+        // coordenadas locais do vilarejo, origem na praca).
+        struct FachadaVilarejo
+        {
+            public Vector3 centro;
+            public Vector3 normal;
+            public Vector3 lateral;
+            public float distancia;   // centro do predio -> face
+            public float rotY;        // graus, p/ caixa alinhada a face
+            public float larguraFace;
+        }
+
+        void GarantirVilarejoBonito()
+        {
+            if (vilarejoBonitoCriado) return;
+            vilarejoBonitoCriado = true;
+            // Ja existe (ex.: reentrada sem recarregar a cena):
+            // nao duplica decoracao nem obstaculo.
+            if (GameObject.Find("VilarejoBelezaLote9") != null) return;
+
+            pecasVilarejoBonito = 0;
+            obstaculosVilarejoBonito = 0;
+
+            // Objeto de vida sempre ativo (anima e mostra/esconde
+            // a decoracao pela distancia do heroi); a decoracao
+            // em si e filha dele, nas coordenadas locais da area
+            // interna (origem no centro da praca, z=820 no mundo).
+            var vidaGo = new GameObject("VilarejoVidaLote9");
+            vidaGo.transform.position = MapaQuest.CentroVilarejoInterno;
+            var raizGo = new GameObject("VilarejoBelezaLote9");
+            raizGo.transform.SetParent(vidaGo.transform, false);
+            Transform raiz = raizGo.transform;
+            VilarejoVidaQuest vida = vidaGo.AddComponent<VilarejoVidaQuest>();
+            vidaVilarejo = vida;
+            vida.raizDecoracao = raizGo;
+            vida.heroi = heroiT;
+            vida.centro = MapaQuest.CentroVilarejoInterno;
+
+            EsconderRotulosFlutuantesVilarejo();
+
+            // Predios: MESMAS posicoes/rotacoes/escalas do
+            // CriarVilarejoInterno do MapaQuest. Se um dia mudarem
+            // la, mudar aqui junto (a simulacao replica a tabela).
+            VestirPredioVilarejo(raiz, vida, "mercado", "MERCADO",
+                new Vector3(-17f, 0f, 12f), 18f, 2.6f,
+                new Color(0.88f, 0.55f, 0.22f), new Color(0.55f, 0.32f, 0.16f));
+            VestirPredioVilarejo(raiz, vida, "ferreiro", "FERREIRO",
+                new Vector3(17f, 0f, 12f), -18f, 2.6f,
+                new Color(0.45f, 0.52f, 0.66f), new Color(0.30f, 0.30f, 0.36f));
+            VestirPredioVilarejo(raiz, vida, "hospedaria", "HOSPEDARIA",
+                new Vector3(-17f, 0f, -13f), 162f, 2.6f,
+                new Color(0.35f, 0.55f, 0.88f), new Color(0.24f, 0.36f, 0.62f));
+            VestirPredioVilarejo(raiz, vida, "taverna", "TAVERNA",
+                new Vector3(17f, 0f, -13f), -162f, 2.6f,
+                new Color(0.42f, 0.68f, 0.35f), new Color(0.30f, 0.48f, 0.24f));
+            VestirPredioVilarejo(raiz, vida, "banco", "BANCO",
+                new Vector3(-27f, 0f, -1f), 90f, 2.6f,
+                new Color(0.92f, 0.75f, 0.28f), new Color(0.45f, 0.34f, 0.14f));
+            VestirPredioVilarejo(raiz, vida, "casa", "SUA CASA",
+                new Vector3(0f, 0f, 22f), 180f, 3.0f,
+                new Color(0.85f, 0.28f, 0.20f), new Color(0.62f, 0.20f, 0.16f));
+            // Canto da saia da casa (escala 3) passa do circulo
+            // velho de 4,9 m: circulo um pouco maior no mesmo
+            // centro. O ponto de conversa fica a 6,2 m, entao o
+            // prompt continua disparando colado na porta.
+            RegistrarObstaculoVilarejo(0f, 22f, 5.15f);
+
+            CriarPracaVilarejo(raiz, vida);
+            CriarBarracasVilarejo(raiz);
+            CriarJardimFamiliaVilarejo(raiz, vida);
+            CriarDetalhesRuaVilarejo(raiz, vida);
+            CriarMoradoresVilarejo(raiz, vida);
+
+            Debug.Log("[Quest] Vilarejo Lote 9: " + pecasVilarejoBonito +
+                      " pecas novas (teto 650), " +
+                      obstaculosVilarejoBonito +
+                      " obstaculos novos, 6 moradores andando.");
+            if (pecasVilarejoBonito > 650)
+                Debug.LogWarning("[Quest] Vilarejo Lote 9 acima do " +
+                                 "teto de pecas p/ Xbox.");
+        }
+
+        // A placa de madeira na fachada substitui o nome
+        // flutuante acima do telhado (Rotulo_<nome> do
+        // MapaQuest). Se o nome nao existir, nao faz nada.
+        void EsconderRotulosFlutuantesVilarejo()
+        {
+            GameObject interno = GameObject.Find("VilarejoInterno");
+            if (interno == null) return;
+            string[] nomes = { "Rotulo_Mercado", "Rotulo_Ferreiro",
+                "Rotulo_Hospedaria", "Rotulo_Taverna", "Rotulo_Banco",
+                "Rotulo_Sua Casa", "Rotulo_Sair do Vilarejo" };
+            foreach (Transform filho in interno.transform)
+            {
+                for (int i = 0; i < nomes.Length; i++)
+                    if (filho.name == nomes[i])
+                        filho.gameObject.SetActive(false);
+            }
+        }
+
+        void RegistrarObstaculoVilarejo(float x, float z, float raio)
+        {
+            if (mapa == null) return;
+            // Mesmo formato dos existentes: x/z do centro, y=raio.
+            mapa.ObstaculosInterno.Add(new Vector3(x, raio, z));
+            obstaculosVilarejoBonito++;
+        }
+
+        // Primitivo contando p/ o teto de objetos (Xbox) e com
+        // sombra desligavel nas pecas pequenas/planas.
+        GameObject PecaVilarejo(PrimitiveType tipo, Transform pai,
+                                string nome, Vector3 pos, Vector3 escala,
+                                Color cor, float emissivo = 0f,
+                                Vector3 rotEuler = default(Vector3),
+                                bool sombra = true)
+        {
+            pecasVilarejoBonito++;
+            return ModelosQuest.Primitivo(tipo, pai, nome, pos, escala,
+                                          cor, emissivo, rotEuler, sombra);
+        }
+
+        GameObject PecaRotVilarejo(PrimitiveType tipo, Transform pai,
+                                   string nome, Vector3 pos, Vector3 escala,
+                                   Color cor, float emissivo, Quaternion rot,
+                                   bool sombra = true)
+        {
+            pecasVilarejoBonito++;
+            GameObject go = ModelosQuest.Primitivo(tipo, pai, nome, pos,
+                                                   escala, cor, emissivo,
+                                                   Vector3.zero, sombra);
+            go.transform.localRotation = rot;
+            return go;
+        }
+
+        // Face voltada ao centro da praca: entre as 4 faces da
+        // parede (2,6 x 2,2 vezes a escala), a de normal mais
+        // alinhada ao rumo do centro. E a face que a camera
+        // (sul do heroi, olhando p/ o norte) enxerga quando o
+        // heroi esta no ponto de interacao.
+        private FachadaVilarejo CalcularFachadaVilarejo(Vector3 centro,
+                                                float rotY, float escala)
+        {
+            float rad = rotY * Mathf.Deg2Rad;
+            Vector3 u = new Vector3(Mathf.Cos(rad), 0f, -Mathf.Sin(rad));
+            Vector3 v = new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad));
+            Vector3 rumo = -centro;
+            rumo.y = 0f;
+            rumo.Normalize();
+            float hx = 1.3f * escala;
+            float hz = 1.1f * escala;
+            Vector3[] normais = { u, -u, v, -v };
+            float[] distancias = { hx, hx, hz, hz };
+            float[] larguras = { 2.2f * escala, 2.2f * escala,
+                                 2.6f * escala, 2.6f * escala };
+            int melhor = 0;
+            float melhorNota = -2f;
+            for (int i = 0; i < 4; i++)
+            {
+                float nota = Vector3.Dot(normais[i], rumo);
+                if (nota > melhorNota) { melhorNota = nota; melhor = i; }
+            }
+            FachadaVilarejo f;
+            f.centro = centro;
+            f.normal = normais[melhor];
+            f.lateral = new Vector3(f.normal.z, 0f, -f.normal.x);
+            f.distancia = distancias[melhor];
+            f.larguraFace = larguras[melhor];
+            f.rotY = Mathf.Atan2(f.normal.x, f.normal.z) * Mathf.Rad2Deg;
+            return f;
+        }
+
+        // Ponto na fachada: deslocamento lateral, saida p/ fora
+        // da parede e altura Y absoluta.
+        Vector3 PontoFachadaVilarejo(FachadaVilarejo f, float lateral,
+                                     float saida, float y)
+        {
+            Vector3 p = f.centro + f.lateral * lateral +
+                        f.normal * (f.distancia + saida);
+            p.y = y;
+            return p;
+        }
+
+        // Caixa alinhada a fachada (largura = lateral, fundo =
+        // normal). inclinacao gira em torno do eixo lateral
+        // (toldo: positivo abaixa a borda de fora).
+        GameObject CaixaFachadaVilarejo(Transform pai, FachadaVilarejo f,
+                                        string nome, float lateral,
+                                        float saida, float y,
+                                        Vector3 escala, Color cor,
+                                        float emissivo = 0f,
+                                        float inclinacao = 0f,
+                                        bool sombra = true)
+        {
+            Quaternion rot = Quaternion.AngleAxis(f.rotY, Vector3.up) *
+                             Quaternion.AngleAxis(inclinacao, Vector3.right);
+            return PecaRotVilarejo(PrimitiveType.Cube, pai, nome,
+                PontoFachadaVilarejo(f, lateral, saida, y), escala, cor,
+                emissivo, rot, sombra);
+        }
+
+        // Placa de madeira legivel: tabua escura, miolo claro,
+        // faixa na cor do servico e texto fixo na frente (sem
+        // billboard: quem le esta de frente p/ a fachada).
+        void PlacaVilarejo(Transform pai, Vector3 pos, float rotY,
+                           string texto, float largura, Color faixa)
+        {
+            Quaternion rot = Quaternion.AngleAxis(rotY, Vector3.up);
+            Vector3 normal = rot * Vector3.forward;
+            Color madeira = new Color(0.42f, 0.28f, 0.15f);
+            Color miolo = new Color(0.96f, 0.88f, 0.70f);
+            PecaRotVilarejo(PrimitiveType.Cube, pai, "PlacaTabua", pos,
+                new Vector3(largura, 1.05f, 0.18f), madeira, 0f, rot);
+            PecaRotVilarejo(PrimitiveType.Cube, pai, "PlacaMiolo",
+                pos + normal * 0.10f,
+                new Vector3(largura - 0.24f, 0.82f, 0.06f), miolo, 0f,
+                rot, false);
+            PecaRotVilarejo(PrimitiveType.Cube, pai, "PlacaFaixa",
+                pos + normal * 0.12f + new Vector3(0f, 0.44f, 0f),
+                new Vector3(largura - 0.24f, 0.14f, 0.05f), faixa, 0.15f,
+                rot, false);
+            pecasVilarejoBonito++;
+            var go = new GameObject("PlacaTexto_" + texto);
+            go.transform.SetParent(pai, false);
+            go.transform.localPosition = pos + normal * 0.17f;
+            go.transform.localRotation = rot;
+            TextMesh tm = go.AddComponent<TextMesh>();
+            tm.text = texto;
+            tm.fontSize = 64;
+            // Altura da letra ~ characterSize*6,4 (fonte 64):
+            // 0,09..0,105 da letra de 0,58..0,67 m na placa.
+            tm.characterSize = Mathf.Min(0.105f,
+                                         largura / (texto.Length * 5.4f));
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.color = new Color(0.30f, 0.18f, 0.08f);
+        }
+
+        // Veste um predio existente: saia de pedra, moldura de
+        // madeira, porta/placa/janelas/toldo na face da praca,
+        // chamine, lanterna e os props do servico. Tudo dentro
+        // do circulo de colisao que ja existia (4,9 m), entao
+        // nada novo prende o heroi na porta.
+        void VestirPredioVilarejo(Transform raiz, VilarejoVidaQuest vida,
+                                  string id, string placa, Vector3 centro,
+                                  float rotY, float escala,
+                                  Color corServico, Color corPorta)
+        {
+            FachadaVilarejo f = CalcularFachadaVilarejo(centro, rotY, escala);
+            float alturaParede = 2.2f * escala;
+            Color madeira = new Color(0.45f, 0.30f, 0.17f);
+            Color pedra = new Color(0.62f, 0.62f, 0.66f);
+            Color creme = new Color(0.97f, 0.91f, 0.77f);
+
+            // Saia de pedra rente ao chao (0..0,50; o chao tem
+            // topo 0,12, entao ela nasce como fundacao).
+            PecaVilarejo(PrimitiveType.Cube, raiz, "Saia_" + id,
+                centro + new Vector3(0f, 0.25f, 0f),
+                new Vector3(2.72f * escala, 0.50f, 2.32f * escala), pedra,
+                0f, new Vector3(0f, rotY, 0f));
+
+            // Postes de canto da face + viga sob o telhado.
+            float meiaFace = f.larguraFace * 0.5f - 0.18f;
+            for (int lado = -1; lado <= 1; lado += 2)
+                CaixaFachadaVilarejo(raiz, f, "PosteCanto_" + id,
+                    lado * meiaFace, 0.05f, alturaParede * 0.5f,
+                    new Vector3(0.34f, alturaParede, 0.34f), madeira);
+            CaixaFachadaVilarejo(raiz, f, "Viga_" + id, 0f, 0.06f,
+                alturaParede - 0.22f,
+                new Vector3(f.larguraFace, 0.36f, 0.30f), madeira);
+
+            // Porta nova na face da praca (0,12..3,22) com
+            // moldura, janelinha acesa, macaneta e degrau.
+            CaixaFachadaVilarejo(raiz, f, "Porta_" + id, 0f, 0.08f, 1.67f,
+                new Vector3(1.70f, 3.10f, 0.14f), corPorta);
+            for (int lado = -1; lado <= 1; lado += 2)
+                CaixaFachadaVilarejo(raiz, f, "PortaMoldura_" + id,
+                    lado * 0.96f, 0.10f, 1.72f,
+                    new Vector3(0.22f, 3.30f, 0.22f), madeira);
+            CaixaFachadaVilarejo(raiz, f, "PortaVerga_" + id, 0f, 0.10f,
+                3.42f, new Vector3(2.14f, 0.24f, 0.22f), madeira);
+            CaixaFachadaVilarejo(raiz, f, "PortaJanela_" + id, 0f, 0.17f,
+                2.62f, new Vector3(0.62f, 0.72f, 0.05f),
+                new Color(1f, 0.88f, 0.52f), 0.8f, 0f, false);
+            PecaVilarejo(PrimitiveType.Sphere, raiz, "Macaneta_" + id,
+                PontoFachadaVilarejo(f, 0.62f, 0.22f, 1.62f),
+                new Vector3(0.17f, 0.17f, 0.17f),
+                new Color(0.95f, 0.76f, 0.28f), 0.35f,
+                Vector3.zero, false);
+            CaixaFachadaVilarejo(raiz, f, "Degrau_" + id, 0f, 0.55f, 0.17f,
+                new Vector3(2.30f, 0.22f, 0.95f), pedra);
+
+            // Toldo sobre a porta (sem poste: nao entra no
+            // caminho) na cor do servico; mercado ganha listras.
+            CaixaFachadaVilarejo(raiz, f, "Toldo_" + id, 0f, 0.85f, 3.68f,
+                new Vector3(3.60f, 0.13f, 1.85f), corServico, 0f, 20f);
+            if (id == "mercado")
+                for (int i = -1; i <= 1; i++)
+                    CaixaFachadaVilarejo(raiz, f, "ToldoListra", i * 1.20f,
+                        0.87f, 3.72f, new Vector3(0.58f, 0.15f, 1.85f),
+                        creme, 0f, 20f, false);
+            for (int lado = -1; lado <= 1; lado += 2)
+                CaixaFachadaVilarejo(raiz, f, "ToldoApoio_" + id,
+                    lado * 1.55f, 0.42f, 3.28f,
+                    new Vector3(0.14f, 0.14f, 1.05f), madeira, 0f, -32f,
+                    false);
+
+            // Placa legivel acima do toldo (3,90..4,95).
+            float larguraPlaca = Mathf.Min(5.0f, 1.1f + placa.Length * 0.42f);
+            PlacaVilarejo(raiz, PontoFachadaVilarejo(f, 0f, 0.16f, 4.42f),
+                          f.rotY, placa, larguraPlaca, corServico);
+
+            // Janelas com veneziana e floreira dos dois lados.
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                float lat = lado * (meiaFace - 0.80f);
+                CaixaFachadaVilarejo(raiz, f, "JanelaMoldura_" + id, lat,
+                    0.07f, 2.75f, new Vector3(1.18f, 1.38f, 0.12f), creme);
+                CaixaFachadaVilarejo(raiz, f, "JanelaVidro_" + id, lat,
+                    0.14f, 2.75f, new Vector3(0.96f, 1.16f, 0.06f),
+                    new Color(1f, 0.89f, 0.55f), 0.75f, 0f, false);
+                CaixaFachadaVilarejo(raiz, f, "JanelaCruzV_" + id, lat,
+                    0.18f, 2.75f, new Vector3(0.09f, 1.16f, 0.04f),
+                    madeira, 0f, 0f, false);
+                CaixaFachadaVilarejo(raiz, f, "JanelaCruzH_" + id, lat,
+                    0.18f, 2.75f, new Vector3(0.96f, 0.09f, 0.04f),
+                    madeira, 0f, 0f, false);
+                for (int v = -1; v <= 1; v += 2)
+                    CaixaFachadaVilarejo(raiz, f, "Veneziana_" + id,
+                        lat + v * 0.78f, 0.09f, 2.75f,
+                        new Vector3(0.36f, 1.32f, 0.08f), corServico,
+                        0f, 0f, false);
+                CaixaFachadaVilarejo(raiz, f, "Floreira_" + id, lat, 0.30f,
+                    1.94f, new Vector3(1.24f, 0.28f, 0.36f), madeira);
+                for (int flor = 0; flor < 2; flor++)
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "FlorJanela",
+                        PontoFachadaVilarejo(f, lat - 0.20f + flor * 0.40f, 0.32f,
+                                             2.16f),
+                        new Vector3(0.30f, 0.26f, 0.30f),
+                        flor == 0 ? new Color(0.95f, 0.45f, 0.55f)
+                                  : new Color(0.98f, 0.72f, 0.30f),
+                        0.25f, Vector3.zero, false);
+            }
+
+            // Lanterna acesa ao lado da porta.
+            PecaVilarejo(PrimitiveType.Sphere, raiz, "Lanterna_" + id,
+                PontoFachadaVilarejo(f, 1.18f, 0.42f, 3.05f),
+                new Vector3(0.34f, 0.40f, 0.34f),
+                new Color(1f, 0.86f, 0.50f), 1.1f, Vector3.zero, false);
+            CaixaFachadaVilarejo(raiz, f, "LanternaBraco_" + id, 1.18f,
+                0.18f, 3.34f, new Vector3(0.10f, 0.10f, 0.48f), madeira,
+                0f, 0f, false);
+
+            // Chamine atravessando o telhado + remate dourado no
+            // topo (casa da familia ja tem o coracao grande la).
+            Vector3 chamine = centro + f.lateral * (1.55f * escala * 0.62f) -
+                              f.normal * (0.55f * escala);
+            float topoParede = alturaParede;
+            float alturaTelhado = 1.5f * escala;
+            PecaVilarejo(PrimitiveType.Cube, raiz, "Chamine_" + id,
+                chamine + new Vector3(0f, topoParede + alturaTelhado * 0.62f, 0f),
+                new Vector3(0.78f, 2.30f, 0.78f),
+                new Color(0.72f, 0.42f, 0.34f), 0f,
+                new Vector3(0f, rotY, 0f));
+            PecaVilarejo(PrimitiveType.Cube, raiz, "ChamineTampa_" + id,
+                chamine + new Vector3(0f, topoParede + alturaTelhado * 0.62f + 1.22f, 0f),
+                new Vector3(1.02f, 0.20f, 1.02f), pedra, 0f,
+                new Vector3(0f, rotY, 0f));
+            if (id != "casa")
+                PecaVilarejo(PrimitiveType.Sphere, raiz, "Remate_" + id,
+                    centro + new Vector3(0f, topoParede + alturaTelhado + 0.18f, 0f),
+                    new Vector3(0.42f, 0.42f, 0.42f),
+                    new Color(0.95f, 0.76f, 0.28f), 0.45f,
+                    Vector3.zero, false);
+
+            // FBX futuro do prop do servico (mesmo mecanismo dos
+            // marcos/herois): se existir em Resources/Modelos3D/
+            // Vilarejo/Prop_<Id>.fbx ele entra ao lado da porta e
+            // os props provisorios daquele servico nao nascem.
+            string nomeProp = "Prop_" + char.ToUpper(id[0]) + id.Substring(1);
+            GameObject modelo = ModelosQuest.TentarModelo(
+                "Modelos3D/Vilarejo/" + nomeProp, 2.4f, nomeProp);
+            if (modelo != null)
+            {
+                pecasVilarejoBonito++;
+                modelo.transform.SetParent(raiz, false);
+                modelo.transform.localPosition =
+                    PontoFachadaVilarejo(f, -2.05f, 1.05f, 0.12f);
+                modelo.transform.localRotation =
+                    Quaternion.AngleAxis(f.rotY, Vector3.up);
+                return;
+            }
+            CriarPropsServicoVilarejo(raiz, vida, id, f, corServico);
+        }
+
+        GameObject ConeVilarejo(Transform pai, string nome, Vector3 pos,
+                                float raio, float altura, Color cor,
+                                int segmentos = 12, float emissivo = 0f)
+        {
+            pecasVilarejoBonito++;
+            return ModelosQuest.Cone(pai, nome, pos, raio, altura, cor,
+                                     segmentos, emissivo);
+        }
+
+        void BarrilVilarejo(Transform pai, FachadaVilarejo f, float lateral,
+                            float saida, Color cor)
+        {
+            // Cilindro: scaleY 0,55 = altura 1,10 (base 0,12).
+            PecaVilarejo(PrimitiveType.Cylinder, pai, "Barril",
+                PontoFachadaVilarejo(f, lateral, saida, 0.67f),
+                new Vector3(0.74f, 0.55f, 0.74f), cor);
+            for (int i = 0; i < 1; i++)
+                PecaVilarejo(PrimitiveType.Cylinder, pai, "BarrilAro",
+                    PontoFachadaVilarejo(f, lateral, saida, 0.67f),
+                    new Vector3(0.78f, 0.05f, 0.78f),
+                    new Color(0.32f, 0.26f, 0.20f), 0f, Vector3.zero, false);
+        }
+
+        void CaixaMadeiraVilarejo(Transform pai, FachadaVilarejo f,
+                                  float lateral, float saida, float yBase,
+                                  float tamanho, float giroExtra)
+        {
+            Quaternion rot = Quaternion.AngleAxis(f.rotY + giroExtra,
+                                                 Vector3.up);
+            PecaRotVilarejo(PrimitiveType.Cube, pai, "CaixaMadeira",
+                PontoFachadaVilarejo(f, lateral, saida, yBase + tamanho * 0.5f),
+                new Vector3(tamanho, tamanho, tamanho),
+                new Color(0.66f, 0.48f, 0.29f), 0f, rot);
+            PecaRotVilarejo(PrimitiveType.Cube, pai, "CaixaTampa",
+                PontoFachadaVilarejo(f, lateral, saida, yBase + tamanho + 0.04f),
+                new Vector3(tamanho * 1.06f, 0.09f, tamanho * 1.06f),
+                new Color(0.52f, 0.36f, 0.20f), 0f, rot, false);
+        }
+
+        // Props provisorios de cada servico, todos dentro do
+        // circulo de colisao do predio (sem prender o heroi).
+        void CriarPropsServicoVilarejo(Transform raiz, VilarejoVidaQuest vida,
+                                       string id, FachadaVilarejo f,
+                                       Color corServico)
+        {
+            Color madeira = new Color(0.52f, 0.36f, 0.20f);
+            Color pedra = new Color(0.62f, 0.62f, 0.66f);
+            if (id == "mercado")
+            {
+                CaixaMadeiraVilarejo(raiz, f, -2.00f, 0.80f, 0.12f, 0.95f, 8f);
+                CaixaMadeiraVilarejo(raiz, f, -1.95f, 0.82f, 1.16f, 0.72f, -14f);
+                BarrilVilarejo(raiz, f, 2.08f, 0.72f,
+                               new Color(0.60f, 0.42f, 0.24f));
+                for (int i = 0; i < 2; i++)
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "FrutaCaixa",
+                        PontoFachadaVilarejo(f, -2.12f + i * 0.36f, 0.82f,
+                                             2.02f),
+                        new Vector3(0.30f, 0.30f, 0.30f),
+                        i == 1 ? new Color(0.95f, 0.55f, 0.20f)
+                               : new Color(0.85f, 0.25f, 0.22f),
+                        0.15f, Vector3.zero, false);
+                for (int lado = -1; lado <= 1; lado += 2)
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "SacoGraos",
+                        PontoFachadaVilarejo(f, lado * 1.38f, 1.08f, 0.42f),
+                        new Vector3(0.72f, 0.62f, 0.72f),
+                        new Color(0.80f, 0.68f, 0.45f));
+            }
+            else if (id == "ferreiro")
+            {
+                // Bigorna + espada no tronco + forja com brasa viva.
+                CaixaFachadaVilarejo(raiz, f, "BigornaBase", -1.95f, 0.95f,
+                    0.50f, new Vector3(0.58f, 0.76f, 0.58f), madeira);
+                CaixaFachadaVilarejo(raiz, f, "BigornaTopo", -1.95f, 0.95f,
+                    1.04f, new Vector3(1.18f, 0.34f, 0.46f),
+                    new Color(0.42f, 0.45f, 0.52f), 0.10f);
+                GameObject chifre = ConeVilarejo(raiz, "BigornaChifre",
+                    PontoFachadaVilarejo(f, -2.52f, 0.95f, 1.04f),
+                    0.20f, 0.62f, new Color(0.42f, 0.45f, 0.52f), 8);
+                chifre.transform.localRotation =
+                    Quaternion.AngleAxis(f.rotY, Vector3.up) *
+                    Quaternion.AngleAxis(90f, Vector3.forward);
+                PecaVilarejo(PrimitiveType.Cylinder, raiz, "TroncoEspada",
+                    PontoFachadaVilarejo(f, -1.22f, 1.18f, 0.42f),
+                    new Vector3(0.62f, 0.30f, 0.62f), madeira);
+                CaixaFachadaVilarejo(raiz, f, "EspadaLamina", -1.22f, 1.18f,
+                    1.28f, new Vector3(0.10f, 1.05f, 0.20f),
+                    new Color(0.85f, 0.90f, 0.98f), 0.35f, 14f, false);
+                CaixaFachadaVilarejo(raiz, f, "Forja", 2.02f, 0.82f, 0.62f,
+                    new Vector3(1.28f, 1.00f, 0.98f), pedra);
+                GameObject brasa = PecaVilarejo(PrimitiveType.Sphere, raiz,
+                    "ForjaBrasa", PontoFachadaVilarejo(f, 2.02f, 0.86f, 1.18f),
+                    new Vector3(0.88f, 0.40f, 0.66f),
+                    new Color(1f, 0.45f, 0.12f), 1.2f, Vector3.zero, false);
+                vida.brasa = brasa.transform;
+                vida.brasaEscalaBase = brasa.transform.localScale;
+                GameObject coifa = ConeVilarejo(raiz, "ForjaCoifa",
+                    PontoFachadaVilarejo(f, 2.02f, 0.82f, 1.72f),
+                    0.98f, 0.78f, new Color(0.35f, 0.33f, 0.38f), 4);
+                coifa.transform.localRotation =
+                    Quaternion.AngleAxis(f.rotY + 45f, Vector3.up);
+                PecaVilarejo(PrimitiveType.Cylinder, raiz, "ForjaCano",
+                    PontoFachadaVilarejo(f, 2.02f, 0.82f, 2.78f),
+                    new Vector3(0.34f, 0.34f, 0.34f),
+                    new Color(0.35f, 0.33f, 0.38f));
+                BarrilVilarejo(raiz, f, 1.18f, 1.22f,
+                               new Color(0.45f, 0.34f, 0.22f));
+            }
+            else if (id == "hospedaria")
+            {
+                // Banco de espera + vasos com arbusto florido.
+                CaixaFachadaVilarejo(raiz, f, "BancoEspera", -1.92f, 0.88f,
+                    0.66f, new Vector3(1.70f, 0.16f, 0.58f), madeira);
+                for (int lado = -1; lado <= 1; lado += 2)
+                    CaixaFachadaVilarejo(raiz, f, "BancoEsperaPe",
+                        -1.92f + lado * 0.68f, 0.88f, 0.36f,
+                        new Vector3(0.16f, 0.48f, 0.50f), madeira);
+                for (int lado = -1; lado <= 1; lado += 2)
+                {
+                    PecaVilarejo(PrimitiveType.Cylinder, raiz, "Vaso",
+                        PontoFachadaVilarejo(f, lado * 2.18f, 0.62f, 0.42f),
+                        new Vector3(0.66f, 0.30f, 0.66f),
+                        new Color(0.78f, 0.42f, 0.28f));
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "ArbustoVaso",
+                        PontoFachadaVilarejo(f, lado * 2.18f, 0.62f, 0.92f),
+                        new Vector3(0.78f, 0.66f, 0.78f),
+                        new Color(0.30f, 0.62f, 0.32f));
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "FlorVaso",
+                        PontoFachadaVilarejo(f, lado * 2.02f, 0.88f, 1.14f),
+                        new Vector3(0.26f, 0.26f, 0.26f),
+                        new Color(0.55f, 0.70f, 1f), 0.3f,
+                        Vector3.zero, false);
+                }
+            }
+            else if (id == "taverna")
+            {
+                BarrilVilarejo(raiz, f, -2.08f, 0.72f,
+                               new Color(0.58f, 0.40f, 0.23f));
+                BarrilVilarejo(raiz, f, -1.38f, 1.12f,
+                               new Color(0.64f, 0.45f, 0.26f));
+                CaixaMadeiraVilarejo(raiz, f, -2.02f, 1.28f, 0.12f, 0.78f, 18f);
+                // Mesinha redonda com canecas.
+                PecaVilarejo(PrimitiveType.Cylinder, raiz, "MesaTaverna",
+                    PontoFachadaVilarejo(f, 1.95f, 1.05f, 1.04f),
+                    new Vector3(1.18f, 0.07f, 1.18f), madeira);
+                PecaVilarejo(PrimitiveType.Cylinder, raiz, "MesaPe",
+                    PontoFachadaVilarejo(f, 1.95f, 1.05f, 0.56f),
+                    new Vector3(0.20f, 0.44f, 0.20f), madeira);
+                for (int i = 0; i < 2; i++)
+                    PecaVilarejo(PrimitiveType.Cylinder, raiz, "Caneca",
+                        PontoFachadaVilarejo(f, 1.72f + i * 0.48f, 1.02f,
+                                             1.24f),
+                        new Vector3(0.24f, 0.13f, 0.24f),
+                        new Color(0.85f, 0.70f, 0.35f), 0.15f,
+                        Vector3.zero, false);
+            }
+            else if (id == "banco")
+            {
+                // Colunas douradas, pilha de moedas e moeda grande.
+                for (int lado = -1; lado <= 1; lado += 2)
+                {
+                    PecaVilarejo(PrimitiveType.Cylinder, raiz, "ColunaBanco",
+                        PontoFachadaVilarejo(f, lado * 2.38f, 0.78f, 2.02f),
+                        new Vector3(0.54f, 1.90f, 0.54f),
+                        new Color(0.94f, 0.90f, 0.80f));
+                    CaixaFachadaVilarejo(raiz, f, "ColunaCapitel",
+                        lado * 2.38f, 0.78f, 4.02f,
+                        new Vector3(0.82f, 0.24f, 0.82f), corServico, 0.2f);
+                    CaixaFachadaVilarejo(raiz, f, "ColunaBase",
+                        lado * 2.38f, 0.78f, 0.28f,
+                        new Vector3(0.82f, 0.32f, 0.82f), corServico, 0.2f);
+                }
+                for (int i = 0; i < 3; i++)
+                    PecaVilarejo(PrimitiveType.Cylinder, raiz, "PilhaMoedas",
+                        PontoFachadaVilarejo(f, -1.62f, 0.95f,
+                                             0.21f + i * 0.18f),
+                        new Vector3(0.58f - i * 0.07f, 0.09f,
+                                    0.58f - i * 0.07f),
+                        new Color(0.98f, 0.80f, 0.28f), 0.45f,
+                        Vector3.zero, false);
+                Quaternion rotMoeda =
+                    Quaternion.AngleAxis(f.rotY, Vector3.up) *
+                    Quaternion.AngleAxis(90f, Vector3.right);
+                PecaRotVilarejo(PrimitiveType.Cylinder, raiz, "MoedaGrande",
+                    PontoFachadaVilarejo(f, 1.66f, 0.42f, 1.30f),
+                    new Vector3(1.00f, 0.10f, 1.00f),
+                    new Color(0.98f, 0.80f, 0.28f), 0.5f, rotMoeda, false);
+                PecaRotVilarejo(PrimitiveType.Cylinder, raiz, "MoedaMiolo",
+                    PontoFachadaVilarejo(f, 1.66f, 0.54f, 1.30f),
+                    new Vector3(0.68f, 0.06f, 0.68f),
+                    new Color(1f, 0.90f, 0.50f), 0.6f, rotMoeda, false);
+                // Frontao triangular acima da placa.
+                GameObject frontao = ConeVilarejo(raiz, "FrontaoBanco",
+                    PontoFachadaVilarejo(f, 0f, 0.20f, 4.98f),
+                    1f, 0.85f, corServico, 4, 0.15f);
+                frontao.transform.localScale = new Vector3(4.6f, 0.85f, 0.55f);
+                frontao.transform.localRotation =
+                    Quaternion.AngleAxis(f.rotY, Vector3.up);
+            }
+            else if (id == "casa")
+            {
+                // Arbustos floridos, tapete de boas-vindas e
+                // casinha de passarinho (casa da familia).
+                for (int lado = -1; lado <= 1; lado += 2)
+                {
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "ArbustoCasa",
+                        PontoFachadaVilarejo(f, lado * 2.35f, 0.70f, 0.62f),
+                        new Vector3(1.05f, 0.90f, 0.95f),
+                        new Color(0.30f, 0.64f, 0.33f));
+                    for (int i = 0; i < 2; i++)
+                        PecaVilarejo(PrimitiveType.Sphere, raiz, "FlorArbusto",
+                            PontoFachadaVilarejo(f,
+                                lado * (2.12f + i * 0.42f), 1.08f,
+                                0.82f + i * 0.22f),
+                            new Vector3(0.26f, 0.26f, 0.26f),
+                            new Color(0.95f, 0.45f, 0.55f), 0.3f,
+                            Vector3.zero, false);
+                }
+                CaixaFachadaVilarejo(raiz, f, "TapeteCasa", 0f, 1.28f, 0.16f,
+                    new Vector3(1.90f, 0.07f, 0.95f),
+                    new Color(0.78f, 0.24f, 0.22f), 0f, 0f, false);
+                PecaVilarejo(PrimitiveType.Cylinder, raiz, "PostePassarinho",
+                    PontoFachadaVilarejo(f, 3.05f, 1.35f, 1.22f),
+                    new Vector3(0.16f, 1.10f, 0.16f), madeira);
+                CaixaFachadaVilarejo(raiz, f, "CasinhaPassarinho", 3.05f,
+                    1.35f, 2.62f, new Vector3(0.72f, 0.66f, 0.72f),
+                    new Color(0.92f, 0.72f, 0.35f));
+                GameObject telhadinho = ConeVilarejo(raiz, "TelhadoPassarinho",
+                    PontoFachadaVilarejo(f, 3.05f, 1.35f, 2.95f),
+                    0.62f, 0.48f, new Color(0.85f, 0.28f, 0.20f), 4);
+                telhadinho.transform.localRotation =
+                    Quaternion.AngleAxis(f.rotY + 45f, Vector3.up);
+                PecaVilarejo(PrimitiveType.Sphere, raiz, "BuracoPassarinho",
+                    PontoFachadaVilarejo(f, 3.05f, 1.74f, 2.68f),
+                    new Vector3(0.24f, 0.24f, 0.12f),
+                    new Color(0.16f, 0.12f, 0.10f), 0f, Vector3.zero, false);
+            }
+        }
+
+        // Praca: aneis no calcamento, fonte com agua de verdade
+        // e jatos, bancos nas diagonais, chapeu nos lampioes e
+        // bandeirinhas entre eles.
+        void CriarPracaVilarejo(Transform raiz, VilarejoVidaQuest vida)
+        {
+            pecasVilarejoBonito++;
+            ModelosQuest.AnelTextura(raiz, "AnelPracaFonte", Vector3.zero,
+                3.55f, 4.05f, 0.215f, "calcamento", 2.5f,
+                new Color(0.98f, 0.84f, 0.52f));
+            pecasVilarejoBonito++;
+            ModelosQuest.AnelTextura(raiz, "AnelPracaBorda", Vector3.zero,
+                7.85f, 8.35f, 0.212f, "calcamento", 2.5f,
+                new Color(0.85f, 0.62f, 0.42f));
+
+            // Fonte: pedras da borda, agua ACIMA da base velha
+            // (topo 1,59 > 1,50), cuba alta sobre o pilar velho
+            // (topo 3,90) e gotas em arco animadas no componente.
+            for (int i = 0; i < 8; i++)
+            {
+                float rad = i * Mathf.PI * 2f / 8f;
+                PecaVilarejo(PrimitiveType.Sphere, raiz, "FontePedraBorda",
+                    new Vector3(Mathf.Cos(rad) * 2.62f, 1.52f,
+                                Mathf.Sin(rad) * 2.62f),
+                    new Vector3(0.66f, 0.52f, 0.66f),
+                    i % 2 == 0 ? new Color(0.74f, 0.76f, 0.80f)
+                               : new Color(0.64f, 0.66f, 0.72f));
+            }
+            pecasVilarejoBonito++;
+            GameObject agua = ModelosQuest.PrimitivoTextura(
+                PrimitiveType.Cylinder, raiz, "FonteAguaNova",
+                new Vector3(0f, 1.52f, 0f), new Vector3(4.85f, 0.07f, 4.85f),
+                "agua", 3f, new Color(0.80f, 0.95f, 1f), 0.25f, null, 0.8f);
+            vida.aguaFonte = agua.transform;
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject anel = PecaVilarejo(PrimitiveType.Cylinder, raiz,
+                    "FonteRespingo", new Vector3(0f, 1.60f, 0f),
+                    new Vector3(1.50f, 0.03f, 1.50f),
+                    new Color(0.85f, 0.97f, 1f), 0.5f, Vector3.zero, false);
+                vida.aneisFonte.Add(anel.transform);
+            }
+            PecaVilarejo(PrimitiveType.Cylinder, raiz, "FonteCuba",
+                new Vector3(0f, 3.98f, 0f), new Vector3(2.25f, 0.16f, 2.25f),
+                new Color(0.74f, 0.76f, 0.80f));
+            PecaVilarejo(PrimitiveType.Cylinder, raiz, "FonteCubaBorda",
+                new Vector3(0f, 4.10f, 0f), new Vector3(2.48f, 0.07f, 2.48f),
+                new Color(0.64f, 0.66f, 0.72f));
+            pecasVilarejoBonito++;
+            ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, raiz,
+                "FonteCubaAgua", new Vector3(0f, 4.16f, 0f),
+                new Vector3(2.00f, 0.05f, 2.00f), "agua", 2f,
+                new Color(0.80f, 0.95f, 1f), 0.25f, null, 0.8f);
+            PecaVilarejo(PrimitiveType.Sphere, raiz, "FonteEsferaDourada",
+                new Vector3(0f, 4.52f, 0f), new Vector3(0.44f, 0.44f, 0.44f),
+                new Color(0.95f, 0.76f, 0.28f), 0.55f, Vector3.zero, false);
+            for (int i = 0; i < 10; i++)
+            {
+                GameObject gota = PecaVilarejo(PrimitiveType.Sphere, raiz,
+                    "FonteGota", new Vector3(0f, 4.30f, 0f),
+                    new Vector3(0.17f, 0.24f, 0.17f),
+                    new Color(0.65f, 0.90f, 1f), 0.45f, Vector3.zero, false);
+                vida.gotasFonte.Add(gota.transform);
+            }
+
+            // Bancos nas diagonais (caminhos cardeais livres),
+            // olhando p/ a fonte; obstaculo pequeno registrado.
+            for (int i = 0; i < 4; i++)
+            {
+                float rad = (45f + i * 90f) * Mathf.Deg2Rad;
+                Vector3 pos = new Vector3(Mathf.Cos(rad) * 4.45f, 0f,
+                                          Mathf.Sin(rad) * 4.45f);
+                float rotY = Mathf.Atan2(-pos.x, -pos.z) * Mathf.Rad2Deg;
+                Quaternion rot = Quaternion.AngleAxis(rotY, Vector3.up);
+                Vector3 frente = rot * Vector3.forward;
+                Vector3 lateral = rot * Vector3.right;
+                Color madeira = new Color(0.55f, 0.38f, 0.22f);
+                PecaRotVilarejo(PrimitiveType.Cube, raiz, "BancoPracaAssento",
+                    pos + new Vector3(0f, 0.70f, 0f),
+                    new Vector3(1.90f, 0.16f, 0.62f), madeira, 0f, rot);
+                PecaRotVilarejo(PrimitiveType.Cube, raiz, "BancoPracaEncosto",
+                    pos - frente * 0.30f + new Vector3(0f, 1.14f, 0f),
+                    new Vector3(1.90f, 0.55f, 0.12f), madeira, 0f, rot);
+                for (int lado = -1; lado <= 1; lado += 2)
+                    PecaRotVilarejo(PrimitiveType.Cube, raiz, "BancoPracaPe",
+                        pos + lateral * (lado * 0.78f) +
+                            new Vector3(0f, 0.41f, 0f),
+                        new Vector3(0.16f, 0.42f, 0.54f),
+                        new Color(0.38f, 0.36f, 0.40f), 0f, rot);
+                RegistrarObstaculoVilarejo(pos.x, pos.z, 0.85f);
+            }
+
+            // Lampioes: chapeu cobrindo a ponta do poste velho
+            // (5,10), remate dourado e obstaculo fino do poste.
+            Vector3[] toposLampiao = new Vector3[8];
+            for (int i = 0; i < 8; i++)
+            {
+                float rad = (22f + i * 45f) * Mathf.Deg2Rad;
+                Vector3 pos = new Vector3(Mathf.Cos(rad) * 10.5f, 0f,
+                                          Mathf.Sin(rad) * 10.5f);
+                ConeVilarejo(raiz, "LampiaoChapeu",
+                    pos + new Vector3(0f, 4.62f, 0f), 0.58f, 0.75f,
+                    new Color(0.30f, 0.28f, 0.34f), 10);
+                PecaVilarejo(PrimitiveType.Sphere, raiz, "LampiaoRemate",
+                    pos + new Vector3(0f, 5.48f, 0f),
+                    new Vector3(0.26f, 0.26f, 0.26f),
+                    new Color(0.95f, 0.76f, 0.28f), 0.5f,
+                    Vector3.zero, false);
+                RegistrarObstaculoVilarejo(pos.x, pos.z, 0.38f);
+                toposLampiao[i] = pos + new Vector3(0f, 4.35f, 0f);
+            }
+
+            // Bandeirinhas entre lampioes vizinhos (fundo da
+            // barriga a ~3,93 e ponta a ~3,35: acima da cabeca).
+            Color[] coresFesta = { new Color(0.90f, 0.35f, 0.30f),
+                new Color(0.98f, 0.78f, 0.28f), new Color(0.35f, 0.65f, 0.95f),
+                new Color(0.45f, 0.80f, 0.42f) };
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 a = toposLampiao[i];
+                Vector3 b = toposLampiao[(i + 1) % 8];
+                Vector3 direcao = b - a;
+                direcao.y = 0f;
+                direcao.Normalize();
+                float rotY = Mathf.Atan2(-direcao.z, direcao.x) *
+                             Mathf.Rad2Deg;
+                for (int j = 0; j < 3; j++)
+                {
+                    float t = (j + 1) / 4f;
+                    Vector3 pos = Vector3.Lerp(a, b, t);
+                    pos.y -= Mathf.Sin(t * Mathf.PI) * 0.42f;
+                    GameObject flag = ConeVilarejo(raiz, "Bandeirinha",
+                        pos, 0.30f, 0.58f, coresFesta[(i + j) % 4], 6, 0.12f);
+                    flag.transform.localScale = new Vector3(0.60f, 0.58f, 0.16f);
+                    flag.transform.localRotation =
+                        Quaternion.AngleAxis(rotY, Vector3.up) *
+                        Quaternion.AngleAxis(180f, Vector3.right);
+                    vida.bandeirinhas.Add(flag.transform);
+                    vida.eixosBandeirinha.Add(direcao);
+                    vida.rotacoesBandeirinha.Add(flag.transform.localRotation);
+                    vida.fasesBandeirinha.Add((i * 3 + j) * 0.7f);
+                }
+            }
+        }
+
+        // Barracas do mercado: faixa colorida, mercadoria na
+        // banca e o obstaculo que faltava (antes o heroi
+        // atravessava a barraca p/ falar com o mercado).
+        void CriarBarracasVilarejo(Transform raiz)
+        {
+            Color[] faixas = { new Color(0.88f, 0.45f, 0.25f),
+                               new Color(0.35f, 0.62f, 0.90f),
+                               new Color(0.45f, 0.78f, 0.40f) };
+            Color[] mercadorias = { new Color(0.88f, 0.28f, 0.24f),
+                new Color(0.98f, 0.62f, 0.22f), new Color(0.55f, 0.82f, 0.35f),
+                new Color(0.95f, 0.82f, 0.35f) };
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -11f + i * 5.5f;
+                PecaVilarejo(PrimitiveType.Cube, raiz, "BarracaFaixa",
+                    new Vector3(x, 1.32f, 6.42f),
+                    new Vector3(3.05f, 0.58f, 0.10f), faixas[i], 0.08f,
+                    Vector3.zero, false);
+                for (int j = 0; j < 4; j++)
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "BarracaMercadoria",
+                        new Vector3(x - 1.05f + j * 0.70f, 1.88f, 6.78f),
+                        new Vector3(0.38f, 0.36f, 0.38f),
+                        mercadorias[(i + j) % 4], 0.12f, Vector3.zero, false);
+                PecaVilarejo(PrimitiveType.Cube, raiz, "BarracaCaixa",
+                    new Vector3(x + 1.95f, 0.52f, 6.85f),
+                    new Vector3(0.85f, 0.80f, 0.85f),
+                    new Color(0.66f, 0.48f, 0.29f), 0f,
+                    new Vector3(0f, 12f + i * 9f, 0f));
+                RegistrarObstaculoVilarejo(x, 7.5f, 1.85f);
+            }
+        }
+
+        // Jardim da familia: cerca com portao em arco e coracao,
+        // caminho de pedras ate a porta, canteiros, banco e
+        // caixa de correio. O conjuge (2,6; 15,5) e o ponto de
+        // conversa (0; 15,8) ficam dentro, com o portao livre.
+        void CriarJardimFamiliaVilarejo(Transform raiz, VilarejoVidaQuest vida)
+        {
+            Color cerca = new Color(0.94f, 0.88f, 0.76f);
+            Color madeira = new Color(0.52f, 0.36f, 0.20f);
+            // Frente (z=14,5) com vao do portao x -1,3..1,3.
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                for (int i = 0; i < 4; i++)
+                    PecaVilarejo(PrimitiveType.Cube, raiz, "CercaPoste",
+                        new Vector3(lado * (1.30f + i * 1.567f), 0.75f, 14.5f),
+                        new Vector3(0.18f, 1.50f, 0.18f), cerca);
+                for (int r = 0; r < 2; r++)
+                    PecaVilarejo(PrimitiveType.Cube, raiz, "CercaTravessa",
+                        new Vector3(lado * 3.65f, r == 0 ? 0.55f : 1.15f, 14.5f),
+                        new Vector3(4.70f, 0.14f, 0.08f), cerca, 0f,
+                        Vector3.zero, false);
+                // Laterais x=+-6 ate z=20 (atras fica aberto p/
+                // dar a volta na casa, sem bolso fechado).
+                for (int i = 0; i < 3; i++)
+                    PecaVilarejo(PrimitiveType.Cube, raiz, "CercaPosteLateral",
+                        new Vector3(lado * 6f, 0.75f, 15.83f + i * 2.0f),
+                        new Vector3(0.18f, 1.50f, 0.18f), cerca);
+                for (int r = 0; r < 2; r++)
+                    PecaVilarejo(PrimitiveType.Cube, raiz, "CercaTravessaLateral",
+                        new Vector3(lado * 6f, r == 0 ? 0.55f : 1.15f, 17.25f),
+                        new Vector3(0.08f, 0.14f, 5.50f), cerca, 0f,
+                        Vector3.zero, false);
+            }
+            for (float x = -6f; x <= 6.01f; x += 0.8f)
+                if (Mathf.Abs(x) > 1.3f)
+                    RegistrarObstaculoVilarejo(x, 14.5f, 0.62f);
+            for (float z = 15.3f; z <= 20.11f; z += 0.8f)
+            {
+                RegistrarObstaculoVilarejo(-6f, z, 0.62f);
+                RegistrarObstaculoVilarejo(6f, z, 0.62f);
+            }
+
+            // Arco do portao com coracao balancando.
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                PecaVilarejo(PrimitiveType.Cylinder, raiz, "PortaoPoste",
+                    new Vector3(lado * 1.45f, 1.65f, 14.5f),
+                    new Vector3(0.34f, 1.65f, 0.34f), madeira);
+                PecaVilarejo(PrimitiveType.Sphere, raiz, "PortaoRemate",
+                    new Vector3(lado * 1.45f, 3.42f, 14.5f),
+                    new Vector3(0.34f, 0.34f, 0.34f),
+                    new Color(0.95f, 0.76f, 0.28f), 0.45f,
+                    Vector3.zero, false);
+            }
+            PecaVilarejo(PrimitiveType.Cube, raiz, "PortaoViga",
+                new Vector3(0f, 3.18f, 14.5f),
+                new Vector3(3.60f, 0.32f, 0.34f), madeira);
+            var coracaoGo = new GameObject("CoracaoPortao");
+            coracaoGo.transform.SetParent(raiz, false);
+            coracaoGo.transform.localPosition = new Vector3(0f, 3.78f, 14.5f);
+            PecaVilarejo(PrimitiveType.Sphere, coracaoGo.transform,
+                "CoracaoTopo", new Vector3(0f, 0.08f, 0f),
+                new Vector3(0.74f, 0.66f, 0.42f),
+                new Color(0.92f, 0.25f, 0.35f), 0.55f, Vector3.zero, false);
+            GameObject ponta = ConeVilarejo(coracaoGo.transform,
+                "CoracaoPonta", new Vector3(0f, -0.02f, 0f), 0.35f, 0.64f,
+                new Color(0.92f, 0.25f, 0.35f), 10, 0.55f);
+            ponta.transform.localRotation =
+                Quaternion.AngleAxis(180f, Vector3.right);
+            vida.coracaoPortao = coracaoGo.transform;
+
+            // Pedras do portao ate o degrau da porta (z 18,15).
+            for (int i = 0; i < 5; i++)
+                PecaVilarejo(PrimitiveType.Cylinder, raiz, "PedraJardim",
+                    new Vector3(i % 2 == 0 ? -0.28f : 0.28f, 0.16f,
+                                15.30f + i * 0.72f),
+                    new Vector3(0.88f, 0.06f, 0.64f),
+                    new Color(0.80f, 0.78f, 0.74f), 0f, Vector3.zero, false);
+
+            // Canteiros encostados na cerca da frente.
+            Color[] coresFlor = { new Color(0.95f, 0.45f, 0.55f),
+                new Color(0.98f, 0.72f, 0.30f), new Color(0.70f, 0.55f, 0.95f) };
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                // Longe do conjuge (2,6; 15,5) e do portao.
+                PecaVilarejo(PrimitiveType.Cube, raiz, "CanteiroTerra",
+                    new Vector3(lado * 4.10f, 0.27f, 15.05f),
+                    new Vector3(2.60f, 0.30f, 0.82f),
+                    new Color(0.40f, 0.28f, 0.18f));
+                for (int i = 0; i < 4; i++)
+                {
+                    float fx = lado * (3.20f + i * 0.65f);
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "CanteiroFolha",
+                        new Vector3(fx, 0.52f, 15.05f),
+                        new Vector3(0.44f, 0.34f, 0.44f),
+                        new Color(0.32f, 0.66f, 0.34f), 0f,
+                        Vector3.zero, false);
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "CanteiroFlor",
+                        new Vector3(fx, 0.74f, 15.05f),
+                        new Vector3(0.26f, 0.26f, 0.26f),
+                        coresFlor[i % 3], 0.3f, Vector3.zero, false);
+                }
+                RegistrarObstaculoVilarejo(lado * 3.60f, 15.05f, 0.70f);
+                RegistrarObstaculoVilarejo(lado * 4.90f, 15.05f, 0.70f);
+            }
+
+            // Banco do jardim + caixa de correio na rua.
+            PecaVilarejo(PrimitiveType.Cube, raiz, "BancoJardimAssento",
+                new Vector3(4.35f, 0.66f, 17.60f),
+                new Vector3(1.80f, 0.16f, 0.60f), madeira, 0f,
+                new Vector3(0f, -18f, 0f));
+            for (int lado = -1; lado <= 1; lado += 2)
+                PecaVilarejo(PrimitiveType.Cube, raiz, "BancoJardimPe",
+                    new Vector3(4.35f + lado * 0.72f, 0.38f,
+                                17.60f - lado * 0.24f),
+                    new Vector3(0.16f, 0.50f, 0.52f), madeira, 0f,
+                    new Vector3(0f, -18f, 0f));
+            RegistrarObstaculoVilarejo(4.35f, 17.60f, 0.85f);
+
+            PecaVilarejo(PrimitiveType.Cube, raiz, "CorreioPoste",
+                new Vector3(2.05f, 0.65f, 14.05f),
+                new Vector3(0.16f, 1.30f, 0.16f), madeira);
+            PecaVilarejo(PrimitiveType.Cube, raiz, "CorreioCaixa",
+                new Vector3(2.05f, 1.58f, 14.05f),
+                new Vector3(0.88f, 0.56f, 0.62f),
+                new Color(0.82f, 0.26f, 0.22f), 0.08f);
+            PecaVilarejo(PrimitiveType.Cube, raiz, "CorreioBandeirinha",
+                new Vector3(2.56f, 1.86f, 14.05f),
+                new Vector3(0.08f, 0.42f, 0.30f),
+                new Color(0.98f, 0.80f, 0.28f), 0.3f, Vector3.zero, false);
+            RegistrarObstaculoVilarejo(2.05f, 14.05f, 0.42f);
+        }
+
+        // Rua: placa da saida, quadro de avisos, carroca do
+        // mercado, pedrinhas beirando os caminhos e tufos.
+        void CriarDetalhesRuaVilarejo(Transform raiz, VilarejoVidaQuest vida)
+        {
+            PlacaVilarejo(raiz, new Vector3(0f, 5.60f, -26.28f), 180f,
+                          "SAIR DO VILAREJO", 7.6f,
+                          new Color(0.42f, 0.68f, 0.35f));
+            RegistrarObstaculoVilarejo(-3.4f, -26f, 0.55f);
+            RegistrarObstaculoVilarejo(3.4f, -26f, 0.55f);
+            Color[] coresFesta = { new Color(0.90f, 0.35f, 0.30f),
+                new Color(0.98f, 0.78f, 0.28f), new Color(0.35f, 0.65f, 0.95f),
+                new Color(0.45f, 0.80f, 0.42f), new Color(0.95f, 0.55f, 0.75f) };
+            for (int j = 0; j < 5; j++)
+            {
+                float t = (j + 1) / 6f;
+                Vector3 pos = new Vector3(Mathf.Lerp(-3.4f, 3.4f, t),
+                    4.78f - Mathf.Sin(t * Mathf.PI) * 0.30f, -26f);
+                GameObject flag = ConeVilarejo(raiz, "BandeirinhaSaida",
+                    pos, 0.30f, 0.58f, coresFesta[j], 6, 0.12f);
+                flag.transform.localScale = new Vector3(0.60f, 0.58f, 0.16f);
+                flag.transform.localRotation =
+                    Quaternion.AngleAxis(180f, Vector3.right);
+                vida.bandeirinhas.Add(flag.transform);
+                vida.eixosBandeirinha.Add(Vector3.right);
+                vida.rotacoesBandeirinha.Add(flag.transform.localRotation);
+                vida.fasesBandeirinha.Add(3f + j * 0.7f);
+            }
+
+            // Quadro de avisos virado p/ a praca/camera.
+            var quadroGo = new GameObject("QuadroAvisos");
+            quadroGo.transform.SetParent(raiz, false);
+            quadroGo.transform.localPosition = new Vector3(6.2f, 0f, -4.6f);
+            quadroGo.transform.localRotation = Quaternion.AngleAxis(
+                Mathf.Atan2(-0.8f, -0.6f) * Mathf.Rad2Deg, Vector3.up);
+            Transform quadro = quadroGo.transform;
+            Color madeira = new Color(0.48f, 0.33f, 0.19f);
+            for (int lado = -1; lado <= 1; lado += 2)
+                PecaVilarejo(PrimitiveType.Cube, quadro, "QuadroPoste",
+                    new Vector3(lado * 0.95f, 1.10f, 0f),
+                    new Vector3(0.18f, 2.20f, 0.18f), madeira);
+            PecaVilarejo(PrimitiveType.Cube, quadro, "QuadroTabua",
+                new Vector3(0f, 2.30f, 0f), new Vector3(2.30f, 1.60f, 0.14f),
+                new Color(0.58f, 0.40f, 0.22f));
+            for (int i = 0; i < 4; i++)
+                PecaVilarejo(PrimitiveType.Cube, quadro, "QuadroPapel",
+                    new Vector3(-0.72f + (i % 2) * 1.30f,
+                                2.62f - (i / 2) * 0.68f, 0.10f),
+                    new Vector3(0.78f, 0.54f, 0.04f),
+                    i == 0 ? new Color(0.98f, 0.88f, 0.60f)
+                           : new Color(0.96f, 0.93f, 0.86f),
+                    0f, new Vector3(0f, 0f, i % 2 == 0 ? -4f : 5f), false);
+            GameObject telhadoQuadro = ConeVilarejo(quadro, "QuadroTelhado",
+                new Vector3(0f, 3.18f, 0f), 1f, 0.70f,
+                new Color(0.85f, 0.45f, 0.25f), 4);
+            telhadoQuadro.transform.localScale = new Vector3(2.90f, 0.70f, 0.95f);
+            telhadoQuadro.transform.localRotation =
+                Quaternion.AngleAxis(45f, Vector3.up);
+            RegistrarObstaculoVilarejo(6.2f, -4.6f, 0.65f);
+
+            // Carroca carregada perto do mercado.
+            var carrocaGo = new GameObject("CarrocaMercado");
+            carrocaGo.transform.SetParent(raiz, false);
+            carrocaGo.transform.localPosition = new Vector3(-9.5f, 0f, 13.5f);
+            carrocaGo.transform.localRotation =
+                Quaternion.AngleAxis(24f, Vector3.up);
+            Transform carroca = carrocaGo.transform;
+            PecaVilarejo(PrimitiveType.Cube, carroca, "CarrocaLeito",
+                new Vector3(0f, 1.12f, 0f), new Vector3(3.20f, 0.32f, 1.90f),
+                madeira);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                PecaVilarejo(PrimitiveType.Cube, carroca, "CarrocaLateral",
+                    new Vector3(0f, 1.48f, lado * 0.92f),
+                    new Vector3(3.20f, 0.42f, 0.12f),
+                    new Color(0.60f, 0.42f, 0.24f));
+                PecaVilarejo(PrimitiveType.Cylinder, carroca, "CarrocaRoda",
+                    new Vector3(-0.15f, 0.58f, lado * 1.04f),
+                    new Vector3(1.16f, 0.13f, 1.16f),
+                    new Color(0.40f, 0.28f, 0.17f), 0f,
+                    new Vector3(90f, 0f, 0f));
+                PecaVilarejo(PrimitiveType.Cube, carroca, "CarrocaVaral",
+                    new Vector3(2.15f, 0.82f, lado * 0.62f),
+                    new Vector3(1.70f, 0.13f, 0.13f), madeira, 0f,
+                    new Vector3(0f, 0f, -16f));
+            }
+            PecaVilarejo(PrimitiveType.Cube, carroca, "CarrocaCaixa",
+                new Vector3(-0.85f, 1.72f, -0.35f),
+                new Vector3(1.05f, 0.90f, 1.05f),
+                new Color(0.66f, 0.48f, 0.29f), 0f, new Vector3(0f, 10f, 0f));
+            PecaVilarejo(PrimitiveType.Sphere, carroca, "CarrocaSaco",
+                new Vector3(0.65f, 1.66f, 0.30f),
+                new Vector3(0.95f, 0.80f, 0.95f),
+                new Color(0.80f, 0.68f, 0.45f));
+            PecaVilarejo(PrimitiveType.Sphere, carroca, "CarrocaSaco2",
+                new Vector3(0.10f, 1.60f, -0.55f),
+                new Vector3(0.80f, 0.68f, 0.80f),
+                new Color(0.72f, 0.60f, 0.40f));
+            RegistrarObstaculoVilarejo(-9.5f, 13.5f, 1.50f);
+
+            // Pedrinhas beirando os caminhos em cruz (fora da
+            // praca e das barracas), sem colisao: so enfeite.
+            int pedraIndice = 0;
+            for (float z = -23f; z <= 20f; z += 5.4f)
+            {
+                if (Mathf.Abs(z) < 9.5f) continue;
+                for (int lado = -1; lado <= 1; lado += 2)
+                {
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "PedrinhaCaminho",
+                        new Vector3(lado * 2.50f, 0.15f,
+                                    z + (pedraIndice % 2) * 0.9f),
+                        new Vector3(0.44f, 0.18f, 0.44f),
+                        pedraIndice % 3 == 0
+                            ? new Color(0.78f, 0.76f, 0.72f)
+                            : new Color(0.66f, 0.66f, 0.70f),
+                        0f, Vector3.zero, false);
+                    pedraIndice++;
+                }
+            }
+            for (float x = -23f; x <= 23f; x += 5.4f)
+            {
+                if (Mathf.Abs(x) < 9.5f) continue;
+                for (int lado = -1; lado <= 1; lado += 2)
+                {
+                    PecaVilarejo(PrimitiveType.Sphere, raiz, "PedrinhaCaminho",
+                        new Vector3(x + (pedraIndice % 2) * 0.9f, 0.15f,
+                                    lado * 2.50f),
+                        new Vector3(0.44f, 0.18f, 0.44f),
+                        pedraIndice % 3 == 0
+                            ? new Color(0.78f, 0.76f, 0.72f)
+                            : new Color(0.66f, 0.66f, 0.70f),
+                        0f, Vector3.zero, false);
+                    pedraIndice++;
+                }
+            }
+
+            // Tufos de grama deterministicos longe dos caminhos.
+            for (int i = 0; i < 10; i++)
+            {
+                float rad = i * 2.39996f + 0.6f; // angulo de ouro
+                float raio = 13.5f + (i % 5) * 3.1f;
+                Vector3 pos = new Vector3(Mathf.Cos(rad) * raio, 0.10f,
+                                          Mathf.Sin(rad) * raio);
+                if (Mathf.Abs(pos.x) < 3.4f || Mathf.Abs(pos.z) < 3.4f)
+                    continue;
+                if (pos.z > 13.5f && Mathf.Abs(pos.x) < 7.5f) continue;
+                ConeVilarejo(raiz, "TufoGrama", pos, 0.34f, 0.58f,
+                    i % 3 == 0 ? new Color(0.38f, 0.74f, 0.34f)
+                               : new Color(0.30f, 0.64f, 0.30f), 7);
+            }
+        }
+
+        // Morador provisorio caprichado (~2,65 m, um pouco mais
+        // baixo que o heroi): pernas ou vestido, tronco com
+        // cinto, bracos com ombro p/ balancar, cabeca com olhos,
+        // cabelo e chapeu/coque conforme o tipo. Sem colisao:
+        // quem desvia e ele, nunca o heroi.
+        GameObject CriarMoradorVilarejo(Transform raiz, string nome,
+                                        Color roupa, Color pele,
+                                        Color cabelo, int chapeu,
+                                        bool vestido,
+                                        VilarejoVidaQuest.Morador dados)
+        {
+            var go = new GameObject(nome);
+            go.transform.SetParent(raiz, false);
+            Transform t = go.transform;
+            Color sapato = new Color(0.32f, 0.22f, 0.15f);
+            if (vestido)
+            {
+                ConeVilarejo(t, "Vestido", new Vector3(0f, 0.14f, 0f),
+                             0.62f, 1.12f, roupa, 12);
+                PecaVilarejo(PrimitiveType.Cylinder, t, "BarraVestido",
+                    new Vector3(0f, 0.22f, 0f), new Vector3(1.10f, 0.07f, 1.10f),
+                    Color.white, 0f, Vector3.zero, false);
+            }
+            else
+            {
+                for (int lado = -1; lado <= 1; lado += 2)
+                {
+                    var pernaGo = new GameObject(lado < 0 ? "PernaE" : "PernaD");
+                    pernaGo.transform.SetParent(t, false);
+                    pernaGo.transform.localPosition =
+                        new Vector3(lado * 0.20f, 0.78f, 0f);
+                    PecaVilarejo(PrimitiveType.Cylinder, pernaGo.transform,
+                        "Perna", new Vector3(0f, -0.34f, 0f),
+                        new Vector3(0.30f, 0.34f, 0.30f),
+                        new Color(0.36f, 0.32f, 0.44f));
+                    PecaVilarejo(PrimitiveType.Cube, pernaGo.transform,
+                        "Sapato", new Vector3(0f, -0.72f, 0.10f),
+                        new Vector3(0.30f, 0.16f, 0.46f), sapato, 0f,
+                        Vector3.zero, false);
+                    if (lado < 0) dados.pernaE = pernaGo.transform;
+                    else dados.pernaD = pernaGo.transform;
+                }
+            }
+            // Tronco (cilindro: scaleY 0,52 = altura 1,04).
+            PecaVilarejo(PrimitiveType.Cylinder, t, "Tronco",
+                new Vector3(0f, 1.42f, 0f), new Vector3(0.72f, 0.52f, 0.62f),
+                roupa);
+            PecaVilarejo(PrimitiveType.Cylinder, t, "Cinto",
+                new Vector3(0f, 0.98f, 0f), new Vector3(0.76f, 0.07f, 0.66f),
+                new Color(0.42f, 0.28f, 0.16f), 0f, Vector3.zero, false);
+            PecaVilarejo(PrimitiveType.Sphere, t, "Broche",
+                new Vector3(0f, 1.72f, 0.34f), new Vector3(0.20f, 0.20f, 0.10f),
+                new Color(0.95f, 0.76f, 0.28f), 0.4f, Vector3.zero, false);
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                var bracoGo = new GameObject(lado < 0 ? "BracoE" : "BracoD");
+                bracoGo.transform.SetParent(t, false);
+                bracoGo.transform.localPosition =
+                    new Vector3(lado * 0.44f, 1.86f, 0f);
+                PecaVilarejo(PrimitiveType.Cylinder, bracoGo.transform,
+                    "Braco", new Vector3(lado * 0.06f, -0.34f, 0f),
+                    new Vector3(0.24f, 0.34f, 0.24f), roupa);
+                PecaVilarejo(PrimitiveType.Sphere, bracoGo.transform, "Mao",
+                    new Vector3(lado * 0.08f, -0.72f, 0f),
+                    new Vector3(0.24f, 0.24f, 0.24f), pele, 0f,
+                    Vector3.zero, false);
+                if (lado < 0) dados.bracoE = bracoGo.transform;
+                else dados.bracoD = bracoGo.transform;
+            }
+            PecaVilarejo(PrimitiveType.Sphere, t, "Cabeca",
+                new Vector3(0f, 2.30f, 0f), new Vector3(0.74f, 0.78f, 0.72f),
+                pele);
+            for (int lado = -1; lado <= 1; lado += 2)
+                PecaVilarejo(PrimitiveType.Sphere, t, "Olho",
+                    new Vector3(lado * 0.14f, 2.34f, 0.35f),
+                    new Vector3(0.09f, 0.12f, 0.06f),
+                    new Color(0.14f, 0.12f, 0.12f), 0f, Vector3.zero, false);
+            // Cabelo: calota atras/acima + chapeu ou coque.
+            PecaVilarejo(PrimitiveType.Sphere, t, "Cabelo",
+                new Vector3(0f, 2.50f, -0.08f),
+                new Vector3(0.80f, 0.54f, 0.78f), cabelo);
+            if (chapeu == 0)
+            {
+                PecaVilarejo(PrimitiveType.Cylinder, t, "ChapeuAba",
+                    new Vector3(0f, 2.62f, 0f),
+                    new Vector3(1.06f, 0.04f, 1.06f),
+                    new Color(0.92f, 0.78f, 0.45f), 0f, Vector3.zero, false);
+                ConeVilarejo(t, "ChapeuTopo", new Vector3(0f, 2.64f, 0f),
+                             0.42f, 0.42f, new Color(0.92f, 0.78f, 0.45f), 12);
+            }
+            else if (chapeu == 1)
+            {
+                PecaVilarejo(PrimitiveType.Cylinder, t, "BoneAba",
+                    new Vector3(0f, 2.60f, 0.34f),
+                    new Vector3(0.62f, 0.04f, 0.44f), roupa, 0f,
+                    Vector3.zero, false);
+                PecaVilarejo(PrimitiveType.Sphere, t, "BoneTopo",
+                    new Vector3(0f, 2.62f, -0.02f),
+                    new Vector3(0.76f, 0.42f, 0.74f), roupa, 0f,
+                    Vector3.zero, false);
+            }
+            else
+            {
+                PecaVilarejo(PrimitiveType.Sphere, t, "Coque",
+                    new Vector3(0f, 2.78f, -0.22f),
+                    new Vector3(0.40f, 0.40f, 0.40f), cabelo, 0f,
+                    Vector3.zero, false);
+                PecaVilarejo(PrimitiveType.Sphere, t, "FlorCabelo",
+                    new Vector3(0.30f, 2.66f, 0.18f),
+                    new Vector3(0.22f, 0.22f, 0.22f),
+                    new Color(0.95f, 0.45f, 0.55f), 0.35f,
+                    Vector3.zero, false);
+            }
+            dados.corpo = t;
+            return go;
+        }
+
+        // 6 moradores: 4 circulando a fonte em dois aneis
+        // (r 5,45 e 5,95, sentidos opostos, longe de banco/
+        // barraca/fonte) e 2 nas ruas do portao ao mercado e
+        // ao ferreiro. Rotas conferidas na simulacao do lote.
+        void CriarMoradoresVilarejo(Transform raiz, VilarejoVidaQuest vida)
+        {
+            Color pele1 = new Color(1f, 0.85f, 0.70f);
+            Color pele2 = new Color(0.82f, 0.60f, 0.44f);
+            Color pele3 = new Color(0.58f, 0.40f, 0.28f);
+
+            AdicionarMoradorAnelVilarejo(raiz, vida, "MoradoraAna",
+                new Color(0.92f, 0.45f, 0.58f), pele1,
+                new Color(0.45f, 0.28f, 0.16f), 2, true,
+                5.95f, 0.4f, 1f, 0.95f);
+            AdicionarMoradorAnelVilarejo(raiz, vida, "MoradorBento",
+                new Color(0.32f, 0.55f, 0.85f), pele2,
+                new Color(0.16f, 0.13f, 0.11f), 1, false,
+                5.95f, 0.4f + Mathf.PI, 1f, 0.88f);
+            AdicionarMoradorAnelVilarejo(raiz, vida, "MoradoraClara",
+                new Color(0.45f, 0.78f, 0.45f), pele3,
+                new Color(0.10f, 0.09f, 0.09f), 0, true,
+                5.45f, 2.2f, -1f, 1.02f);
+            AdicionarMoradorAnelVilarejo(raiz, vida, "MoradorDavi",
+                new Color(0.95f, 0.62f, 0.25f), pele1,
+                new Color(0.72f, 0.50f, 0.26f), 0, false,
+                5.45f, 2.2f + Mathf.PI, -1f, 0.92f);
+
+            Vector3[] ruaOeste = { new Vector3(0f, 0f, -19.5f),
+                new Vector3(0f, 0f, -11f), new Vector3(-4.5f, 0f, -7f),
+                new Vector3(-9f, 0f, -3f), new Vector3(-13.5f, 0f, 1.5f),
+                new Vector3(-15.5f, 0f, 5.5f) };
+            AdicionarMoradorRuaVilarejo(raiz, vida, "MoradoraElisa",
+                new Color(0.62f, 0.48f, 0.90f), pele2,
+                new Color(0.55f, 0.30f, 0.18f), 2, true, ruaOeste, 1.12f);
+            Vector3[] ruaLeste = { new Vector3(3f, 0f, -19f),
+                new Vector3(1.8f, 0f, -11.5f), new Vector3(4.2f, 0f, -7.5f),
+                new Vector3(10.5f, 0f, -6.5f), new Vector3(13.5f, 0f, -1f),
+                new Vector3(15f, 0f, 3.5f) };
+            AdicionarMoradorRuaVilarejo(raiz, vida, "MoradorFabio",
+                new Color(0.38f, 0.72f, 0.70f), pele3,
+                new Color(0.20f, 0.16f, 0.13f), 1, false, ruaLeste, 1.04f);
+        }
+
+        void AdicionarMoradorAnelVilarejo(Transform raiz,
+            VilarejoVidaQuest vida, string nome, Color roupa, Color pele,
+            Color cabelo, int chapeu, bool vestido, float raio,
+            float angulo, float sentido, float velocidade)
+        {
+            var dados = new VilarejoVidaQuest.Morador();
+            dados.anel = true;
+            dados.raioAnel = raio;
+            dados.angulo = angulo;
+            dados.sentido = sentido;
+            dados.velocidade = velocidade;
+            dados.fase = angulo * 3.1f;
+            GameObject go = CriarMoradorVilarejo(raiz, nome, roupa, pele,
+                                                 cabelo, chapeu, vestido,
+                                                 dados);
+            dados.posicaoRota = new Vector3(Mathf.Cos(angulo) * raio, 0.16f,
+                                            Mathf.Sin(angulo) * raio);
+            go.transform.localPosition = dados.posicaoRota;
+            vida.moradores.Add(dados);
+        }
+
+        void AdicionarMoradorRuaVilarejo(Transform raiz,
+            VilarejoVidaQuest vida, string nome, Color roupa, Color pele,
+            Color cabelo, int chapeu, bool vestido, Vector3[] rota,
+            float velocidade)
+        {
+            var dados = new VilarejoVidaQuest.Morador();
+            dados.anel = false;
+            dados.rota = rota;
+            dados.alvo = 1;
+            dados.direcaoRota = 1;
+            dados.velocidade = velocidade;
+            dados.fase = velocidade * 7.3f;
+            GameObject go = CriarMoradorVilarejo(raiz, nome, roupa, pele,
+                                                 cabelo, chapeu, vestido,
+                                                 dados);
+            dados.posicaoRota = rota[0] + new Vector3(0f, 0.14f, 0f);
+            go.transform.localPosition = dados.posicaoRota;
+            vida.moradores.Add(dados);
+        }
+    }
+
+    // Vida do vilarejo (Lote 9): anima fonte, bandeirinhas,
+    // brasa da forja, coracao do portao e os moradores, e
+    // mostra/esconde a decoracao conforme o heroi esta na area
+    // interna (z=820) ou no mapa/arena. Fica num objeto sempre
+    // ativo; a decoracao e filha dele. Morador nao tem
+    // colisao: perto do heroi ele freia, desvia e olha p/ ele.
+    public class VilarejoVidaQuest : MonoBehaviour
+    {
+        public class Morador
+        {
+            public Transform corpo;
+            public Transform bracoE;
+            public Transform bracoD;
+            public Transform pernaE;
+            public Transform pernaD;
+            public bool anel;
+            public float raioAnel;
+            public float angulo;
+            public float sentido;
+            public Vector3[] rota;
+            public int alvo;
+            public int direcaoRota = 1;
+            public float velocidade = 1f;
+            public float fase;
+            public float pausa;
+            public Vector3 posicaoRota;
+            public Vector3 desvio;
+        }
+
+        public GameObject raizDecoracao;
+        public Transform heroi;
+        public Vector3 centro;
+        public readonly List<Morador> moradores = new List<Morador>();
+        public readonly List<Transform> gotasFonte = new List<Transform>();
+        public readonly List<Transform> aneisFonte = new List<Transform>();
+        public readonly List<Transform> bandeirinhas = new List<Transform>();
+        public readonly List<Vector3> eixosBandeirinha = new List<Vector3>();
+        public readonly List<Quaternion> rotacoesBandeirinha =
+            new List<Quaternion>();
+        public readonly List<float> fasesBandeirinha = new List<float>();
+        public Transform aguaFonte;
+        public Transform brasa;
+        public Vector3 brasaEscalaBase = Vector3.one;
+        public Transform coracaoPortao;
+
+        void Update()
+        {
+            bool perto = heroi == null ||
+                (heroi.position - centro).sqrMagnitude < 60f * 60f;
+            if (raizDecoracao != null &&
+                raizDecoracao.activeSelf != perto)
+                raizDecoracao.SetActive(perto);
+            if (!perto) return;
+
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            float tempo = Time.time;
+            Vector3 heroiLocal = heroi != null
+                ? heroi.position - centro
+                : new Vector3(0f, 0f, -999f);
+
+            AtualizarFonte(tempo, dt);
+            AtualizarBandeirinhas(tempo);
+            if (brasa != null)
+            {
+                float pulso = 1f + Mathf.Sin(tempo * 6.3f) * 0.13f +
+                              Mathf.Sin(tempo * 11.7f) * 0.05f;
+                brasa.localScale = brasaEscalaBase * pulso;
+            }
+            if (coracaoPortao != null)
+            {
+                coracaoPortao.localPosition = new Vector3(0f,
+                    3.78f + Mathf.Sin(tempo * 2.4f) * 0.09f, 14.5f);
+                float pulso = 1f + Mathf.Sin(tempo * 4.8f) * 0.06f;
+                coracaoPortao.localScale = Vector3.one * pulso;
+            }
+            for (int i = 0; i < moradores.Count; i++)
+                AtualizarMorador(moradores[i], heroiLocal, tempo, dt);
+        }
+
+        void AtualizarFonte(float tempo, float dt)
+        {
+            if (aguaFonte != null)
+                aguaFonte.Rotate(0f, 7f * dt, 0f);
+            for (int i = 0; i < gotasFonte.Count; i++)
+            {
+                if (gotasFonte[i] == null) continue;
+                float ciclo = Mathf.Repeat(
+                    tempo * 0.5f + i / (float)gotasFonte.Count, 1f);
+                float ang = i * Mathf.PI * 2f / gotasFonte.Count + 0.3f;
+                float raio = 0.20f + 1.75f * ciclo;
+                // Arco da cuba alta (4,28) ate a agua de baixo
+                // (1,60), pousando dentro da bacia (r 1,95 < 2,6).
+                float y = 4.28f + 2.85f * ciclo - 5.50f * ciclo * ciclo;
+                gotasFonte[i].localPosition = new Vector3(
+                    Mathf.Cos(ang) * raio, y, Mathf.Sin(ang) * raio);
+                float largura = 0.15f + 0.07f * ciclo;
+                gotasFonte[i].localScale = new Vector3(
+                    largura, 0.27f - 0.09f * ciclo, largura);
+            }
+            for (int i = 0; i < aneisFonte.Count; i++)
+            {
+                if (aneisFonte[i] == null) continue;
+                float ciclo = Mathf.Repeat(tempo * 0.45f + i * 0.5f, 1f);
+                float diametro = 1.30f + 2.60f * ciclo;
+                aneisFonte[i].localScale =
+                    new Vector3(diametro, 0.03f, diametro);
+            }
+        }
+
+        void AtualizarBandeirinhas(float tempo)
+        {
+            int total = Mathf.Min(bandeirinhas.Count,
+                                  rotacoesBandeirinha.Count);
+            for (int i = 0; i < total; i++)
+            {
+                if (bandeirinhas[i] == null) continue;
+                float balanco = Mathf.Sin(
+                    tempo * 2.6f + fasesBandeirinha[i]) * 9f;
+                bandeirinhas[i].localRotation =
+                    Quaternion.AngleAxis(balanco, eixosBandeirinha[i]) *
+                    rotacoesBandeirinha[i];
+            }
+        }
+
+        void AtualizarMorador(Morador m, Vector3 heroiLocal,
+                              float tempo, float dt)
+        {
+            if (m.corpo == null) return;
+
+            // Freio suave perto do heroi (nunca empurra/bloqueia).
+            Vector3 paraHeroi = heroiLocal - m.posicaoRota;
+            paraHeroi.y = 0f;
+            float distHeroi = paraHeroi.magnitude;
+            float fator = Mathf.Clamp((distHeroi - 1.25f) / 1.45f, 0f, 1f);
+            if (m.pausa > 0f)
+            {
+                m.pausa -= dt;
+                fator = 0f;
+            }
+
+            Vector3 direcao = Vector3.zero;
+            if (fator > 0.001f)
+            {
+                if (m.anel)
+                {
+                    m.angulo += m.sentido * (m.velocidade / m.raioAnel) *
+                                fator * dt;
+                    m.posicaoRota = new Vector3(
+                        Mathf.Cos(m.angulo) * m.raioAnel, 0.16f,
+                        Mathf.Sin(m.angulo) * m.raioAnel);
+                    direcao = new Vector3(
+                        -Mathf.Sin(m.angulo) * m.sentido, 0f,
+                        Mathf.Cos(m.angulo) * m.sentido);
+                }
+                else if (m.rota != null && m.rota.Length > 1)
+                {
+                    Vector3 destino = m.rota[m.alvo] +
+                                      new Vector3(0f, 0.14f, 0f);
+                    Vector3 delta = destino - m.posicaoRota;
+                    delta.y = 0f;
+                    float distancia = delta.magnitude;
+                    float passo = m.velocidade * fator * dt;
+                    if (distancia <= Mathf.Max(passo, 0.05f))
+                    {
+                        m.posicaoRota = destino;
+                        bool ponta = m.alvo == 0 ||
+                                     m.alvo == m.rota.Length - 1;
+                        if (ponta)
+                        {
+                            m.direcaoRota = -m.direcaoRota;
+                            m.pausa = 1.8f + Mathf.Repeat(m.fase, 1.7f);
+                        }
+                        m.alvo = Mathf.Clamp(m.alvo + m.direcaoRota, 0,
+                                             m.rota.Length - 1);
+                    }
+                    else
+                    {
+                        direcao = delta / distancia;
+                        m.posicaoRota += direcao * passo;
+                    }
+                }
+            }
+
+            // Desvio lateral: sai da frente do heroi sem sair da
+            // rota (volta sozinho quando o heroi afasta).
+            Vector3 desvioAlvo = Vector3.zero;
+            if (distHeroi < 2.7f && distHeroi > 0.01f)
+                desvioAlvo = -paraHeroi / distHeroi *
+                             Mathf.Min(1.35f, (2.7f - distHeroi) * 0.62f);
+            m.desvio = Vector3.Lerp(m.desvio, desvioAlvo,
+                                    1f - Mathf.Exp(-5f * dt));
+
+            bool andando = fator > 0.08f;
+            float bob = andando
+                ? Mathf.Abs(Mathf.Sin(tempo * 7f + m.fase)) * 0.07f
+                : Mathf.Sin(tempo * 2f + m.fase) * 0.02f;
+            m.corpo.localPosition = m.posicaoRota + m.desvio +
+                                    new Vector3(0f, bob, 0f);
+
+            // Olha p/ onde anda; parado perto do heroi, olha p/ ele.
+            Vector3 olhar = direcao;
+            if (!andando && distHeroi < 4.5f && distHeroi > 0.05f)
+                olhar = paraHeroi / distHeroi;
+            if (olhar.sqrMagnitude > 0.01f)
+            {
+                Quaternion alvoRot = Quaternion.LookRotation(olhar);
+                m.corpo.localRotation = Quaternion.Slerp(
+                    m.corpo.localRotation, alvoRot,
+                    1f - Mathf.Exp(-6f * dt));
+            }
+
+            float balanco = andando
+                ? Mathf.Sin(tempo * 7f + m.fase) * 26f * fator
+                : Mathf.Sin(tempo * 2f + m.fase) * 4f;
+            if (m.bracoE != null)
+                m.bracoE.localRotation =
+                    Quaternion.Euler(balanco, 0f, -7f);
+            if (m.bracoD != null)
+                m.bracoD.localRotation =
+                    Quaternion.Euler(-balanco, 0f, 7f);
+            if (m.pernaE != null)
+                m.pernaE.localRotation =
+                    Quaternion.Euler(-balanco * 0.8f, 0f, 0f);
+            if (m.pernaD != null)
+                m.pernaD.localRotation =
+                    Quaternion.Euler(balanco * 0.8f, 0f, 0f);
         }
     }
 }

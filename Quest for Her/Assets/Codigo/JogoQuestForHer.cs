@@ -210,12 +210,15 @@ namespace QuestForHer
                 zoom = Mathf.Clamp(zoom - EntradaQuest.ZoomDelta * 0.0009f, 0.60f, 1.70f);
 
             AtualizarEntrada();
+            if (tela == Tela.Titulo && sons != null)
+                sons.PrecarregarProximoEssencial();
             AtualizarTemaMusica();
             VerificarAnuncioEvento();
             AtualizarVilarejoInterno();
             AtualizarCamera();
             if (roleta != null)
                 roleta.Mostrar(tela == Tela.Mapa && !mapaMundiAberto && !menuPausa &&
+                               !painelConquistas &&
                                !mensagemAberta && !promptAberto && !bauAberto);
             if (pedestalHeroi != null)
                 pedestalHeroi.SetActive(tela == Tela.Mapa);
@@ -317,6 +320,7 @@ namespace QuestForHer
                               mensagemAberta + "|" + promptAberto + "|" + bauAberto + "|" +
                               dialogoAberto + "|" + mapaMundiAberto + "|" +
                               painelHabilidades + "|" + painelMissoes + "|" +
+                              painelConquistas + "|" +
                               mostrandoItensBatalha + "|" + confirmarNovoJogo + "|" +
                               abaBolsa + "|" + slotBolsa + "|" +
                               estadoMapa;
@@ -345,29 +349,30 @@ namespace QuestForHer
                 if (EntradaQuest.Start || EntradaQuest.Voltar)
                 {
                     mapaMundiAberto = false;
-                    sons.Tocar("clique");
+                    sons.Tocar("voltar");
                 }
                 return;
             }
             if (EntradaQuest.Start &&
                 (tela == Tela.Mapa || tela == Tela.VilarejoInterno) &&
                 !mensagemAberta && !promptAberto && !bauAberto && !dialogoAberto &&
-                !menuPausa && !painelHabilidades && !painelMissoes)
+                !menuPausa && !painelHabilidades && !painelMissoes &&
+                !painelConquistas)
             {
                 mapaMundiAberto = true;
-                sons.Tocar("clique");
+                sons.Tocar("confirmar");
                 return;
             }
 
             if (EntradaQuest.Bolsa && !mensagemAberta && !promptAberto &&
                 !bauAberto && !dialogoAberto && !menuPausa &&
-                !painelHabilidades && !painelMissoes &&
+                !painelHabilidades && !painelMissoes && !painelConquistas &&
                 ((tela == Tela.Mapa &&
                   estadoMapa == EstadoMapa.AguardandoRoleta) ||
                  tela == Tela.VilarejoInterno))
             {
                 AbrirBolsa(tela == Tela.VilarejoInterno ? 4 : 2, 1);
-                sons.Tocar("clique");
+                sons.Tocar("confirmar");
                 return;
             }
 
@@ -383,6 +388,11 @@ namespace QuestForHer
                     if (mensagemAberta) FecharMensagem();
                     else ResponderPrompt(false);
                 }
+                return;
+            }
+            if (painelConquistas)
+            {
+                AtualizarEntradaConquistas();
                 return;
             }
             if (dialogoAberto)
@@ -407,12 +417,26 @@ namespace QuestForHer
             }
             if (menuPausa)
             {
-                NavegarFoco();
+                // Lote 9: esquerda/direita nas linhas de volume
+                // (foco 4 = musica, 5 = efeitos) ajusta em vez de
+                // navegar; cima/baixo continuam navegando.
+                if (EntradaQuest.Direcao.x != 0f &&
+                    (focoIndice == 4 || focoIndice == 5))
+                {
+                    float delta = EntradaQuest.Direcao.x > 0f ? 0.1f : -0.1f;
+                    if (focoIndice == 4) sons.AjustarVolumeMusica(delta);
+                    else
+                    {
+                        sons.AjustarVolumeEfeitos(delta);
+                        sons.Tocar("confirmar");
+                    }
+                }
+                else NavegarFoco();
                 if (EntradaQuest.Confirmar) confirmarPendente = true;
                 if (EntradaQuest.Voltar)
                 {
                     menuPausa = false;
-                    sons.Tocar("clique");
+                    sons.Tocar("voltar");
                 }
                 return;
             }
@@ -425,7 +449,7 @@ namespace QuestForHer
                 {
                     painelHabilidades = false;
                     painelMissoes = false;
-                    sons.Tocar("clique");
+                    sons.Tocar("voltar");
                 }
                 return;
             }
@@ -466,7 +490,7 @@ namespace QuestForHer
                         if (EntradaQuest.Voltar)
                         {
                             menuPausa = true;
-                            sons.Tocar("clique");
+                            sons.Tocar("confirmar");
                         }
                     }
                     // Girando/Movendo/EscolhendoCaminho: direcao e lida
@@ -478,7 +502,7 @@ namespace QuestForHer
                     if (EntradaQuest.Voltar)
                     {
                         menuPausa = true;
-                        sons.Tocar("clique");
+                        sons.Tocar("confirmar");
                     }
                     break;
             }
@@ -491,12 +515,13 @@ namespace QuestForHer
             int total = botoesHabilitadosUltimo.Count;
             if (total == 0) return;
             int passo = (dir.x > 0f || dir.y < 0f) ? 1 : -1;
+            int focoAntes = focoIndice;
             for (int i = 0; i < total; i++)
             {
                 focoIndice = (focoIndice + passo + total) % total;
                 if (botoesHabilitadosUltimo[focoIndice]) break;
             }
-            sons.Tocar("clique");
+            if (focoIndice != focoAntes) sons.Tocar("foco");
         }
 
         void FecharMensagem()
@@ -504,7 +529,7 @@ namespace QuestForHer
             mensagemAberta = false;
             Action acao = aoFecharMensagem;
             aoFecharMensagem = null;
-            sons.Tocar("clique");
+            sons.Tocar("confirmar");
             if (acao != null) acao();
         }
 
@@ -514,7 +539,7 @@ namespace QuestForHer
             Action acao = sim ? aoPromptSim : aoPromptNao;
             aoPromptSim = null;
             aoPromptNao = null;
-            sons.Tocar("clique");
+            sons.Tocar(sim ? "confirmar" : "voltar");
             if (acao != null) acao();
         }
 
@@ -592,6 +617,13 @@ namespace QuestForHer
                     s.versao = 5;
                     s.Normalizar();
                 }
+                if (s.versao < 6)
+                {
+                    // Lote 9: contadores de conquistas aditivos; o
+                    // progresso que ja existe conta inteiro.
+                    s.Normalizar();
+                    s.versao = 6;
+                }
                 if (s.casaAtual < 0 || s.casaAtual >= mapa.Casas.Count) s.casaAtual = 0;
                 s.hp = Mathf.Clamp(s.hp, 1, Regras.HpMax(s));
                 s.mp = Mathf.Clamp(s.mp, 0, Regras.MpMax(s));
@@ -667,6 +699,7 @@ namespace QuestForHer
                 MostrarViajanteVisual(casa);
             }
             Toast("Bem-vindo de volta!"); // objetivo ja esta no painel do topo
+            VerificarConquistas(); // retroativo do save atual, com resumo
         }
 
         void RecriarHeroiVisual()
@@ -917,7 +950,7 @@ namespace QuestForHer
             }
             roleta.DefinirRotacao(alvo);
             roletaMostrado = total;
-            sons.Tocar("moeda");
+            sons.Tocar("roletaParada");
             if (total != valor)
                 Toast("Roleta: " + valor + " + " + (total - valor) +
                       (EventoAtivo(2) && save.TemHabilidade(1)
@@ -1110,6 +1143,7 @@ namespace QuestForHer
             save.turnos++;
             estadoMapa = EstadoMapa.AguardandoRoleta;
             Salvar();
+            VerificarConquistas();
             ResolverCasaAtual();
             if (save.semanaEvento != SemanaAtual())
             {
@@ -1372,6 +1406,7 @@ namespace QuestForHer
                 }
             }
             texto += AplicarChuvaAbencoada();
+            texto += RegistrarEventoVivido();
             Salvar();
             MostrarMensagem(titulo, texto);
         }
@@ -1402,7 +1437,7 @@ namespace QuestForHer
                 bauResultado++;
             }
             bauDestaque = UnityEngine.Random.Range(0, BauRotulos.Length);
-            sons.Tocar("chave");
+            sons.Tocar("bauAbrir");
             StartCoroutine(GirarRoletinhaBau(casa));
         }
 
@@ -1422,7 +1457,8 @@ namespace QuestForHer
             bauDestaque = bauResultado;
             bauGirando = false;
             bauTexto = AplicarResultadoBau(casa, bauResultado) +
-                       RegistrarProgressoMissao(3, casa.regiao);
+                       RegistrarProgressoMissao(3, casa.regiao) +
+                       RegistrarBauAberto();
             Salvar();
         }
 
@@ -1435,7 +1471,7 @@ namespace QuestForHer
                     int ouro = UnityEngine.Random.Range(80, 201) + casa.nivel * 18;
                     if (EventoAtivo(4)) ouro = Mathf.RoundToInt(ouro * 1.5f);
                     save.ouro += ouro;
-                    sons.Tocar("moeda");
+                    sons.Tocar("bauPremio");
                     return "O baú estava cheio de moedas: +" + ouro + " de ouro!" +
                            (EventoAtivo(4) ? " (Semana da Fortuna!)" : "") +
                            RegistrarProgressoMissao(6, casa.regiao, ouro);
@@ -1443,15 +1479,16 @@ namespace QuestForHer
                 case 1:
                     save.itens[0] += 2;
                     save.itens[1] += 1;
-                    sons.Tocar("moeda");
+                    sons.Tocar("bauPremio");
                     return "Poções guardadas com carinho: +2 Poção de Vida e +1 Poção de Mana!";
                 case 2:
                     save.itens[3]++;
-                    sons.Tocar("chave");
+                    sons.Tocar("bauPremio");
                     return "Um tesouro raro: Elixir! Recupera todo o HP e MP.";
                 case 3:
                 {
                     int id = Catalogo.SortearEquipamento(save, casa.regiao, 1);
+                    sons.Tocar("bauPremio");
                     return "Equipamento no baú!" + GanharEquipamento(id);
                 }
                 case 4:
@@ -1463,16 +1500,16 @@ namespace QuestForHer
                     {
                         int perda = Mathf.Min(save.ouro, UnityEngine.Random.Range(40, 121));
                         save.ouro -= perda;
-                        sons.Tocar("negado");
+                        sons.Tocar("armadilha");
                         return "Era uma armadilha! Um ladrãozinho levou " + perda +
                                " de ouro carregado.";
                     }
                     int dano = Mathf.RoundToInt(Regras.HpMax(save) * 0.12f);
                     save.hp = Mathf.Max(1, save.hp - dano);
-                    sons.Tocar("dano");
+                    sons.Tocar("armadilha");
                     return "Era uma armadilha de agulhas: -" + dano + " de HP!";
                 case 6:
-                    sons.Tocar("negado");
+                    sons.Tocar("bauVazio");
                     return "O baú estava vazio... alguém passou aqui antes.";
                 default:
                 {
@@ -1481,7 +1518,7 @@ namespace QuestForHer
                     int item = UnityEngine.Random.Range(0, 3);
                     save.ouro += ouro;
                     save.itens[item]++;
-                    sons.Tocar("moeda");
+                    sons.Tocar("bauPremio");
                     return "Tesouro completo: +" + ouro + " de ouro e " +
                            Catalogo.Itens[item].nome + "!" +
                            (EventoAtivo(4) ? " (Semana da Fortuna!)" : "") +
@@ -1493,7 +1530,7 @@ namespace QuestForHer
         void FecharBau()
         {
             bauAberto = false;
-            sons.Tocar("clique");
+            sons.Tocar("voltar");
             if (giroExtraPendente)
             {
                 giroExtraPendente = false;
@@ -1570,6 +1607,8 @@ namespace QuestForHer
                 Vector3 direcao = direita * entrada.x + frente * entrada.y;
                 if (direcao.sqrMagnitude > 1f) direcao.Normalize();
                 tempoAndandoInterno += Time.deltaTime;
+                if (tempoAndandoInterno % 0.32f < Time.deltaTime)
+                    sons.Tocar("passo", 0.6f);
                 Vector3 pos = heroiT.position + direcao * 9.5f * Time.deltaTime;
                 Vector3 centro = MapaQuest.CentroVilarejoInterno;
                 pos.x = Mathf.Clamp(pos.x, centro.x - 31f, centro.x + 31f);
@@ -1631,7 +1670,7 @@ namespace QuestForHer
         void InteragirVilarejoInterno()
         {
             if (pontoProximo == null) return;
-            sons.Tocar("clique");
+            sons.Tocar("confirmar");
             switch (pontoProximo.id)
             {
                 case "mercado": AbrirServicoVilarejo(1); break;
@@ -1760,7 +1799,7 @@ namespace QuestForHer
                 save.hp = Mathf.Min(Regras.HpMax(save), save.hp + curaHp);
                 save.mp = Mathf.Min(Regras.MpMax(save), save.mp + curaMp);
                 texto += "\nSUBIU PARA O NÍVEL " + save.nivel + "! HP/MP máximos aumentaram.";
-                sons.Tocar("vitoria");
+                sons.Tocar("subiuNivel");
             }
             return texto;
         }
