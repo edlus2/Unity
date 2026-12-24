@@ -16,8 +16,9 @@ public class LiderController : MonoBehaviour
     public GameObject modeloNaveZumbi;       // Arraste o filho Zumbi_Nave aqui no Inspector
     public GameObject modeloCorpoTerrestre; // Opcional: arraste o visual de chão aqui se separar em filho
     [Tooltip("Modelo 3D da nave do líder (FBX). Se ficar vazio, o jogo procura " +
-             "Assets/Resources/Modelos3D/Naves/Nave_Padrao.fbx (antiga " +
-             "NaveLider.fbx) automaticamente. " +
+             "Assets/Resources/Modelos3D/Naves/Padrao/Nave_Padrao.fbx " +
+             "(aceita tambem em Naves/ e o nome antigo NaveLider.fbx) " +
+             "automaticamente. " +
              "O modelo próprio do personagem (Naves/Nave_<id>_<Nome>.fbx, " +
              "antigo Voo_<id>.fbx) tem " +
              "prioridade sobre este campo. Pousado continua a mesma nave, " +

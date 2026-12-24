@@ -668,14 +668,31 @@ public class HUDXbox : MonoBehaviour
         // Caminhão Médico (tropa 12): retrato próprio
         // Retratos/Tropa_12_CaminhaoMedico.png quando existir;
         // sem ele, emblema verde da paleta (sem reaproveitar outro).
-        // Batedora ET (tropa 11) reaproveita o retrato do personagem
-        // 1 enquanto não houver retrato próprio Tropa_11_ET.
+        // ET (tropa 11): retrato próprio Tropa_11_ET.png (reserva
+        // Tropa_11.png); sem ele, reaproveita o do personagem 1.
         if (retrato == null && tropaId == SoldadoETOrbit.IdTropa)
             retrato = ObterRetratoLider(1); // personagem Batedora ET
         if (retrato != null) return retrato;
         return (iconesSoldados != null && tropaId >= 0 &&
                 tropaId < iconesSoldados.Length)
             ? iconesSoldados[tropaId] : null;
+    }
+
+    // Retrato do comandante inimigo (cartao superior direito da
+    // batalha): Modelos3D/Retratos/Comandante_Inimigo.png; reservas
+    // Retrato_Inimigo e Inimigo na mesma pasta. Sem arquivo, null e
+    // o cartao volta ao icone/sigla de sempre (X).
+    private Texture2D ObterRetratoInimigo()
+    {
+        Texture2D retrato = ObterImagemResources(
+            "Modelos3D/Retratos/Comandante_Inimigo");
+        if (retrato == null)
+            retrato = ObterImagemResources(
+                "Modelos3D/Retratos/Retrato_Inimigo");
+        if (retrato == null)
+            retrato = ObterImagemResources(
+                "Modelos3D/Retratos/Inimigo");
+        return retrato;
     }
 
     // Imagem do poder: primeiro a do personagem equipado
@@ -10543,7 +10560,7 @@ public class HUDXbox : MonoBehaviour
             true, iconePatenteBatalha);
         InimigoIA inimigoTopo = RegistroOrbit.Inimigo;
         DesenharCartaoComandante(new Rect(w - 294f, 8f, 282f, 62f),
-            null,
+            ObterRetratoInimigo(),
             modoOndaTopo ? "Ondas Inimigas" : "Comandante Inimigo",
             modoOndaTopo
                 ? textoOndaTopo

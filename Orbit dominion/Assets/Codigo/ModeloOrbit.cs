@@ -483,6 +483,14 @@ public static class ModeloOrbit
             return new[] { "Personagens", "Naves" };
         if (nomeModelo.StartsWith("Skin_"))
             return new[] { "Skins", "Skin" };
+        // Organizacao restante (24/12): as pastas reais do Edlu sao
+        // bases/ e decoracoes/ em minusculas; o padrao e Bases/ e
+        // Decoracoes/. Os dois jeitos valem, novo primeiro, para ele
+        // renomear pelo Unity quando quiser sem quebrar nada.
+        if (nomeModelo.StartsWith("Base_"))
+            return new[] { "Bases", "bases" };
+        if (nomeModelo.StartsWith("Decoracao_"))
+            return new[] { "Decoracoes", "decoracoes" };
         string sub = SubpastaDoModelo(nomeModelo);
         return sub != null ? new[] { sub } : new string[0];
     }
@@ -872,6 +880,14 @@ public static class ModeloOrbit
                             textura = Resources.Load<Texture2D>(
                                 "Modelos3D/Texturas/" + tipo + "/" +
                                 nomeTextura + "_Color");
+                            // Mesmo cuidado das pastas de modelo
+                            // (24/12): textura em pasta minuscula
+                            // (bases/, decoracoes/) tambem vale.
+                            if (textura == null)
+                                textura = Resources.Load<Texture2D>(
+                                    "Modelos3D/Texturas/" +
+                                    tipo.ToLowerInvariant() + "/" +
+                                    nomeTextura + "_Color");
                         }
                         if (textura == null)
                             textura = Resources.Load<Texture2D>(
