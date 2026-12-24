@@ -127,7 +127,7 @@ namespace QuestForHer
                     estiloBotao.normal.background = texBotao;
                     estiloBotao.hover.background = texBotao;
                     estiloBotao.active.background = texBotao;
-                    estiloBotao.border = new RectOffset(18, 18, 18, 18);
+                    estiloBotao.border = new RectOffset(92, 92, 40, 40); // Lote 13: casa c/ 9 fatias
                     estiloBotaoGrande.normal.background = texBotao;
                     estiloBotaoGrande.hover.background = texBotao;
                     estiloBotaoGrande.active.background = texBotao;
@@ -272,9 +272,21 @@ namespace QuestForHer
                                  mouseAnterior) > 3f)
                 focoIndice = indice;
             focado = GUI.enabled && indice == focoIndice;
+            // Lote 13: foco/hover so moldura e brilho de borda, fora
+            // do retangulo (nunca cobre texto nem a base do kit):
+            // halo dourado suave + filete aceso no foco, filete
+            // claro fino no hover.
             if (focado)
-                MolduraRetangulo(rect, new Color(1f, 0.82f, 0.30f, 0.98f),
+            {
+                float halo = 7f * escalaUI;
+                MolduraRetangulo(
+                    new Rect(rect.x - halo, rect.y - halo,
+                             rect.width + halo * 2f,
+                             rect.height + halo * 2f),
+                    new Color(1f, 0.78f, 0.25f, 0.35f), 5f * escalaUI);
+                MolduraRetangulo(rect, new Color(1f, 0.85f, 0.35f, 0.98f),
                                  3.5f * escalaUI);
+            }
             else if (sobre)
                 MolduraRetangulo(rect, new Color(1f, 0.95f, 0.80f, 0.85f),
                                  2f * escalaUI);
@@ -292,14 +304,151 @@ namespace QuestForHer
             return false;
         }
 
+        // Lote 13: base do kit em 9 fatias (9-slice). As pecas novas
+        // (1024x224 botoes, 1024x560 painel) tem ornamento so nos
+        // cantos e miolo liso: os cantos desenham no tamanho fixo
+        // da escala e so o miolo estica, entao o mesmo PNG serve
+        // do botao de menu (260x54) a linha larga da Bolsa sem
+        // achatar rebites nem moldura. fracaoX/fracaoY = fatia do
+        // PNG que e canto (botoes 92/1024 e 40/224; painel 92/1024
+        // e 78/560). Sem o PNG retorna false (fallback por codigo).
+        bool DesenharBase9Fatias(string nome, Rect rect,
+                                 float fracaoX, float fracaoY,
+                                 float bordaX, float bordaY)
+        {
+            Texture2D tex = ModelosQuest.TexturaInterface(nome);
+            if (tex == null) return false;
+            float bx = Mathf.Min(bordaX, rect.width * 0.32f);
+            float by = Mathf.Min(bordaY, rect.height * 0.32f);
+            float[] dx = { rect.x, rect.x + bx, rect.xMax - bx };
+            float[] dw = { bx, rect.width - bx * 2f, bx };
+            float[] dy = { rect.y, rect.y + by, rect.yMax - by };
+            float[] dh = { by, rect.height - by * 2f, by };
+            float[] ux = { 0f, fracaoX, 1f - fracaoX };
+            float[] uw = { fracaoX, 1f - fracaoX * 2f, fracaoX };
+            // v do GUI e de baixo para cima: topo do PNG = v alto.
+            float[] vy = { 1f - fracaoY, fracaoY, 0f };
+            float[] vh = { fracaoY, 1f - fracaoY * 2f, fracaoY };
+            for (int j = 0; j < 3; j++)
+                for (int i = 0; i < 3; i++)
+                    GUI.DrawTextureWithTexCoords(
+                        new Rect(dx[i], dy[j], dw[i], dh[j]), tex,
+                        new Rect(ux[i], vy[j], uw[i], vh[j]));
+            return true;
+        }
+
+        bool DesenharBaseBotao(string nome, Rect rect)
+        {
+            return DesenharBase9Fatias(nome, rect, 92f / 1024f,
+                                       40f / 224f,
+                                       30f * escalaUI, 15f * escalaUI);
+        }
+
+        // Madeira/dourado desenhado por codigo (Lote 13), na mesma
+        // direcao da foto-alvo e das pecas do kit: sombra suave,
+        // miolo em degrade de nogueira com veio e emenda de tabua,
+        // moldura dourada em bisel (topo claro, base escura),
+        // filete interno e rebites nos cantos. E o fallback de
+        // botao e painel quando o zip nao foi extraido: bonito sem
+        // imagem, texto do codigo por cima uma vez so.
+        void DesenharMadeiraCodigo(Rect rect, Color topo, Color baseCor,
+                                   bool destaque)
+        {
+            float e = escalaUI;
+            // Sombra projetada (so embaixo, nao vaza para os lados)
+            GUI.DrawTexture(new Rect(rect.x + 2f * e, rect.y + 4f * e,
+                                     rect.width, rect.height),
+                            TexCor(new Color(0f, 0f, 0f, 0.32f)));
+            // Miolo: faixas horizontais em degrade topo claro ->
+            // base escura, como a luz batendo na madeira.
+            int faixas = 14;
+            for (int i = 0; i < faixas; i++)
+            {
+                float t = (float)i / (faixas - 1);
+                Color cor = Color.Lerp(topo, baseCor, t);
+                GUI.DrawTexture(new Rect(rect.x,
+                                         rect.y + rect.height * i / faixas,
+                                         rect.width,
+                                         rect.height / faixas + 1f),
+                                TexCor(cor));
+            }
+            // Veio: linhas finas deterministas (sem piscar entre
+            // frames), claras e escuras alternadas.
+            for (int i = 0; i < 9; i++)
+            {
+                float fy = 0.10f + 0.10f * i +
+                           0.018f * Mathf.Sin(i * 2.7f);
+                float inicio = 0.05f + 0.06f * ((i * 37) % 5);
+                float fim = 0.95f - 0.05f * ((i * 53) % 4);
+                Color veio = i % 2 == 0
+                    ? new Color(0f, 0f, 0f, 0.10f)
+                    : new Color(1f, 0.85f, 0.60f, 0.07f);
+                GUI.DrawTexture(new Rect(rect.x + rect.width * inicio,
+                                         rect.y + rect.height * fy,
+                                         rect.width * (fim - inicio),
+                                         Mathf.Max(1f, 1.4f * e)),
+                                TexCor(veio));
+            }
+            // Emenda de tabua no meio (so em peca alta o bastante)
+            if (rect.height > 84f * e)
+                GUI.DrawTexture(new Rect(rect.x + 8f * e,
+                                         rect.center.y,
+                                         rect.width - 16f * e,
+                                         Mathf.Max(1f, 1.6f * e)),
+                                TexCor(new Color(0f, 0f, 0f, 0.20f)));
+            // Moldura dourada em bisel: contorno escuro, topo
+            // aceso, base em sombra, laterais no meio-tom.
+            float b = Mathf.Max(2.5f, 4f * e);
+            Color ouroClaro = new Color(1f, 0.84f, 0.42f);
+            Color ouro = new Color(0.88f, 0.66f, 0.28f);
+            Color ouroEscuro = new Color(0.62f, 0.43f, 0.16f);
+            MolduraRetangulo(rect, new Color(0.30f, 0.19f, 0.08f), b);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, b),
+                            TexCor(ouroClaro));
+            GUI.DrawTexture(new Rect(rect.x, rect.yMax - b,
+                                     rect.width, b), TexCor(ouroEscuro));
+            GUI.DrawTexture(new Rect(rect.x, rect.y, b, rect.height),
+                            TexCor(ouro));
+            GUI.DrawTexture(new Rect(rect.xMax - b, rect.y, b,
+                                     rect.height), TexCor(ouro));
+            // Filete interno dourado (o pinstripe das pecas do kit)
+            float recuo = 7f * e;
+            if (rect.width > recuo * 4f && rect.height > recuo * 3f)
+                MolduraRetangulo(
+                    new Rect(rect.x + recuo, rect.y + recuo,
+                             rect.width - recuo * 2f,
+                             rect.height - recuo * 2f),
+                    destaque ? new Color(1f, 0.86f, 0.45f, 0.95f)
+                             : new Color(0.92f, 0.72f, 0.34f, 0.70f),
+                    destaque ? 2.2f * e : 1.6f * e);
+            // Rebites dourados nos quatro cantos
+            float rebite = Mathf.Min(11f * e, rect.height * 0.22f);
+            if (rebite >= 5f)
+            {
+                float m = 9f * e;
+                float[] rx = { rect.x + m, rect.xMax - m - rebite };
+                float[] ry = { rect.y + m, rect.yMax - m - rebite };
+                for (int j = 0; j < 2; j++)
+                    for (int i = 0; i < 2; i++)
+                    {
+                        Rect r = new Rect(rx[i], ry[j], rebite, rebite);
+                        Circulo(r, ouroEscuro);
+                        float miolo = rebite * 0.62f;
+                        Circulo(new Rect(r.center.x - miolo / 2f,
+                                         r.center.y - miolo / 2f - 1f,
+                                         miolo, miolo), ouroClaro);
+                    }
+            }
+        }
+
         // Fundo unico do kit (BotaoAcao ou madeira por codigo),
-        // com moldura interna dourada no destaque/selecionado e
         // apagado quando desabilitado. Usado pelo Botao e pelas
         // linhas selecionaveis da Bolsa, sem desenhar imagem 2x.
         // imagem = peca especifica do kit (BotaoEquipar verde,
         // BotaoAbaAtiva ambar); sem ela, focado usa BotaoAcaoFoco
-        // (madeira clara com aro dourado aceso) e o resto BotaoAcao.
-        // Sem nenhum PNG, madeira por codigo (fallback de sempre).
+        // (mesma geometria, so moldura/brilho mais acesos) e o
+        // resto BotaoAcao, sempre em 9 fatias. Sem nenhum PNG,
+        // madeira por codigo no mesmo tom da variante.
         void FundoBotaoKit(Rect rect, bool grande, bool habilitado,
                            bool focado, string imagem = null)
         {
@@ -307,37 +456,41 @@ namespace QuestForHer
             if (!habilitado)
                 GUI.color = new Color(0.55f, 0.55f, 0.58f, 0.80f);
             else if (focado && imagem == null)
-                GUI.color = new Color(1f, 0.96f, 0.82f, 1f);
+                GUI.color = new Color(1f, 0.97f, 0.88f, 1f);
             bool desenhou = imagem != null &&
-                DesenharImagemInterface(imagem, rect);
+                DesenharBaseBotao(imagem, rect);
             if (!desenhou && focado && habilitado)
-                desenhou = DesenharImagemInterface("BotaoAcaoFoco", rect);
-            if (!desenhou && !DesenharImagemInterface("BotaoAcao", rect))
+                desenhou = DesenharBaseBotao("BotaoAcaoFoco", rect);
+            if (!desenhou && !DesenharBaseBotao("BotaoAcao", rect))
             {
-                GUI.DrawTexture(rect, TexCor(grande
-                    ? new Color(0.62f, 0.42f, 0.18f, 0.98f)
-                    : new Color(0.46f, 0.31f, 0.17f, 0.97f)));
-                float borda = 3f * escalaUI;
-                Color dourado = new Color(0.92f, 0.72f, 0.30f);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, borda),
-                                TexCor(dourado));
-                GUI.DrawTexture(new Rect(rect.x, rect.yMax - borda,
-                                         rect.width, borda), TexCor(dourado));
-                GUI.DrawTexture(new Rect(rect.x, rect.y, borda, rect.height),
-                                TexCor(dourado));
-                GUI.DrawTexture(new Rect(rect.xMax - borda, rect.y,
-                                         borda, rect.height), TexCor(dourado));
+                // Fallback por codigo, tom por variante: equipar
+                // verde, aba ativa ambar, destaque/grande mais
+                // claro, comum nogueira escura da foto-alvo.
+                Color topo, baseCor;
+                if (imagem == "BotaoEquipar")
+                {
+                    topo = new Color(0.16f, 0.42f, 0.26f, 0.98f);
+                    baseCor = new Color(0.08f, 0.28f, 0.17f, 0.98f);
+                }
+                else if (imagem == "BotaoAbaAtiva" || grande)
+                {
+                    topo = new Color(0.66f, 0.42f, 0.20f, 0.98f);
+                    baseCor = new Color(0.46f, 0.27f, 0.13f, 0.98f);
+                }
+                else
+                {
+                    topo = new Color(0.52f, 0.33f, 0.18f, 0.98f);
+                    baseCor = new Color(0.35f, 0.21f, 0.11f, 0.98f);
+                }
+                if (focado && habilitado)
+                {
+                    topo = Color.Lerp(topo, Color.white, 0.14f);
+                    baseCor = Color.Lerp(baseCor, Color.white, 0.10f);
+                }
+                DesenharMadeiraCodigo(rect, topo, baseCor,
+                                      grande || focado);
             }
             GUI.color = corAnterior;
-            if (grande && habilitado && imagem == null)
-            {
-                float recuo = 5f * escalaUI;
-                MolduraRetangulo(
-                    new Rect(rect.x + recuo, rect.y + recuo,
-                             rect.width - recuo * 2f,
-                             rect.height - recuo * 2f),
-                    new Color(1f, 0.82f, 0.30f, 0.95f), 2.5f * escalaUI);
-            }
         }
 
         // Botao do kit madeira/dourado (Lote 8): fundo BotaoAcao
@@ -448,44 +601,25 @@ namespace QuestForHer
         }
 
         // Painel de madeira com moldura dourada, no espirito da
-        // referencia v2: imagem PainelMadeira do kit se existir,
-        // senao desenhado por codigo (sem copiar arte).
+        // foto-alvo do Lote 13: imagem PainelMadeira do kit em
+        // 9 fatias se existir (cantos sem achatar, do painel do
+        // HUD a placa GIRAR ROLETA), senao a mesma madeira
+        // desenhada por codigo. So faixa muito fina (pilula de
+        // stats) fica no codigo, onde ornamento nao le.
         void PainelMadeira(Rect rect)
         {
-            // Faixa fina/baixa (placa do mapa, pilula, stats): a
-            // imagem do kit esticada achata os ornamentos dos
-            // cantos; nesses tamanhos a madeira por codigo, no
-            // mesmo tom e com a mesma moldura dourada, le melhor.
-            bool faixaFina = rect.height < 72f * escalaUI ||
-                             rect.width < 170f * escalaUI;
+            // 32: a placa GIRAR ROLETA (36 na escala) e a faixa do
+            // titulo da roleta (39) tambem ganham a imagem.
+            bool faixaFina = rect.height < 32f * escalaUI ||
+                             rect.width < 110f * escalaUI;
             if (!faixaFina &&
-                DesenharImagemInterface("PainelMadeira", rect))
+                DesenharBase9Fatias("PainelMadeira", rect,
+                                    92f / 1024f, 78f / 560f,
+                                    30f * escalaUI, 24f * escalaUI))
                 return;
-            GUI.DrawTexture(rect, TexCor(new Color(0.36f, 0.23f, 0.13f, 0.97f)));
-            float b = 5f * escalaUI;
-            Color dourado = new Color(0.85f, 0.65f, 0.28f, 1f);
-            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, b), TexCor(dourado));
-            GUI.DrawTexture(new Rect(rect.x, rect.yMax - b, rect.width, b), TexCor(dourado));
-            GUI.DrawTexture(new Rect(rect.x, rect.y, b, rect.height), TexCor(dourado));
-            GUI.DrawTexture(new Rect(rect.xMax - b, rect.y, b, rect.height), TexCor(dourado));
-            // Veios da madeira
-            for (int i = 1; i <= 3; i++)
-            {
-                float y = rect.y + rect.height * i / 4f;
-                GUI.DrawTexture(new Rect(rect.x + b, y, rect.width - b * 2f, 2f),
-                                TexCor(new Color(0.28f, 0.18f, 0.10f, 0.55f)));
-            }
-            // Pregos nos cantos
-            float prego = 9f * escalaUI;
-            Circulo(new Rect(rect.x + 6f * escalaUI, rect.y + 6f * escalaUI, prego, prego),
-                    new Color(0.55f, 0.42f, 0.22f));
-            Circulo(new Rect(rect.xMax - 6f * escalaUI - prego, rect.y + 6f * escalaUI, prego, prego),
-                    new Color(0.55f, 0.42f, 0.22f));
-            Circulo(new Rect(rect.x + 6f * escalaUI, rect.yMax - 6f * escalaUI - prego, prego, prego),
-                    new Color(0.55f, 0.42f, 0.22f));
-            Circulo(new Rect(rect.xMax - 6f * escalaUI - prego,
-                             rect.yMax - 6f * escalaUI - prego, prego, prego),
-                    new Color(0.55f, 0.42f, 0.22f));
+            DesenharMadeiraCodigo(rect,
+                new Color(0.50f, 0.32f, 0.18f, 0.97f),
+                new Color(0.33f, 0.20f, 0.11f, 0.97f), false);
         }
 
         // Retrato circular provisorio do heroi (pai/mãe das
@@ -497,6 +631,22 @@ namespace QuestForHer
             float m = rect.width * 0.07f;
             Rect dentro = new Rect(rect.x + m, rect.y + m,
                                    rect.width - m * 2f, rect.height - m * 2f);
+            // Lote 13: retrato do kit (Pai/Mae conforme o heroi);
+            // sem o PNG, o desenho por codigo abaixo continua.
+            if (DesenharImagemInterface(
+                    pai ? "RetratoPai" : "RetratoMae", dentro))
+            {
+                float seloKit = rect.width * 0.34f;
+                Rect seloKitRect = new Rect(rect.x - seloKit * 0.18f,
+                    rect.yMax - seloKit * 0.82f, seloKit, seloKit);
+                Circulo(seloKitRect, new Color(0.30f, 0.20f, 0.12f));
+                Circulo(new Rect(seloKitRect.x + 3f, seloKitRect.y + 3f,
+                                 seloKit - 6f, seloKit - 6f),
+                        new Color(0.92f, 0.72f, 0.30f));
+                RotuloUmaLinha(seloKitRect, save.nivel.ToString(),
+                               estiloTextoCentro);
+                return;
+            }
             Circulo(dentro, pai ? new Color(0.35f, 0.55f, 0.90f)
                                 : new Color(0.45f, 0.78f, 0.50f));
             Color pele = pai ? new Color(1f, 0.85f, 0.70f)
@@ -705,11 +855,19 @@ namespace QuestForHer
                 return "Sua filha foi resgatada. Obrigado por jogar!";
             int proxima = save.ProximaRegiao();
             if (proxima <= 5)
-                return "Objetivo: derrote " +
+            {
+                int vilarejos = save.VilarejosLiberadosNaRegiao(proxima);
+                if (vilarejos < 5)
+                    return "Objetivo: Vilarejos liberados " + vilarejos +
+                           "/5 em " + Catalogo.NomesRegiao[proxima] +
+                           " · " + Catalogo.NomesChave[proxima - 1] +
+                           " (" + save.TotalChaves + "/5)";
+                return "Objetivo: desafie " +
                        Catalogo.Subchefes[proxima - 1].nome + " (" +
                        Catalogo.NomesRegiao[proxima] + ") · " +
                        Catalogo.NomesChave[proxima - 1] + " (" +
                        save.TotalChaves + "/5)";
+            }
             if (!save.portaoAberto)
                 return "Objetivo: vá ao Portão das 5 Chaves, ao norte";
             return "Objetivo: derrote o Soberano e resgate sua filha!";
@@ -1360,12 +1518,14 @@ namespace QuestForHer
         // mouse e entram no foco do controle; atalhos Y/LB e Start/RB.
         void DesenharCantosBolsaMapa(bool interativo)
         {
-            // Lote 7: botao mais largo e rotulo medido numa linha so
-            // (antes "BOLSA [Y]"/"VER MAPA" quebravam em duas). O
-            // icone ja vem pintado na imagem do kit; sem imagem,
-            // desenha o icone por codigo no mesmo lugar.
-            float largura = Mathf.Min(256f * escalaUI, Screen.width * 0.26f);
-            float altura = 64f * escalaUI;
+            // Lote 13: proporcao da foto-alvo e das pecas novas
+            // (1024x224 = 4,57:1): 288x63 na escala, sem deformar
+            // icone nem moldura. Rotulo medido numa linha so na
+            // area livre a direita do icone (x 27%-96%). O icone ja
+            // vem pintado na imagem do kit; sem imagem, medalhao
+            // dourado + icone por codigo no mesmo lugar.
+            float largura = Mathf.Min(288f * escalaUI, Screen.width * 0.27f);
+            float altura = largura * 224f / 1024f;
             float margem = 14f * escalaUI;
             Rect bolsa = new Rect(margem, Screen.height - margem - altura,
                                   largura, altura);
@@ -1376,14 +1536,15 @@ namespace QuestForHer
             if (!DesenharImagemInterface("BotaoBolsa", bolsa))
             {
                 PainelMadeira(bolsa);
-                DesenharIconeMochila(new Rect(bolsa.x + largura * 0.06f,
-                                              bolsa.y + altura * 0.14f,
-                                              largura * 0.20f, altura * 0.72f));
+                DesenharMedalhaoCanto(bolsa);
+                DesenharIconeMochila(new Rect(bolsa.x + largura * 0.075f,
+                                              bolsa.y + altura * 0.16f,
+                                              largura * 0.15f, altura * 0.68f));
             }
             GUIStyle estiloCanto = new GUIStyle(estiloSubtitulo);
             estiloCanto.fontSize = Mathf.RoundToInt(22f * escalaUI);
-            RotuloUmaLinha(new Rect(bolsa.x + largura * 0.28f, bolsa.y,
-                                    largura * 0.68f, altura),
+            RotuloUmaLinha(new Rect(bolsa.x + largura * 0.27f, bolsa.y,
+                                    largura * 0.69f, altura),
                            "BOLSA  [Y]", estiloCanto);
             if (BotaoInvisivel(bolsa))
                 AbrirBolsa(tela == Tela.VilarejoInterno ? 4 : 2, 1);
@@ -1391,12 +1552,13 @@ namespace QuestForHer
             if (!DesenharImagemInterface("BotaoMapa", mapaRect))
             {
                 PainelMadeira(mapaRect);
-                DesenharIconePergaminho(new Rect(mapaRect.x + largura * 0.05f,
-                                                 mapaRect.y + altura * 0.16f,
-                                                 largura * 0.22f, altura * 0.68f));
+                DesenharMedalhaoCanto(mapaRect);
+                DesenharIconePergaminho(new Rect(mapaRect.x + largura * 0.06f,
+                                                 mapaRect.y + altura * 0.18f,
+                                                 largura * 0.17f, altura * 0.64f));
             }
-            RotuloUmaLinha(new Rect(mapaRect.x + largura * 0.28f, mapaRect.y,
-                                    largura * 0.68f, altura),
+            RotuloUmaLinha(new Rect(mapaRect.x + largura * 0.27f, mapaRect.y,
+                                    largura * 0.69f, altura),
                            "VER MAPA  [X]", estiloCanto);
             if (BotaoInvisivel(mapaRect))
             {
@@ -1405,6 +1567,20 @@ namespace QuestForHer
                 mapaMundiAberto = true;
             }
             GUI.enabled = true;
+        }
+
+        // Medalhao dourado atras do icone dos cantos (fallback sem
+        // PNG): aro claro, miolo de madeira escura, icone por cima.
+        void DesenharMedalhaoCanto(Rect botao)
+        {
+            float d = botao.height * 0.80f;
+            Rect medalhao = new Rect(botao.x + botao.width * 0.035f,
+                                     botao.center.y - d / 2f, d, d);
+            Circulo(medalhao, new Color(0.88f, 0.66f, 0.28f));
+            float m = d * 0.09f;
+            Circulo(new Rect(medalhao.x + m, medalhao.y + m,
+                             d - m * 2f, d - m * 2f),
+                    new Color(0.30f, 0.19f, 0.10f, 0.95f));
         }
 
         void DesenharIconeMochila(Rect r)
@@ -1619,7 +1795,10 @@ namespace QuestForHer
                 "OBJETIVO: as regiões têm ordem e portão na entrada: 1 Vulcão, " +
                 "2 Deserto, 3 Ilhas da Tempestade, 4 Floresta Anciã, 5 Reino de " +
                 "Gelo. Derrote o chefe da região para pegar a chave e abrir o " +
-                "portão da próxima. Com as 5, abra o Portão das 5 Chaves ao " +
+                "portão da próxima. Antes do chefe, cada região tem 5 " +
+                "vilarejos com chefe local: só com os 5 liberados o chefe " +
+                "da chave aceita o desafio (tentar ir antes avisa sem " +
+                "gastar passo). Com as 5 chaves, abra o Portão das 5 Chaves ao " +
                 "norte e derrote o Soberano das Sombras para resgatar sua " +
                 "filha. O objetivo no topo sempre mostra a próxima região.\n\n" +
                 "AÇÕES DE TURNO (à esquerda): MOVER gira a roleta; HABILIDADES, " +
@@ -1642,9 +1821,11 @@ namespace QuestForHer
                 "(armas, escudos, roupas e cajados). Batalhas, baús, arenas e " +
                 "chefes derrubam peças; o ferreiro vende as próximas. Selecione " +
                 "a peça, compare os números e confirme EQUIPAR.\n\n" +
-                "CASAS: vermelha batalha (a maioria), baú com roletinha de prêmios, " +
-                "estrela evento/sorte, bandeira azul viajante, verde entrada " +
-                "do vilarejo, laranja arena opcional, chefe, portão.\n\n" +
+                "CASAS: os pontos da estrada são todos iguais, sem ícone " +
+                "mostrando o tipo: a maioria é batalha; há baú com " +
+                "roletinha, evento/sorte, viajante, vilarejo local, arena " +
+                "opcional, chefe e portão. Use EXAMINAR para saber onde " +
+                "você está.\n\n" +
                 "VIDA NO MAPA: cada semana tem um EVENTO (feira com desconto, " +
                 "chuva que cura, vento na roleta, noite dos monstros, semana " +
                 "da fortuna, estrelas cadentes), anunciado em painel e indicado " +
@@ -1681,18 +1862,11 @@ namespace QuestForHer
         {
             bool focado;
             RegistrarBotao(rect, out focado);
-            if (!DesenharImagemInterface("BotaoAcao", rect))
-            {
-                GUI.DrawTexture(rect, TexCor(destaque || focado
-                    ? new Color(0.62f, 0.42f, 0.18f, 0.98f)
-                    : new Color(0.46f, 0.31f, 0.17f, 0.97f)));
-                float b = 3f * escalaUI;
-                Color dourado = new Color(0.92f, 0.72f, 0.30f);
-                GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, b), TexCor(dourado));
-                GUI.DrawTexture(new Rect(rect.x, rect.yMax - b, rect.width, b), TexCor(dourado));
-                GUI.DrawTexture(new Rect(rect.x, rect.y, b, rect.height), TexCor(dourado));
-                GUI.DrawTexture(new Rect(rect.xMax - b, rect.y, b, rect.height), TexCor(dourado));
-            }
+            // Lote 13: mesma base dos menus (9 fatias; focado usa
+            // BotaoAcaoFoco, destaque = MOVER mais claro; sem PNG,
+            // madeira por codigo). Antes era BotaoAcao esticado
+            // inteiro e fallback chapado proprio.
+            FundoBotaoKit(rect, destaque, true, focado);
             Rect iconeRect = new Rect(rect.x + 12f * escalaUI,
                                       rect.y + rect.height * 0.18f,
                                       rect.height * 0.64f, rect.height * 0.64f);
@@ -1867,6 +2041,9 @@ namespace QuestForHer
                             Catalogo.Viajantes[IndiceViajanteDaCasa(casa)].nomeCurto;
                     else if (tipo == TipoCasa.Arena)
                         rotuloContextual = "DESAFIAR A ARENA";
+                    else if (tipo == TipoCasa.VilarejoLocal &&
+                             !save.VilarejoLiberado(casa.regiao, casa.vilarejo))
+                        rotuloContextual = "LIBERTAR VILAREJO";
                     else if (tipo == TipoCasa.Subchefe && !save.TemChave(casa.regiao - 1))
                         rotuloContextual = "DESAFIAR O CHEFE";
                     else if (tipo == TipoCasa.ChefeFinal && !save.chefeFinalDerrotado)
@@ -2034,10 +2211,38 @@ namespace QuestForHer
                     descricao = "Arena opcional desta região: horda + elite, " +
                                 "recompensa única e sem fugir.";
                     break;
-                case TipoCasa.Subchefe:
-                    descricao = "Aqui guarda uma das Chaves Elementais. " +
-                                "Derrote o chefe para ficá-la.";
+                case TipoCasa.VilarejoLocal:
+                {
+                    VilarejoDef vila = Catalogo.VilarejoDaCasa(casa);
+                    bool livre = save.VilarejoLiberado(
+                        casa.regiao, casa.vilarejo);
+                    descricao = vila == null
+                        ? "Um vilarejo local."
+                        : "Vilarejo de " + vila.nome + ", dominado por " +
+                          vila.chefe.nome + ". " +
+                          (livre
+                              ? "Já liberado: os moradores agradecem."
+                              : "Pouse aqui no fim da contagem (ou confirme " +
+                                "LIBERTAR VILAREJO) para desafiar o chefe " +
+                                "local, sem fugir.") +
+                          " Vilarejos liberados " +
+                          save.VilarejosLiberadosNaRegiao(casa.regiao) +
+                          "/5 nesta região.";
                     break;
+                }
+                case TipoCasa.Subchefe:
+                {
+                    int liberados =
+                        save.VilarejosLiberadosNaRegiao(casa.regiao);
+                    descricao = liberados >= 5 || save.TemChave(casa.regiao - 1)
+                        ? "Aqui guarda uma das Chaves Elementais. " +
+                          "Derrote o chefe para ficá-la."
+                        : "O chefe está protegido pelos vilarejos da " +
+                          "região: liberte os 5 vilarejos primeiro " +
+                          "(Vilarejos liberados " + liberados +
+                          "/5, faltam " + (5 - liberados) + ").";
+                    break;
+                }
                 case TipoCasa.Portao:
                     descricao = "O Portao das 5 Chaves. Só abre com as cinco " +
                                 "chaves dos chefes das regioes.";
@@ -2902,7 +3107,8 @@ namespace QuestForHer
                         (falta >= 0 ? Catalogo.NomesChave[falta] : "a chave");
                 }
                 else
-                    statusPlaca = "próxima região";
+                    statusPlaca = "Vilarejos " +
+                        save.VilarejosLiberadosNaRegiao(regiao) + "/5";
                 // Sem o numero no nome (vai na linha do chefe):
                 // "3 - ILHAS DA TEMPESTADE" nao cabia na placa
                 // em janela menor nem encolhendo a fonte.

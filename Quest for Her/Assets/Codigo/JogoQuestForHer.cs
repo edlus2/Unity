@@ -727,6 +727,28 @@ namespace QuestForHer
                     s.versao = 8;
                     s.Normalizar();
                 }
+                if (s.versao < 9)
+                {
+                    // Lote 13: mapa espalhado pelo disco todo com
+                    // ids novos (423 -> 620 casas) + 5 vilarejos
+                    // locais por regiao travando o subchefe. A
+                    // posicao volta ao Vilarejo Inicial (id antigo
+                    // nao aponta mais para a mesma casa); nivel,
+                    // XP, ouro/banco, itens, equipamentos, chaves,
+                    // arenas/habilidades, missoes, conquistas e
+                    // tutorial ficam intactos. Regiao com chave ja
+                    // conquistada nasce com os 5 vilarejos
+                    // liberados: ninguem refaz o que ja venceu.
+                    s.casaAtual = 0;
+                    s.Normalizar();
+                    for (int regiao = 1; regiao <= 5; regiao++)
+                        if (s.TemChave(regiao - 1))
+                            for (int i = 0; i < 5; i++)
+                                s.vilarejosLiberados[
+                                    (regiao - 1) * 5 + i] = true;
+                    s.versao = 9;
+                    s.Normalizar();
+                }
                 if (s.casaAtual < 0 || s.casaAtual >= mapa.Casas.Count) s.casaAtual = 0;
                 s.hp = Mathf.Clamp(s.hp, 1, Regras.HpMax(s));
                 s.mp = Mathf.Clamp(s.mp, 0, Regras.MpMax(s));
@@ -917,11 +939,26 @@ namespace QuestForHer
                 return "Sua filha foi resgatada. Obrigado por jogar!";
             int proxima = save.ProximaRegiao();
             if (proxima <= 5)
+            {
+                // Lote 13: antes do subchefe, liberar os 5
+                // vilarejos locais da regiao (chefe local em cada).
+                int vilarejos = save.VilarejosLiberadosNaRegiao(proxima);
+                if (vilarejos < 5)
+                    return "Objetivo: liberte os vilarejos de " +
+                           Catalogo.NomesRegiao[proxima] +
+                           " (Vilarejos liberados " + vilarejos +
+                           "/5). Com os 5, " +
+                           Catalogo.Subchefes[proxima - 1].nome +
+                           " pode ser desafiado pela " +
+                           Catalogo.NomesChave[proxima - 1] + " (" +
+                           save.TotalChaves + "/5).";
                 return "Objetivo: derrote " +
                        Catalogo.Subchefes[proxima - 1].nome + " (" +
-                       Catalogo.NomesRegiao[proxima] + ") e pegue a " +
+                       Catalogo.NomesRegiao[proxima] +
+                       ", vilarejos liberados 5/5) e pegue a " +
                        Catalogo.NomesChave[proxima - 1] + " (" +
                        save.TotalChaves + "/5).";
+            }
             if (!save.portaoAberto)
                 return "Objetivo: vá ao Portão das 5 Chaves, ao norte do vilarejo.";
             return "Objetivo: derrote o Soberano das Sombras e resgate sua filha!";
@@ -969,6 +1006,36 @@ namespace QuestForHer
         {
             string texto = TextoAvisoPortaoTrancado(regiaoDestino);
             // Segurar a direcao nao repete o som/toast a cada flick.
+            if (texto == ultimoAvisoPortao &&
+                Time.time - tempoUltimoAvisoPortao < 2.5f)
+                return;
+            ultimoAvisoPortao = texto;
+            tempoUltimoAvisoPortao = Time.time;
+            sons.Tocar("negado");
+            Toast(texto);
+        }
+
+        // Lote 13: casa do subchefe bloqueada ate liberar os 5
+        // vilarejos locais da regiao (padrao dos portoes do
+        // Lote 6: a casa nem e oferecida, tentar ir avisa quantos
+        // faltam sem gastar passo). O chefe e folha no grafo (um
+        // vizinho so), entao bloquear a entrada nao prende ninguem:
+        // da ante-casa sempre da para voltar pelo caminho.
+        bool CasaBloqueadaPorVilarejos(CasaDados destino)
+        {
+            return destino.TipoEnum == TipoCasa.Subchefe &&
+                   !save.ChefeRegiaoLiberado(destino.regiao);
+        }
+
+        void AvisarChefeBloqueado(int regiao)
+        {
+            int liberados = save.VilarejosLiberadosNaRegiao(regiao);
+            string texto = Catalogo.Subchefes[regiao - 1].nome +
+                " esta protegido pelos vilarejos de " +
+                Catalogo.NomesRegiao[regiao] +
+                ": liberte os 5 vilarejos primeiro (Vilarejos " +
+                "liberados " + liberados + "/5, faltam " +
+                (5 - liberados) + ").";
             if (texto == ultimoAvisoPortao &&
                 Time.time - tempoUltimoAvisoPortao < 2.5f)
                 return;
@@ -1128,7 +1195,8 @@ namespace QuestForHer
                     // Regiao fora da ordem ainda trancada: a casa nem
                     // e oferecida (o portao fisico fecha a estrada).
                     if (alemFechado ||
-                        CasaBloqueadaPorPortao(atual, destino))
+                        CasaBloqueadaPorPortao(atual, destino) ||
+                        CasaBloqueadaPorVilarejos(destino))
                     {
                         bloqueadas.Add(vizinho);
                         continue;
@@ -1182,6 +1250,10 @@ namespace QuestForHer
                                           "faltam chaves (" +
                                           save.TotalChaves + "/5). " +
                                           TextoObjetivo());
+                                else if (CasaBloqueadaPorVilarejos(
+                                             destinoBloqueado))
+                                    AvisarChefeBloqueado(
+                                        destinoBloqueado.regiao);
                                 else
                                     AvisarPortaoTrancado(
                                         destinoBloqueado.regiao);
@@ -1393,6 +1465,34 @@ namespace QuestForHer
                         delegate { Toast("Você deixou a arena para depois."); });
                     break;
                 }
+                case TipoCasa.VilarejoLocal:
+                {
+                    // Lote 13: pousar no vilarejo chama o chefe
+                    // local (so para no fim da contagem, regra de
+                    // sempre). Ja liberado: moradores agradecem,
+                    // sem batalha nem recompensa repetida.
+                    VilarejoDef vilarejo = Catalogo.VilarejoDaCasa(casa);
+                    if (vilarejo == null)
+                    {
+                        Toast("Um vilarejo simples de " +
+                              Catalogo.NomesRegiao[casa.regiao] + ".");
+                    }
+                    else if (save.VilarejoLiberado(casa.regiao,
+                                                    casa.vilarejo))
+                    {
+                        Toast(vilarejo.nome + " esta livre! Os " +
+                              "moradores agradecem. Vilarejos " +
+                              "liberados " +
+                              save.VilarejosLiberadosNaRegiao(
+                                  casa.regiao) + "/5 em " +
+                              Catalogo.NomesRegiao[casa.regiao] + ".");
+                    }
+                    else
+                    {
+                        IniciarBatalhaVilarejo(casa);
+                    }
+                    break;
+                }
                 case TipoCasa.Subchefe:
                 {
                     int regiao = Mathf.Clamp(casa.regiao, 1, 5);
@@ -1400,6 +1500,14 @@ namespace QuestForHer
                     {
                         Toast("O subchefe já foi derrotado. A " +
                               Catalogo.NomesChave[regiao - 1] + " é sua.");
+                    }
+                    else if (!save.ChefeRegiaoLiberado(regiao))
+                    {
+                        // Rede de seguranca: o movimento ja bloqueia
+                        // a entrada (CasaBloqueadaPorVilarejos); se
+                        // pousar aqui por save antigo/editado, avisa
+                        // sem batalha e sem punir.
+                        AvisarChefeBloqueado(regiao);
                     }
                     else
                     {

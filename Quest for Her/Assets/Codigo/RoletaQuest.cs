@@ -39,6 +39,22 @@ namespace QuestForHer
     // os numeros sao sempre do codigo, uma vez so, nos dois
     // caminhos). As UVs dos segmentos ja mapeiam o disco inteiro
     // na imagem: fatia do valor v cai sobre a fatia v da imagem.
+    //
+    // Numeros padrao (Lote 13, foto do Edlu: "uns estao preto e
+    // outros branco"): a cor ja era a mesma nos 6 (branco com
+    // contorno escuro); o que variava era a ORDEM DE DESENHO das
+    // 9 copias transparentes de cada numero. O contorno ficava
+    // so 0,004 atras do branco, com deslocamentos de 0,009 no
+    // plano do disco: parado no 2, a copia diagonal do contorno
+    // do 4 e do 6 ficava mais PERTO da camera (distancia
+    // euclidiana) que o branco e era desenhada por cima dele --
+    // numero escuro com uma lua branca escapando na borda,
+    // exatamente a foto. Agora a camada e garantida duas vezes:
+    // sortingOrder explicito (contorno 20, preenchimento 21,
+    // iguais nos 6 numeros) e separacao em Z de 0,028 entre
+    // contorno e preenchimento, maior que qualquer deslocamento
+    // no plano. Vencedor continua pulsando so na escala, sem
+    // mudar cor nenhuma.
     // ------------------------------------------------------------------
     public class RoletaQuest : MonoBehaviour
     {
@@ -191,11 +207,25 @@ namespace QuestForHer
             DefinirRotacao(0f);
         }
 
+        // Estilo UNICO dos numeros 1-6 (Lote 13): preenchimento
+        // branco puro com contorno escuro grosso, o mesmo nos 6,
+        // no vencedor e nos demais. Medido (contraste WCAG
+        // contra cada fatia): branco sozinho some no amarelo do
+        // 3 (1,67) e escuro sozinho enfraquece no roxo do 6
+        // (3,24); juntos, toda fatia tem uma borda forte (pior
+        // caso 4,24 no vermelho) e a borda branco x contorno e
+        // 17,5 -- le na TV sobre qualquer cor.
+        static readonly Color CorNumeroPreenchimento = Color.white;
+        static readonly Color CorNumeroContorno =
+            new Color(0.13f, 0.08f, 0.16f);
+        // Camadas de desenho dos numeros (Lote 13): contorno
+        // sempre atras do preenchimento, por sortingOrder e nao
+        // pela distancia a camera (era ela que invertia o 4 e o
+        // 6 na foto). Iguais nos 6 numeros.
+        const int OrdemDesenhoContorno = 20;
+        const int OrdemDesenhoPreenchimento = 21;
+
         // Numero do segmento (fica em pe quando para no ponteiro).
-        // Creme com contorno escuro (4 copias deslocadas atras):
-        // le na TV sobre qualquer cor de segmento -- o numero
-        // escuro de antes sumia no azul/roxo e o branco sumiria
-        // no amarelo.
         void CriarNumero(int indice, float angCentro)
         {
             float rad = angCentro * Mathf.Deg2Rad;
@@ -207,27 +237,38 @@ namespace QuestForHer
             goNum.transform.localPosition = posNum;
             goNum.transform.localRotation = Quaternion.Euler(0f, 0f, -angCentro);
             numeros[indice] = goNum.transform;
-            // Contorno escuro grosso (8 copias atras): numero
-            // branco legivel na TV sobre QUALQUER cor de fatia,
-            // inclusive o amarelo do 3 (Lote 12).
-            Color contorno = new Color(0.13f, 0.08f, 0.16f);
+            // Contorno escuro grosso: 8 copias deslocadas no
+            // plano do disco, TODAS atras do preenchimento por
+            // duas garantias (Lote 13): sortingOrder menor e
+            // z=+0,014 (preenchimento em z=-0,014; separacao de
+            // 0,028, bem maior que o deslocamento de 0,009 que
+            // antes invertia a ordem pela distancia a camera).
+            // Contorno em z local -0,031 continua na frente das
+            // fatias (z=-0,010) e das divisorias (frente -0,028).
             float d = 0.009f;
-            CriarTextoNumero(goNum.transform, indice, new Vector3(-d, 0f, 0.004f), contorno);
-            CriarTextoNumero(goNum.transform, indice, new Vector3(d, 0f, 0.004f), contorno);
-            CriarTextoNumero(goNum.transform, indice, new Vector3(0f, -d, 0.004f), contorno);
-            CriarTextoNumero(goNum.transform, indice, new Vector3(0f, d, 0.004f), contorno);
-            CriarTextoNumero(goNum.transform, indice, new Vector3(-d, -d, 0.004f), contorno);
-            CriarTextoNumero(goNum.transform, indice, new Vector3(d, -d, 0.004f), contorno);
-            CriarTextoNumero(goNum.transform, indice, new Vector3(-d, d, 0.004f), contorno);
-            CriarTextoNumero(goNum.transform, indice, new Vector3(d, d, 0.004f), contorno);
-            CriarTextoNumero(goNum.transform, indice, Vector3.zero,
-                             new Color(1f, 0.98f, 0.93f));
+            Vector2[] deslocamentos =
+            {
+                new Vector2(-d, 0f), new Vector2(d, 0f),
+                new Vector2(0f, -d), new Vector2(0f, d),
+                new Vector2(-d, -d), new Vector2(d, -d),
+                new Vector2(-d, d), new Vector2(d, d)
+            };
+            foreach (Vector2 deslocamento in deslocamentos)
+            {
+                CriarTextoNumero(goNum.transform, indice,
+                    new Vector3(deslocamento.x, deslocamento.y, 0.014f),
+                    CorNumeroContorno, OrdemDesenhoContorno, "Contorno");
+            }
+            CriarTextoNumero(goNum.transform, indice,
+                             new Vector3(0f, 0f, -0.014f),
+                             CorNumeroPreenchimento,
+                             OrdemDesenhoPreenchimento, "Preenchimento");
         }
 
         void CriarTextoNumero(Transform pai, int indice, Vector3 pos,
-                              Color cor)
+                              Color cor, int ordemDesenho, string nome)
         {
-            var go = new GameObject("Texto");
+            var go = new GameObject(nome);
             go.transform.SetParent(pai, false);
             go.transform.localPosition = pos;
             TextMesh tm = go.AddComponent<TextMesh>();
@@ -238,6 +279,13 @@ namespace QuestForHer
             tm.alignment = TextAlignment.Center;
             tm.color = cor;
             tm.fontStyle = FontStyle.Bold;
+            // Ordem de desenho explicita (Lote 13): sem isto, as
+            // copias transparentes do numero se ordenam pela
+            // distancia a camera e o contorno cobre o branco
+            // nos numeros de baixo do disco (4 e 6 na foto).
+            MeshRenderer renderizador = go.GetComponent<MeshRenderer>();
+            if (renderizador != null)
+                renderizador.sortingOrder = ordemDesenho;
         }
 
         // Filete dourado entre segmentos + pino na beirada: e o

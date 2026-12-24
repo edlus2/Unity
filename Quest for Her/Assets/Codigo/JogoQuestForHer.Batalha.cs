@@ -12,7 +12,8 @@ namespace QuestForHer
         GameObject inimigoObj;
         readonly List<string> logBatalha = new List<string>();
         bool batalhaOcupada;
-        int tipoBatalha;      // 0 comum, 1 arena, 2 subchefe, 3 chefe final
+        int tipoBatalha;      // 0 comum, 1 arena, 2 subchefe, 3 chefe final,
+                              // 4 chefe local de vilarejo (Lote 13)
         int regiaoBatalha;
         int arenaEtapa;       // 0..2 horda, 3 elite
         CasaDados casaBatalha;
@@ -401,7 +402,7 @@ namespace QuestForHer
             save.Normalizar(); // listas do save sempre no tamanho certo
             RemoverViajanteVisual();
             casaBatalha = casa;
-            tipoBatalha = Mathf.Clamp(tipo, 0, 3);
+            tipoBatalha = Mathf.Clamp(tipo, 0, 4);
             regiaoBatalha = Mathf.Clamp(casa.regiao, 0, 6);
             turnoBatalha = 0;
             hpHeroiExibido = -1f;
@@ -522,6 +523,29 @@ namespace QuestForHer
             PrepararBatalha(casa, 2, novo,
                 def.nome + " guarda a " + Catalogo.NomesChave[regiao - 1] +
                 "! Não há como fugir.");
+        }
+
+        // Lote 13: chefe local do vilarejo. Sem fuga (tipo != 0),
+        // banner/dialogo de chefe (tipo >= 2 na transicao) e
+        // tamanho de elite no modelo (ehElite). Stats do catalogo
+        // ja sao do mini-chefe: CriarInimigo com elite nao escala
+        // pela profundidade da casa.
+        void IniciarBatalhaVilarejo(CasaDados casa)
+        {
+            VilarejoDef vilarejo = Catalogo.VilarejoDaCasa(casa);
+            if (vilarejo == null)
+            {
+                IniciarBatalhaComum(casa);
+                return;
+            }
+            int regiao = Mathf.Clamp(casa.regiao, 1, 5);
+            Inimigo novo = Regras.CriarInimigo(vilarejo.chefe, regiao,
+                casa.nivel, false, true);
+            PrepararBatalha(casa, 4, novo,
+                vilarejo.chefe.nome + " domina " + vilarejo.nome +
+                "! Liberte o vilarejo (" +
+                save.VilarejosLiberadosNaRegiao(regiao) +
+                "/5 liberados). Não há como fugir.");
         }
 
         void IniciarBatalhaChefeFinal(CasaDados casa)
@@ -1082,6 +1106,9 @@ namespace QuestForHer
             else if (tipoBatalha == 1 && arenaEtapa >= 3)
                 recompensa += GanharEquipamento(
                     Catalogo.SortearEquipamento(save, regiaoBatalha, 1));
+            else if (tipoBatalha == 4 && Random.value < 0.35f)
+                recompensa += GanharEquipamento(
+                    Catalogo.SortearEquipamento(save, regiaoBatalha, 0));
             else if (tipoBatalha == 0 && Random.value < 0.18f)
                 recompensa += GanharEquipamento(
                     Catalogo.SortearEquipamento(save, regiaoBatalha, 0));
@@ -1121,7 +1148,51 @@ namespace QuestForHer
                 EncerrarBatalhaParaMapa();
             };
 
-            if (tipoBatalha == 1 && regiaoBatalha >= 1 && regiaoBatalha <= 5)
+            if (tipoBatalha == 4 && regiaoBatalha >= 1 && regiaoBatalha <= 5)
+            {
+                // Lote 13: vilarejo liberado de verdade (uma vez
+                // so; repetir a casa nao refaz batalha/recompensa).
+                save.Normalizar();
+                VilarejoDef vilarejo = Catalogo.VilarejoDaCasa(casaBatalha);
+                titulo = "Vilarejo liberado!";
+                if (vilarejo != null && casaBatalha != null &&
+                    casaBatalha.vilarejo >= 0 && casaBatalha.vilarejo <= 4)
+                {
+                    save.vilarejosLiberados[
+                        (regiaoBatalha - 1) * 5 + casaBatalha.vilarejo] = true;
+                    int item = Mathf.Clamp(vilarejo.itemRecompensa, 0,
+                                           Catalogo.Itens.Length - 1);
+                    save.itens[item]++;
+                    int curaHp = Mathf.RoundToInt(
+                        Regras.HpMax(save) * 0.25f);
+                    int curaMp = Mathf.RoundToInt(
+                        Regras.MpMax(save) * 0.25f);
+                    save.hp = Mathf.Min(Regras.HpMax(save),
+                                        save.hp + curaHp);
+                    save.mp = Mathf.Min(Regras.MpMax(save),
+                                        save.mp + curaMp);
+                    sons.Tocar("chave");
+                    int liberados =
+                        save.VilarejosLiberadosNaRegiao(regiaoBatalha);
+                    texto = vilarejo.nome + " esta livre! Os moradores " +
+                        "agradecem: +" + Catalogo.Itens[item].nome +
+                        ", descanso com +" + curaHp + " de HP e +" +
+                        curaMp + " de MP.\n" + recompensa +
+                        "\n\nVilarejos liberados " + liberados +
+                        "/5 em " + Catalogo.NomesRegiao[regiaoBatalha] +
+                        ".";
+                    if (liberados >= 5)
+                        texto += "\n\nTodos os vilarejos livres! " +
+                            Catalogo.Subchefes[regiaoBatalha - 1].nome +
+                            " ja pode ser desafiado pela " +
+                            Catalogo.NomesChave[regiaoBatalha - 1] + ".";
+                    else
+                        texto += "\nFaltam " + (5 - liberados) +
+                            " vilarejo(s) para liberar o chefe.";
+                    texto += "\n" + TextoObjetivo();
+                }
+            }
+            else if (tipoBatalha == 1 && regiaoBatalha >= 1 && regiaoBatalha <= 5)
             {
                 recompensa += RegistrarProgressoMissao(1, regiaoBatalha);
                 texto = inimigo.nome + " foi derrotado! Você venceu a arena!\n" + recompensa;
@@ -1317,6 +1388,10 @@ namespace QuestForHer
                                           margem, painelW, painelH);
             PainelMadeira(painelInimigo);
             string selo = tipoBatalha == 3 ? "CHEFE FINAL"
+                : tipoBatalha == 4 ? "CHEFE DO VILAREJO - " +
+                      Catalogo.NomesRegiao[regiaoBatalha] + " (" +
+                      save.VilarejosLiberadosNaRegiao(regiaoBatalha) +
+                      "/5 liberados)"
                 : tipoBatalha == 2 ? "SUBCHEFE - " + Catalogo.NomesChave[regiaoBatalha - 1]
                 : tipoBatalha == 1 ? (arenaEtapa >= 3 ? "ELITE DA ARENA"
                                         : "ARENA - horda " + (arenaEtapa + 1) + "/4")
