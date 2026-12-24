@@ -244,7 +244,9 @@ public static class SonsOrbit
         // Lote sons 22/12: foco de navegação, negado, impacto, cura,
         // tropa pronta, embarque/desembarque e decolar/pousar.
         Foco, Negado, Impacto, Cura, TropaPronta,
-        Embarque, Desembarque, Decolar, Pousar
+        Embarque, Desembarque, Decolar, Pousar,
+        // Reciclar unidade (24/12), no fim p/ nao mudar os antigos.
+        Reciclar
     }
 
     private static GameObject objetoAudio;
@@ -445,6 +447,7 @@ public static class SonsOrbit
         ObterClip(Som.Pousar);
         ObterClip(Som.Captura);
         ObterClip(Som.Compra);
+        ObterClip(Som.Reciclar);
     }
 
     // Chamado todo quadro pelo SonsOrbitDriver (objeto DontDestroyOnLoad).
@@ -557,6 +560,7 @@ public static class SonsOrbit
             case Som.Explosao:
             case Som.Poder:
             case Som.Compra:
+            case Som.Reciclar:
             case Som.Embarque:
             case Som.Desembarque:
             case Som.Decolar:
@@ -805,6 +809,10 @@ public static class SonsOrbit
             // Decolar: turbina subindo; pousar: descendo com baque no fim.
             case Som.Decolar: return Tom("decolar", 0.45f, 180f, 720f, 0.42f, true);
             case Som.Pousar: return Tom("pousar", 0.40f, 620f, 140f, 0.42f, true);
+            // Reciclar: desmonta descendo e a energia volta subindo
+            // no fim (diferente da Compra, que so sobe, e do Voltar,
+            // que so desce grave).
+            case Som.Reciclar: return Sequencia("reciclar", new[] { 1568f, 1175f, 880f, 1318f }, 0.08f, 0.38f);
             default: return Tom("padrao", 0.1f, 660f, 660f, 0.3f, false);
         }
     }

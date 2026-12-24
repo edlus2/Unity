@@ -92,15 +92,62 @@ public class LiderController : MonoBehaviour
     private int indiceTropaSelecionada = 0;
     private List<TropaController> tropasSelecionadas = new List<TropaController>();
 
-    // Ordem atual das tropas (0 Avancar, 1 Seguir, 2 Defender):
-    // [D-pad baixo] alterna, teclas 1/2/3 escolhem direto.
+    // Ordem atual das tropas (0 Avancar, 1 Seguir, 2 Defender,
+    // 3 Patrulhar): [D-pad baixo] alterna no ciclo das 4, teclas
+    // 1/2/3 escolhem direto e [G] e a patrulha (igual AirMech).
     private int indiceOrdemAtual = 0;
+
+    // Segurar [D-pad cima] 0,6 s liga/desliga a fila automatica
+    // do card selecionado (o toque curto continua criando 1, como
+    // sempre; no PC e a tecla [C] ou clique direito no card).
+    private float tempoSegurandoDpadCima = 0f;
+    private bool dpadCimaJaAlternouAuto = false;
 
     // [R3] toque repete a ultima encomenda; segurar 0,6 s cancela a
     // ultima da fila (energia devolvida). Teclado: [V] repete (o [R]
     // ja e o Poder 1) e [Backspace] cancela.
     private float tempoSegurandoR3 = 0f;
     private bool r3JaCancelou = false;
+
+    // Reciclar unidade (estudo AirMech, 24/12): segurar o botao de
+    // selecionar ([LB] no controle, [Q] no PC) por 0,6 s marca a
+    // tropa propria mais perto no chao (sem nenhuma perto, a
+    // ultima embarcada); segurar de novo em ate 4 s confirma e
+    // devolve metade do custo de energia, proporcional a vida
+    // restante. Dois gestos de proposito: um toque so (que continua
+    // selecionando tropas proximas) nunca desmonta tropa na luta.
+    // Creep automatico nao recicla (nasce gratis: viraria farm de
+    // energia); tropa pronta na base se cancela pela fila (reembolso
+    // cheio, segurar [R3]/[Backspace]), nao por aqui.
+    private const float RaioReciclarTropa = 7f;
+    private const float TempoConfirmarReciclagem = 4f;
+    private const float FracaoReembolsoReciclagem = 0.5f;
+    private TropaController tropaMarcadaReciclar;
+    private DadosTropaCatalogo dadosMarcadaReciclar;
+    private float confirmacaoReciclarAte = -999f;
+    private float tempoSegurandoSelecionar = 0f;
+    private bool selecionarJaReciclou = false;
+    // Lido pela dica contextual do HUD (aprendeu = reciclou 1 vez).
+    public bool ReciclouAlgumaTropa { get; private set; }
+    // Lidos pela plaquinha de confirmacao do HUD de batalha.
+    public bool ReciclagemAguardandoConfirmacao =>
+        tropaMarcadaReciclar != null
+        && dadosMarcadaReciclar != null
+        && tropaMarcadaReciclar.vidaAtual > 0f
+        && Time.time < confirmacaoReciclarAte;
+    public string NomeTropaMarcadaReciclar =>
+        dadosMarcadaReciclar != null
+            ? dadosMarcadaReciclar.nomeCurto : "";
+    public int ValorReciclagemMarcada =>
+        ReciclagemAguardandoConfirmacao
+            ? CalcularValorReciclagem(
+                dadosMarcadaReciclar, tropaMarcadaReciclar)
+            : 0;
+    public float FracaoTempoConfirmacaoReciclagem =>
+        ReciclagemAguardandoConfirmacao
+            ? Mathf.Clamp01((confirmacaoReciclarAte - Time.time)
+                / TempoConfirmarReciclagem)
+            : 0f;
 
     // Instante do ultimo dano sofrido: a cura no posto/base so
     // comeca depois de alguns segundos sem apanhar (BaseController).
@@ -306,6 +353,8 @@ public class LiderController : MonoBehaviour
         tropasSelecionadas.Clear();
         tempoSegurandoR3 = 0f;
         r3JaCancelou = false;
+        CancelarGestoReciclagem();
+        ReciclouAlgumaTropa = false;
     }
 
     public void AplicarDadosDoPerfil(DadosLider dadosLider, DadosSkin dadosSkin, Material matJogador)
@@ -397,6 +446,7 @@ public class LiderController : MonoBehaviour
             // Gesto do [R3] nao atravessa menu/fim de partida.
             tempoSegurandoR3 = 0f;
             r3JaCancelou = false;
+            CancelarGestoReciclagem();
             return;
         }
 
@@ -416,6 +466,7 @@ public class LiderController : MonoBehaviour
             // nao pode repetir/cancelar ao despausar).
             tempoSegurandoR3 = 0f;
             r3JaCancelou = false;
+            CancelarGestoReciclagem();
             return;
         }
         if (pausadoAnterior)
@@ -433,6 +484,7 @@ public class LiderController : MonoBehaviour
             // Soltar o [R3] morto nao repete/cancela ao renascer.
             tempoSegurandoR3 = 0f;
             r3JaCancelou = false;
+            CancelarGestoReciclagem();
             tempoRestanteRenascimento -= Time.deltaTime;
             int segundoAtual = Mathf.CeilToInt(Mathf.Max(0f, tempoRestanteRenascimento));
             if (segundoAtual != ultimoSegundoContagem && segundoAtual > 0)
@@ -1243,6 +1295,16 @@ public class LiderController : MonoBehaviour
 
     private void ProcessarGestaoDeTropasEBases()
     {
+        // Marcacao de reciclagem vencida/morta some sozinha (a
+        // plaquinha do HUD le o mesmo estado e apaga junto).
+        if (dadosMarcadaReciclar != null
+            && (tropaMarcadaReciclar == null
+                || Time.time >= confirmacaoReciclarAte
+                || tropaMarcadaReciclar.vidaAtual <= 0f
+                || tropaMarcadaReciclar.dono
+                    != BaseController.Dono.Jogador))
+            LimparMarcacaoReciclagem();
+
         if (Input.GetKeyDown(KeyCode.Tab) || Input.mouseScrollDelta.y < -0.1f)
             indiceTropaSelecionada = (indiceTropaSelecionada + 1) % 5;
         else if (Input.mouseScrollDelta.y > 0.1f)
@@ -1272,11 +1334,30 @@ public class LiderController : MonoBehaviour
             if (controle.dpad.up.wasPressedThisFrame)
                 ComprarTropaAtual();
 
-            // D-pad baixo: alterna a ordem das tropas
-            // (Avancar -> Seguir -> Defender). Era so teclado 1/2/3.
+            // Segurar [D-pad cima] 0,6 s: liga/desliga a fila
+            // automatica do card selecionado (selo AUTO no card).
+            // Um disparo por gesto, igual ao segurar do [R3].
+            if (controle.dpad.up.isPressed)
+            {
+                tempoSegurandoDpadCima += Time.deltaTime;
+                if (tempoSegurandoDpadCima >= 0.6f &&
+                    !dpadCimaJaAlternouAuto)
+                {
+                    dpadCimaJaAlternouAuto = true;
+                    AlternarFilaAutomaticaSelecionada();
+                }
+            }
+            else
+            {
+                tempoSegurandoDpadCima = 0f;
+                dpadCimaJaAlternouAuto = false;
+            }
+
+            // D-pad baixo: alterna a ordem das tropas (Avancar ->
+            // Seguir -> Defender -> Patrulhar -> Avancar...).
             if (controle.dpad.down.wasPressedThisFrame)
             {
-                indiceOrdemAtual = (indiceOrdemAtual + 1) % 3;
+                indiceOrdemAtual = (indiceOrdemAtual + 1) % 4;
                 DarOrdemTropas((TropaController.OrdemTropa)indiceOrdemAtual);
             }
 
@@ -1329,9 +1410,36 @@ public class LiderController : MonoBehaviour
             || (controle != null && controle.leftShoulder.wasPressedThisFrame))
             SelecionarTropasProximas();
 
+        // Segurar [LB]/[Q] 0,6 s: comando de reciclar (marcar e,
+        // repetindo o gesto, confirmar). O toque curto acima
+        // continua so selecionando; um disparo por gesto, igual
+        // ao segurar do [R3] e do [D-pad cima].
+        bool segurandoSelecionar = Input.GetKey(KeyCode.Q)
+            || (controle != null
+                && controle.leftShoulder.isPressed);
+        if (segurandoSelecionar)
+        {
+            tempoSegurandoSelecionar += Time.deltaTime;
+            if (tempoSegurandoSelecionar >= 0.6f
+                && !selecionarJaReciclou)
+            {
+                selecionarJaReciclou = true;
+                ComandoReciclarTropa();
+            }
+        }
+        else
+        {
+            tempoSegurandoSelecionar = 0f;
+            selecionarJaReciclou = false;
+        }
+
         if (Input.GetKeyDown(KeyCode.Alpha1)) DarOrdemTropas(TropaController.OrdemTropa.Avancar);
         if (Input.GetKeyDown(KeyCode.Alpha2)) DarOrdemTropas(TropaController.OrdemTropa.Seguir);
         if (Input.GetKeyDown(KeyCode.Alpha3)) DarOrdemTropas(TropaController.OrdemTropa.Defender);
+        // [G] patrulha (mesma tecla do AirMech) e [C] fila
+        // automatica do card selecionado.
+        if (Input.GetKeyDown(KeyCode.G)) DarOrdemTropas(TropaController.OrdemTropa.Patrulhar);
+        if (Input.GetKeyDown(KeyCode.C)) AlternarFilaAutomaticaSelecionada();
 
         if (Input.GetKeyDown(KeyCode.E))
             EvoluirBaseProxima();
@@ -1383,6 +1491,191 @@ public class LiderController : MonoBehaviour
         if (cancelou)
             OndaVisual.CriarOnda(baseCentralJog.transform.position
                 + Vector3.up, Color.cyan, 4f, 0.35f);
+    }
+
+    // Liga/desliga a fila automatica de uma tropa (card
+    // selecionado via segurar [D-pad cima]/[C], ou qualquer card
+    // via clique direito no HUD). Som + anel na base: ciano =
+    // ligou, cinza = desligou; o selo AUTO fica no card.
+    public void AlternarFilaAutomaticaTropa(DadosTropaCatalogo tropa)
+    {
+        BaseController baseCentralJog = ObterBaseCentralJogador();
+        if (baseCentralJog == null || tropa == null)
+        {
+            SonsOrbit.Tocar(SonsOrbit.Som.Negado, 0.5f);
+            return;
+        }
+        bool ligou = baseCentralJog.AlternarFilaAutomatica(tropa);
+        SonsOrbit.Tocar(ligou ? SonsOrbit.Som.Confirmar
+            : SonsOrbit.Som.Clique, 0.55f);
+        OndaVisual.CriarOnda(baseCentralJog.transform.position
+            + Vector3.up,
+            ligou ? Color.cyan : new Color(0.55f, 0.60f, 0.65f),
+            4f, 0.35f);
+    }
+
+    private void AlternarFilaAutomaticaSelecionada()
+    {
+        if (PerfilManager.Instance == null) return;
+        AlternarFilaAutomaticaTropa(
+            PerfilManager.Instance.ObterTropaNoSlot(
+                indiceTropaSelecionada));
+    }
+
+    // ---- Reciclar unidade (estudo AirMech) ----
+    // 1o gesto marca a candidata e mostra a plaquinha com o valor
+    // (HUD); 2o gesto igual, com a MESMA candidata ainda sendo a
+    // mais perto/embarcada, confirma. Se outra tropa virar a mais
+    // perto entre os gestos, o 2o gesto so troca a marcacao para
+    // ela (nunca desmonta quem nao estava na plaquinha).
+    public void ComandoReciclarTropa()
+    {
+        TropaController candidata =
+            EncontrarCandidataReciclagem(
+                out DadosTropaCatalogo dados);
+        if (candidata == null)
+        {
+            LimparMarcacaoReciclagem();
+            SonsOrbit.Tocar(SonsOrbit.Som.Negado, 0.5f);
+            return;
+        }
+
+        if (tropaMarcadaReciclar == candidata
+            && Time.time < confirmacaoReciclarAte)
+        {
+            ConfirmarReciclagem(candidata, dados);
+            return;
+        }
+
+        tropaMarcadaReciclar = candidata;
+        dadosMarcadaReciclar = dados;
+        confirmacaoReciclarAte =
+            Time.time + TempoConfirmarReciclagem;
+        SonsOrbit.Tocar(SonsOrbit.Som.Foco, 0.8f);
+        OndaVisual.CriarOnda(candidata.transform.position,
+            new Color(1f, 0.62f, 0.25f), 2.6f, 0.4f);
+        EfeitosOrbit.FlashImpacto(
+            candidata.transform.position + Vector3.up * 0.6f,
+            new Color(1f, 0.62f, 0.25f), 1.2f);
+    }
+
+    // Candidata: tropa propria viva no chao mais perto do lider
+    // (ate RaioReciclarTropa, voando ou pousado); sem nenhuma no
+    // chao perto, a ultima embarcada (o caso do AirMech, la sobre
+    // a base; aqui em qualquer lugar, porque o reembolso parcial
+    // ja paga o transporte). Fora: inimiga/neutra, creep
+    // automatico (gratis), comandante (nao e TropaController) e
+    // tropa pronta na base (ainda e encomenda, cancela pela fila).
+    private TropaController EncontrarCandidataReciclagem(
+        out DadosTropaCatalogo dados)
+    {
+        dados = null;
+        if (PerfilManager.Instance == null
+            || PerfilManager.Instance.catalogoTropas == null)
+            return null;
+
+        TropaController maisProxima = null;
+        float menorDist = RaioReciclarTropa;
+        foreach (TropaController t in RegistroOrbit.Tropas)
+        {
+            if (t == null || t.dono != BaseController.Dono.Jogador
+                || t.sendoCarregada || t.ehCreepAutomatico
+                || t.vidaAtual <= 0f)
+                continue;
+            float d = Vector2.Distance(
+                new Vector2(transform.position.x,
+                    transform.position.z),
+                new Vector2(t.transform.position.x,
+                    t.transform.position.z));
+            if (d <= menorDist)
+            {
+                menorDist = d;
+                maisProxima = t;
+            }
+        }
+
+        TropaController candidata = maisProxima;
+        if (candidata == null)
+        {
+            for (int i = tropasCarregadas.Count - 1; i >= 0; i--)
+            {
+                TropaController t = tropasCarregadas[i];
+                if (t != null && !t.ehCreepAutomatico
+                    && t.vidaAtual > 0f)
+                {
+                    candidata = t;
+                    break;
+                }
+            }
+        }
+        if (candidata == null) return null;
+
+        dados = PerfilManager.Instance.catalogoTropas
+            .Find(x => x.id == candidata.tipoTropa);
+        return dados != null ? candidata : null;
+    }
+
+    // Metade do custo de energia, proporcional a vida restante,
+    // arredondado para baixo, minimo 1 e teto metade do custo:
+    // Soldado cheio devolve 25, com metade da vida 12, quase
+    // morto 1; Tita cheio devolve 147. Construir e reciclar
+    // sempre perde energia (sem loop de farm, tambem na
+    // Sobrevivencia, onde reciclar defensor p/ montar outro e
+    // estrategia valida e nao quebra o modo).
+    private static int CalcularValorReciclagem(
+        DadosTropaCatalogo dados, TropaController tropa)
+    {
+        if (dados == null || tropa == null) return 0;
+        float fracaoVida = tropa.vidaMaxima > 0f
+            ? Mathf.Clamp01(tropa.vidaAtual / tropa.vidaMaxima)
+            : 0f;
+        int teto = Mathf.Max(1,
+            Mathf.FloorToInt(dados.custoEnergiaPartida
+                * FracaoReembolsoReciclagem));
+        return Mathf.Clamp(
+            Mathf.FloorToInt(dados.custoEnergiaPartida
+                * FracaoReembolsoReciclagem * fracaoVida),
+            1, teto);
+    }
+
+    private void ConfirmarReciclagem(
+        TropaController tropa, DadosTropaCatalogo dados)
+    {
+        int valor = CalcularValorReciclagem(dados, tropa);
+        Vector3 posicao = tropa.transform.position;
+        if (tropasCarregadas.Remove(tropa))
+            ReorganizarPosicoesTropasCarregadas();
+        tropasSelecionadas.Remove(tropa);
+        LimparMarcacaoReciclagem();
+        ReciclouAlgumaTropa = true;
+
+        if (GameManager.Instance != null)
+            GameManager.Instance.recursosJogador += valor;
+
+        // Desmontagem, nao explosao: feixe subindo (a energia
+        // voltando), faiscas ciano e anel no chao, sem fumaca de
+        // morte nem conquista de inimigo derrotado.
+        EfeitosOrbit.FeixeEmbarque(posicao, true);
+        EfeitosOrbit.Faiscas(posicao + Vector3.up * 0.6f,
+            new Color(0.30f, 0.90f, 1f), 14);
+        OndaVisual.CriarOnda(posicao, Color.cyan, 3.2f, 0.45f);
+        SonsOrbit.TocarPosicional(SonsOrbit.Som.Reciclar, 0.65f,
+            posicao);
+        tropa.DesmontarParaReciclagem();
+    }
+
+    private void LimparMarcacaoReciclagem()
+    {
+        tropaMarcadaReciclar = null;
+        dadosMarcadaReciclar = null;
+        confirmacaoReciclarAte = -999f;
+    }
+
+    private void CancelarGestoReciclagem()
+    {
+        LimparMarcacaoReciclagem();
+        tempoSegurandoSelecionar = 0f;
+        selecionarJaReciclou = false;
     }
 
     private BaseController ObterBaseCentralJogador()
@@ -1530,7 +1823,13 @@ public class LiderController : MonoBehaviour
 
         foreach (TropaController t in tropasSelecionadas)
         {
-            if (t != null) t.ordemAtual = novaOrdem;
+            if (t == null) continue;
+            // Patrulha define o trecho A<->B a partir de onde cada
+            // tropa esta agora (ver TropaController.DefinirPatrulha).
+            if (novaOrdem == TropaController.OrdemTropa.Patrulhar)
+                t.DefinirPatrulha();
+            else
+                t.ordemAtual = novaOrdem;
         }
 
         // Retorno na TV: som + anel na cor da ordem (o nome fica
@@ -1539,7 +1838,9 @@ public class LiderController : MonoBehaviour
         Color corOrdem = novaOrdem == TropaController.OrdemTropa.Avancar
             ? new Color(1f, 0.45f, 0.25f)
             : (novaOrdem == TropaController.OrdemTropa.Seguir
-                ? Color.cyan : Color.green);
+                ? Color.cyan
+                : (novaOrdem == TropaController.OrdemTropa.Patrulhar
+                    ? new Color(1f, 0.85f, 0.25f) : Color.green));
         OndaVisual.CriarOnda(transform.position, corOrdem, 5.5f, 0.35f);
     }
 
@@ -1547,6 +1848,7 @@ public class LiderController : MonoBehaviour
     {
         if (indiceOrdemAtual == 1) return "SEGUIR";
         if (indiceOrdemAtual == 2) return "DEFENDER";
+        if (indiceOrdemAtual == 3) return "PATRULHA";
         return "AVANÇAR";
     }
 

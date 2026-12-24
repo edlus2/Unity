@@ -2,7 +2,10 @@ using UnityEngine;
 
 public class TropaController : MonoBehaviour
 {
-    public enum OrdemTropa { Avancar, Seguir, Defender }
+    // Patrulhar entra no fim (valor 3) para nao mudar o numero
+    // das ordens antigas em prefab/save: Avancar 0, Seguir 1,
+    // Defender 2, Patrulhar 3 (4a ordem, estudo AirMech).
+    public enum OrdemTropa { Avancar, Seguir, Defender, Patrulhar }
 
     [Header("Identificação e Ordem")]
     public BaseController.Dono dono = BaseController.Dono.Jogador;
@@ -32,6 +35,138 @@ public class TropaController : MonoBehaviour
         posicaoDefesa = ponto;
         defesaDefinida = true;
         ordemAtual = OrdemTropa.Defender;
+    }
+
+    // ---- Ordem Patrulhar (4a ordem, estilo AirMech [G]) ----
+    // Ida-e-volta entre dois pontos: A = onde a tropa esta ao
+    // receber a ordem; B = na direcao da base/posto aliado mais
+    // perto (parando a 4,5 m dele, sem entrar no modelo), com o
+    // trecho limitado a 18 m -- base longe demais vira patrulha
+    // de 18 m rumo a ela, nao uma travessia do mapa. Perto demais
+    // de uma base aliada (< 9 m) ou sem base aliada, B fica a
+    // 14 m para a frente do rumo atual. Inimigo que entra no
+    // alcance e atacado pelo passo 1 do Update (igual as outras
+    // ordens) e inimigo um pouco fora do alcance e perseguido
+    // por poucos metros; depois a tropa retoma o trecho. A horda
+    // da Sobrevivencia nunca patrulha (trava no Update forca
+    // Avancar) e a IA inimiga nao usa esta ordem.
+    private Vector3 pontoPatrulhaA;
+    private Vector3 pontoPatrulhaB;
+    private bool patrulhaDefinida = false;
+    private bool indoParaPontoB = true;
+    private TropaController alvoPatrulhaCache;
+    private float proximaBuscaPatrulha = 0f;
+
+    public void DefinirPatrulha()
+    {
+        pontoPatrulhaA = transform.position;
+        Vector3 rumo = transform.forward;
+        rumo.y = 0f;
+        if (rumo.sqrMagnitude < 0.01f) rumo = Vector3.forward;
+        rumo.Normalize();
+
+        BaseController baseAliada = null;
+        float menorDist2 = float.MaxValue;
+        if (GameManager.Instance != null &&
+            GameManager.Instance.todasAsBases != null)
+        {
+            foreach (BaseController b in
+                GameManager.Instance.todasAsBases)
+            {
+                if (b == null || !b.gameObject.activeInHierarchy ||
+                    b.dono != dono) continue;
+                // Sobrevivencia: posto e portal de invasao, nao
+                // ponto de patrulha; so a central do jogador.
+                if (GameManager.modoSelecionado ==
+                        GameManager.ModoJogo.Sobrevivencia &&
+                    !b.ehBaseCentral) continue;
+                float dx = b.transform.position.x -
+                    transform.position.x;
+                float dz = b.transform.position.z -
+                    transform.position.z;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < menorDist2)
+                {
+                    menorDist2 = d2;
+                    baseAliada = b;
+                }
+            }
+        }
+
+        float distBase = baseAliada != null
+            ? Mathf.Sqrt(menorDist2) : 0f;
+        if (baseAliada != null && distBase >= 9f)
+        {
+            Vector3 paraBase = baseAliada.transform.position -
+                transform.position;
+            paraBase.y = 0f;
+            paraBase.Normalize();
+            float trecho = Mathf.Min(distBase - 4.5f, 18f);
+            pontoPatrulhaB = transform.position +
+                paraBase * trecho;
+        }
+        else
+        {
+            pontoPatrulhaB = transform.position + rumo * 14f;
+        }
+        pontoPatrulhaB.y = transform.position.y;
+        patrulhaDefinida = true;
+        indoParaPontoB = true;
+        alvoPatrulhaCache = null;
+        ordemAtual = OrdemTropa.Patrulhar;
+    }
+
+    // Anda o trecho A<->B, virando ao chegar a 1,2 m da ponta.
+    private void MoverPatrulha()
+    {
+        if (!patrulhaDefinida) DefinirPatrulha();
+        Vector3 destino = indoParaPontoB
+            ? pontoPatrulhaB : pontoPatrulhaA;
+        if (DistanciaXZ(transform.position, destino) <= 1.2f)
+        {
+            indoParaPontoB = !indoParaPontoB;
+            destino = indoParaPontoB
+                ? pontoPatrulhaB : pontoPatrulhaA;
+        }
+        MoverPara(destino);
+    }
+
+    // Inimigo um pouco fora do alcance (ate 1,7x): a patrulha
+    // sai do trecho por poucos metros para engajar em vez de
+    // apanhar andando de costas; fora desse raio, ignora e
+    // retoma o trecho. So tropas (guarda neutro/lider so sao
+    // atacados ja dentro do alcance, passo 1 do Update).
+    // Busca em tick de 0,25 s com cache validado, como as outras.
+    private TropaController BuscarInimigoPatrulha()
+    {
+        float raioBusca = alcanceAtaque * 1.7f;
+        if (alvoPatrulhaCache != null)
+        {
+            if (alvoPatrulhaCache.dono != dono &&
+                !alvoPatrulhaCache.sendoCarregada &&
+                DistanciaXZ(transform.position,
+                    alvoPatrulhaCache.transform.position) <=
+                    raioBusca * 1.15f)
+                return alvoPatrulhaCache;
+            alvoPatrulhaCache = null;
+        }
+        if (Time.time < proximaBuscaPatrulha) return null;
+        proximaBuscaPatrulha = Time.time + 0.25f;
+        float menorDist2 = raioBusca * raioBusca;
+        foreach (TropaController t in RegistroOrbit.Tropas)
+        {
+            if (t == null || t.dono == dono ||
+                t.sendoCarregada) continue;
+            float dx = t.posicaoCache.x - posicaoCache.x;
+            float dz = t.posicaoCache.z - posicaoCache.z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 <= menorDist2)
+            {
+                menorDist2 = d2;
+                alvoPatrulhaCache = t;
+            }
+        }
+        return alvoPatrulhaCache;
     }
 
     [Header("Atributos de Combate")]
@@ -125,6 +260,10 @@ public class TropaController : MonoBehaviour
     // Morte já contada (conquista Caçador): o Destroy é adiado
     // e tiros no mesmo quadro não contam a mesma tropa 2 vezes.
     private bool morteJaContada = false;
+    // Desmontada pelo jogador (reciclar unidade): nao e morte,
+    // nao explode nem conta conquista; dano no mesmo quadro
+    // (Destroy e adiado) nao a atinge mais.
+    private bool reciclada = false;
     // Para a esta distância do ferido (dentro do raio, sem
     // empurrar o aliado) e fica curando quem estiver em volta.
     private const float DistanciaPararCura = 3.4f;
@@ -246,6 +385,10 @@ public class TropaController : MonoBehaviour
             defesaDefinida = true;
             if (dono == BaseController.Dono.Jogador && GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia)
                 ordemAtual = OrdemTropa.Defender;
+            // Solta em outro lugar patrulhando: o trecho antigo
+            // ficou para tras, redefine A/B onde foi colocada.
+            else if (ordemAtual == OrdemTropa.Patrulhar)
+                DefinirPatrulha();
         }
         estavaSendoCarregada = sendoCarregada;
 
@@ -358,6 +501,23 @@ public class TropaController : MonoBehaviour
             return;
         }
 
+        // 3b. Ordem Patrulhar: ida-e-volta no trecho A<->B. O
+        // tiro em quem ja esta no alcance saiu no passo 1; aqui
+        // so persegue por poucos metros quem esta um pouco fora
+        // do alcance e depois retoma o trecho.
+        if (ordemAtual == OrdemTropa.Patrulhar)
+        {
+            TropaController inimigoPerto = BuscarInimigoPatrulha();
+            if (inimigoPerto != null &&
+                DistanciaXZ(transform.position,
+                    inimigoPerto.transform.position) >
+                    alcanceAtaque * 0.85f)
+                MoverPara(inimigoPerto.transform.position);
+            else
+                MoverPatrulha();
+            return;
+        }
+
         // 4. Ordem Avançar: conquista Postos Avançados primeiro e depois a Base Central
         BaseController baseAlvo = BuscarProximaBaseParaConquistar();
         if (baseAlvo != null)
@@ -434,6 +594,9 @@ public class TropaController : MonoBehaviour
     // - Seguir (jogador): acompanha o líder; só desvia para um
     //   ferido bem perto dele (até ~2x o raio), sem abandonar a
     //   escolta para atravessar o mapa.
+    // - Patrulhar: anda o trecho A<->B curando quem estiver no
+    //   raio; desvia so para ferido bem perto (ate ~2x o raio),
+    //   igual ao Seguir, sem abandonar a patrulha.
     // - Avançar (e o resto): procura o aliado ferido mais perto
     //   no mapa, vai até perto dele e cura a área; sem ninguém
     //   ferido, acompanha a tropa aliada mais perto (frente) e,
@@ -486,6 +649,21 @@ public class TropaController : MonoBehaviour
             }
             if (DistanciaXZ(transform.position, posLider) > 3.5f)
                 MoverPara(posLider);
+            return;
+        }
+
+        if (ordemAtual == OrdemTropa.Patrulhar)
+        {
+            if (BuscarAliadoFeridoMaisPerto(out Vector3 posFeridoPat) &&
+                DistanciaXZ(transform.position, posFeridoPat) >
+                    DistanciaPararCura &&
+                DistanciaXZ(transform.position, posFeridoPat) <=
+                    RaioCuraMedico * 2f)
+            {
+                MoverPara(posFeridoPat);
+                return;
+            }
+            MoverPatrulha();
             return;
         }
 
@@ -1151,6 +1329,7 @@ public class TropaController : MonoBehaviour
 
     public void ReceberDano(float quantia)
     {
+        if (reciclada) return;
         vidaAtual -= quantia;
         if (vidaAtual <= 0f)
         {
@@ -1178,6 +1357,22 @@ public class TropaController : MonoBehaviour
                     0.28f, transform.position);
             Destroy(gameObject);
         }
+    }
+
+    // Reciclar unidade (LiderController): sai de cena na hora
+    // (SetActive(false) dispara o OnDisable que a tira do
+    // RegistroOrbit, entao ninguem mira/cura uma tropa que ja
+    // virou energia) e o Destroy limpa o objeto no fim do quadro.
+    public void DesmontarParaReciclagem()
+    {
+        if (reciclada) return;
+        reciclada = true;
+        morteJaContada = true;
+        pulsosRajadaRestantes = 0;
+        alvoRajada = null;
+        transform.SetParent(null);
+        gameObject.SetActive(false);
+        Destroy(gameObject);
     }
 
     // ========================================================================

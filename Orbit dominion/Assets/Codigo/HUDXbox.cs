@@ -231,7 +231,7 @@ public class HUDXbox : MonoBehaviour
     {
         "Domine os postos avançados: destrua um até a vida zerar e ele muda de dono, rendendo energia e soldados para você.",
         "No controle, [D-pad ←→] troca o card do soldado e [D-pad ↑] cria o soldado selecionado.",
-        "[D-pad ↓] alterna a ordem das tropas: Avançar, Seguir ou Defender. O nome da ordem aparece no HUD.",
+        "[D-pad ↓] alterna a ordem das tropas: Avançar, Seguir, Defender ou Patrulhar. Segurar [D-pad ↑] liga a fila automática do card.",
         "[A] voa e pousa: voando você atira em naves; pousado, atira no chão e nos postos avançados.",
         "[RB] pega um soldado por toque (até 5 embarcados) e solta todos de uma vez. Embarque na base central.",
         "[B] é o tiro triplo e [Y] é o poder especial do seu personagem. Guarde o especial para a base inimiga.",
@@ -242,7 +242,8 @@ public class HUDXbox : MonoBehaviour
         "Fique de olho no radar: a seta vermelha na borda da tela aponta para a sua base sob ataque.",
         "[LB] seleciona os soldados perto de você, para dar ordens só para eles.",
         "[R3] repete a última encomenda de soldado; segurar [R3] cancela a última da fila e devolve a energia.",
-        "Sua base central solta soldadinhos automáticos que marcham para os postos avançados. Cure-se sobre um posto avançado seu, sem apanhar por 3 segundos."
+        "Sua base central solta soldadinhos automáticos que marcham para os postos avançados. Cure-se sobre um posto avançado seu, sem apanhar por 3 segundos.",
+        "Reciclar: segure [LB] perto de um soldado seu para marcar e segure de novo para confirmar. Devolve metade do custo conforme a vida dele."
     };
 
     // Mesmas dicas com as teclas do PC (prompt pelo último
@@ -253,7 +254,7 @@ public class HUDXbox : MonoBehaviour
     {
         "Domine os postos avançados: destrua um até a vida zerar e ele muda de dono, rendendo energia e soldados para você.",
         "No teclado, [TAB] ou o scroll troca o card do soldado e [Z] (ou [4]–[8]) cria o soldado selecionado.",
-        "As teclas [1], [2] e [3] dão as ordens das tropas: Avançar, Seguir ou Defender. O nome da ordem aparece no HUD.",
+        "As teclas [1], [2] e [3] dão as ordens das tropas e [G] manda patrulhar. [C] liga a fila automática do card selecionado.",
         "[ESPAÇO] voa e pousa: voando você atira em naves; pousado, atira no chão e nos postos avançados.",
         "[F] pega um soldado por toque (até 5 embarcados) e solta todos de uma vez. Embarque na base central.",
         "[R] é o tiro triplo e [T] é o poder especial do seu personagem. Guarde o especial para a base inimiga.",
@@ -264,7 +265,8 @@ public class HUDXbox : MonoBehaviour
         "Fique de olho no radar: a seta vermelha na borda da tela aponta para a sua base sob ataque.",
         "[Q] seleciona os soldados próximos de você, para dar ordens só para eles.",
         "[V] repete a última encomenda de soldado; [Backspace] cancela a última da fila e devolve a energia.",
-        "Sua base central solta soldadinhos automáticos que marcham para os postos avançados. Cure-se sobre um posto avançado seu, sem apanhar por 3 segundos."
+        "Sua base central solta soldadinhos automáticos que marcham para os postos avançados. Cure-se sobre um posto avançado seu, sem apanhar por 3 segundos.",
+        "Reciclar: segure [Q] perto de um soldado seu para marcar e segure de novo para confirmar. Devolve metade do custo conforme a vida dele."
     };
 
     // ---- Dicas contextuais na batalha (sem tela/modo novo) ----
@@ -280,14 +282,15 @@ public class HUDXbox : MonoBehaviour
     // dispositivo (Btn), textos curtos em pt-BR, mesmas informacoes
     // do Como Jogar e das dicas de carregamento.
     // Indices: 0 transformar, 1 criar tropa, 2 embarcar/soltar,
-    // 3 dominar Posto Avancado, 4 poderes, 5 evoluir base, 6 ordens.
-    private const int QtdDicasContextuais = 7;
+    // 3 dominar Posto Avancado, 4 poderes, 5 evoluir base, 6 ordens,
+    // 7 reciclar unidade.
+    private const int QtdDicasContextuais = 8;
     private const float TempoMaximoDicaPorPartida = 9f;
     private const float PausaEntreDicas = 4f;
     // Dica de carregamento correspondente a cada dica contextual
     // (indices de DicasCarregamento/DicasCarregamentoPc).
     private static readonly int[] DicaCarregamentoDaContextual =
-        { 3, 1, 4, 0, 5, 6, 2 };
+        { 3, 1, 4, 0, 5, 6, 2, 14 };
     private bool dicasContextuaisCarregadas = false;
     private int dicasAprendidasMascara = 0;
     private int dicasPartidasBase = 0;
@@ -8514,15 +8517,15 @@ public class HUDXbox : MonoBehaviour
             "COMANDO DE SOLDADOS", stSecao, escala);
         string[] teclasComando =
         {
-            "D-pad / TAB", "D-pad ▲ / Z, 4–8", "R3 / V", "D-pad ▼ / 1–3", "Q / LB"
+            "D-pad / TAB", "D-pad ▲ / Z, 4–8", "R3 / V", "D-pad ▼ / 1–3, G", "Q / LB"
         };
         string[] textosComando =
         {
             "Trocar card de soldado.",
-            "Criar soldado (ou clique no card).",
-            "Repetir última encomenda; segurar R3 cancela (teclado: Backspace).",
-            "Ordens: Avançar • Seguir • Defender (teclado: 1/2/3).",
-            "Selecionar soldados próximos."
+            "Criar soldado (clique no card). Segurar D-pad ▲, [C] ou clique direito no card: fila automática (selo AUTO).",
+            "Repetir última encomenda; segurar R3 cancela e desliga o AUTO daquela tropa (teclado: Backspace).",
+            "Ordens: Avançar • Seguir • Defender • Patrulhar (teclado: 1/2/3 e G patrulha).",
+            "Selecionar soldados próximos. Segurar [Q]/[LB] perto de um seu marca para reciclar; segurar de novo confirma e devolve metade do custo conforme a vida."
         };
         float y3 = cardComando.y + altCab;
         float altLinhaComando = alturaUtil * 0.060f;
@@ -10690,6 +10693,17 @@ public class HUDXbox : MonoBehaviour
             if (areaCard.Contains(Event.current.mousePosition))
                 mouseSobreHudBatalha = true;
 
+            // Clique direito no card: liga/desliga a fila
+            // automatica daquela tropa (selo AUTO no rodape).
+            if (!jogoPausado &&
+                Event.current.type == EventType.MouseDown &&
+                Event.current.button == 1 &&
+                areaCard.Contains(Event.current.mousePosition))
+            {
+                lider.AlternarFilaAutomaticaTropa(tSlot);
+                Event.current.Use();
+            }
+
             if (!jogoPausado && BotaoComSom(areaCard, GUIContent.none, GUIStyle.none))
             {
                 if (baseJog != null)
@@ -10784,11 +10798,31 @@ public class HUDXbox : MonoBehaviour
             string rodapeCardBatalha = selecionada
                 ? Btn("[D-Pad ↑] Criar", "[Z] Criar")
                 : Btn("[D-Pad ←→]", "[Tecla " + (i + 4) + "]");
+            bool filaAutoCard = baseJog != null &&
+                baseJog.FilaAutomaticaLigada(tSlot);
             EncolherFonteParaCaber(stTeclaBatalha, rodapeCardBatalha,
-                areaCard.width - 8f, 8);
+                areaCard.width - (filaAutoCard ? 46f : 8f), 8);
             GUI.Label(new Rect(areaCard.x + 4f, areaCard.y + 62f,
-                areaCard.width - 8f, 17f),
+                areaCard.width - (filaAutoCard ? 46f : 8f), 17f),
                 IdiomaOrbit.Traduzir(rodapeCardBatalha), stTeclaBatalha);
+            if (filaAutoCard)
+            {
+                // Selo discreto da fila automatica: plaquinha de
+                // vidro escuro/moldura ciano no canto do rodape.
+                Rect seloAuto = new Rect(areaCard.xMax - 40f,
+                    areaCard.y + 61f, 36f, 17f);
+                Color corAntSelo = GUI.color;
+                GUI.color = new Color(0.03f, 0.14f, 0.20f, 0.95f);
+                GUI.DrawTexture(seloAuto, texBranca);
+                GUI.color = corAntSelo;
+                DesenharBordaRetangulo(seloAuto,
+                    new Color(0.30f, 0.95f, 1f, 0.95f), 1.2f);
+                GUIStyle stSeloAuto = EstiloTextoBatalha(10,
+                    new Color(0.65f, 0.97f, 1f));
+                stSeloAuto.alignment = TextAnchor.MiddleCenter;
+                GUI.Label(seloAuto, IdiomaOrbit.Traduzir("AUTO"),
+                    stSeloAuto);
+            }
 
             if (selecionada)
             {
@@ -10812,8 +10846,8 @@ public class HUDXbox : MonoBehaviour
         stDicaBatalha.alignment = TextAnchor.MiddleRight;
         GUI.Label(new Rect(240f, posY - 24f, w - 252f, 20f),
             IdiomaOrbit.Traduzir(lider.ObterOrdemAtualTexto() + "  "
-            + Btn("[D-Pad ↓] ordem · [D-Pad ↑] criar · [RB] embarcar/soltar · [R3] repetir",
-                  "[1/2/3] ordem · [Z] criar · [F] embarcar/soltar · [V] repetir")),
+            + Btn("[D-Pad ↓] ordem · segurar [D-Pad ↑] auto · [RB] embarcar/soltar",
+                  "[1/2/3/G] ordem · [C] auto · [F] embarcar/soltar · [V] repetir")),
             stDicaBatalha);
 
         string cd1 = lider.ObterCooldownPoder1();
@@ -10842,6 +10876,10 @@ public class HUDXbox : MonoBehaviour
         // Dica contextual discreta (primeiras partidas, some ao
         // aprender a acao). Antes da pausa para o painel cobrir.
         DesenharDicasContextuais(w, h, perfil, lider, baseJog);
+
+        // Confirmacao de reciclagem (mesma plaquinha das dicas,
+        // faixa laranja): so aparece entre marcar e confirmar.
+        DesenharConfirmacaoReciclagem(w, h, lider);
 
         if (jogoPausado)
         {
@@ -10903,9 +10941,10 @@ public class HUDXbox : MonoBehaviour
                 { "Selecionar Tropas", "[LB] / [Q]" },
                 { "Embarcar / Soltar", "[RB] / [F] (até 5 soldados)" },
                 { "Escolher Soldado", "[D-Pad ◄/►] / [TAB] ou Scroll" },
-                { "Criar Soldado", "[D-Pad ▲] / [Z] ou [4]–[8]" },
+                { "Criar Soldado", "[D-Pad ▲] / [Z] ou [4]–[8] (segurar ▲ / [C]: fila AUTO)" },
                 { "Repetir / Cancelar", "[R3] Toque/Segurar / [V] / [Backspace]" },
-                { "Ordens (Avançar/Seguir/Def.)", "[D-Pad ▼] / [1] [2] [3]" },
+                { "Reciclar Soldado", "[LB] Segurar 2x / [Q] Segurar 2x" },
+                { "Ordens (Avançar/Seguir/Def./Patrulha)", "[D-Pad ▼] / [1] [2] [3] [G]" },
                 { "Evoluir Base", "[L3] / [E]" },
                 { "Sobrevivência (Pronto)", "[View] Inicia onda / [Enter]" },
                 { "Pausa / Continuar", "[Start/ESC] pausa · [B/ESC] continua" },
@@ -10915,7 +10954,7 @@ public class HUDXbox : MonoBehaviour
             float xEsq = caixaPausa.x + 40f;
             float xDir = caixaPausa.x + 70f + largCol;
             float altLinha = Mathf.Clamp(
-                (altPausa - 330f) / 9f, 24f, 40f);
+                (altPausa - 330f) / 10f, 24f, 40f);
             GUIStyle stSecPausa = new GUIStyle(estiloHeaderTexto);
             stSecPausa.fontSize = Mathf.RoundToInt(18f
                 * OpcoesOrbit.FatorTexto);
@@ -10933,7 +10972,7 @@ public class HUDXbox : MonoBehaviour
                 texBranca);
             GUI.DrawTexture(new Rect(caixaPausa.x
                 + caixaPausa.width / 2f, yCol + 6f, 1.5f,
-                altLinha * 9f + 30f), texBranca);
+                altLinha * 10f + 30f), texBranca);
             GUI.color = Color.white;
 
             GUIStyle stRotPausa = new GUIStyle(estiloHeaderTexto);
@@ -11123,7 +11162,10 @@ public class HUDXbox : MonoBehaviour
         float tam = 56f;
         GUIStyle stFilaTitulo = EstiloTextoBatalha(10,
             new Color(0.75f, 0.92f, 1f, 0.90f));
-        GUI.Label(new Rect(x, y - 18f, 120f, 16f), IdiomaOrbit.Traduzir("CONSTRUÇÃO"), stFilaTitulo);
+        GUI.Label(new Rect(x, y - 18f, 150f, 16f),
+            IdiomaOrbit.Traduzir(baseJog != null &&
+                baseJog.TemFilaAutomatica
+                ? "CONSTRUÇÃO · AUTO" : "CONSTRUÇÃO"), stFilaTitulo);
         for (int i = 0; i < 5; i++)
         {
             Rect vaga = new Rect(x, y + i * (tam + 6f), tam, tam);
@@ -11631,6 +11673,7 @@ public class HUDXbox : MonoBehaviour
         dicaAprendeuBuffer[5] = algumaBaseEvoluida; // evoluiu base
         dicaAprendeuBuffer[6] =                    // mudou ordem
             lider.ObterOrdemAtualTexto() != "AVANÇAR";
+        dicaAprendeuBuffer[7] = lider.ReciclouAlgumaTropa;
         for (int i = 0; i < QtdDicasContextuais; i++)
             if (dicaAprendeuBuffer[i]) MarcarDicaAprendida(i);
 
@@ -11697,6 +11740,11 @@ public class HUDXbox : MonoBehaviour
         // 6 ordens: ja tem tropas em campo p/ comandar.
         if (decorrido >= 40f && tropasVivasJogador >= 2)
             prioridade[6] = 25;
+        // 7 reciclar: ja tem soldado perto ou embarcado p/
+        // desmontar (lembrete tardio, prioridade baixa).
+        if (decorrido >= 60f
+            && (tropaPertoParaEmbarcar || embarcadas > 0))
+            prioridade[7] = 18;
 
         // Dica atual continua enquanto o contexto valer, nao tiver
         // sido aprendida e nao estourar o tempo dela na partida.
@@ -11809,11 +11857,66 @@ public class HUDXbox : MonoBehaviour
                         + " de energia: rende mais e fica mais forte.");
             case 6:
                 return Btn(
-                    "[D-pad ↓] muda a ordem das tropas: Avançar, Seguir ou Defender.",
-                    "[1] [2] [3] dão a ordem das tropas: Avançar, Seguir ou Defender.");
+                    "[D-pad ↓] muda a ordem das tropas: Avançar, Seguir, Defender ou Patrulhar.",
+                    "[1] [2] [3] dão a ordem das tropas e [G] manda patrulhar.");
+            case 7:
+                return Btn(
+                    "Segure [LB] perto de um soldado seu para reciclar: segurar de novo confirma e devolve energia conforme a vida dele.",
+                    "Segure [Q] perto de um soldado seu para reciclar: segurar de novo confirma e devolve energia conforme a vida dele.");
             default:
                 return "";
         }
+    }
+
+    // Plaquinha de confirmacao do reciclar unidade: nome da
+    // tropa marcada, energia que volta e o gesto p/ confirmar,
+    // com barrinha do tempo que resta (4 s). Mesmo padrao das
+    // dicas contextuais (vidro escuro, sem sombra), faixa/borda
+    // laranja p/ nao confundir com dica. Prompt pelo ultimo
+    // dispositivo; texto por chave no IdiomaOrbit (PT/EN/ES).
+    private void DesenharConfirmacaoReciclagem(float w, float h,
+        LiderController lider)
+    {
+        if (lider == null || jogoPausado || lider.estaMorto
+            || !lider.ReciclagemAguardandoConfirmacao)
+            return;
+
+        float largPlaca = Mathf.Clamp(w - 470f, 460f, 680f);
+        Rect placa = new Rect((w - largPlaca) / 2f, h - 178f,
+            largPlaca, 42f);
+        Color corAnt = GUI.color;
+        GUI.color = OpcoesOrbit.altoContraste
+            ? new Color(0.02f, 0.05f, 0.09f, 0.98f)
+            : new Color(0.04f, 0.10f, 0.18f, 0.95f);
+        GUI.DrawTexture(placa, texBranca);
+        GUI.color = new Color(1f, 0.62f, 0.25f, 0.85f);
+        GUI.DrawTexture(new Rect(placa.x, placa.y, placa.width, 3f),
+            texBranca);
+        // Tempo p/ confirmar acabando (barra no pe da plaquinha).
+        GUI.color = new Color(1f, 0.62f, 0.25f, 0.55f);
+        GUI.DrawTexture(new Rect(placa.x, placa.yMax - 3f,
+            placa.width
+                * lider.FracaoTempoConfirmacaoReciclagem, 3f),
+            texBranca);
+        GUI.color = corAnt;
+        DesenharBordaRetangulo(placa,
+            new Color(1f, 0.62f, 0.25f, 0.75f), 1.5f);
+
+        GUIStyle estiloPlaca = EstiloTextoBatalha(14,
+            new Color(0.95f, 0.98f, 1f, 1f), true);
+        estiloPlaca.alignment = TextAnchor.MiddleCenter;
+        string texto = IdiomaOrbit.Formatar(
+            ultimoFoiControle
+                ? "reciclar.confirmarControle"
+                : "reciclar.confirmarPc",
+            IdiomaOrbit.Traduzir(
+                lider.NomeTropaMarcadaReciclar),
+            lider.ValorReciclagemMarcada);
+        EncolherFonteParaCaber(estiloPlaca, texto,
+            placa.width - 28f, 10);
+        GUI.Label(new Rect(placa.x + 14f, placa.y,
+                placa.width - 28f, placa.height),
+            texto, estiloPlaca);
     }
 
     private void DesenharAlertasBatalha(float w, float h, LiderController lider)

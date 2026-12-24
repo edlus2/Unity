@@ -110,6 +110,56 @@ public class BaseController : MonoBehaviour
     // Guardada aqui porque a encomenda tambem vem do clique no card.
     public DadosTropaCatalogo ultimaTropaEncomendada;
 
+    // ---- Fila automatica (estudo AirMech, opcao p/ iniciante) ----
+    // Cards ligados pelo jogador (segurar [D-pad cima] no card
+    // selecionado, [C] no PC ou clique direito no card): a base
+    // reencomenda sozinha quando houver energia E vaga, pelo
+    // mesmo EncomendarConstrucaoTropa de sempre -- ou seja,
+    // respeita o teto de 5 (prontas + construindo + fila) e para
+    // sozinha sem energia ou com a base cheia de prontas, sem
+    // gastar alem disso. Uma encomenda automatica por tick de
+    // 0,35 s, alternando entre os cards ligados (rodizio), sem
+    // som (o som e do comando manual) e sem trocar a "ultima
+    // encomendada" do [R3]/[V]. Cancelar manual ([R3] segurado /
+    // [Backspace]) desliga o automatico DAQUELA tropa, senao ela
+    // voltava sozinha no tick seguinte e o cancelamento nao
+    // valia. Comeca desligada em toda partida nova (reset em
+    // ReiniciarCronometrosPartida). So base central do jogador;
+    // a IA nao usa.
+    public List<DadosTropaCatalogo> tropasFilaAutomatica =
+        new List<DadosTropaCatalogo>();
+    private float cronometroFilaAutomatica = 0f;
+    private int indiceFilaAutomatica = 0;
+
+    public bool TemFilaAutomatica => tropasFilaAutomatica.Count > 0;
+
+    public bool FilaAutomaticaLigada(DadosTropaCatalogo dadosTropa)
+    {
+        if (dadosTropa == null) return false;
+        foreach (DadosTropaCatalogo d in tropasFilaAutomatica)
+            if (d != null && d.id == dadosTropa.id) return true;
+        return false;
+    }
+
+    // Liga/desliga e devolve o estado novo (true = ligada).
+    public bool AlternarFilaAutomatica(DadosTropaCatalogo dadosTropa)
+    {
+        if (dadosTropa == null) return false;
+        for (int i = tropasFilaAutomatica.Count - 1; i >= 0; i--)
+        {
+            if (tropasFilaAutomatica[i] != null &&
+                tropasFilaAutomatica[i].id == dadosTropa.id)
+            {
+                tropasFilaAutomatica.RemoveAt(i);
+                return false;
+            }
+        }
+        tropasFilaAutomatica.Add(dadosTropa);
+        // Tick imediato: ligar ja encomenda se der, sem esperar.
+        cronometroFilaAutomatica = 0f;
+        return true;
+    }
+
     [Header("Creeps Automaticos (so base central, Livre/Campanha)")]
     [Tooltip("Segundos entre um soldadinho automatico e outro.")]
     public float intervaloCreep = 12f;
@@ -175,6 +225,11 @@ public class BaseController : MonoBehaviour
         cronometroTorre = 0f;
         cronometroCreep = 0f;
         ultimaTropaEncomendada = null;
+        // Fila automatica nao atravessa partida: comeca desligada
+        // para nao gastar a energia inicial sem o jogador pedir.
+        tropasFilaAutomatica.Clear();
+        cronometroFilaAutomatica = 0f;
+        indiceFilaAutomatica = 0;
         tempoConstrucaoRestante = 0f;
         tempoConstrucaoTotal = 1f;
     }
@@ -242,6 +297,36 @@ public class BaseController : MonoBehaviour
                 filaEsperaConstrucao.RemoveAt(0);
                 IniciarProducaoImediata(proxima);
             }
+
+            // Fila automatica: 1 encomenda por tick, rodizio entre
+            // os cards ligados. EncomendarConstrucaoTropa ja barra
+            // sem energia / sem vaga (teto de 5), entao sem energia
+            // ela so espera o proximo tick -- sem travar, sem som
+            // de negado e sem gastar o que nao tem.
+            if (tropasFilaAutomatica.Count > 0)
+            {
+                cronometroFilaAutomatica -= Time.deltaTime;
+                if (cronometroFilaAutomatica <= 0f)
+                {
+                    cronometroFilaAutomatica = 0.35f;
+                    int totalAuto = tropasFilaAutomatica.Count;
+                    for (int tentativa = 0; tentativa < totalAuto;
+                        tentativa++)
+                    {
+                        int idx = (indiceFilaAutomatica + tentativa)
+                            % totalAuto;
+                        DadosTropaCatalogo auto =
+                            tropasFilaAutomatica[idx];
+                        if (auto != null &&
+                            EncomendarConstrucaoTropa(auto, false))
+                        {
+                            indiceFilaAutomatica =
+                                (idx + 1) % totalAuto;
+                            break;
+                        }
+                    }
+                }
+            }
         }
 
         // 4. Defesa automática da torre da base. Na
@@ -288,7 +373,10 @@ public class BaseController : MonoBehaviour
         construindoTropa = true;
     }
 
-    public bool EncomendarConstrucaoTropa(DadosTropaCatalogo dadosTropa)
+    // registrarUltima=false e a fila automatica: ela nao pode
+    // trocar a tropa que o [R3]/[V] repete (escolha do jogador).
+    public bool EncomendarConstrucaoTropa(DadosTropaCatalogo dadosTropa,
+        bool registrarUltima = true)
     {
         if (dadosTropa == null) return false;
 
@@ -308,7 +396,8 @@ public class BaseController : MonoBehaviour
         else
             filaEsperaConstrucao.Add(dadosTropa);
 
-        ultimaTropaEncomendada = dadosTropa;
+        if (registrarUltima)
+            ultimaTropaEncomendada = dadosTropa;
         return true;
     }
 
@@ -335,6 +424,15 @@ public class BaseController : MonoBehaviour
         }
 
         if (cancelada == null) return false;
+
+        // Cancelamento manual vale: desliga a fila automatica
+        // daquela tropa, senao o tick seguinte reencomendava a
+        // mesma e o reembolso virava encenacao. Os outros cards
+        // ligados continuam como estao.
+        for (int i = tropasFilaAutomatica.Count - 1; i >= 0; i--)
+            if (tropasFilaAutomatica[i] != null &&
+                tropasFilaAutomatica[i].id == cancelada.id)
+                tropasFilaAutomatica.RemoveAt(i);
 
         if (GameManager.Instance != null)
             GameManager.Instance.recursosJogador += cancelada.custoEnergiaPartida;
