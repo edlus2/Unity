@@ -566,8 +566,8 @@ namespace QuestForHer
             {
                 double ang = rng.NextDouble() * Mathf.PI * 2.0;
                 double dist = Mathf.Sqrt((float)rng.NextDouble()) * raio;
-                Vector3 p = centro + new Vector3((float)(Math.Cos(ang) * dist), 0f,
-                                                 (float)(Math.Sin(ang) * dist));
+                Vector3 p = centro + new Vector3((float)(System.Math.Cos(ang) * dist), 0f,
+                                                 (float)(System.Math.Sin(ang) * dist));
                 bool ok = true;
                 foreach (CasaDados casa in Casas)
                 {
