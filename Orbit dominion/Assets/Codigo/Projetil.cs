@@ -39,6 +39,18 @@ public enum TipoProjetilOrbit
     Fragmentavel = 8  // estilhaça em projéteis comuns no impacto
 }
 
+// Visual do tiro (24/12, referencia AirMech do Edlu): o padrao
+// e FEIXE -- risco longo e brilhante com nucleo branco quente,
+// nao bolinha. BOLA fica so para especial organico/pesado de
+// alguns personagens (cuspe, esporo, bomba) e MISSIL para os
+// guiados (enxame/lancas) e artilharia/orbital das tropas.
+public enum EstiloVisualProjetil
+{
+    Feixe = 0,
+    Bola = 1,
+    Missil = 2
+}
+
 public class Projetil : MonoBehaviour
 {
     public BaseController.Dono dono = BaseController.Dono.Jogador;
@@ -73,6 +85,8 @@ public class Projetil : MonoBehaviour
     // um tiro de veículo nunca vaza para o próximo tiro comum.
     // Baixa e "reduzir clarões" continuam cortando por cima disto
     // (ver ConfigurarRastro/AplicarVisualBrilho/Impacto).
+    public EstiloVisualProjetil estiloVisual =
+        EstiloVisualProjetil.Feixe;
     public float fatorHaloTiro = 1f;
     public float fatorRastroTiro = 1f;
     public float escalaImpactoTiro = 1f;
@@ -118,9 +132,17 @@ public class Projetil : MonoBehaviour
     private TrailRenderer rastroProprio;
     private readonly Gradient gradienteRastro = new Gradient();
     private readonly GradientColorKey[] chavesCorRastro =
-        new GradientColorKey[2];
+        new GradientColorKey[3];
     private readonly GradientAlphaKey[] chavesAlfaRastro =
-        new GradientAlphaKey[2];
+        new GradientAlphaKey[3];
+    // Pecas do missil (aletas + chama), criadas uma vez e
+    // ligadas/desligadas conforme o estilo de cada tiro reusado.
+    private Transform pecasMissil;
+    private Transform chamaMissil;
+    private MeshRenderer[] renderizadoresAletas;
+    private MeshRenderer renderizadorChama;
+    private float diametroVisual = 0.35f;
+    private float comprimentoVisual = 0.35f;
 
     // Estado do pool/reuso.
     private long chavePool = 0;      // 0 = fora do pool (objeto da cena)
@@ -211,7 +233,24 @@ public class Projetil : MonoBehaviour
     public static GameObject CriarPrefabParaPool(GameObject prefab)
     {
         GameObject obj = Instantiate(prefab);
+        // Rastro proprio tambem no prefab: sem ele o feixe do
+        // lider/torre ficava so a bolinha do modelo. Se o prefab
+        // ja trouxer rastro, ele e reconfigurado a cada tiro.
+        TrailRenderer rastro = obj.GetComponentInChildren<TrailRenderer>(true);
+        if (rastro == null)
+        {
+            rastro = obj.AddComponent<TrailRenderer>();
+            rastro.time = 0.16f;
+            rastro.startWidth = 0.20f;
+            rastro.endWidth = 0.02f;
+            rastro.minVertexDistance = 0.08f;
+            rastro.material = EfeitosOrbit.MaterialRastroProjetil();
+            rastro.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            rastro.receiveShadows = false;
+        }
         Projetil p = obj.GetComponent<Projetil>();
+        p.rastroProprio = rastro;
         if (p == null) p = obj.AddComponent<Projetil>();
         p.chavePool = ChavePoolPrefab(prefab);
         p.maximoPool = MaximoPoolPrefab;
@@ -286,6 +325,7 @@ public class Projetil : MonoBehaviour
         alcanceRicochete = 7f;
         fragmentos = 0;
         fracaoDanoFragmento = 0.16f;
+        estiloVisual = EstiloVisualProjetil.Feixe;
         fatorHaloTiro = 1f;
         fatorRastroTiro = 1f;
         escalaImpactoTiro = 1f;
@@ -314,6 +354,10 @@ public class Projetil : MonoBehaviour
 
     private void LimparRastrosEParticulas()
     {
+        // Rastro proprio pode ter nascido depois do Awake
+        // (prefab sem rastro): limpa ele direto tambem, senao
+        // o risco do tiro anterior vaza para o proximo.
+        if (rastroProprio != null) rastroProprio.Clear();
         if (rastros != null)
             for (int i = 0; i < rastros.Length; i++)
                 if (rastros[i] != null) rastros[i].Clear();
@@ -353,6 +397,11 @@ public class Projetil : MonoBehaviour
         // a cada quadro para cada tiro vivo).
         direcao = direcao.sqrMagnitude > 0.0001f
             ? direcao.normalized : Vector3.forward;
+        // Feixe/missil apontam para onde voam (guarda e inimigo
+        // nasciam com rotacao identidade: a esfera nao ligava,
+        // o risco ligaria torto).
+        transform.rotation = Quaternion.LookRotation(direcao);
+        AplicarFormaVisual();
         AplicarVisualBrilho();
         ConfigurarRastro();
         gameObject.SetActive(true);
@@ -372,26 +421,172 @@ public class Projetil : MonoBehaviour
         if (rastroProprio == null) return;
         OpcoesOrbit.GarantirCarregado();
         bool baixa = OpcoesOrbit.qualidadeGrafica <= 0;
-        float escalaRaiz = Mathf.Max(0.01f, Mathf.Abs(transform.lossyScale.x));
-        // Fator da categoria (obús risca mais, tracer risca
-        // menos), com teto para não virar fita na tela; o corte
-        // da Baixa continua valendo por cima.
         float fatorRastro = Mathf.Clamp(fatorRastroTiro, 0.4f, 1.8f);
-        rastroProprio.time = (baixa ? 0.09f : 0.14f) * fatorRastro;
+        float tempoBase;
+        float larguraBase;
+        float alfaBase;
+        Color corCabeca;
+        Color corCauda;
+        if (estiloVisual == EstiloVisualProjetil.Missil)
+        {
+            // Fumaca do motor: larga, cinza-clara, dura mais.
+            tempoBase = baixa ? 0.28f : 0.45f;
+            larguraBase = diametroVisual * 1.15f;
+            alfaBase = 0.34f;
+            corCabeca = Color.Lerp(corProjetil, Color.white, 0.65f);
+            corCauda = new Color(0.75f, 0.78f, 0.82f);
+        }
+        else if (estiloVisual == EstiloVisualProjetil.Bola)
+        {
+            // Bola: rastro curto de energia atras da esfera.
+            tempoBase = baixa ? 0.07f : 0.11f;
+            larguraBase = diametroVisual * 0.85f;
+            alfaBase = 0.55f;
+            corCabeca = Color.Lerp(corProjetil, Color.white, 0.45f);
+            corCauda = corProjetil;
+        }
+        else
+        {
+            // Feixe: cauda longa e brilhante (cabeca branco
+            // quente -> cor da faccao -> some), o risco da foto.
+            tempoBase = baixa ? 0.10f : 0.17f;
+            larguraBase = diametroVisual * 1.70f;
+            alfaBase = 0.80f;
+            corCabeca = Color.Lerp(corProjetil, Color.white, 0.75f);
+            corCauda = corProjetil;
+        }
+        rastroProprio.time = tempoBase * fatorRastro;
         rastroProprio.startWidth = Mathf.Clamp(
-            escalaRaiz * 0.55f * fatorRastro, 0.08f, 0.38f);
-        rastroProprio.endWidth = 0.02f;
-        float alfa = 0.50f * (0.40f + 0.60f * OpcoesOrbit.FatorClaroes)
+            larguraBase * fatorRastro, 0.07f, 0.55f);
+        rastroProprio.endWidth = 0.015f;
+        float alfa = alfaBase * (0.40f + 0.60f * OpcoesOrbit.FatorClaroes)
                    * (baixa ? 0.7f : 1f);
-        chavesCorRastro[0] = new GradientColorKey(
-            new Color(corProjetil.r, corProjetil.g, corProjetil.b), 0f);
-        chavesCorRastro[1] = chavesCorRastro[0];
-        chavesCorRastro[1].time = 1f;
+        chavesCorRastro[0] = new GradientColorKey(corCabeca, 0f);
+        chavesCorRastro[1] = new GradientColorKey(corCauda, 0.35f);
+        chavesCorRastro[2] = new GradientColorKey(corCauda, 1f);
         chavesAlfaRastro[0] = new GradientAlphaKey(alfa, 0f);
-        chavesAlfaRastro[1] = new GradientAlphaKey(0f, 1f);
+        chavesAlfaRastro[1] = new GradientAlphaKey(alfa * 0.55f, 0.35f);
+        chavesAlfaRastro[2] = new GradientAlphaKey(0f, 1f);
         gradienteRastro.SetKeys(chavesCorRastro, chavesAlfaRastro);
         rastroProprio.colorGradient = gradienteRastro;
         rastroProprio.emitting = true;
+    }
+
+    // Forma do tiro conforme o estilo, a partir do diametro que
+    // quem atirou pediu na escala (0,35 lider, 0,44 veiculo...):
+    // feixe estica na direcao do voo, bola fica redonda e missil
+    // vira corpo comprido com aletas e chama atras. So visual:
+    // dano, velocidade e raio de acerto nao mudam.
+    private void AplicarFormaVisual()
+    {
+        Vector3 escala = transform.localScale;
+        float d = Mathf.Max(0.05f,
+            Mathf.Max(Mathf.Abs(escala.x), Mathf.Abs(escala.y)));
+        diametroVisual = d;
+        if (estiloVisual == EstiloVisualProjetil.Bola)
+        {
+            comprimentoVisual = d * 1.10f;
+            transform.localScale = Vector3.one * comprimentoVisual;
+            diametroVisual = comprimentoVisual;
+        }
+        else if (estiloVisual == EstiloVisualProjetil.Missil)
+        {
+            float grossura = Mathf.Clamp(d * 0.80f, 0.17f, 0.42f);
+            comprimentoVisual = Mathf.Clamp(d * 3.6f, 1.05f, 1.55f);
+            diametroVisual = grossura;
+            transform.localScale = new Vector3(grossura, grossura,
+                comprimentoVisual);
+        }
+        else
+        {
+            float grossura = Mathf.Clamp(d * 0.58f, 0.09f, 0.34f);
+            // Comprimento pelo ritmo do tiro: rapido risca mais
+            // longe, pesado/lento risca curto e grosso.
+            comprimentoVisual = Mathf.Clamp(
+                velocidade * 0.085f, 1.5f, 3.3f)
+                * Mathf.Clamp(fatorRastroTiro, 0.7f, 1.4f);
+            diametroVisual = grossura;
+            transform.localScale = new Vector3(grossura, grossura,
+                comprimentoVisual);
+        }
+        GarantirPecasMissil();
+        if (pecasMissil != null)
+        {
+            bool ehMissil =
+                estiloVisual == EstiloVisualProjetil.Missil;
+            pecasMissil.gameObject.SetActive(ehMissil);
+            if (ehMissil)
+            {
+                // Pecas em unidades do mundo, compensando a
+                // escala esticada da raiz (esfera de diametro 1).
+                float gx = diametroVisual;
+                float gz = comprimentoVisual;
+                pecasMissil.localPosition = Vector3.zero;
+                pecasMissil.localRotation = Quaternion.identity;
+                pecasMissil.localScale = new Vector3(1f / gx,
+                    1f / gx, 1f / gz);
+                if (renderizadoresAletas != null)
+                    for (int i = 0; i < renderizadoresAletas.Length; i++)
+                        if (renderizadoresAletas[i] != null)
+                        {
+                            renderizadoresAletas[i].transform
+                                .localPosition = new Vector3(0f, 0f,
+                                    -comprimentoVisual * 0.36f);
+                            renderizadoresAletas[i].sharedMaterial =
+                                ModeloOrbit.MaterialCor(corProjetil);
+                        }
+                if (chamaMissil != null)
+                    chamaMissil.localPosition = new Vector3(0f, 0f,
+                        -comprimentoVisual * 0.62f);
+                if (renderizadorChama != null)
+                    renderizadorChama.sharedMaterial =
+                        ModeloOrbit.MaterialEmissivo(
+                            new Color(1f, 0.55f, 0.15f), 2.4f);
+            }
+        }
+    }
+
+    private void GarantirPecasMissil()
+    {
+        if (pecasMissil != null) return;
+        GameObject raiz = new GameObject("Pecas_Missil");
+        raiz.transform.SetParent(transform, false);
+        pecasMissil = raiz.transform;
+        // Duas aletas cruzadas na traseira (caixas finas).
+        renderizadoresAletas = new MeshRenderer[2];
+        for (int i = 0; i < 2; i++)
+        {
+            GameObject aleta = GameObject.CreatePrimitive(
+                PrimitiveType.Cube);
+            aleta.name = "Aleta_Missil_" + i;
+            Destroy(aleta.GetComponent<Collider>());
+            aleta.transform.SetParent(pecasMissil, false);
+            aleta.transform.localPosition =
+                new Vector3(0f, 0f, -comprimentoVisual * 0.36f);
+            aleta.transform.localScale = i == 0
+                ? new Vector3(0.62f, 0.05f, 0.38f)
+                : new Vector3(0.05f, 0.62f, 0.38f);
+            MeshRenderer mr = aleta.GetComponent<MeshRenderer>();
+            mr.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            renderizadoresAletas[i] = mr;
+        }
+        // Chama do motor: esfera esticada atras do corpo.
+        GameObject chama = GameObject.CreatePrimitive(
+            PrimitiveType.Sphere);
+        chama.name = "Chama_Missil";
+        Destroy(chama.GetComponent<Collider>());
+        chama.transform.SetParent(pecasMissil, false);
+        chama.transform.localPosition =
+            new Vector3(0f, 0f, -comprimentoVisual * 0.62f);
+        chama.transform.localScale = new Vector3(0.30f, 0.30f, 0.72f);
+        renderizadorChama = chama.GetComponent<MeshRenderer>();
+        renderizadorChama.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderizadorChama.receiveShadows = false;
+        chamaMissil = chama.transform;
+        raiz.SetActive(false);
     }
 
     // Fim do tiro (impacto ou tempo de vida): volta para a pilha em vez
@@ -421,8 +616,23 @@ public class Projetil : MonoBehaviour
         MeshRenderer mr = renderizadorPrincipal;
         if (mr != null && mr.transform == transform)
         {
+            // Feixe com nucleo branco quente; missil com corpo
+            // metalico tingido; bola na cor pura brilhando.
+            Color corNucleo = estiloVisual
+                    == EstiloVisualProjetil.Feixe
+                ? Color.Lerp(corProjetil, Color.white, 0.62f)
+                : estiloVisual == EstiloVisualProjetil.Missil
+                    ? Color.Lerp(corProjetil,
+                        new Color(0.35f, 0.37f, 0.40f), 0.55f)
+                    : corProjetil;
+            float brilhoNucleo = estiloVisual
+                    == EstiloVisualProjetil.Feixe
+                ? 2.1f + 0.6f * fatorClaroes
+                : estiloVisual == EstiloVisualProjetil.Missil
+                    ? 0.55f
+                    : 1.35f + 0.55f * fatorClaroes;
             mr.material = ModeloOrbit.MaterialEmissivo(
-                corProjetil, 1.15f + 0.55f * fatorClaroes);
+                corNucleo, brilhoNucleo);
         }
         else if (mr != null)
         {
@@ -442,19 +652,47 @@ public class Projetil : MonoBehaviour
             // tropa 0,28, guarda 0,30, inimigo 0,35, torre 0,55...),
             // vezes o fator da categoria (obús maior, tracer menor;
             // só o tamanho — o alfa segue cortado por Baixa/clarões).
-            float escalaRaiz = Mathf.Max(0.01f, Mathf.Abs(transform.lossyScale.x));
-            escalaBrilhoBase = 0.78f *
-                Mathf.Clamp(fatorHaloTiro, 0.4f, 1.6f) / escalaRaiz;
-            compensacaoHalo = new Vector3(1f,
-                escalaRaiz / Mathf.Max(0.01f,
+            // Halo no tamanho do estilo: feixe com halo esticado
+            // ao longo do risco (nao uma bolha redonda no meio),
+            // bola com halo redondo maior, missil so na cabeca.
+            float fatorHalo = Mathf.Clamp(fatorHaloTiro, 0.4f, 1.6f);
+            float haloLargura;
+            float haloComprimento;
+            if (estiloVisual == EstiloVisualProjetil.Feixe)
+            {
+                haloLargura = Mathf.Clamp(
+                    diametroVisual * 3.0f, 0.42f, 0.95f) * fatorHalo;
+                haloComprimento = comprimentoVisual * 0.92f;
+            }
+            else if (estiloVisual == EstiloVisualProjetil.Missil)
+            {
+                haloLargura = Mathf.Clamp(
+                    diametroVisual * 2.2f, 0.40f, 0.80f) * fatorHalo;
+                haloComprimento = haloLargura;
+            }
+            else
+            {
+                haloLargura = Mathf.Max(0.62f,
+                    diametroVisual * 2.1f) * fatorHalo;
+                haloComprimento = haloLargura;
+            }
+            escalaBrilhoBase = 1f;
+            compensacaoHalo = new Vector3(
+                haloLargura / Mathf.Max(0.01f,
+                    Mathf.Abs(transform.lossyScale.x)),
+                haloLargura / Mathf.Max(0.01f,
                     Mathf.Abs(transform.lossyScale.y)),
-                escalaRaiz / Mathf.Max(0.01f,
+                haloComprimento / Mathf.Max(0.01f,
                     Mathf.Abs(transform.lossyScale.z)));
-            brilhoProjetil.localScale =
-                compensacaoHalo * escalaBrilhoBase;
+            brilhoProjetil.localScale = compensacaoHalo;
             if (renderizadorBrilho != null)
             {
-                float alfaHalo = 0.28f * (0.45f + 0.55f * fatorClaroes)
+                float alfaHalo = (estiloVisual
+                        == EstiloVisualProjetil.Feixe ? 0.20f
+                        : estiloVisual
+                        == EstiloVisualProjetil.Missil ? 0.14f
+                        : 0.28f)
+                    * (0.45f + 0.55f * fatorClaroes)
                     * (OpcoesOrbit.qualidadeGrafica <= 0 ? 0.65f : 1f);
                 renderizadorBrilho.sharedMaterial =
                     ModeloOrbit.MaterialTransparente(
@@ -946,6 +1184,14 @@ public class Projetil : MonoBehaviour
                 (1f + amplitudePulso * Mathf.Sin(fasePulso));
             brilhoProjetil.localScale = compensacaoHalo * pulso;
         }
+        if (chamaMissil != null
+            && estiloVisual == EstiloVisualProjetil.Missil)
+        {
+            float tremula = 0.85f + 0.30f * Mathf.Sin(
+                Time.time * 55f + fasePulso * 7f);
+            chamaMissil.localScale = new Vector3(0.30f, 0.30f,
+                0.72f * tremula);
+        }
 
         AtualizarPerseguicao(Time.deltaTime);
 
@@ -965,6 +1211,10 @@ public class Projetil : MonoBehaviour
             Vector3 lateral = Vector3.Cross(Vector3.up, direcao);
             passo += lateral * (Mathf.Cos(faseOnda) * amplitudeOnda
                 * Time.deltaTime / subpassos);
+            // Risco alinhado ao movimento real (serpenteio).
+            if (passo.sqrMagnitude > 0.000001f)
+                transform.rotation =
+                    Quaternion.LookRotation(passo.normalized);
         }
         for (int i = 0; i < subpassos && emUso; i++)
         {

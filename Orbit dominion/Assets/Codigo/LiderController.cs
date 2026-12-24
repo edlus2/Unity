@@ -787,6 +787,7 @@ public class LiderController : MonoBehaviour
         public float fatorHalo;
         public float fatorRastro;
         public float escalaImpacto;
+        public EstiloVisualProjetil estilo;
     }
 
     private static ConfigDisparo NovoConfig(TipoProjetilOrbit tipo,
@@ -805,6 +806,7 @@ public class LiderController : MonoBehaviour
         c.fatorHalo = 1f;
         c.fatorRastro = 1f;
         c.escalaImpacto = 1f;
+        c.estilo = EstiloVisualProjetil.Feixe;
         return c;
     }
 
@@ -843,6 +845,7 @@ public class LiderController : MonoBehaviour
                 c = NovoConfig(TipoProjetilOrbit.Area,
                     new Color(0.45f, 1f, 0.25f), 21f, 58f, 1.25f);
                 c.raioArea = 2.2f; c.fracaoArea = 0.45f;
+                c.estilo = EstiloVisualProjetil.Bola; // cuspe
                 c.fatorHalo = 1.25f; c.fatorRastro = 1.15f;
                 c.escalaImpacto = 1.30f;
                 return c;
@@ -857,6 +860,7 @@ public class LiderController : MonoBehaviour
                     new Color(0.55f, 0.90f, 0.20f), 18f, 52f, 1.70f);
                 c.raioExtra = 0.30f;
                 c.raioArea = 3.0f; c.fracaoArea = 0.40f;
+                c.estilo = EstiloVisualProjetil.Bola; // bola pesada
                 c.fatorHalo = 1.45f; c.fatorRastro = 1.35f;
                 c.escalaImpacto = 1.55f;
                 return c;
@@ -871,6 +875,7 @@ public class LiderController : MonoBehaviour
                 c = NovoConfig(TipoProjetilOrbit.Fragmentavel,
                     new Color(0.75f, 1f, 0.35f), 22f, 60f, 1.10f);
                 c.fragmentos = 4; c.fracaoFragmento = 0.16f;
+                c.estilo = EstiloVisualProjetil.Bola; // esporo
                 c.amplitudeOnda = 4.5f; c.frequenciaOnda = 8f;
                 c.fatorHalo = 1.10f; c.escalaImpacto = 1.10f;
                 return c;
@@ -1009,6 +1014,7 @@ public class LiderController : MonoBehaviour
         p.fatorHaloTiro = c.fatorHalo;
         p.fatorRastroTiro = c.fatorRastro;
         p.escalaImpactoTiro = c.escalaImpacto;
+        p.estiloVisual = c.estilo;
         p.Ativar();
     }
 
@@ -1042,8 +1048,9 @@ public class LiderController : MonoBehaviour
         SonsOrbit.Tocar(SonsOrbit.Som.TiroPesado, 0.6f);
         switch (liderAtualId)
         {
-            case 1: // Enxame Guiado: 4 agulhas perseguidoras
+            case 1: // Enxame Guiado: 4 misseis perseguidores
                 c.perseguirGraus = 72f;
+                c.estilo = EstiloVisualProjetil.Missil;
                 DispararLeque(dirCentral, 4, 18f, 0.88f, c);
                 break;
             case 2: // Cuspes em Nuvem: 3 cuspes toxicos
@@ -1086,8 +1093,9 @@ public class LiderController : MonoBehaviour
                     c, 0f, false);
                 raioEfeito = 5.5f;
                 break;
-            case 9: // Decreto Imperial: 5 lancas guiadas
+            case 9: // Decreto Imperial: 5 misseis guiados
                 c.perseguirGraus = 48f;
+                c.estilo = EstiloVisualProjetil.Missil;
                 DispararLeque(dirCentral, 5, 22f, 0.72f, c);
                 raioEfeito = 5f;
                 break;
@@ -1217,6 +1225,7 @@ public class LiderController : MonoBehaviour
                 raioOnda = 9.5f;
                 AreaPoder2(9f, 2.2f, 45f);
                 c.perseguirGraus = 40f;
+                c.estilo = EstiloVisualProjetil.Missil;
                 RadialPoder2(8, 0.65f, c);
                 break;
             default: // 0 Turbo + Cura + Escudo Curto

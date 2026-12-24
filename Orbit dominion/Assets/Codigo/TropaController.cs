@@ -1068,11 +1068,12 @@ public class TropaController : MonoBehaviour
     }
 
     // Um projétil só, com a cara da categoria:
-    // - Veículo (obús): grosso (0,44 m), mais lento (20 m/s),
+    // - Veículo: feixe grosso (artilharia/orbital: míssil),
+    //   mais lento (20 m/s),
     //   nasce na boca do canhão, núcleo esbranquiçado de quente,
     //   halo/rastro/impacto maiores e som do tipo mais presente.
-    // - Infantaria (tracer): fino e comprido (0,17 x 0,62 m,
-    //   esticado na direção do tiro), rápido (29 m/s), cor pura
+    // - Infantaria: feixe fino e comprido na direção do tiro,
+    //   rápido (29 m/s), cor pura
     //   da facção, halo/rastro/impacto menores e som mais baixo
     //   por pulso (são 3 por ciclo).
     // Halo, rastro, faíscas e flash já respeitam qualidade Baixa
@@ -1138,6 +1139,12 @@ public class TropaController : MonoBehaviour
         p.fatorHaloTiro = ehVeiculo ? 1.35f : 0.70f;
         p.fatorRastroTiro = ehVeiculo ? 1.50f : 0.75f;
         p.escalaImpactoTiro = ehVeiculo ? 1.45f : 0.65f;
+        // Referencia AirMech: tiro e risco brilhante. So a
+        // Artilharia (3) e o Canhao Orbital (8) lancam missil
+        // com chama/fumaca; tanque/rover e infantaria, feixe.
+        p.estiloVisual = (tipoTropa == 3 || tipoTropa == 8)
+            ? EstiloVisualProjetil.Missil
+            : EstiloVisualProjetil.Feixe;
         p.Lancar(dir, danoDisparo, dono, cor);
         p.tiroAereo = false;
     }
