@@ -46,7 +46,6 @@ namespace QuestForHer
         float hpHeroiExibido = -1f;
         float hpInimigoExibido = -1f;
         int frameBarras = -1;
-        delegate void AcaoDepoisBatalha();
 
         // Explosao curta de particulas (teto de 12 esferas pequenas,
         // materiais do cache; some encolhendo, sem alpha).
@@ -1117,7 +1116,7 @@ namespace QuestForHer
 
             string titulo = "Vitória!";
             string texto = inimigo.nome + " foi derrotado!\n" + recompensa;
-            AcaoDepoisBatalha depois = delegate
+            Action depois = delegate
             {
                 EncerrarBatalhaParaMapa();
             };
