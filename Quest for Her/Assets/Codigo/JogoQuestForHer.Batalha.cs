@@ -555,7 +555,9 @@ namespace QuestForHer
             if (batalhaOcupada || inimigo == null) return;
             mostrandoItensBatalha = false;
             batalhaOcupada = true;
-            AdicionarLog(NomeHeroi() + " se defende e recupera um pouco de MP.");
+            AdicionarLog(NomeHeroi() + " se defende com " +
+                         Catalogo.EquipPorId(save.equipEscudo).nome +
+                         " e recupera um pouco de MP.");
             save.mp = Mathf.Min(Regras.MpMax(save), save.mp + 4);
             StartCoroutine(DefesaRotina());
         }
@@ -593,11 +595,15 @@ namespace QuestForHer
         IEnumerator DefesaRotina()
         {
             sons.Tocar("magia");
+            // Escudo de luz na cor do escudo equipado na Bolsa
+            // (a mesma peca que esta na mao esquerda do heroi).
+            Color corEscudo = Color.Lerp(
+                new Color(0.45f, 0.80f, 1.00f),
+                Catalogo.EquipPorId(save.equipEscudo).cor, 0.55f);
             escudoDefesaObj = ModelosQuest.Primitivo(PrimitiveType.Sphere,
                 transform, "EscudoDefesa",
                 heroiT.position + new Vector3(1.9f, 2.1f, 0f),
-                new Vector3(0.55f, 4.6f, 3.4f),
-                new Color(0.45f, 0.80f, 1.00f), 1.0f);
+                new Vector3(0.55f, 4.6f, 3.4f), corEscudo, 1.0f);
             float tempo = 0f;
             while (tempo < 0.35f && escudoDefesaObj != null)
             {
@@ -694,17 +700,34 @@ namespace QuestForHer
                     yield return null;
                 }
                 sons.Tocar("golpe");
+                // Arco do golpe na cor da arma da mao (Lote 10)
+                Color corArco = Color.Lerp(
+                    new Color(1f, 0.95f, 0.75f),
+                    Catalogo.EquipPorId(save.equipArma).cor, 0.55f);
                 yield return StartCoroutine(MostrarArco(
                     PosInimigoArena + new Vector3(-1.1f, 2.5f, 0f),
-                    new Color(1f, 0.95f, 0.75f), 1f));
+                    corArco, 1f));
             }
             else if (magia && inimigoObj != null)
             {
                 // Carrega a magia (esfera crescendo + brilhos), dispara
                 // com rastro e explode na cor do elemento da regiao.
+                // Lote 10: a carga nasce no socket do cajado equipado
+                // (mao direita da mae, costas do pai) e mistura a cor
+                // da peca com a do elemento.
+                corMagia = Color.Lerp(corMagia,
+                    Catalogo.EquipPorId(save.equipCajado).cor, 0.45f);
+                Vector3 posCajado;
+                string socketCajado = save.heroi == 0
+                    ? ModelosQuest.SocketCostas
+                    : ModelosQuest.SocketMaoDireita;
+                Vector3 origemCarga =
+                    ModelosQuest.PosicaoSocket(heroiObj, socketCajado,
+                                               out posCajado)
+                        ? posCajado + new Vector3(0.6f, 1.5f, 0f)
+                        : posOriginal + new Vector3(1.7f, 2.7f, 0f);
                 GameObject carga = ModelosQuest.Primitivo(PrimitiveType.Sphere,
-                    transform, "CargaMagia",
-                    posOriginal + new Vector3(1.7f, 2.7f, 0f),
+                    transform, "CargaMagia", origemCarga,
                     Vector3.one * 0.35f, corMagia, 1.3f);
                 float tempo = 0f;
                 while (tempo < 0.32f)
@@ -712,8 +735,8 @@ namespace QuestForHer
                     tempo += Time.deltaTime;
                     float escala = 0.35f + tempo / 0.32f * 0.95f;
                     carga.transform.localScale = Vector3.one * escala;
-                    carga.transform.position = posOriginal +
-                        new Vector3(1.7f, 2.7f + Mathf.Sin(tempo * 26f) * 0.12f, 0f);
+                    carga.transform.position = origemCarga +
+                        new Vector3(0f, Mathf.Sin(tempo * 26f) * 0.12f, 0f);
                     yield return null;
                 }
                 Vector3 de = carga.transform.position;
@@ -750,7 +773,11 @@ namespace QuestForHer
             inimigo.hp -= dano;
             bool fraqueza = (inimigo.def.fraqueza == 1) == magia;
             if (!magia) sons.Tocar("golpe");
-            AdicionarLog(NomeHeroi() + (magia ? " lancou magia" : " atacou") +
+            AdicionarLog(NomeHeroi() + (magia
+                             ? " lançou magia com " +
+                               Catalogo.EquipPorId(save.equipCajado).nome
+                             : " atacou com " +
+                               Catalogo.EquipPorId(save.equipArma).nome) +
                          (critico ? " - CRITICO!" : "") + ": " + dano +
                          " de dano em " + inimigo.nome +
                          (fraqueza ? " (fraqueza!)" : "") + ".");

@@ -26,6 +26,10 @@ namespace QuestForHer
     // crista de duna, rachadura, espuma, centro gasto e borda
     // escura no caminho) p/ o mapa ler bem mesmo sem o kit
     // extraido -- com o kit, quem manda e o PNG pintado.
+    // Lote 10: fallback espelha a paleta nova do kit (chao mais
+    // saturado/escuro nas sombras, estrada de terra marrom cheia
+    // com sulco forte e centro sem lavar, agua/gelo/areia com
+    // mais contraste) p/ nao regredir sem o zip extraido.
     // ------------------------------------------------------------------
     public static class TexturasQuest
     {
@@ -245,9 +249,9 @@ namespace QuestForHer
                 float u = x / (float)n;
                 float v = y / (float)n;
                 float t = Fbm(u, v, 4, 11, 4) * 0.75f + Fbm(u, v, 32, 12, 3) * 0.25f;
-                Color cor = Rampa(t, new Color(0.15f, 0.40f, 0.16f),
-                                  new Color(0.27f, 0.55f, 0.22f),
-                                  new Color(0.42f, 0.68f, 0.29f));
+                Color cor = Rampa(t, new Color(0.09f, 0.33f, 0.11f),
+                                  new Color(0.20f, 0.52f, 0.19f),
+                                  new Color(0.38f, 0.68f, 0.26f));
                 if (Fbm(u, v, 2, 13, 3) > 0.58f)
                     cor = Misturar(cor, new Color(0.55f, 0.68f, 0.30f), 0.40f);
                 if (Fbm(u, v, 5, 14, 3) > 0.72f) // terra aparecendo
@@ -278,9 +282,9 @@ namespace QuestForHer
                 float u = x / (float)n;
                 float v = y / (float)n;
                 float t = Fbm(u, v, 4, 31, 4) * 0.7f + Fbm(u, v, 32, 32, 3) * 0.3f;
-                Color cor = Rampa(t, new Color(0.05f, 0.20f, 0.10f),
-                                  new Color(0.12f, 0.38f, 0.18f),
-                                  new Color(0.25f, 0.55f, 0.25f));
+                Color cor = Rampa(t, new Color(0.04f, 0.19f, 0.09f),
+                                  new Color(0.11f, 0.38f, 0.17f),
+                                  new Color(0.24f, 0.57f, 0.24f));
                 if (Fbm(u, v, 3, 33, 3) > 0.70f) // terra/musgo entre as arvores
                     cor = Misturar(cor, new Color(0.36f, 0.26f, 0.15f), 0.42f);
                 float musgo = Fbm(u, v, 6, 35, 3);
@@ -314,12 +318,12 @@ namespace QuestForHer
                     Fbm(u, v, 3, semente + 1, 3) * 7f);
                 float t = Fbm(u, v, 4, semente, 4) * 0.65f + ond * 0.35f;
                 Color corAreia = clara
-                    ? Rampa(t, new Color(0.82f, 0.70f, 0.48f),
-                            new Color(0.93f, 0.83f, 0.60f),
-                            new Color(0.99f, 0.93f, 0.76f))
-                    : Rampa(t, new Color(0.72f, 0.52f, 0.30f),
-                            new Color(0.88f, 0.70f, 0.44f),
-                            new Color(0.97f, 0.85f, 0.60f));
+                    ? Rampa(t, new Color(0.76f, 0.62f, 0.40f),
+                            new Color(0.90f, 0.78f, 0.54f),
+                            new Color(0.98f, 0.89f, 0.68f))
+                    : Rampa(t, new Color(0.68f, 0.46f, 0.24f),
+                            new Color(0.85f, 0.64f, 0.38f),
+                            new Color(0.96f, 0.80f, 0.52f));
                 if (ond > 0.90f) // crista da duna pegando sol
                     corAreia = Misturar(corAreia, Color.white, 0.28f);
                 else if (ond < 0.14f) // vale entre dunas
@@ -366,9 +370,9 @@ namespace QuestForHer
                 else
                 {
                     float t = Fbm(u, v, 5, 61, 4) * 0.7f + Fbm(u, v, 32, 62, 3) * 0.3f;
-                    cor = Rampa(t, new Color(0.10f, 0.08f, 0.08f),
-                                new Color(0.24f, 0.19f, 0.18f),
-                                new Color(0.42f, 0.34f, 0.30f));
+                    cor = Rampa(t, new Color(0.08f, 0.07f, 0.07f),
+                                new Color(0.20f, 0.16f, 0.15f),
+                                new Color(0.38f, 0.30f, 0.26f));
                     if (Fbm(u, v, 2, 63, 3) > 0.68f) // cinza vulcanica
                         cor = Misturar(cor, new Color(0.45f, 0.43f, 0.42f), 0.5f);
                     float rachadura = Mathf.Clamp01(
@@ -393,10 +397,10 @@ namespace QuestForHer
                 float u = x / (float)n;
                 float v = y / (float)n;
                 Color cor = Rampa(Fbm(u, v, 4, 71, 4),
-                                  new Color(0.72f, 0.84f, 0.96f),
-                                  new Color(0.88f, 0.94f, 1f), Color.white);
-                if (Fbm(u, v, 2, 72, 3) > 0.64f) // placas de gelo azulado
-                    cor = Misturar(cor, new Color(0.52f, 0.76f, 0.96f), 0.38f);
+                                  new Color(0.60f, 0.77f, 0.95f),
+                                  new Color(0.82f, 0.91f, 0.99f), Color.white);
+                if (Fbm(u, v, 2, 72, 3) > 0.62f) // placas de gelo azulado
+                    cor = Misturar(cor, new Color(0.42f, 0.68f, 0.96f), 0.48f);
                 float linha = Mathf.Clamp01((Veio(u, v, 7, 73, 3) - 0.94f) / 0.06f);
                 cor = Misturar(cor, new Color(0.55f, 0.80f, 1f), linha * 0.7f);
                 if (Fbm(u, v, 3, 75, 3) < 0.36f) // sombra azul da neve
@@ -417,9 +421,9 @@ namespace QuestForHer
                 float u = x / (float)n;
                 float v = y / (float)n;
                 Color cor = Rampa(Fbm(u, v, 5, 81, 4),
-                                  new Color(0.05f, 0.42f, 0.72f),
-                                  new Color(0.10f, 0.62f, 0.85f),
-                                  new Color(0.25f, 0.82f, 0.88f));
+                                  new Color(0.02f, 0.32f, 0.64f),
+                                  new Color(0.06f, 0.55f, 0.84f),
+                                  new Color(0.18f, 0.76f, 0.90f));
                 float caustica = Mathf.Clamp01((Veio(u, v, 9, 82, 3) - 0.82f) / 0.18f);
                 cor = Misturar(cor, new Color(0.75f, 0.97f, 1f), caustica * 0.42f);
                 float espuma = Mathf.Clamp01((Veio(u, v, 14, 84, 2) - 0.90f) / 0.10f);
@@ -452,9 +456,9 @@ namespace QuestForHer
                 else
                 {
                     float t = Fbm(u, v, 5, 91, 4) * 0.7f + Fbm(u, v, 32, 92, 3) * 0.3f;
-                    cor = Rampa(t, new Color(0.13f, 0.10f, 0.24f),
-                                new Color(0.26f, 0.20f, 0.42f),
-                                new Color(0.42f, 0.33f, 0.60f));
+                    cor = Rampa(t, new Color(0.11f, 0.08f, 0.24f),
+                                new Color(0.24f, 0.18f, 0.42f),
+                                new Color(0.40f, 0.31f, 0.62f));
                     if (Fbm(u, v, 2, 94, 3) < 0.36f) // mancha profunda
                         cor = Misturar(cor, new Color(0.08f, 0.06f, 0.16f), 0.45f);
                     float veioFino = Mathf.Clamp01(
@@ -484,12 +488,12 @@ namespace QuestForHer
                 float t = Fbm(u, v, 6, semente, 4) * 0.65f +
                           Fbm(u, v, 24, semente + 1, 3) * 0.35f;
                 Color cor = pedra
-                    ? Rampa(t, new Color(0.30f, 0.32f, 0.38f),
-                            new Color(0.46f, 0.49f, 0.55f),
+                    ? Rampa(t, new Color(0.28f, 0.30f, 0.36f),
+                            new Color(0.45f, 0.48f, 0.54f),
                             new Color(0.64f, 0.67f, 0.72f))
-                    : Rampa(t, new Color(0.34f, 0.24f, 0.15f),
-                            new Color(0.52f, 0.40f, 0.26f),
-                            new Color(0.70f, 0.56f, 0.39f));
+                    : Rampa(t, new Color(0.25f, 0.16f, 0.09f),
+                            new Color(0.44f, 0.31f, 0.18f),
+                            new Color(0.63f, 0.48f, 0.31f));
                 if (pedra)
                 {
                     int cy = Mathf.FloorToInt(v * 5f);
@@ -509,9 +513,9 @@ namespace QuestForHer
                 }
                 float centroGasto = Mathf.Clamp01(
                     (0.30f - Mathf.Abs(u - 0.5f)) / 0.30f);
-                cor = Misturar(cor, pedra ? new Color(0.78f, 0.80f, 0.86f)
-                                          : new Color(0.82f, 0.68f, 0.48f),
-                               centroGasto * 0.30f);
+                cor = Misturar(cor, pedra ? new Color(0.74f, 0.76f, 0.82f)
+                                          : new Color(0.76f, 0.62f, 0.44f),
+                               centroGasto * (pedra ? 0.22f : 0.12f));
                 float borda = Mathf.Clamp01((Mathf.Abs(u - 0.5f) - 0.36f) / 0.14f);
                 cor = Misturar(cor, pedra ? new Color(0.24f, 0.26f, 0.32f)
                                           : new Color(0.30f, 0.22f, 0.14f),
@@ -520,7 +524,7 @@ namespace QuestForHer
                 {
                     float sulco = Mathf.Exp(
                         -Mathf.Pow(Mathf.Abs(u - 0.5f) - 0.20f, 2f) / 0.0012f);
-                    cor *= 1f - sulco * 0.26f; // trilhas de roda visiveis
+                    cor *= 1f - sulco * 0.38f; // trilhas de roda visiveis
                 }
                 px[y * n + x] = cor;
             }
@@ -581,9 +585,9 @@ namespace QuestForHer
                 int cx = Mathf.FloorToInt((u + desloc / celulas) * celulas);
                 float tom = Hash(((cx % celulas) + celulas) % celulas, cy, 131);
                 float t = tom * 0.7f + Fbm(u, v, 16, 132, 3) * 0.3f;
-                Color cor = Rampa(t, new Color(0.62f, 0.56f, 0.48f),
-                                  new Color(0.78f, 0.72f, 0.62f),
-                                  new Color(0.92f, 0.86f, 0.74f));
+                Color cor = Rampa(t, new Color(0.52f, 0.46f, 0.38f),
+                                  new Color(0.70f, 0.63f, 0.52f),
+                                  new Color(0.88f, 0.81f, 0.68f));
                 float fx = Mathf.Abs(((u + desloc / celulas) * celulas) % 1f - 0.5f);
                 float fy = Mathf.Abs((v * celulas) % 1f - 0.5f);
                 float rejunte = Mathf.Clamp01((Mathf.Max(fx, fy) - 0.44f) / 0.06f);

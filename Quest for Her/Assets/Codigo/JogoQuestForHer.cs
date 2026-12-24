@@ -209,6 +209,7 @@ namespace QuestForHer
             if (Mathf.Abs(EntradaQuest.ZoomDelta) > 0.01f)
                 zoom = Mathf.Clamp(zoom - EntradaQuest.ZoomDelta * 0.0009f, 0.60f, 1.70f);
 
+            AtualizarTutorial(); // Lote 10: dicas contextuais
             AtualizarEntrada();
             if (tela == Tela.Titulo && sons != null)
                 sons.PrecarregarProximoEssencial();
@@ -624,6 +625,24 @@ namespace QuestForHer
                     s.Normalizar();
                     s.versao = 6;
                 }
+                if (s.versao < 7)
+                {
+                    // Lote 10: tutorial de dicas. Save antigo com
+                    // progresso e de quem ja sabe jogar: nasce com
+                    // tudo aprendido e partidas no teto, para nao
+                    // ser incomodado. Save zerado comeca o tutorial
+                    // normal. Nenhum outro campo e tocado.
+                    bool veterano = s.turnos >= 3 || s.nivel > 1 ||
+                                    s.TotalChaves > 0 || s.vitorias > 0;
+                    if (veterano)
+                    {
+                        s.tutorialDicasAprendidas =
+                            TutorialTodasAprendidas;
+                        s.tutorialPartidas = TutorialTetoPartidas + 1;
+                    }
+                    s.versao = 7;
+                    s.Normalizar();
+                }
                 if (s.casaAtual < 0 || s.casaAtual >= mapa.Casas.Count) s.casaAtual = 0;
                 s.hp = Mathf.Clamp(s.hp, 1, Regras.HpMax(s));
                 s.mp = Mathf.Clamp(s.mp, 0, Regras.MpMax(s));
@@ -662,6 +681,7 @@ namespace QuestForHer
             RecriarHeroiVisual();
             PosicionarHeroiNaCasa(0);
             cameraSnap = true;
+            TutorialRegistrarPartida(true); // Lote 10
             Salvar();
             tela = Tela.Mapa;
             mapa.LimparRastro();
@@ -698,6 +718,7 @@ namespace QuestForHer
                 regiaoViajante = casa.regiao;
                 MostrarViajanteVisual(casa);
             }
+            TutorialRegistrarPartida(false); // Lote 10: conta a partida
             Toast("Bem-vindo de volta!"); // objetivo ja esta no painel do topo
             VerificarConquistas(); // retroativo do save atual, com resumo
         }

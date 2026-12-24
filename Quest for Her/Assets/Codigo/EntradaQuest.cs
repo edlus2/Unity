@@ -12,9 +12,14 @@ namespace QuestForHer
     // disparar duas vezes.
     //
     // Direcao discreta (andar casa a casa / navegar menu): setas, WASD,
-    // D-pad ou flick do analogico esquerdo. Um flick = um passo: o
-    // analogico precisa voltar abaixo do limiar para rearmar; segurar
-    // repete com atraso (util nos menus e no vilarejo).
+    // D-pad ou flick do analogico (esquerdo ou direito). Um flick =
+    // um passo: o analogico precisa voltar abaixo do limiar para
+    // rearmar; segurar repete com atraso (util nos menus e no
+    // vilarejo). Lote 10: segurar seta/WASD/D-pad tambem repete
+    // (antes so o analogico repetia -- na tela inicial e nos menus
+    // o D-pad andava um item por toque, sem excecao), e o analogico
+    // direito navega igual ao esquerdo (Continua, o andar livre,
+    // continua so no esquerdo p/ nao mover o heroi sem querer).
     // ------------------------------------------------------------------
     public static class EntradaQuest
     {
@@ -30,6 +35,9 @@ namespace QuestForHer
         static float tempoSegurando;
         static float proximaRepeticao;
         static Vector2 ultimaDirecaoAnalogico;
+        static Vector2 ultimaDirecaoDigital;
+        static float tempoDigitalSegurando;
+        static float proximaRepeticaoDigital;
 
         // Estado estatico nao pode vazar de uma sessao de Play para a
         // outra (mesma familia do mapa roxo).
@@ -46,6 +54,9 @@ namespace QuestForHer
             tempoSegurando = 0f;
             proximaRepeticao = 0f;
             ultimaDirecaoAnalogico = Vector2.zero;
+            ultimaDirecaoDigital = Vector2.zero;
+            tempoDigitalSegurando = 0f;
+            proximaRepeticaoDigital = 0f;
         }
 
         public static void Atualizar()
@@ -67,6 +78,7 @@ namespace QuestForHer
 
             Vector2 continua = Vector2.zero;
             Vector2 discreta = Vector2.zero;
+            Vector2 digitalSegurada = Vector2.zero;
 
             if (teclado != null)
             {
@@ -84,13 +96,13 @@ namespace QuestForHer
                     Bolsa = true;
 
                 if (teclado.upArrowKey.isPressed || teclado.wKey.isPressed)
-                    continua += Vector2.up;
+                { continua += Vector2.up; digitalSegurada += Vector2.up; }
                 if (teclado.downArrowKey.isPressed || teclado.sKey.isPressed)
-                    continua += Vector2.down;
+                { continua += Vector2.down; digitalSegurada += Vector2.down; }
                 if (teclado.leftArrowKey.isPressed || teclado.aKey.isPressed)
-                    continua += Vector2.left;
+                { continua += Vector2.left; digitalSegurada += Vector2.left; }
                 if (teclado.rightArrowKey.isPressed || teclado.dKey.isPressed)
-                    continua += Vector2.right;
+                { continua += Vector2.right; digitalSegurada += Vector2.right; }
 
                 if (teclado.upArrowKey.wasPressedThisFrame || teclado.wKey.wasPressedThisFrame)
                     discreta = Vector2.up;
@@ -115,10 +127,14 @@ namespace QuestForHer
                     controle.leftShoulder.wasPressedThisFrame)
                     Bolsa = true;
 
-                if (controle.dpad.up.isPressed) continua += Vector2.up;
-                if (controle.dpad.down.isPressed) continua += Vector2.down;
-                if (controle.dpad.left.isPressed) continua += Vector2.left;
-                if (controle.dpad.right.isPressed) continua += Vector2.right;
+                if (controle.dpad.up.isPressed)
+                { continua += Vector2.up; digitalSegurada += Vector2.up; }
+                if (controle.dpad.down.isPressed)
+                { continua += Vector2.down; digitalSegurada += Vector2.down; }
+                if (controle.dpad.left.isPressed)
+                { continua += Vector2.left; digitalSegurada += Vector2.left; }
+                if (controle.dpad.right.isPressed)
+                { continua += Vector2.right; digitalSegurada += Vector2.right; }
 
                 if (discreta == Vector2.zero)
                 {
@@ -131,6 +147,11 @@ namespace QuestForHer
                 Vector2 analogico = controle.leftStick.ReadValue();
                 if (analogico.magnitude > 0.25f)
                     continua += analogico;
+                // Direito so navega (discreta); quem manda e o de
+                // maior magnitude, p/ um nao cancelar o outro.
+                Vector2 analogicoDireito = controle.rightStick.ReadValue();
+                if (analogicoDireito.magnitude > analogico.magnitude)
+                    analogico = analogicoDireito;
 
                 // Flick do analogico: limiar alto para disparar, baixo
                 // para rearmar. Segurando, repete apos atraso.
@@ -160,6 +181,30 @@ namespace QuestForHer
                             proximaRepeticao = tempoSegurando + 0.22f;
                         }
                     }
+                }
+            }
+
+            // Repeticao ao segurar seta/WASD/D-pad: mesmo ritmo do
+            // analogico (0,45 s de atraso, depois a cada 0,22 s).
+            // Toque novo (discreta ja veio do wasPressed) zera o
+            // relogio; trocar de direcao segurada tambem.
+            Vector2 digitalDominante = digitalSegurada == Vector2.zero
+                ? Vector2.zero : DirecaoDominante(digitalSegurada);
+            if (digitalDominante == Vector2.zero ||
+                digitalDominante != ultimaDirecaoDigital)
+            {
+                ultimaDirecaoDigital = digitalDominante;
+                tempoDigitalSegurando = 0f;
+                proximaRepeticaoDigital = 0.45f;
+            }
+            else if (discreta == Vector2.zero)
+            {
+                tempoDigitalSegurando += Time.deltaTime;
+                if (tempoDigitalSegurando >= proximaRepeticaoDigital)
+                {
+                    discreta = digitalDominante;
+                    proximaRepeticaoDigital =
+                        tempoDigitalSegurando + 0.22f;
                 }
             }
 

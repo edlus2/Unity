@@ -1,4 +1,4 @@
-# Interface — kit de imagens (Lote 6)
+# Interface — kit de imagens (Lote 10, vale o zip mais recente)
 
 Extraia o zip do kit **dentro de `Quest for Her/`** para os PNGs caírem
 nesta pasta (`Assets/Resources/Interface/`), com os nomes exatos abaixo.
@@ -23,7 +23,15 @@ Play de novo (o cache de imagens limpa a cada Play).
 | `IconeCasaChefe.png` | Casa de subchefe e do chefe final | Quadrado, fundo transparente, coroa/caveira |
 | `IconePortaoTrancado.png` | Cadeado dos portões de região trancados (3D, mapa do alto e placa) | Quadrado, fundo transparente, cadeado dourado |
 | `CartaoEvento.png` | Cartão do evento da semana no topo direito | Retangular claro (pergaminho); o texto do evento vai por cima |
+| `BotaoEquipar.png` | Botão EQUIPAR da Bolsa | Largo verde/dourado, **sem texto** (o código escreve EQUIPAR) |
+| `BotaoAbaAtiva.png` | Aba, slot e linha selecionada da Bolsa | Largo âmbar/dourado, sem texto |
+| `BotaoAcaoFoco.png` | Botão com foco do controle | Madeira clara com aro dourado aceso, sem texto |
+| `MolduraPrevia.png` | Moldura da prévia 3D do herói na Bolsa | Em pé, **centro vazado** (o herói aparece no meio) |
+| `IconeArma.png` | Slot Armas da Bolsa | Quadrado, espada em ficha de madeira/dourado |
+| `IconeEscudo.png` | Slot Escudos da Bolsa | Quadrado, escudo com coração |
+| `IconeRoupa.png` | Slot Roupas da Bolsa | Quadrado, capa vermelha + ombreira |
+| `IconeCajado.png` | Slot Cajados da Bolsa | Quadrado, cajado com estrela |
 
-São 14 imagens. Nome diferente do da tabela = o jogo ignora e usa o
+São 22 imagens (14 do Lote 6 + 8 da Bolsa no Lote 10). Nome diferente do da tabela = o jogo ignora e usa o
 desenho por código, então confira o nome exato (maiúsculas incluídas)
 antes de subir pelo GitHub Desktop.

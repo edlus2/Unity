@@ -71,3 +71,15 @@ na pasta certa com o nome certo. Nenhum código precisa mudar.
 Reservada para decorações futuras (árvores, casas, pedras dos biomas).
 Hoje as decorações são primitivas por código e esta pasta ainda não é
 lida pelo jogo.
+
+## Equipamentos/ (40 — Lote 10)
+
+Armas, escudos, roupas e cajados são modelos **separados** do boneco:
+o herói vem sem arma na mão e o jogo encaixa a peça equipada num
+socket (`SocketMaoDireita`, `SocketMaoEsquerda`, `SocketCostas`,
+`SocketCorpo`). Equipar na Bolsa troca na hora no mapa, na batalha
+e na prévia da Bolsa. Nomes exatos (10 por pasta) e convenções de
+cada peça nos LEIA-ME de `Equipamentos/Armas/`, `Equipamentos/Escudos/`,
+`Equipamentos/Roupas/` e `Equipamentos/Cajados/`; sockets e onde cada
+peça encaixa em `Equipamentos/LEIA-ME.md`. Sem o FBX de uma peça,
+entra a provisória por código com a forma/cor dela.

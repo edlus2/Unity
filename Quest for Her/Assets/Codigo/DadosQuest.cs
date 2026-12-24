@@ -76,10 +76,11 @@ namespace QuestForHer
     [Serializable]
     public class SaveJogo
     {
-        // v6 (Lote 9): conquistas. Campos novos sao aditivos; save
-        // antigo sem eles carrega com os padroes e o Normalizar
-        // recria/completa as listas (sem transformar dado nenhum).
-        public int versao = 6;
+        // v6 (Lote 9): conquistas. v7 (Lote 10): tutorial de dicas.
+        // Campos novos sao aditivos; save antigo sem eles carrega
+        // com os padroes e o Normalizar recria/completa as listas
+        // (sem transformar dado nenhum).
+        public int versao = 7;
         public int heroi;               // 0 = pai, 1 = mae
         public int nivel = 1;
         public int xp;
@@ -147,6 +148,13 @@ namespace QuestForHer
         // save antigo e completada no Normalizar/Conquistas.cs,
         // nunca indexada sem conferir o tamanho.
         public List<int> conquistasPagas = new List<int>();
+        // Lote 10: tutorial de dicas contextuais (Tutorial.cs).
+        // Bits das dicas ja aprendidas (uma por dica, na ordem do
+        // Tutorial.cs) e quantas partidas o tutorial ja acompanhou
+        // (teto de 3). Save antigo sem os campos carrega zerado e a
+        // migracao versao < 7 marca veterano como tudo aprendido.
+        public int tutorialDicasAprendidas;
+        public int tutorialPartidas;
 
         public int TotalChaves
         {
@@ -284,6 +292,11 @@ namespace QuestForHer
             }
             for (int i = 0; i < conquistasPagas.Count; i++)
                 conquistasPagas[i] = Mathf.Clamp(conquistasPagas[i], 0, 5);
+            // Lote 10: bits do tutorial presos nas 9 dicas e
+            // partidas nunca negativas (save editado/corrompido nao
+            // revive dica nem estoura o teto para tras).
+            tutorialDicasAprendidas &= (1 << 9) - 1;
+            tutorialPartidas = Mathf.Clamp(tutorialPartidas, 0, 999);
             if (equipamentos == null) equipamentos = new List<int>();
             // Peca inicial de cada slot sempre na Bolsa.
             for (int slot = 0; slot < 4; slot++)
@@ -345,7 +358,26 @@ namespace QuestForHer
         public int magia;
         public int hpBonus;
         public int preco;
-        public Color cor;          // reflexo visual no heroi
+        public Color cor;          // cor principal da peca no heroi
+        public Color corDetalhe;   // gema/emblema/filete da peca
+        // Lote 10: modelo 3D proprio de cada peca. O Edlu gera o
+        // boneco do heroi SEM arma e cada peca separada no Tripo;
+        // o jogo encaixa a peca no socket da mao/costas/corpo.
+        // modelo = nome exato do FBX sem ".fbx" (ex.:
+        // "Arma_2_LaminaDoVulcao"); pasta = subpasta de
+        // Assets/Resources/Modelos3D/Equipamentos/. Sem o FBX, o
+        // ModelosQuest monta a peca provisoria por codigo com a
+        // forma/cor desta peca - trocar e so jogar o FBX na pasta.
+        public string modelo;
+        public string pasta;
+        // Socket onde a peca encaixa no heroi:
+        // "SocketMaoDireita" (arma do pai / cajado da mae),
+        // "SocketMaoEsquerda" (escudo), "SocketCostas" (a outra
+        // arma/cajado, diagonal nas costas) ou "SocketCorpo"
+        // (roupa: capa/manto/armadura sobreposta). Ver
+        // ModelosQuest.AplicarEquipamento e o LEIA-ME de
+        // Modelos3D/Equipamentos.
+        public string socket;
     }
 
     public class MonstroDef
@@ -613,6 +645,48 @@ namespace QuestForHer
                 new Color(0.68f, 0.90f, 1.00f), new Color(0.66f, 0.42f, 0.98f),
                 new Color(0.98f, 0.80f, 0.28f), new Color(1.00f, 0.55f, 0.62f)
             };
+            // Lote 10: nome exato do FBX de cada peca (sem acento,
+            // numero do tier na frente, igual ao padrao do Orbit).
+            // NAO renomear depois que o Edlu gerar: o codigo procura
+            // exatamente este nome na pasta do slot.
+            string[][] modelos =
+            {
+                new[] { "Arma_0_EspadaMadeira", "Arma_1_EspadaCurtaFerro",
+                        "Arma_2_LaminaDoVulcao", "Arma_3_CimitarraDasDunas",
+                        "Arma_4_EspadaCoralTempestade",
+                        "Arma_5_LaminaFlorestaAncia",
+                        "Arma_6_EspadaCristalGlacial", "Arma_7_EspadaRunica",
+                        "Arma_8_EspadaRealGuardiao",
+                        "Arma_9_LaminaDoAmanhecer" },
+                new[] { "Escudo_0_MadeiraCoracao", "Escudo_1_Reforcado",
+                        "Escudo_2_Basalto",
+                        "Escudo_3_EscaravelhoDourado",
+                        "Escudo_4_ConchaTempestade",
+                        "Escudo_5_CarvalhoVivo", "Escudo_6_Glacial",
+                        "Escudo_7_Runico", "Escudo_8_Real",
+                        "Escudo_9_DoAmanhecer" },
+                new[] { "Roupa_0_Viagem", "Roupa_1_ArmaduraCouro",
+                        "Roupa_2_MantoCinzas", "Roupa_3_MantoOasis",
+                        "Roupa_4_CapaMares", "Roupa_5_MantoFloresta",
+                        "Roupa_6_MantoNeveEterna", "Roupa_7_ArmaduraRunica",
+                        "Roupa_8_ArmaduraReal", "Roupa_9_MantoAmanhecer" },
+                new[] { "Cajado_0_Simples", "Cajado_1_Carvalho",
+                        "Cajado_2_BrasaViva", "Cajado_3_DoGenio",
+                        "Cajado_4_Tempestade", "Cajado_5_ArvoreSagrada",
+                        "Cajado_6_CristalGlacial", "Cajado_7_Runico",
+                        "Cajado_8_EstrelaReal", "Cajado_9_DoAmanhecer" }
+            };
+            string[] pastas = { "Armas", "Escudos", "Roupas", "Cajados" };
+            // Cor do detalhe (gema/emblema) por tier: contrasta com
+            // a cor principal para a peca ler de longe no mapa.
+            Color[] coresDetalhe =
+            {
+                new Color(0.88f, 0.92f, 0.98f), new Color(0.92f, 0.72f, 0.30f),
+                new Color(1.00f, 0.82f, 0.30f), new Color(0.30f, 0.65f, 0.95f),
+                new Color(0.95f, 0.85f, 0.40f), new Color(0.98f, 0.85f, 0.45f),
+                new Color(0.35f, 0.65f, 0.98f), new Color(0.95f, 0.85f, 1.00f),
+                new Color(0.88f, 0.22f, 0.28f), new Color(1.00f, 0.90f, 0.55f)
+            };
             var lista = new List<EquipDef>();
             for (int slot = 0; slot < 4; slot++)
             {
@@ -625,6 +699,10 @@ namespace QuestForHer
                     e.nome = nomes[slot][tier];
                     e.preco = precos[tier];
                     e.cor = coresTier[tier];
+                    e.corDetalhe = coresDetalhe[tier];
+                    e.modelo = modelos[slot][tier];
+                    e.pasta = pastas[slot];
+                    e.socket = SocketDoSlot(slot);
                     e.descricao = "Peça " + origens[tier] + ", " +
                         NomesRaridade[RaridadeDoTier(tier)].ToLower() +
                         ". Guarde na Bolsa e equipe quando quiser.";
@@ -646,6 +724,49 @@ namespace QuestForHer
         public static EquipDef EquipPorId(int id)
         {
             return Equipamentos[Mathf.Clamp(id, 0, Equipamentos.Length - 1)];
+        }
+
+        // Lote 10: socket padrao de cada slot. Arma e cajado
+        // disputam a mao direita: quem vai na mao e a peca do
+        // oficio do heroi (pai = espada, mae = cajado) e a outra
+        // vai diagonal nas costas - as duas aparecem sempre, e a
+        // mesma peca aparece no mapa, na batalha e na previa da
+        // Bolsa. O ModelosQuest decide mao x costas pelo heroi.
+        public static string SocketDoSlot(int slot)
+        {
+            switch (slot)
+            {
+                case 0: return "SocketMaoDireita";   // arma
+                case 1: return "SocketMaoEsquerda";  // escudo
+                case 2: return "SocketCorpo";        // roupa
+                default: return "SocketMaoDireita";  // cajado
+            }
+        }
+
+        // Caminho Resources do FBX da peca, sem extensao:
+        // "Modelos3D/Equipamentos/Armas/Arma_2_LaminaDoVulcao".
+        public static string CaminhoModeloEquip(int id)
+        {
+            EquipDef e = EquipPorId(id);
+            return "Modelos3D/Equipamentos/" + e.pasta + "/" + e.modelo;
+        }
+
+        // Nome do arquivo que o Edlu joga na pasta (com .fbx).
+        public static string ArquivoModeloEquip(int id)
+        {
+            return EquipPorId(id).modelo + ".fbx";
+        }
+
+        // Icone do slot no kit de interface (Resources/Interface).
+        public static string IconeDoSlot(int slot)
+        {
+            switch (slot)
+            {
+                case 0: return "IconeArma";
+                case 1: return "IconeEscudo";
+                case 2: return "IconeRoupa";
+                default: return "IconeCajado";
+            }
         }
 
         public static int EquipadoDoSlot(SaveJogo s, int slot)

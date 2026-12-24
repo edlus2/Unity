@@ -799,24 +799,36 @@ namespace QuestForHer
         }
 
         // Terreno eliptico alinhado ao eixo vilarejo->chefe da regiao.
-        // Transicao em 3 degraus com a MESMA textura: fora maior e com
-        // tint puxando p/ o verde da grama base, dentro na cor cheia.
-        // Le como gradiente entre biomas sem material transparente.
+        // Transicao em 3 degraus com a MESMA textura. Lote 10: o
+        // degrau de fora NAO puxa mais p/ um verde claro generico
+        // (aquilo multiplicava a textura do bioma por um tint palido
+        // e criava um anel lavado em volta de vulcao/gelo/sombras --
+        // o "acostamento lavado" da licao do Orbit). Agora cada
+        // bioma declara a cor da sua borda (corTransicao, saturada e
+        // um pouco escura, como a margem desenhada na referencia):
+        // fora = borda escura que define o territorio, meio = mistura,
+        // dentro = cor cheia. Estrada (topo 0,28) segue acima de
+        // todos os degraus (topos 0,02/0,04/0,06).
         void DiscoBioma(Vector3 centro, string chaveTextura, Color tint,
                         float largura = 128f * EscalaMapa,
                         float comprimento = 184f * EscalaMapa,
                         float emissivo = 0f, string chaveEmissivo = null,
-                        float brilho = 0.15f)
+                        float brilho = 0.15f,
+                        Color corTransicao = default(Color))
         {
             Vector3 dir = centro.normalized;
             if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
             float rotY = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
-            Color verde = new Color(0.55f, 0.78f, 0.52f);
+            if (corTransicao.a <= 0f)
+                corTransicao = new Color(0.42f, 0.62f, 0.38f);
             float[] fatores = { 1.16f, 1.08f, 1f };
             float[] alturas = { 0.12f, 0.14f, 0.16f };
             for (int i = 0; i < 3; i++)
             {
-                Color tintDegrau = Color.Lerp(verde, tint, 0.35f + i * 0.325f);
+                Color tintDegrau = i == 2 ? tint
+                    : Color.Lerp(corTransicao, tint,
+                                 i == 0 ? 0.18f : 0.62f);
+                tintDegrau.a = 1f;
                 // Cilindro primitivo tem altura 2: escala y e metade
                 // da altura desenhada (ver DiscoTextura).
                 Vector3 escala = new Vector3(largura * fatores[i],
@@ -840,10 +852,18 @@ namespace QuestForHer
         {
             ModelosQuest.AnelTextura(raizMapa, "RioMargem", Vector3.zero,
                 66.6f * EscalaMapa, 72.4f * EscalaMapa, 0.015f,
-                "areia_clara", 9f, new Color(0.92f, 0.88f, 0.72f));
+                "areia_clara", 9f, new Color(0.96f, 0.90f, 0.74f));
+            // Faixa molhada escura colada na agua: define a margem
+            // como na referencia (sem ela a areia clara lavava no rio).
+            ModelosQuest.AnelTextura(raizMapa, "RioMargemMolhada",
+                Vector3.zero, 67.2f * EscalaMapa, 68.0f * EscalaMapa,
+                0.035f, "areia_clara", 9f, new Color(0.52f, 0.46f, 0.34f));
+            ModelosQuest.AnelTextura(raizMapa, "RioMargemMolhadaFora",
+                Vector3.zero, 71.0f * EscalaMapa, 71.8f * EscalaMapa,
+                0.035f, "areia_clara", 9f, new Color(0.52f, 0.46f, 0.34f));
             GameObject rio = ModelosQuest.AnelTextura(raizMapa, "Rio",
                 Vector3.zero, 67.6f * EscalaMapa, 71.4f * EscalaMapa,
-                0.05f, "agua", 13f, new Color(0.85f, 0.97f, 1f), 0.75f);
+                0.05f, "agua", 13f, new Color(0.92f, 0.99f, 1f), 0.75f);
             RegistrarAgua(rio, 0.016f);
         }
 
@@ -853,7 +873,7 @@ namespace QuestForHer
             ModelosQuest.PrimitivoTextura(PrimitiveType.Cube, raizMapa, "ChaoBase",
                 NoMapa(0f, -20f) + new Vector3(0f, -0.35f, 0f),
                 new Vector3(560f * EscalaMapa, 0.5f, 640f * EscalaMapa),
-                "grama_vila", 16f, new Color(0.72f, 0.82f, 0.70f));
+                "grama_vila", 16f, new Color(0.88f, 0.96f, 0.86f));
             // Mar turquesa ao sul (Ilhas) e biomas bem distintos/separados.
             GameObject mar = DiscoTextura(CentroIlhas, 86f * EscalaMapa,
                                           0.06f, "agua", Color.white, 14f,
@@ -861,22 +881,29 @@ namespace QuestForHer
             RegistrarAgua(mar, 0.010f);
             DiscoBioma(CentroVulcao, "rocha_vulcao", Color.white,
                        128f * EscalaMapa, 184f * EscalaMapa, 0.85f,
-                       "lava_emissivo");
-            DiscoBioma(CentroDeserto, "areia_deserto", Color.white);
-            DiscoBioma(CentroFloresta, "grama_floresta", Color.white);
+                       "lava_emissivo", 0.15f,
+                       new Color(0.34f, 0.24f, 0.20f));
+            DiscoBioma(CentroDeserto, "areia_deserto", Color.white,
+                       128f * EscalaMapa, 184f * EscalaMapa, 0f, null,
+                       0.15f, new Color(0.72f, 0.60f, 0.36f));
+            DiscoBioma(CentroFloresta, "grama_floresta", Color.white,
+                       128f * EscalaMapa, 184f * EscalaMapa, 0f, null,
+                       0.15f, new Color(0.24f, 0.48f, 0.26f));
             DiscoBioma(CentroGelo, "neve_gelo", Color.white,
-                       128f * EscalaMapa, 184f * EscalaMapa, 0f, null, 0.5f);
+                       128f * EscalaMapa, 184f * EscalaMapa, 0f, null, 0.5f,
+                       new Color(0.55f, 0.72f, 0.92f));
             // Praca de pedra no caminho do Portao + Sombras roxo rachado
             DiscoTextura(NoMapa(0f, 90f), 21f * EscalaMapa, 0.16f,
                          "pedra_caminho", new Color(0.85f, 0.80f, 0.95f), 8f);
             DiscoBioma(CentroSombras, "sombras", Color.white,
                        118f * EscalaMapa, 196f * EscalaMapa, 0.7f,
-                       "sombras_emissivo");
+                       "sombras_emissivo", 0.15f,
+                       new Color(0.30f, 0.24f, 0.52f));
             // Vila central: campo verde proprio, anel de transicao
             DiscoTextura(Vector3.zero, 68f * EscalaMapa, 0.10f, "grama_vila",
-                         new Color(0.82f, 0.90f, 0.78f));
+                         new Color(0.80f, 0.90f, 0.76f));
             DiscoTextura(Vector3.zero, 61f * EscalaMapa, 0.16f, "grama_vila",
-                         new Color(0.86f, 0.92f, 0.84f), 9f);
+                         new Color(0.97f, 1.00f, 0.94f), 9f);
             CriarRio();
             // Ilhas (areia clara + grama) sobre o mar
             for (int i = 0; i < IlhasCentros.Length; i++)
@@ -884,7 +911,7 @@ namespace QuestForHer
                 DiscoTextura(IlhasCentros[i], IlhasRaios[i], 0.22f,
                              "areia_clara", Color.white);
                 DiscoTextura(IlhasCentros[i], IlhasRaios[i] * 0.80f, 0.30f,
-                             "grama_vila", new Color(0.80f, 0.88f, 0.78f), 9f);
+                             "grama_vila", new Color(0.96f, 1.00f, 0.92f), 9f);
             }
             // Redemoinho ao sul das Ilhas
             for (int i = 0; i < 3; i++)
@@ -942,7 +969,7 @@ namespace QuestForHer
                                           86f, 5.6f, out p))
                     continue;
                 DiscoTextura(p, 5.6f, 0.18f, "grama_vila",
-                             new Color(0.82f, 0.90f, 0.76f), 8f);
+                             new Color(0.98f, 1.00f, 0.90f), 8f);
             }
         }
 
@@ -959,16 +986,22 @@ namespace QuestForHer
             }
         }
 
+        // Lote 10: tint pensado CONTRA o chao do bioma (a textura
+        // nova ja vem saturada; tint < 0,85 lavava a estrada).
+        // Terra sobre grama = marrom cheio; sobre areia do deserto
+        // = terra mais escura p/ nao sumir na areia clara; pedra
+        // sobre basalto/sombras = clara; sobre neve = cinza-azul
+        // escuro. Largura/topo nao mudam (3,8 m, Y 0,28).
         Color TintCaminho(int regiao)
         {
             switch (regiao)
             {
-                case 1: return new Color(0.74f, 0.60f, 0.52f);
-                case 2: return new Color(0.86f, 0.80f, 0.68f);
-                case 4: return new Color(0.82f, 0.78f, 0.66f);
-                case 5: return new Color(0.74f, 0.82f, 0.90f);
-                case 6: return new Color(0.64f, 0.56f, 0.86f);
-                default: return new Color(0.88f, 0.84f, 0.78f);
+                case 1: return new Color(1.10f, 0.98f, 0.86f);
+                case 2: return new Color(0.72f, 0.62f, 0.50f);
+                case 4: return new Color(1.10f, 1.04f, 0.96f);
+                case 5: return new Color(0.62f, 0.70f, 0.84f);
+                case 6: return new Color(1.05f, 0.95f, 1.25f);
+                default: return new Color(1.00f, 0.97f, 0.92f);
             }
         }
 
@@ -1201,7 +1234,7 @@ namespace QuestForHer
                 // projeta sombra (Xbox).
                 string texJuncao = TexturaCaminho(casa.regiao);
                 if (texJuncao == "madeira_ponte") texJuncao = "terra_caminho";
-                Color tintJuncao = TintCaminho(casa.regiao) * 0.82f;
+                Color tintJuncao = TintCaminho(casa.regiao) * 0.94f;
                 tintJuncao.a = 1f;
                 ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, raizMapa,
                     "CasaJuncao" + casa.id,
@@ -2929,19 +2962,19 @@ namespace QuestForHer
             // Chao, praca e caminhos em cruz
             ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, t, "ChaoInterno",
                 new Vector3(0f, 0.02f, 0f), new Vector3(72f, 0.10f, 72f),
-                "grama_vila", 9f, new Color(0.86f, 0.92f, 0.84f));
+                "grama_vila", 9f, new Color(0.97f, 1.00f, 0.94f));
             ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder, t, "Praca",
                 new Vector3(0f, 0.10f, 0f), new Vector3(17f, 0.10f, 17f),
-                "calcamento", 8f, new Color(0.88f, 0.84f, 0.78f));
+                "calcamento", 8f, new Color(1.00f, 0.97f, 0.90f));
             ModelosQuest.PrimitivoTexturaUV(PrimitiveType.Cube, t, "CaminhoNS",
                 new Vector3(0f, 0.09f, 0f), new Vector3(4.4f, 0.08f, 58f),
                 "terra_caminho", new Vector2(1f, 58f / 4.6f),
-                new Color(0.88f, 0.84f, 0.78f), 0f, null, 0.04f);
+                new Color(1.00f, 0.97f, 0.92f), 0f, null, 0.04f);
             // Girado 90 graus p/ o u da textura atravessar a largura
             ModelosQuest.PrimitivoTexturaUV(PrimitiveType.Cube, t, "CaminhoLO",
                 new Vector3(0f, 0.09f, 0f), new Vector3(4.4f, 0.08f, 58f),
                 "terra_caminho", new Vector2(1f, 58f / 4.6f),
-                new Color(0.88f, 0.84f, 0.78f), 0f, null, 0.04f,
+                new Color(1.00f, 0.97f, 0.92f), 0f, null, 0.04f,
                 new Vector3(0f, 90f, 0f));
 
             // Predios dos servicos + casa do heroi
