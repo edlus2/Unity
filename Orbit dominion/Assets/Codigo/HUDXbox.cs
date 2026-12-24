@@ -47,7 +47,7 @@ public class HUDXbox : MonoBehaviour
     // catálogo). Sem o arquivo lá, vale o ícone destes campos e, sem
     // ele também, o quadrado colorido de sempre. Skins não mudam.
     public Texture2D[] iconesPersonagens = new Texture2D[10];
-    public Texture2D[] iconesSoldados = new Texture2D[13]; // ids 0..12
+    public Texture2D[] iconesSoldados = new Texture2D[15]; // ids 0..14
     public Texture2D[] iconesSkins = new Texture2D[10];
 
     private int abaBolsa = 0; // 0 = Personagem, 1 = Soldados, 2 = Skins
@@ -229,7 +229,7 @@ public class HUDXbox : MonoBehaviour
     // Dicas reais do jogo (mesmas informações do Como Jogar).
     private static readonly string[] DicasCarregamento =
     {
-        "Domine os postos avançados: destrua um até a vida zerar e ele muda de dono, rendendo energia e soldados para você.",
+        "Domine os postos avançados: destrua um até a vida zerar para neutralizar e deixe 2+ infantaria (Soldado, Atirador, Corredor, Sniper ET, ET ou soldadinhos) dentro do anel por 4s. Ele rende energia e +4 no limite de tropas.",
         "No controle, [D-pad ←→] troca o card do soldado e [D-pad ↑] cria o soldado selecionado.",
         "[D-pad ↓] alterna a ordem das tropas: Avançar, Seguir, Defender ou Patrulhar. Segurar [D-pad ↑] liga a fila automática do card.",
         "[A] voa e pousa: voando você atira em naves; pousado, atira no chão e nos postos avançados.",
@@ -243,7 +243,9 @@ public class HUDXbox : MonoBehaviour
         "[LB] seleciona os soldados perto de você, para dar ordens só para eles.",
         "[R3] repete a última encomenda de soldado; segurar [R3] cancela a última da fila e devolve a energia.",
         "Sua base central solta soldadinhos automáticos que marcham para os postos avançados. Cure-se sobre um posto avançado seu, sem apanhar por 3 segundos.",
-        "Reciclar: segure [LB] perto de um soldado seu para marcar e segure de novo para confirmar. Devolve metade do custo conforme a vida dele."
+        "Reciclar: segure [LB] perto de um soldado seu para marcar e segure de novo para confirmar. Devolve metade do custo conforme a vida dele.",
+        "Torre Fixa e Gerador são estruturas: construa na base, embarque e solte onde quiser. A Torre atira sozinha e o Gerador rende +3 de energia/s; ordem não move estrutura, reembarque para reposicionar.",
+        "Limite de tropas: você sustenta 12 soldados, +4 por Posto Avançado dominado e +4 por Gerador solto no campo. Torre, Gerador e soldadinhos automáticos não contam no limite."
     };
 
     // Mesmas dicas com as teclas do PC (prompt pelo último
@@ -252,7 +254,7 @@ public class HUDXbox : MonoBehaviour
     // na tabela de controles da pausa/Como Jogar.
     private static readonly string[] DicasCarregamentoPc =
     {
-        "Domine os postos avançados: destrua um até a vida zerar e ele muda de dono, rendendo energia e soldados para você.",
+        "Domine os postos avançados: destrua um até a vida zerar para neutralizar e deixe 2+ infantaria (Soldado, Atirador, Corredor, Sniper ET, ET ou soldadinhos) dentro do anel por 4s. Ele rende energia e +4 no limite de tropas.",
         "No teclado, [TAB] ou o scroll troca o card do soldado e [Z] (ou [4]–[8]) cria o soldado selecionado.",
         "As teclas [1], [2] e [3] dão as ordens das tropas e [G] manda patrulhar. [C] liga a fila automática do card selecionado.",
         "[ESPAÇO] voa e pousa: voando você atira em naves; pousado, atira no chão e nos postos avançados.",
@@ -266,7 +268,9 @@ public class HUDXbox : MonoBehaviour
         "[Q] seleciona os soldados próximos de você, para dar ordens só para eles.",
         "[V] repete a última encomenda de soldado; [Backspace] cancela a última da fila e devolve a energia.",
         "Sua base central solta soldadinhos automáticos que marcham para os postos avançados. Cure-se sobre um posto avançado seu, sem apanhar por 3 segundos.",
-        "Reciclar: segure [Q] perto de um soldado seu para marcar e segure de novo para confirmar. Devolve metade do custo conforme a vida dele."
+        "Reciclar: segure [Q] perto de um soldado seu para marcar e segure de novo para confirmar. Devolve metade do custo conforme a vida dele.",
+        "Torre Fixa e Gerador são estruturas: construa na base, embarque e solte onde quiser. A Torre atira sozinha e o Gerador rende +3 de energia/s; ordem não move estrutura, reembarque para reposicionar.",
+        "Limite de tropas: você sustenta 12 soldados, +4 por Posto Avançado dominado e +4 por Gerador solto no campo. Torre, Gerador e soldadinhos automáticos não contam no limite."
     };
 
     // ---- Dicas contextuais na batalha (sem tela/modo novo) ----
@@ -5176,11 +5180,15 @@ public class HUDXbox : MonoBehaviour
 
         yLinha += hLinha;
         bool ehMedicoTip = tropa.id == TropaController.IdTropaMedico;
+        bool ehGeradorTip = tropa.id == TropaController.IdTropaGerador;
         DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Ataque",
-            ehMedicoTip ? "✚ Cura:" : "⚔ Ataque:", stLinhaEsq);
+            ehMedicoTip ? "✚ Cura:"
+                : ehGeradorTip ? "⚡ Gera:" : "⚔ Ataque:", stLinhaEsq);
         stLinhaDir.normal.textColor = ehMedicoTip
             ? new Color(0.30f, 0.95f, 0.50f)
-            : new Color(1f, 0.42f, 0.35f);
+            : ehGeradorTip
+                ? new Color(1f, 0.85f, 0.25f)
+                : new Color(1f, 0.42f, 0.35f);
         // Dano por tiro + dano por segundo real (dano/cadência):
         // só o dano/tiro escondia que o Sniper (34 a cada 1,5s)
         // bate menos por segundo que o número sugere.
@@ -5192,19 +5200,28 @@ public class HUDXbox : MonoBehaviour
             ehMedicoTip
                 ? Mathf.RoundToInt(
                     TropaController.FracaoCuraMedicoPorSegundo * 100f) + "%/s"
-                : textoAtaque, stLinhaDir);
+                : ehGeradorTip
+                    ? "+" + TropaController.EnergiaGeradorPorSegundo
+                        + "/s"
+                    : textoAtaque, stLinhaDir);
 
         yLinha += hLinha;
         // No Médico o "alcance" do catálogo é o raio de cura.
         DesenharRotuloAtributo(rTip, yLinha, hLinha, "Icone_Escudo",
             ehMedicoTip ? "◎ Raio cura:" : "◎ Alcance:", stLinhaEsq);
         stLinhaDir.normal.textColor = new Color(0.40f, 0.80f, 1f);
-        DesenharLabelCaber(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), alcance, stLinhaDir);
+        DesenharLabelCaber(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha),
+            ehGeradorTip ? "—" : alcance, stLinhaDir);
 
         yLinha += hLinha;
         DesenharLabelCaber(new Rect(rTip.x + 12f, yLinha, 130f, hLinha), IdiomaOrbit.Traduzir("» Velocidade:"), stLinhaEsq);
         stLinhaDir.normal.textColor = Color.white;
-        DesenharLabelCaber(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha), velocidade, stLinhaDir);
+        // Estrutura fixa: velocidade 0 vira "Fixa" (o numero
+        // sozinho parecia atributo quebrado).
+        DesenharLabelCaber(new Rect(rTip.x + 12f, yLinha, rTip.width - 24f, hLinha),
+            TropaController.EhEstruturaDoTipo(tropa.id)
+                ? IdiomaOrbit.Traduzir("Fixa") : velocidade,
+            stLinhaDir);
 
         GUI.color = corAnt;
     }
@@ -8419,9 +8436,10 @@ public class HUDXbox : MonoBehaviour
         DesenharLabelLobby(new Rect(cardObjetivo.x + 18f,
             cardObjetivo.y + altCab, colW - 36f,
             altObjetivo - altCab - 12f),
-            "Domine tudo! Capture postos avançados destruindo-os até " +
-            "a vida zerar (eles mudam de dono e geram energia). " +
-            "Destrua a base central inimiga antes que destruam a sua!",
+            "Domine tudo! Neutralize postos avançados destruindo-os " +
+            "até a vida zerar e capture com 2+ infantaria dentro do " +
+            "anel por 4s (eles geram energia). Destrua a base central " +
+            "inimiga antes que destruam a sua!",
             stTexto);
 
         Rect cardModos = new Rect(x1, topo + altObjetivo + gap, colW,
@@ -8550,7 +8568,11 @@ public class HUDXbox : MonoBehaviour
             "• Fique atento ao radar (canto inferior esquerdo) e ao " +
             "alerta de base sob ataque!\n" +
             "• No Livre e na Campanha, as bases centrais soltam " +
-            "soldadinhos automáticos de tempos em tempos.",
+            "soldadinhos automáticos de tempos em tempos.\n" +
+            "• Torre Fixa e Gerador: estruturas que você embarca " +
+            "e solta onde quiser. A Torre atira sozinha; o " +
+            "Gerador rende +3 de energia/s. Ordem não move " +
+            "estrutura — reembarque para reposicionar.",
             stTexto);
         y3 += altRegras + 6f;
 
@@ -8780,7 +8802,9 @@ public class HUDXbox : MonoBehaviour
             new Color(0.25f, 0.90f, 0.85f), new Color(0.65f, 0.40f, 0.95f),
             new Color(0.95f, 0.85f, 0.30f), new Color(0.95f, 0.30f, 0.55f),
             new Color(0.40f, 0.75f, 0.85f), new Color(0.30f, 0.95f, 0.80f),
-            new Color(0.25f, 0.90f, 0.45f) // 12 Caminhão Médico: verde
+            new Color(0.25f, 0.90f, 0.45f), // 12 Caminhão Médico: verde
+            new Color(0.35f, 0.80f, 0.95f), // 13 Torre Fixa: aço ciano
+            new Color(1.00f, 0.85f, 0.25f)  // 14 Gerador: amarelo energia
         };
 
         if (abaBolsa == 0)
@@ -9176,9 +9200,24 @@ public class HUDXbox : MonoBehaviour
                         ? "Não atira: cura aliados em "
                             + tr.alcance.ToString("0.#",
                                 CultureInfo.InvariantCulture) + "m."
-                        : "Alcance "
-                            + tr.alcance.ToString("0.#",
-                                CultureInfo.InvariantCulture) + ".");
+                        : tr.id == TropaController.IdTropaTorreFixa
+                            ? "Estrutura fixa: embarque e solte onde "
+                                + "quiser. Atira sozinha em inimigo a "
+                                + tr.alcance.ToString("0.#",
+                                    CultureInfo.InvariantCulture)
+                                + "m; ordem não a move."
+                            : tr.id ==
+                                TropaController.IdTropaGerador
+                                ? "Estrutura fixa: embarque e solte "
+                                    + "onde quiser. Gera +"
+                                    + TropaController
+                                        .EnergiaGeradorPorSegundo
+                                    + " de energia/s enquanto vivo; "
+                                    + "ordem não a move."
+                                : "Alcance "
+                                    + tr.alcance.ToString("0.#",
+                                        CultureInfo.InvariantCulture)
+                                    + ".");
                 detEquipado = equipados[focoGradeIndex];
                 int slotJaDet = ObterSlotOndeTropaEstaEquipada(perfil, tr.id);
                 detPodeEquipar = slotJaDet != slotBolsaSelecionado;
@@ -9191,9 +9230,23 @@ public class HUDXbox : MonoBehaviour
                 detFracoes[0] = tr.vidaBase / 380f;
                 detValores[0] = Mathf.RoundToInt(tr.vidaBase).ToString();
                 detFracoes[1] = tr.velocidade / 7.2f;
-                detValores[1] = tr.velocidade.ToString("0.#",
-                    CultureInfo.InvariantCulture);
-                if (tr.id == TropaController.IdTropaMedico)
+                detValores[1] =
+                    TropaController.EhEstruturaDoTipo(tr.id)
+                        ? "Fixa"
+                        : tr.velocidade.ToString("0.#",
+                            CultureInfo.InvariantCulture);
+                if (tr.id == TropaController.IdTropaGerador)
+                {
+                    // Barra de "dano" do gerador mostra a renda.
+                    detRotulos[2] = "ENERGIA/S";
+                    detFracoes[2] =
+                        TropaController.EnergiaGeradorPorSegundo
+                            / 10f;
+                    detValores[2] = "+"
+                        + TropaController.EnergiaGeradorPorSegundo
+                        + "/s";
+                }
+                else if (tr.id == TropaController.IdTropaMedico)
                 {
                     // Barra de "dano" do médico mostra a cura %/s.
                     detRotulos[2] = "CURA";
@@ -9219,8 +9272,11 @@ public class HUDXbox : MonoBehaviour
                 detRotulos[3] = tr.id == TropaController.IdTropaMedico
                     ? "RAIO CURA" : "ALCANCE";
                 detFracoes[3] = tr.alcance / 15f;
-                detValores[3] = tr.alcance.ToString("0.#",
-                    CultureInfo.InvariantCulture) + "m";
+                detValores[3] =
+                    tr.id == TropaController.IdTropaGerador
+                        ? "—"
+                        : tr.alcance.ToString("0.#",
+                            CultureInfo.InvariantCulture) + "m";
             }
         }
         else if (ids.Count > 0)
@@ -9757,7 +9813,9 @@ public class HUDXbox : MonoBehaviour
             new Color(0.25f, 0.90f, 0.85f), new Color(0.65f, 0.40f, 0.95f),
             new Color(0.95f, 0.85f, 0.30f), new Color(0.95f, 0.30f, 0.55f),
             new Color(0.40f, 0.75f, 0.85f), new Color(0.30f, 0.95f, 0.80f),
-            new Color(0.25f, 0.90f, 0.45f) // 12 Caminhão Médico: verde
+            new Color(0.25f, 0.90f, 0.45f), // 12 Caminhão Médico: verde
+            new Color(0.35f, 0.80f, 0.95f), // 13 Torre Fixa: aço ciano
+            new Color(1.00f, 0.85f, 0.25f)  // 14 Gerador: amarelo energia
         };
 
         if (abaLoja == 0)
@@ -10462,7 +10520,14 @@ public class HUDXbox : MonoBehaviour
                 if (b.ehBaseCentral && b.dono == BaseController.Dono.Inimigo)
                     baseCentralIniTopo = b;
                 if (b.dono == BaseController.Dono.Jogador)
-                    rendaPorSegundo += (b.ehBaseCentral ? 18 : 10) * b.nivelBase;
+                {
+                    // Mesma conta do GameManager (+50% por
+                    // nivel; antes o HUD multiplicava pelo nivel
+                    // e mostrava renda maior que a real).
+                    int ganhoBase = b.ehBaseCentral ? 18 : 10;
+                    rendaPorSegundo += ganhoBase + ganhoBase / 2 *
+                        (Mathf.Clamp(b.nivelBase, 1, 3) - 1);
+                }
             }
         }
         bool modoOndaTopo =
@@ -10471,6 +10536,10 @@ public class HUDXbox : MonoBehaviour
             rendaPorSegundo = GameManager.Instance.emFaseDePreparo
                 ? 0
                 : GameManager.Instance.RendaSobrevivenciaPorSegundo();
+        // Geradores soltos entram na renda mostrada nos 3 modos
+        // (na Sobrevivencia rendem ate no preparo).
+        rendaPorSegundo += GameManager.Instance
+            .RendaGeradoresPorSegundo(BaseController.Dono.Jogador);
 
         // Sobrevivência: sem base central inimiga, a barra
         // vermelha do topo era uma faixa vazia. Agora ela mostra
@@ -10520,9 +10589,10 @@ public class HUDXbox : MonoBehaviour
             baseCentralIniTopo, false,
             modoOndaTopo ? fracaoOndaTopo : -1f, textoOndaTopo);
 
-        // Placa central: energia atual grande + renda por segundo.
+        // Placa central: energia atual grande + renda por segundo
+        // + tropas/teto de manutencao (upkeep) na terceira linha.
         Rect placaEnergia = new Rect(centroTopo - largPlacaEnergia * 0.5f,
-            6f, largPlacaEnergia, 46f);
+            6f, largPlacaEnergia, 62f);
         DesenharPainelVidroEscuro(placaEnergia, new Color(0.30f, 0.90f, 1f));
         GUIStyle stEnergiaTopo = EstiloTextoBatalha(20,
             new Color(1f, 0.88f, 0.35f));
@@ -10545,11 +10615,39 @@ public class HUDXbox : MonoBehaviour
                 placaEnergia.width, 17f),
             IdiomaOrbit.Traduzir("+" + rendaPorSegundo + "/s  ENERGIA"), stRendaTopo);
 
+        // Limite de manutencao (upkeep): unidades moveis que
+        // contam (vivas + embarcadas + prontas + fila) sobre o
+        // teto atual (12 + 4/posto + 4/gerador solto; na
+        // Sobrevivencia, sem postos). Discreto na placa da
+        // energia; ambar encostando no teto e vermelho no teto
+        // (ou acima, ao perder posto/gerador -- nada morre, so
+        // nao encomenda movel ate baixar). Texto encolhe p/
+        // caber com texto maior, sem cortar.
+        GameManager.Instance.ContagemManutencao(
+            BaseController.Dono.Jogador,
+            out int tropasManutencao, out int tetoManutencao);
+        Color corManutencao = tropasManutencao >= tetoManutencao
+            ? new Color(1f, 0.42f, 0.36f)
+            : tropasManutencao >= tetoManutencao - 2
+                ? new Color(1f, 0.78f, 0.30f)
+                : new Color(0.70f, 0.90f, 1f);
+        GUIStyle stManutencaoTopo = EstiloTextoBatalha(12,
+            corManutencao);
+        stManutencaoTopo.alignment = TextAnchor.MiddleCenter;
+        string textoManutencao = IdiomaOrbit.Formatar(
+            "hud.tropasManutencao",
+            tropasManutencao, tetoManutencao);
+        EncolherFonteParaCaber(stManutencaoTopo, textoManutencao,
+            placaEnergia.width - 12f, 9);
+        GUI.Label(new Rect(placaEnergia.x, placaEnergia.y + 43f,
+                placaEnergia.width, 17f),
+            textoManutencao, stManutencaoTopo);
+
         // Título do modo discreto abaixo da placa central.
         GUIStyle stModoTopo = EstiloTextoBatalha(11,
             new Color(0.80f, 0.92f, 1f, 0.90f), false);
         stModoTopo.alignment = TextAnchor.MiddleCenter;
-        GUI.Label(new Rect(centroTopo - 220f, 54f, 440f, 18f),
+        GUI.Label(new Rect(centroTopo - 220f, 70f, 440f, 18f),
             IdiomaOrbit.Traduzir(GameManager.Instance.ObterTituloModoAtual()), stModoTopo);
 
         // Cartões dos cantos superiores.
@@ -10588,7 +10686,9 @@ public class HUDXbox : MonoBehaviour
                     ? "  (-" + (embarcadas * 8) + "% vel.)" : "")), stEmb);
         }
 
-        float statusY = 82f;
+        // Abaixo do titulo do modo (placa de energia cresceu
+        // com a linha TROPAS/teto): preparo/prontos nao encavalam.
+        float statusY = 92f;
 
         if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia && GameManager.Instance.emFaseDePreparo)
         {
@@ -10855,6 +10955,10 @@ public class HUDXbox : MonoBehaviour
 
         DesenharAlertasBatalha(w, h, lider);
 
+        // Barra de progresso de captura sobre posto
+        // neutralizado/em disputa (infantaria no anel).
+        DesenharProgressoCapturaPostos(w, h);
+
         Rect caixaPoder1 = new Rect(w - 208f, posY, 96f, altCard);
         Rect caixaPoder2 = new Rect(w - 108f, posY, 96f, altCard);
         DadosLider dadosEq = perfil.ObterLiderEquipado();
@@ -10880,6 +10984,16 @@ public class HUDXbox : MonoBehaviour
         // Confirmacao de reciclagem (mesma plaquinha das dicas,
         // faixa laranja): so aparece entre marcar e confirmar.
         DesenharConfirmacaoReciclagem(w, h, lider);
+
+        // Aviso de limite de manutencao (mesma plaquinha, faixa
+        // ambar/vermelha): so quando uma encomenda manual e
+        // recusada pelo teto; desenhado por ultimo, manda na
+        // faixa sobre dica/confirmacao.
+        DesenharAvisoLimiteManutencao(w, h);
+
+        // Aviso da captura por infantaria (neutralizou /
+        // dominou / perdeu): mesma plaquinha, por ultimo.
+        DesenharAvisoCaptura(w, h);
 
         if (jogoPausado)
         {
@@ -11838,8 +11952,8 @@ public class HUDXbox : MonoBehaviour
                     "[F] embarca um soldado pronto por toque (até 5): voe até a base central. No campo, solta todos.");
             case 3:
                 return Btn(
-                    "Domine o Posto Avançado: pouse com [A], derrube os guardas e atire até a vida zerar. Ele rende energia.",
-                    "Domine o Posto Avançado: pouse com [ESPAÇO], derrube os guardas e atire até a vida zerar. Ele rende energia.");
+                    "Domine o Posto Avançado: pouse com [A], derrube os guardas, atire até a vida zerar e deixe 2+ infantaria no anel por 4s.",
+                    "Domine o Posto Avançado: pouse com [ESPAÇO], derrube os guardas, atire até a vida zerar e deixe 2+ infantaria no anel por 4s.");
             case 4:
                 return Btn(
                     "[B] tiro triplo · [Y] poder especial. Guarde o especial para grupos e bases.",
@@ -11917,6 +12031,192 @@ public class HUDXbox : MonoBehaviour
         GUI.Label(new Rect(placa.x + 14f, placa.y,
                 placa.width - 28f, placa.height),
             texto, estiloPlaca);
+    }
+
+    // Plaquinha do limite de manutencao (upkeep): aparece por
+    // ~2,8 s quando uma encomenda MANUAL e recusada pelo teto
+    // (card, [D-pad cima]/[Z] ou [R3]/[V] repetir; a fila
+    // automatica espera calada e nao registra aviso). Mesmo
+    // padrao das dicas/reciclar (vidro escuro, sem sombra),
+    // faixa ambar/vermelha p/ ler como limite, nao como dica.
+    // Na Sobrevivencia o texto nao promete posto (la o teto
+    // so sobe com Gerador solto).
+    private void DesenharAvisoLimiteManutencao(float w, float h)
+    {
+        if (GameManager.Instance == null || jogoPausado ||
+            Time.unscaledTime >=
+                GameManager.Instance.avisoManutencaoAteQuando)
+            return;
+
+        float largPlaca = Mathf.Clamp(w - 470f, 460f, 680f);
+        Rect placa = new Rect((w - largPlaca) / 2f, h - 178f,
+            largPlaca, 42f);
+        Color corAnt = GUI.color;
+        GUI.color = OpcoesOrbit.altoContraste
+            ? new Color(0.02f, 0.05f, 0.09f, 0.98f)
+            : new Color(0.04f, 0.10f, 0.18f, 0.95f);
+        GUI.DrawTexture(placa, texBranca);
+        GUI.color = new Color(1f, 0.45f, 0.30f, 0.90f);
+        GUI.DrawTexture(new Rect(placa.x, placa.y, placa.width, 3f),
+            texBranca);
+        GUI.color = corAnt;
+        DesenharBordaRetangulo(placa,
+            new Color(1f, 0.55f, 0.30f, 0.80f), 1.5f);
+
+        GUIStyle estiloPlaca = EstiloTextoBatalha(14,
+            new Color(0.95f, 0.98f, 1f, 1f), true);
+        estiloPlaca.alignment = TextAnchor.MiddleCenter;
+        string texto = IdiomaOrbit.Formatar(
+            GameManager.modoSelecionado ==
+                GameManager.ModoJogo.Sobrevivencia
+                ? "manutencao.limiteSobrevivencia"
+                : "manutencao.limite",
+            GameManager.Instance.avisoManutencaoUsadas,
+            GameManager.Instance.avisoManutencaoTeto);
+        EncolherFonteParaCaber(estiloPlaca, texto,
+            placa.width - 28f, 10);
+        GUI.Label(new Rect(placa.x + 14f, placa.y,
+                placa.width - 28f, placa.height),
+            texto, estiloPlaca);
+    }
+
+    // Plaquinha da captura por infantaria: neutralizou /
+    // dominou / perdeu / recuperou (BaseController registra
+    // no GameManager). Mesmo padrao das dicas/manutencao
+    // (vidro escuro, sem sombra), faixa ciano no ganho e
+    // vermelha na perda; texto por chave PT/EN/ES.
+    private void DesenharAvisoCaptura(float w, float h)
+    {
+        if (GameManager.Instance == null || jogoPausado ||
+            Time.unscaledTime >=
+                GameManager.Instance.avisoCapturaAteQuando ||
+            string.IsNullOrEmpty(
+                GameManager.Instance.avisoCapturaChave))
+            return;
+
+        float largPlaca = Mathf.Clamp(w - 470f, 460f, 680f);
+        Rect placa = new Rect((w - largPlaca) / 2f, h - 178f,
+            largPlaca, 42f);
+        bool positivo = GameManager.Instance.avisoCapturaPositivo;
+        Color corAnt = GUI.color;
+        GUI.color = OpcoesOrbit.altoContraste
+            ? new Color(0.02f, 0.05f, 0.09f, 0.98f)
+            : new Color(0.04f, 0.10f, 0.18f, 0.95f);
+        GUI.DrawTexture(placa, texBranca);
+        GUI.color = positivo
+            ? new Color(0.30f, 0.90f, 1f, 0.90f)
+            : new Color(1f, 0.35f, 0.28f, 0.90f);
+        GUI.DrawTexture(new Rect(placa.x, placa.y, placa.width, 3f),
+            texBranca);
+        GUI.color = corAnt;
+        DesenharBordaRetangulo(placa,
+            positivo
+                ? new Color(0.30f, 0.85f, 1f, 0.80f)
+                : new Color(1f, 0.40f, 0.32f, 0.80f), 1.5f);
+
+        GUIStyle estiloPlaca = EstiloTextoBatalha(14,
+            new Color(0.95f, 0.98f, 1f, 1f), true);
+        estiloPlaca.alignment = TextAnchor.MiddleCenter;
+        string texto = IdiomaOrbit.T(
+            GameManager.Instance.avisoCapturaChave);
+        EncolherFonteParaCaber(estiloPlaca, texto,
+            placa.width - 28f, 10);
+        GUI.Label(new Rect(placa.x + 14f, placa.y,
+                placa.width - 28f, placa.height),
+            texto, estiloPlaca);
+    }
+
+    // Barra de captura sobre cada posto neutralizado na
+    // tela: infantaria no anel (x/2), progresso %, contestado
+    // ou se recuperando. Cor do lado capturando (ou do lado
+    // com mais infantaria); sem ninguem, ambar neutro. O
+    // dono (e a cor no minimapa) so muda ao completar.
+    private void DesenharProgressoCapturaPostos(float w, float h)
+    {
+        if (GameManager.Instance == null || jogoPausado ||
+            GameManager.Instance.todasAsBases == null)
+            return;
+        Camera cam = Camera.main;
+        if (cam == null) return;
+
+        foreach (BaseController b in
+            GameManager.Instance.todasAsBases)
+        {
+            if (b == null || !b.postoNeutralizado ||
+                !b.gameObject.activeInHierarchy)
+                continue;
+            Vector3 tela = cam.WorldToViewportPoint(
+                b.transform.position + Vector3.up * 5.4f);
+            if (tela.z < 0f || tela.x < 0.03f || tela.x > 0.97f ||
+                tela.y < 0.05f || tela.y > 0.95f)
+                continue;
+
+            float larg = 140f;
+            float cx = Mathf.Clamp(tela.x * w,
+                larg / 2f + 6f, w - larg / 2f - 6f);
+            float cy = Mathf.Clamp((1f - tela.y) * h,
+                46f, h - 46f);
+            Rect placa = new Rect(cx - larg / 2f, cy - 16f,
+                larg, 32f);
+
+            BaseController.Dono corLado = b.ladoCapturando;
+            if (corLado == BaseController.Dono.Neutro)
+            {
+                if (b.infantariaJogadorNoRaioCaptura >
+                        b.infantariaInimigoNoRaioCaptura)
+                    corLado = BaseController.Dono.Jogador;
+                else if (b.infantariaInimigoNoRaioCaptura >
+                        b.infantariaJogadorNoRaioCaptura)
+                    corLado = BaseController.Dono.Inimigo;
+            }
+            Color cor = BaseController.CorFaccao(corLado);
+
+            Color corAnt = GUI.color;
+            GUI.color = OpcoesOrbit.altoContraste
+                ? new Color(0.02f, 0.05f, 0.09f, 0.98f)
+                : new Color(0.04f, 0.10f, 0.18f, 0.92f);
+            GUI.DrawTexture(placa, texBranca);
+            GUI.color = corAnt;
+            DesenharBordaRetangulo(placa,
+                new Color(cor.r, cor.g, cor.b, 0.90f), 1.5f);
+
+            string texto;
+            if (b.capturaContestada)
+                texto = IdiomaOrbit.T("captura.contestado");
+            else if (b.postoRecuperando)
+                texto = IdiomaOrbit.T("captura.recuperando");
+            else
+            {
+                int maior = Mathf.Max(
+                    b.infantariaJogadorNoRaioCaptura,
+                    b.infantariaInimigoNoRaioCaptura);
+                texto = IdiomaOrbit.Formatar("captura.barra",
+                    Mathf.Min(maior,
+                        BaseController.InfantariaMinimaCaptura),
+                    Mathf.RoundToInt(
+                        Mathf.Clamp01(b.progressoCaptura) * 100f));
+            }
+            GUIStyle estilo = EstiloTextoBatalha(12,
+                new Color(0.95f, 0.98f, 1f, 1f), true);
+            estilo.alignment = TextAnchor.MiddleCenter;
+            EncolherFonteParaCaber(estilo, texto,
+                placa.width - 16f, 9);
+            GUI.Label(new Rect(placa.x + 8f, placa.y,
+                    placa.width - 16f, 20f),
+                texto, estilo);
+
+            // Trilho + progresso na cor do lado.
+            Rect trilho = new Rect(placa.x + 8f, placa.yMax - 9f,
+                placa.width - 16f, 5f);
+            GUI.color = new Color(0.03f, 0.05f, 0.08f, 0.90f);
+            GUI.DrawTexture(trilho, texBranca);
+            GUI.color = cor;
+            GUI.DrawTexture(new Rect(trilho.x, trilho.y,
+                trilho.width *
+                    Mathf.Clamp01(b.progressoCaptura),
+                trilho.height), texBranca);
+            GUI.color = corAnt;
+        }
     }
 
     private void DesenharAlertasBatalha(float w, float h, LiderController lider)
@@ -12270,6 +12570,37 @@ public class HUDXbox : MonoBehaviour
                         new Color(corBase.r, corBase.g, corBase.b, 0.40f), 2f, 18);
                 }
                 DesenharPontoMinimapa(p, tamBase, corBase);
+
+                // Posto neutralizado/em disputa: continua
+                // amarelo (dono so muda ao completar a
+                // captura), com anel ambar pulsante e barrinha
+                // de progresso na cor do lado capturando.
+                if (b.postoNeutralizado)
+                {
+                    float pulsoCap = reduzir
+                        ? 0.85f
+                        : 0.55f + 0.45f * Mathf.Sin(
+                            Time.unscaledTime * 6f);
+                    DesenharAnelRadar(p, tamBase + 5f,
+                        new Color(1f, 0.78f, 0.18f, pulsoCap),
+                        2.4f, 16);
+                    Color corCap = BaseController.CorFaccao(
+                        b.ladoCapturando);
+                    float largCap = tamBase + 10f;
+                    float capX = Mathf.Clamp(p.x - largCap / 2f,
+                        mapX + 4f, mapX + mapW - largCap - 4f);
+                    float capY = Mathf.Min(p.y + tamBase + 9f,
+                        mapY + alturaUtil - 5f);
+                    GUI.color = new Color(0.03f, 0.05f, 0.08f, 0.90f);
+                    GUI.DrawTexture(new Rect(capX, capY,
+                        largCap, 3f), texBranca);
+                    GUI.color = corCap;
+                    GUI.DrawTexture(new Rect(capX, capY,
+                        largCap *
+                            Mathf.Clamp01(b.progressoCaptura),
+                        3f), texBranca);
+                    GUI.color = corAntMapa;
+                }
 
                 // Barrinha de vida sob a base quando ela já sofreu dano.
                 float pctVidaBase = b.vidaMaxima > 0f

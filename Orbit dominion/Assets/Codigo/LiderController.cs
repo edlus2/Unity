@@ -1790,7 +1790,8 @@ public class LiderController : MonoBehaviour
             t.sendoCarregada = false;
             EfeitosOrbit.FeixeEmbarque(posPouso, false);
 
-            if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia)
+            if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia ||
+                t.EhEstrutura)
                 t.ordemAtual = TropaController.OrdemTropa.Defender;
         }
 
@@ -1807,7 +1808,9 @@ public class LiderController : MonoBehaviour
 
         foreach (TropaController t in RegistroOrbit.Tropas)
         {
-            if (t == null || t.dono != BaseController.Dono.Jogador || t.ehCreepAutomatico) continue;
+            // Estrutura fixa nao entra na selecao de ordens
+            // (ordem nao a move; reposicionar e reembarcar).
+            if (t == null || t.dono != BaseController.Dono.Jogador || t.ehCreepAutomatico || t.EhEstrutura) continue;
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(t.transform.position.x, t.transform.position.z));
             if (d <= 9f)
                 tropasSelecionadas.Add(t);
@@ -1823,7 +1826,7 @@ public class LiderController : MonoBehaviour
 
         foreach (TropaController t in tropasSelecionadas)
         {
-            if (t == null) continue;
+            if (t == null || t.EhEstrutura) continue;
             // Patrulha define o trecho A<->B a partir de onde cada
             // tropa esta agora (ver TropaController.DefinirPatrulha).
             if (novaOrdem == TropaController.OrdemTropa.Patrulhar)

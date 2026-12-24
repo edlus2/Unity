@@ -236,6 +236,43 @@ public class GameManager : MonoBehaviour
     private BaseController baseSobAtaque;
     private float alertaBaseAteQuando = 0f;
 
+    // Aviso curto de limite de manutencao (upkeep) recusando uma
+    // encomenda manual: o HUD desenha a plaquinha padrao acima
+    // dos cards por alguns segundos (sem tela nova). Guardado
+    // aqui porque quem recusa e a base (BaseController) e quem
+    // desenha e o HUD; a fila automatica nao registra aviso
+    // (espera calada, igual a sem energia).
+    public float avisoManutencaoAteQuando = 0f;
+    public int avisoManutencaoUsadas = 0;
+    public int avisoManutencaoTeto = 0;
+
+    public void RegistrarAvisoLimiteManutencao(
+        int usadas, int teto)
+    {
+        if (!jogoEmAndamento) return;
+        avisoManutencaoUsadas = usadas;
+        avisoManutencaoTeto = teto;
+        avisoManutencaoAteQuando = Time.unscaledTime + 2.8f;
+    }
+
+    // Aviso curto da captura por infantaria (neutralizou /
+    // dominou / perdeu / recuperou): mesma plaquinha do HUD
+    // do limite de manutencao, texto por chave no
+    // IdiomaOrbit (PT/EN/ES). Quem registra e o
+    // BaseController; positivo pinta a faixa de ciano,
+    // negativo de vermelho.
+    public string avisoCapturaChave = "";
+    public bool avisoCapturaPositivo = true;
+    public float avisoCapturaAteQuando = 0f;
+
+    public void RegistrarAvisoCaptura(string chave, bool positivo)
+    {
+        if (!jogoEmAndamento || string.IsNullOrEmpty(chave)) return;
+        avisoCapturaChave = chave;
+        avisoCapturaPositivo = positivo;
+        avisoCapturaAteQuando = Time.unscaledTime + 3.4f;
+    }
+
     // Tela de fim detalhada
     public bool vitoriaUltimaPartida = false;
     public int moedasGanhasUltimaPartida = 0;
@@ -308,6 +345,18 @@ public class GameManager : MonoBehaviour
         baseSobAtaque = baseAtacada;
         alertaBaseAteQuando = Time.time + 4f;
         SonsOrbit.Tocar(SonsOrbit.Som.Alerta, 0.65f);
+    }
+
+    // Posto neutralizado/capturado nao esta mais "sob
+    // ataque": sem limpar, o banner ficava apontando p/ um
+    // posto ja em disputa (ou ja do outro dono) por ate 4 s.
+    public void LimparAlertaBase(BaseController b)
+    {
+        if (b != null && baseSobAtaque == b)
+        {
+            baseSobAtaque = null;
+            alertaBaseAteQuando = 0f;
+        }
     }
 
     public Vector2 TamanhoMapaAtual() => tamanhoMundoMapa;
@@ -541,6 +590,17 @@ public class GameManager : MonoBehaviour
                             "portal de invasão em campo; onda adiada.");
                     }
                 }
+                // Gerador solto rende tambem no preparo (ele ja
+                // foi pago e o preparo e finito: esperar rende
+                // um pouco, comecar ja rende a onda). A renda da
+                // base continua 0 aqui, como sempre.
+                cronometroRenda += Time.deltaTime;
+                if (cronometroRenda >= 1f)
+                {
+                    cronometroRenda = 0f;
+                    recursosJogador += RendaGeradoresPorSegundo(
+                        BaseController.Dono.Jogador);
+                }
                 return;
             }
 
@@ -550,7 +610,9 @@ public class GameManager : MonoBehaviour
             if (cronometroRenda >= 1f)
             {
                 cronometroRenda = 0f;
-                recursosJogador += RendaSobrevivenciaPorSegundo();
+                recursosJogador += RendaSobrevivenciaPorSegundo()
+                    + RendaGeradoresPorSegundo(
+                        BaseController.Dono.Jogador);
             }
 
             int inimigosVivos = ContarInimigosVivosNaArena();
@@ -970,6 +1032,12 @@ public class GameManager : MonoBehaviour
 
         baseSobAtaque = null;
         alertaBaseAteQuando = 0f;
+        avisoManutencaoAteQuando = 0f;
+        avisoManutencaoUsadas = 0;
+        avisoManutencaoTeto = 0;
+        avisoCapturaChave = "";
+        avisoCapturaPositivo = true;
+        avisoCapturaAteQuando = 0f;
         vitoriaUltimaPartida = false;
         moedasGanhasUltimaPartida = 0;
         detalheFimPartida = "";
@@ -1774,6 +1842,136 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
+    // =====================================================
+    // LIMITE DE MANUTENCAO (upkeep, estudo AirMech)
+    // Teto de unidades MOVEIS por lado:
+    //   12 de base
+    //   + 4 por Posto Avancado dominado (Livre/Campanha;
+    //     na Sobrevivencia nao ha posto do jogador -- os
+    //     postos sao portais da horda -- entao esse bonus
+    //     nao entra e o teto do jogador e base + geradores)
+    //   + 4 por Gerador de Energia (id 14) vivo e SOLTO no
+    //     campo (embarcado/pronto na base/na fila ainda nao
+    //     aumenta o teto, igual a renda dele: so solto rende
+    //     e so solto sustenta tropa a mais).
+    // Contam no teto: tropas moveis vivas em campo +
+    // embarcadas (continuam no RegistroOrbit, contam uma
+    // vez so) + prontas na base central + construindo + na
+    // fila de espera -- enfileirar nao fura o teto.
+    // NAO contam: estruturas fixas (Torre 13/Gerador 14, em
+    // qualquer estado -- construir Gerador no teto e a saida
+    // para aumentar o teto), creeps automaticos da central
+    // (gratis, teto proprio de 6 vivos) e a horda da
+    // Sobrevivencia (inimigos da onda nascem pelo portal sem
+    // passar por encomenda nenhuma: isentos por construcao).
+    // Perder posto/gerador e ficar ACIMA do teto: nada morre
+    // nem e desmontado; so nao encomenda movel novo ate a
+    // contagem baixar do teto (morte/reciclar libera vaga).
+    // A IA inimiga usa a mesma formula com os postos e
+    // geradores dela (InimigoIA.TentarComprarReforco), alem
+    // do teto de exercito por dificuldade que ja existia.
+    // Numeros vetaveis num lugar so, abaixo.
+    // =====================================================
+    public const int TetoManutencaoBase = 12;
+    public const int BonusManutencaoPorPosto = 4;
+    public const int BonusManutencaoPorGerador = 4;
+
+    // Conta usadas e teto numa passagem so por lista (o HUD
+    // le a cada OnGUI; varrer tropas/bases 2x por leitura era
+    // peso a toa no Xbox). Prontas/fila so existem na central
+    // do jogador; a IA nasce direto em campo, entao para ela
+    // a conta e so as vivas -- a mesma funcao serve os dois.
+    public void ContagemManutencao(BaseController.Dono dono,
+        out int usadas, out int teto)
+    {
+        usadas = 0;
+        teto = TetoManutencaoBase;
+        foreach (TropaController t in RegistroOrbit.Tropas)
+        {
+            if (t == null || t.dono != dono ||
+                t.vidaAtual <= 0f) continue;
+            if (t.tipoTropa == TropaController.IdTropaGerador)
+            {
+                if (!t.sendoCarregada)
+                    teto += BonusManutencaoPorGerador;
+            }
+            else if (!t.ehCreepAutomatico && !t.EhEstrutura)
+            {
+                usadas++;
+            }
+        }
+        if (todasAsBases != null)
+        {
+            foreach (BaseController b in todasAsBases)
+            {
+                if (b == null || b.dono != dono) continue;
+                if (!b.ehBaseCentral)
+                {
+                    if (modoSelecionado !=
+                            ModoJogo.Sobrevivencia &&
+                        b.gameObject.activeInHierarchy)
+                        teto += BonusManutencaoPorPosto;
+                    continue;
+                }
+                if (b.construindoTropa &&
+                    b.tropaEmConstrucao != null &&
+                    !TropaController.EhEstruturaDoTipo(
+                        b.tropaEmConstrucao.id))
+                    usadas++;
+                foreach (DadosTropaCatalogo d in
+                    b.filaEsperaConstrucao)
+                    if (d != null &&
+                        !TropaController.EhEstruturaDoTipo(d.id))
+                        usadas++;
+                foreach (DadosTropaCatalogo d in
+                    b.tropasProntasNaBase)
+                    if (d != null &&
+                        !TropaController.EhEstruturaDoTipo(d.id))
+                        usadas++;
+            }
+        }
+    }
+
+    public int TetoManutencao(BaseController.Dono dono)
+    {
+        ContagemManutencao(dono, out _, out int teto);
+        return teto;
+    }
+
+    public int UnidadesManutencao(BaseController.Dono dono)
+    {
+        ContagemManutencao(dono, out int usadas, out _);
+        return usadas;
+    }
+
+    // Cabe mais uma unidade movel deste lado? Estrutura
+    // sempre cabe (nao conta); quem chama confere o tipo.
+    public bool CabeUnidadeMovel(BaseController.Dono dono)
+    {
+        ContagemManutencao(dono, out int usadas, out int teto);
+        return usadas < teto;
+    }
+
+    // Renda dos Geradores de Energia (tropa 14) de um lado:
+    // +3/s por gerador vivo e solto no chao. Embarcado ou
+    // ainda pronto na base nao rende; destruido, sai da conta
+    // no tick seguinte (o RegistroOrbit ja nao o tem). Vale
+    // nos 3 modos: Livre/Campanha entra no GerarRendaDasBases
+    // (os dois lados, a IA tambem constroi) e na
+    // Sobrevivencia soma na renda da onda e no preparo.
+    public int RendaGeradoresPorSegundo(BaseController.Dono dono)
+    {
+        int total = 0;
+        foreach (TropaController t in RegistroOrbit.Tropas)
+        {
+            if (t != null && t.dono == dono &&
+                t.tipoTropa == TropaController.IdTropaGerador &&
+                !t.sendoCarregada && t.vidaAtual > 0f)
+                total += TropaController.EnergiaGeradorPorSegundo;
+        }
+        return total;
+    }
+
     private void GerarRendaDasBases()
     {
         foreach (BaseController b in todasAsBases)
@@ -1789,6 +1987,11 @@ public class GameManager : MonoBehaviour
             if (b.dono == BaseController.Dono.Jogador) recursosJogador += ganho;
             else if (b.dono == BaseController.Dono.Inimigo) recursosInimigo += ganho;
         }
+        // Geradores soltos dos dois lados, no mesmo tick de 1 s.
+        recursosJogador += RendaGeradoresPorSegundo(
+            BaseController.Dono.Jogador);
+        recursosInimigo += RendaGeradoresPorSegundo(
+            BaseController.Dono.Inimigo);
     }
 
     private void VencerSobrevivenciaCompleta()

@@ -24,6 +24,67 @@ public class BaseController : MonoBehaviour
     public bool ehBaseCentral = false;
     public int nivelBase = 1;
 
+    // =======================================================
+    // CAPTURA POR INFANTARIA (estudo AirMech)
+    // So Posto Avancado (nunca base central, nunca portal da
+    // Sobrevivencia): HP zerado NAO vira dono na hora. O
+    // posto fica NEUTRALIZADO/em disputa (dono Neutro, HP
+    // baixo de exibicao, invulneravel, nao atira, nao rende,
+    // nao cura e nao da o +4 de manutencao -- tudo isso ja
+    // cai sozinho com dono Neutro) e so muda de dono com
+    // InfantariaMinimaCaptura+ infantaria do mesmo lado
+    // dentro de RaioCapturaPosto por SegundosCapturaPosto
+    // continuos. Infantaria que conta (TropaController.
+    // EhInfantariaCaptura): ids 0 Soldado, 1 Atirador,
+    // 5 Corredor, 6 Sniper ET e 11 ET -- creep automatico
+    // (tipo 0) CONTA (decisao: sao soldadinhos, e e o que
+    // destrava a IA sem infantaria comprada). Veiculo,
+    // pesado de pernas (4/7/9), Medico, Torre/Gerador e o
+    // comandante pousado NAO contam (decisao: forca tropa
+    // de verdade; comandante sozinho nao captura).
+    // Inimigo (infantaria do outro lado) dentro do raio
+    // CONTESTA: o progresso pausa sem decair. Sem ninguem
+    // capturando, o progresso decai devagar (metade da
+    // velocidade de captura) e, apos
+    // SegundosSemCapturaParaRecuperar sem progresso, o
+    // posto se recupera: HP regenera em
+    // ~SegundosRecuperacaoCompleta e ele volta a ser posto
+    // neutro NORMAL (atacavel de novo, sem dono) -- posto
+    // neutralizado nao fica morto para sempre. Captura
+    // completa: dono novo com FracaoVidaAoCapturar do HP,
+    // nivel 1, efeitos/som/conquista/renda de sempre.
+    // Conquista so na captura completa, pelo dono de ANTES
+    // da neutralizacao (neutralizar nao conta; recapturar
+    // o proprio posto retomado pelos guardas tambem nao
+    // conta de novo, sem farm).
+    // Numeros vetaveis num lugar so, abaixo.
+    // =======================================================
+    public const float RaioCapturaPosto = 6f;
+    public const int InfantariaMinimaCaptura = 2;
+    public const float SegundosCapturaPosto = 4f;
+    public const float SegundosSemCapturaParaRecuperar = 30f;
+    public const float FracaoVidaNeutralizado = 0.15f;
+    public const float FracaoVidaAoCapturar = 0.40f;
+    // Decaimento em segundos de progresso por segundo real
+    // (0,5 = progresso cheio some em 8 s sem infantaria).
+    private const float DecaimentoProgressoPorSegundo = 0.5f;
+    private const float SegundosRecuperacaoCompleta = 15f;
+
+    public bool postoNeutralizado { get; private set; }
+    public Dono donoAntesNeutralizacao { get; private set; } =
+        Dono.Neutro;
+    public Dono ladoCapturando { get; private set; } = Dono.Neutro;
+    public float progressoCaptura { get; private set; }
+    public bool capturaContestada { get; private set; }
+    public bool postoRecuperando { get; private set; }
+    public int infantariaJogadorNoRaioCaptura { get; private set; }
+    public int infantariaInimigoNoRaioCaptura { get; private set; }
+    private float tempoSemProgressoCaptura = 0f;
+    private float cronometroContagemCaptura = 0f;
+    private GameObject anelCapturaPosto;
+    private MeshRenderer mrAnelCapturaPosto;
+    private Color corAnelCapturaAplicada = Color.clear;
+
     [Header("Vida e Regeneração")]
     public float vidaMaxima = 500f;
     public float vidaAtual = 500f;
@@ -87,7 +148,10 @@ public class BaseController : MonoBehaviour
 
     [Header("Prefabs de Unidades e Defensores")]
     public GameObject prefabTropa;
-    public GameObject[] prefabsSoldados3D = new GameObject[13]; // um por tropa do catálogo (0..12)
+    // Um por tropa do catálogo (0..14). Cena antiga serializada
+    // com 13 continua valendo: o CriarObjetoTropa confere o
+    // tamanho antes de indexar e 13/14 caem no visual por código.
+    public GameObject[] prefabsSoldados3D = new GameObject[15];
     public GameObject prefabProjetil;
     public List<GuardaNeutro> defensoresVivos = new List<GuardaNeutro>();
 
@@ -115,8 +179,9 @@ public class BaseController : MonoBehaviour
     // selecionado, [C] no PC ou clique direito no card): a base
     // reencomenda sozinha quando houver energia E vaga, pelo
     // mesmo EncomendarConstrucaoTropa de sempre -- ou seja,
-    // respeita o teto de 5 (prontas + construindo + fila) e para
-    // sozinha sem energia ou com a base cheia de prontas, sem
+    // respeita o teto de 5 (prontas + construindo + fila) e o
+    // limite de manutencao (upkeep) e para sozinha sem energia,
+    // com a base cheia de prontas ou no teto de tropas, sem
     // gastar alem disso. Uma encomenda automatica por tick de
     // 0,35 s, alternando entre os cards ligados (rodizio), sem
     // som (o som e do comando manual) e sem trocar a "ultima
@@ -232,6 +297,20 @@ public class BaseController : MonoBehaviour
         indiceFilaAutomatica = 0;
         tempoConstrucaoRestante = 0f;
         tempoConstrucaoTotal = 1f;
+        // Captura por infantaria nao atravessa partida (nem
+        // vaza para o clone-portal da Sobrevivencia, que
+        // passa por este mesmo reset).
+        postoNeutralizado = false;
+        donoAntesNeutralizacao = Dono.Neutro;
+        ladoCapturando = Dono.Neutro;
+        progressoCaptura = 0f;
+        capturaContestada = false;
+        postoRecuperando = false;
+        infantariaJogadorNoRaioCaptura = 0;
+        infantariaInimigoNoRaioCaptura = 0;
+        tempoSemProgressoCaptura = 0f;
+        cronometroContagemCaptura = 0f;
+        EsconderAnelCapturaPosto();
     }
 
     void Update()
@@ -300,9 +379,11 @@ public class BaseController : MonoBehaviour
 
             // Fila automatica: 1 encomenda por tick, rodizio entre
             // os cards ligados. EncomendarConstrucaoTropa ja barra
-            // sem energia / sem vaga (teto de 5), entao sem energia
-            // ela so espera o proximo tick -- sem travar, sem som
-            // de negado e sem gastar o que nao tem.
+            // sem energia / sem vaga (teto de 5) / no limite de
+            // manutencao, entao ela so espera o proximo tick --
+            // sem travar, sem som de negado, sem plaquinha de
+            // aviso e sem gastar o que nao tem. Quando uma vaga
+            // libera (morte/reciclar/posto/gerador), encomenda.
             if (tropasFilaAutomatica.Count > 0)
             {
                 cronometroFilaAutomatica -= Time.deltaTime;
@@ -343,6 +424,15 @@ public class BaseController : MonoBehaviour
             AtirarEmInimigoProximo();
         }
 
+        // 4b. Posto neutralizado/em disputa: conta a
+        // infantaria no raio, anda/pausa/decai o progresso,
+        // completa a captura ou se recupera neutro. Roda
+        // antes do retorno da Sobrevivencia so por seguranca
+        // (la posto e portal e nunca neutraliza; o metodo
+        // desliga o estado se ele aparecer la).
+        if (postoNeutralizado)
+            AtualizarCapturaPosto();
+
         // 5. Creeps automaticos (estilo AirMech): so a base central
         // de cada lado solta soldadinhos, sem custo, que marcham
         // sozinhos para a casinha mais proxima. Antes TODA base
@@ -374,7 +464,12 @@ public class BaseController : MonoBehaviour
     }
 
     // registrarUltima=false e a fila automatica: ela nao pode
-    // trocar a tropa que o [R3]/[V] repete (escolha do jogador).
+    // trocar a tropa que o [R3]/[V] repete (escolha do jogador)
+    // e espera CALADA quando nao da (sem energia, sem vaga ou
+    // no limite de manutencao). registrarUltima=true e comando
+    // manual (card, [D-pad cima]/[Z], [R3]/[V] repetir): todos
+    // passam por aqui, entao o limite de manutencao vale para
+    // todos de uma vez, com som de negado + plaquinha do HUD.
     public bool EncomendarConstrucaoTropa(DadosTropaCatalogo dadosTropa,
         bool registrarUltima = true)
     {
@@ -385,6 +480,33 @@ public class BaseController : MonoBehaviour
 
         if (emProducaoOuFila >= (1 + MAX_FILA_ESPERA)) return false;
         if (totalOcupado >= MAX_TROPAS_PRONTAS) return false;
+
+        // Limite de manutencao (upkeep): unidade movel nova so
+        // com vaga no teto (conta vivas + embarcadas + prontas
+        // + construindo + fila; ver GameManager.TetoManutencao).
+        // Estrutura fixa (Torre/Gerador) nao conta e sempre pode
+        // encomendar -- e assim que se aumenta o teto no limite.
+        // Recusa manual: som de negado aqui (o [D-pad cima]/[R3]
+        // tambem toca o dele, mas a trava de repeticao do
+        // SonsOrbit suprime o segundo no mesmo instante; o
+        // clique no card, que so fazia som de clique, ganha o
+        // negado) + aviso curto na plaquinha padrao do HUD.
+        // Fila automatica: retorna false sem som nem aviso e
+        // tenta de novo no proximo tick, igual a sem energia.
+        if (!TropaController.EhEstruturaDoTipo(dadosTropa.id) &&
+            GameManager.Instance != null &&
+            !GameManager.Instance.CabeUnidadeMovel(dono))
+        {
+            if (registrarUltima)
+            {
+                SonsOrbit.Tocar(SonsOrbit.Som.Negado, 0.5f);
+                GameManager.Instance.ContagemManutencao(dono,
+                    out int usadas, out int teto);
+                GameManager.Instance.RegistrarAvisoLimiteManutencao(
+                    usadas, teto);
+            }
+            return false;
+        }
 
         if (GameManager.Instance.recursosJogador < dadosTropa.custoEnergiaPartida)
             return false;
@@ -608,7 +730,9 @@ public class BaseController : MonoBehaviour
         }
     }
 
-    public void SpawnarUnidadePorTipo(int tipoIndex)
+    // Devolve a tropa criada (quem nao precisa ignora): a IA
+    // usa p/ posicionar a estrutura fixa que acabou de comprar.
+    public TropaController SpawnarUnidadePorTipo(int tipoIndex)
     {
         DadosTropaCatalogo dados = null;
         if (PerfilManager.Instance != null && tipoIndex >= 0 && tipoIndex < PerfilManager.Instance.catalogoTropas.Count)
@@ -647,6 +771,7 @@ public class BaseController : MonoBehaviour
                 }
             }
         }
+        return tc;
     }
 
     private GameObject CriarObjetoTropa(DadosTropaCatalogo dados, Vector3 posicaoSpawn)
@@ -691,6 +816,11 @@ public class BaseController : MonoBehaviour
         tc.sendoCarregada = false;
         tc.ehCreepAutomatico = false;
         tc.baseObjetivoIA = null;
+        // Estrutura fixa nasce em Defender (o lugar dela e onde
+        // for solta; ordem nenhuma a move de qualquer forma).
+        if (dados != null &&
+            TropaController.EhEstruturaDoTipo(dados.id))
+            tc.ordemAtual = TropaController.OrdemTropa.Defender;
         if (dados != null)
         {
             tc.vidaMaxima = dados.vidaBase * (1f + (nivelBase - 1) * 0.15f);
@@ -845,6 +975,16 @@ public class BaseController : MonoBehaviour
     public void ReceberDano(float quantia, Dono atacante)
     {
         if (atacante == dono) return;
+        // Posto neutralizado/em disputa e invulneravel: quem
+        // decide e a infantaria no anel, nao tiro a mais (o
+        // Projetil tambem pula o posto neutralizado, entao o
+        // tiro atravessa e pode acertar quem captura atras).
+        if (postoNeutralizado) return;
+        // Portal da Sobrevivencia intocado (defesa extra: o
+        // Projetil ja pula posto nao-central nesse modo).
+        if (!ehBaseCentral && GameManager.modoSelecionado ==
+                GameManager.ModoJogo.Sobrevivencia)
+            return;
         // Central já caída: tiros seguintes na câmera lenta do
         // golpe final não repetem explosão/som/tremer.
         if (ehBaseCentral && vidaAtual <= 0f) return;
@@ -876,51 +1016,378 @@ public class BaseController : MonoBehaviour
             }
             else
             {
-                bool eraDoJogador = dono == Dono.Jogador;
-                bool eraNeutro = dono == Dono.Neutro;
-                bool eraInimigo = dono == Dono.Inimigo;
-                dono = atacante;
-                // Posto tomado volta ao nível 1: a evolução era
-                // investimento de quem perdeu o posto (antes o
-                // novo dono herdava nível, torre/renda maiores e
-                // os +300 de vida por nível, com vida cheia).
-                if (nivelBase > 1)
-                {
-                    vidaMaxima = Mathf.Max(1f,
-                        vidaMaxima - 300f * (nivelBase - 1));
-                    nivelBase = 1;
-                }
-                vidaAtual = vidaMaxima;
-                AtualizarStatusPorNivel();
-                Color corOnda = CorFaccao(atacante);
-                // Explosão da tomada + anel de captura na cor do novo dono.
-                EfeitosOrbit.Explosao(transform.position + Vector3.up * 1.2f, 1.7f, corOnda);
-                EfeitosOrbit.AnelCaptura(transform.position, corOnda, 7.5f);
-                OndaVisual.CriarOnda(transform.position, corOnda, 8f, 0.5f);
-
-                if (atacante == Dono.Jogador)
-                {
-                    // Dominou uma casinha!
-                    SonsOrbit.Tocar(SonsOrbit.Som.Captura, 0.9f);
-                    // Dono anterior alimenta as famílias de
-                    // posto neutro / posto inimigo retomado.
-                    ProgressoOrbit.RegistrarCapturaCasinha(
-                        eraNeutro, eraInimigo);
-                }
-                else if (eraDoJogador)
-                {
-                    // Perda da casinha tem alerta próprio (tons descendo),
-                    // diferente da sirene de "base sob ataque" e sem ficar
-                    // preso na trava de repetição dela.
-                    SonsOrbit.Tocar(SonsOrbit.Som.AlertaPerda, 0.9f);
-                    CameraIsometrica.Tremer(0.3f);
-                }
-                else
-                {
-                    SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.5f);
-                }
+                // Captura por infantaria: HP zerado so
+                // NEUTRALIZA o posto (dono Neutro, em
+                // disputa). Virar dono e o CompletarCapturaPosto,
+                // com 2+ infantaria no anel por 4 s.
+                NeutralizarPosto(atacante);
             }
         }
+    }
+
+    // HP do posto zerou: neutraliza (nao captura). Guarda o
+    // dono de antes p/ conquista/aviso da captura completa,
+    // volta ao nivel 1 (a evolucao era investimento de quem
+    // perdeu o posto) e fica com HP baixo de exibicao.
+    private void NeutralizarPosto(Dono atacante)
+    {
+        bool eraDoJogador = dono == Dono.Jogador;
+        donoAntesNeutralizacao = dono;
+        dono = Dono.Neutro;
+        if (nivelBase > 1)
+        {
+            vidaMaxima = Mathf.Max(1f,
+                vidaMaxima - 300f * (nivelBase - 1));
+            nivelBase = 1;
+        }
+        vidaAtual = vidaMaxima * FracaoVidaNeutralizado;
+        postoNeutralizado = true;
+        ladoCapturando = Dono.Neutro;
+        progressoCaptura = 0f;
+        capturaContestada = false;
+        postoRecuperando = false;
+        infantariaJogadorNoRaioCaptura = 0;
+        infantariaInimigoNoRaioCaptura = 0;
+        tempoSemProgressoCaptura = 0f;
+        cronometroContagemCaptura = 0f;
+        AtualizarStatusPorNivel();
+        AtualizarAnelCapturaPosto();
+        if (GameManager.Instance != null)
+            GameManager.Instance.LimparAlertaBase(this);
+
+        Color corNeutra = CorFaccao(Dono.Neutro);
+        EfeitosOrbit.Explosao(transform.position + Vector3.up * 1.2f,
+            1.7f, corNeutra);
+        EfeitosOrbit.AnelCaptura(transform.position, corNeutra, 7.5f);
+        OndaVisual.CriarOnda(transform.position, corNeutra, 8f, 0.5f);
+
+        if (eraDoJogador)
+        {
+            // Perdeu o posto p/ a disputa (inimigo ou guardas
+            // retomando): alerta de perda + aviso de recaptura.
+            SonsOrbit.Tocar(SonsOrbit.Som.AlertaPerda, 0.9f);
+            CameraIsometrica.Tremer(0.3f);
+            if (GameManager.Instance != null)
+                GameManager.Instance.RegistrarAvisoCaptura(
+                    "captura.neutralizadoPerdido", false);
+        }
+        else if (atacante == Dono.Jogador)
+        {
+            SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.7f);
+            if (GameManager.Instance != null)
+                GameManager.Instance.RegistrarAvisoCaptura(
+                    "captura.neutralizadoJogador", true);
+        }
+        else if (atacante == Dono.Inimigo)
+        {
+            SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.5f);
+            if (GameManager.Instance != null)
+                GameManager.Instance.RegistrarAvisoCaptura(
+                    "captura.neutralizadoInimigo", false);
+        }
+        else
+        {
+            // Guardas retomando posto do inimigo: sem aviso
+            // (nao e ganho nem perda direta do jogador).
+            SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.5f);
+        }
+    }
+
+    // Disputa do posto neutralizado, a cada quadro (contagem
+    // de infantaria em tick de 0,15 s; progresso com o dt
+    // real). Regras no bloco CAPTURA POR INFANTARIA acima.
+    private void AtualizarCapturaPosto()
+    {
+        if (ehBaseCentral || GameManager.modoSelecionado ==
+                GameManager.ModoJogo.Sobrevivencia)
+        {
+            // Seguranca: central/portal nunca ficam em disputa.
+            postoNeutralizado = false;
+            postoRecuperando = false;
+            progressoCaptura = 0f;
+            ladoCapturando = Dono.Neutro;
+            EsconderAnelCapturaPosto();
+            return;
+        }
+
+        float dt = Time.deltaTime;
+        cronometroContagemCaptura -= dt;
+        if (cronometroContagemCaptura <= 0f)
+        {
+            cronometroContagemCaptura = 0.15f;
+            ContarInfantariaCaptura();
+        }
+
+        int jog = infantariaJogadorNoRaioCaptura;
+        int ini = infantariaInimigoNoRaioCaptura;
+        bool jogadorCaptura = jog >= InfantariaMinimaCaptura &&
+            ini == 0;
+        bool inimigoCaptura = ini >= InfantariaMinimaCaptura &&
+            jog == 0;
+        capturaContestada =
+            (jog >= InfantariaMinimaCaptura && ini > 0) ||
+            (ini >= InfantariaMinimaCaptura && jog > 0);
+
+        if (jogadorCaptura || inimigoCaptura)
+        {
+            Dono lado = jogadorCaptura ? Dono.Jogador : Dono.Inimigo;
+            if (ladoCapturando != lado)
+            {
+                // Progresso e do lado que capturou: trocar de
+                // lado recomeca do zero (nao herda o do outro).
+                ladoCapturando = lado;
+                progressoCaptura = 0f;
+            }
+            tempoSemProgressoCaptura = 0f;
+            postoRecuperando = false;
+            progressoCaptura += dt / SegundosCapturaPosto;
+            AtualizarAnelCapturaPosto();
+            if (progressoCaptura >= 1f)
+                CompletarCapturaPosto(lado);
+            return;
+        }
+
+        // Ninguem capturando: contestado pausa sem decair;
+        // sem contestacao, o progresso decai devagar.
+        if (!capturaContestada && progressoCaptura > 0f)
+        {
+            progressoCaptura -= DecaimentoProgressoPorSegundo *
+                dt / SegundosCapturaPosto;
+            if (progressoCaptura <= 0f)
+            {
+                progressoCaptura = 0f;
+                ladoCapturando = Dono.Neutro;
+            }
+        }
+
+        tempoSemProgressoCaptura += dt;
+        if (tempoSemProgressoCaptura >=
+                SegundosSemCapturaParaRecuperar)
+            postoRecuperando = true;
+        if (postoRecuperando)
+        {
+            vidaAtual = Mathf.Min(vidaMaxima, vidaAtual +
+                vidaMaxima * dt / SegundosRecuperacaoCompleta);
+            if (vidaAtual >= vidaMaxima)
+            {
+                RecuperarPostoNeutro();
+                return;
+            }
+        }
+        AtualizarAnelCapturaPosto();
+    }
+
+    // Infantaria (ids 0/1/5/6/11, creep incluso) viva e no
+    // chao dentro do raio, por lado. Laco por indice: a
+    // lista nao muda aqui, mas o padrao seguro do projeto
+    // (copia/indice ao matar/remover) fica mantido.
+    private void ContarInfantariaCaptura()
+    {
+        int jog = 0;
+        int ini = 0;
+        float raio2 = RaioCapturaPosto * RaioCapturaPosto;
+        float meuX = transform.position.x;
+        float meuZ = transform.position.z;
+        for (int i = 0; i < RegistroOrbit.Tropas.Count; i++)
+        {
+            TropaController t = RegistroOrbit.Tropas[i];
+            if (t == null || t.sendoCarregada ||
+                t.vidaAtual <= 0f || !t.EhInfantariaCaptura)
+                continue;
+            float dx = t.posicaoCache.x - meuX;
+            float dz = t.posicaoCache.z - meuZ;
+            if (dx * dx + dz * dz > raio2) continue;
+            if (t.dono == Dono.Jogador) jog++;
+            else if (t.dono == Dono.Inimigo) ini++;
+        }
+        infantariaJogadorNoRaioCaptura = jog;
+        infantariaInimigoNoRaioCaptura = ini;
+    }
+
+    // Captura completa: vira do lado com HP parcial, efeitos
+    // e conquista/renda como a captura antiga (renda e +4 de
+    // manutencao voltam sozinhos com o dono novo).
+    private void CompletarCapturaPosto(Dono novoDono)
+    {
+        Dono donoAntes = donoAntesNeutralizacao;
+        dono = novoDono;
+        postoNeutralizado = false;
+        postoRecuperando = false;
+        capturaContestada = false;
+        progressoCaptura = 0f;
+        ladoCapturando = Dono.Neutro;
+        infantariaJogadorNoRaioCaptura = 0;
+        infantariaInimigoNoRaioCaptura = 0;
+        tempoSemProgressoCaptura = 0f;
+        donoAntesNeutralizacao = Dono.Neutro;
+        vidaAtual = vidaMaxima * FracaoVidaAoCapturar;
+        EsconderAnelCapturaPosto();
+        AtualizarStatusPorNivel();
+        if (GameManager.Instance != null)
+            GameManager.Instance.LimparAlertaBase(this);
+
+        Color corOnda = CorFaccao(novoDono);
+        EfeitosOrbit.Explosao(transform.position + Vector3.up * 1.2f,
+            1.7f, corOnda);
+        EfeitosOrbit.AnelCaptura(transform.position, corOnda, 7.5f);
+        OndaVisual.CriarOnda(transform.position, corOnda, 8f, 0.5f);
+
+        if (novoDono == Dono.Jogador)
+        {
+            SonsOrbit.Tocar(SonsOrbit.Som.Captura, 0.9f);
+            // Conquista so aqui, pelo dono de antes da
+            // neutralizacao. Recapturar o proprio posto (os
+            // guardas tinham retomado) nao conta de novo.
+            if (donoAntes != Dono.Jogador)
+                ProgressoOrbit.RegistrarCapturaCasinha(
+                    donoAntes == Dono.Neutro,
+                    donoAntes == Dono.Inimigo);
+            if (GameManager.Instance != null)
+                GameManager.Instance.RegistrarAvisoCaptura(
+                    "captura.dominado", true);
+        }
+        else if (donoAntes == Dono.Jogador)
+        {
+            SonsOrbit.Tocar(SonsOrbit.Som.AlertaPerda, 0.9f);
+            CameraIsometrica.Tremer(0.3f);
+            if (GameManager.Instance != null)
+                GameManager.Instance.RegistrarAvisoCaptura(
+                    "captura.perdido", false);
+        }
+        else
+        {
+            SonsOrbit.Tocar(SonsOrbit.Som.Explosao, 0.5f);
+            if (GameManager.Instance != null)
+                GameManager.Instance.RegistrarAvisoCaptura(
+                    "captura.inimigoDominou", false);
+        }
+    }
+
+    // Ninguem capturou a tempo: HP cheio de novo e o posto
+    // volta a ser neutro normal (atacavel, sem dono, guardas
+    // vivos continuam defendendo como antes).
+    private void RecuperarPostoNeutro()
+    {
+        Dono donoAntes = donoAntesNeutralizacao;
+        dono = Dono.Neutro;
+        vidaAtual = vidaMaxima;
+        postoNeutralizado = false;
+        postoRecuperando = false;
+        capturaContestada = false;
+        progressoCaptura = 0f;
+        ladoCapturando = Dono.Neutro;
+        infantariaJogadorNoRaioCaptura = 0;
+        infantariaInimigoNoRaioCaptura = 0;
+        tempoSemProgressoCaptura = 0f;
+        donoAntesNeutralizacao = Dono.Neutro;
+        EsconderAnelCapturaPosto();
+        AtualizarStatusPorNivel();
+        Color corNeutra = CorFaccao(Dono.Neutro);
+        EfeitosOrbit.AnelCaptura(transform.position, corNeutra, 6f);
+        OndaVisual.CriarOnda(transform.position, corNeutra, 7f, 0.45f);
+        if (donoAntes == Dono.Jogador)
+        {
+            SonsOrbit.Tocar(SonsOrbit.Som.AlertaPerda, 0.6f);
+            if (GameManager.Instance != null)
+                GameManager.Instance.RegistrarAvisoCaptura(
+                    "captura.recuperado", false);
+        }
+    }
+
+    // Disco translucido no chao marcando o raio de captura
+    // (mesma compensacao de escala/giro do anel de faccao):
+    // ambar sem ninguem, na cor do lado com mais infantaria
+    // (ou do lado capturando), pulsando de leve. Alfa
+    // quantizado p/ nao encher o cache de materiais.
+    private void AtualizarAnelCapturaPosto()
+    {
+        if (!postoNeutralizado)
+        {
+            EsconderAnelCapturaPosto();
+            return;
+        }
+        if (anelCapturaPosto == null)
+        {
+            Transform existente = transform.Find("AnelCapturaPosto");
+            if (existente != null)
+            {
+                // Veio no clone: reaproveita, sem duplicar.
+                anelCapturaPosto = existente.gameObject;
+                mrAnelCapturaPosto =
+                    existente.GetComponent<MeshRenderer>();
+            }
+            else
+            {
+                anelCapturaPosto = GameObject.CreatePrimitive(
+                    PrimitiveType.Cylinder);
+                anelCapturaPosto.name = "AnelCapturaPosto";
+                Destroy(anelCapturaPosto.GetComponent<Collider>());
+                anelCapturaPosto.transform.SetParent(transform, false);
+                Vector3 compensacao =
+                    ModeloOrbit.EscalaLocalParaMundo(
+                        transform, Quaternion.identity, 1f);
+                anelCapturaPosto.transform.localScale = new Vector3(
+                    RaioCapturaPosto * 2f * compensacao.x,
+                    0.06f * compensacao.y,
+                    RaioCapturaPosto * 2f * compensacao.z);
+                mrAnelCapturaPosto =
+                    anelCapturaPosto.GetComponent<MeshRenderer>();
+                if (mrAnelCapturaPosto != null)
+                {
+                    mrAnelCapturaPosto.shadowCastingMode =
+                        UnityEngine.Rendering.ShadowCastingMode.Off;
+                    mrAnelCapturaPosto.receiveShadows = false;
+                }
+            }
+            corAnelCapturaAplicada = Color.clear;
+        }
+        if (!anelCapturaPosto.activeSelf)
+            anelCapturaPosto.SetActive(true);
+        anelCapturaPosto.transform.rotation = Quaternion.identity;
+        anelCapturaPosto.transform.position =
+            transform.position + Vector3.down * 0.36f;
+
+        Dono corLado = ladoCapturando;
+        if (corLado == Dono.Neutro)
+        {
+            if (infantariaJogadorNoRaioCaptura >
+                    infantariaInimigoNoRaioCaptura)
+                corLado = Dono.Jogador;
+            else if (infantariaInimigoNoRaioCaptura >
+                    infantariaJogadorNoRaioCaptura)
+                corLado = Dono.Inimigo;
+        }
+        Color cor = CorFaccao(corLado);
+        float alfa = OpcoesOrbit.reduzirClaroes
+            ? 0.16f
+            : 0.12f + 0.07f * (0.5f + 0.5f *
+                Mathf.Sin(Time.time * 4f));
+        alfa = Mathf.Round(alfa * 20f) / 20f;
+        Color alvo = new Color(cor.r, cor.g, cor.b, alfa);
+        if (mrAnelCapturaPosto != null &&
+            corAnelCapturaAplicada != alvo)
+        {
+            mrAnelCapturaPosto.sharedMaterial =
+                ModeloOrbit.MaterialTransparente(alvo);
+            corAnelCapturaAplicada = alvo;
+        }
+    }
+
+    private void EsconderAnelCapturaPosto()
+    {
+        if (anelCapturaPosto == null)
+        {
+            Transform existente = transform.Find("AnelCapturaPosto");
+            if (existente != null)
+            {
+                anelCapturaPosto = existente.gameObject;
+                mrAnelCapturaPosto =
+                    existente.GetComponent<MeshRenderer>();
+            }
+        }
+        if (anelCapturaPosto != null && anelCapturaPosto.activeSelf)
+            anelCapturaPosto.SetActive(false);
+        corAnelCapturaAplicada = Color.clear;
     }
 
     // Custo de evoluir do nível atual para o próximo. Um lugar só

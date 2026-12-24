@@ -78,14 +78,14 @@ public static class ModeloOrbit
 
         // Na ordem do catálogo: Soldado, Atirador, Tanque, Artilharia,
         // Colosso, Corredor, Sniper, Walker, Orbital, Titã, Rover,
-        // ET, Caminhão Médico.
+        // ET, Caminhão Médico, Torre Fixa, Gerador de Energia.
         // Caminhão Médico provisório (Chao_1, 21/12): frente para +X
         // no FBX (nó sem o giro Y -90 dos modelos do Tripo); -90 traz
         // a frente para +Z, direção do movimento. Conferir de novo
         // quando o modelo definitivo do Tripo for baixado.
         public static readonly float[] TropaPorTipo =
         {
-            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, -90f
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, -90f, 0f, 0f
         };
 
         // Acesso protegido: tipo novo sem entrada na tabela gira 0
@@ -242,10 +242,15 @@ public static class ModeloOrbit
         "Tropa_10_RoverBlindado",    // 10 Rover Blindado (era Chao_0)
         "Tropa_11_ET",               // 11 ET (soldado, em Soldados/;
                                      // nome antigo no alias abaixo)
-        "Tropa_12_CaminhaoMedico"    // 12 Caminhão Médico (suporte,
+        "Tropa_12_CaminhaoMedico",   // 12 Caminhão Médico (suporte,
                                      // em Soldados/; textura
                                      // Texturas/Soldados/
                                      // Tropa_12_CaminhaoMedico_Color)
+        "Tropa_13_TorreFixa",        // 13 Torre Fixa (estrutura,
+                                     // em Soldados/; sem FBX vale
+                                     // a forma por código)
+        "Tropa_14_GeradorEnergia"    // 14 Gerador de Energia
+                                     // (estrutura; idem)
     };
 
     private static readonly string[] NomesAntigosTropaPorTipo =
@@ -258,7 +263,9 @@ public static class ModeloOrbit
         // nome antigo Personagem_1_BatedoraET (Personagens/) e a
         // textura antiga como reserva durante a troca de pasta.
         NomePersonagemBatedoraET,
-        "Tropa_CaminhaoMedico"       // 12, sem número (reserva)
+        "Tropa_CaminhaoMedico",      // 12, sem número (reserva)
+        "Tropa_TorreFixa",           // 13, sem número (reserva)
+        "Tropa_GeradorEnergia"       // 14, sem número (reserva)
     };
 
     // Retratos (Modelos3D/Retratos/): Lider_<id>_<Nome> e o mesmo nome

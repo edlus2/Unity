@@ -32,6 +32,9 @@ public class TropaController : MonoBehaviour
     // comandante vêm depois, no tick de decisão dele.
     public void DefinirPontoDefesa(Vector3 ponto)
     {
+        // Estrutura fixa nao recebe ponto de defesa novo: o
+        // lugar dela e onde foi solta (reposicionar = reembarcar).
+        if (EhEstrutura) return;
         posicaoDefesa = ponto;
         defesaDefinida = true;
         ordemAtual = OrdemTropa.Defender;
@@ -59,6 +62,7 @@ public class TropaController : MonoBehaviour
 
     public void DefinirPatrulha()
     {
+        if (EhEstrutura) return; // fixa: nao patrulha
         pontoPatrulhaA = transform.position;
         Vector3 rumo = transform.forward;
         rumo.y = 0f;
@@ -191,14 +195,62 @@ public class TropaController : MonoBehaviour
     // Titã cura ~17/s e o segundo médico só cobre outro lugar.
     public const int IdTropaMedico = 12;
 
+    // ---- Estruturas fixas compráveis (estudo AirMech) ----
+    // Torre Fixa (13) e Gerador de Energia (14): constroem na
+    // base, embarcam e são soltas onde o jogador quer; depois
+    // de soltas NÃO andam (ordens não as movem, velocidade 0 no
+    // catálogo e caminho próprio no Update) e podem ser
+    // reembarcadas para reposicionar. A Torre atira sozinha em
+    // inimigo no alcance (unidade/guarda/líder pousado; base
+    // ela NÃO ataca -- é defesa de ponto, não cerco). O Gerador
+    // não atira: rende EnergiaGeradorPorSegundo p/ o dono
+    // enquanto vivo e solto no chão (embarcado/pronto na base
+    // não rende; destruído, some da renda na hora -- quem soma
+    // é o GameManager, no tick de renda de 1 s).
+    // Médico CURA torre/gerador: são máquinas aliadas, igual a
+    // tanque/rover (decisão registrada; o Médico só não os usa
+    // de "frente" para acompanhar, ver AtualizarCaminhaoMedico).
+    public const int IdTropaTorreFixa = 13;
+    public const int IdTropaGerador = 14;
+    public const int EnergiaGeradorPorSegundo = 3;
+
+    public static bool EhEstruturaDoTipo(int tipo)
+    {
+        return tipo == IdTropaTorreFixa || tipo == IdTropaGerador;
+    }
+
+    public bool EhEstrutura => EhEstruturaDoTipo(tipoTropa);
+
+    // ---- Infantaria de captura de posto (estudo AirMech) ----
+    // Quem conta dentro do anel do posto neutralizado
+    // (BaseController.RaioCapturaPosto): so infantaria leve
+    // a pe -- 0 Soldado, 1 Atirador, 5 Corredor, 6 Sniper
+    // ET e 11 ET. Creep automatico e tipo 0, entao CONTA
+    // (decisao registrada no BaseController). Veiculo
+    // (2/3/8/10), pesado de pernas (4 Colosso, 7 Walker,
+    // 9 Tita -- infantaria no TIRO, mas nao na captura),
+    // Medico (12), Torre/Gerador (13/14) e o comandante
+    // pousado nao contam: capturar exige soldado de verdade.
+    public static bool EhInfantariaCapturaDoTipo(int tipo)
+    {
+        return tipo == 0 || tipo == 1 || tipo == 5 ||
+               tipo == 6 || tipo == 11;
+    }
+
+    public bool EhInfantariaCaptura =>
+        EhInfantariaCapturaDoTipo(tipoTropa < 0 ? 0 : tipoTropa);
+
     // ---- Categoria de tiro: veículo x infantaria (a pé) ----
     // Classificação pela forma REAL de cada tropa do catálogo
     // (modelo primitivo/FBX: esteira, roda ou plataforma =
     // veículo; pernas = anda, mesmo sendo mech gigante):
     //   Veículo:    2 Tanque (esteiras), 3 Artilharia (rodas),
     //               8 Canhão Orbital (plataforma flutuante),
-    //               10 Rover (6 rodas) e 12 Caminhão Médico
-    //               (rodas, mas suporte: não atira, cura).
+    //               10 Rover (6 rodas), 12 Caminhão Médico
+    //               (rodas, mas suporte: não atira, cura) e
+    //               13 Torre Fixa (estrutura: obús/feixe grosso
+    //               de veículo, um por ciclo). O 14 Gerador é
+    //               suporte: não atira, rende energia.
     //   Infantaria: 0 Soldado, 1 Atirador, 4 Colosso (pernas),
     //               5 Corredor, 6 Sniper ET, 7 Walker (4 pernas),
     //               9 Titã (pernas) e 11 ET.
@@ -223,8 +275,10 @@ public class TropaController : MonoBehaviour
             case 3:  // Artilharia Pesada (rodas)
             case 8:  // Canhão Orbital (plataforma flutuante)
             case 10: // Rover Blindado (6 rodas)
+            case IdTropaTorreFixa: // Torre Fixa: feixe grosso
                 return CategoriaTiro.Veiculo;
             case IdTropaMedico: // Caminhão Médico: veículo, mas cura
+            case IdTropaGerador: // Gerador: rende energia, sem tiro
                 return CategoriaTiro.Suporte;
             default: // 0, 1, 4, 5, 6, 7, 9, 11: andam (pernas)
                 return CategoriaTiro.Infantaria;
@@ -281,7 +335,7 @@ public class TropaController : MonoBehaviour
     private bool estavaSendoCarregada = false;
 
     [Header("Visual (preenchido ao nascer na base)")]
-    [Tooltip("Tipo no catálogo (0..12). -1 = ainda não definido (usa Soldado).")]
+    [Tooltip("Tipo no catálogo (0..14). -1 = ainda não definido (usa Soldado).")]
     public int tipoTropa = -1;
     public Color corFaccao = new Color(0.20f, 0.55f, 1f);
     [Tooltip("Ligado quando a tropa nasceu de um prefab do Inspector " +
@@ -289,6 +343,13 @@ public class TropaController : MonoBehaviour
     public bool visualExterno = false;
 
     private Transform visualTropa;
+    // Peças móveis do visual primitivo das estruturas: o topo
+    // da Torre gira p/ o alvo e o núcleo do Gerador pulsa.
+    // Null com FBX/prefab sem essas peças (a Torre gira a raiz).
+    private Transform pecaGiratoriaTorre;
+    private Transform nucleoGerador;
+    private Vector3 escalaNucleoGerador = Vector3.one;
+    private Transform anelGerador;
     private SoldadoETOrbit soldadoET; // só a tropa 11 (Batedora ET)
     private SoldadoRecrutaOrbit soldadoRecruta; // só a tropa 0 (Soldado)
 
@@ -426,6 +487,16 @@ public class TropaController : MonoBehaviour
 
         cronometroAtaque += Time.deltaTime;
 
+        // Estrutura fixa: caminho próprio (Torre mira/atira do
+        // lugar, Gerador só pulsa o núcleo). Nenhuma ordem a
+        // move daqui; reembarcar continua valendo (o embarque
+        // nem passa por este Update).
+        if (EhEstrutura)
+        {
+            AtualizarEstruturaFixa();
+            return;
+        }
+
         // Pulsos restantes da rajada de infantaria (o primeiro
         // saiu no AtirarEm): remira o alvo a cada pulso, então
         // alvo andando não escapa dos pulsos seguintes; se o
@@ -523,6 +594,54 @@ public class TropaController : MonoBehaviour
         if (baseAlvo != null)
         {
             float distBase = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(baseAlvo.transform.position.x, baseAlvo.transform.position.z));
+            if (baseAlvo.postoNeutralizado)
+            {
+                // Posto em disputa: ninguem atira nele (esta
+                // invulneravel; o passo 1 continua atirando em
+                // UNIDADE inimiga no alcance, que e como se
+                // contesta). Infantaria entra no anel e FICA
+                // capturando (nao sai correndo p/ o proximo
+                // alvo); o resto (veiculo/pesado) aproxima ate
+                // a distancia de tiro e guarda a infantaria.
+                if (EhInfantariaCaptura)
+                {
+                    float raioFicar =
+                        BaseController.RaioCapturaPosto * 0.72f;
+                    if (distBase > raioFicar)
+                    {
+                        Vector3 dirDoPosto = transform.position -
+                            baseAlvo.transform.position;
+                        dirDoPosto.y = 0f;
+                        if (dirDoPosto.sqrMagnitude < 0.01f)
+                        {
+                            dirDoPosto = transform.forward;
+                            dirDoPosto.y = 0f;
+                        }
+                        if (dirDoPosto.sqrMagnitude < 0.01f)
+                            dirDoPosto = Vector3.forward;
+                        Vector3 pontoCaptura =
+                            baseAlvo.transform.position +
+                            dirDoPosto.normalized *
+                            (BaseController.RaioCapturaPosto * 0.66f);
+                        MoverPara(pontoCaptura);
+                    }
+                    else
+                    {
+                        VirarSuavePara(baseAlvo.transform.position -
+                            transform.position);
+                    }
+                }
+                else if (distBase > alcanceAtaque * 0.85f)
+                {
+                    MoverPara(baseAlvo.transform.position);
+                }
+                else
+                {
+                    VirarSuavePara(baseAlvo.transform.position -
+                        transform.position);
+                }
+                return;
+            }
             if (distBase > alcanceAtaque * 0.85f)
             {
                 MoverPara(baseAlvo.transform.position);
@@ -581,6 +700,70 @@ public class TropaController : MonoBehaviour
                 else
                     VirarSuavePara(destino - transform.position);
             }
+        }
+    }
+
+    // ========================================================================
+    // ESTRUTURAS FIXAS (ids 13/14): sem marcha, sem ordem.
+    //
+    // Torre: alvo no alcance pela mesma busca das tropas
+    // (unidade inimiga, guarda neutro, líder adversário
+    // pousado), topo girando p/ ele e um feixe grosso de
+    // veículo por ciclo (cadência do catálogo). Sem alvo, o
+    // topo fica onde parou. Base/posto ela não ataca.
+    // Gerador: só o pulso visual do núcleo/anel; a renda é do
+    // GameManager (tick de 1 s), não daqui.
+    // ========================================================================
+    private void AtualizarEstruturaFixa()
+    {
+        if (tipoTropa == IdTropaGerador)
+        {
+            if (nucleoGerador != null)
+            {
+                float pulso = 1f + 0.13f *
+                    Mathf.Sin(Time.time * 4.2f);
+                nucleoGerador.localScale =
+                    escalaNucleoGerador * pulso;
+            }
+            if (anelGerador != null)
+                anelGerador.Rotate(0f, 55f * Time.deltaTime, 0f,
+                    Space.Self);
+            return;
+        }
+
+        Transform alvo = ObterAlvoNoAlcance();
+        if (alvo == null) return;
+
+        Vector3 direcao = alvo.position - transform.position;
+        direcao.y = 0f;
+        if (direcao.sqrMagnitude > 0.01f)
+        {
+            if (pecaGiratoriaTorre != null)
+            {
+                // Topo gira no próprio eixo (a base fica parada):
+                // rumo mundial convertido p/ o espaço da peça.
+                Quaternion rumoMundial =
+                    Quaternion.LookRotation(direcao.normalized);
+                Transform pai = pecaGiratoriaTorre.parent;
+                Quaternion rumoLocal = pai != null
+                    ? Quaternion.Inverse(pai.rotation) * rumoMundial
+                    : rumoMundial;
+                pecaGiratoriaTorre.localRotation = GirarSuave(
+                    pecaGiratoriaTorre.localRotation, rumoLocal,
+                    300f, Time.deltaTime);
+            }
+            else
+            {
+                // FBX/prefab sem topo separado: gira a raiz toda
+                // p/ o alvo (continua fixa no lugar).
+                VirarSuavePara(direcao);
+            }
+        }
+
+        if (cronometroAtaque >= cadenciaAtaque)
+        {
+            cronometroAtaque = 0f;
+            AtirarEm(alvo);
         }
     }
 
@@ -690,8 +873,12 @@ public class TropaController : MonoBehaviour
             float menorDist2 = float.MaxValue;
             foreach (TropaController t in RegistroOrbit.Tropas)
             {
+                // Estrutura fixa nao e "frente" p/ acompanhar
+                // (senao o Medico estaciona no Gerador); ferida,
+                // ela entra pela busca de ferido e e curada.
                 if (t == null || t == this || t.dono != dono ||
-                    t.sendoCarregada || t.tipoTropa == IdTropaMedico)
+                    t.sendoCarregada || t.tipoTropa == IdTropaMedico ||
+                    t.EhEstrutura)
                     continue;
                 float dx = t.posicaoCache.x - posicaoCache.x;
                 float dz = t.posicaoCache.z - posicaoCache.z;
@@ -711,8 +898,13 @@ public class TropaController : MonoBehaviour
         // Sozinho no mapa: chega perto da frente e espera ali
         // (não entra na base nem atira nela).
         BaseController baseAlvo = BuscarProximaBaseParaConquistar();
+        // Posto em disputa: chega um pouco mais perto p/ o
+        // raio de cura alcancar a infantaria capturando no
+        // anel (ele nao conta na captura, so apoia).
+        float distanciaPararMedico = baseAlvo != null &&
+            baseAlvo.postoNeutralizado ? 6.5f : 8f;
         if (baseAlvo != null &&
-            DistanciaXZ(transform.position, baseAlvo.transform.position) > 8f)
+            DistanciaXZ(transform.position, baseAlvo.transform.position) > distanciaPararMedico)
             MoverPara(baseAlvo.transform.position);
     }
 
@@ -936,12 +1128,14 @@ public class TropaController : MonoBehaviour
         {
             int tipo = tipoTropa < 0 ? 0 : tipoTropa;
             bool pesado = tipo == 2 || tipo == 4 || tipo == 7 || tipo == 9 || tipo == IdTropaMedico;
+            if (EhEstruturaDoTipo(tipo)) return 0.75f;
             return pesado ? 0.65f : 0.45f;
         }
     }
 
     private void MoverPara(Vector3 destino)
     {
+        if (EhEstrutura) return; // fixa: nenhuma ordem a move
         // Mapa da ponte: cruza pelo ponto de passagem, sem travar na beira.
         destino = MapaTerrenoOrbit.DestinoTerrestre(transform.position, destino);
         Vector3 dir = (new Vector3(destino.x, transform.position.y, destino.z) - transform.position);
@@ -1232,7 +1426,8 @@ public class TropaController : MonoBehaviour
     // casos — só a entrega muda.
     private void AtirarEm(Transform alvo)
     {
-        if (tipoTropa == IdTropaMedico || alvo == null) return;
+        if (tipoTropa == IdTropaMedico ||
+            tipoTropa == IdTropaGerador || alvo == null) return;
         if (CategoriaDeTiro == CategoriaTiro.Veiculo)
         {
             DispararUm(alvo.position, dano, true);
@@ -1268,8 +1463,9 @@ public class TropaController : MonoBehaviour
             ? soldadoET.PosicaoBocaArma()
             : soldadoRecruta != null
                 ? soldadoRecruta.PosicaoBocaArma()
-                : transform.position +
-                    Vector3.up * (ehVeiculo ? 0.55f : 0.4f);
+                : transform.position + Vector3.up *
+                    (tipoTropa == IdTropaTorreFixa ? 0.80f
+                        : ehVeiculo ? 0.55f : 0.4f);
         Vector3 dir = (new Vector3(alvoPos.x, origem.y, alvoPos.z) - origem).normalized;
         if (dir.sqrMagnitude < 0.001f) dir = transform.forward;
         tempoDesdeTiro = 0f;
@@ -1402,13 +1598,18 @@ public class TropaController : MonoBehaviour
         "Modelos3D/Tropa_10_RoverBlindado",    // 10 Rover (era Chao_0)
         "Modelos3D/Tropa_11_ET",               // 11 ET (Soldados/;
                                                // antigo Personagem_1_*)
-        "Modelos3D/Tropa_12_CaminhaoMedico"    // 12 Caminhão Médico
+        "Modelos3D/Tropa_12_CaminhaoMedico",   // 12 Caminhão Médico
                                                // (Soldados/)
+        "Modelos3D/Tropa_13_TorreFixa",        // 13 Torre Fixa
+                                               // (estrutura; sem FBX,
+                                               // forma por código)
+        "Modelos3D/Tropa_14_GeradorEnergia"    // 14 Gerador de Energia
+                                               // (estrutura; idem)
     };
 
     private static readonly float[] AlturaAlvoPorTipo =
     {
-        1.30f, 1.45f, 1.05f, 1.35f, 1.95f, 1.25f, 1.60f, 1.75f, 1.85f, 2.45f, 1.10f, 1.65f, 1.25f
+        1.30f, 1.45f, 1.05f, 1.35f, 1.95f, 1.25f, 1.60f, 1.75f, 1.85f, 2.45f, 1.10f, 1.65f, 1.25f, 1.90f, 1.55f
     };
 
     private static readonly Color[] CoresPorTipo =
@@ -1425,7 +1626,9 @@ public class TropaController : MonoBehaviour
         new Color(0.38f, 0.22f, 0.22f), // 9 Titã: vermelho escuro
         new Color(0.85f, 0.88f, 0.92f), // 10 Rover: branco da Vanguarda
         new Color(0.30f, 0.68f, 0.66f), // 11 Batedora ET: verde-água ET
-        new Color(0.93f, 0.95f, 0.96f)  // 12 Caminhão Médico: branco
+        new Color(0.93f, 0.95f, 0.96f), // 12 Caminhão Médico: branco
+        new Color(0.30f, 0.36f, 0.44f), // 13 Torre Fixa: aço azulado
+        new Color(0.42f, 0.46f, 0.52f)  // 14 Gerador: cinza industrial
     };
 
     public static Color CorDoTipo(int tipo)
@@ -1442,7 +1645,7 @@ public class TropaController : MonoBehaviour
     // (tanque/walker são largos e baixos; titã é o maior de todos).
     private static readonly float[] DiametroSombraPorTipo =
     {
-        1.00f, 0.95f, 1.50f, 1.45f, 1.70f, 1.05f, 0.95f, 1.55f, 1.50f, 2.10f, 1.45f, 1.05f, 1.65f
+        1.00f, 0.95f, 1.50f, 1.45f, 1.70f, 1.05f, 0.95f, 1.55f, 1.50f, 2.10f, 1.45f, 1.05f, 1.65f, 1.70f, 1.75f
     };
 
     public static float DiametroSombraDoTipo(int tipo)
@@ -1474,6 +1677,13 @@ public class TropaController : MonoBehaviour
 
         if (visualExterno)
         {
+            // Prefab do Inspector de estrutura: topo/núcleo só
+            // se o prefab tiver as peças com estes nomes.
+            pecaGiratoriaTorre = transform.Find("Torre_Giratoria");
+            nucleoGerador = transform.Find("Nucleo_Gerador");
+            if (nucleoGerador != null)
+                escalaNucleoGerador = nucleoGerador.localScale;
+            anelGerador = transform.Find("Anel_Gerador");
             visualTropa = null;
             posicaoAnteriorAnimacao = transform.position;
             animacaoInicializada = true;
@@ -1493,6 +1703,11 @@ public class TropaController : MonoBehaviour
             Mathf.Abs(escalaRaiz.z) > 0.01f ? 1f / escalaRaiz.z : 1f);
 
         GameObject visual = CriarVisualTropa(transform, tipo, corFaccao, compensacao, this);
+        pecaGiratoriaTorre = visual.transform.Find("Torre_Giratoria");
+        nucleoGerador = visual.transform.Find("Nucleo_Gerador");
+        if (nucleoGerador != null)
+            escalaNucleoGerador = nucleoGerador.localScale;
+        anelGerador = visual.transform.Find("Anel_Gerador");
         soldadoET = visual.GetComponent<SoldadoETOrbit>();
         soldadoRecruta = visual.GetComponent<SoldadoRecrutaOrbit>();
         visualTropa = visual.transform;
@@ -1676,6 +1891,16 @@ public class TropaController : MonoBehaviour
         }
 
         if (visualTropa == null) return; // prefab externo: só a sombra
+
+        // Estrutura fixa não respira/balança/recua: o visual fica
+        // assentado (o topo da Torre e o núcleo do Gerador se
+        // mexem por conta própria no AtualizarEstruturaFixa).
+        if (EhEstrutura)
+        {
+            visualTropa.localPosition = visualPosicaoBase;
+            visualTropa.localRotation = Quaternion.identity;
+            return;
+        }
 
         // Batedora ET e Soldado já animam pelos clips
         // (andar/parado/atirar): sem bob/inclinação por código por
@@ -2220,6 +2445,124 @@ public class TropaController : MonoBehaviour
                     }
                 Parte(raiz, "ParaChoque_Traseiro", PrimitiveType.Cube, new Vector3(0f, 0.34f, -0.95f),
                     new Vector3(0.90f, 0.14f, 0.08f), metal);
+                break;
+
+            case 13: // Torre Fixa sem FBX: base larga, coluna e
+                     // topo giratório com canhão (Torre_Giratoria
+                     // gira p/ o alvo; a base nunca se mexe)
+                Parte(raiz, "Base_Torre", PrimitiveType.Cylinder,
+                    new Vector3(0f, 0.10f, 0f),
+                    new Vector3(1.55f, 0.10f, 1.55f), escuro);
+                Parte(raiz, "Anel_Faccao", PrimitiveType.Cylinder,
+                    new Vector3(0f, 0.24f, 0f),
+                    new Vector3(1.30f, 0.06f, 1.30f), faccao);
+                Parte(raiz, "Coluna", PrimitiveType.Cylinder,
+                    new Vector3(0f, 0.62f, 0f),
+                    new Vector3(0.78f, 0.42f, 0.78f), corpo);
+                Parte(raiz, "Coluna_Faixa", PrimitiveType.Cylinder,
+                    new Vector3(0f, 0.88f, 0f),
+                    new Vector3(0.84f, 0.07f, 0.84f), faccao);
+                foreach (float ladoX in new[] { -0.62f, 0.62f })
+                    foreach (float ladoZ in new[] { -0.62f, 0.62f })
+                        Parte(raiz, "Pe_Torre", PrimitiveType.Cube,
+                            new Vector3(ladoX, 0.16f, ladoZ),
+                            new Vector3(0.30f, 0.32f, 0.30f), metal);
+                {
+                    GameObject topo = new GameObject(
+                        "Torre_Giratoria");
+                    topo.transform.SetParent(raiz, false);
+                    topo.transform.localPosition =
+                        new Vector3(0f, 1.08f, 0f);
+                    Transform t = topo.transform;
+                    Parte(t, "Cabine_Torre", PrimitiveType.Cube,
+                        new Vector3(0f, 0.22f, 0f),
+                        new Vector3(0.78f, 0.44f, 0.86f), corpo);
+                    Parte(t, "Blindagem_Faccao", PrimitiveType.Cube,
+                        new Vector3(0f, 0.26f, 0.40f),
+                        new Vector3(0.62f, 0.34f, 0.10f), faccao);
+                    Parte(t, "Teto_Torre", PrimitiveType.Cylinder,
+                        new Vector3(0f, 0.50f, -0.05f),
+                        new Vector3(0.62f, 0.07f, 0.62f), escuro);
+                    Parte(t, "Canhao_Torre", PrimitiveType.Cylinder,
+                        new Vector3(0f, 0.28f, 0.72f),
+                        new Vector3(0.15f, 0.46f, 0.15f),
+                        new Vector3(90f, 0f, 0f), escuro);
+                    Parte(t, "Boca_Torre", PrimitiveType.Cylinder,
+                        new Vector3(0f, 0.28f, 1.16f),
+                        new Vector3(0.22f, 0.10f, 0.22f),
+                        new Vector3(90f, 0f, 0f), metal);
+                    Parte(t, "Sensor_Torre", PrimitiveType.Sphere,
+                        new Vector3(0f, 0.62f, 0.18f),
+                        new Vector3(0.18f, 0.18f, 0.18f),
+                        faccao, true, false);
+                    Parte(t, "Antena_Torre", PrimitiveType.Cylinder,
+                        new Vector3(0.30f, 0.72f, -0.28f),
+                        new Vector3(0.025f, 0.26f, 0.025f),
+                        metal, false, false);
+                }
+                break;
+
+            case 14: // Gerador sem FBX: caixa industrial, painéis
+                     // laterais e núcleo brilhante pulsante
+                     // (Nucleo_Gerador/Anel_Gerador animados)
+                Parte(raiz, "Base_Gerador", PrimitiveType.Cylinder,
+                    new Vector3(0f, 0.09f, 0f),
+                    new Vector3(1.65f, 0.09f, 1.65f), escuro);
+                Parte(raiz, "Caixa_Gerador", PrimitiveType.Cube,
+                    new Vector3(0f, 0.50f, 0f),
+                    new Vector3(1.00f, 0.66f, 1.00f), corpo);
+                Parte(raiz, "Faixa_Faccao", PrimitiveType.Cube,
+                    new Vector3(0f, 0.34f, 0f),
+                    new Vector3(1.04f, 0.14f, 1.04f), faccao);
+                Parte(raiz, "Grade_Frente", PrimitiveType.Cube,
+                    new Vector3(0f, 0.62f, 0.51f),
+                    new Vector3(0.66f, 0.34f, 0.04f), escuro);
+                foreach (float ladoX in new[] { -0.78f, 0.78f })
+                {
+                    Parte(raiz, "Painel_Gerador", PrimitiveType.Cube,
+                        new Vector3(ladoX, 0.72f, 0f),
+                        new Vector3(0.06f, 0.62f, 0.92f),
+                        new Vector3(0f, 0f, ladoX < 0f ? 16f : -16f),
+                        new Color(0.14f, 0.30f, 0.62f));
+                    Parte(raiz, "Suporte_Painel",
+                        PrimitiveType.Cylinder,
+                        new Vector3(ladoX * 0.72f, 0.42f, 0f),
+                        new Vector3(0.07f, 0.30f, 0.07f),
+                        new Vector3(0f, 0f, 90f), metal, false, false);
+                }
+                foreach (float ladoX in new[] { -0.42f, 0.42f })
+                    foreach (float ladoZ in new[] { -0.42f, 0.42f })
+                        Parte(raiz, "Coluna_Gerador",
+                            PrimitiveType.Cylinder,
+                            new Vector3(ladoX, 1.02f, ladoZ),
+                            new Vector3(0.09f, 0.24f, 0.09f), metal);
+                Parte(raiz, "Nucleo_Gerador", PrimitiveType.Sphere,
+                    new Vector3(0f, 1.08f, 0f),
+                    new Vector3(0.52f, 0.52f, 0.52f),
+                    new Color(1f, 0.82f, 0.25f), true, false);
+                {
+                    GameObject anel = new GameObject("Anel_Gerador");
+                    anel.transform.SetParent(raiz, false);
+                    anel.transform.localPosition =
+                        new Vector3(0f, 1.08f, 0f);
+                    Parte(anel.transform, "Anel_Nucleo",
+                        PrimitiveType.Cylinder,
+                        Vector3.zero,
+                        new Vector3(0.92f, 0.035f, 0.92f),
+                        faccao, true, false);
+                    Parte(anel.transform, "Satelite_Anel",
+                        PrimitiveType.Sphere,
+                        new Vector3(0.46f, 0f, 0f),
+                        new Vector3(0.13f, 0.13f, 0.13f),
+                        faccao, true, false);
+                }
+                Parte(raiz, "Topo_Gerador", PrimitiveType.Cylinder,
+                    new Vector3(0f, 1.40f, 0f),
+                    new Vector3(0.70f, 0.06f, 0.70f), escuro);
+                Parte(raiz, "Luz_Topo", PrimitiveType.Sphere,
+                    new Vector3(0f, 1.50f, 0f),
+                    new Vector3(0.14f, 0.14f, 0.14f),
+                    faccao, true, false);
                 break;
 
             default: // 0 Soldado Recruta: o clássico de capacete e rifle

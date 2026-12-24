@@ -92,7 +92,7 @@ public class InimigoIA : MonoBehaviour
     private Vector3 centroAmeacaDefesa = Vector3.zero;
     private Transform alvoTerrestreAtual = null;
     private int inimigosPertoDeMim = 0;
-    private readonly int[] contagemPorTipo = new int[13];
+    private readonly int[] contagemPorTipo = new int[15]; // ids 0..14
     private readonly float[] ameacaPorBase = new float[16];
     private readonly int[] aliadosPorBase = new int[16];
     private readonly Vector3[] centroAmeacaPorBase = new Vector3[16];
@@ -487,7 +487,9 @@ public class InimigoIA : MonoBehaviour
             {
                 if (!t.ehCreepAutomatico)
                 {
-                    qtdTropasCompradas++;
+                    // Estrutura fixa nao ocupa vaga do exercito
+                    // movel (tem teto proprio na compra: 2+2).
+                    if (!t.EhEstrutura) qtdTropasCompradas++;
                     if (t.tipoTropa >= 0 &&
                         t.tipoTropa < contagemPorTipo.Length)
                         contagemPorTipo[t.tipoTropa]++;
@@ -518,7 +520,10 @@ public class InimigoIA : MonoBehaviour
                 if (t.dono == BaseController.Dono.Jogador)
                 {
                     float peso = (t.ehCreepAutomatico ? 0.7f : 1f) +
-                        (EhPesado(t.tipoTropa) ? 0.5f : 0f);
+                        (EhPesado(t.tipoTropa) ||
+                         t.tipoTropa ==
+                             TropaController.IdTropaTorreFixa
+                             ? 0.5f : 0f);
                     ameacaPorBase[i] += peso;
                     centroAmeacaPorBase[i] += t.transform.position * peso;
                 }
@@ -639,6 +644,14 @@ public class InimigoIA : MonoBehaviour
                     pesoDistancia
                 // Roubar posto do jogador corta a renda dele.
                 + (b.dono == BaseController.Dono.Jogador ? 34f : 18f)
+                // Posto neutralizado/em disputa: captura em
+                // 4 s com infantaria no anel (ou recaptura do
+                // proprio, que os guardas/jogador neutralizaram)
+                // vale mais que comecar outro posto do zero.
+                + (b.postoNeutralizado ? 55f : 0f)
+                + (b.postoNeutralizado &&
+                   b.donoAntesNeutralizacao ==
+                       BaseController.Dono.Inimigo ? 20f : 0f)
                 - (i < nBases ? ameacaPorBase[i] * 7f : 0f)
                 - guardasVivos * 6f
                 + (1f - fracBase) * 45f
@@ -681,8 +694,10 @@ public class InimigoIA : MonoBehaviour
         // Quase tomando um posto, não abandona por posto próprio
         // ameaçado (central própria ameaçada sempre chama).
         bool terminandoCaptura = !querCentral && melhorPosto != null &&
-            melhorPosto.vidaMaxima > 0f &&
-            melhorPosto.vidaAtual < melhorPosto.vidaMaxima * 0.22f &&
+            (melhorPosto.postoNeutralizado ||
+             (melhorPosto.vidaMaxima > 0f &&
+              melhorPosto.vidaAtual <
+                  melhorPosto.vidaMaxima * 0.22f)) &&
             DistXZ(transform.position,
                 melhorPosto.transform.position) < 17f;
         bool defender = melhorDefesa != null &&
@@ -791,7 +806,8 @@ public class InimigoIA : MonoBehaviour
                 foreach (TropaController t in RegistroOrbit.Tropas)
                 {
                     if (!ElegivelParaOrdem(t) ||
-                        t.tipoTropa == TropaController.IdTropaMedico)
+                        t.tipoTropa == TropaController.IdTropaMedico ||
+                        CapturandoPostoObjetivo(t))
                         continue;
                     if (t.ordemAtual == TropaController.OrdemTropa.Defender &&
                         DistXZ(t.PontoDefesaAtual,
@@ -837,13 +853,19 @@ public class InimigoIA : MonoBehaviour
         {
             if (t == null || t.sendoCarregada ||
                 t.dono != BaseController.Dono.Inimigo) continue;
+            if (t.EhEstrutura) continue; // fixa: sem ordem
 
             if (t.ehCreepAutomatico)
             {
                 // Creep continua marchando sozinho; nível alto foca
                 // a marcha no objetivo do comandante.
                 t.ordemAtual = TropaController.OrdemTropa.Avancar;
-                t.baseObjetivoIA = nivelIA >= 1.2f
+                // Creep conta na captura (tipo 0): posto em
+                // disputa e objetivo dele em qualquer nivel
+                // (e o destrave da IA sem infantaria comprada).
+                t.baseObjetivoIA = nivelIA >= 1.2f ||
+                    (baseObjetivoAtual != null &&
+                     baseObjetivoAtual.postoNeutralizado)
                     ? baseObjetivoAtual : null;
                 continue;
             }
@@ -859,6 +881,15 @@ public class InimigoIA : MonoBehaviour
                 DistXZ(t.PontoDefesaAtual,
                     baseDefesaAtual.transform.position) < 9f)
                 continue; // defensor designado acima
+
+            BaseController postoCapturando =
+                PostoEmDisputaCapturando(t);
+            if (postoCapturando != null)
+            {
+                t.ordemAtual = TropaController.OrdemTropa.Avancar;
+                t.baseObjetivoIA = postoCapturando;
+                continue;
+            }
 
             float fracTropa = t.vidaMaxima > 0f
                 ? t.vidaAtual / t.vidaMaxima : 1f;
@@ -904,10 +935,40 @@ public class InimigoIA : MonoBehaviour
         }
     }
 
+    // Infantaria ja dentro do anel do posto-objetivo em
+    // disputa: nao puxar p/ defesa/escolta/refugio de ferido
+    // no meio da captura (o progresso pausaria/decaiia e a
+    // IA podia nunca completar a captura).
+    private BaseController PostoEmDisputaCapturando(
+        TropaController t)
+    {
+        if (t == null || !t.EhInfantariaCaptura) return null;
+        if (baseObjetivoAtual != null &&
+            baseObjetivoAtual.postoNeutralizado &&
+            DistXZ(t.transform.position,
+                baseObjetivoAtual.transform.position) <=
+                BaseController.RaioCapturaPosto)
+            return baseObjetivoAtual;
+        if (baseSegundoObjetivo != null &&
+            baseSegundoObjetivo.postoNeutralizado &&
+            DistXZ(t.transform.position,
+                baseSegundoObjetivo.transform.position) <=
+                BaseController.RaioCapturaPosto)
+            return baseSegundoObjetivo;
+        return null;
+    }
+
+    private bool CapturandoPostoObjetivo(TropaController t)
+    {
+        return PostoEmDisputaCapturando(t) != null;
+    }
+
     private bool ElegivelParaOrdem(TropaController t)
     {
+        // Estrutura fixa nunca recebe ordem (fica onde a IA a
+        // colocou ao comprar; ver PosicionarEstruturaIA).
         return t != null && !t.sendoCarregada &&
-            !t.ehCreepAutomatico &&
+            !t.ehCreepAutomatico && !t.EhEstrutura &&
             t.dono == BaseController.Dono.Inimigo;
     }
 
@@ -954,7 +1015,9 @@ public class InimigoIA : MonoBehaviour
     // 220 saía por 90). Papéis: linha/ET/Rover capturam, alcance
     // (Atirador/Sniper/Artilharia/Orbital) responde a pesado,
     // pesado segura defesa/empurrão, Médico entra com exército
-    // formado (nunca sozinho, teto 1-2). Id 5 (Corredor
+    // formado (nunca sozinho, teto 1-2). Torre/Gerador (13/14)
+    // entram de vez em quando no Normal em diante (teto 2+2,
+    // fora da vaga do exercito movel). Id 5 (Corredor
     // Exclusivo) fica fora: é exclusivo do jogador.
     // =================================================================
     private void TentarComprarReforco()
@@ -980,11 +1043,28 @@ public class InimigoIA : MonoBehaviour
                 baseCentralIni.EvoluirBaseInimiga())
                 return;
         }
-        if (qtdTropasCompradas >= maxTropasCompradas) return;
         if (PerfilManager.Instance == null ||
             PerfilManager.Instance.catalogoTropas.Count == 0) return;
 
-        int tipo = EscolherTipoReforco();
+        // Limite de manutencao (upkeep): a IA respeita o teto
+        // dela, mesma formula do jogador (12 + 4 por posto dela
+        // + 4 por gerador dela solto; GameManager). Vale junto
+        // com o teto de exercito por dificuldade
+        // (maxTropasCompradas 9..18): o que apertar primeiro
+        // manda. No teto, movel novo nao entra -- mas estrutura
+        // fixa nao conta, entao ela ainda pode encomendar
+        // Torre/Gerador (gerador solto aumenta o teto dela),
+        // respeitado o teto proprio de 2+2 da escolha. Perder
+        // posto/gerador e ficar acima do teto: nada morre, so
+        // nao compra movel ate baixar. Sobrevivencia nao passa
+        // por aqui (horda do portal e isenta).
+        bool soEstruturas =
+            qtdTropasCompradas >= maxTropasCompradas ||
+            (GameManager.Instance != null &&
+             !GameManager.Instance.CabeUnidadeMovel(
+                 BaseController.Dono.Inimigo));
+
+        int tipo = EscolherTipoReforco(soEstruturas);
         if (tipo < 0) return;
         DadosTropaCatalogo dados = DadosDoTipo(tipo);
         if (dados == null) return;
@@ -1004,6 +1084,10 @@ public class InimigoIA : MonoBehaviour
                 return;
             }
             // Exército pequeno não espera: compra linha acessível.
+            // No teto de manutencao/dificuldade nao: a alternativa
+            // e movel e furaria o limite -- junta a energia para
+            // a estrutura escolhida em vez de trocar por soldado.
+            if (soEstruturas) return;
             int alternativa = -1;
             if (GameManager.Instance.recursosInimigo >= 75 &&
                 PermitidoTipo(11)) alternativa = 11;
@@ -1019,15 +1103,67 @@ public class InimigoIA : MonoBehaviour
         GameManager.Instance.recursosInimigo -=
             dados.custoEnergiaPartida;
         int indice = IndiceCatalogo(tipo);
-        if (indice >= 0)
-            baseCentralIni.SpawnarUnidadePorTipo(indice);
+        TropaController criada = indice >= 0
+            ? baseCentralIni.SpawnarUnidadePorTipo(indice) : null;
+        // Estrutura nasce na central e a IA nao embarca: ela
+        // "solta" a estrutura num ponto de defesa/renda ao
+        // redor da central dela (equivalente ao embarcar+soltar
+        // do jogador, sem a viagem).
+        if (criada != null && criada.EhEstrutura)
+            PosicionarEstruturaIA(criada, baseCentralIni);
         // Retrato local até o próximo tick (não estoura o teto
-        // comprando duas vezes com a contagem velha).
-        qtdTropasCompradas++;
+        // comprando duas vezes com a contagem velha). Estrutura
+        // nao ocupa vaga do exercito movel.
+        if (!TropaController.EhEstruturaDoTipo(tipo))
+            qtdTropasCompradas++;
         if (tipo >= 0 && tipo < contagemPorTipo.Length)
             contagemPorTipo[tipo]++;
         if (tipo == TropaController.IdTropaMedico)
             qtdMedicosInimigos++;
+    }
+
+    // Ponto da estrutura da IA: Torre na frente da central
+    // (virada p/ a central do jogador, a 7,5 m, vagas lado a
+    // lado) e Gerador atras/lateral (protegido, rendendo).
+    // O Resolver de obstaculos da propria tropa a empurra p/
+    // fora se cair dentro de decoracao/base.
+    private void PosicionarEstruturaIA(TropaController estrutura,
+        BaseController baseCentralIni)
+    {
+        Vector3 origem = baseCentralIni.transform.position;
+        Vector3 rumo = Vector3.zero;
+        if (GameManager.Instance != null &&
+            GameManager.Instance.todasAsBases != null)
+        {
+            foreach (BaseController b in
+                GameManager.Instance.todasAsBases)
+            {
+                if (b != null && b.ehBaseCentral &&
+                    b.dono == BaseController.Dono.Jogador)
+                {
+                    rumo = b.transform.position - origem;
+                    break;
+                }
+            }
+        }
+        rumo.y = 0f;
+        if (rumo.sqrMagnitude < 0.01f) rumo = -origem;
+        rumo.y = 0f;
+        if (rumo.sqrMagnitude < 0.01f) rumo = Vector3.left;
+        rumo.Normalize();
+        Vector3 lateral = new Vector3(-rumo.z, 0f, rumo.x);
+        int jaTem = contagemPorTipo[estrutura.tipoTropa];
+        Vector3 ponto = estrutura.tipoTropa ==
+                TropaController.IdTropaTorreFixa
+            ? origem + rumo * 7.5f +
+                lateral * ((jaTem - 0.5f) * 5f)
+            : origem - rumo * 5.5f +
+                lateral * (6.5f + jaTem * 4.5f);
+        ponto.y = MapaTerrenoOrbit.AlturaSolo(ponto) + 0.5f;
+        estrutura.transform.position = ponto;
+        estrutura.posicaoCache = ponto;
+        estrutura.ordemAtual = TropaController.OrdemTropa.Defender;
+        estrutura.baseObjetivoIA = null;
     }
 
     // Quem pode entrar no exército inimigo neste nível/fase.
@@ -1047,19 +1183,44 @@ public class InimigoIA : MonoBehaviour
             case 7: case 4: return nivelIA >= 1f;
             case 8: return nivelIA >= 2f;
             case 9: return nivelIA >= 2f;
+            // Estruturas fixas: Normal em diante (Facil fica
+            // casual, sem torre/gerador).
+            case 13: case 14: return nivelIA >= 1f;
             default: return false; // 5 exclusivo e desconhecidos
         }
     }
 
-    private int EscolherTipoReforco()
+    // soEstruturas=true quando o exercito movel bateu no teto
+    // (manutencao ou dificuldade): so Torre/Gerador concorrem,
+    // que nao ocupam vaga do teto.
+    private int EscolherTipoReforco(bool soEstruturas = false)
     {
         int linha = contagemPorTipo[0] + contagemPorTipo[11] +
             contagemPorTipo[10];
+        // Captura por infantaria: sem 2+ infantaria de
+        // captura (0/1/6/11) a IA neutraliza e nao domina.
+        // Objetivo ja em disputa e sem infantaria: Soldado
+        // direto (sempre permitido e barato). No teto
+        // (soEstruturas) nao da p/ comprar movel: quem
+        // destrava e o creep automatico (conta na captura)
+        // marchando p/ o posto, sem deadlock.
+        int infantariaCaptura = contagemPorTipo[0] +
+            contagemPorTipo[1] + contagemPorTipo[6] +
+            contagemPorTipo[11];
+        bool precisaInfantariaCaptura =
+            infantariaCaptura <
+                BaseController.InfantariaMinimaCaptura;
+        if (!soEstruturas && precisaInfantariaCaptura &&
+            baseObjetivoAtual != null &&
+            baseObjetivoAtual.postoNeutralizado)
+            return 0;
         int melhorTipo = -1;
         float melhorScore = float.MinValue;
-        for (int tipo = 0; tipo <= 12; tipo++)
+        for (int tipo = 0; tipo <= 14; tipo++)
         {
             if (!PermitidoTipo(tipo)) continue;
+            if (soEstruturas &&
+                !TropaController.EhEstruturaDoTipo(tipo)) continue;
             if (tipo == TropaController.IdTropaMedico)
             {
                 if (qtdTropasCompradas < 5) continue;
@@ -1071,6 +1232,14 @@ public class InimigoIA : MonoBehaviour
             // como primeira compra do Avançado).
             if (tipo == 8 && qtdTropasCompradas < 6) continue;
             if (tipo == 9 && qtdTropasCompradas < 8) continue;
+            // Estrutura ocasional: exercito de pe primeiro e
+            // teto de 2 torres + 2 geradores (sem travar a
+            // composicao movel nem virar parede de torre).
+            if (TropaController.EhEstruturaDoTipo(tipo))
+            {
+                if (qtdTropasCompradas < 5) continue;
+                if (contagemPorTipo[tipo] >= 2) continue;
+            }
             DadosTropaCatalogo dados = DadosDoTipo(tipo);
             if (dados == null) continue;
 
@@ -1118,7 +1287,32 @@ public class InimigoIA : MonoBehaviour
                 score += 10f; // ET rápido: captura e segunda frente
                 if (baseSegundoObjetivo != null) score += 10f;
             }
+            if (tipo == TropaController.IdTropaTorreFixa)
+            {
+                // Torre vale defendendo; capturando, so a
+                // primeira (ponto de apoio), sem insistir.
+                if (intencaoAtual == IntencaoIA.Defender)
+                    score += 26f;
+                else if (contagemPorTipo[tipo] == 0)
+                    score += 8f;
+            }
+            if (tipo == TropaController.IdTropaGerador)
+            {
+                // Gerador vale com a partida longa pela frente:
+                // primeiro com exercito formado; o segundo so
+                // com exercito grande.
+                if (contagemPorTipo[tipo] == 0 &&
+                    qtdTropasCompradas >= 6)
+                    score += 20f;
+                else if (qtdTropasCompradas >= 10)
+                    score += 10f;
+            }
             if (ehLinha && linha < 3) score += 14f;
+            // Manter sempre 2+ infantaria de captura no
+            // exercito (senao posto neutralizado nao vira dela).
+            if (precisaInfantariaCaptura &&
+                TropaController.EhInfantariaCapturaDoTipo(tipo))
+                score += 45f;
             // Pesado caro com exército ainda pequeno espera a vez.
             if (qtdTropasCompradas < 4 &&
                 dados.custoEnergiaPartida >= 170)
@@ -1296,7 +1490,13 @@ public class InimigoIA : MonoBehaviour
         if (dirTiro.sqrMagnitude > 0.01f)
         {
             GirarPara(dirTiro, 12f);
-            if (timerPoder1 <= 0f && inimigosPertoDeMim >= 2 &&
+            if (destinoBase.postoNeutralizado && alvo == null)
+            {
+                // Posto em disputa e invulneravel e o
+                // comandante nao conta na captura: guarda a
+                // infantaria dele sem gastar tiro no posto.
+            }
+            else if (timerPoder1 <= 0f && inimigosPertoDeMim >= 2 &&
                 alvo != null)
                 UsarPoder1TiroTriplo(dirTiro, false);
             else if (cronometroTiro >= cadenciaTiro)
@@ -1382,6 +1582,8 @@ public class InimigoIA : MonoBehaviour
         switch (tipo)
         {
             case 12: return 55f; // Médico: corta a cura dele
+            case 14: return 40f; // Gerador: corta a renda dele
+            case 13: return 30f; // Torre Fixa: defesa de ponto
             case 6: case 8: return 34f; // Sniper/Orbital
             case 3: return 30f; // Artilharia
             case 1: return 22f; // Atirador

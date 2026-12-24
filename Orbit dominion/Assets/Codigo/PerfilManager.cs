@@ -190,6 +190,23 @@ public class PerfilManager : MonoBehaviour
         // na frente, mas precisa de escolta), velocidade entre o
         // Tanque e o Rover. Números provisórios, ajustáveis.
         catalogoTropas.Add(new DadosTropaCatalogo { id = 12, nome = "Caminhão Médico", nomeCurto = "Médico", classificacao = "Suporte", custoEnergiaPartida = 110, tempoConstrucao = 5.5f, precoLoja = 350, vidaBase = 140f, danoBase = 0f, velocidade = 4.8f, alcance = 5.5f, cadencia = 1.0f, escala = new Vector3(1.0f, 0.7f, 1.2f) });
+        // Estruturas compráveis (estudo AirMech): constroem na
+        // base central como qualquer tropa, o jogador embarca e
+        // solta onde quer; depois de soltas ficam FIXAS (ordens
+        // não as movem; dá para reembarcar e reposicionar).
+        // velocidade 0 = fixa de verdade (o TropaController nem
+        // entra no caminho de marcha delas).
+        // Torre Fixa: defesa de ponto com vida de pesado e DPS
+        // de Artilharia (30 a cada 1,1 s = 27,3/s, alcance 11 m),
+        // sem a mobilidade dela -- o preço é o lugar escolhido.
+        // Gerador: não atira (dano/alcance 0); rende +3 de
+        // energia/s p/ o dono enquanto vivo e solto no chão
+        // (GameManager.RendaGeradoresPorSegundo), ou seja, paga
+        // os 120 de custo em 40 s se ninguém derrubar. Preços de
+        // loja provisórios; no teste continua tudo grátis
+        // (TudoGratisParaTeste, como o resto do catálogo).
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 13, nome = "Torre Fixa", nomeCurto = "Torre", classificacao = "Estrutura", custoEnergiaPartida = 150, tempoConstrucao = 7.0f, precoLoja = 500, vidaBase = 320f, danoBase = 30f, velocidade = 0f, alcance = 11.0f, cadencia = 1.1f, escala = new Vector3(1.0f, 1.0f, 1.0f) });
+        catalogoTropas.Add(new DadosTropaCatalogo { id = 14, nome = "Gerador de Energia", nomeCurto = "Gerador", classificacao = "Estrutura", custoEnergiaPartida = 120, tempoConstrucao = 6.0f, precoLoja = 450, vidaBase = 220f, danoBase = 0f, velocidade = 0f, alcance = 0f, cadencia = 1.0f, escala = new Vector3(1.0f, 1.0f, 1.0f) });
     }
 
     public void CarregarPerfil()

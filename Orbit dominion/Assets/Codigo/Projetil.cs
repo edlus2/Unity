@@ -1046,7 +1046,10 @@ public class Projetil : MonoBehaviour
             {
                 if (b == null || b == excluir
                     || !b.gameObject.activeInHierarchy
-                    || b.dono == dono) continue;
+                    || b.dono == dono
+                    // Posto neutralizado/em disputa: invulneravel
+                    // (captura e por infantaria no anel).
+                    || b.postoNeutralizado) continue;
                 if (GameManager.modoSelecionado
                         == GameManager.ModoJogo.Sobrevivencia
                     && !b.ehBaseCentral) continue;
@@ -1390,7 +1393,10 @@ public class Projetil : MonoBehaviour
                  i < GameManager.Instance.todasAsBases.Length; i++)
             {
                 BaseController b = GameManager.Instance.todasAsBases[i];
-                if (b == null || !b.gameObject.activeInHierarchy || b.dono == dono) continue;
+                // Posto neutralizado/em disputa: o tiro atravessa
+                // (invulneravel; pode acertar a infantaria que
+                // captura atras dele, que e a contestacao).
+                if (b == null || !b.gameObject.activeInHierarchy || b.dono == dono || b.postoNeutralizado) continue;
                 if (GameManager.modoSelecionado == GameManager.ModoJogo.Sobrevivencia && !b.ehBaseCentral) continue;
 
                 float dxB = b.transform.position.x - posProj2D.x;

@@ -152,6 +152,15 @@ public class GuardaNeutro : MonoBehaviour
 
         // 2. Se a base de origem foi capturada (não é mais Neutra), os guardas restantes
         //    atiram na própria base até recuperá-la de volta para Neutra!
+        //    Captura por infantaria: com o posto NEUTRALIZADO
+        //    (dono Neutro, em disputa) este passo nao roda --
+        //    o guarda defende atirando na infantaria que
+        //    captura (passo 1, alcance 8,5 m cobre o anel de
+        //    6 m); ele nao conta como infantaria nem pausa o
+        //    progresso, contesta no tiro. Se a captura
+        //    completar com guarda vivo, vale a regra antiga:
+        //    ele atira no posto (40% de HP) ate neutralizar
+        //    de novo -- matar os guardas continua valendo.
         if (baseOrigem != null && baseOrigem.gameObject.activeInHierarchy && baseOrigem.dono != BaseController.Dono.Neutro)
         {
             cronometroTiro = 0f;
