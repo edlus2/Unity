@@ -174,7 +174,7 @@ namespace QuestForHer
                                          : "VILAREJO INICIAL",
                            estiloSubtitulo);
             string[] rotulosMenu = { "Mercado", "Ferreiro", "Hospedaria",
-                                     "Taverna", "Banco", "Bolsa / Status" };
+                                     "Taverna", "Banco", "Bolsa" };
             float bh = Mathf.Clamp((menu.height - 152f * escalaUI) / 6f -
                                    9f * escalaUI,
                                    42f * escalaUI, 54f * escalaUI);

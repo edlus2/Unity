@@ -57,6 +57,23 @@ namespace QuestForHer
     // meio-fio de pedra na textura e grama mais amarelada de sol
     // (kit + fallback em TexturasQuest). Estrada segue 3,8 m,
     // topo Y=0,28, sem seta/brilho/destaque.
+    // Lote 15 (pedido dele, foto de referencia de ilhas
+    // flutuantes): cada regiao virou uma ilha flutuante propria
+    // (7, incl. Vilarejo e Sombras). O topo de cada bioma
+    // (disco/elipse, estrada, casas, rio, mar das Ilhas) nao
+    // mudou; o chao continuo que ligava tudo (ChaoBase) saiu e
+    // embaixo de cada topo nasceu o corpo da ilha: laterais de
+    // rocha/terra em camadas (textura camadas_ilha tingida por
+    // bioma) afunilando ate uma ponta, flutuando sobre ceu e
+    // nuvens. Entre as ilhas e vazio de verdade (menor vao
+    // 27,6 m, simulado no mapa.json de 596 casas) e toda
+    // ligacao que sai de uma ilha -- inter-regiao, corredor de
+    // entrada e travessia do rio -- virou ponte de tabuas com
+    // corrimao sobre o vazio, alinhada ao trecho real do grafo.
+    // As 12 casas do corredor que ja nasciam fora do disco do
+    // bioma ganharam plataforma de ponte com ponta de rocha
+    // embaixo. Grafo/casas/save/ordem/portoes/vilarejos/marcos
+    // intactos: so a geometria do terreno/fundo mudou.
     // ------------------------------------------------------------------
     public class MapaQuest : MonoBehaviour
     {
@@ -725,6 +742,13 @@ namespace QuestForHer
             if (materialClima != null) Destroy(materialClima);
             materialClima = null;
             sistemaClima = null;
+            // Malhas das ilhas/pontes/nuvens nascem por codigo:
+            // destroi p/ nao vazar entre Plays.
+            for (int i = 0; i < malhasIlhas.Count; i++)
+                if (malhasIlhas[i] != null) Destroy(malhasIlhas[i]);
+            malhasIlhas.Clear();
+            malhaNuvem = null;
+            malhaPontaUnitaria = null;
         }
 
         // Lote 8: teto de primitivos de decoracao+detalhes+barcos
@@ -764,6 +788,133 @@ namespace QuestForHer
             26f * EscalaMapa, 26f * EscalaMapa,
             26f * EscalaMapa, 26f * EscalaMapa
         };
+
+        // ---------------- Ilhas flutuantes (Lote 15) ----------------
+        // Pegada de cada ilha = o topo que ja existia (disco do
+        // vilarejo com o rio dentro, elipse externa do DiscoBioma,
+        // disco do mar das Ilhas, elipse das Sombras). O corpo de
+        // rocha nasce embaixo dessa pegada e afunila p/ a ponta,
+        // entao ele nunca invade a ilha vizinha nem cobre casa ou
+        // estrada (tudo abaixo de Y=0). SobreIlha() com a mesma
+        // pegada decide o que e estrada (sobre a ilha) e o que e
+        // ponte (saiu da ilha). Teto de objetos novos contado de
+        // verdade e impresso no Console; nuvem/ilhota e o
+        // primeiro corte se o teto apertar.
+        const int TetoObjetosIlhas = 240;
+        int objetosIlhas;
+        int nuvensIlhas;
+        int ilhotasIlhas;
+        int pontesVazio;
+        int pontesRio;
+        int pontesIlhas;
+        Mesh malhaNuvem;
+        Mesh malhaPontaUnitaria;
+        readonly List<Mesh> malhasIlhas = new List<Mesh>();
+
+        class IlhaDef
+        {
+            public int regiao;
+            public Vector3 centro;
+            public float raioCurto;
+            public float raioLongo;
+            public Vector3 eixoCurto;
+            public Vector3 eixoLongo;
+            public float profundidade;
+            public Color tint;
+            public string emissivo;
+            public float forcaEmissivo;
+        }
+
+        readonly List<IlhaDef> ilhas = new List<IlhaDef>();
+
+        void AdicionarIlha(int regiao, Vector3 centro, float raioCurto,
+                           float raioLongo, float profundidade, Color tint,
+                           string emissivo, float forcaEmissivo)
+        {
+            Vector3 longo = centro;
+            longo.y = 0f;
+            longo = longo.sqrMagnitude > 1f ? longo.normalized
+                                            : Vector3.forward;
+            ilhas.Add(new IlhaDef
+            {
+                regiao = regiao,
+                centro = centro,
+                raioCurto = raioCurto,
+                raioLongo = raioLongo,
+                eixoLongo = longo,
+                eixoCurto = new Vector3(longo.z, 0f, -longo.x),
+                profundidade = profundidade,
+                tint = tint,
+                emissivo = emissivo,
+                forcaEmissivo = forcaEmissivo
+            });
+        }
+
+        void PrepararIlhas()
+        {
+            ilhas.Clear();
+            objetosIlhas = 0;
+            nuvensIlhas = 0;
+            ilhotasIlhas = 0;
+            pontesVazio = 0;
+            pontesRio = 0;
+            pontesIlhas = 0;
+            // Vilarejo: disco que abraca o rio (margem externa em
+            // 72,4 do desenho; aro de grama ate 73,2 em CriarTerrenos)
+            AdicionarIlha(0, Vector3.zero, 73.2f * EscalaMapa,
+                          73.2f * EscalaMapa, 72f,
+                          new Color(1.02f, 0.84f, 0.64f), null, 0f);
+            // Biomas: elipse externa do DiscoBioma (fator 1,16)
+            AdicionarIlha(1, CentroVulcao, 72f * 1.16f * EscalaMapa,
+                          80f * 1.16f * EscalaMapa, 84f,
+                          new Color(0.42f, 0.34f, 0.33f),
+                          "lava_emissivo", 0.45f);
+            AdicionarIlha(2, CentroDeserto, 72f * 1.16f * EscalaMapa,
+                          80f * 1.16f * EscalaMapa, 84f,
+                          new Color(1.08f, 0.86f, 0.56f), null, 0f);
+            // Ilhas: o mar vira o topo da ilha (lago no alto, como
+            // na referencia), areia/grama e pontes internas iguais
+            AdicionarIlha(3, CentroIlhas, 76f * EscalaMapa,
+                          76f * EscalaMapa, 78f,
+                          new Color(0.98f, 0.80f, 0.62f), null, 0f);
+            AdicionarIlha(4, CentroFloresta, 72f * 1.16f * EscalaMapa,
+                          80f * 1.16f * EscalaMapa, 84f,
+                          new Color(0.70f, 0.64f, 0.46f), null, 0f);
+            AdicionarIlha(5, CentroGelo, 72f * 1.16f * EscalaMapa,
+                          80f * 1.16f * EscalaMapa, 84f,
+                          new Color(0.72f, 0.88f, 1.08f), null, 0f);
+            AdicionarIlha(6, CentroSombras, 52f * 1.16f * EscalaMapa,
+                          66f * 1.16f * EscalaMapa, 68f,
+                          new Color(0.52f, 0.44f, 0.82f),
+                          "sombras_emissivo", 0.40f);
+        }
+
+        // q <= 1: ponto dentro da pegada da ilha (elipse alinhada
+        // ao eixo vilarejo->centro, como o DiscoBioma desenha).
+        float QIlha(IlhaDef ilha, Vector3 p)
+        {
+            float dx = p.x - ilha.centro.x;
+            float dz = p.z - ilha.centro.z;
+            float curto = (dx * ilha.eixoCurto.x +
+                           dz * ilha.eixoCurto.z) / ilha.raioCurto;
+            float longo = (dx * ilha.eixoLongo.x +
+                           dz * ilha.eixoLongo.z) / ilha.raioLongo;
+            return Mathf.Sqrt(curto * curto + longo * longo);
+        }
+
+        bool SobreIlha(Vector3 p)
+        {
+            for (int i = 0; i < ilhas.Count; i++)
+                if (QIlha(ilhas[i], p) <= 1f) return true;
+            return false;
+        }
+
+        private IlhaDef IlhaDaRegiao(int regiao)
+        {
+            for (int i = 0; i < ilhas.Count; i++)
+                if (ilhas[i].regiao == regiao) return ilhas[i];
+            return ilhas.Count > 0 ? ilhas[0] : null;
+        }
 
         void RegistrarAgua(GameObject go, float velocidade)
         {
@@ -1084,6 +1235,7 @@ namespace QuestForHer
             }
 
             PrepararTrechos();
+            PrepararIlhas();
             CriarLuzECeu();
             CriarClima();
             CriarTerrenos();
@@ -1093,6 +1245,15 @@ namespace QuestForHer
             CriarPontosDeInteresse();
             CriarDecoracoes();
             CriarDetalhesChao();
+            // Prova no Console das ilhas flutuantes (Lote 15): se
+            // algo sumir, a foto do Console diz quantas nasceram.
+            Debug.Log("[Quest for Her] Ilhas flutuantes: " + ilhas.Count +
+                      " ilhas, " + nuvensIlhas + " nuvens, " +
+                      ilhotasIlhas + " ilhotas, pontes " + pontesVazio +
+                      " vazio/" + pontesRio + " rio/" + pontesIlhas +
+                      " ilhas, objetos novos " + objetosIlhas +
+                      " (teto " + TetoObjetosIlhas +
+                      "), sem chao continuo");
             // Lote 7: sem nome gigante flutuante de regiao no mundo
             // (a foto do Lote 6 tinha "VILAREJO INICIAL" cobrindo a
             // tela). O nome da regiao vive no HUD/mapa do alto e nas
@@ -1362,11 +1523,11 @@ namespace QuestForHer
 
         void CriarTerrenos()
         {
-            // Base geral (grama) cobrindo o mapa gigante
-            ModelosQuest.PrimitivoTextura(PrimitiveType.Cube, raizMapa, "ChaoBase",
-                NoMapa(0f, -20f) + new Vector3(0f, -0.35f, 0f),
-                new Vector3(560f * EscalaMapa, 0.5f, 640f * EscalaMapa),
-                "grama_vila", 16f, new Color(0.90f, 0.95f, 0.82f));
+            // Lote 15: SEM chao continuo ligando tudo (o ChaoBase
+            // gigante saiu). Cada topo abaixo e a tampa da sua
+            // ilha flutuante; o corpo de rocha em camadas e as
+            // nuvens nascem em CriarCorposIlhas, no fim daqui, e
+            // entre as ilhas fica o vazio (ceu do bioma + nuvens).
             // Mar turquesa ao sul (Ilhas) e biomas bem distintos/separados.
             GameObject mar = DiscoTextura(CentroIlhas, 76f * EscalaMapa,
                                           0.06f, "agua", Color.white, 14f,
@@ -1392,7 +1553,11 @@ namespace QuestForHer
                        104f * EscalaMapa, 132f * EscalaMapa, 0.7f,
                        "sombras_emissivo", 0.07f,
                        new Color(0.26f, 0.20f, 0.48f));
-            // Vila central: campo verde proprio, anel de transicao
+            // Vila central: aro da ilha abracando o rio (topo em
+            // Y=-0,02, sob a margem do rio) + campo verde proprio
+            DiscoTextura(Vector3.zero, 73.2f * EscalaMapa, 0.04f,
+                         "grama_vila", new Color(0.74f, 0.82f, 0.62f));
+            objetosIlhas++;
             DiscoTextura(Vector3.zero, 68f * EscalaMapa, 0.10f, "grama_vila",
                          new Color(0.82f, 0.89f, 0.72f));
             DiscoTextura(Vector3.zero, 61f * EscalaMapa, 0.16f, "grama_vila",
@@ -1406,11 +1571,13 @@ namespace QuestForHer
                 DiscoTextura(IlhasCentros[i], IlhasRaios[i] * 0.80f, 0.30f,
                              "grama_vila", new Color(0.98f, 1.00f, 0.88f), 9f);
             }
-            // Redemoinho ao sul das Ilhas
+            // Redemoinho ao sul das Ilhas (Lote 15: recolhido p/
+            // dentro do disco do mar; em (40,-258) ele vazava da
+            // borda da ilha e flutuaria sobre o vazio)
             for (int i = 0; i < 3; i++)
             {
                 GameObject redemoinho = DiscoTextura(
-                    NoMapa(40f, -258f) + new Vector3(0f, 0.02f + i * 0.02f, 0f),
+                    NoMapa(30f, -246f) + new Vector3(0f, 0.02f + i * 0.02f, 0f),
                     (8f - i * 2f) * EscalaMapa, 0.08f,
                     "agua", i % 2 == 0 ? new Color(0.85f, 0.96f, 1f)
                                        : new Color(0.55f, 0.80f, 1f),
@@ -1463,6 +1630,435 @@ namespace QuestForHer
                     continue;
                 DiscoTextura(p, 5.6f, 0.18f, "grama_vila",
                              new Color(0.98f, 1.00f, 0.90f), 8f);
+            }
+            // Corpos das ilhas flutuantes + nuvens + ilhotas
+            CriarCorposIlhas();
+        }
+
+        // ---------------- corpo da ilha (Lote 15) ----------------
+        // Malha por codigo economica: aneis em camadas sob a
+        // pegada do topo, escala afunilando ate a ponta, ruido
+        // angular deterministico crescendo com a profundidade
+        // (o anel do topo e exato, p/ casar com o disco/elipse).
+        // Facetas planas (vertice duplicado por face) no estilo
+        // low-poly da referencia; 56 lados x 8 camadas = 896
+        // triangulos por ilha grande. UV: u em volta (repete a
+        // textura de camadas), v do topo (0) a ponta (1).
+        Mesh MalhaCorpoIlha(Vector3 centro, Vector3 eixoCurto,
+                            Vector3 eixoLongo, float raioCurto,
+                            float raioLongo, float profundidade,
+                            int segmentos, float repeticoesU, float fase)
+        {
+            float[] fracao = { 0f, 0.045f, 0.14f, 0.30f, 0.50f,
+                               0.72f, 0.88f, 1f };
+            float[] escala = { 0.995f, 0.985f, 0.93f, 0.80f, 0.62f,
+                               0.42f, 0.22f, 0.03f };
+            float[] ruidoAmp = { 0f, 0.008f, 0.02f, 0.035f, 0.05f,
+                                 0.065f, 0.08f, 0.10f };
+            int camadas = fracao.Length;
+            // Deslocamento suave do centro com a profundidade:
+            // a ponta nao fica no eixo perfeito (max ~5% do raio,
+            // bem dentro da pegada: nao invade a ilha vizinha).
+            Vector3 desloc = new Vector3(
+                Mathf.Sin(fase) * 0.05f * raioCurto, 0f,
+                Mathf.Cos(fase * 1.3f) * 0.05f * raioCurto);
+            var aneis = new Vector3[camadas][];
+            for (int c = 0; c < camadas; c++)
+            {
+                aneis[c] = new Vector3[segmentos];
+                Vector3 centroCamada = centro +
+                    desloc * Mathf.Pow(fracao[c], 1.5f);
+                float y = centro.y - 0.04f - fracao[c] * profundidade;
+                for (int i = 0; i < segmentos; i++)
+                {
+                    float t = i * Mathf.PI * 2f / segmentos;
+                    float ruido = 1f + ruidoAmp[c] * (
+                        0.55f * Mathf.Sin(3f * t + fase) +
+                        0.30f * Mathf.Sin(7f * t + fase * 1.7f) +
+                        0.15f * Mathf.Sin(13f * t - fase));
+                    Vector3 p = centroCamada +
+                        eixoCurto * (Mathf.Cos(t) * raioCurto *
+                                     escala[c] * ruido) +
+                        eixoLongo * (Mathf.Sin(t) * raioLongo *
+                                     escala[c] * ruido);
+                    p.y = y;
+                    aneis[c][i] = p;
+                }
+            }
+            Vector3 ponta = centro + desloc;
+            ponta.y = centro.y - 0.04f - profundidade * 1.05f;
+            var vertices = new List<Vector3>();
+            var normais = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangulos = new List<int>();
+            for (int c = 0; c < camadas - 1; c++)
+            {
+                for (int i = 0; i < segmentos; i++)
+                {
+                    int j = (i + 1) % segmentos;
+                    float u0 = i / (float)segmentos * repeticoesU;
+                    float u1 = (i + 1) / (float)segmentos * repeticoesU;
+                    AdicionarQuadIlha(vertices, normais, uvs, triangulos,
+                        aneis[c][i], aneis[c][j],
+                        aneis[c + 1][j], aneis[c + 1][i],
+                        new Vector2(u0, fracao[c]),
+                        new Vector2(u1, fracao[c]),
+                        new Vector2(u1, fracao[c + 1]),
+                        new Vector2(u0, fracao[c + 1]),
+                        centro);
+                }
+            }
+            int ultima = camadas - 1;
+            for (int i = 0; i < segmentos; i++)
+            {
+                int j = (i + 1) % segmentos;
+                float u0 = i / (float)segmentos * repeticoesU;
+                float u1 = (i + 1) / (float)segmentos * repeticoesU;
+                AdicionarTrianguloIlha(vertices, normais, uvs, triangulos,
+                    aneis[ultima][i], aneis[ultima][j], ponta,
+                    new Vector2(u0, 1f), new Vector2(u1, 1f),
+                    new Vector2((u0 + u1) * 0.5f, 1.05f), centro);
+            }
+            var mesh = new Mesh();
+            mesh.name = "CorpoIlha";
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normais);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangulos, 0);
+            mesh.RecalculateBounds();
+            malhasIlhas.Add(mesh);
+            return mesh;
+        }
+
+        // Quad com faceta plana; a ordem dos triangulos e virada
+        // se a normal apontar p/ dentro (robusto p/ qualquer
+        // orientacao de eixo, sem depender de conta de mao).
+        void AdicionarQuadIlha(List<Vector3> vertices,
+                               List<Vector3> normais, List<Vector2> uvs,
+                               List<int> triangulos,
+                               Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+                               Vector2 uvA, Vector2 uvB, Vector2 uvC,
+                               Vector2 uvD, Vector3 centro)
+        {
+            Vector3 normal = Vector3.Cross(b - a, d - a);
+            Vector3 meio = (a + b + c + d) * 0.25f;
+            Vector3 fora = meio - centro;
+            fora.y = 0f;
+            bool virar = Vector3.Dot(normal, fora) < 0f;
+            if (normal.sqrMagnitude < 0.000001f) normal = Vector3.down;
+            normal = normal.normalized * (virar ? -1f : 1f);
+            int baseVertice = vertices.Count;
+            vertices.Add(a); vertices.Add(b);
+            vertices.Add(c); vertices.Add(d);
+            for (int i = 0; i < 4; i++) normais.Add(normal);
+            uvs.Add(uvA); uvs.Add(uvB); uvs.Add(uvC); uvs.Add(uvD);
+            if (!virar)
+            {
+                triangulos.Add(baseVertice);
+                triangulos.Add(baseVertice + 1);
+                triangulos.Add(baseVertice + 2);
+                triangulos.Add(baseVertice);
+                triangulos.Add(baseVertice + 2);
+                triangulos.Add(baseVertice + 3);
+            }
+            else
+            {
+                triangulos.Add(baseVertice);
+                triangulos.Add(baseVertice + 2);
+                triangulos.Add(baseVertice + 1);
+                triangulos.Add(baseVertice);
+                triangulos.Add(baseVertice + 3);
+                triangulos.Add(baseVertice + 2);
+            }
+        }
+
+        void AdicionarTrianguloIlha(List<Vector3> vertices,
+                                    List<Vector3> normais,
+                                    List<Vector2> uvs,
+                                    List<int> triangulos,
+                                    Vector3 a, Vector3 b, Vector3 c,
+                                    Vector2 uvA, Vector2 uvB, Vector2 uvC,
+                                    Vector3 centro)
+        {
+            Vector3 normal = Vector3.Cross(b - a, c - a);
+            Vector3 meio = (a + b + c) / 3f;
+            Vector3 fora = meio - centro;
+            fora.y = 0f;
+            bool virar = Vector3.Dot(normal, fora) < 0f;
+            if (normal.sqrMagnitude < 0.000001f) normal = Vector3.down;
+            normal = normal.normalized * (virar ? -1f : 1f);
+            int baseVertice = vertices.Count;
+            vertices.Add(a); vertices.Add(b); vertices.Add(c);
+            for (int i = 0; i < 3; i++) normais.Add(normal);
+            uvs.Add(uvA); uvs.Add(uvB); uvs.Add(uvC);
+            if (!virar)
+            {
+                triangulos.Add(baseVertice);
+                triangulos.Add(baseVertice + 1);
+                triangulos.Add(baseVertice + 2);
+            }
+            else
+            {
+                triangulos.Add(baseVertice);
+                triangulos.Add(baseVertice + 2);
+                triangulos.Add(baseVertice + 1);
+            }
+        }
+
+        // Ponta de rocha unitaria compartilhada (raio 1,
+        // profundidade 1, topo em Y=0): ilhota, montanha de
+        // fundo, plataforma de casa de ponte e terraco de marco
+        // reusam a mesma malha so mudando escala/tint.
+        Mesh MalhaPontaUnitaria()
+        {
+            if (malhaPontaUnitaria != null) return malhaPontaUnitaria;
+            malhaPontaUnitaria = MalhaCorpoIlha(Vector3.zero,
+                Vector3.right, Vector3.forward, 1f, 1f, 1f, 16, 3f, 0.7f);
+            return malhaPontaUnitaria;
+        }
+
+        GameObject CriarPontaRocha(Vector3 pos, float raio,
+                                   float profundidade, Color tint,
+                                   string emissivo, float forcaEmissivo,
+                                   string nome)
+        {
+            var go = new GameObject(nome);
+            go.transform.SetParent(raizMapa, false);
+            // O anel do topo da malha unitaria fica em Y=-0,04 e a
+            // escala multiplica isso: compensa p/ o anel pousar
+            // um pouco acima de pos, dentro do disco/base que a
+            // ponta apoia (sem fresta visivel de lado).
+            go.transform.localPosition = pos +
+                new Vector3(0f, 0.04f * profundidade + 0.15f, 0f);
+            go.transform.localScale =
+                new Vector3(raio, profundidade, raio);
+            MeshFilter filtro = go.AddComponent<MeshFilter>();
+            filtro.sharedMesh = MalhaPontaUnitaria();
+            MeshRenderer render = go.AddComponent<MeshRenderer>();
+            Material mat = ModelosQuest.MatTextura("camadas_ilha",
+                Vector2.one, tint, forcaEmissivo, emissivo, 0.05f);
+            if (mat != null) render.sharedMaterial = mat;
+            render.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            objetosIlhas++;
+            return go;
+        }
+
+        // Nuvem low-poly compartilhada: 4 lobos achatados numa
+        // malha so (~360 triangulos), material claro com um
+        // pouco de emissivo p/ ler branca mesmo na sombra.
+        Mesh MalhaNuvem()
+        {
+            if (malhaNuvem != null) return malhaNuvem;
+            Vector3[] lobos =
+            {
+                new Vector3(0f, 0f, 0f), new Vector3(-0.55f, -0.08f, 0.10f),
+                new Vector3(0.55f, -0.05f, -0.08f),
+                new Vector3(0.05f, 0.16f, 0.28f)
+            };
+            float[] raios = { 1f, 0.62f, 0.68f, 0.55f };
+            var vertices = new List<Vector3>();
+            var normais = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangulos = new List<int>();
+            const int lados = 10;
+            const int aneis = 5;
+            for (int l = 0; l < lobos.Length; l++)
+            {
+                int baseVertice = vertices.Count;
+                for (int a = 0; a <= aneis; a++)
+                {
+                    float phi = a * Mathf.PI / aneis;
+                    for (int i = 0; i <= lados; i++)
+                    {
+                        float t = i * Mathf.PI * 2f / lados;
+                        Vector3 dir = new Vector3(
+                            Mathf.Sin(phi) * Mathf.Cos(t),
+                            Mathf.Cos(phi),
+                            Mathf.Sin(phi) * Mathf.Sin(t));
+                        Vector3 p = lobos[l] + new Vector3(
+                            dir.x * raios[l], dir.y * raios[l] * 0.42f,
+                            dir.z * raios[l]);
+                        vertices.Add(p);
+                        Vector3 n = new Vector3(dir.x, dir.y * 2.2f, dir.z);
+                        normais.Add(n.sqrMagnitude > 0.0001f
+                            ? n.normalized : Vector3.up);
+                        uvs.Add(new Vector2(i / (float)lados,
+                                            a / (float)aneis));
+                    }
+                }
+                for (int a = 0; a < aneis; a++)
+                {
+                    for (int i = 0; i < lados; i++)
+                    {
+                        int v0 = baseVertice + a * (lados + 1) + i;
+                        int v1 = v0 + 1;
+                        int v2 = v0 + lados + 1;
+                        int v3 = v2 + 1;
+                        triangulos.Add(v0); triangulos.Add(v2);
+                        triangulos.Add(v1);
+                        triangulos.Add(v1); triangulos.Add(v2);
+                        triangulos.Add(v3);
+                    }
+                }
+            }
+            var mesh = new Mesh();
+            mesh.name = "NuvemIlha";
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normais);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangulos, 0);
+            mesh.RecalculateBounds();
+            malhasIlhas.Add(mesh);
+            malhaNuvem = mesh;
+            return mesh;
+        }
+
+        void CriarNuvem(Vector3 pos, Vector3 escala, float giroY,
+                        Color cor)
+        {
+            if (objetosIlhas >= TetoObjetosIlhas) return;
+            var go = new GameObject("Nuvem");
+            go.transform.SetParent(raizMapa, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = escala;
+            go.transform.localRotation = Quaternion.Euler(0f, giroY, 0f);
+            MeshFilter filtro = go.AddComponent<MeshFilter>();
+            filtro.sharedMesh = MalhaNuvem();
+            MeshRenderer render = go.AddComponent<MeshRenderer>();
+            Material mat = ModelosQuest.Mat(cor, 0.18f);
+            if (mat != null) render.sharedMaterial = mat;
+            render.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            objetosIlhas++;
+            nuvensIlhas++;
+        }
+
+        Color CorNuvem(int regiao)
+        {
+            if (regiao == 1) return new Color(0.74f, 0.63f, 0.60f);
+            if (regiao == 6) return new Color(0.64f, 0.60f, 0.80f);
+            if (regiao == 5) return new Color(0.94f, 0.97f, 1f);
+            return new Color(0.97f, 0.98f, 1f);
+        }
+
+        void CriarCorposIlhas()
+        {
+            for (int i = 0; i < ilhas.Count; i++)
+            {
+                IlhaDef ilha = ilhas[i];
+                Mesh mesh = MalhaCorpoIlha(ilha.centro, ilha.eixoCurto,
+                    ilha.eixoLongo, ilha.raioCurto, ilha.raioLongo,
+                    ilha.profundidade, 56, 10f, ilha.regiao * 1.37f + 0.4f);
+                var go = new GameObject("IlhaFlutuante" + ilha.regiao);
+                go.transform.SetParent(raizMapa, false);
+                MeshFilter filtro = go.AddComponent<MeshFilter>();
+                filtro.sharedMesh = mesh;
+                MeshRenderer render = go.AddComponent<MeshRenderer>();
+                Material mat = ModelosQuest.MatTextura("camadas_ilha",
+                    Vector2.one, ilha.tint, ilha.forcaEmissivo,
+                    ilha.emissivo, 0.05f);
+                if (mat != null) render.sharedMaterial = mat;
+                // Corpo abaixo do topo: nao projeta sombra (a do
+                // topo ja basta e o mapa de sombra e curto no Xbox)
+                render.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+                objetosIlhas++;
+            }
+            // Nuvens em anel abaixo da borda + uma grande sob cada
+            // ilha. Sorteio deterministico com rejeicao: centro a
+            // pelo menos 42 m de qualquer trecho, entao nuvem nao
+            // cobre estrada/ponte nem na tela (camera a ~61 graus:
+            // nuvem 38+ m abaixo precisaria estar colada ao sul
+            // do trecho p/ tapar, e a rejeicao nao deixa).
+            uint rng = SementeSorteio(20261215);
+            for (int i = 0; i < ilhas.Count; i++)
+            {
+                IlhaDef ilha = ilhas[i];
+                Color cor = CorNuvem(ilha.regiao);
+                for (int n = 0; n < 6; n++)
+                {
+                    for (int tentativa = 0; tentativa < 16; tentativa++)
+                    {
+                        float ang = (float)ProximoSorteio(ref rng) *
+                                    Mathf.PI * 2f;
+                        float fator = 1.18f +
+                            (float)ProximoSorteio(ref rng) * 0.30f;
+                        float y = -38f -
+                            (float)ProximoSorteio(ref rng) * 20f;
+                        float raioNuvem = 17f +
+                            (float)ProximoSorteio(ref rng) * 7f;
+                        Vector3 pos = ilha.centro +
+                            (ilha.eixoCurto * (Mathf.Cos(ang) *
+                                               ilha.raioCurto) +
+                             ilha.eixoLongo * (Mathf.Sin(ang) *
+                                               ilha.raioLongo)) * fator;
+                        pos.y = y;
+                        if (DistanciaDosCaminhos(pos) < 42f) continue;
+                        CriarNuvem(pos,
+                            new Vector3(raioNuvem * 2f, 7f,
+                                        raioNuvem * 1.5f),
+                            ang * Mathf.Rad2Deg, cor);
+                        break;
+                    }
+                }
+                float larguraSob = Mathf.Min(ilha.raioCurto * 1.5f, 115f);
+                CriarNuvem(ilha.centro + new Vector3(0f, -108f, 0f),
+                           new Vector3(larguraSob, 10f, larguraSob * 0.8f),
+                           ilha.regiao * 37f, cor);
+            }
+            CriarIlhotas();
+        }
+
+        // Ilhotas decorativas nos vaos entre biomas (posicoes
+        // conferidas na simulacao: fora de toda pegada, longe de
+        // trecho e de casa, abaixo do nivel do mapa p/ nao
+        // parecerem lugar jogavel). Topo com a cara do bioma
+        // vizinho e uma arvore/pinheiro reaproveitando a
+        // decoracao existente.
+        void CriarIlhotas()
+        {
+            // x, z do desenho, raio do desenho, altura do topo
+            float[,] dados =
+            {
+                { -90f, -165f, 8f, -10f }, { 90f, -165f, 8f, -13f },
+                { -90f, 165f, 8f, -12f }, { 90f, 165f, 8f, -9f },
+                { 0f, -294f, 11f, -14f }, { 0f, 272f, 11f, -11f }
+            };
+            string[] texturas = { "areia_clara", "grama_floresta",
+                                  "areia_deserto", "neve_gelo",
+                                  "areia_clara", "sombras" };
+            Color[] tints = { new Color(0.95f, 0.80f, 0.62f),
+                              new Color(0.70f, 0.64f, 0.46f),
+                              new Color(1.08f, 0.86f, 0.56f),
+                              new Color(0.72f, 0.88f, 1.08f),
+                              new Color(0.98f, 0.80f, 0.62f),
+                              new Color(0.52f, 0.44f, 0.82f) };
+            for (int i = 0; i < 6; i++)
+            {
+                if (objetosIlhas + 2 > TetoObjetosIlhas) return;
+                Vector3 pos = NoMapa(dados[i, 0], dados[i, 1]);
+                pos.y = dados[i, 3];
+                float raio = dados[i, 2] * EscalaMapa;
+                DiscoTextura(pos, raio, 0.5f, texturas[i],
+                             Color.white, 8f);
+                objetosIlhas++;
+                CriarPontaRocha(pos + new Vector3(0f, -0.1f, 0f),
+                                raio * 0.98f, raio * 1.5f, tints[i],
+                                i == 5 ? "sombras_emissivo" : null,
+                                i == 5 ? 0.35f : 0f, "IlhotaPonta" + i);
+                ilhotasIlhas++;
+                Vector3 topo = pos + new Vector3(raio * 0.25f, 0.45f, 0f);
+                if (i == 3)
+                    PinheiroDecor(topo, 1.15f, PinheiroGelo[0], true);
+                else if (i == 2 || i == 4)
+                    PalmeiraDecor(topo, 1f, i * 61f);
+                else if (i == 5)
+                    ArvoreMortaDecor(topo, 1.1f,
+                                     new Color(0.20f, 0.16f, 0.30f), 40f);
+                else
+                    ArvoreFolhosaDecor(topo, 1.15f, FolhasVila[1],
+                                       FolhasFloresta[1], i * 47f);
             }
         }
 
@@ -1584,50 +2180,280 @@ namespace QuestForHer
             return true;
         }
 
-        // Ponte de madeira: tabuas elevadas, estacas na agua e, nas
-        // pontes do rio (so 6), corrimao dos dois lados. Teto de
-        // objetos pensado p/ Xbox: ilhas ganham so estacas.
-        void CriarPonte(Vector3 a, Vector3 b, float comprimento, float angulo,
-                        bool comCorrimao)
+        // ---------------- pontes (Lote 15) ----------------
+        // Tipo do trecho: -1 estrada sobre a ilha, 0 ponte sobre
+        // o vazio (inter-regiao ou corredor de entrada), 1 ponte
+        // do rio, 2 ponte baixa das Ilhas sobre a agua. A regra
+        // usa a pegada real das ilhas: se qualquer amostra do
+        // trecho sai de toda ilha, ele e ponte -- entao nenhuma
+        // estrada fica pendurada sobre o vazio e toda ligacao
+        // inter-regiao vira ponte alinhada ao grafo.
+        int TipoPonteTrecho(CasaDados casa, CasaDados destino)
         {
-            Vector3 meio = (a + b) * 0.5f;
-            ModelosQuest.PrimitivoTexturaUV(PrimitiveType.Cube, raizMapa, "Ponte",
-                meio + new Vector3(0f, 0.18f, 0f),
-                new Vector3(3.6f, 0.20f, comprimento), "madeira_ponte",
-                new Vector2(1f, comprimento / 6f), Color.white, 0f, null, 0.2f,
-                new Vector3(0f, angulo, 0f), false);
-            Vector3 rumo = (b - a).normalized;
-            Vector3 lado = new Vector3(rumo.z, 0f, -rumo.x);
-            int pares = comCorrimao ? 4 : 2;
-            for (int i = 0; i < pares; i++)
+            bool ilhas = casa.regiao == 3 || destino.regiao == 3;
+            bool foraDeIlha = false;
+            for (int i = 0; i <= 4; i++)
             {
-                float t = (i + 0.5f) / pares;
-                Vector3 baseEstaca = Vector3.Lerp(a, b, t);
-                if (!comCorrimao && !SobreAguaIlhas(baseEstaca)) continue;
-                for (int s = -1; s <= 1; s += 2)
+                Vector3 p = Vector3.Lerp(casa.Posicao, destino.Posicao,
+                                         i * 0.25f);
+                if (!SobreIlha(p)) foraDeIlha = true;
+            }
+            if (ilhas) return foraDeIlha ? 0 : 2;
+            if (casa.regiao != destino.regiao) return 0;
+            if (foraDeIlha) return 0;
+            if (CruzaRio(casa.Posicao, destino.Posicao)) return 1;
+            return -1;
+        }
+
+        // Tint das tabuas e cor da madeira por bioma de destino:
+        // basalto escuro no Vulcao, madeira clara no Deserto,
+        // esverdeada na Floresta, azulada no Gelo, roxa nas
+        // Sombras. Materiais em cache do ModelosQuest.
+        static readonly Color[] TintTabuaPonte =
+        {
+            Color.white, new Color(0.62f, 0.52f, 0.48f),
+            new Color(1.05f, 0.92f, 0.72f), new Color(0.95f, 0.98f, 1f),
+            new Color(0.82f, 0.88f, 0.70f), new Color(0.85f, 0.92f, 1.05f),
+            new Color(0.72f, 0.64f, 0.92f)
+        };
+        static readonly Color[] CorMadeiraPonte =
+        {
+            new Color(0.48f, 0.35f, 0.21f), new Color(0.30f, 0.24f, 0.22f),
+            new Color(0.62f, 0.47f, 0.30f), new Color(0.44f, 0.34f, 0.24f),
+            new Color(0.38f, 0.34f, 0.22f), new Color(0.55f, 0.58f, 0.62f),
+            new Color(0.34f, 0.28f, 0.48f)
+        };
+
+        // Ponte fundida numa malha so (1 objeto, 2 materiais:
+        // tabuas com textura + madeira dos postes/vigas), em vez
+        // de um primitivo por peca. Leito com a mesma largura e
+        // topo da estrada (3,8 m, Y=0,28); corrimao dos dois
+        // lados nas pontes de vazio/rio, so estacas nas das
+        // Ilhas. Sem collider, como todo o mapa: o corrimao e
+        // visual e nunca bloqueia o heroi (ele anda no centro).
+        void CriarPonte(Vector3 a, Vector3 b, int tipo, int regiao)
+        {
+            Vector3 rumo = b - a;
+            rumo.y = 0f;
+            float comprimento = rumo.magnitude;
+            if (comprimento < 0.01f) return;
+            rumo /= comprimento;
+            Vector3 lado = new Vector3(rumo.z, 0f, -rumo.x);
+            var vertices = new List<Vector3>();
+            var normais = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triTabuas = new List<int>();
+            var triMadeira = new List<int>();
+            // Leito de tabuas (pontas entram 0,6 m sob a juncao
+            // das casas) + vigas laterais embaixo das bordas
+            CaixaPonte(vertices, normais, uvs, triTabuas, a, rumo, lado,
+                       comprimento * 0.5f, 0.105f, 0f,
+                       comprimento + 1.2f, 0.35f, 3.8f, 0f, true);
+            for (int s = -1; s <= 1; s += 2)
+                CaixaPonte(vertices, normais, uvs, triMadeira, a, rumo,
+                           lado, comprimento * 0.5f, -0.18f, 1.55f * s,
+                           comprimento + 0.6f, 0.42f, 0.34f, 0f, false);
+            if (tipo == 2)
+            {
+                // Ilhas: estacas so onde embaixo e agua (como antes)
+                for (int i = 1; i <= 3; i++)
                 {
-                    ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
-                        "PonteEstaca",
-                        baseEstaca + lado * (1.32f * s) + new Vector3(0f, 0.0f, 0f),
-                        new Vector3(0.28f, 1.5f, 0.28f),
-                        new Color(0.40f, 0.29f, 0.18f));
+                    float aoLongo = comprimento * i * 0.25f;
+                    Vector3 ponto = a + rumo * aoLongo;
+                    if (!SobreAguaIlhas(ponto)) continue;
+                    for (int s = -1; s <= 1; s += 2)
+                        CaixaPonte(vertices, normais, uvs, triMadeira, a,
+                                   rumo, lado, aoLongo, -1.2f, 1.32f * s,
+                                   0.30f, 3.2f, 0.30f, 0f, false);
                 }
             }
-            if (!comCorrimao) return;
-            for (int s = -1; s <= 1; s += 2)
+            else
             {
-                ModelosQuest.Primitivo(PrimitiveType.Cube, raizMapa, "PonteCorrimao",
-                    meio + lado * (1.32f * s) + new Vector3(0f, 0.82f, 0f),
-                    new Vector3(0.16f, 0.16f, comprimento),
-                    new Color(0.48f, 0.35f, 0.21f), 0f, new Vector3(0f, angulo, 0f));
-                for (int i = 0; i <= 3; i++)
+                // Postes + corrimao alto e corda do meio
+                int pares = Mathf.Clamp(
+                    Mathf.RoundToInt(comprimento / 9f) + 1, 2, 7);
+                for (int i = 0; i < pares; i++)
                 {
-                    Vector3 poste = Vector3.Lerp(a, b, i / 3f) +
-                                    lado * (1.32f * s);
-                    ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa,
-                        "PontePoste", poste + new Vector3(0f, 0.55f, 0f),
-                        new Vector3(0.20f, 0.85f, 0.20f),
-                        new Color(0.44f, 0.32f, 0.20f));
+                    float aoLongo = pares == 1 ? comprimento * 0.5f
+                        : 1.2f + (comprimento - 2.4f) * i / (pares - 1);
+                    for (int s = -1; s <= 1; s += 2)
+                        CaixaPonte(vertices, normais, uvs, triMadeira, a,
+                                   rumo, lado, aoLongo, 0.905f, 1.70f * s,
+                                   0.22f, 1.25f, 0.22f, 0f, false);
+                }
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    CaixaPonte(vertices, normais, uvs, triMadeira, a,
+                               rumo, lado, comprimento * 0.5f, 1.52f,
+                               1.70f * s, comprimento - 1.6f, 0.16f,
+                               0.20f, 0f, false);
+                    CaixaPonte(vertices, normais, uvs, triMadeira, a,
+                               rumo, lado, comprimento * 0.5f, 0.92f,
+                               1.70f * s, comprimento - 1.6f, 0.10f,
+                               0.12f, 0f, false);
+                }
+                if (tipo == 1)
+                {
+                    // Rio: estacas descendo p/ a agua
+                    for (int i = 1; i <= 2; i++)
+                    {
+                        float aoLongo = comprimento * i / 3f;
+                        for (int s = -1; s <= 1; s += 2)
+                            CaixaPonte(vertices, normais, uvs, triMadeira,
+                                       a, rumo, lado, aoLongo, -0.9f,
+                                       1.32f * s, 0.30f, 2.4f, 0.30f,
+                                       0f, false);
+                    }
+                }
+                else
+                {
+                    // Vazio: escoras em V invertido sob o leito e,
+                    // em ponte longa, um pedaco de rocha flutuando
+                    // sob o meio segurando as escoras
+                    float x0 = comprimento * 0.28f;
+                    float x1 = comprimento * 0.72f;
+                    float xm = comprimento * 0.5f;
+                    EscoraPonte(vertices, normais, uvs, triMadeira, a,
+                                rumo, lado, x0, -0.35f, xm, -3.2f);
+                    EscoraPonte(vertices, normais, uvs, triMadeira, a,
+                                rumo, lado, x1, -0.35f, xm, -3.2f);
+                    if (comprimento > 34f)
+                    {
+                        IlhaDef ilha = IlhaDaRegiao(regiao);
+                        CriarPontaRocha(a + rumo * xm +
+                                        new Vector3(0f, -3.3f, 0f),
+                                        3.2f, 7f,
+                                        ilha != null ? ilha.tint
+                                                     : Color.white,
+                                        ilha != null ? ilha.emissivo : null,
+                                        ilha != null
+                                            ? ilha.forcaEmissivo : 0f,
+                                        "PonteRocha");
+                    }
+                }
+            }
+            var mesh = new Mesh();
+            mesh.name = "Ponte";
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normais);
+            mesh.SetUVs(0, uvs);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(triTabuas, 0);
+            mesh.SetTriangles(triMadeira, 1);
+            mesh.RecalculateBounds();
+            malhasIlhas.Add(mesh);
+            var go = new GameObject(tipo == 0 ? "PonteVazio"
+                                    : tipo == 1 ? "PonteRio" : "PonteIlhas");
+            go.transform.SetParent(raizMapa, false);
+            MeshFilter filtro = go.AddComponent<MeshFilter>();
+            filtro.sharedMesh = mesh;
+            MeshRenderer render = go.AddComponent<MeshRenderer>();
+            int r = Mathf.Clamp(regiao, 0, 6);
+            Material matTabuas = ModelosQuest.MatTextura("madeira_ponte",
+                Vector2.one, TintTabuaPonte[r], 0f, null, 0.2f);
+            Material matMadeira = ModelosQuest.Mat(CorMadeiraPonte[r]);
+            render.sharedMaterials = new[] { matTabuas, matMadeira };
+            if (tipo == 0) pontesVazio++;
+            else if (tipo == 1) pontesRio++;
+            else pontesIlhas++;
+        }
+
+        // Escora diagonal sob o leito entre dois pontos (aoLongo,y)
+        void EscoraPonte(List<Vector3> vertices, List<Vector3> normais,
+                         List<Vector2> uvs, List<int> triangulos,
+                         Vector3 a, Vector3 rumo, Vector3 lado,
+                         float x0, float y0, float x1, float y1)
+        {
+            float dx = x1 - x0;
+            float dy = y1 - y0;
+            float comp = Mathf.Sqrt(dx * dx + dy * dy);
+            float inclinacao = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+            CaixaPonte(vertices, normais, uvs, triangulos, a, rumo, lado,
+                       (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, 0f,
+                       comp, 0.28f, 0.28f, inclinacao, false);
+        }
+
+        // Caixa orientada pelo rumo da ponte (com inclinacao
+        // opcional p/ escora), facetas planas. UV das tabuas:
+        // u atravessa a largura uma vez, v repete a cada 6 m ao
+        // longo -- mesma leitura da ponte antiga.
+        void CaixaPonte(List<Vector3> vertices, List<Vector3> normais,
+                        List<Vector2> uvs, List<int> triangulos,
+                        Vector3 a, Vector3 rumo, Vector3 lado,
+                        float aoLongo, float y, float atraves,
+                        float comp, float altura, float larg,
+                        float inclinacaoGraus, bool tabua)
+        {
+            float rad = inclinacaoGraus * Mathf.Deg2Rad;
+            Vector3 dirComp = rumo * Mathf.Cos(rad) +
+                              Vector3.up * Mathf.Sin(rad);
+            Vector3 dirAltura = -rumo * Mathf.Sin(rad) +
+                                Vector3.up * Mathf.Cos(rad);
+            Vector3 centro = a + rumo * aoLongo + lado * atraves +
+                             new Vector3(0f, y, 0f);
+            // Cantos: bit0 = comp, bit1 = altura, bit2 = largura
+            var cantos = new Vector3[8];
+            for (int i = 0; i < 8; i++)
+            {
+                float sc = (i & 1) != 0 ? 0.5f : -0.5f;
+                float sh = (i & 2) != 0 ? 0.5f : -0.5f;
+                float sl = (i & 4) != 0 ? 0.5f : -0.5f;
+                cantos[i] = centro + dirComp * (sc * comp) +
+                            dirAltura * (sh * altura) +
+                            lado * (sl * larg);
+            }
+            // Faces: 4 cantos em volta + normal p/ fora esperada
+            int[,] faces =
+            {
+                { 2, 3, 7, 6 }, { 0, 4, 5, 1 }, { 4, 6, 7, 5 },
+                { 0, 1, 3, 2 }, { 1, 5, 7, 3 }, { 0, 2, 6, 4 }
+            };
+            Vector3[] normaisFace =
+            {
+                dirAltura, -dirAltura, lado, -lado, dirComp, -dirComp
+            };
+            for (int f = 0; f < 6; f++)
+            {
+                Vector3 c0 = cantos[faces[f, 0]];
+                Vector3 c1 = cantos[faces[f, 1]];
+                Vector3 c2 = cantos[faces[f, 2]];
+                Vector3 c3 = cantos[faces[f, 3]];
+                Vector3 normal = Vector3.Cross(c1 - c0, c3 - c0);
+                bool virar = Vector3.Dot(normal, normaisFace[f]) < 0f;
+                normal = normaisFace[f];
+                int baseVertice = vertices.Count;
+                vertices.Add(c0); vertices.Add(c1);
+                vertices.Add(c2); vertices.Add(c3);
+                for (int i = 0; i < 4; i++) normais.Add(normal);
+                for (int i = 0; i < 4; i++)
+                {
+                    if (!tabua)
+                    {
+                        uvs.Add(Vector2.zero);
+                        continue;
+                    }
+                    Vector3 p = cantos[faces[f, i]];
+                    float u = Vector3.Dot(p - a, lado) / 3.8f + 0.5f;
+                    float v = Vector3.Dot(p - a, rumo) / 6f;
+                    uvs.Add(new Vector2(u, v));
+                }
+                if (!virar)
+                {
+                    triangulos.Add(baseVertice);
+                    triangulos.Add(baseVertice + 1);
+                    triangulos.Add(baseVertice + 2);
+                    triangulos.Add(baseVertice);
+                    triangulos.Add(baseVertice + 2);
+                    triangulos.Add(baseVertice + 3);
+                }
+                else
+                {
+                    triangulos.Add(baseVertice);
+                    triangulos.Add(baseVertice + 2);
+                    triangulos.Add(baseVertice + 1);
+                    triangulos.Add(baseVertice);
+                    triangulos.Add(baseVertice + 3);
+                    triangulos.Add(baseVertice + 2);
                 }
             }
         }
@@ -1646,11 +2472,15 @@ namespace QuestForHer
                     Vector3 meio = (a + b) * 0.5f;
                     float comprimento = Vector3.Distance(a, b);
                     float angulo = Mathf.Atan2(b.x - a.x, b.z - a.z) * Mathf.Rad2Deg;
-                    bool ponteIlhas = casa.regiao == 3 || Casa(vizinho).regiao == 3;
-                    bool ponteRio = CruzaRio(a, b);
-                    if (ponteIlhas || ponteRio)
+                    // Lote 15: saiu da ilha, e ponte (vazio, rio
+                    // ou agua das Ilhas); sobre a ilha, estrada
+                    // igual a antes. Tint pelo bioma de destino.
+                    int tipoPonte = TipoPonteTrecho(casa, Casa(vizinho));
+                    if (tipoPonte >= 0)
                     {
-                        CriarPonte(a, b, comprimento, angulo, ponteRio);
+                        int regiaoPonte = casa.regiao != 0
+                            ? casa.regiao : Casa(vizinho).regiao;
+                        CriarPonte(a, b, tipoPonte, regiaoPonte);
                         trechosPonte++;
                         continue;
                     }
@@ -1706,6 +2536,32 @@ namespace QuestForHer
                 // 0,84 -- o heroi segue pousando em Y=0,82.
                 // Aneis visiveis de cima: bronze 0,18 m, aro
                 // 0,31 m, campo 0,41 m; sem icone/simbolo (Lote 12).
+                // Lote 15: casa do corredor fora de toda ilha (12
+                // no mapa atual) ganha plataforma de tabuas com
+                // ponta de rocha embaixo -- a moeda pousa nela e
+                // a ponte passa por cima, sem mudar a casa.
+                if (!SobreIlha(casa.Posicao))
+                {
+                    int rPonte = Mathf.Clamp(casa.regiao, 0, 6);
+                    ModelosQuest.PrimitivoTextura(PrimitiveType.Cylinder,
+                        raizMapa, "PlataformaPonte" + casa.id,
+                        casa.Posicao + new Vector3(0f, 0.02f, 0f),
+                        new Vector3(7.2f, 0.14f, 7.2f), "madeira_ponte",
+                        3.6f, TintTabuaPonte[rPonte], 0f, null, 0.2f,
+                        Vector3.zero, false);
+                    objetosIlhas++;
+                    IlhaDef ilhaCasa = IlhaDaRegiao(casa.regiao);
+                    CriarPontaRocha(casa.Posicao +
+                                    new Vector3(0f, -0.1f, 0f),
+                                    3.4f, 8f,
+                                    ilhaCasa != null ? ilhaCasa.tint
+                                                     : Color.white,
+                                    ilhaCasa != null
+                                        ? ilhaCasa.emissivo : null,
+                                    ilhaCasa != null
+                                        ? ilhaCasa.forcaEmissivo : 0f,
+                                    "PlataformaPonta" + casa.id);
+                }
                 string texJuncao = TexturaCaminho(casa.regiao);
                 Color tintJuncao = texJuncao == "pedra_caminho"
                     ? new Color(0.88f, 0.88f, 0.90f)
@@ -2093,6 +2949,25 @@ namespace QuestForHer
             return casa.Posicao + dir * distancia;
         }
 
+        // Lote 15: terraco de pedra com ponta de rocha sob marco
+        // que nasce fora da pegada da ilha ou encostado na borda
+        // (castelo do chefe das Ilhas e fortaleza final): o marco
+        // nao muda de lugar, so ganha apoio sobre o vazio.
+        void TerracoSobMarco(Vector3 pos, float raio, Color tintPedra,
+                             int regiao)
+        {
+            DiscoTextura(pos + new Vector3(0f, 0.02f, 0f), raio, 0.24f,
+                         "calcamento", tintPedra, 7f);
+            objetosIlhas++;
+            IlhaDef ilha = IlhaDaRegiao(regiao);
+            CriarPontaRocha(pos + new Vector3(0f, -0.1f, 0f),
+                            raio * 0.92f, raio * 1.1f,
+                            ilha != null ? ilha.tint : Color.white,
+                            ilha != null ? ilha.emissivo : null,
+                            ilha != null ? ilha.forcaEmissivo : 0f,
+                            "TerracoMarcoPonta");
+        }
+
         void CriarPontosDeInteresse()
         {
             float rotY;
@@ -2119,6 +2994,10 @@ namespace QuestForHer
             if (chefe != null)
             {
                 Vector3 pos = AtrasDaCasa(chefe, 21f, out rotY);
+                // Marco alem da borda do mar: terraco sobre o vazio
+                if (!SobreIlha(pos))
+                    TerracoSobMarco(pos, 15f,
+                                    new Color(0.85f, 0.88f, 0.92f), 3);
                 if (!TentarMarco("Marco_FarolFortaleza", 17f, pos, rotY))
                     ModelosQuest.Castelo(raizMapa, pos, rotY,
                         new Color(0.58f, 0.62f, 0.66f), new Color(0.18f, 0.42f, 0.75f), 1.6f);
@@ -2167,6 +3046,10 @@ namespace QuestForHer
             CasaDados final = AcharCasa(TipoCasa.ChefeFinal, 6);
             if (final != null)
             {
+                // Fortaleza encostada na borda norte das Sombras:
+                // terraco de pedra apoiando a parte que passa da ilha
+                TerracoSobMarco(final.Posicao + new Vector3(0f, 0f, 27f),
+                                19f, new Color(0.55f, 0.50f, 0.72f), 6);
                 ModelosQuest.Castelo(raizMapa, final.Posicao + new Vector3(0f, 0f, 27f), 180f,
                     new Color(0.17f, 0.13f, 0.30f), new Color(0.48f, 0.20f, 0.78f), 2.6f);
                 ModelosQuest.Primitivo(PrimitiveType.Sphere, raizMapa, "OlhoFortaleza",
@@ -2361,14 +3244,23 @@ namespace QuestForHer
             // afastado -- em NoMapa(-212,-132) o cone de raio 30
             // cobria casa a 9,6 m do centro (simulado no mapa.json);
             // aqui a casa mais perto fica a ~57 m.
+            // Lote 15: montanha de fundo fora da pegada da ilha
+            // ganha ponta de rocha embaixo e vira pico flutuante
+            // satelite, no mesmo lugar de sempre.
             ModelosQuest.ConeTextura(raizMapa, "VulcaoGrande", NoMapa(-252f, -126f),
                 28f, 36f, "rocha_vulcao", new Vector2(8f, 3f), Color.white, 14,
                 0.85f, "lava_emissivo");
+            CriarPontaRocha(NoMapa(-252f, -126f) + new Vector3(0f, -0.2f, 0f),
+                            27f, 30f, new Color(0.42f, 0.34f, 0.33f),
+                            "lava_emissivo", 0.45f, "VulcaoGrandePonta");
             DiscoTextura(NoMapa(-252f, -126f) + new Vector3(0f, 35f, 0f), 7f, 0.7f,
                          "lava_emissivo", Color.white, 5f, 1.2f, "lava_emissivo", 0.4f);
             ModelosQuest.ConeTextura(raizMapa, "VulcaoMenor", NoMapa(-122f, -168f),
                 18f, 23f, "rocha_vulcao", new Vector2(6f, 2.5f), Color.white, 12,
                 0.85f, "lava_emissivo");
+            CriarPontaRocha(NoMapa(-122f, -168f) + new Vector3(0f, -0.2f, 0f),
+                            17f, 20f, new Color(0.42f, 0.34f, 0.33f),
+                            "lava_emissivo", 0.45f, "VulcaoMenorPonta");
             DiscoTextura(NoMapa(-122f, -168f) + new Vector3(0f, 22.2f, 0f), 4.6f, 0.6f,
                          "lava_emissivo", Color.white, 4f, 1.2f, "lava_emissivo", 0.4f);
             // Montanhas das Sombras (norte) e do Gelo (nordeste)
@@ -2377,19 +3269,30 @@ namespace QuestForHer
             {
                 float x = (-72f + i * 16f + (float)rng.NextDouble() * 5f) * EscalaMapa;
                 float altura = 28f + (float)rng.NextDouble() * 19f;
+                float raioMontanha = 17f + (float)rng.NextDouble() * 8f;
                 ModelosQuest.ConeTextura(raizMapa, "MontanhaSombra",
                     new Vector3(x, 0f, 252f * EscalaMapa),
-                    17f + (float)rng.NextDouble() * 8f, altura, "sombras",
+                    raioMontanha, altura, "sombras",
                     new Vector2(6f, 3f), Color.white, 9, 0.6f, "sombras_emissivo");
+                CriarPontaRocha(new Vector3(x, -0.2f, 252f * EscalaMapa),
+                                raioMontanha * 0.95f, 20f,
+                                new Color(0.52f, 0.44f, 0.82f),
+                                "sombras_emissivo", 0.40f,
+                                "MontanhaSombraPonta");
             }
             for (int i = 0; i < 6; i++)
             {
                 float x = (120f + i * 18f) * EscalaMapa;
                 float altura = 22f + (float)rng.NextDouble() * 15f;
+                float raioMontanha = 15f + (float)rng.NextDouble() * 7f;
                 ModelosQuest.ConeTextura(raizMapa, "MontanhaGelo",
                     new Vector3(x, 0f, 185f * EscalaMapa),
-                    15f + (float)rng.NextDouble() * 7f, altura, "neve_gelo",
+                    raioMontanha, altura, "neve_gelo",
                     new Vector2(6f, 3f), Color.white, 9);
+                CriarPontaRocha(new Vector3(x, -0.2f, 185f * EscalaMapa),
+                                raioMontanha * 0.95f, 18f,
+                                new Color(0.72f, 0.88f, 1.08f),
+                                null, 0f, "MontanhaGeloPonta");
             }
             // Dunas do Deserto com pegada: antes a esfera de ate
             // 34 m de largura podia enterrar a estrada (topo da
@@ -3165,24 +4068,12 @@ namespace QuestForHer
                                  CorPaleta(FolhasVila, v),
                                  CorPaleta(FloresDecoracao, v));
             }
-            // Arredores do vilarejo, fora do rio (anel 127..148 m)
-            for (int i = 0; i < 16; i++)
-            {
-                int sorte = InteiroSorteio(ref rng, 10);
-                float pegada = sorte <= 6 ? 2.4f : 2.0f;
-                if (!SortearPontoDecoracao(ref rng, Vector3.zero, 127f, 148f,
-                                           148f, pegada, out p, out v,
-                                           out giro))
-                    continue;
-                gruposDecoracao++;
-                if (sorte <= 6)
-                    ArvoreFolhosaDecor(p, 0.95f + v * 0.4f,
-                                       CorPaleta(FolhasVila, v),
-                                       CorPaleta(FolhasFloresta, v), giro);
-                else
-                    PinheiroDecor(p, 0.95f + v * 0.35f,
-                                  CorPaleta(PinheiroFloresta, v), false);
-            }
+            // Lote 15: as arvores dos arredores do vilarejo (anel
+            // fora do rio) sairam: elas nasciam sobre o chao
+            // continuo, no vao que agora e vazio entre a ilha do
+            // vilarejo e as ilhas dos biomas -- ficariam flutuando
+            // sem apoio. Parte da vegetacao voltou nas ilhotas
+            // decorativas (CriarIlhotas).
             // Cabanas de lenhador na Floresta e tendas no Deserto
             for (int i = 0; i < 4; i++)
             {

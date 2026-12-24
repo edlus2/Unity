@@ -2094,7 +2094,7 @@ namespace QuestForHer
             MostrarMensagem("Semana " + SemanaAtual() + " · " + evento.nome,
                 evento.descricao +
                 "\n\nVale a semana toda (7 dias de viagem). O evento fica " +
-                "indicado no cartão de evento do HUD e no EXAMINAR.");
+                "indicado no cartão de evento do HUD e no STATUS.");
         }
 
         // Chuva Abencoada: pousar em casa neutra/evento cura 15% HP.

@@ -67,7 +67,7 @@ namespace QuestForHer
 
         static readonly string[] TextosDicasTutorial =
         {
-            "Confirme MOVER ou a placa GIRAR ROLETA com [A]/Enter " +
+            "Confirme a placa GIRAR ROLETA com [A]/Enter " +
             "(ou clique). O número que sair é quantas casas você " +
             "vai andar neste turno.",
             "Toque setas/WASD ou analógico/D-pad na direção da " +
@@ -77,8 +77,8 @@ namespace QuestForHer
             "Passar por cima de uma casa especial não dispara " +
             "nada. O efeito só acontece na casa onde você pousar " +
             "no último passo da roleta.",
-            "Abra a Bolsa com [Y]/LB ou tecla I: itens, " +
-            "equipamentos e status ficam lá. Equipe peças " +
+            "Abra a Bolsa com [Y]/LB ou tecla I: só " +
+            "equipamentos ficam lá. Item e status ficam nas Ações de Turno. Equipe peças " +
             "melhores quando ganhar.",
             "Aperte Start/RB ou Tab/M para ver o mundo inteiro " +
             "do alto: as regiões, os portões e onde fica cada chefe.",

@@ -43,6 +43,12 @@ namespace QuestForHer
     // grupinho, nao confete), duna modulada, agua mais funda e
     // sulco de roda ondulado na estrada de terra. Sem o zip ja
     // fica melhor que o Lote 10; com o zip, quem manda e o PNG.
+    // Lote 15 (ilhas flutuantes): chave nova camadas_ilha --
+    // lateral de terra/rocha em camadas horizontais como a foto
+    // de referencia do Edlu, em tons quentes neutros p/ o tint
+    // de cada bioma colorir (neve/gelo azulado, areia, basalto
+    // escuro com lava, roxo das Sombras). Kit futuro pode
+    // pintar Ilha_Camadas.png e ela assume sem mudar codigo.
     // ------------------------------------------------------------------
     public static class TexturasQuest
     {
@@ -105,6 +111,7 @@ namespace QuestForHer
                 { "pedra_caminho", "Estrada_Pedra" },
                 { "madeira_ponte", "Madeira_Ponte" },
                 { "calcamento", "Calcamento_Praca" },
+                { "camadas_ilha", "Ilha_Camadas" },
             };
 
         public static Texture2D Obter(string chave)
@@ -381,6 +388,7 @@ namespace QuestForHer
                 case "pedra_caminho": return Caminho(true);
                 case "madeira_ponte": return MadeiraPonte();
                 case "calcamento": return Calcamento();
+                case "camadas_ilha": return CamadasIlha();
                 default:
                     Debug.LogError("[Quest for Her] Textura desconhecida: " + chave);
                     return GramaVila();
@@ -886,6 +894,73 @@ namespace QuestForHer
                    new[] { new Color(0.48f, 0.43f, 0.36f),
                            new Color(0.83f, 0.78f, 0.70f) }, 136, 0.55f);
             return Montar("calcamento", n, px);
+        }
+
+        // Lote 15: lateral da ilha flutuante. Camadas horizontais
+        // de terra/rocha com fronteira ondulada (ruido periodico
+        // em u, entao fecha em volta da ilha sem emenda), sombra
+        // sob cada degrau, luz na crista, estrias verticais de
+        // escorrimento e escurecimento p/ a ponta (v=0 e o topo
+        // da ilha no UV do MapaQuest, v=1 a ponta). Tons quentes
+        // claros de proposito: quem da a cor do bioma e o tint
+        // do material (gelo azulado, deserto arenoso, vulcao
+        // escuro, sombras roxo).
+        static Texture2D CamadasIlha()
+        {
+            const int n = 512;
+            var px = new Color[n * n];
+            Color[] tons =
+            {
+                new Color(0.92f, 0.78f, 0.58f),
+                new Color(0.85f, 0.62f, 0.40f),
+                new Color(0.78f, 0.50f, 0.30f),
+                new Color(0.88f, 0.70f, 0.48f),
+                new Color(0.72f, 0.46f, 0.30f)
+            };
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = x / (float)n;
+                float v = y / (float)n;
+                // 7 camadas com a fronteira ondulando em u
+                float ondulacao = (Fbm(u, v, 3, 71, 3) - 0.5f) * 0.9f +
+                                  (Fbm(u, v, 9, 72, 2) - 0.5f) * 0.35f;
+                float banda = v * 7f + ondulacao;
+                int indice = Mathf.FloorToInt(banda);
+                float frac = banda - indice;
+                int tom = ((indice % tons.Length) + tons.Length) %
+                          tons.Length;
+                Color cor = tons[tom];
+                // Variacao dentro da camada + mancha larga
+                float t = Fbm(u, v, 16, 73, 3) * 0.65f +
+                          Fbm(u, v, 48, 74, 2) * 0.35f;
+                cor = Misturar(cor, cor * 0.78f,
+                               Mathf.Clamp((0.5f - t) * 1.4f, 0f, 0.45f));
+                cor = Misturar(cor, new Color(0.96f, 0.86f, 0.68f),
+                               Mathf.Clamp((t - 0.62f) * 1.6f, 0f, 0.35f));
+                // Sombra sob o degrau e crista clara na borda
+                if (frac < 0.12f)
+                    cor = Misturar(cor, cor * 0.52f,
+                                   (0.12f - frac) / 0.12f * 0.75f);
+                else if (frac > 0.88f)
+                    cor = Misturar(cor, new Color(0.98f, 0.90f, 0.74f),
+                                   (frac - 0.88f) / 0.12f * 0.45f);
+                // Estrias verticais de escorrimento (so variam em u)
+                float estria = Ruido(u, 0.13f, 32, 75);
+                cor = Misturar(cor, cor * 0.70f,
+                               Mathf.Clamp((estria - 0.62f) * 2.2f,
+                                           0f, 0.40f));
+                // Escurece p/ a ponta da ilha
+                float sombraPonta = 1f - v * 0.28f;
+                cor = new Color(cor.r * sombraPonta,
+                                cor.g * sombraPonta,
+                                cor.b * sombraPonta);
+                px[y * n + x] = cor;
+            }
+            Pontos(px, n, 500, 1.6f,
+                   new[] { new Color(0.55f, 0.38f, 0.24f),
+                           new Color(0.95f, 0.84f, 0.64f) }, 76, 0.5f);
+            return Montar("camadas_ilha", n, px);
         }
     }
 }
