@@ -1116,7 +1116,7 @@ namespace QuestForHer
 
             string titulo = "Vitória!";
             string texto = inimigo.nome + " foi derrotado!\n" + recompensa;
-            Action depois = delegate
+            System.Action depois = delegate
             {
                 EncerrarBatalhaParaMapa();
             };
