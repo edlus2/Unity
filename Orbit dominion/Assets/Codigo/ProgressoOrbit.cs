@@ -1053,5 +1053,291 @@ public static class ProgressoOrbit
             if (totalXp > 0) AdicionarXp(totalXp);
             Salvar();
         }
+        // Desafios diários fecham nos mesmos eventos reais.
+        VerificarDesafios();
+    }
+
+    // ---- Desafios diários (estudo AirMech, 24/12) ----
+    // 3 desafios curtos por dia, SEM tela/modo/botão novo:
+    // aparecem no topo da grade da aba CONQUISTAS que já
+    // existe (filtro TODAS) e o aviso de cumprimento usa a
+    // mesma fila de toast das conquistas/patente (menu,
+    // batalha e fim de partida). Pagam XP + moedas no saldo
+    // real, como os níveis de conquista; o tudo-grátis de
+    // teste não muda.
+    //
+    // Rotação sem servidor, determinística pela data LOCAL:
+    // base = (dias desde 01/01/2024) mod 12 e os 3 do dia
+    // são base, base+5 e base+10 (mod 12) da lista abaixo —
+    // trio novo todo dia, sem repetir o do dia anterior, e
+    // cada desafio aparece 3 vezes a cada 12 dias. O progresso é o contador REAL de sempre menos
+    // a foto dele no começo do dia (base salva): nada conta
+    // para trás e desafio de ontem não pago expira na virada.
+    // Relógio atrasado para antes do dia salvo NÃO sorteia de
+    // novo (mantém o trio salvo até a data alcançar), então
+    // voltar o relógio não farma recompensa; adiantar o
+    // relógio troca o dia como em qualquer jogo local sem
+    // servidor (ressalva conhecida, vetável).
+    //
+    // Save (chaves novas, save antigo abre igual, trio nasce
+    // com progresso 0): "Orbit_Desafio_Dia" (yyyy-MM-dd),
+    // "Orbit_Desafio_<0..2>_Id", "_Base" e "_Pago". O _Pago é
+    // gravado ANTES de creditar (mesmo padrão das conquistas):
+    // reabrir o jogo nunca paga dobrado. Sem PerfilManager
+    // pronto nada é marcado, para a recompensa não se perder.
+    //
+    // Só entram contadores que o jogo já alimenta de verdade
+    // (Registrar* acima). Fora de propósito: melhorOnda (é
+    // recorde, não soma do dia), moedasGanhasTotal (a moeda
+    // do próprio desafio confundiria) e sequenciaVitorias
+    // (zera na derrota, meta do dia ficaria injusta).
+    public class DefinicaoDesafio
+    {
+        public string id;
+        public int meta;
+        public int recompensaXp;
+        public int recompensaMoedas;
+        public System.Func<int> contadorAtual;
+
+        // Textos PT/EN/ES pela tabela do IdiomaOrbit
+        // (chaves "desafio.<id>.nome" / ".desc", {0} = meta).
+        public string Nome => IdiomaOrbit.T("desafio." + id + ".nome");
+        public string Descricao =>
+            IdiomaOrbit.Formatar("desafio." + id + ".desc", meta);
+    }
+
+    public class DesafioAtivo
+    {
+        public DefinicaoDesafio definicao;
+        public int progresso;   // de hoje, com teto na meta
+        public bool concluido;  // já pago (save _Pago)
+
+        public float Fracao => definicao.meta > 0
+            ? Mathf.Clamp01(progresso / (float)definicao.meta)
+            : 0f;
+        public int Percentual => concluido ? 100
+            : Mathf.Min(100, Mathf.FloorToInt(Fracao * 100f));
+    }
+
+    private static List<DefinicaoDesafio> listaDesafios;
+    private const int DesafiosPorDia = 3;
+    private static bool desafiosCarregados = false;
+    private static bool verificandoDesafios = false;
+    private static string desafioDiaSalvo = "";
+    private static readonly string[] desafioIds =
+        new string[DesafiosPorDia];
+    private static readonly int[] desafioBases =
+        new int[DesafiosPorDia];
+    private static readonly bool[] desafioPagos =
+        new bool[DesafiosPorDia];
+
+    // Lista dos 12 desafios possíveis: meta / XP / moedas.
+    // Metas de 1 a 3 partidas boas; ajustar é mexer só aqui
+    // (e nos textos desafio.<id>.* do IdiomaOrbit).
+    private static void MontarDesafios()
+    {
+        listaDesafios = new List<DefinicaoDesafio>
+        {
+            Desafio("vencer_partidas", 2, 30, 120, () => vitorias),
+            Desafio("dominar_postos", 6, 30, 120,
+                () => basesDominadas),
+            Desafio("criar_tropas", 25, 25, 100,
+                () => tropasCriadas),
+            Desafio("derrotar_inimigos", 60, 30, 120,
+                () => inimigosDerrotados),
+            Desafio("usar_poderes", 12, 25, 100,
+                () => poderesUsados),
+            Desafio("curar_medico", 600, 30, 120,
+                () => curaMedicoTotal),
+            Desafio("evoluir_bases", 3, 30, 120,
+                () => basesEvoluidas),
+            Desafio("vencer_livre", 2, 35, 140,
+                () => vitoriasLivre),
+            Desafio("vencer_fases", 2, 35, 140,
+                () => fasesLabirintoVencidas),
+            Desafio("derrubar_nave", 3, 35, 140,
+                () => navesInimigasDerrubadas),
+            Desafio("guardas_neutros", 15, 25, 100,
+                () => guardasNeutrosDerrotados),
+            Desafio("jogar_partidas", 3, 20, 80, () => partidas),
+        };
+    }
+
+    private static DefinicaoDesafio Desafio(string id, int meta,
+        int xpRecompensa, int moedasRecompensa,
+        System.Func<int> contador)
+    {
+        return new DefinicaoDesafio
+        {
+            id = id,
+            meta = meta,
+            recompensaXp = xpRecompensa,
+            recompensaMoedas = moedasRecompensa,
+            contadorAtual = contador
+        };
+    }
+
+    private static DefinicaoDesafio DefinicaoPorId(string id)
+    {
+        if (listaDesafios == null) MontarDesafios();
+        foreach (DefinicaoDesafio d in listaDesafios)
+            if (d.id == id) return d;
+        return null;
+    }
+
+    private static void SalvarDesafios()
+    {
+        PlayerPrefs.SetString("Orbit_Desafio_Dia", desafioDiaSalvo);
+        for (int i = 0; i < DesafiosPorDia; i++)
+        {
+            PlayerPrefs.SetString(
+                "Orbit_Desafio_" + i + "_Id", desafioIds[i] ?? "");
+            PlayerPrefs.SetInt(
+                "Orbit_Desafio_" + i + "_Base", desafioBases[i]);
+            PlayerPrefs.SetInt(
+                "Orbit_Desafio_" + i + "_Pago",
+                desafioPagos[i] ? 1 : 0);
+        }
+        PlayerPrefs.Save();
+    }
+
+    // Garante o trio de hoje (sorteia na virada do dia local,
+    // carrega o salvo ao reabrir, mantém o salvo se o relógio
+    // atrasou). Chamado pela leitura do HUD e pela verificação
+    // que roda junto das conquistas a cada evento real.
+    public static void GarantirDesafiosDoDia()
+    {
+        GarantirCarregado();
+        if (listaDesafios == null) MontarDesafios();
+        string hoje = System.DateTime.Today.ToString(
+            "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        if (!desafiosCarregados)
+        {
+            desafiosCarregados = true;
+            desafioDiaSalvo =
+                PlayerPrefs.GetString("Orbit_Desafio_Dia", "");
+            for (int i = 0; i < DesafiosPorDia; i++)
+            {
+                desafioIds[i] = PlayerPrefs.GetString(
+                    "Orbit_Desafio_" + i + "_Id", "");
+                desafioBases[i] = Mathf.Max(0, PlayerPrefs.GetInt(
+                    "Orbit_Desafio_" + i + "_Base", 0));
+                desafioPagos[i] = PlayerPrefs.GetInt(
+                    "Orbit_Desafio_" + i + "_Pago", 0) == 1;
+            }
+        }
+
+        // Mesmo dia (ou relógio atrasado) com trio válido no
+        // save: mantém como está, sem sortear nem zerar.
+        bool trioValido = desafioDiaSalvo.Length == 10;
+        for (int i = 0; i < DesafiosPorDia && trioValido; i++)
+            trioValido = DefinicaoPorId(desafioIds[i]) != null;
+        if (trioValido &&
+            string.CompareOrdinal(hoje, desafioDiaSalvo) <= 0)
+            return;
+
+        // Dia novo (ou save sem desafios/corrompido): sorteia
+        // o trio determinístico de hoje e fotografa os
+        // contadores como base — progresso nasce em 0.
+        int dias = (System.DateTime.Today -
+            new System.DateTime(2024, 1, 1)).Days;
+        int total = listaDesafios.Count;
+        int baseIndice = ((dias % total) + total) % total;
+        for (int i = 0; i < DesafiosPorDia; i++)
+        {
+            DefinicaoDesafio d =
+                listaDesafios[(baseIndice + i * 5) % total];
+            desafioIds[i] = d.id;
+            desafioBases[i] = Mathf.Max(0, d.contadorAtual());
+            desafioPagos[i] = false;
+        }
+        desafioDiaSalvo = hoje;
+        SalvarDesafios();
+    }
+
+    // Os 3 desafios ativos com o progresso de hoje (HUD da
+    // aba CONQUISTAS lê daqui; só dados reais do save).
+    public static List<DesafioAtivo> DesafiosAtivos
+    {
+        get
+        {
+            GarantirDesafiosDoDia();
+            var ativos = new List<DesafioAtivo>();
+            for (int i = 0; i < DesafiosPorDia; i++)
+            {
+                DefinicaoDesafio d = DefinicaoPorId(desafioIds[i]);
+                if (d == null) continue;
+                int feito = Mathf.Max(0,
+                    d.contadorAtual() - desafioBases[i]);
+                ativos.Add(new DesafioAtivo
+                {
+                    definicao = d,
+                    progresso = Mathf.Min(feito, d.meta),
+                    concluido = desafioPagos[i]
+                });
+            }
+            return ativos;
+        }
+    }
+
+    public static int DesafiosConcluidosHoje
+    {
+        get
+        {
+            GarantirDesafiosDoDia();
+            int total = 0;
+            for (int i = 0; i < DesafiosPorDia; i++)
+                if (desafioPagos[i]) total++;
+            return total;
+        }
+    }
+
+    // Paga os desafios que fecharam a meta. Roda no fim de
+    // VerificarConquistas (todo evento real passa por lá:
+    // captura, tropa, poder, cura, evolução, morte, fim de
+    // partida) e na abertura pelo VerificarConquistasAgora.
+    private static void VerificarDesafios()
+    {
+        if (verificandoDesafios) return;
+        if (PerfilManager.Instance == null) return;
+        GarantirDesafiosDoDia();
+        verificandoDesafios = true;
+        try
+        {
+            bool tocouSom = false;
+            for (int i = 0; i < DesafiosPorDia; i++)
+            {
+                if (desafioPagos[i]) continue;
+                DefinicaoDesafio d = DefinicaoPorId(desafioIds[i]);
+                if (d == null) continue;
+                if (d.contadorAtual() - desafioBases[i] < d.meta)
+                    continue;
+                // Marca e grava ANTES de creditar: reabrir o
+                // jogo (ou cair no meio) nunca paga dobrado.
+                desafioPagos[i] = true;
+                SalvarDesafios();
+                if (d.recompensaMoedas > 0)
+                    PerfilManager.Instance.AdicionarMoedas(
+                        d.recompensaMoedas);
+                EnfileirarToast(IdiomaOrbit.Formatar(
+                    "desafio.toast", d.Nome, d.recompensaXp,
+                    d.recompensaMoedas));
+                if (!tocouSom)
+                {
+                    SonsOrbit.Tocar(SonsOrbit.Som.Captura, 0.9f);
+                    tocouSom = true;
+                }
+                // XP depois do aviso: patente nova entra logo
+                // atrás na mesma fila.
+                AdicionarXp(d.recompensaXp);
+                Salvar();
+            }
+        }
+        finally
+        {
+            verificandoDesafios = false;
+        }
     }
 }

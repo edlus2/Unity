@@ -7678,8 +7678,16 @@ public class HUDXbox : MonoBehaviour
         float altCard = 96f;
         float alturaConteudoGrade =
             linhas * altCard + (linhas - 1) * espGrade;
+        // Desafios diários (24/12): sem tela nova — no filtro
+        // TODAS, o topo da grade rolável ganha o cabeçalho +
+        // os 3 cards de hoje e as famílias descem; nos outros
+        // filtros a grade fica só com as famílias, como antes.
+        bool mostrarDesafios = filtroConquistas == 0;
+        float alturaDesafios = mostrarDesafios
+            ? 30f + 2f * altCard + espGrade + 14f : 0f;
+        alturaConteudoGrade += alturaDesafios;
 
-        if (filtradas.Count == 0)
+        if (filtradas.Count == 0 && !mostrarDesafios)
         {
             GUIStyle stVazio = CriarEstiloLobby(estiloHeaderTexto);
             stVazio.fontSize = FonteTexto(18f);
@@ -7724,6 +7732,10 @@ public class HUDXbox : MonoBehaviour
             scrollPosConquistas,
             new Rect(0f, 0f, conteudoW - 16f, alturaConteudoGrade));
 
+        if (mostrarDesafios)
+            DesenharCardsDesafios(conteudoW - 16f, largCard,
+                altCard, espGrade);
+
         for (int i = 0; i < filtradas.Count; i++)
         {
             ProgressoOrbit.FamiliaConquista c = filtradas[i];
@@ -7732,7 +7744,7 @@ public class HUDXbox : MonoBehaviour
             int linha = i / 2;
             Rect card = new Rect(
                 coluna * (largCard + espGrade),
-                linha * (altCard + espGrade),
+                alturaDesafios + linha * (altCard + espGrade),
                 largCard, altCard);
 
             DesenharPlacaConquista(card, feita);
@@ -7877,6 +7889,147 @@ public class HUDXbox : MonoBehaviour
         }
 
         GUI.EndScrollView();
+    }
+
+    // Cards dos 3 desafios de hoje no topo da grade da aba
+    // CONQUISTAS (filtro TODAS): mesmo card/barra segmentada
+    // das famílias, sem tela nem botão novo. Cabeçalho de
+    // 30 + 2 linhas de card (3 desafios em 2 colunas) + 14
+    // de respiro = a alturaDesafios que a grade reserva.
+    private void DesenharCardsDesafios(float largConteudo,
+        float largCard, float altCard, float espGrade)
+    {
+        var desafios = ProgressoOrbit.DesafiosAtivos;
+
+        GUIStyle stTituloDesafio = CriarEstiloLobby(estiloHeaderTexto);
+        stTituloDesafio.fontSize = FonteTexto(17f);
+        stTituloDesafio.alignment = TextAnchor.MiddleLeft;
+        stTituloDesafio.normal.textColor =
+            new Color(0.55f, 0.95f, 1f);
+        DesenharLabelCaber(new Rect(0f, 0f, largConteudo * 0.45f, 28f),
+            IdiomaOrbit.T("desafio.titulo") + "  (" +
+            ProgressoOrbit.DesafiosConcluidosHoje + "/" +
+            desafios.Count + ")", stTituloDesafio);
+        GUIStyle stSubDesafio = CriarEstiloLobby(estiloHeaderTexto);
+        stSubDesafio.fontSize = FonteTexto(13f);
+        stSubDesafio.fontStyle = FontStyle.Normal;
+        stSubDesafio.alignment = TextAnchor.MiddleRight;
+        stSubDesafio.normal.textColor = new Color(0.82f, 0.90f, 1f);
+        DesenharLabelCaber(new Rect(largConteudo * 0.45f, 0f,
+            largConteudo * 0.55f, 28f),
+            IdiomaOrbit.T("desafio.subtitulo"), stSubDesafio);
+
+        GUIStyle stNomeD = CriarEstiloLobby(estiloHeaderTexto);
+        stNomeD.fontSize = FonteTexto(17f);
+        stNomeD.alignment = TextAnchor.MiddleLeft;
+        stNomeD.normal.textColor = Color.white;
+        GUIStyle stDescD = CriarEstiloLobby(estiloHeaderTexto);
+        stDescD.fontSize = FonteTexto(13f);
+        stDescD.fontStyle = FontStyle.Normal;
+        stDescD.alignment = TextAnchor.MiddleLeft;
+        stDescD.normal.textColor = new Color(0.82f, 0.90f, 1f);
+        GUIStyle stRecompensaD = CriarEstiloLobby(estiloHeaderTexto);
+        stRecompensaD.fontSize = FonteTexto(13f);
+        stRecompensaD.alignment = TextAnchor.MiddleRight;
+        stRecompensaD.normal.textColor = new Color(1f, 0.82f, 0.35f);
+        GUIStyle stFeitoD = CriarEstiloLobby(estiloHeaderTexto);
+        stFeitoD.fontSize = FonteTexto(13f);
+        stFeitoD.alignment = TextAnchor.MiddleRight;
+        stFeitoD.normal.textColor = new Color(0.45f, 1f, 0.60f);
+        GUIStyle stContagemD = CriarEstiloLobby(estiloHeaderTexto);
+        stContagemD.fontSize = FonteTexto(14f);
+        stContagemD.alignment = TextAnchor.MiddleRight;
+        stContagemD.normal.textColor = Color.white;
+
+        for (int i = 0; i < desafios.Count; i++)
+        {
+            ProgressoOrbit.DesafioAtivo d = desafios[i];
+            int coluna = i % 2;
+            int linha = i / 2;
+            Rect card = new Rect(
+                coluna * (largCard + espGrade),
+                30f + linha * (altCard + espGrade),
+                largCard, altCard);
+
+            DesenharPlacaConquista(card, d.concluido);
+            if (d.concluido)
+            {
+                Color corAntD = GUI.color;
+                GUI.color = new Color(0.15f, 0.85f, 0.40f, 0.14f);
+                GUI.DrawTexture(card, texBranca);
+                GUI.color = corAntD;
+                DesenharBordaRetangulo(card,
+                    new Color(0.40f, 1f, 0.55f, 0.90f), 2f);
+            }
+
+            float ladoIcone = Mathf.Min(altCard - 14f, 68f);
+            Rect areaIcone = new Rect(card.x + 14f,
+                card.center.y - ladoIcone / 2f,
+                ladoIcone, ladoIcone);
+            float textoX = card.x + 16f;
+            if (DesenharIconeKit(areaIcone, "Icone_Conquista"))
+                textoX = areaIcone.xMax + 14f;
+            float largTexto = card.xMax - textoX - 16f;
+
+            float nomeH = 24f;
+            float nomeY = card.y + 4f;
+            float descY = nomeY + nomeH + 1f;
+            float descH = 19f;
+            float barraH = 11f;
+            float barraY = card.yMax - barraH - 8f;
+
+            float recompensaW = 196f;
+            string textoNome = (d.concluido ? "★ " : "☆ ") +
+                d.definicao.Nome;
+            stNomeD.fontSize = FonteTexto(17f);
+            AjustarFonteParaCaber(stNomeD, textoNome,
+                largTexto - recompensaW - 10f, 10);
+            DesenharLabelCaber(new Rect(textoX, nomeY,
+                largTexto - recompensaW - 10f, nomeH),
+                textoNome, stNomeD);
+            Rect areaRecompensa = new Rect(
+                card.xMax - 16f - recompensaW, nomeY,
+                recompensaW, nomeH);
+            if (d.concluido)
+            {
+                DesenharLabelCaber(areaRecompensa,
+                    IdiomaOrbit.T("desafio.concluido"), stFeitoD);
+            }
+            else
+            {
+                if (!DesenharIconeKit(new Rect(areaRecompensa.x,
+                        areaRecompensa.y + 2f, 20f, 20f),
+                        "Icone_Moeda"))
+                    areaRecompensa.x -= 24f;
+                string textoRecompensa = "+" +
+                    d.definicao.recompensaXp + " XP • +" +
+                    d.definicao.recompensaMoedas +
+                    (PerfilManager.TudoGratisParaTeste
+                        ? " NO SALDO" : " MOEDAS");
+                AjustarFonteParaCaber(stRecompensaD,
+                    textoRecompensa, recompensaW - 24f, 10);
+                DesenharLabelCaber(areaRecompensa,
+                    IdiomaOrbit.Traduzir(textoRecompensa),
+                    stRecompensaD);
+            }
+
+            stDescD.wordWrap = false;
+            AjustarFonteParaCaber(stDescD, d.definicao.Descricao,
+                largTexto, 9);
+            DesenharLabelCaber(new Rect(textoX, descY,
+                largTexto, descH), d.definicao.Descricao, stDescD);
+
+            float contagemW = 150f;
+            DesenharBarraSegmentadaConquista(
+                new Rect(textoX, barraY,
+                    largTexto - contagemW - 10f, barraH),
+                d.Fracao, d.concluido);
+            DesenharLabelCaber(new Rect(
+                card.xMax - 16f - contagemW, barraY - 5f,
+                contagemW, 22f),
+                d.progresso + " / " + d.definicao.meta + " • " +
+                d.Percentual + "%", stContagemD);
+        }
     }
 
     // Placa do kit desenhado para os cards/filtros das Conquistas;
@@ -10540,6 +10693,16 @@ public class HUDXbox : MonoBehaviour
         // (na Sobrevivencia rendem ate no preparo).
         rendaPorSegundo += GameManager.Instance
             .RendaGeradoresPorSegundo(BaseController.Dono.Jogador);
+        // Bonus de dominancia: entra na renda mostrada (e a
+        // mesma conta do tick no GameManager) e aparece na
+        // linha da renda da placa; o do inimigo tambem, p/
+        // o jogador ver a vantagem do outro lado. Empate e
+        // Sobrevivencia dao 0 e a placa fica como sempre.
+        int bonusDominanciaJogador = GameManager.Instance
+            .BonusDominanciaPorSegundo(BaseController.Dono.Jogador);
+        int bonusDominanciaInimigo = GameManager.Instance
+            .BonusDominanciaPorSegundo(BaseController.Dono.Inimigo);
+        rendaPorSegundo += bonusDominanciaJogador;
 
         // Sobrevivência: sem base central inimiga, a barra
         // vermelha do topo era uma faixa vazia. Agora ela mostra
@@ -10608,12 +10771,27 @@ public class HUDXbox : MonoBehaviour
                 placaEnergia.width - (temIconeEnergiaTopo ? 26f : 0f), 26f),
             GameManager.Instance.recursosJogador.ToString(
                 CultureInfo.InvariantCulture), stEnergiaTopo);
+        // Renda em verde; com a dominancia do inimigo ativa,
+        // a linha fica avermelhada (o +renda ja inclui o
+        // bonus do jogador, quando e dele).
         GUIStyle stRendaTopo = EstiloTextoBatalha(12,
-            new Color(0.55f, 0.95f, 0.75f));
+            bonusDominanciaInimigo > 0
+                ? new Color(1f, 0.62f, 0.45f)
+                : new Color(0.55f, 0.95f, 0.75f));
         stRendaTopo.alignment = TextAnchor.MiddleCenter;
+        string textoRendaTopo = IdiomaOrbit.Traduzir(
+            "+" + rendaPorSegundo + "/s  ENERGIA");
+        if (bonusDominanciaJogador > 0)
+            textoRendaTopo += " · " + IdiomaOrbit.Formatar(
+                "hud.dominanciaJogador", bonusDominanciaJogador);
+        else if (bonusDominanciaInimigo > 0)
+            textoRendaTopo += " · " + IdiomaOrbit.Formatar(
+                "hud.dominanciaInimiga", bonusDominanciaInimigo);
+        EncolherFonteParaCaber(stRendaTopo, textoRendaTopo,
+            placaEnergia.width - 8f, 9);
         GUI.Label(new Rect(placaEnergia.x, placaEnergia.y + 27f,
                 placaEnergia.width, 17f),
-            IdiomaOrbit.Traduzir("+" + rendaPorSegundo + "/s  ENERGIA"), stRendaTopo);
+            textoRendaTopo, stRendaTopo);
 
         // Limite de manutencao (upkeep): unidades moveis que
         // contam (vivas + embarcadas + prontas + fila) sobre o
@@ -12244,6 +12422,28 @@ public class HUDXbox : MonoBehaviour
             estiloRenascendo.fontSize = Mathf.RoundToInt(18f * OpcoesOrbit.FatorTexto);
             DesenharLabelCaber(new Rect(0f, h * 0.34f + 168f, w, 32f),
                 IdiomaOrbit.Traduzir("Renascendo na sua base central..."), estiloRenascendo);
+
+            // Renascimento pago (24/12): preco ao vivo logo abaixo
+            // da contagem, prompt pelo ultimo dispositivo (mesmo
+            // [A]/[Espaco] de pousar, livre enquanto morto). Ciano
+            // = da p/ pagar; vermelho + aviso = falta energia (o
+            // toque so toca o negado, a contagem segue gratis).
+            bool podePagar = lider.PodePagarAcelerarRenascimento;
+            GUIStyle estiloAcelerar = new GUIStyle(estiloHeaderTexto);
+            estiloAcelerar.fontSize =
+                Mathf.RoundToInt(20f * OpcoesOrbit.FatorTexto);
+            estiloAcelerar.normal.textColor = podePagar
+                ? new Color(0.45f, 0.95f, 1f)
+                : new Color(1f, 0.55f, 0.45f);
+            string textoAcelerar = IdiomaOrbit.Formatar(
+                ultimoFoiControle
+                    ? "hud.acelerarRenascimentoControle"
+                    : "hud.acelerarRenascimentoPc",
+                lider.CustoAcelerarRenascimento);
+            if (!podePagar)
+                textoAcelerar += IdiomaOrbit.T("hud.acelerarSemEnergia");
+            DesenharLabelCaber(new Rect(0f, h * 0.34f + 202f, w, 34f),
+                textoAcelerar, estiloAcelerar);
         }
 
         // Alerta de base sob ataque: banner com distância e vida da base,

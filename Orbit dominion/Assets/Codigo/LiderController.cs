@@ -51,6 +51,33 @@ public class LiderController : MonoBehaviour
 
     public int SegundosParaRenascer => estaMorto ? Mathf.CeilToInt(Mathf.Max(0f, tempoRestanteRenascimento)) : 0;
 
+    // Renascimento pago p/ acelerar (estudo AirMech, 24/12): morto,
+    // [A]/[Espaco] (pousar/decolar -- livre enquanto morto, sem
+    // conflito com pausa [Start], poderes [B]/[Y], ordens/fila
+    // [D-pad]/[R3], zoom [LT]/[RT] nem [View] da Sobrevivencia)
+    // volta na hora pagando energia DA PARTIDA (recursosJogador,
+    // nunca moeda do save): 20 por segundo que falta, caindo com a
+    // contagem (100 no comeco dos 5 s, ~2 soldados; esperar sai
+    // gratis). Vale nos 3 modos (o ramo de morto e o mesmo).
+    // Atraso de 0,5 s apos cair: o [A] apertado p/ pousar no
+    // instante da morte nao gasta energia sem querer (vetavel:
+    // zerar a constante). O comandante inimigo NAO acelera: os 5 s
+    // dele sao o respiro de quem derrubou ele, e a IA gastando a
+    // propria energia p/ voltar apagaria essa recompensa.
+    public const int CustoAcelerarRenascimentoPorSegundo = 20;
+    private const float AtrasoAcelerarRenascimento = 0.5f;
+
+    // Preco ao vivo p/ a tela de morte (HUDXbox); 0 = vivo.
+    public int CustoAcelerarRenascimento => estaMorto
+        ? Mathf.Max(1, Mathf.CeilToInt(tempoRestanteRenascimento
+            * CustoAcelerarRenascimentoPorSegundo))
+        : 0;
+
+    public bool PodePagarAcelerarRenascimento => estaMorto
+        && GameManager.Instance != null
+        && GameManager.Instance.recursosJogador
+            >= CustoAcelerarRenascimento;
+
     [Header("Combate e Vida")]
     public float vidaMaxima = 280f;
     public float vidaAtual = 280f;
@@ -494,6 +521,8 @@ public class LiderController : MonoBehaviour
             }
             if (tempoRestanteRenascimento <= 0f)
                 RenascerNaBase();
+            else
+                ProcessarAcelerarRenascimento();
             return;
         }
 
@@ -1912,9 +1941,44 @@ public class LiderController : MonoBehaviour
         AtualizarVisibilidadeVisualNave();
     }
 
+    // [A]/[Espaco] morto: paga e renasce ja pelo MESMO caminho da
+    // contagem (RenascerNaBase: HP cheio e os 2 s de
+    // invulnerabilidade intactos). Sem energia: som de negado e
+    // nada acontece (a contagem segue). Pausado nem chega aqui
+    // (o Update retorna no timeScale 0), entao o [A] da pausa nao
+    // acelera; e o toque que acelera nao vaza como pousar ao
+    // renascer (wasPressedThisFrame, e este quadro retorna aqui).
+    private void ProcessarAcelerarRenascimento()
+    {
+        Gamepad controle = Gamepad.current;
+        bool apertou = Input.GetKeyDown(KeyCode.Space)
+            || Input.GetKeyDown(KeyCode.JoystickButton0)
+            || (controle != null
+                && controle.buttonSouth.wasPressedThisFrame);
+        if (!apertou) return;
+
+        float atraso = Mathf.Min(AtrasoAcelerarRenascimento,
+            tempoRenascimento * 0.5f);
+        if (tempoRenascimento - tempoRestanteRenascimento < atraso)
+            return;
+
+        int custo = CustoAcelerarRenascimento;
+        if (GameManager.Instance == null
+            || GameManager.Instance.recursosJogador < custo)
+        {
+            SonsOrbit.Tocar(SonsOrbit.Som.Negado, 0.5f);
+            return;
+        }
+
+        GameManager.Instance.recursosJogador -= custo;
+        SonsOrbit.Tocar(SonsOrbit.Som.Compra, 0.55f);
+        RenascerNaBase();
+    }
+
     private void RenascerNaBase()
     {
         estaMorto = false;
+        tempoRestanteRenascimento = 0f;
         vidaAtual = vidaMaxima;
         estaVoando = true;
         timerInvulneravel = 2f;

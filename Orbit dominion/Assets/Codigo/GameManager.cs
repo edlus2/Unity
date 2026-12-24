@@ -1972,6 +1972,73 @@ public class GameManager : MonoBehaviour
         return total;
     }
 
+    // =====================================================
+    // BONUS DE DOMINANCIA dos postos (estudo AirMech)
+    // Quem domina MAIS Postos Avancados que o adversario
+    // ganha renda extra progressiva, igual p/ os dois lados
+    // (jogador e IA, no mesmo tick de 1 s da renda):
+    //   +2 de energia/s por posto a mais,
+    //   contando no maximo 2 postos de diferenca
+    //   (teto de +4/s: 2x0, 3x0 e 3x1 pagam o mesmo +4).
+    // Empate (0x0, 1x1...) = bonus 0 p/ os dois: desligado.
+    // O teto e o numero pequeno sao de proposito: o posto
+    // ja rende 10/s e da +4 no limite de tropas, entao a
+    // dominancia e um tempero visivel, nao uma segunda
+    // renda que vira bola de neve irreversivel -- quem esta
+    // atras recupera neutralizando 1 posto (o bonus do
+    // outro cai na hora, ver abaixo).
+    // Conta como dominado so o posto ATIVO, fora da base
+    // central, com dono Jogador/Inimigo e NAO neutralizado:
+    // posto neutralizado/em disputa/recuperando (captura
+    // por infantaria) tem dono Neutro e postoNeutralizado
+    // ligado, entao nao conta p/ ninguem ate a captura
+    // completar. Na Sobrevivencia o bonus e sempre 0:
+    // la os postos sao portais da horda, nao dominaveis.
+    // Sem save/conquista novos: e so renda da partida.
+    // Numeros vetaveis num lugar so, abaixo.
+    // =====================================================
+    public const int BonusDominanciaPorPostoAMais = 2;
+    public const int DiferencaMaximaDominancia = 2;
+
+    // Postos dominados de cada lado (0 e 0 na Sobrevivencia:
+    // portal nao e posto dominado de ninguem).
+    public void ContagemPostosDominados(
+        out int postosJogador, out int postosInimigo)
+    {
+        postosJogador = 0;
+        postosInimigo = 0;
+        if (modoSelecionado == ModoJogo.Sobrevivencia ||
+            todasAsBases == null)
+            return;
+        foreach (BaseController b in todasAsBases)
+        {
+            if (b == null || b.ehBaseCentral ||
+                b.postoNeutralizado ||
+                !b.gameObject.activeInHierarchy ||
+                b.name.StartsWith("Portal_"))
+                continue;
+            if (b.dono == BaseController.Dono.Jogador)
+                postosJogador++;
+            else if (b.dono == BaseController.Dono.Inimigo)
+                postosInimigo++;
+        }
+    }
+
+    // Bonus de renda (energia/s) deste lado agora: 0 em
+    // empate, na Sobrevivencia e p/ dono Neutro.
+    public int BonusDominanciaPorSegundo(BaseController.Dono dono)
+    {
+        if (dono == BaseController.Dono.Neutro) return 0;
+        ContagemPostosDominados(
+            out int postosJogador, out int postosInimigo);
+        int diferenca = dono == BaseController.Dono.Jogador
+            ? postosJogador - postosInimigo
+            : postosInimigo - postosJogador;
+        if (diferenca <= 0) return 0;
+        return Mathf.Min(diferenca, DiferencaMaximaDominancia)
+            * BonusDominanciaPorPostoAMais;
+    }
+
     private void GerarRendaDasBases()
     {
         foreach (BaseController b in todasAsBases)
@@ -1991,6 +2058,14 @@ public class GameManager : MonoBehaviour
         recursosJogador += RendaGeradoresPorSegundo(
             BaseController.Dono.Jogador);
         recursosInimigo += RendaGeradoresPorSegundo(
+            BaseController.Dono.Inimigo);
+        // Bonus de dominancia (postos a mais que o adversario,
+        // teto +4/s; empate = 0). So aqui: GerarRendaDasBases
+        // so roda no Livre/Campanha -- na Sobrevivencia a
+        // renda e a da onda e portal nao conta.
+        recursosJogador += BonusDominanciaPorSegundo(
+            BaseController.Dono.Jogador);
+        recursosInimigo += BonusDominanciaPorSegundo(
             BaseController.Dono.Inimigo);
     }
 
