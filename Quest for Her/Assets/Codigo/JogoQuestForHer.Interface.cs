@@ -347,16 +347,20 @@ namespace QuestForHer
             }
             if (dialogoAberto)
             {
-                DesenharHud();
+                if (tela == Tela.Batalha) DesenharBatalha();
+                else DesenharHud();
                 DesenharDialogo();
+                DesenharTransicao();
                 return;
             }
             if (mensagemAberta || promptAberto)
             {
-                if (tela == Tela.Mapa || tela == Tela.Vilarejo ||
-                    tela == Tela.VilarejoInterno || tela == Tela.Batalha)
+                if (tela == Tela.Batalha) DesenharBatalha();
+                else if (tela == Tela.Mapa || tela == Tela.Vilarejo ||
+                         tela == Tela.VilarejoInterno)
                     DesenharHud();
                 DesenharOverlays();
+                DesenharTransicao();
                 return;
             }
 
@@ -371,6 +375,15 @@ namespace QuestForHer
                 case Tela.Batalha: DesenharBatalha(); break;
                 case Tela.Vitoria: DesenharVitoria(); break;
             }
+            DesenharTransicao();
+        }
+
+        // Fade de transicao (entrar/sair da batalha em outro local)
+        void DesenharTransicao()
+        {
+            if (transicaoAlpha > 0.01f)
+                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height),
+                                TexCor(new Color(0f, 0f, 0f, transicaoAlpha)));
         }
 
         void DesenharHud()
@@ -1065,7 +1078,9 @@ namespace QuestForHer
                                largura - 80f * escalaUI, 90f * escalaUI),
                       "Nível " + save.nivel + "   -   Turnos: " + save.turnos +
                       "   -   Vitórias: " + save.vitorias + "   -   Derrotas: " + save.derrotas +
-                      "\nOuro carregado: " + save.ouro + "   -   No banco: " + save.banco,
+                      "\nOuro carregado: " + save.ouro + "   -   No banco: " + save.banco +
+                      "\n\nQuest for Her - Jornada por Ela\n" +
+                      "Um jogo de Edgar Peixoto, feito com carinho para a familia.",
                       estiloPequenoCentro);
             float bw = (largura - 96f * escalaUI) / 2f;
             if (Botao(new Rect(painel.x + 32f * escalaUI, painel.y + altura - 96f * escalaUI,
@@ -1310,9 +1325,8 @@ namespace QuestForHer
                 Circulo(new Rect(c.x - r, c.y - r * 0.82f, r * 2f, r * 1.64f), cor);
             }
 
-            // Caminhos: pontinhos claros ligando as casas vizinhas
-            Color corCaminho = new Color(0.96f, 0.88f, 0.66f, 0.95f);
-            float ponto = Mathf.Max(2.5f, 5f * escalaUI * mapaZoom);
+            // Caminhos: ligacao continua e larga ponto a ponto
+            // (Lote 5, pedido dele), com borda escura embaixo.
             foreach (CasaDados casa in mapa.Casas)
             {
                 Vector2 a = projetar(casa.x, casa.z);
@@ -1321,13 +1335,11 @@ namespace QuestForHer
                     if (vizinho <= casa.id) continue;
                     CasaDados outra = mapa.Casa(vizinho);
                     Vector2 b = projetar(outra.x, outra.z);
-                    for (int i = 1; i <= 3; i++)
-                    {
-                        Vector2 p = Vector2.Lerp(a, b, i / 4f);
-                        if (vista.Contains(p))
-                            Circulo(new Rect(p.x - ponto / 2f, p.y - ponto / 2f,
-                                             ponto, ponto), corCaminho);
-                    }
+                    if (!vista.Contains(a) && !vista.Contains(b)) continue;
+                    LinhaMapaAlto(a, b, 9f * escalaUI * Mathf.Sqrt(mapaZoom),
+                                  new Color(0.42f, 0.31f, 0.20f, 0.95f));
+                    LinhaMapaAlto(a, b, 6f * escalaUI * Mathf.Sqrt(mapaZoom),
+                                  new Color(0.96f, 0.88f, 0.66f, 0.98f));
                 }
             }
 
@@ -1410,6 +1422,19 @@ namespace QuestForHer
                       "\nRodinha/A: zoom (" + mapaZoom.ToString("0.0") +
                       "x)  •  Direção: deslocar  •  Start/B/Esc: fechar",
                       estiloPequenoCentro);
+        }
+
+        void LinhaMapaAlto(Vector2 a, Vector2 b, float espessura, Color cor)
+        {
+            float comprimento = Vector2.Distance(a, b);
+            if (comprimento < 1f) return;
+            float angulo = Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg;
+            Vector2 meio = (a + b) * 0.5f;
+            GUIUtility.RotateAroundPivot(angulo, meio);
+            GUI.DrawTexture(new Rect(meio.x - comprimento / 2f,
+                                     meio.y - espessura / 2f,
+                                     comprimento, espessura), TexCor(cor));
+            GUIUtility.RotateAroundPivot(-angulo, meio);
         }
 
         Color CorCasaMapaAlto(TipoCasa tipo)

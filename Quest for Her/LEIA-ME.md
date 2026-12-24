@@ -88,6 +88,23 @@ na Bolsa.
   gelo, sombras roxas), marcos grandes, interface madeira/dourado.
   Provisório por código até os FBX — sem promessa de igualar a imagem.
 
+## Lote 5
+
+- **Batalha em outro local**: caiu em casa de batalha/arena/chefe,
+  fade para uma arena separada vista de lado (herói à esquerda,
+  monstro à direita, chão e fundo do bioma), painéis dos dois no
+  topo, comandos ATACAR/MAGIA/DEFENDER/ITEM/FUGIR e narração
+  embaixo, animações de golpe/magia, dano subindo, crítico e
+  banner de chefe. Volta ao mapa na mesma casa.
+- **Caminhos ligando os pontos**: estrada larga com borda ligando
+  casa a casa, setas nas bifurcações, ligação possível acesa ao
+  andar, rastro brilhante do turno e linhas contínuas no Mapa do alto.
+- **Marcos trocáveis**: FBX em `Modelos3D/Decoracoes/` (nomes no
+  LEIA-ME de lá) entram sozinhos; sem arquivo, provisório por código.
+- **História encenada**: abertura do rapto (pulável com B/Esc),
+  conversa com cada chefe, chave brilhando ao conquistar,
+  fechaduras do portão acendendo e resgate com a família reunida.
+
 ## Continua funcionando
 
 Batalha por turnos, arenas com recompensa única, mercado, ferreiro,
@@ -101,7 +118,7 @@ automático e sons sintetizados.
 Quest for Her/
   Assets/Codigo/   DadosQuest, EntradaQuest (Input System), MapaQuest,
                    ModelosQuest, RoletaQuest, SonsQuest, JogoQuestForHer
-                   (+ Interface/Vilarejo/Batalha)
+                   (+ Interface/Vilarejo/Batalha/Historia)
   Assets/Scenes/Principal.unity
   Assets/Resources/Mapa/mapa.json        grafo das 423 casas
   Assets/Resources/Modelos3D/            FBX (nomes nos LEIA-ME de lá)

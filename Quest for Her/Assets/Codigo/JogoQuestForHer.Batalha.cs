@@ -19,6 +19,33 @@ namespace QuestForHer
         bool mostrandoItensBatalha;
         int turnoBatalha;
         GameObject anelBatalha;
+        // Lote 5: batalha em outro local (arena separada, vista de
+        // lado), transicao com fade, banner de chefe e dano subindo.
+        float transicaoAlpha;
+        string bannerChefe = "";
+        float bannerTimer;
+        readonly List<string> danoTextos = new List<string>();
+        readonly List<Vector3> danoPosicoes = new List<Vector3>();
+        readonly List<float> danoTempos = new List<float>();
+        readonly List<Color> danoCores = new List<Color>();
+
+        void MostrarDanoFlutuante(Vector3 posMundo, string texto, Color cor)
+        {
+            danoTextos.Add(texto);
+            danoPosicoes.Add(posMundo + new Vector3(0f, 4.2f, 0f));
+            danoTempos.Add(Time.time);
+            danoCores.Add(cor);
+        }
+
+        static Vector3 PosHeroiArena
+        {
+            get { return MapaQuest.CentroArenaBatalha + new Vector3(-7.5f, 0.10f, 0f); }
+        }
+
+        static Vector3 PosInimigoArena
+        {
+            get { return MapaQuest.CentroArenaBatalha + new Vector3(7.5f, 0.10f, 0f); }
+        }
 
         void AdicionarLog(string texto)
         {
@@ -34,19 +61,59 @@ namespace QuestForHer
             regiaoBatalha = casa.regiao;
             turnoBatalha = 0;
             mostrandoItensBatalha = false;
-            batalhaOcupada = false;
+            batalhaOcupada = true;
             logBatalha.Clear();
+            StartCoroutine(TransicaoParaBatalha(novoInimigo, intro));
+        }
+
+        // Caiu em casa de batalha: fade e vai para outro local, a
+        // arena separada com o chao/fundo do bioma (pedido dele).
+        IEnumerator TransicaoParaBatalha(Inimigo novoInimigo, string intro)
+        {
+            sons.Tocar("golpe");
+            float tempo = 0f;
+            while (tempo < 0.38f)
+            {
+                tempo += Time.deltaTime;
+                transicaoAlpha = Mathf.Clamp01(tempo / 0.38f);
+                yield return null;
+            }
+            transicaoAlpha = 1f;
+            mapa.CriarArenaBatalha(regiaoBatalha);
+            mapa.DefinirMapaVisivel(false);
+            mapa.DefinirVilarejoInternoVisivel(false);
+            heroiT.position = PosHeroiArena;
+            heroiT.rotation = Quaternion.Euler(0f, 90f, 0f);
             DefinirInimigo(novoInimigo);
-            if (anelBatalha != null) Destroy(anelBatalha);
-            Vector3 meio = (heroiT.position + inimigoObj.transform.position) * 0.5f;
-            anelBatalha = ModelosQuest.Primitivo(PrimitiveType.Cylinder, transform,
-                "AnelBatalha", new Vector3(meio.x, 0.16f, meio.z),
-                new Vector3(13f, 0.14f, 13f),
-                Catalogo.CoresRegiao[Mathf.Clamp(casa.regiao, 0, 6)], 0.22f);
             tela = Tela.Batalha;
             cameraSnap = true;
             AdicionarLog(intro);
-            sons.Tocar("golpe");
+            if (tipoBatalha >= 2)
+            {
+                bannerChefe = novoInimigo.nome;
+                bannerTimer = Time.time + 2.6f;
+                sons.Tocar("portao");
+            }
+            tempo = 0f;
+            while (tempo < 0.38f)
+            {
+                tempo += Time.deltaTime;
+                transicaoAlpha = 1f - Mathf.Clamp01(tempo / 0.38f);
+                yield return null;
+            }
+            transicaoAlpha = 0f;
+            if (tipoBatalha >= 2)
+            {
+                // Conversa com o chefe antes da luta; comandos so
+                // liberam quando o dialogo termina.
+                MostrarDialogoHistoria(novoInimigo.nome,
+                    FalasDoChefe(tipoBatalha, regiaoBatalha),
+                    delegate { batalhaOcupada = false; });
+            }
+            else
+            {
+                batalhaOcupada = false;
+            }
         }
 
         void DefinirInimigo(Inimigo novoInimigo)
@@ -56,16 +123,9 @@ namespace QuestForHer
             inimigoObj = ModelosQuest.CriarMonstro(inimigo.def,
                                                   inimigo.ehChefe || inimigo.ehElite);
             inimigoObj.transform.SetParent(transform, false);
-            Vector3 frente = heroiT.forward;
-            frente.y = 0f;
-            if (frente.sqrMagnitude < 0.01f) frente = Vector3.forward;
-            frente.Normalize();
-            Vector3 pos = heroiT.position + frente * 7.6f;
-            pos.y = 0.10f;
-            inimigoObj.transform.position = pos;
-            inimigoObj.transform.rotation =
-                Quaternion.LookRotation((heroiT.position - pos).normalized);
-            heroiT.rotation = Quaternion.LookRotation(frente);
+            inimigoObj.transform.localScale = Vector3.one * 1.30f;
+            inimigoObj.transform.position = PosInimigoArena;
+            inimigoObj.transform.rotation = Quaternion.Euler(0f, -90f, 0f);
         }
 
         void IniciarBatalhaComum(CasaDados casa)
@@ -206,16 +266,48 @@ namespace QuestForHer
             Vector3 posOriginal = heroiT.position;
             if (!magia && inimigoObj != null)
             {
-                Vector3 direcao = inimigoObj.transform.position - posOriginal;
-                direcao.y = 0f;
-                Vector3 avancar = posOriginal + direcao.normalized * 1.6f;
+                // Avanca ate o monstro e golpeia com arco da arma
+                Vector3 avancar = inimigoObj.transform.position + new Vector3(-3.1f, 0f, 0f);
+                avancar.y = posOriginal.y;
                 float tempo = 0f;
-                while (tempo < 0.18f)
+                while (tempo < 0.30f)
                 {
                     tempo += Time.deltaTime;
-                    heroiT.position = Vector3.Lerp(posOriginal, avancar, tempo / 0.18f);
+                    heroiT.position = Vector3.Lerp(posOriginal, avancar, tempo / 0.30f);
                     yield return null;
                 }
+                GameObject arco = ModelosQuest.Primitivo(PrimitiveType.Cube, transform,
+                    "ArcoGolpe", inimigoObj.transform.position + new Vector3(-1.2f, 2.4f, 0f),
+                    new Vector3(0.22f, 4.6f, 0.22f),
+                    new Color(1f, 0.95f, 0.75f), 1.1f, new Vector3(0f, 0f, 55f));
+                yield return new WaitForSeconds(0.16f);
+                Destroy(arco);
+            }
+            else if (magia && inimigoObj != null)
+            {
+                // Projetil de magia na cor do elemento da regiao
+                Color corMagia = regiaoBatalha >= 1 && regiaoBatalha <= 5
+                    ? Catalogo.CoresChave[regiaoBatalha - 1]
+                    : new Color(0.65f, 0.45f, 1f);
+                GameObject projetil = ModelosQuest.Primitivo(PrimitiveType.Sphere,
+                    transform, "ProjetilMagia",
+                    posOriginal + new Vector3(1.6f, 2.6f, 0f),
+                    new Vector3(1.05f, 1.05f, 1.05f), corMagia, 1.2f);
+                Vector3 de = projetil.transform.position;
+                Vector3 para = inimigoObj.transform.position + new Vector3(0f, 2.4f, 0f);
+                float tempo = 0f;
+                while (tempo < 0.34f)
+                {
+                    tempo += Time.deltaTime;
+                    float frac = Mathf.Clamp01(tempo / 0.34f);
+                    Vector3 pos = Vector3.Lerp(de, para, frac);
+                    pos.y += Mathf.Sin(frac * Mathf.PI) * 1.4f;
+                    projetil.transform.position = pos;
+                    yield return null;
+                }
+                projetil.transform.localScale = Vector3.one * 2.6f;
+                yield return new WaitForSeconds(0.14f);
+                Destroy(projetil);
             }
             else
             {
@@ -223,12 +315,19 @@ namespace QuestForHer
             }
 
             int dano = Regras.DanoDoHeroi(save, inimigo, magia);
+            bool critico = Random.value < 0.12f;
+            if (critico) dano = Mathf.RoundToInt(dano * 1.6f);
             inimigo.hp -= dano;
             bool fraqueza = (inimigo.def.fraqueza == 1) == magia;
             sons.Tocar(magia ? "magia" : "golpe");
-            AdicionarLog((magia ? "Magia" : "Ataque") + " de " + NomeHeroi() +
-                         ": " + dano + " de dano em " + inimigo.nome +
+            AdicionarLog(NomeHeroi() + (magia ? " lancou magia" : " atacou") +
+                         (critico ? " - CRITICO!" : "") + ": " + dano +
+                         " de dano em " + inimigo.nome +
                          (fraqueza ? " (fraqueza!)" : "") + ".");
+            if (inimigoObj != null)
+                MostrarDanoFlutuante(inimigoObj.transform.position,
+                    (critico ? "CRITICO " : "") + "-" + dano,
+                    critico ? new Color(1f, 0.85f, 0.25f) : Color.white);
 
             if (inimigoObj != null)
             {
@@ -277,12 +376,35 @@ namespace QuestForHer
             else
             {
                 bool especial = turnoBatalha % 3 == 0;
+                // O monstro avanca ate o heroi para golpear
+                if (inimigoObj != null)
+                {
+                    Vector3 posMonstro = inimigoObj.transform.position;
+                    Vector3 perto = heroiT.position + new Vector3(3.1f, 0f, 0f);
+                    perto.y = posMonstro.y;
+                    float tAvanco = 0f;
+                    while (tAvanco < 0.30f)
+                    {
+                        tAvanco += Time.deltaTime;
+                        inimigoObj.transform.position =
+                            Vector3.Lerp(posMonstro, perto, tAvanco / 0.30f);
+                        yield return null;
+                    }
+                    yield return new WaitForSeconds(0.14f);
+                    inimigoObj.transform.position = posMonstro;
+                }
                 int dano = Regras.DanoDoInimigo(save, inimigo, especial, defendendo);
+                bool criticoInimigo = Random.value < 0.08f;
+                if (criticoInimigo) dano = Mathf.RoundToInt(dano * 1.5f);
                 save.hp -= dano;
                 sons.Tocar("dano");
                 AdicionarLog(inimigo.nome + (especial ? " usou um golpe especial" : " atacou") +
-                             ": " + dano + " de dano em você" +
+                             (criticoInimigo ? " - CRITICO!" : "") + ": " + dano +
+                             " de dano em você" +
                              (defendendo ? " (defesa reduziu)" : "") + ".");
+                MostrarDanoFlutuante(heroiT.position,
+                    (criticoInimigo ? "CRITICO " : "") + "-" + dano,
+                    new Color(1f, 0.45f, 0.40f));
                 if (inimigo.def.chanceVeneno > 0f && !save.envenenado &&
                     Random.value < inimigo.def.chanceVeneno)
                 {
@@ -416,7 +538,7 @@ namespace QuestForHer
             else if (tipoBatalha == 2)
             {
                 save.chaves[regiaoBatalha - 1] = true;
-                sons.Tocar("chave");
+                MostrarChaveConquistada(regiaoBatalha);
                 texto += RegistrarProgressoMissao(2, regiaoBatalha);
                 titulo = Catalogo.NomesChave[regiaoBatalha - 1] + " conquistada!";
                 texto += "\n\nVocê agora tem " + save.TotalChaves + " de 5 chaves.\n" +
@@ -432,7 +554,7 @@ namespace QuestForHer
                 depois = delegate
                 {
                     EncerrarBatalhaParaMapa();
-                    MostrarFilhaAoLado();
+                    MostrarFamiliaReunida();
                     tela = Tela.Vitoria;
                 };
             }
@@ -476,6 +598,13 @@ namespace QuestForHer
             inimigo = null;
             mostrandoItensBatalha = false;
             batalhaOcupada = false;
+            bannerChefe = "";
+            danoTextos.Clear(); danoPosicoes.Clear();
+            danoTempos.Clear(); danoCores.Clear();
+            mapa.DestruirArenaBatalha();
+            mapa.DefinirMapaVisivel(true);
+            mapa.DefinirVilarejoInternoVisivel(false);
+            PosicionarHeroiNaCasa(save.casaAtual);
             tela = Tela.Mapa;
             estadoMapa = EstadoMapa.AguardandoRoleta;
             cameraSnap = true;
@@ -483,54 +612,115 @@ namespace QuestForHer
         }
 
         // ---------------- Interface da batalha ----------------
-
+        // Lote 5, no espirito das referencias dele (sem copiar arte):
+        // paineis dos dois no topo, caixa de comandos e caixa de
+        // narracao embaixo. Sem HUD do mapa por cima.
         void DesenharBatalha()
         {
-            DesenharHud();
             if (inimigo == null) return;
+            float margem = 16f * escalaUI;
+            float painelW = Mathf.Min(470f * escalaUI, Screen.width * 0.46f);
+            float painelH = 118f * escalaUI;
 
-            // Painel do inimigo
-            float painelW = Mathf.Min(460f * escalaUI, Screen.width * 0.46f);
-            Rect painelInimigo = new Rect(Screen.width - painelW - 16f * escalaUI,
-                                          176f * escalaUI, painelW, 104f * escalaUI);
-            Painel(painelInimigo);
+            // Painel do heroi (topo-esquerda)
+            Rect painelHeroi = new Rect(margem, margem, painelW, painelH);
+            PainelMadeira(painelHeroi);
+            DesenharRetrato(new Rect(painelHeroi.x + 10f * escalaUI,
+                                     painelHeroi.y + 9f * escalaUI,
+                                     100f * escalaUI, 100f * escalaUI));
+            float hx = painelHeroi.x + 124f * escalaUI;
+            float hw = painelW - 140f * escalaUI;
+            GUI.Label(new Rect(hx, painelHeroi.y + 8f * escalaUI, hw, 30f * escalaUI),
+                      NomeHeroi() + "  Nv. " + save.nivel, estiloTexto);
+            Barra(new Rect(hx, painelHeroi.y + 42f * escalaUI, hw, 24f * escalaUI),
+                  (float)Mathf.Max(0, save.hp) / Regras.HpMax(save),
+                  new Color(0.35f, 0.82f, 0.38f),
+                  "HP " + Mathf.Max(0, save.hp) + "/" + Regras.HpMax(save));
+            Barra(new Rect(hx, painelHeroi.y + 72f * escalaUI, hw, 24f * escalaUI),
+                  (float)save.mp / Regras.MpMax(save),
+                  new Color(0.30f, 0.55f, 0.95f),
+                  "Magia " + save.mp + "/" + Regras.MpMax(save) +
+                  (save.envenenado ? "  ENVENENADO" : ""));
+
+            // Painel do inimigo (topo-direita)
+            Rect painelInimigo = new Rect(Screen.width - painelW - margem,
+                                          margem, painelW, painelH);
+            PainelMadeira(painelInimigo);
             string selo = tipoBatalha == 3 ? "CHEFE FINAL"
                 : tipoBatalha == 2 ? "SUBCHEFE - " + Catalogo.NomesChave[regiaoBatalha - 1]
                 : tipoBatalha == 1 ? (arenaEtapa >= 3 ? "ELITE DA ARENA"
                                         : "ARENA - horda " + (arenaEtapa + 1) + "/4")
                 : Catalogo.NomesRegiao[regiaoBatalha];
-            GUI.Label(new Rect(painelInimigo.x + 16f * escalaUI, painelInimigo.y + 8f * escalaUI,
+            GUI.Label(new Rect(painelInimigo.x + 16f * escalaUI,
+                               painelInimigo.y + 8f * escalaUI,
                                painelW - 32f * escalaUI, 34f * escalaUI),
                       inimigo.nome, estiloTexto);
-            GUI.Label(new Rect(painelInimigo.x + 16f * escalaUI, painelInimigo.y + 40f * escalaUI,
+            GUI.Label(new Rect(painelInimigo.x + 16f * escalaUI,
+                               painelInimigo.y + 42f * escalaUI,
                                painelW - 32f * escalaUI, 26f * escalaUI),
                       selo, estiloPequeno);
-            Barra(new Rect(painelInimigo.x + 16f * escalaUI, painelInimigo.y + 68f * escalaUI,
-                           painelW - 32f * escalaUI, 24f * escalaUI),
+            Barra(new Rect(painelInimigo.x + 16f * escalaUI,
+                           painelInimigo.y + 74f * escalaUI,
+                           painelW - 32f * escalaUI, 26f * escalaUI),
                   (float)Mathf.Max(0, inimigo.hp) / inimigo.hpMax,
                   new Color(0.88f, 0.30f, 0.25f),
                   "HP " + Mathf.Max(0, inimigo.hp) + "/" + inimigo.hpMax);
 
-            // Registro da batalha
-            float logW = Mathf.Min(640f * escalaUI, Screen.width * 0.56f);
-            float logH = 196f * escalaUI;
-            Rect painelLog = new Rect(16f * escalaUI, Screen.height - logH - 16f * escalaUI,
-                                      logW, logH);
+            // Banner dramatico do chefe
+            if (!string.IsNullOrEmpty(bannerChefe) && Time.time < bannerTimer)
+            {
+                float bw2 = Mathf.Min(900f * escalaUI, Screen.width * 0.9f);
+                Rect banner = new Rect((Screen.width - bw2) / 2f,
+                                       Screen.height * 0.30f, bw2, 110f * escalaUI);
+                Painel(banner, true);
+                GUI.Label(banner, bannerChefe.ToUpper(), estiloTitulo);
+            }
+
+            // Dano flutuante subindo
+            for (int i = danoTextos.Count - 1; i >= 0; i--)
+            {
+                float idade = Time.time - danoTempos[i];
+                if (idade > 1.15f)
+                {
+                    danoTextos.RemoveAt(i); danoPosicoes.RemoveAt(i);
+                    danoTempos.RemoveAt(i); danoCores.RemoveAt(i);
+                    continue;
+                }
+                Vector3 telaPos = cam.WorldToScreenPoint(
+                    danoPosicoes[i] + Vector3.up * idade * 2.2f);
+                if (telaPos.z < 0f) continue;
+                Color corAntiga = GUI.color;
+                Color cor = danoCores[i];
+                cor.a = 1f - idade / 1.15f;
+                GUI.color = cor;
+                GUI.Label(new Rect(telaPos.x - 110f * escalaUI,
+                                   Screen.height - telaPos.y - 20f * escalaUI,
+                                   220f * escalaUI, 40f * escalaUI),
+                          danoTextos[i], estiloSubtitulo);
+                GUI.color = corAntiga;
+            }
+
+            // Narracao embaixo (caixa de texto da acao)
+            float caixaH = 206f * escalaUI;
+            float logW = Mathf.Min(700f * escalaUI, Screen.width * 0.58f);
+            Rect painelLog = new Rect(margem, Screen.height - caixaH - margem,
+                                      logW, caixaH);
             Painel(painelLog, true);
-            int inicio = Mathf.Max(0, logBatalha.Count - 7);
+            int inicio = Mathf.Max(0, logBatalha.Count - 6);
             string textoLog = "";
             for (int i = inicio; i < logBatalha.Count; i++)
                 textoLog += logBatalha[i] + "\n";
-            GUI.Label(new Rect(painelLog.x + 16f * escalaUI, painelLog.y + 10f * escalaUI,
-                               logW - 32f * escalaUI, logH - 20f * escalaUI),
-                      textoLog, estiloPequeno);
+            GUI.Label(new Rect(painelLog.x + 18f * escalaUI,
+                               painelLog.y + 12f * escalaUI,
+                               logW - 36f * escalaUI, caixaH - 24f * escalaUI),
+                      textoLog, estiloTexto);
 
-            // Acoes
-            float acoesW = Mathf.Min(430f * escalaUI, Screen.width * 0.40f);
-            Rect painelAcoes = new Rect(Screen.width - acoesW - 16f * escalaUI,
-                                        Screen.height - logH - 16f * escalaUI,
-                                        acoesW, logH);
-            Painel(painelAcoes);
+            // Comandos (ATACAR / MAGIA / DEFENDER / ITEM / FUGIR)
+            float acoesW = Screen.width - logW - margem * 3f;
+            Rect painelAcoes = new Rect(painelLog.xMax + margem,
+                                        Screen.height - caixaH - margem,
+                                        acoesW, caixaH);
+            PainelMadeira(painelAcoes);
             GUI.enabled = !batalhaOcupada;
             if (mostrandoItensBatalha)
             {
@@ -539,23 +729,23 @@ namespace QuestForHer
                 {
                     GUI.enabled = !batalhaOcupada && save.itens[i] > 0 && i != 4;
                     if (Botao(new Rect(painelAcoes.x + 14f * escalaUI, y,
-                                       acoesW - 28f * escalaUI, 32f * escalaUI),
+                                       acoesW - 28f * escalaUI, 30f * escalaUI),
                               Catalogo.Itens[i].nome + "  x" + save.itens[i] +
                               (i == 4 ? " (não usa em batalha)" : "")))
                     {
                         AcaoItemBatalha(i);
                     }
-                    y += 38f * escalaUI;
+                    y += 34f * escalaUI;
                 }
                 GUI.enabled = !batalhaOcupada;
                 if (Botao(new Rect(painelAcoes.x + 14f * escalaUI, y,
-                                   acoesW - 28f * escalaUI, 32f * escalaUI), "VOLTAR"))
+                                   acoesW - 28f * escalaUI, 30f * escalaUI), "VOLTAR"))
                     mostrandoItensBatalha = false;
             }
             else
             {
                 float bw = (acoesW - 42f * escalaUI) / 2f;
-                float bh = 58f * escalaUI;
+                float bh = 56f * escalaUI;
                 float x0 = painelAcoes.x + 14f * escalaUI;
                 float y0 = painelAcoes.y + 14f * escalaUI;
                 if (Botao(new Rect(x0, y0, bw, bh), "ATACAR", true))
@@ -572,7 +762,7 @@ namespace QuestForHer
                     mostrandoItensBatalha = true;
                 GUI.enabled = !batalhaOcupada && tipoBatalha == 0;
                 if (Botao(new Rect(x0, y0 + (bh + 12f * escalaUI) * 2f,
-                                   acoesW - 28f * escalaUI, bh - 8f * escalaUI),
+                                   acoesW - 28f * escalaUI, bh - 10f * escalaUI),
                           tipoBatalha == 0 ? "FUGIR" : "SEM FUGA NESTA BATALHA"))
                     AcaoFugir();
                 GUI.enabled = true;

@@ -1,5 +1,18 @@
-# Decoracoes
+# Decoracoes — marcos trocáveis (Lote 5)
 
-Reservada para decorações futuras dos biomas. Hoje as decorações são
-primitivas geradas por código (`Assets/Codigo/MapaQuest.cs`) e esta
-pasta ainda não é lida pelo jogo.
+Coloque aqui os FBX dos marcos com o nome exato abaixo. Com o
+arquivo no lugar, o jogo usa o modelo 3D no mapa; sem ele, usa o
+provisório por código. Tamanho e origem são normalizados pelo
+código (altura alvo indicada), modelo de frente (+Z), base no chão.
+
+| Arquivo | Onde aparece | Altura alvo |
+|---|---|---|
+| `Marco_CasaHeroi.fbx` | Casa do herói atrás do ponto inicial | 9 m |
+| `Marco_CasteloLava.fbx` | Atrás do chefe do Vulcão | 15 m |
+| `Marco_TemploEsfinge.fbx` | Atrás do chefe do Deserto | 13 m |
+| `Marco_FarolFortaleza.fbx` | Atrás do chefe das Ilhas | 16 m |
+| `Marco_ArvoreSagrada.fbx` | Atrás do chefe da Floresta | 17 m |
+| `Marco_PalacioGelo.fbx` | Atrás do chefe do Gelo | 16 m |
+
+O Portão das 5 Chaves continua em `Vilarejo/Portao_CincoChaves.fbx`
+(agora no lugar certo, atrás da porta que desce ao abrir).

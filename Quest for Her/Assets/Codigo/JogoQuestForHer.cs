@@ -203,7 +203,7 @@ namespace QuestForHer
                 roleta.Mostrar(tela == Tela.Mapa && !mapaMundiAberto && !menuPausa &&
                                !mensagemAberta && !promptAberto && !bauAberto);
             if (pedestalHeroi != null)
-                pedestalHeroi.SetActive(tela == Tela.Mapa || tela == Tela.Batalha);
+                pedestalHeroi.SetActive(tela == Tela.Mapa);
         }
 
         void AtualizarCamera()
@@ -217,12 +217,13 @@ namespace QuestForHer
                 alvo = new Vector3(0f, 0f, -4f);
                 posicaoDesejada = alvo + new Vector3(Mathf.Sin(ang) * 74f, 50f, -Mathf.Cos(ang) * 74f);
             }
-            else if (tela == Tela.Batalha && inimigoObj != null && heroiT != null)
+            else if (tela == Tela.Batalha)
             {
-                Vector3 meio = (heroiT.position + inimigoObj.transform.position) * 0.5f;
-                alvo = meio + Vector3.up * 1.2f;
-                float yaw = heroiT.eulerAngles.y;
-                posicaoDesejada = meio + Quaternion.Euler(0f, yaw, 0f) * new Vector3(9f, 9.5f, -13f) * zoom;
+                // Batalha em outro local, vista de lado (Lote 5):
+                // heroi a esquerda, monstro a direita, fundo do bioma.
+                alvo = MapaQuest.CentroArenaBatalha + new Vector3(0f, 2.6f, 0f);
+                posicaoDesejada = MapaQuest.CentroArenaBatalha +
+                    new Vector3(0f, 7.5f, -25f) * zoom;
             }
             else if (heroiT != null)
             {
@@ -332,6 +333,8 @@ namespace QuestForHer
             {
                 if (!overlayRecente && EntradaQuest.Confirmar)
                     AvancarDialogo();
+                else if (!overlayRecente && historiaAtiva && EntradaQuest.Voltar)
+                    EncerrarDialogoHistoria(); // pula a cena
                 return;
             }
             if (bauAberto)
@@ -559,12 +562,8 @@ namespace QuestForHer
             cameraSnap = true;
             Salvar();
             tela = Tela.Mapa;
-            MostrarMensagem("Jornada por Ela",
-                "O Soberano das Sombras raptou sua filha e a levou para a fortaleza " +
-                "no topo do mundo.\n\nColete as 5 chaves derrotando os chefes das " +
-                "regiões, abra o Portão das 5 Chaves ao norte e resgate-a.\n\n" +
-                "Gire a roleta 3D com A/Enter e ande casa a casa com as setas, " +
-                "WASD, analógico ou D-pad. Start abre o mapa-múndi. Boa jornada!");
+            mapa.LimparRastro();
+            IniciarAberturaHistoria();
         }
 
         void ContinuarJogo()
@@ -728,6 +727,7 @@ namespace QuestForHer
             if (estadoMapa != EstadoMapa.AguardandoRoleta || tela != Tela.Mapa) return;
             if (mensagemAberta || promptAberto || menuPausa || bauAberto || mapaMundiAberto) return;
             RemoverViajanteVisual(); // o viajante fica para tras
+            mapa.LimparRastro(); // rastro novo a cada turno
             int valor = UnityEngine.Random.Range(1, 7);
             int bonus = (save.habilidades[1] ? 1 : 0) +      // Passo Leve
                         (EventoAtivo(2) ? 1 : 0);            // Vento a Favor
@@ -842,7 +842,7 @@ namespace QuestForHer
                 // analogico ou D-pad). Cada toque = um passo.
                 opcoesCaminho = opcoes;
                 estadoMapa = EstadoMapa.EscolhendoCaminho;
-                mapa.DestacarCasas(opcoes);
+                mapa.DestacarCasas(opcoes, save.casaAtual);
                 int destinoId = -1;
                 while (destinoId < 0)
                 {
@@ -867,7 +867,9 @@ namespace QuestForHer
                 mapa.LimparDestaques();
                 estadoMapa = EstadoMapa.Movendo;
 
+                int casaDeOndeVeio = save.casaAtual;
                 yield return StartCoroutine(AndarAteCasa(destinoId));
+                mapa.MarcarRastro(casaDeOndeVeio, destinoId);
                 passosRestantes--;
 
                 CasaDados chegou = mapa.Casa(save.casaAtual);
@@ -956,8 +958,24 @@ namespace QuestForHer
         IEnumerator AbrirPortaoAnimacao()
         {
             sons.Tocar("portao");
-            sons.Tocar("chave");
             Toast("As 5 chaves se encaixam... o Portão das 5 Chaves se abre!");
+            // As 5 fechaduras acendem uma a uma, na cor de cada chave
+            CasaDados casaPortao = null;
+            foreach (CasaDados c in mapa.Casas)
+                if (c.TipoEnum == TipoCasa.Portao) casaPortao = c;
+            var fechaduras = new List<GameObject>();
+            if (casaPortao != null)
+            {
+                for (int i = 0; i < 5; i++)
+                {
+                    sons.Tocar("chave");
+                    fechaduras.Add(ModelosQuest.Primitivo(PrimitiveType.Sphere,
+                        transform, "FechaduraAcesa" + i,
+                        casaPortao.Posicao + new Vector3(-4.8f + i * 2.4f, 7.6f, -1.8f),
+                        new Vector3(1.15f, 1.15f, 1.15f), Catalogo.CoresChave[i], 1.3f));
+                    yield return new WaitForSeconds(0.38f);
+                }
+            }
             float tempo = 0f;
             Vector3 pos = mapa.PortaPortao.transform.localPosition;
             while (tempo < 1.4f)
@@ -968,6 +986,8 @@ namespace QuestForHer
                 mapa.PortaPortao.transform.localPosition = pos;
                 yield return null;
             }
+            foreach (GameObject f in fechaduras)
+                if (f != null) Destroy(f);
             save.portaoAberto = true;
             mapa.DefinirPortaoAberto(true);
             Salvar();
@@ -1476,7 +1496,12 @@ namespace QuestForHer
             sons.Tocar("clique");
             dialogoIndice++;
             if (dialogoIndice >= dialogoFalas.Count)
-                dialogoAberto = false;
+            {
+                if (aoTerminarDialogo != null || historiaAtiva)
+                    EncerrarDialogoHistoria();
+                else
+                    dialogoAberto = false;
+            }
         }
 
         // Filha ao lado do heroi no resgate (tela de vitoria)
