@@ -30,6 +30,12 @@ namespace QuestForHer
     // saturado/escuro nas sombras, estrada de terra marrom cheia
     // com sulco forte e centro sem lavar, agua/gelo/areia com
     // mais contraste) p/ nao regredir sem o zip extraido.
+    // Lote 13 (foto-alvo do Edlu): fallback acompanha o kit --
+    // grama do vilarejo amarelada de sol e menos verde-limao,
+    // estrada de terra bege arenosa com meio-fio de pedra cinza
+    // segmentado nas laterais (sem faixa branca: pedra com
+    // junta escura) e sulco de roda fraco; estrada de pedra
+    // ganha o mesmo meio-fio mais fundo.
     // Lote 12: fallback acompanha o kit regerado -- manchas
     // grandes de sol/sombra, placas (celulas periodicas) em
     // basalto/gelo/sombras/pedra/calcamento com lava/roxo so em
@@ -393,24 +399,24 @@ namespace QuestForHer
                 float t = Fbm(u, v, 4, 11, 4) * 0.60f +
                           Fbm(u, v, 16, 12, 3) * 0.25f +
                           Fbm(u, v, 48, 17, 2) * 0.15f;
-                Color cor = Rampa(t, new Color(0.07f, 0.27f, 0.10f),
-                                  new Color(0.16f, 0.47f, 0.18f),
-                                  new Color(0.32f, 0.65f, 0.25f));
+                Color cor = Rampa(t, new Color(0.09f, 0.27f, 0.08f),
+                                  new Color(0.18f, 0.44f, 0.13f),
+                                  new Color(0.32f, 0.58f, 0.19f));
                 cor = ManchasGrandes(cor, u, v, 13,
-                                     new Color(0.52f, 0.72f, 0.30f),
-                                     new Color(0.08f, 0.32f, 0.14f), 0.34f);
+                                     new Color(0.54f, 0.70f, 0.28f),
+                                     new Color(0.08f, 0.29f, 0.11f), 0.36f);
                 if (Fbm(u, v, 5, 14, 3) > 0.74f) // terra rara
                     cor = Misturar(cor, new Color(0.55f, 0.46f, 0.28f), 0.42f);
                 px[y * n + x] = cor;
             }
-            PontosAgrupados(px, n, 16, 6, 18f, 2.0f,
+            PontosAgrupados(px, n, 13, 5, 18f, 2.0f,
                    new[] { new Color(1f, 0.97f, 0.94f),
                            new Color(1f, 0.84f, 0.36f),
                            new Color(1f, 0.66f, 0.77f),
                            new Color(0.78f, 0.69f, 1f) }, 21, 1f);
-            Pontos(px, n, 1400, 1.5f,
-                   new[] { new Color(0.10f, 0.33f, 0.13f),
-                           new Color(0.49f, 0.80f, 0.33f) }, 22, 0.65f);
+            Pontos(px, n, 900, 1.5f,
+                   new[] { new Color(0.17f, 0.42f, 0.16f),
+                           new Color(0.52f, 0.72f, 0.32f) }, 22, 0.55f);
             return Montar("grama_vila", n, px);
         }
 
@@ -688,12 +694,12 @@ namespace QuestForHer
             return Montar(emissivo ? "sombras_emissivo" : "sombras", n, px);
         }
 
-        // Caminho: u atravessa a largura (borda escura nas laterais,
-        // centro gasto), v corre ao longo e repete sem emenda.
-        // Lote 12: terra com manchas ao longo do rumo e sulcos de
-        // roda ONDULADOS (seno de frequencia inteira em v fecha
-        // na emenda); pedra em placas irregulares com junta de
-        // terra. Sem faixa branca/acostamento nos dois.
+        // Caminho: u atravessa a largura (meio-fio de pedra nas
+        // laterais, centro gasto), v corre ao longo e repete sem
+        // emenda. Lote 13: terra bege arenosa, sulco de roda
+        // fraco (o forte lia madeira na foto) e meio-fio cinza
+        // segmentado com junta escura; pedra em placas com o
+        // mesmo meio-fio mais fundo. Sem faixa branca nos dois.
         static Texture2D Caminho(bool pedra)
         {
             const int n = 256;
@@ -728,26 +734,30 @@ namespace QuestForHer
                 {
                     float t = Fbm(u, v, 6, semente, 4) * 0.55f +
                               Fbm(u, v, 24, semente + 1, 3) * 0.45f;
-                    cor = Rampa(t, new Color(0.20f, 0.12f, 0.07f),
-                                new Color(0.42f, 0.29f, 0.17f),
-                                new Color(0.64f, 0.47f, 0.31f));
+                    cor = Rampa(t, new Color(0.36f, 0.27f, 0.18f),
+                                new Color(0.52f, 0.41f, 0.27f),
+                                new Color(0.70f, 0.58f, 0.41f));
                     float manchaV = Fbm(u, v, 3, 107, 3);
-                    cor = Misturar(cor, new Color(0.70f, 0.54f, 0.36f),
+                    cor = Misturar(cor, new Color(0.78f, 0.66f, 0.48f),
                                    Mathf.Clamp((manchaV - 0.58f) * 2.6f,
-                                               0f, 0.34f));
-                    cor = Misturar(cor, new Color(0.30f, 0.20f, 0.12f),
+                                               0f, 0.32f));
+                    cor = Misturar(cor, new Color(0.42f, 0.32f, 0.21f),
                                    Mathf.Clamp((0.42f - manchaV) * 2.6f,
-                                               0f, 0.34f));
+                                               0f, 0.32f));
                 }
                 float centroGasto = Mathf.Exp(
                     -Mathf.Pow(u - 0.5f, 2f) / 0.018f);
                 cor = Misturar(cor, pedra ? new Color(0.78f, 0.76f, 0.72f)
-                                          : new Color(0.76f, 0.62f, 0.44f),
-                               centroGasto * (pedra ? 0.10f : 0.12f));
-                float borda = Mathf.Clamp01((Mathf.Abs(u - 0.5f) - 0.40f) / 0.10f);
-                cor = Misturar(cor, pedra ? new Color(0.22f, 0.22f, 0.24f)
-                                          : new Color(0.28f, 0.20f, 0.12f),
-                               borda * 0.60f);
+                                          : new Color(0.82f, 0.70f, 0.51f),
+                               centroGasto * (pedra ? 0.10f : 0.16f));
+                // Sombra rente ao meio-fio (define sem faixa branca).
+                float lateral = Mathf.Abs(u - 0.5f);
+                float larguraBorda = pedra ? 0.11f : 0.125f;
+                float sombraBorda = Mathf.Clamp01(
+                    (lateral - (0.5f - larguraBorda - 0.030f)) / 0.030f) *
+                    Mathf.Clamp01((0.5f - larguraBorda - lateral) / 0.012f);
+                cor = Misturar(cor, new Color(0.40f, 0.32f, 0.22f),
+                               sombraBorda * 0.45f);
                 if (!pedra)
                 {
                     // Sulcos ondulados com crista clara ao lado.
@@ -758,12 +768,40 @@ namespace QuestForHer
                         float centroSulco = 0.5f + sinal * 0.19f + onda * sinal;
                         float dist = Mathf.Abs(u - centroSulco);
                         float sulco = Mathf.Exp(-dist * dist / 0.0016f);
-                        cor *= 1f - sulco * 0.38f;
+                        cor *= 1f - sulco * 0.12f;
                         float crista = Mathf.Exp(
                             -Mathf.Pow(dist - 0.055f, 2f) / 0.0009f);
-                        cor = Misturar(cor, new Color(0.80f, 0.64f, 0.44f),
-                                       crista * 0.20f);
+                        cor = Misturar(cor, new Color(0.84f, 0.72f, 0.53f),
+                                       crista * 0.14f);
                     }
+                }
+                // Meio-fio de pedra (Lote 13): 8 pedras por tile
+                // em v (junta na emenda fecha), tom por pedra,
+                // junta escura e luz na borda interna. Cinza
+                // neutro, nunca branco: e pedra, nao acostamento.
+                if (lateral > 0.5f - larguraBorda)
+                {
+                    int lado = u < 0.5f ? 0 : 1;
+                    float segF = v * 8f + (lado == 0 ? 0f : 0.37f);
+                    int seg = Mathf.FloorToInt(segF) % 8;
+                    float frac = segF - Mathf.Floor(segF);
+                    float tom = 0.86f + Hash(seg, lado,
+                                             pedra ? 117 : 107) * 0.26f;
+                    Color pedraCor = (pedra
+                        ? new Color(0.50f, 0.50f, 0.50f)
+                        : new Color(0.58f, 0.57f, 0.53f)) * tom;
+                    float junta = Mathf.Clamp01(
+                        (0.045f - Mathf.Min(frac, 1f - frac)) / 0.045f);
+                    pedraCor = Misturar(pedraCor,
+                        new Color(0.23f, 0.20f, 0.17f), junta * 0.75f);
+                    float luzInterna = Mathf.Exp(
+                        -Mathf.Pow(lateral -
+                                   (0.5f - larguraBorda + 0.012f), 2f) /
+                        0.00008f);
+                    pedraCor = Misturar(pedraCor,
+                        new Color(0.78f, 0.77f, 0.73f),
+                        luzInterna * 0.35f);
+                    cor = pedraCor;
                 }
                 px[y * n + x] = cor;
             }
@@ -775,14 +813,11 @@ namespace QuestForHer
                    semente + 2, 0.60f);
             if (!pedra)
             {
-                PontosAgrupados(px, n, 9, 10, 16f, 2.0f,
-                    new[] { new Color(0.49f, 0.44f, 0.38f),
-                            new Color(0.64f, 0.59f, 0.51f) },
-                    104, 0.95f, 0.12f, 0.88f);
-                PontosAgrupados(px, n, 10, 6, 12f, 1.7f,
-                    new[] { new Color(0.27f, 0.55f, 0.24f),
-                            new Color(0.38f, 0.65f, 0.30f) },
-                    108, 0.9f, 0.38f, 0.62f);
+                PontosAgrupados(px, n, 8, 8, 16f, 2.2f,
+                    new[] { new Color(0.60f, 0.58f, 0.53f),
+                            new Color(0.66f, 0.63f, 0.57f),
+                            new Color(0.50f, 0.48f, 0.44f) },
+                    104, 0.95f, 0.18f, 0.82f);
             }
             return Montar(pedra ? "pedra_caminho" : "terra_caminho", n, px);
         }

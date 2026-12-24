@@ -9,6 +9,7 @@
    "nivel": 1,
    "rotulo": "Vilarejo Inicial",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     44,
     53,
@@ -24,9 +25,11 @@
    "nivel": 1,
    "rotulo": "Saída: Vulcão",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     9,
-    125
+    67,
+    163
    ]
   },
   {
@@ -38,10 +41,12 @@
    "nivel": 1,
    "rotulo": "Saída: Deserto",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     26,
     32,
-    194
+    64,
+    257
    ]
   },
   {
@@ -53,10 +58,11 @@
    "nivel": 1,
    "rotulo": "Saída: Ilhas da Tempestade",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     27,
     29,
-    259
+    351
    ]
   },
   {
@@ -68,10 +74,12 @@
    "nivel": 1,
    "rotulo": "Saída: Floresta Anciã",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     23,
     24,
-    324
+    70,
+    445
    ]
   },
   {
@@ -83,11 +91,12 @@
    "nivel": 1,
    "rotulo": "Saída: Reino de Gelo",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     17,
     25,
     49,
-    389
+    539
    ]
   },
   {
@@ -99,10 +108,11 @@
    "nivel": 1,
    "rotulo": "Saída: Portão das 5 Chaves",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     18,
     58,
-    391
+    542
    ]
   },
   {
@@ -114,10 +124,12 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     13,
     25,
-    36
+    36,
+    60
    ]
   },
   {
@@ -129,6 +141,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     15,
     45,
@@ -144,6 +157,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     1,
     47,
@@ -159,6 +173,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     12,
     29,
@@ -174,6 +189,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     54,
     56,
@@ -189,6 +205,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     10,
     27,
@@ -205,6 +222,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     7,
     23,
@@ -220,6 +238,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     20,
     33,
@@ -235,6 +254,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     8,
     19,
@@ -250,6 +270,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     20,
     41
@@ -264,10 +285,12 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     5,
     21,
-    49
+    49,
+    61
    ]
   },
   {
@@ -279,6 +302,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     6,
     43
@@ -293,6 +317,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     15,
     50,
@@ -308,6 +333,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     14,
     16,
@@ -324,6 +350,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     17,
     58
@@ -338,9 +365,11 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     28,
-    40
+    40,
+    66
    ]
   },
   {
@@ -352,10 +381,12 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     4,
     13,
-    55
+    55,
+    71
    ]
   },
   {
@@ -367,6 +398,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     4,
     45,
@@ -382,6 +414,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     5,
     7,
@@ -397,6 +430,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     2,
     30,
@@ -413,6 +447,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     3,
     12,
@@ -428,6 +463,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     22,
     39
@@ -442,10 +478,12 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     3,
     10,
-    47
+    47,
+    68
    ]
   },
   {
@@ -457,9 +495,11 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     26,
-    40
+    40,
+    65
    ]
   },
   {
@@ -471,6 +511,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     35,
     44,
@@ -487,6 +528,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     2,
     26,
@@ -503,6 +545,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     14,
     20,
@@ -518,6 +561,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     35,
     36,
@@ -533,6 +577,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     31,
     34,
@@ -548,6 +593,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     7,
     25,
@@ -563,6 +609,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     38,
     59
@@ -577,6 +624,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     37,
     42,
@@ -592,6 +640,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     28,
     40,
@@ -607,6 +656,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     22,
     30,
@@ -622,6 +672,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     16,
     32,
@@ -637,6 +688,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     12,
     38,
@@ -653,9 +705,11 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     18,
-    41
+    41,
+    63
    ]
   },
   {
@@ -667,6 +721,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     0,
     31,
@@ -682,6 +737,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     8,
     15,
@@ -697,6 +753,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     14,
     33,
@@ -712,6 +769,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     9,
     10,
@@ -727,6 +785,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     26,
     39,
@@ -742,6 +801,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     5,
     17,
@@ -757,6 +817,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     19,
     53,
@@ -772,6 +833,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     9,
     38,
@@ -787,9 +849,11 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     8,
-    27
+    27,
+    69
    ]
   },
   {
@@ -801,6 +865,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     0,
     12,
@@ -817,6 +882,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     11,
     20,
@@ -832,6 +898,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     13,
     23,
@@ -847,6 +914,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     11,
     32,
@@ -862,6 +930,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     19,
     24,
@@ -878,10 +947,12 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     6,
     21,
-    46
+    46,
+    62
    ]
   },
   {
@@ -893,6 +964,7 @@
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     0,
     11,
@@ -902,270 +974,272 @@
   },
   {
    "id": 60,
-   "regiao": 1,
+   "regiao": 0,
    "tipo": "Batalha",
-   "x": -114.41,
-   "z": -66.4,
+   "x": 56.02,
+   "z": 15.01,
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    61,
-    126
+    7
    ]
   },
   {
    "id": 61,
-   "regiao": 1,
-   "tipo": "Batalha",
-   "x": -120.76,
-   "z": -70.23,
+   "regiao": 0,
+   "tipo": "Evento",
+   "x": 41.01,
+   "z": 41.01,
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    60,
-    62
+    17
    ]
   },
   {
    "id": 62,
-   "regiao": 1,
-   "tipo": "Batalha",
-   "x": -128.64,
-   "z": -74.4,
+   "regiao": 0,
+   "tipo": "Neutra",
+   "x": 15.01,
+   "z": 56.02,
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    61,
-    63
+    58
    ]
   },
   {
    "id": 63,
-   "regiao": 1,
+   "regiao": 0,
    "tipo": "Bau",
-   "x": -124.51,
-   "z": -82.18,
+   "x": -15.01,
+   "z": 56.02,
    "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    62,
-    64
+    43
    ]
   },
   {
    "id": 64,
-   "regiao": 1,
+   "regiao": 0,
    "tipo": "Batalha",
-   "x": -131.62,
-   "z": -86.28,
-   "nivel": 2,
+   "x": -41.01,
+   "z": 41.01,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    63,
-    65
+    2
    ]
   },
   {
    "id": 65,
-   "regiao": 1,
-   "tipo": "Batalha",
-   "x": -138.07,
-   "z": -90.09,
-   "nivel": 2,
+   "regiao": 0,
+   "tipo": "Evento",
+   "x": -56.02,
+   "z": 15.01,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    64,
-    66,
-    93
+    30
    ]
   },
   {
    "id": 66,
-   "regiao": 1,
-   "tipo": "Batalha",
-   "x": -145.22,
-   "z": -95.35,
-   "nivel": 2,
+   "regiao": 0,
+   "tipo": "Neutra",
+   "x": -56.02,
+   "z": -15.01,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    65,
-    67
+    22
    ]
   },
   {
    "id": 67,
-   "regiao": 1,
-   "tipo": "Neutra",
-   "x": -152.64,
-   "z": -99.46,
-   "nivel": 2,
+   "regiao": 0,
+   "tipo": "Bau",
+   "x": -41.01,
+   "z": -41.01,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    66,
-    68
+    1
    ]
   },
   {
    "id": 68,
-   "regiao": 1,
+   "regiao": 0,
    "tipo": "Batalha",
-   "x": -159.49,
-   "z": -102.42,
-   "nivel": 2,
+   "x": -15.01,
+   "z": -56.02,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    67,
-    69
+    29
    ]
   },
   {
    "id": 69,
-   "regiao": 1,
-   "tipo": "Batalha",
-   "x": -155.04,
-   "z": -110.5,
-   "nivel": 2,
+   "regiao": 0,
+   "tipo": "Evento",
+   "x": 15.01,
+   "z": -56.02,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    68,
-    70,
-    113
+    52
    ]
   },
   {
    "id": 70,
-   "regiao": 1,
-   "tipo": "Evento",
-   "x": -161.82,
-   "z": -114.67,
-   "nivel": 3,
+   "regiao": 0,
+   "tipo": "Neutra",
+   "x": 41.01,
+   "z": -41.01,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    69,
-    71
+    4
    ]
   },
   {
    "id": 71,
-   "regiao": 1,
-   "tipo": "Batalha",
-   "x": -158.11,
-   "z": -123.48,
-   "nivel": 3,
+   "regiao": 0,
+   "tipo": "Bau",
+   "x": 56.02,
+   "z": -15.01,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    70,
-    72
+    23
    ]
   },
   {
    "id": 72,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -165.25,
-   "z": -128.0,
-   "nivel": 3,
+   "tipo": "Evento",
+   "x": -119.77,
+   "z": -40.25,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    71,
     73,
-    100
+    78
    ]
   },
   {
    "id": 73,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -172.1,
-   "z": -133.03,
-   "nivel": 3,
+   "x": -115.87,
+   "z": -51.51,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    72,
-    74
+    72
    ]
   },
   {
    "id": 74,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -179.45,
-   "z": -136.02,
-   "nivel": 3,
+   "x": -108.32,
+   "z": -62.31,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    73,
-    75
+    75,
+    161
    ]
   },
   {
    "id": 75,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -185.72,
-   "z": -139.56,
-   "nivel": 4,
+   "x": -101.55,
+   "z": -72.21,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     74,
-    76,
-    119
+    81
    ]
   },
   {
    "id": 76,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -192.82,
-   "z": -144.22,
-   "nivel": 4,
+   "tipo": "Bau",
+   "x": -94.91,
+   "z": -83.81,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    75,
-    77
+    82
    ]
   },
   {
    "id": 77,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -200.74,
-   "z": -147.96,
-   "nivel": 4,
+   "x": -140.35,
+   "z": -34.95,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    76,
-    78
+    78,
+    85
    ]
   },
   {
    "id": 78,
    "regiao": 1,
-   "tipo": "Bau",
-   "x": -205.29,
-   "z": -139.49,
-   "nivel": 4,
+   "tipo": "Batalha",
+   "x": -131.02,
+   "z": -47.13,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    72,
     77,
     79
    ]
@@ -1174,96 +1248,106 @@
    "id": 79,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -209.65,
-   "z": -131.05,
-   "nivel": 4,
+   "x": -127.65,
+   "z": -57.33,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     78,
-    80
+    80,
+    87
    ]
   },
   {
    "id": 80,
    "regiao": 1,
-   "tipo": "Neutra",
-   "x": -203.48,
-   "z": -127.56,
-   "nivel": 4,
+   "tipo": "Batalha",
+   "x": -118.27,
+   "z": -70.0,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     79,
-    81
+    81,
+    88
    ]
   },
   {
    "id": 81,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -197.46,
-   "z": -136.05,
-   "nivel": 4,
+   "x": -112.49,
+   "z": -80.43,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    80,
-    82
+    75,
+    80
    ]
   },
   {
    "id": 82,
    "regiao": 1,
-   "tipo": "Neutra",
-   "x": -190.99,
-   "z": -132.63,
-   "nivel": 4,
+   "tipo": "Batalha",
+   "x": -106.74,
+   "z": -92.19,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    81,
-    83
+    76,
+    83,
+    90
    ]
   },
   {
    "id": 83,
    "regiao": 1,
-   "tipo": "Evento",
-   "x": -195.96,
-   "z": -124.7,
-   "nivel": 4,
+   "tipo": "Batalha",
+   "x": -98.48,
+   "z": -102.69,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    82,
-    84
+    82
    ]
   },
   {
    "id": 84,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -200.44,
-   "z": -116.0,
-   "nivel": 4,
+   "x": -157.62,
+   "z": -30.8,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    83,
-    85
+    85,
+    93
    ]
   },
   {
    "id": 85,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -205.13,
-   "z": -108.34,
-   "nivel": 4,
-   "rotulo": "",
+   "tipo": "VilarejoLocal",
+   "x": -149.88,
+   "z": -41.89,
+   "nivel": 2,
+   "rotulo": "Cinzal",
    "alemPortao": false,
+   "vilarejo": 0,
    "vizinhos": [
+    77,
     84,
     86
    ]
@@ -1272,26 +1356,30 @@
    "id": 86,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -197.3,
-   "z": -103.16,
-   "nivel": 3,
+   "x": -144.33,
+   "z": -54.87,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     85,
-    87
+    87,
+    95
    ]
   },
   {
    "id": 87,
    "regiao": 1,
-   "tipo": "Bau",
-   "x": -202.49,
-   "z": -95.43,
-   "nivel": 3,
+   "tipo": "Batalha",
+   "x": -136.06,
+   "z": -64.47,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    79,
     86,
     88
    ]
@@ -1300,12 +1388,14 @@
    "id": 88,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -210.5,
-   "z": -99.02,
-   "nivel": 4,
+   "x": -129.97,
+   "z": -76.75,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    80,
     87,
     89
    ]
@@ -1314,28 +1404,29 @@
    "id": 89,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -216.72,
-   "z": -103.88,
-   "nivel": 4,
+   "x": -125.47,
+   "z": -87.42,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     88,
-    90,
-    107
+    98
    ]
   },
   {
    "id": 90,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -224.18,
-   "z": -108.29,
-   "nivel": 4,
+   "tipo": "Evento",
+   "x": -118.19,
+   "z": -99.62,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    89,
+    82,
     91
    ]
   },
@@ -1343,248 +1434,269 @@
    "id": 91,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -219.33,
-   "z": -116.21,
-   "nivel": 4,
+   "x": -110.36,
+   "z": -108.45,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     90,
-    92
+    92,
+    100
    ]
   },
   {
    "id": 92,
    "regiao": 1,
-   "tipo": "Subchefe",
-   "x": -214.25,
-   "z": -123.86,
-   "nivel": 4,
-   "rotulo": "Senhor das Brasas",
+   "tipo": "Batalha",
+   "x": -106.28,
+   "z": -120.51,
+   "nivel": 2,
+   "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    91
+    91,
+    101
    ]
   },
   {
    "id": 93,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -142.57,
-   "z": -82.23,
+   "tipo": "Evento",
+   "x": -167.63,
+   "z": -37.21,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    65,
-    94
+    84,
+    94,
+    102
    ]
   },
   {
    "id": 94,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -151.03,
-   "z": -86.73,
+   "tipo": "Bau",
+   "x": -160.67,
+   "z": -48.74,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    93,
-    95
+    93
    ]
   },
   {
    "id": 95,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -154.08,
-   "z": -78.35,
+   "x": -154.01,
+   "z": -59.26,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    94,
+    86,
     96
    ]
   },
   {
    "id": 96,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -158.93,
-   "z": -70.6,
+   "tipo": "Evento",
+   "x": -149.33,
+   "z": -69.59,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     95,
-    97
+    105
    ]
   },
   {
    "id": 97,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -166.13,
-   "z": -74.05,
+   "x": -142.31,
+   "z": -83.19,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    96,
-    98
+    98,
+    106
    ]
   },
   {
    "id": 98,
    "regiao": 1,
-   "tipo": "Bau",
-   "x": -170.89,
-   "z": -66.79,
+   "tipo": "Batalha",
+   "x": -136.86,
+   "z": -92.98,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    97,
-    99
+    89,
+    97
    ]
   },
   {
    "id": 99,
    "regiao": 1,
-   "tipo": "Bau",
-   "x": -178.07,
-   "z": -70.78,
+   "tipo": "Batalha",
+   "x": -129.59,
+   "z": -103.66,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    98
+    100,
+    108
    ]
   },
   {
    "id": 100,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -160.8,
-   "z": -136.13,
-   "nivel": 3,
-   "rotulo": "",
+   "tipo": "VilarejoLocal",
+   "x": -122.69,
+   "z": -116.08,
+   "nivel": 2,
+   "rotulo": "Pedra Quente",
    "alemPortao": false,
+   "vilarejo": 1,
    "vizinhos": [
-    72,
-    101
+    91,
+    99
    ]
   },
   {
    "id": 101,
    "regiao": 1,
-   "tipo": "Evento",
-   "x": -155.12,
-   "z": -143.53,
-   "nivel": 3,
+   "tipo": "Batalha",
+   "x": -117.55,
+   "z": -126.68,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    100,
-    102
+    92,
+    110
    ]
   },
   {
    "id": 102,
    "regiao": 1,
-   "tipo": "Neutra",
-   "x": -147.78,
-   "z": -139.98,
-   "nivel": 3,
+   "tipo": "Batalha",
+   "x": -179.24,
+   "z": -41.98,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    101,
-    103
+    93
    ]
   },
   {
    "id": 103,
    "regiao": 1,
-   "tipo": "Evento",
-   "x": -141.1,
-   "z": -134.99,
+   "tipo": "Batalha",
+   "x": -173.63,
+   "z": -55.74,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    102,
-    104
+    104,
+    113
    ]
   },
   {
    "id": 104,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -133.94,
-   "z": -131.45,
+   "tipo": "Neutra",
+   "x": -164.95,
+   "z": -66.06,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     103,
-    105
+    114
    ]
   },
   {
    "id": 105,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -125.78,
-   "z": -127.59,
+   "x": -159.75,
+   "z": -76.91,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    104,
-    106
+    96,
+    115
    ]
   },
   {
    "id": 106,
    "regiao": 1,
-   "tipo": "Bau",
-   "x": -131.1,
-   "z": -119.82,
+   "tipo": "Batalha",
+   "x": -153.63,
+   "z": -89.52,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    105
+    97,
+    107
    ]
   },
   {
    "id": 107,
    "regiao": 1,
-   "tipo": "Neutra",
-   "x": -221.95,
-   "z": -94.87,
-   "nivel": 4,
+   "tipo": "Batalha",
+   "x": -147.01,
+   "z": -99.2,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    89,
-    108
+    106,
+    117
    ]
   },
   {
    "id": 108,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -228.64,
-   "z": -100.32,
-   "nivel": 4,
+   "tipo": "Evento",
+   "x": -140.12,
+   "z": -110.56,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    107,
+    99,
     109
    ]
   },
@@ -1592,123 +1704,136 @@
    "id": 109,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -233.54,
-   "z": -90.79,
-   "nivel": 4,
+   "x": -133.42,
+   "z": -120.95,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     108,
-    110
+    119
    ]
   },
   {
    "id": 110,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -238.71,
-   "z": -82.46,
-   "nivel": 4,
+   "x": -126.69,
+   "z": -134.85,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    109,
-    111
+    101,
+    120
    ]
   },
   {
    "id": 111,
    "regiao": 1,
-   "tipo": "Evento",
-   "x": -231.71,
-   "z": -79.1,
-   "nivel": 4,
+   "tipo": "Batalha",
+   "x": -197.36,
+   "z": -38.58,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    110,
     112
    ]
   },
   {
    "id": 112,
    "regiao": 1,
-   "tipo": "Arena",
-   "x": -225.95,
-   "z": -86.96,
-   "nivel": 4,
-   "rotulo": "Arena do Vulcão (Coliseu)",
+   "tipo": "Batalha",
+   "x": -188.65,
+   "z": -50.35,
+   "nivel": 2,
+   "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    111
+    111,
+    113,
+    122
    ]
   },
   {
    "id": 113,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -149.37,
-   "z": -119.87,
+   "x": -183.83,
+   "z": -60.42,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    69,
-    114
+    103,
+    112
    ]
   },
   {
    "id": 114,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -143.73,
-   "z": -115.6,
+   "tipo": "Neutra",
+   "x": -177.5,
+   "z": -73.81,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    113,
-    115
+    104,
+    115,
+    124
    ]
   },
   {
    "id": 115,
    "regiao": 1,
-   "tipo": "Neutra",
-   "x": -148.55,
-   "z": -106.86,
+   "tipo": "Batalha",
+   "x": -170.63,
+   "z": -82.04,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    105,
     114,
-    116
+    125
    ]
   },
   {
    "id": 116,
    "regiao": 1,
-   "tipo": "Bau",
-   "x": -141.25,
-   "z": -103.15,
+   "tipo": "Batalha",
+   "x": -163.02,
+   "z": -95.86,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    115,
-    117
+    117,
+    126
    ]
   },
   {
    "id": 117,
    "regiao": 1,
-   "tipo": "Evento",
-   "x": -135.69,
-   "z": -111.99,
+   "tipo": "Batalha",
+   "x": -158.63,
+   "z": -105.25,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    107,
     116,
     118
    ]
@@ -1716,83 +1841,91 @@
   {
    "id": 118,
    "regiao": 1,
-   "tipo": "Bau",
-   "x": -128.5,
-   "z": -106.95,
+   "tipo": "Batalha",
+   "x": -151.89,
+   "z": -117.75,
    "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    117
+    117,
+    119
    ]
   },
   {
    "id": 119,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -181.3,
-   "z": -148.87,
-   "nivel": 4,
+   "x": -144.63,
+   "z": -127.06,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    75,
-    120,
-    122
+    109,
+    118,
+    120
    ]
   },
   {
    "id": 120,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -177.03,
-   "z": -156.82,
-   "nivel": 4,
+   "tipo": "Evento",
+   "x": -137.47,
+   "z": -141.06,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    110,
     119,
-    121
+    121,
+    130
    ]
   },
   {
    "id": 121,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -185.07,
-   "z": -160.35,
-   "nivel": 4,
-   "rotulo": "",
+   "tipo": "Arena",
+   "x": -131.57,
+   "z": -151.84,
+   "nivel": 2,
+   "rotulo": "Arena do Vulcão (Coliseu)",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    120,
-    122
+    120
    ]
   },
   {
    "id": 122,
    "regiao": 1,
-   "tipo": "Batalha",
-   "x": -189.59,
-   "z": -152.21,
-   "nivel": 4,
-   "rotulo": "",
+   "tipo": "VilarejoLocal",
+   "x": -201.73,
+   "z": -56.17,
+   "nivel": 3,
+   "rotulo": "Margem da Lava",
    "alemPortao": false,
+   "vilarejo": 2,
    "vizinhos": [
-    119,
-    121,
-    123
+    112,
+    123,
+    131
    ]
   },
   {
    "id": 123,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -196.69,
-   "z": -156.87,
-   "nivel": 4,
+   "x": -194.06,
+   "z": -67.4,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     122,
     124
@@ -1801,282 +1934,310 @@
   {
    "id": 124,
    "regiao": 1,
-   "tipo": "Bau",
-   "x": -191.27,
-   "z": -165.46,
-   "nivel": 4,
+   "tipo": "Batalha",
+   "x": -187.21,
+   "z": -79.64,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    123
+    114,
+    123,
+    133
    ]
   },
   {
    "id": 125,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -66.87,
-   "z": -40.87,
-   "nivel": 1,
+   "x": -183.3,
+   "z": -89.18,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    1,
-    126
+    115,
+    126,
+    134
    ]
   },
   {
    "id": 126,
    "regiao": 1,
    "tipo": "Batalha",
-   "x": -89.59,
-   "z": -55.8,
-   "nivel": 1,
+   "x": -176.11,
+   "z": -101.61,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    60,
-    125
+    116,
+    125,
+    127,
+    135
    ]
   },
   {
    "id": 127,
-   "regiao": 2,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -114.05,
-   "z": 65.74,
-   "nivel": 2,
+   "x": -169.52,
+   "z": -113.27,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    128,
-    195
+    126,
+    128
    ]
   },
   {
    "id": 128,
-   "regiao": 2,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -119.32,
-   "z": 58.75,
-   "nivel": 2,
+   "x": -161.78,
+   "z": -123.38,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     127,
-    129
-   ]
-  },
-  {
-   "id": 129,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -126.17,
-   "z": 61.44,
-   "nivel": 2,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    128,
-    130,
-    188
-   ]
-  },
-  {
-   "id": 130,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -121.14,
-   "z": 69.15,
-   "nivel": 2,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
     129,
-    131
-   ]
-  },
-  {
-   "id": 131,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -128.25,
-   "z": 73.98,
-   "nivel": 3,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    130,
-    132,
-    188
-   ]
-  },
-  {
-   "id": 132,
-   "regiao": 2,
-   "tipo": "Evento",
-   "x": -136.16,
-   "z": 78.74,
-   "nivel": 3,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    131,
-    133
-   ]
-  },
-  {
-   "id": 133,
-   "regiao": 2,
-   "tipo": "Evento",
-   "x": -143.35,
-   "z": 83.3,
-   "nivel": 3,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    132,
-    134
-   ]
-  },
-  {
-   "id": 134,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -150.48,
-   "z": 86.76,
-   "nivel": 3,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    133,
-    135,
-    168
-   ]
-  },
-  {
-   "id": 135,
-   "regiao": 2,
-   "tipo": "Evento",
-   "x": -145.11,
-   "z": 95.21,
-   "nivel": 3,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    134,
-    136
-   ]
-  },
-  {
-   "id": 136,
-   "regiao": 2,
-   "tipo": "Evento",
-   "x": -152.61,
-   "z": 99.24,
-   "nivel": 4,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    135,
     137
    ]
   },
   {
-   "id": 137,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -159.32,
-   "z": 102.8,
-   "nivel": 4,
+   "id": 129,
+   "regiao": 1,
+   "tipo": "Neutra",
+   "x": -157.23,
+   "z": -134.4,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    136,
+    128,
     138
    ]
   },
   {
-   "id": 138,
-   "regiao": 2,
-   "tipo": "Neutra",
-   "x": -167.54,
-   "z": 107.61,
-   "nivel": 4,
+   "id": 130,
+   "regiao": 1,
+   "tipo": "Bau",
+   "x": -150.42,
+   "z": -147.65,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    120,
+    139
+   ]
+  },
+  {
+   "id": 131,
+   "regiao": 1,
+   "tipo": "Evento",
+   "x": -212.85,
+   "z": -61.4,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    122,
+    132
+   ]
+  },
+  {
+   "id": 132,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -206.07,
+   "z": -74.41,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    131,
+    141
+   ]
+  },
+  {
+   "id": 133,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -200.92,
+   "z": -84.69,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    124,
+    134,
+    142
+   ]
+  },
+  {
+   "id": 134,
+   "regiao": 1,
+   "tipo": "Neutra",
+   "x": -193.69,
+   "z": -97.02,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    125,
+    133,
+    135
+   ]
+  },
+  {
+   "id": 135,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -186.16,
+   "z": -107.52,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    126,
+    134,
+    136,
+    144
+   ]
+  },
+  {
+   "id": 136,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -180.51,
+   "z": -120.05,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    135,
     137,
-    139,
-    182
+    145
+   ]
+  },
+  {
+   "id": 137,
+   "regiao": 1,
+   "tipo": "VilarejoLocal",
+   "x": -173.85,
+   "z": -129.73,
+   "nivel": 3,
+   "rotulo": "Fumaça Baixa",
+   "alemPortao": false,
+   "vilarejo": 3,
+   "vizinhos": [
+    128,
+    136,
+    138,
+    146
+   ]
+  },
+  {
+   "id": 138,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -167.32,
+   "z": -143.35,
+   "nivel": 3,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    129,
+    137
    ]
   },
   {
    "id": 139,
-   "regiao": 2,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -162.27,
-   "z": 114.91,
-   "nivel": 4,
+   "x": -160.59,
+   "z": -154.14,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    138,
-    140
+    130,
+    148
    ]
   },
   {
    "id": 140,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -157.62,
-   "z": 124.49,
-   "nivel": 4,
+   "regiao": 1,
+   "tipo": "Bau",
+   "x": -224.47,
+   "z": -68.4,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    139,
     141
    ]
   },
   {
    "id": 141,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -150.74,
-   "z": 119.51,
-   "nivel": 4,
+   "regiao": 1,
+   "tipo": "Evento",
+   "x": -218.53,
+   "z": -80.39,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    132,
     140,
-    142
+    149
    ]
   },
   {
    "id": 142,
-   "regiao": 2,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -146.06,
-   "z": 128.19,
-   "nivel": 4,
+   "x": -211.84,
+   "z": -93.16,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    141,
-    143,
-    175
+    133,
+    143
    ]
   },
   {
    "id": 143,
-   "regiao": 2,
-   "tipo": "Evento",
-   "x": -141.71,
-   "z": 136.15,
-   "nivel": 4,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -203.89,
+   "z": -102.08,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     142,
     144
@@ -2084,56 +2245,60 @@
   },
   {
    "id": 144,
-   "regiao": 2,
-   "tipo": "Neutra",
-   "x": -148.21,
-   "z": 140.06,
-   "nivel": 4,
+   "regiao": 1,
+   "tipo": "Bau",
+   "x": -199.7,
+   "z": -113.78,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    135,
     143,
     145
    ]
   },
   {
    "id": 145,
-   "regiao": 2,
-   "tipo": "Bau",
-   "x": -156.04,
-   "z": 144.46,
-   "nivel": 5,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -191.75,
+   "z": -124.14,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    144,
-    146,
-    187
+    136,
+    144
    ]
   },
   {
    "id": 146,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -162.73,
-   "z": 148.86,
-   "nivel": 5,
+   "regiao": 1,
+   "tipo": "Neutra",
+   "x": -185.08,
+   "z": -138.52,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    145,
+    137,
     147
    ]
   },
   {
    "id": 147,
-   "regiao": 2,
-   "tipo": "Evento",
-   "x": -168.6,
-   "z": 152.53,
-   "nivel": 5,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -178.73,
+   "z": -149.61,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     146,
     148
@@ -2141,239 +2306,253 @@
   },
   {
    "id": 148,
-   "regiao": 2,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -176.38,
-   "z": 156.47,
-   "nivel": 5,
+   "x": -171.03,
+   "z": -159.88,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    147,
-    149
+    139,
+    147
    ]
   },
   {
    "id": 149,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -183.26,
-   "z": 160.62,
-   "nivel": 6,
+   "regiao": 1,
+   "tipo": "Neutra",
+   "x": -229.83,
+   "z": -88.8,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    148,
+    141,
     150
    ]
   },
   {
    "id": 150,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -191.25,
-   "z": 164.11,
-   "nivel": 6,
-   "rotulo": "",
+   "regiao": 1,
+   "tipo": "VilarejoLocal",
+   "x": -222.34,
+   "z": -98.04,
+   "nivel": 4,
+   "rotulo": "Cratera Menor",
    "alemPortao": false,
+   "vilarejo": 4,
    "vizinhos": [
     149,
-    151
-   ]
-  },
-  {
-   "id": 151,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -196.39,
-   "z": 156.49,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    150,
-    152
-   ]
-  },
-  {
-   "id": 152,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -199.85,
-   "z": 148.44,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    151,
-    153
-   ]
-  },
-  {
-   "id": 153,
-   "regiao": 2,
-   "tipo": "Neutra",
-   "x": -205.54,
-   "z": 140.37,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    152,
-    154
-   ]
-  },
-  {
-   "id": 154,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -210.75,
-   "z": 132.0,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    153,
-    155
-   ]
-  },
-  {
-   "id": 155,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -202.91,
-   "z": 128.01,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    154,
     156
    ]
   },
   {
-   "id": 156,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -198.96,
-   "z": 135.99,
-   "nivel": 6,
+   "id": 151,
+   "regiao": 1,
+   "tipo": "Neutra",
+   "x": -216.89,
+   "z": -110.9,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    155,
-    157,
-    163
+    152,
+    157
    ]
   },
   {
-   "id": 157,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -193.86,
-   "z": 144.42,
-   "nivel": 6,
+   "id": 152,
+   "regiao": 1,
+   "tipo": "Evento",
+   "x": -209.66,
+   "z": -120.24,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    156,
+    151,
     158
    ]
   },
   {
-   "id": 158,
-   "regiao": 2,
+   "id": 153,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -188.08,
-   "z": 152.63,
-   "nivel": 6,
+   "x": -201.42,
+   "z": -132.29,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    157,
+    154,
     159
    ]
   },
   {
-   "id": 159,
-   "regiao": 2,
+   "id": 154,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -181.26,
-   "z": 147.28,
-   "nivel": 5,
+   "x": -197.32,
+   "z": -142.73,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    158,
+    153,
+    155,
     160
    ]
   },
   {
-   "id": 160,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -175.11,
-   "z": 143.74,
-   "nivel": 5,
+   "id": 155,
+   "regiao": 1,
+   "tipo": "Bau",
+   "x": -188.33,
+   "z": -155.49,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    159,
-    161
+    154
    ]
   },
   {
-   "id": 161,
-   "regiao": 2,
+   "id": 156,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -178.71,
-   "z": 136.2,
-   "nivel": 5,
+   "x": -235.61,
+   "z": -104.33,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    160,
+    150,
+    157
+   ]
+  },
+  {
+   "id": 157,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -225.86,
+   "z": -116.73,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    151,
+    156
+   ]
+  },
+  {
+   "id": 158,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -220.82,
+   "z": -127.46,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    152,
+    159,
     162
    ]
   },
   {
-   "id": 162,
-   "regiao": 2,
-   "tipo": "Batalha",
-   "x": -183.33,
-   "z": 128.47,
-   "nivel": 5,
+   "id": 159,
+   "regiao": 1,
+   "tipo": "Neutra",
+   "x": -215.24,
+   "z": -139.26,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    161,
-    163
+    153,
+    158
+   ]
+  },
+  {
+   "id": 160,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -206.79,
+   "z": -151.02,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    154
+   ]
+  },
+  {
+   "id": 161,
+   "regiao": 1,
+   "tipo": "Batalha",
+   "x": -102.15,
+   "z": -59.0,
+   "nivel": 1,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    74,
+    165
+   ]
+  },
+  {
+   "id": 162,
+   "regiao": 1,
+   "tipo": "Subchefe",
+   "x": -226.85,
+   "z": -131.0,
+   "nivel": 4,
+   "rotulo": "Senhor das Brasas",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    158
    ]
   },
   {
    "id": 163,
-   "regiao": 2,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -191.24,
-   "z": 132.75,
-   "nivel": 5,
+   "x": -64.61,
+   "z": -41.76,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    156,
-    162,
+    1,
     164
    ]
   },
   {
    "id": 164,
-   "regiao": 2,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -195.14,
-   "z": 124.36,
-   "nivel": 5,
+   "x": -79.14,
+   "z": -48.44,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     163,
     165
@@ -2381,125 +2560,135 @@
   },
   {
    "id": 165,
-   "regiao": 2,
+   "regiao": 1,
    "tipo": "Batalha",
-   "x": -200.21,
-   "z": 116.23,
-   "nivel": 5,
+   "x": -92.46,
+   "z": -54.55,
+   "nivel": 1,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    164,
-    166
+    161,
+    164
    ]
   },
   {
    "id": 166,
    "regiao": 2,
    "tipo": "Batalha",
-   "x": -207.82,
-   "z": 120.97,
-   "nivel": 6,
+   "x": -94.64,
+   "z": 86.34,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    165,
     167
    ]
   },
   {
    "id": 167,
    "regiao": 2,
-   "tipo": "Subchefe",
-   "x": -214.58,
-   "z": 123.17,
-   "nivel": 6,
-   "rotulo": "Faraó das Dunas",
+   "tipo": "Batalha",
+   "x": -102.6,
+   "z": 75.01,
+   "nivel": 2,
+   "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    166
+    166,
+    173
    ]
   },
   {
    "id": 168,
    "regiao": 2,
-   "tipo": "Bau",
-   "x": -156.78,
-   "z": 90.8,
-   "nivel": 4,
+   "tipo": "Batalha",
+   "x": -108.28,
+   "z": 62.38,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    134,
-    169
+    169,
+    255
    ]
   },
   {
    "id": 169,
    "regiao": 2,
-   "tipo": "Neutra",
-   "x": -164.89,
-   "z": 95.04,
-   "nivel": 4,
+   "tipo": "Batalha",
+   "x": -113.68,
+   "z": 51.12,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     168,
-    170
+    175
    ]
   },
   {
    "id": 170,
    "regiao": 2,
-   "tipo": "Batalha",
-   "x": -171.88,
-   "z": 98.48,
-   "nivel": 4,
+   "tipo": "Bau",
+   "x": -122.4,
+   "z": 39.19,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    169,
-    171
+    176
    ]
   },
   {
    "id": 171,
    "regiao": 2,
-   "tipo": "Batalha",
-   "x": -176.09,
-   "z": 90.72,
-   "nivel": 4,
+   "tipo": "Neutra",
+   "x": -99.05,
+   "z": 103.28,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    170,
-    172
+    172,
+    179
    ]
   },
   {
    "id": 172,
    "regiao": 2,
    "tipo": "Batalha",
-   "x": -183.53,
-   "z": 94.23,
-   "nivel": 5,
+   "x": -105.33,
+   "z": 90.89,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     171,
-    173
+    173,
+    180
    ]
   },
   {
    "id": 173,
    "regiao": 2,
    "tipo": "Batalha",
-   "x": -190.94,
-   "z": 99.88,
-   "nivel": 5,
+   "x": -111.79,
+   "z": 81.22,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    167,
     172,
     174
    ]
@@ -2507,12 +2696,13 @@
   {
    "id": 174,
    "regiao": 2,
-   "tipo": "Bau",
-   "x": -198.88,
-   "z": 103.36,
-   "nivel": 5,
+   "tipo": "Batalha",
+   "x": -118.62,
+   "z": 68.28,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     173
    ]
@@ -2521,137 +2711,154 @@
    "id": 175,
    "regiao": 2,
    "tipo": "Batalha",
-   "x": -138.67,
-   "z": 123.73,
-   "nivel": 4,
+   "x": -126.59,
+   "z": 57.56,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    142,
+    169,
     176
    ]
   },
   {
    "id": 176,
    "regiao": 2,
-   "tipo": "Batalha",
-   "x": -133.13,
-   "z": 132.02,
-   "nivel": 4,
+   "tipo": "Evento",
+   "x": -132.78,
+   "z": 47.42,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    170,
     175,
-    177
+    177,
+    184
    ]
   },
   {
    "id": 177,
    "regiao": 2,
-   "tipo": "Bau",
-   "x": -127.31,
-   "z": 127.0,
+   "tipo": "Batalha",
+   "x": -138.3,
+   "z": 34.14,
    "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     176,
-    178
+    185
    ]
   },
   {
    "id": 178,
    "regiao": 2,
-   "tipo": "Batalha",
-   "x": -130.83,
-   "z": 119.13,
+   "tipo": "Evento",
+   "x": -105.14,
+   "z": 120.45,
    "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    177,
-    179
+    179,
+    187
    ]
   },
   {
    "id": 179,
    "regiao": 2,
-   "tipo": "Batalha",
-   "x": -123.4,
-   "z": 115.13,
+   "tipo": "Neutra",
+   "x": -109.44,
+   "z": 109.62,
    "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    171,
     178,
-    180
+    188
    ]
   },
   {
    "id": 180,
    "regiao": 2,
-   "tipo": "Neutra",
-   "x": -119.27,
-   "z": 123.75,
+   "tipo": "Batalha",
+   "x": -117.85,
+   "z": 99.38,
    "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    179,
-    181
+    172,
+    189
    ]
   },
   {
    "id": 181,
    "regiao": 2,
-   "tipo": "Bau",
-   "x": -111.85,
-   "z": 119.73,
+   "tipo": "Batalha",
+   "x": -124.24,
+   "z": 86.09,
    "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    180
+    182,
+    190
    ]
   },
   {
    "id": 182,
    "regiao": 2,
-   "tipo": "Bau",
-   "x": -173.78,
-   "z": 110.86,
-   "nivel": 5,
+   "tipo": "Batalha",
+   "x": -131.25,
+   "z": 75.02,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    138,
-    183
+    181,
+    183,
+    191
    ]
   },
   {
    "id": 183,
    "regiao": 2,
    "tipo": "Batalha",
-   "x": -180.71,
-   "z": 115.23,
-   "nivel": 5,
+   "x": -136.0,
+   "z": 63.4,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     182,
-    184
+    184,
+    192
    ]
   },
   {
    "id": 184,
    "regiao": 2,
    "tipo": "Batalha",
-   "x": -176.28,
-   "z": 124.08,
-   "nivel": 5,
+   "x": -143.41,
+   "z": 52.17,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    176,
     183,
     185
    ]
@@ -2659,140 +2866,150 @@
   {
    "id": 185,
    "regiao": 2,
-   "tipo": "Neutra",
-   "x": -171.14,
-   "z": 131.79,
-   "nivel": 5,
-   "rotulo": "",
+   "tipo": "VilarejoLocal",
+   "x": -150.2,
+   "z": 41.08,
+   "nivel": 3,
+   "rotulo": "Poço Seco",
    "alemPortao": false,
+   "vilarejo": 0,
    "vizinhos": [
-    184,
-    186
+    177,
+    184
    ]
   },
   {
    "id": 186,
    "regiao": 2,
-   "tipo": "Batalha",
-   "x": -164.05,
-   "z": 127.74,
-   "nivel": 5,
+   "tipo": "Bau",
+   "x": -155.88,
+   "z": 30.98,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    185,
-    187
+    195
    ]
   },
   {
    "id": 187,
    "regiao": 2,
-   "tipo": "Arena",
-   "x": -159.97,
-   "z": 135.13,
-   "nivel": 5,
-   "rotulo": "Arena do Deserto (Ruínas)",
+   "tipo": "Batalha",
+   "x": -115.57,
+   "z": 128.09,
+   "nivel": 3,
+   "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    145,
-    186
+    178,
+    196
    ]
   },
   {
    "id": 188,
    "regiao": 2,
-   "tipo": "Batalha",
-   "x": -132.69,
-   "z": 66.09,
+   "tipo": "VilarejoLocal",
+   "x": -122.53,
+   "z": 116.54,
    "nivel": 3,
-   "rotulo": "",
+   "rotulo": "Duna Alta",
    "alemPortao": false,
+   "vilarejo": 1,
    "vizinhos": [
-    129,
-    131,
-    189
+    179,
+    189,
+    197
    ]
   },
   {
    "id": 189,
    "regiao": 2,
    "tipo": "Batalha",
-   "x": -140.98,
-   "z": 69.89,
+   "x": -129.55,
+   "z": 104.04,
    "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    188,
-    190
+    180,
+    188
    ]
   },
   {
    "id": 190,
    "regiao": 2,
-   "tipo": "Batalha",
-   "x": -146.01,
-   "z": 61.58,
+   "tipo": "Evento",
+   "x": -134.67,
+   "z": 93.58,
    "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    189,
-    191
+    181,
+    199
    ]
   },
   {
    "id": 191,
    "regiao": 2,
    "tipo": "Batalha",
-   "x": -137.58,
-   "z": 58.31,
+   "x": -142.71,
+   "z": 82.23,
    "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    190,
+    182,
     192
    ]
   },
   {
    "id": 192,
    "regiao": 2,
-   "tipo": "Neutra",
-   "x": -131.47,
-   "z": 54.16,
-   "nivel": 2,
+   "tipo": "Batalha",
+   "x": -148.32,
+   "z": 69.21,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    191,
-    193
+    183,
+    191
    ]
   },
   {
    "id": 193,
    "regiao": 2,
-   "tipo": "Bau",
-   "x": -136.0,
-   "z": 46.64,
-   "nivel": 2,
+   "tipo": "Batalha",
+   "x": -154.62,
+   "z": 59.61,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    192
+    194,
+    202
    ]
   },
   {
    "id": 194,
    "regiao": 2,
    "tipo": "Batalha",
-   "x": -66.25,
-   "z": 41.66,
-   "nivel": 2,
+   "x": -161.58,
+   "z": 47.15,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    2,
+    193,
     195
    ]
   },
@@ -2800,253 +3017,270 @@
    "id": 195,
    "regiao": 2,
    "tipo": "Batalha",
-   "x": -88.8,
-   "z": 56.53,
-   "nivel": 2,
+   "x": -168.35,
+   "z": 36.29,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    127,
-    194
+    186,
+    194,
+    204
    ]
   },
   {
    "id": 196,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": 0.68,
-   "z": -131.84,
-   "nivel": 3,
+   "x": -125.8,
+   "z": 134.3,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    197,
-    261
+    187,
+    206
    ]
   },
   {
    "id": 197,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -9.53,
-   "z": -132.63,
-   "nivel": 3,
+   "x": -134.4,
+   "z": 123.46,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    196,
-    198
+    188,
+    198,
+    207
    ]
   },
   {
    "id": 198,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -9.67,
-   "z": -140.09,
-   "nivel": 3,
+   "x": -139.05,
+   "z": 111.07,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     197,
-    199
+    208
    ]
   },
   {
    "id": 199,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 0.38,
-   "z": -140.75,
-   "nivel": 3,
+   "regiao": 2,
+   "tipo": "Neutra",
+   "x": -146.12,
+   "z": 99.59,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    198,
+    190,
     200
    ]
   },
   {
    "id": 200,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -0.58,
-   "z": -148.35,
+   "x": -154.43,
+   "z": 88.89,
    "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     199,
-    201
-   ]
-  },
-  {
-   "id": 201,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 0.02,
-   "z": -156.4,
-   "nivel": 4,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    200,
-    202,
-    227
-   ]
-  },
-  {
-   "id": 202,
-   "regiao": 3,
-   "tipo": "Evento",
-   "x": 9.18,
-   "z": -156.64,
-   "nivel": 4,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    201,
-    203
-   ]
-  },
-  {
-   "id": 203,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 9.23,
-   "z": -165.71,
-   "nivel": 4,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    202,
-    204
-   ]
-  },
-  {
-   "id": 204,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 19.67,
-   "z": -164.8,
-   "nivel": 4,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    203,
-    205,
-    253
-   ]
-  },
-  {
-   "id": 205,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 19.5,
-   "z": -174.18,
-   "nivel": 5,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    204,
-    206,
-    234
-   ]
-  },
-  {
-   "id": 206,
-   "regiao": 3,
-   "tipo": "Neutra",
-   "x": 19.09,
-   "z": -181.78,
-   "nivel": 5,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    205,
-    207
-   ]
-  },
-  {
-   "id": 207,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 10.26,
-   "z": -181.88,
-   "nivel": 5,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    206,
-    208,
-    234
-   ]
-  },
-  {
-   "id": 208,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 10.08,
-   "z": -189.19,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    207,
-    209
-   ]
-  },
-  {
-   "id": 209,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 9.9,
-   "z": -198.79,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    208,
     210
    ]
   },
   {
-   "id": 210,
-   "regiao": 3,
+   "id": 201,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": 19.09,
-   "z": -198.91,
-   "nivel": 6,
+   "x": -158.37,
+   "z": 77.74,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    209,
+    202,
     211
    ]
   },
   {
-   "id": 211,
-   "regiao": 3,
+   "id": 202,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": 18.07,
-   "z": -206.82,
-   "nivel": 6,
+   "x": -166.86,
+   "z": 67.72,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    193,
+    201
+   ]
+  },
+  {
+   "id": 203,
+   "regiao": 2,
+   "tipo": "Bau",
+   "x": -172.33,
+   "z": 55.49,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    213
+   ]
+  },
+  {
+   "id": 204,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -178.17,
+   "z": 43.29,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    195,
+    214
+   ]
+  },
+  {
+   "id": 205,
+   "regiao": 2,
+   "tipo": "Arena",
+   "x": -132.21,
+   "z": 150.76,
+   "nivel": 4,
+   "rotulo": "Arena do Deserto (Ruínas)",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    206
+   ]
+  },
+  {
+   "id": 206,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -137.84,
+   "z": 139.57,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    196,
+    205,
+    207,
+    216
+   ]
+  },
+  {
+   "id": 207,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -144.88,
+   "z": 127.39,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    197,
+    206,
+    217
+   ]
+  },
+  {
+   "id": 208,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -152.05,
+   "z": 117.19,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    198
+   ]
+  },
+  {
+   "id": 209,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -158.67,
+   "z": 107.28,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     210,
-    212
+    219
+   ]
+  },
+  {
+   "id": 210,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -164.34,
+   "z": 95.3,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    200,
+    209
+   ]
+  },
+  {
+   "id": 211,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -172.3,
+   "z": 82.86,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    201,
+    212,
+    221
    ]
   },
   {
    "id": 212,
-   "regiao": 3,
-   "tipo": "Evento",
-   "x": 18.19,
-   "z": -214.8,
-   "nivel": 7,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -176.14,
+   "z": 72.4,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     211,
     213
@@ -3054,84 +3288,89 @@
   },
   {
    "id": 213,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 19.6,
-   "z": -223.57,
-   "nivel": 7,
+   "regiao": 2,
+   "tipo": "Neutra",
+   "x": -183.25,
+   "z": 60.97,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    212,
-    214,
-    241
+    203,
+    212
    ]
   },
   {
    "id": 214,
-   "regiao": 3,
-   "tipo": "Bau",
-   "x": 18.54,
-   "z": -230.78,
-   "nivel": 7,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -188.79,
+   "z": 50.44,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    213,
-    215
+    204,
+    215,
+    224
    ]
   },
   {
    "id": 215,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 19.25,
-   "z": -240.41,
-   "nivel": 8,
+   "regiao": 2,
+   "tipo": "Bau",
+   "x": -196.71,
+   "z": 38.12,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    214,
-    216
+    214
    ]
   },
   {
    "id": 216,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 9.74,
-   "z": -239.14,
-   "nivel": 8,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -149.59,
+   "z": 147.34,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    215,
-    217
+    206,
+    225
    ]
   },
   {
    "id": 217,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -0.76,
-   "z": -239.7,
-   "nivel": 8,
+   "x": -155.54,
+   "z": 134.04,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    216,
+    207,
     218
    ]
   },
   {
    "id": 218,
-   "regiao": 3,
-   "tipo": "Evento",
-   "x": -0.5,
-   "z": -232.17,
-   "nivel": 7,
+   "regiao": 2,
+   "tipo": "Neutra",
+   "x": -162.14,
+   "z": 122.92,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     217,
     219
@@ -3139,71 +3378,75 @@
   },
   {
    "id": 219,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -10.11,
-   "z": -231.04,
-   "nivel": 7,
+   "x": -170.08,
+   "z": 111.66,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    218,
-    220,
-    243
+    209,
+    218
    ]
   },
   {
    "id": 220,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -18.84,
-   "z": -231.58,
-   "nivel": 7,
+   "x": -173.93,
+   "z": 101.82,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    219,
     221,
-    247
+    229
    ]
   },
   {
    "id": 221,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -27.62,
-   "z": -230.68,
-   "nivel": 7,
+   "x": -181.54,
+   "z": 88.63,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    211,
     220,
-    222
+    230
    ]
   },
   {
    "id": 222,
-   "regiao": 3,
-   "tipo": "Bau",
-   "x": -27.55,
-   "z": -239.13,
-   "nivel": 8,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -188.08,
+   "z": 79.86,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    221,
-    223
+    223,
+    231
    ]
   },
   {
    "id": 223,
-   "regiao": 3,
-   "tipo": "Neutra",
-   "x": -28.02,
-   "z": -248.59,
-   "nivel": 8,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -194.17,
+   "z": 67.24,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     222,
     224
@@ -3211,126 +3454,138 @@
   },
   {
    "id": 224,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": -18.04,
-   "z": -247.48,
-   "nivel": 8,
-   "rotulo": "",
+   "regiao": 2,
+   "tipo": "VilarejoLocal",
+   "x": -201.62,
+   "z": 56.94,
+   "nivel": 4,
+   "rotulo": "Oásis Pequeno",
    "alemPortao": false,
+   "vilarejo": 2,
    "vizinhos": [
+    214,
     223,
-    225
+    233
    ]
   },
   {
    "id": 225,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": -10.19,
-   "z": -248.57,
-   "nivel": 8,
+   "regiao": 2,
+   "tipo": "Neutra",
+   "x": -160.72,
+   "z": 153.92,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    224,
+    216,
     226
    ]
   },
   {
    "id": 226,
-   "regiao": 3,
-   "tipo": "Subchefe",
-   "x": -0.35,
-   "z": -248.21,
-   "nivel": 8,
-   "rotulo": "Kraken Capitão",
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -168.42,
+   "z": 141.8,
+   "nivel": 5,
+   "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    225
+    225,
+    235
    ]
   },
   {
    "id": 227,
-   "regiao": 3,
-   "tipo": "Evento",
-   "x": -9.97,
-   "z": -156.28,
-   "nivel": 4,
-   "rotulo": "",
+   "regiao": 2,
+   "tipo": "VilarejoLocal",
+   "x": -173.84,
+   "z": 130.31,
+   "nivel": 5,
+   "rotulo": "Caravana Parada",
    "alemPortao": false,
+   "vilarejo": 3,
    "vizinhos": [
-    201,
-    228
+    228,
+    236
    ]
   },
   {
    "id": 228,
-   "regiao": 3,
-   "tipo": "Neutra",
-   "x": -18.33,
-   "z": -156.12,
-   "nivel": 4,
+   "regiao": 2,
+   "tipo": "Bau",
+   "x": -180.72,
+   "z": 120.45,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     227,
-    229,
-    231
+    229
    ]
   },
   {
    "id": 229,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -18.84,
-   "z": -147.75,
-   "nivel": 4,
+   "x": -185.94,
+   "z": 107.18,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    220,
     228,
     230
    ]
   },
   {
    "id": 230,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -28.58,
-   "z": -148.83,
-   "nivel": 4,
+   "x": -193.89,
+   "z": 97.25,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    221,
     229,
-    231
+    239
    ]
   },
   {
    "id": 231,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -27.72,
-   "z": -156.78,
-   "nivel": 4,
+   "x": -199.43,
+   "z": 86.57,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    228,
-    230,
-    232
+    222,
+    232,
+    240
    ]
   },
   {
    "id": 232,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -37.15,
-   "z": -157.01,
-   "nivel": 4,
+   "x": -205.95,
+   "z": 74.67,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     231,
     233
@@ -3338,266 +3593,290 @@
   },
   {
    "id": 233,
-   "regiao": 3,
-   "tipo": "Bau",
-   "x": -37.44,
-   "z": -147.77,
-   "nivel": 4,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -213.87,
+   "z": 61.78,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    232
+    224,
+    232,
+    242
    ]
   },
   {
    "id": 234,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 9.03,
-   "z": -173.43,
+   "regiao": 2,
+   "tipo": "Neutra",
+   "x": -171.59,
+   "z": 159.12,
    "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    205,
-    207,
     235
    ]
   },
   {
    "id": 235,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -0.5,
-   "z": -172.74,
+   "x": -179.61,
+   "z": 147.99,
    "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    226,
     234,
-    236
-   ]
-  },
-  {
-   "id": 236,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 0.53,
-   "z": -181.82,
-   "nivel": 5,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    235,
-    237
-   ]
-  },
-  {
-   "id": 237,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 0.0,
-   "z": -189.47,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    236,
-    238
-   ]
-  },
-  {
-   "id": 238,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 0.48,
-   "z": -198.44,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    237,
-    239
-   ]
-  },
-  {
-   "id": 239,
-   "regiao": 3,
-   "tipo": "Neutra",
-   "x": -0.28,
-   "z": -206.14,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    238,
-    240,
-    245
-   ]
-  },
-  {
-   "id": 240,
-   "regiao": 3,
-   "tipo": "Bau",
-   "x": 9.84,
-   "z": -207.13,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    239
-   ]
-  },
-  {
-   "id": 241,
-   "regiao": 3,
-   "tipo": "Neutra",
-   "x": 9.49,
-   "z": -223.34,
-   "nivel": 7,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    213,
-    242
-   ]
-  },
-  {
-   "id": 242,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 0.67,
-   "z": -223.41,
-   "nivel": 7,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    241,
     243
    ]
   },
   {
-   "id": 243,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": -9.69,
-   "z": -223.52,
-   "nivel": 7,
+   "id": 236,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -185.02,
+   "z": 135.5,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    219,
-    242,
+    227,
+    237,
+    244
+   ]
+  },
+  {
+   "id": 237,
+   "regiao": 2,
+   "tipo": "Evento",
+   "x": -191.96,
+   "z": 124.85,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    236,
+    238,
+    245
+   ]
+  },
+  {
+   "id": 238,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -197.16,
+   "z": 114.33,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    237,
+    239,
+    246
+   ]
+  },
+  {
+   "id": 239,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -206.22,
+   "z": 103.25,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    230,
+    238
+   ]
+  },
+  {
+   "id": 240,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -212.82,
+   "z": 92.07,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    231,
+    241
+   ]
+  },
+  {
+   "id": 241,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -218.7,
+   "z": 80.49,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    240,
+    249
+   ]
+  },
+  {
+   "id": 242,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -223.67,
+   "z": 68.37,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    233
+   ]
+  },
+  {
+   "id": 243,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -191.64,
+   "z": 154.55,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    235,
     244
    ]
   },
   {
    "id": 244,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -8.8,
-   "z": -215.65,
-   "nivel": 7,
+   "x": -198.02,
+   "z": 142.9,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    236,
     243,
-    245
+    250
    ]
   },
   {
    "id": 245,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": 0.42,
-   "z": -215.53,
-   "nivel": 7,
+   "regiao": 2,
+   "tipo": "Neutra",
+   "x": -202.45,
+   "z": 130.63,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    239,
-    244,
+    237,
     246
    ]
   },
   {
    "id": 246,
-   "regiao": 3,
-   "tipo": "Arena",
-   "x": 9.88,
-   "z": -215.11,
-   "nivel": 7,
-   "rotulo": "Arena das Ilhas (Farol)",
+   "regiao": 2,
+   "tipo": "Bau",
+   "x": -208.46,
+   "z": 120.75,
+   "nivel": 5,
+   "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    245
+    238,
+    245,
+    247,
+    252
    ]
   },
   {
    "id": 247,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -19.08,
-   "z": -222.37,
-   "nivel": 7,
+   "x": -216.21,
+   "z": 108.35,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    220,
-    248
+    246,
+    253
    ]
   },
   {
    "id": 248,
-   "regiao": 3,
-   "tipo": "Batalha",
-   "x": -28.66,
-   "z": -223.17,
-   "nivel": 7,
-   "rotulo": "",
+   "regiao": 2,
+   "tipo": "VilarejoLocal",
+   "x": -222.48,
+   "z": 98.15,
+   "nivel": 5,
+   "rotulo": "Pedra do Sol",
    "alemPortao": false,
+   "vilarejo": 4,
    "vizinhos": [
-    247,
-    249
+    249,
+    254
    ]
   },
   {
    "id": 249,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -37.97,
-   "z": -223.63,
-   "nivel": 7,
+   "x": -229.86,
+   "z": 86.18,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    248,
-    250
+    241,
+    248
    ]
   },
   {
    "id": 250,
-   "regiao": 3,
-   "tipo": "Bau",
-   "x": -37.2,
-   "z": -230.56,
-   "nivel": 7,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -207.64,
+   "z": 151.21,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    249,
+    244,
     251
    ]
   },
   {
    "id": 251,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": -38.43,
-   "z": -239.79,
-   "nivel": 8,
+   "x": -213.19,
+   "z": 138.41,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     250,
     252
@@ -3605,606 +3884,652 @@
   },
   {
    "id": 252,
-   "regiao": 3,
-   "tipo": "Bau",
-   "x": -37.06,
-   "z": -247.68,
-   "nivel": 8,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -220.75,
+   "z": 127.58,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    251
+    246,
+    251,
+    253,
+    256
    ]
   },
   {
    "id": 253,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": 28.79,
-   "z": -165.29,
-   "nivel": 4,
+   "x": -226.5,
+   "z": 117.29,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    204,
+    247,
+    252,
     254
    ]
   },
   {
    "id": 254,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": 37.57,
-   "z": -165.56,
-   "nivel": 4,
+   "x": -233.02,
+   "z": 105.84,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    253,
-    255
+    248,
+    253
    ]
   },
   {
    "id": 255,
-   "regiao": 3,
-   "tipo": "Evento",
-   "x": 38.0,
-   "z": -173.75,
-   "nivel": 5,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -102.15,
+   "z": 59.0,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    254,
-    256
+    168,
+    259
    ]
   },
   {
    "id": 256,
-   "regiao": 3,
-   "tipo": "Neutra",
-   "x": 37.75,
-   "z": -182.39,
-   "nivel": 5,
-   "rotulo": "",
+   "regiao": 2,
+   "tipo": "Subchefe",
+   "x": -226.85,
+   "z": 131.0,
+   "nivel": 6,
+   "rotulo": "Faraó das Dunas",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    255,
-    257
+    252
    ]
   },
   {
    "id": 257,
-   "regiao": 3,
-   "tipo": "Bau",
-   "x": 37.73,
-   "z": -189.51,
-   "nivel": 6,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -64.61,
+   "z": 41.76,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    256,
+    2,
     258
    ]
   },
   {
    "id": 258,
-   "regiao": 3,
-   "tipo": "Bau",
-   "x": 37.67,
-   "z": -198.88,
-   "nivel": 6,
+   "regiao": 2,
+   "tipo": "Batalha",
+   "x": -79.14,
+   "z": 48.44,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    257
+    257,
+    259
    ]
   },
   {
    "id": 259,
-   "regiao": 3,
+   "regiao": 2,
    "tipo": "Batalha",
-   "x": 1.53,
-   "z": -71.95,
-   "nivel": 3,
+   "x": -92.46,
+   "z": 54.55,
+   "nivel": 2,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    3,
-    260
+    255,
+    258
    ]
   },
   {
    "id": 260,
    "regiao": 3,
-   "tipo": "Batalha",
-   "x": 1.17,
-   "z": -91.91,
+   "tipo": "Neutra",
+   "x": -26.93,
+   "z": -125.15,
    "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    259,
-    261
+    266
    ]
   },
   {
    "id": 261,
    "regiao": 3,
    "tipo": "Batalha",
-   "x": 1.38,
-   "z": -111.87,
+   "x": -13.64,
+   "z": -124.28,
    "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    196,
-    260
+    262,
+    267
    ]
   },
   {
    "id": 262,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 113.99,
-   "z": -65.98,
-   "nivel": 4,
+   "x": 0.09,
+   "z": -125.0,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    263,
-    325
+    261,
+    349
    ]
   },
   {
    "id": 263,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 121.93,
-   "z": -70.18,
-   "nivel": 4,
+   "x": 13.08,
+   "z": -126.1,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    262,
-    264
+    264,
+    269
    ]
   },
   {
    "id": 264,
-   "regiao": 4,
-   "tipo": "Neutra",
-   "x": 126.11,
-   "z": -62.43,
-   "nivel": 4,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 25.44,
+   "z": -125.87,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     263,
-    265
+    270
    ]
   },
   {
    "id": 265,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 133.52,
-   "z": -66.23,
-   "nivel": 5,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": -38.27,
+   "z": -137.77,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    264,
-    266
+    266,
+    273
    ]
   },
   {
    "id": 266,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 138.34,
-   "z": -58.19,
-   "nivel": 5,
+   "x": -27.02,
+   "z": -139.05,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    260,
     265,
     267
    ]
   },
   {
    "id": 267,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 145.33,
-   "z": -61.85,
-   "nivel": 5,
+   "x": -14.08,
+   "z": -137.4,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    266,
-    268,
-    293
+    261,
+    266
    ]
   },
   {
    "id": 268,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 152.16,
-   "z": -65.83,
-   "nivel": 5,
+   "regiao": 3,
+   "tipo": "Bau",
+   "x": 0.42,
+   "z": -137.14,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    267,
-    269
+    276
    ]
   },
   {
    "id": 269,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 148.09,
-   "z": -74.23,
-   "nivel": 5,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": 13.62,
+   "z": -136.99,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    268,
-    270
+    263,
+    277
    ]
   },
   {
    "id": 270,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 155.11,
-   "z": -78.68,
-   "nivel": 6,
+   "x": 27.37,
+   "z": -138.98,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    269,
+    264,
     271,
-    307
+    278
    ]
   },
   {
    "id": 271,
-   "regiao": 4,
-   "tipo": "Neutra",
-   "x": 162.48,
-   "z": -83.04,
-   "nivel": 6,
+   "regiao": 3,
+   "tipo": "Bau",
+   "x": 39.19,
+   "z": -138.48,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    270,
-    272
+    270
    ]
   },
   {
    "id": 272,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 169.37,
-   "z": -85.97,
-   "nivel": 6,
+   "x": -51.45,
+   "z": -150.42,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    271,
-    273
+    273,
+    281
    ]
   },
   {
    "id": 273,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 176.33,
-   "z": -91.8,
-   "nivel": 7,
+   "x": -39.63,
+   "z": -150.61,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    272,
-    274,
-    300
+    265,
+    272
    ]
   },
   {
    "id": 274,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 183.28,
-   "z": -94.58,
-   "nivel": 7,
+   "regiao": 3,
+   "tipo": "Bau",
+   "x": -27.22,
+   "z": -150.91,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    273,
     275
    ]
   },
   {
    "id": 275,
-   "regiao": 4,
-   "tipo": "Evento",
-   "x": 190.45,
-   "z": -99.35,
-   "nivel": 8,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -14.22,
+   "z": -149.65,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     274,
-    276
+    276,
+    284
    ]
   },
   {
    "id": 276,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 197.04,
-   "z": -103.53,
-   "nivel": 8,
+   "x": 1.26,
+   "z": -151.87,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    268,
     275,
     277,
-    313
-   ]
-  },
-  {
-   "id": 277,
-   "regiao": 4,
-   "tipo": "Neutra",
-   "x": 205.52,
-   "z": -107.08,
-   "nivel": 8,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    276,
-    278
-   ]
-  },
-  {
-   "id": 278,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 212.28,
-   "z": -111.02,
-   "nivel": 9,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    277,
-    279
-   ]
-  },
-  {
-   "id": 279,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 207.77,
-   "z": -119.65,
-   "nivel": 9,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    278,
-    280,
-    292
-   ]
-  },
-  {
-   "id": 280,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 200.43,
-   "z": -116.46,
-   "nivel": 8,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    279,
-    281
-   ]
-  },
-  {
-   "id": 281,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 196.06,
-   "z": -124.62,
-   "nivel": 8,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    280,
-    282
-   ]
-  },
-  {
-   "id": 282,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 190.48,
-   "z": -131.88,
-   "nivel": 8,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    281,
-    283
-   ]
-  },
-  {
-   "id": 283,
-   "regiao": 4,
-   "tipo": "Neutra",
-   "x": 185.96,
-   "z": -139.09,
-   "nivel": 8,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    282,
-    284,
-    318
-   ]
-  },
-  {
-   "id": 284,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 181.59,
-   "z": -148.98,
-   "nivel": 8,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    283,
     285
    ]
   },
   {
-   "id": 285,
-   "regiao": 4,
-   "tipo": "Evento",
-   "x": 176.09,
-   "z": -156.05,
-   "nivel": 8,
+   "id": 277,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 13.77,
+   "z": -150.93,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    269,
+    276,
+    286
+   ]
+  },
+  {
+   "id": 278,
+   "regiao": 3,
+   "tipo": "VilarejoLocal",
+   "x": 25.87,
+   "z": -151.32,
+   "nivel": 4,
+   "rotulo": "Porto Calmo",
+   "alemPortao": false,
+   "vilarejo": 0,
+   "vizinhos": [
+    270,
+    287
+   ]
+  },
+  {
+   "id": 279,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 38.33,
+   "z": -151.9,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    280,
+    288
+   ]
+  },
+  {
+   "id": 280,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 52.0,
+   "z": -151.28,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    279,
+    289
+   ]
+  },
+  {
+   "id": 281,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": -52.1,
+   "z": -163.98,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    272,
+    290
+   ]
+  },
+  {
+   "id": 282,
+   "regiao": 3,
+   "tipo": "Neutra",
+   "x": -38.72,
+   "z": -164.45,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    283,
+    291
+   ]
+  },
+  {
+   "id": 283,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -24.73,
+   "z": -163.57,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    282,
+    292
+   ]
+  },
+  {
+   "id": 284,
+   "regiao": 3,
+   "tipo": "Neutra",
+   "x": -14.06,
+   "z": -164.67,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    275,
+    285,
+    293
+   ]
+  },
+  {
+   "id": 285,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -0.03,
+   "z": -164.58,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    276,
     284,
     286
    ]
   },
   {
    "id": 286,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 184.78,
-   "z": -160.34,
-   "nivel": 9,
+   "x": 13.02,
+   "z": -165.4,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    285,
-    287
+    277,
+    285
    ]
   },
   {
    "id": 287,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 191.27,
-   "z": -164.52,
-   "nivel": 9,
+   "x": 26.92,
+   "z": -162.79,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    286,
+    278,
     288
    ]
   },
   {
    "id": 288,
-   "regiao": 4,
-   "tipo": "Neutra",
-   "x": 196.0,
-   "z": -156.9,
-   "nivel": 9,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 40.22,
+   "z": -164.68,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    279,
     287,
-    289
+    297
    ]
   },
   {
    "id": 289,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 200.76,
-   "z": -147.78,
-   "nivel": 9,
+   "x": 52.84,
+   "z": -164.13,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    288,
-    290
+    280,
+    298
    ]
   },
   {
    "id": 290,
-   "regiao": 4,
-   "tipo": "Neutra",
-   "x": 204.9,
-   "z": -140.42,
-   "nivel": 9,
-   "rotulo": "",
+   "regiao": 3,
+   "tipo": "VilarejoLocal",
+   "x": -52.19,
+   "z": -177.16,
+   "nivel": 5,
+   "rotulo": "Baía Serena",
    "alemPortao": false,
+   "vilarejo": 1,
    "vizinhos": [
-    289,
+    281,
     291
    ]
   },
   {
    "id": 291,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 210.42,
-   "z": -132.43,
-   "nivel": 9,
+   "x": -39.44,
+   "z": -175.62,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    290,
-    292
+    282,
+    290
    ]
   },
   {
    "id": 292,
-   "regiao": 4,
-   "tipo": "Subchefe",
-   "x": 214.62,
-   "z": -123.22,
-   "nivel": 9,
-   "rotulo": "Guardião Silvestre",
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -26.06,
+   "z": -177.27,
+   "nivel": 5,
+   "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    279,
-    291
+    283,
+    293
    ]
   },
   {
    "id": 293,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 150.59,
-   "z": -54.52,
+   "x": -12.52,
+   "z": -177.39,
    "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    267,
-    294,
-    296
+    284,
+    292,
+    294
    ]
   },
   {
    "id": 294,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 153.8,
-   "z": -45.88,
+   "regiao": 3,
+   "tipo": "Neutra",
+   "x": 0.45,
+   "z": -176.36,
    "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     293,
     295
@@ -4212,236 +4537,257 @@
   },
   {
    "id": 295,
-   "regiao": 4,
-   "tipo": "Bau",
-   "x": 161.23,
-   "z": -49.64,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 13.81,
+   "z": -177.98,
    "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     294,
-    296
-   ]
-  },
-  {
-   "id": 296,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 157.17,
-   "z": -57.35,
-   "nivel": 5,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    293,
-    295,
-    297
-   ]
-  },
-  {
-   "id": 297,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 165.05,
-   "z": -61.98,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
     296,
-    298
-   ]
-  },
-  {
-   "id": 298,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 169.0,
-   "z": -54.59,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    297,
-    299
-   ]
-  },
-  {
-   "id": 299,
-   "regiao": 4,
-   "tipo": "Bau",
-   "x": 173.73,
-   "z": -45.54,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    298
-   ]
-  },
-  {
-   "id": 300,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 181.4,
-   "z": -83.09,
-   "nivel": 7,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    273,
-    301
-   ]
-  },
-  {
-   "id": 301,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 174.02,
-   "z": -79.12,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    300,
-    302
-   ]
-  },
-  {
-   "id": 302,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 165.94,
-   "z": -74.74,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    301,
-    303
-   ]
-  },
-  {
-   "id": 303,
-   "regiao": 4,
-   "tipo": "Batalha",
-   "x": 171.83,
-   "z": -66.21,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    302,
-    304
-   ]
-  },
-  {
-   "id": 304,
-   "regiao": 4,
-   "tipo": "Evento",
-   "x": 178.33,
-   "z": -70.04,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    303,
     305
    ]
   },
   {
-   "id": 305,
-   "regiao": 4,
+   "id": 296,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 185.44,
-   "z": -75.18,
-   "nivel": 7,
+   "x": 25.16,
+   "z": -177.97,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    295,
+    306
+   ]
+  },
+  {
+   "id": 297,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 38.71,
+   "z": -177.71,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    288,
+    307
+   ]
+  },
+  {
+   "id": 298,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 51.14,
+   "z": -175.86,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    289,
+    308
+   ]
+  },
+  {
+   "id": 299,
+   "regiao": 3,
+   "tipo": "Arena",
+   "x": -64.62,
+   "z": -189.75,
+   "nivel": 6,
+   "rotulo": "Arena das Ilhas (Farol)",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    300
+   ]
+  },
+  {
+   "id": 300,
+   "regiao": 3,
+   "tipo": "Neutra",
+   "x": -52.87,
+   "z": -188.6,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    299,
+    301,
+    310
+   ]
+  },
+  {
+   "id": 301,
+   "regiao": 3,
+   "tipo": "Neutra",
+   "x": -39.13,
+   "z": -190.02,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    300
+   ]
+  },
+  {
+   "id": 302,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -27.26,
+   "z": -188.68,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    303,
+    312
+   ]
+  },
+  {
+   "id": 303,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -11.82,
+   "z": -191.08,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    302,
+    313
+   ]
+  },
+  {
+   "id": 304,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -0.78,
+   "z": -190.6,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    305,
+    314
+   ]
+  },
+  {
+   "id": 305,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 13.63,
+   "z": -190.74,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    295,
     304,
     306
    ]
   },
   {
    "id": 306,
-   "regiao": 4,
-   "tipo": "Bau",
-   "x": 193.16,
-   "z": -79.74,
-   "nivel": 7,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 25.43,
+   "z": -189.72,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    296,
     305
    ]
   },
   {
    "id": 307,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 150.28,
-   "z": -87.35,
+   "x": 38.64,
+   "z": -190.46,
    "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    270,
-    308
+    297,
+    308,
+    317
    ]
   },
   {
    "id": 308,
-   "regiao": 4,
-   "tipo": "Evento",
-   "x": 144.83,
-   "z": -94.97,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 50.96,
+   "z": -189.87,
    "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    298,
     307,
     309
    ]
   },
   {
    "id": 309,
-   "regiao": 4,
-   "tipo": "Bau",
-   "x": 140.41,
-   "z": -103.7,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 65.06,
+   "z": -189.26,
    "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    308,
-    310
+    308
    ]
   },
   {
    "id": 310,
-   "regiao": 4,
-   "tipo": "Evento",
-   "x": 148.74,
-   "z": -107.14,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -51.94,
+   "z": -202.84,
    "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    309,
-    311
+    300,
+    311,
+    319
    ]
   },
   {
    "id": 311,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 155.29,
-   "z": -111.15,
+   "x": -38.67,
+   "z": -201.96,
    "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     310,
     312
@@ -4449,54 +4795,62 @@
   },
   {
    "id": 312,
-   "regiao": 4,
-   "tipo": "Arena",
-   "x": 161.49,
-   "z": -115.81,
-   "nivel": 7,
-   "rotulo": "Arena da Floresta (Ruínas)",
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -25.73,
+   "z": -201.86,
+   "nivel": 6,
+   "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    311
+    302,
+    311,
+    313
    ]
   },
   {
    "id": 313,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Evento",
-   "x": 203.59,
-   "z": -95.02,
-   "nivel": 8,
+   "x": -12.77,
+   "z": -202.33,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    276,
-    314
+    303,
+    312,
+    322
    ]
   },
   {
    "id": 314,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 207.55,
-   "z": -87.4,
-   "nivel": 8,
+   "x": -1.2,
+   "z": -202.37,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    313,
-    315
+    304,
+    315,
+    323
    ]
   },
   {
    "id": 315,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 199.73,
-   "z": -83.29,
-   "nivel": 8,
+   "x": 13.82,
+   "z": -201.6,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     314,
     316
@@ -4504,13 +4858,14 @@
   },
   {
    "id": 316,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 195.65,
-   "z": -90.74,
-   "nivel": 8,
+   "x": 26.07,
+   "z": -202.19,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     315,
     317
@@ -4518,510 +4873,552 @@
   },
   {
    "id": 317,
-   "regiao": 4,
-   "tipo": "Bau",
-   "x": 189.03,
-   "z": -86.89,
-   "nivel": 7,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 37.5,
+   "z": -202.38,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    316
+    307,
+    316,
+    318
    ]
   },
   {
    "id": 318,
-   "regiao": 4,
-   "tipo": "Bau",
-   "x": 179.15,
-   "z": -135.22,
-   "nivel": 8,
-   "rotulo": "",
+   "regiao": 3,
+   "tipo": "VilarejoLocal",
+   "x": 52.17,
+   "z": -203.36,
+   "nivel": 6,
+   "rotulo": "Ilha das Conchas",
    "alemPortao": false,
+   "vilarejo": 2,
    "vizinhos": [
-    283,
-    319
+    317,
+    327
    ]
   },
   {
    "id": 319,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 175.08,
-   "z": -144.05,
-   "nivel": 8,
+   "x": -53.09,
+   "z": -214.75,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    318,
-    320
+    310,
+    328
    ]
   },
   {
    "id": 320,
-   "regiao": 4,
-   "tipo": "Evento",
-   "x": 166.73,
-   "z": -140.32,
-   "nivel": 8,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -38.51,
+   "z": -216.88,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    319,
     321,
-    323
+    329
    ]
   },
   {
    "id": 321,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 159.68,
-   "z": -136.48,
-   "nivel": 7,
+   "x": -26.17,
+   "z": -217.42,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     320,
-    322
+    330
    ]
   },
   {
    "id": 322,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 164.94,
-   "z": -128.65,
-   "nivel": 7,
+   "x": -13.98,
+   "z": -217.2,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    321,
-    323
+    313,
+    323,
+    331
    ]
   },
   {
    "id": 323,
-   "regiao": 4,
-   "tipo": "Bau",
-   "x": 172.25,
-   "z": -131.49,
-   "nivel": 8,
+   "regiao": 3,
+   "tipo": "Neutra",
+   "x": -0.7,
+   "z": -217.17,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    320,
-    322
+    314,
+    322,
+    324
    ]
   },
   {
    "id": 324,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 65.66,
-   "z": -42.93,
-   "nivel": 4,
+   "x": 13.4,
+   "z": -215.03,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    4,
+    323,
     325
    ]
   },
   {
    "id": 325,
-   "regiao": 4,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 88.77,
-   "z": -56.66,
-   "nivel": 4,
+   "x": 26.04,
+   "z": -215.15,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    262,
-    324
+    324,
+    326
    ]
   },
   {
    "id": 326,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 115.13,
-   "z": 65.9,
-   "nivel": 5,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": 37.87,
+   "z": -217.39,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    327,
-    390
+    325,
+    327
    ]
   },
   {
    "id": 327,
-   "regiao": 5,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 119.61,
-   "z": 58.4,
-   "nivel": 5,
+   "x": 52.92,
+   "z": -215.56,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    318,
     326,
-    328
+    336
    ]
   },
   {
    "id": 328,
-   "regiao": 5,
-   "tipo": "Neutra",
-   "x": 125.92,
-   "z": 61.6,
-   "nivel": 5,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -52.69,
+   "z": -227.57,
+   "nivel": 7,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    327,
+    319,
     329
    ]
   },
   {
    "id": 329,
-   "regiao": 5,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 133.55,
-   "z": 66.11,
-   "nivel": 6,
+   "x": -40.46,
+   "z": -229.0,
+   "nivel": 7,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    320,
     328,
     330,
-    386
-   ]
-  },
-  {
-   "id": 330,
-   "regiao": 5,
-   "tipo": "Bau",
-   "x": 139.58,
-   "z": 70.56,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    329,
-    331
-   ]
-  },
-  {
-   "id": 331,
-   "regiao": 5,
-   "tipo": "Evento",
-   "x": 144.86,
-   "z": 61.96,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    330,
-    332,
-    357
-   ]
-  },
-  {
-   "id": 332,
-   "regiao": 5,
-   "tipo": "Neutra",
-   "x": 150.24,
-   "z": 53.46,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    331,
-    333
-   ]
-  },
-  {
-   "id": 333,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 156.76,
-   "z": 58.2,
-   "nivel": 7,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    332,
-    334
-   ]
-  },
-  {
-   "id": 334,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 151.95,
-   "z": 65.78,
-   "nivel": 7,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    333,
-    335,
-    383
-   ]
-  },
-  {
-   "id": 335,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 159.7,
-   "z": 70.08,
-   "nivel": 7,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    334,
-    336,
-    364
-   ]
-  },
-  {
-   "id": 336,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 164.07,
-   "z": 61.3,
-   "nivel": 7,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    335,
     337
    ]
   },
   {
-   "id": 337,
-   "regiao": 5,
+   "id": 330,
+   "regiao": 3,
+   "tipo": "VilarejoLocal",
+   "x": -25.65,
+   "z": -228.36,
+   "nivel": 7,
+   "rotulo": "Ponta do Vento",
+   "alemPortao": false,
+   "vilarejo": 3,
+   "vizinhos": [
+    321,
+    329,
+    331,
+    338
+   ]
+  },
+  {
+   "id": 331,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 171.72,
-   "z": 65.79,
-   "nivel": 8,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    336,
-    338,
-    364
-   ]
-  },
-  {
-   "id": 338,
-   "regiao": 5,
-   "tipo": "Evento",
-   "x": 177.09,
-   "z": 58.25,
-   "nivel": 8,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    337,
-    339
-   ]
-  },
-  {
-   "id": 339,
-   "regiao": 5,
-   "tipo": "Bau",
-   "x": 169.92,
-   "z": 53.98,
+   "x": -12.61,
+   "z": -227.75,
    "nivel": 7,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    338,
+    322,
+    330,
+    332
+   ]
+  },
+  {
+   "id": 332,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": -0.51,
+   "z": -229.03,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    331,
+    333,
     340
    ]
   },
   {
-   "id": 340,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 161.11,
-   "z": 50.42,
+   "id": 333,
+   "regiao": 3,
+   "tipo": "Bau",
+   "x": 12.31,
+   "z": -227.5,
    "nivel": 7,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    332
+   ]
+  },
+  {
+   "id": 334,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": 27.12,
+   "z": -227.57,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    335,
+    342
+   ]
+  },
+  {
+   "id": 335,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": 39.14,
+   "z": -228.17,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    334,
+    336
+   ]
+  },
+  {
+   "id": 336,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 53.23,
+   "z": -229.93,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    327,
+    335
+   ]
+  },
+  {
+   "id": 337,
+   "regiao": 3,
+   "tipo": "Neutra",
+   "x": -38.49,
+   "z": -241.9,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    329,
+    338
+   ]
+  },
+  {
+   "id": 338,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": -27.32,
+   "z": -243.24,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    330,
+    337,
+    339,
+    344
+   ]
+  },
+  {
+   "id": 339,
+   "regiao": 3,
+   "tipo": "Bau",
+   "x": -13.59,
+   "z": -242.31,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    338,
+    340,
+    345
+   ]
+  },
+  {
+   "id": 340,
+   "regiao": 3,
+   "tipo": "Evento",
+   "x": -0.53,
+   "z": -243.21,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    332,
     339,
     341
    ]
   },
   {
    "id": 341,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 166.16,
-   "z": 41.11,
+   "regiao": 3,
+   "tipo": "VilarejoLocal",
+   "x": 12.68,
+   "z": -242.39,
    "nivel": 7,
-   "rotulo": "",
+   "rotulo": "Ancoradouro",
    "alemPortao": false,
+   "vilarejo": 4,
    "vizinhos": [
     340,
-    342
+    347
    ]
   },
   {
    "id": 342,
-   "regiao": 5,
-   "tipo": "Neutra",
-   "x": 174.11,
-   "z": 45.99,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 25.24,
+   "z": -240.85,
    "nivel": 7,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    341,
-    343
+    334,
+    343,
+    348
    ]
   },
   {
    "id": 343,
-   "regiao": 5,
-   "tipo": "Evento",
-   "x": 180.44,
-   "z": 49.92,
-   "nivel": 8,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 38.05,
+   "z": -240.67,
+   "nivel": 7,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    342,
-    344
+    342
    ]
   },
   {
    "id": 344,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 187.31,
-   "z": 54.43,
+   "regiao": 3,
+   "tipo": "Bau",
+   "x": -25.48,
+   "z": -255.85,
    "nivel": 8,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    343,
+    338,
     345
    ]
   },
   {
    "id": 345,
-   "regiao": 5,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 195.03,
-   "z": 58.85,
+   "x": -13.28,
+   "z": -254.22,
    "nivel": 8,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    339,
     344,
-    346,
-    376
+    346
    ]
   },
   {
    "id": 346,
-   "regiao": 5,
-   "tipo": "Evento",
-   "x": 202.01,
-   "z": 62.68,
-   "nivel": 9,
+   "regiao": 3,
+   "tipo": "Batalha",
+   "x": 0.34,
+   "z": -255.0,
+   "nivel": 8,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     345,
-    347
+    350
    ]
   },
   {
    "id": 347,
-   "regiao": 5,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 209.04,
-   "z": 66.15,
-   "nivel": 9,
+   "x": 13.82,
+   "z": -254.84,
+   "nivel": 8,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    346,
+    341,
     348
    ]
   },
   {
    "id": 348,
-   "regiao": 5,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 216.37,
-   "z": 70.95,
-   "nivel": 10,
+   "x": 27.37,
+   "z": -255.62,
+   "nivel": 8,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    347,
-    349
+    342,
+    347
    ]
   },
   {
    "id": 349,
-   "regiao": 5,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 223.63,
-   "z": 75.48,
-   "nivel": 10,
+   "x": -0.0,
+   "z": -118.0,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    348,
-    350
+    262,
+    353
    ]
   },
   {
    "id": 350,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 230.46,
-   "z": 79.21,
-   "nivel": 11,
-   "rotulo": "",
+   "regiao": 3,
+   "tipo": "Subchefe",
+   "x": 0.0,
+   "z": -262.0,
+   "nivel": 8,
+   "rotulo": "Kraken Capitão",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    349,
-    351,
-    371
+    346
    ]
   },
   {
    "id": 351,
-   "regiao": 5,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 237.7,
-   "z": 82.84,
-   "nivel": 11,
+   "x": -0.0,
+   "z": -77.08,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    350,
+    3,
     352
    ]
   },
   {
    "id": 352,
-   "regiao": 5,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 233.41,
-   "z": 91.16,
-   "nivel": 11,
+   "x": -0.0,
+   "z": -92.92,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     351,
     353
@@ -5029,279 +5426,304 @@
   },
   {
    "id": 353,
-   "regiao": 5,
+   "regiao": 3,
    "tipo": "Batalha",
-   "x": 229.34,
-   "z": 99.83,
-   "nivel": 11,
+   "x": -0.0,
+   "z": -107.44,
+   "nivel": 3,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    352,
-    354,
-    377
+    349,
+    352
    ]
   },
   {
    "id": 354,
-   "regiao": 5,
-   "tipo": "Evento",
-   "x": 224.15,
-   "z": 107.28,
-   "nivel": 11,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    353,
-    355
-   ]
-  },
-  {
-   "id": 355,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 219.57,
-   "z": 115.96,
-   "nivel": 11,
+   "x": 94.21,
+   "z": -85.04,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    354,
-    356
-   ]
-  },
-  {
-   "id": 356,
-   "regiao": 5,
-   "tipo": "Subchefe",
-   "x": 214.84,
-   "z": 123.99,
-   "nivel": 11,
-   "rotulo": "Cavaleiro Glacial",
-   "alemPortao": false,
-   "vizinhos": [
-    355
-   ]
-  },
-  {
-   "id": 357,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 138.99,
-   "z": 57.9,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    331,
-    358
-   ]
-  },
-  {
-   "id": 358,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 130.4,
-   "z": 54.26,
-   "nivel": 5,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    357,
-    359
-   ]
-  },
-  {
-   "id": 359,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 123.18,
-   "z": 49.67,
-   "nivel": 5,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    358,
+    355,
     360
    ]
   },
   {
-   "id": 360,
-   "regiao": 5,
+   "id": 355,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 129.0,
-   "z": 41.99,
-   "nivel": 5,
+   "x": 101.58,
+   "z": -74.61,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    359,
+    354,
     361
    ]
   },
   {
-   "id": 361,
-   "regiao": 5,
+   "id": 356,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 133.5,
-   "z": 33.6,
-   "nivel": 5,
+   "x": 108.41,
+   "z": -62.16,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    360,
-    362
+    357,
+    443
    ]
   },
   {
-   "id": 362,
-   "regiao": 5,
+   "id": 357,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 140.63,
-   "z": 37.36,
-   "nivel": 5,
+   "x": 114.02,
+   "z": -51.85,
+   "nivel": 4,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    361,
+    356,
     363
    ]
   },
   {
-   "id": 363,
-   "regiao": 5,
+   "id": 358,
+   "regiao": 4,
    "tipo": "Bau",
-   "x": 145.79,
-   "z": 29.64,
+   "x": 120.58,
+   "z": -38.14,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    364
+   ]
+  },
+  {
+   "id": 359,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 100.86,
+   "z": -102.3,
    "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    362
+    360,
+    367
+   ]
+  },
+  {
+   "id": 360,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 107.5,
+   "z": -91.33,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    354,
+    359
+   ]
+  },
+  {
+   "id": 361,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 112.82,
+   "z": -78.83,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    355,
+    362,
+    369
+   ]
+  },
+  {
+   "id": 362,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 120.05,
+   "z": -68.64,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    361,
+    363,
+    370
+   ]
+  },
+  {
+   "id": 363,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 126.87,
+   "z": -57.41,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    357,
+    362,
+    364
    ]
   },
   {
    "id": 364,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 167.25,
-   "z": 74.0,
-   "nivel": 8,
+   "x": 132.01,
+   "z": -47.79,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    335,
-    337,
+    358,
+    363,
     365
    ]
   },
   {
    "id": 365,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 162.1,
-   "z": 82.74,
-   "nivel": 8,
+   "x": 139.88,
+   "z": -35.44,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     364,
-    366
+    373
    ]
   },
   {
    "id": 366,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Bau",
-   "x": 169.72,
-   "z": 87.63,
-   "nivel": 8,
+   "x": 104.91,
+   "z": -120.48,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    365,
-    367
+    375
    ]
   },
   {
    "id": 367,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 163.53,
-   "z": 94.98,
-   "nivel": 8,
+   "x": 109.35,
+   "z": -109.58,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    366,
+    359,
     368
    ]
   },
   {
    "id": 368,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 158.0,
-   "z": 90.61,
-   "nivel": 8,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 118.23,
+   "z": -98.23,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     367,
-    369
+    377
    ]
   },
   {
    "id": 369,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 150.62,
-   "z": 86.49,
-   "nivel": 7,
+   "x": 124.36,
+   "z": -87.68,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    368,
+    361,
     370,
-    384
+    378
    ]
   },
   {
    "id": 370,
-   "regiao": 5,
-   "tipo": "Bau",
-   "x": 145.29,
-   "z": 95.6,
-   "nivel": 7,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 129.34,
+   "z": -75.29,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    369
+    362,
+    369,
+    371,
+    379
    ]
   },
   {
    "id": 371,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 225.66,
-   "z": 87.33,
-   "nivel": 11,
+   "x": 136.82,
+   "z": -63.54,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    350,
+    370,
     372
    ]
   },
   {
    "id": 372,
-   "regiao": 5,
-   "tipo": "Evento",
-   "x": 219.6,
-   "z": 82.65,
-   "nivel": 10,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 143.74,
+   "z": -51.74,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     371,
     373
@@ -5309,492 +5731,535 @@
   },
   {
    "id": 373,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 211.46,
-   "z": 79.21,
-   "nivel": 10,
-   "rotulo": "",
+   "regiao": 4,
+   "tipo": "VilarejoLocal",
+   "x": 150.08,
+   "z": -41.9,
+   "nivel": 5,
+   "rotulo": "Raiz Velha",
    "alemPortao": false,
+   "vilarejo": 0,
    "vizinhos": [
-    372,
-    374
+    365,
+    372
    ]
   },
   {
    "id": 374,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 204.57,
-   "z": 74.68,
-   "nivel": 9,
+   "regiao": 4,
+   "tipo": "Bau",
+   "x": 158.02,
+   "z": -30.57,
+   "nivel": 5,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    373,
-    375
+    383
    ]
   },
   {
    "id": 375,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 197.82,
-   "z": 69.78,
-   "nivel": 9,
+   "x": 116.25,
+   "z": -128.48,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    374,
-    376
+    366,
+    376,
+    384
    ]
   },
   {
    "id": 376,
-   "regiao": 5,
-   "tipo": "Arena",
-   "x": 190.12,
-   "z": 65.87,
-   "nivel": 8,
-   "rotulo": "Arena de Gelo (Anfiteatro)",
+   "regiao": 4,
+   "tipo": "VilarejoLocal",
+   "x": 122.16,
+   "z": -115.56,
+   "nivel": 6,
+   "rotulo": "Clareira Alta",
    "alemPortao": false,
+   "vilarejo": 1,
    "vizinhos": [
-    345,
-    375
+    375,
+    385
    ]
   },
   {
    "id": 377,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 221.35,
-   "z": 95.96,
-   "nivel": 11,
+   "x": 128.39,
+   "z": -104.01,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    353,
+    368,
     378
    ]
   },
   {
    "id": 378,
-   "regiao": 5,
-   "tipo": "Evento",
-   "x": 214.52,
-   "z": 91.21,
-   "nivel": 10,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 136.26,
+   "z": -94.08,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    369,
     377,
     379
    ]
   },
   {
    "id": 379,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 209.9,
-   "z": 99.39,
-   "nivel": 10,
+   "x": 142.28,
+   "z": -81.28,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    370,
     378,
-    380,
-    382
-   ]
-  },
-  {
-   "id": 380,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 217.72,
-   "z": 102.98,
-   "nivel": 11,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    379,
-    381
-   ]
-  },
-  {
-   "id": 381,
-   "regiao": 5,
-   "tipo": "Neutra",
-   "x": 212.75,
-   "z": 111.22,
-   "nivel": 11,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    380,
-    382
-   ]
-  },
-  {
-   "id": 382,
-   "regiao": 5,
-   "tipo": "Bau",
-   "x": 205.29,
-   "z": 108.6,
-   "nivel": 10,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    379,
-    381
-   ]
-  },
-  {
-   "id": 383,
-   "regiao": 5,
-   "tipo": "Neutra",
-   "x": 146.96,
-   "z": 74.64,
-   "nivel": 7,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    334,
-    384
-   ]
-  },
-  {
-   "id": 384,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 142.56,
-   "z": 82.26,
-   "nivel": 7,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    369,
-    383,
-    385
-   ]
-  },
-  {
-   "id": 385,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 135.43,
-   "z": 78.12,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    384,
-    386
-   ]
-  },
-  {
-   "id": 386,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 128.5,
-   "z": 74.01,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    329,
-    385,
-    387
-   ]
-  },
-  {
-   "id": 387,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 123.58,
-   "z": 82.43,
-   "nivel": 6,
-   "rotulo": "",
-   "alemPortao": false,
-   "vizinhos": [
-    386,
     388
    ]
   },
   {
-   "id": 388,
-   "regiao": 5,
-   "tipo": "Bau",
-   "x": 118.99,
-   "z": 89.57,
+   "id": 380,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 147.05,
+   "z": -71.52,
    "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    381,
+    389
+   ]
+  },
+  {
+   "id": 381,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 154.14,
+   "z": -60.53,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    380,
+    382,
+    390
+   ]
+  },
+  {
+   "id": 382,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 161.95,
+   "z": -49.92,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    381,
+    383,
+    391
+   ]
+  },
+  {
+   "id": 383,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 167.38,
+   "z": -36.29,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    374,
+    382,
+    392
+   ]
+  },
+  {
+   "id": 384,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 127.53,
+   "z": -133.43,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    375,
+    385,
+    394
+   ]
+  },
+  {
+   "id": 385,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 132.89,
+   "z": -121.64,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    376,
+    384,
+    386,
+    395
+   ]
+  },
+  {
+   "id": 386,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 139.82,
+   "z": -109.6,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    385,
+    396
+   ]
+  },
+  {
+   "id": 387,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 148.09,
+   "z": -100.2,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    388,
+    397
+   ]
+  },
+  {
+   "id": 388,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 152.67,
+   "z": -87.97,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    379,
     387
    ]
   },
   {
    "id": 389,
-   "regiao": 5,
-   "tipo": "Batalha",
-   "x": 66.79,
-   "z": 41.33,
-   "nivel": 5,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 159.37,
+   "z": -77.04,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    5,
-    390
+    380,
+    399
    ]
   },
   {
    "id": 390,
-   "regiao": 5,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 90.88,
-   "z": 53.78,
-   "nivel": 5,
+   "x": 164.69,
+   "z": -66.41,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    326,
-    389
+    381,
+    391,
+    400
    ]
   },
   {
    "id": 391,
-   "regiao": 6,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 2,
-   "z": 66,
-   "nivel": 7,
+   "x": 172.44,
+   "z": -54.97,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    6,
-    392
+    382,
+    390
    ]
   },
   {
    "id": 392,
-   "regiao": 6,
-   "tipo": "Evento",
-   "x": -3,
-   "z": 81,
-   "nivel": 7,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 179.39,
+   "z": -44.79,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    391,
-    393,
-    397
+    383,
+    402
    ]
   },
   {
    "id": 393,
-   "regiao": 6,
-   "tipo": "Batalha",
-   "x": 3,
-   "z": 95,
-   "nivel": 8,
-   "rotulo": "",
+   "regiao": 4,
+   "tipo": "Arena",
+   "x": 132.57,
+   "z": -151.19,
+   "nivel": 6,
+   "rotulo": "Arena da Floresta (Ruínas)",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    392,
     394
    ]
   },
   {
    "id": 394,
-   "regiao": 6,
-   "tipo": "Neutra",
-   "x": -3,
-   "z": 110,
-   "nivel": 8,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 139.1,
+   "z": -138.68,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    384,
     393,
     395,
-    399
+    404
    ]
   },
   {
    "id": 395,
-   "regiao": 6,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 2,
-   "z": 125,
-   "nivel": 9,
+   "x": 143.91,
+   "z": -128.08,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    385,
     394,
     396
    ]
   },
   {
    "id": 396,
-   "regiao": 6,
-   "tipo": "Portao",
-   "x": 0,
-   "z": 140,
-   "nivel": 9,
-   "rotulo": "Portão das 5 Chaves",
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 152.64,
+   "z": -117.55,
+   "nivel": 6,
+   "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    395,
-    401
+    386,
+    395
    ]
   },
   {
    "id": 397,
-   "regiao": 6,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": -17,
-   "z": 87,
-   "nivel": 8,
+   "x": 157.38,
+   "z": -105.85,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    392,
+    387,
     398
    ]
   },
   {
    "id": 398,
-   "regiao": 6,
-   "tipo": "Bau",
-   "x": -26,
-   "z": 97,
-   "nivel": 8,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 162.93,
+   "z": -94.77,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    397
+    397,
+    408
    ]
   },
   {
    "id": 399,
-   "regiao": 6,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 14,
-   "z": 102,
-   "nivel": 8,
+   "x": 171.6,
+   "z": -84.48,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    394,
-    400
+    389,
+    409
    ]
   },
   {
    "id": 400,
-   "regiao": 6,
-   "tipo": "Bau",
-   "x": 24,
-   "z": 112,
-   "nivel": 8,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 177.87,
+   "z": -71.33,
+   "nivel": 6,
    "rotulo": "",
    "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    399
+    390,
+    401,
+    410
    ]
   },
   {
    "id": 401,
-   "regiao": 6,
-   "tipo": "Bau",
-   "x": -0.61,
-   "z": 148.74,
-   "nivel": 10,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 184.79,
+   "z": -61.2,
+   "nivel": 6,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    396,
-    402
+    400,
+    411
    ]
   },
   {
    "id": 402,
-   "regiao": 6,
-   "tipo": "Neutra",
-   "x": 0.15,
-   "z": 156.1,
-   "nivel": 11,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 190.16,
+   "z": -48.86,
+   "nivel": 6,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    401,
+    392,
     403
    ]
   },
   {
    "id": 403,
-   "regiao": 6,
-   "tipo": "Batalha",
-   "x": 8.74,
-   "z": 156.07,
-   "nivel": 11,
+   "regiao": 4,
+   "tipo": "Bau",
+   "x": 196.97,
+   "z": -38.94,
+   "nivel": 6,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    402,
-    404
+    402
    ]
   },
   {
    "id": 404,
-   "regiao": 6,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 8.62,
-   "z": 164.35,
-   "nivel": 11,
+   "x": 150.09,
+   "z": -147.87,
+   "nivel": 7,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    403,
-    405
+    394,
+    413
    ]
   },
   {
    "id": 405,
-   "regiao": 6,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 9.21,
-   "z": 173.22,
-   "nivel": 12,
+   "x": 156.06,
+   "z": -134.97,
+   "nivel": 7,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    404,
-    406
+    406,
+    414
    ]
   },
   {
    "id": 406,
-   "regiao": 6,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 18.82,
-   "z": 173.65,
-   "nivel": 12,
+   "x": 162.85,
+   "z": -124.0,
+   "nivel": 7,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     405,
-    407,
-    417
+    407
    ]
   },
   {
    "id": 407,
-   "regiao": 6,
-   "tipo": "Bau",
-   "x": 18.84,
-   "z": 181.84,
-   "nivel": 12,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 170.13,
+   "z": -112.66,
+   "nivel": 7,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     406,
     408
@@ -5802,212 +6267,2855 @@
   },
   {
    "id": 408,
-   "regiao": 6,
-   "tipo": "Batalha",
-   "x": 28.5,
-   "z": 181.1,
-   "nivel": 12,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 174.68,
+   "z": -101.5,
+   "nivel": 7,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    398,
     407,
-    409,
-    422
+    417
    ]
   },
   {
    "id": 409,
-   "regiao": 6,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 28.59,
-   "z": 189.86,
-   "nivel": 13,
+   "x": 183.16,
+   "z": -91.09,
+   "nivel": 7,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    408,
-    410
-   ]
-  },
-  {
-   "id": 410,
-   "regiao": 6,
-   "tipo": "Batalha",
-   "x": 28.36,
-   "z": 198.15,
-   "nivel": 13,
-   "rotulo": "",
-   "alemPortao": true,
-   "vizinhos": [
-    409,
-    411
-   ]
-  },
-  {
-   "id": 411,
-   "regiao": 6,
-   "tipo": "Batalha",
-   "x": 38.48,
-   "z": 198.26,
-   "nivel": 13,
-   "rotulo": "",
-   "alemPortao": true,
-   "vizinhos": [
-    410,
-    412,
-    421
-   ]
-  },
-  {
-   "id": 412,
-   "regiao": 6,
-   "tipo": "Batalha",
-   "x": 38.32,
-   "z": 205.7,
-   "nivel": 14,
-   "rotulo": "",
-   "alemPortao": true,
-   "vizinhos": [
-    411,
-    413
-   ]
-  },
-  {
-   "id": 413,
-   "regiao": 6,
-   "tipo": "Batalha",
-   "x": 28.79,
-   "z": 205.55,
-   "nivel": 14,
-   "rotulo": "",
-   "alemPortao": true,
-   "vizinhos": [
-    412,
-    414
-   ]
-  },
-  {
-   "id": 414,
-   "regiao": 6,
-   "tipo": "Batalha",
-   "x": 19.35,
-   "z": 206.11,
-   "nivel": 14,
-   "rotulo": "",
-   "alemPortao": true,
-   "vizinhos": [
-    413,
-    415
-   ]
-  },
-  {
-   "id": 415,
-   "regiao": 6,
-   "tipo": "Neutra",
-   "x": 9.1,
-   "z": 205.93,
-   "nivel": 14,
-   "rotulo": "",
-   "alemPortao": true,
-   "vizinhos": [
-    414,
-    416
-   ]
-  },
-  {
-   "id": 416,
-   "regiao": 6,
-   "tipo": "ChefeFinal",
-   "x": -0.83,
-   "z": 206.41,
-   "nivel": 14,
-   "rotulo": "Soberano das Sombras",
-   "alemPortao": true,
-   "vizinhos": [
-    415
-   ]
-  },
-  {
-   "id": 417,
-   "regiao": 6,
-   "tipo": "Batalha",
-   "x": 27.79,
-   "z": 173.13,
-   "nivel": 12,
-   "rotulo": "",
-   "alemPortao": true,
-   "vizinhos": [
-    406,
+    399,
     418
    ]
   },
   {
-   "id": 418,
-   "regiao": 6,
+   "id": 410,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 27.73,
-   "z": 164.86,
-   "nivel": 11,
+   "x": 187.72,
+   "z": -78.62,
+   "nivel": 7,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    417,
+    400,
+    411,
     419
    ]
   },
   {
-   "id": 419,
-   "regiao": 6,
+   "id": 411,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 37.63,
-   "z": 165.43,
-   "nivel": 11,
+   "x": 195.65,
+   "z": -69.15,
+   "nivel": 7,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
+    401,
+    410,
+    412
+   ]
+  },
+  {
+   "id": 412,
+   "regiao": 4,
+   "tipo": "VilarejoLocal",
+   "x": 201.17,
+   "z": -56.53,
+   "nivel": 7,
+   "rotulo": "Vila do Musgo",
+   "alemPortao": false,
+   "vilarejo": 2,
+   "vizinhos": [
+    411,
+    421
+   ]
+  },
+  {
+   "id": 413,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 160.28,
+   "z": -153.89,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    404,
+    422
+   ]
+  },
+  {
+   "id": 414,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 166.83,
+   "z": -141.53,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    405,
+    423
+   ]
+  },
+  {
+   "id": 415,
+   "regiao": 4,
+   "tipo": "VilarejoLocal",
+   "x": 173.54,
+   "z": -130.3,
+   "nivel": 7,
+   "rotulo": "Copa Baixa",
+   "alemPortao": false,
+   "vilarejo": 3,
+   "vizinhos": [
+    416,
+    424
+   ]
+  },
+  {
+   "id": 416,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 181.05,
+   "z": -119.42,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    415,
+    417
+   ]
+  },
+  {
+   "id": 417,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 187.37,
+   "z": -107.3,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    408,
+    416,
+    426
+   ]
+  },
+  {
+   "id": 418,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 192.59,
+   "z": -97.82,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    409,
+    419,
+    427
+   ]
+  },
+  {
+   "id": 419,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 200.89,
+   "z": -85.51,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    410,
     418,
     420
    ]
   },
   {
    "id": 420,
-   "regiao": 6,
-   "tipo": "Bau",
-   "x": 38.17,
-   "z": 173.79,
-   "nivel": 12,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 206.55,
+   "z": -73.43,
+   "nivel": 7,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
     419
    ]
   },
   {
    "id": 421,
-   "regiao": 6,
+   "regiao": 4,
    "tipo": "Batalha",
-   "x": 36.96,
-   "z": 189.98,
-   "nivel": 13,
+   "x": 213.86,
+   "z": -63.37,
+   "nivel": 7,
    "rotulo": "",
-   "alemPortao": true,
+   "alemPortao": false,
+   "vilarejo": -1,
    "vizinhos": [
-    411,
-    422
+    412,
+    430
    ]
   },
   {
    "id": 422,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 171.79,
+   "z": -159.19,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    413,
+    423
+   ]
+  },
+  {
+   "id": 423,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 178.75,
+   "z": -149.31,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    414,
+    422,
+    424,
+    431
+   ]
+  },
+  {
+   "id": 424,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 185.8,
+   "z": -137.99,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    415,
+    423,
+    425
+   ]
+  },
+  {
+   "id": 425,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 190.59,
+   "z": -126.55,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    424,
+    426
+   ]
+  },
+  {
+   "id": 426,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 199.34,
+   "z": -113.51,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    417,
+    425,
+    427
+   ]
+  },
+  {
+   "id": 427,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 203.85,
+   "z": -103.16,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    418,
+    426
+   ]
+  },
+  {
+   "id": 428,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 210.19,
+   "z": -90.98,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    429,
+    436
+   ]
+  },
+  {
+   "id": 429,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 219.32,
+   "z": -80.14,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    428,
+    430,
+    437
+   ]
+  },
+  {
+   "id": 430,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 223.74,
+   "z": -70.71,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    421,
+    429
+   ]
+  },
+  {
+   "id": 431,
+   "regiao": 4,
+   "tipo": "Neutra",
+   "x": 189.9,
+   "z": -153.8,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    423,
+    432
+   ]
+  },
+  {
+   "id": 432,
+   "regiao": 4,
+   "tipo": "Evento",
+   "x": 196.58,
+   "z": -142.08,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    431,
+    438
+   ]
+  },
+  {
+   "id": 433,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 203.62,
+   "z": -131.37,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    434,
+    439
+   ]
+  },
+  {
+   "id": 434,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 210.4,
+   "z": -119.78,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    433,
+    435
+   ]
+  },
+  {
+   "id": 435,
+   "regiao": 4,
+   "tipo": "Bau",
+   "x": 215.16,
+   "z": -109.06,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    434,
+    436
+   ]
+  },
+  {
+   "id": 436,
+   "regiao": 4,
+   "tipo": "VilarejoLocal",
+   "x": 222.49,
+   "z": -98.54,
+   "nivel": 8,
+   "rotulo": "Riozinho",
+   "alemPortao": false,
+   "vilarejo": 4,
+   "vizinhos": [
+    428,
+    435,
+    442
+   ]
+  },
+  {
+   "id": 437,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 230.5,
+   "z": -86.71,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    429
+   ]
+  },
+  {
+   "id": 438,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 206.95,
+   "z": -148.83,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    432,
+    439
+   ]
+  },
+  {
+   "id": 439,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 214.8,
+   "z": -138.98,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    433,
+    438
+   ]
+  },
+  {
+   "id": 440,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 220.84,
+   "z": -127.42,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    441,
+    444
+   ]
+  },
+  {
+   "id": 441,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 227.88,
+   "z": -116.84,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    440,
+    442
+   ]
+  },
+  {
+   "id": 442,
+   "regiao": 4,
+   "tipo": "Bau",
+   "x": 234.01,
+   "z": -104.51,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    436,
+    441
+   ]
+  },
+  {
+   "id": 443,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 102.15,
+   "z": -59.0,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    356,
+    447
+   ]
+  },
+  {
+   "id": 444,
+   "regiao": 4,
+   "tipo": "Subchefe",
+   "x": 226.85,
+   "z": -131.0,
+   "nivel": 9,
+   "rotulo": "Guardião Silvestre",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    440
+   ]
+  },
+  {
+   "id": 445,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 64.61,
+   "z": -41.76,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    4,
+    446
+   ]
+  },
+  {
+   "id": 446,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 79.14,
+   "z": -48.44,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    445,
+    447
+   ]
+  },
+  {
+   "id": 447,
+   "regiao": 4,
+   "tipo": "Batalha",
+   "x": 92.46,
+   "z": -54.55,
+   "nivel": 4,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    443,
+    446
+   ]
+  },
+  {
+   "id": 448,
+   "regiao": 5,
+   "tipo": "Bau",
+   "x": 120.05,
+   "z": 39.1,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    449
+   ]
+  },
+  {
+   "id": 449,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 114.4,
+   "z": 50.76,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    448,
+    455
+   ]
+  },
+  {
+   "id": 450,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 107.99,
+   "z": 62.87,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    456,
+    537
+   ]
+  },
+  {
+   "id": 451,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 101.96,
+   "z": 72.76,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    452,
+    457
+   ]
+  },
+  {
+   "id": 452,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 95.28,
+   "z": 83.34,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    451,
+    458
+   ]
+  },
+  {
+   "id": 453,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 139.62,
+   "z": 35.6,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    454
+   ]
+  },
+  {
+   "id": 454,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 132.2,
+   "z": 46.4,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    453,
+    455,
+    462
+   ]
+  },
+  {
+   "id": 455,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 125.93,
+   "z": 59.08,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    449,
+    454,
+    463
+   ]
+  },
+  {
+   "id": 456,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 118.35,
+   "z": 69.52,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    450,
+    457
+   ]
+  },
+  {
+   "id": 457,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 111.39,
+   "z": 80.57,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    451,
+    456
+   ]
+  },
+  {
+   "id": 458,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 107.62,
+   "z": 90.52,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    452,
+    459
+   ]
+  },
+  {
+   "id": 459,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 99.28,
+   "z": 101.37,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    458,
+    467
+   ]
+  },
+  {
+   "id": 460,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 157.36,
+   "z": 30.66,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    461,
+    469
+   ]
+  },
+  {
+   "id": 461,
+   "regiao": 5,
+   "tipo": "VilarejoLocal",
+   "x": 150.15,
+   "z": 41.84,
+   "nivel": 6,
+   "rotulo": "Vila da Neve",
+   "alemPortao": false,
+   "vilarejo": 0,
+   "vizinhos": [
+    460,
+    462
+   ]
+  },
+  {
+   "id": 462,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 141.98,
+   "z": 53.15,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    454,
+    461
+   ]
+  },
+  {
+   "id": 463,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 137.71,
+   "z": 65.46,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    455,
+    464,
+    472
+   ]
+  },
+  {
+   "id": 464,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 130.21,
+   "z": 76.08,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    463,
+    473
+   ]
+  },
+  {
+   "id": 465,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 124.4,
+   "z": 86.59,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    466,
+    474
+   ]
+  },
+  {
+   "id": 466,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 119.35,
+   "z": 97.98,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    465,
+    467
+   ]
+  },
+  {
+   "id": 467,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 110.4,
+   "z": 108.7,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    459,
+    466,
+    468
+   ]
+  },
+  {
+   "id": 468,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 104.27,
+   "z": 118.8,
+   "nivel": 6,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    467,
+    477
+   ]
+  },
+  {
+   "id": 469,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 167.02,
+   "z": 37.74,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    460,
+    478
+   ]
+  },
+  {
+   "id": 470,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 162.39,
+   "z": 47.57,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    471,
+    479
+   ]
+  },
+  {
+   "id": 471,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 155.21,
+   "z": 61.15,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    470,
+    480
+   ]
+  },
+  {
+   "id": 472,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 149.33,
+   "z": 71.37,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    463,
+    473,
+    481
+   ]
+  },
+  {
+   "id": 473,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 141.04,
+   "z": 81.99,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    464,
+    472,
+    482
+   ]
+  },
+  {
+   "id": 474,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 133.79,
+   "z": 93.76,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    465,
+    475
+   ]
+  },
+  {
+   "id": 475,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 128.86,
+   "z": 106.08,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    474,
+    476
+   ]
+  },
+  {
+   "id": 476,
+   "regiao": 5,
+   "tipo": "VilarejoLocal",
+   "x": 122.59,
+   "z": 116.42,
+   "nivel": 7,
+   "rotulo": "Pinheiro Branco",
+   "alemPortao": false,
+   "vilarejo": 1,
+   "vizinhos": [
+    475,
+    485
+   ]
+  },
+  {
+   "id": 477,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 116.45,
+   "z": 126.85,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    468,
+    486
+   ]
+  },
+  {
+   "id": 478,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 177.9,
+   "z": 43.85,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    469,
+    479,
+    488
+   ]
+  },
+  {
+   "id": 479,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 171.58,
+   "z": 55.49,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    470,
+    478
+   ]
+  },
+  {
+   "id": 480,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 166.62,
+   "z": 67.56,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    471,
+    481
+   ]
+  },
+  {
+   "id": 481,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 161.17,
+   "z": 77.15,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    472,
+    480,
+    491
+   ]
+  },
+  {
+   "id": 482,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 153.3,
+   "z": 89.49,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    473,
+    483,
+    492
+   ]
+  },
+  {
+   "id": 483,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 145.59,
+   "z": 100.11,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    482,
+    484
+   ]
+  },
+  {
+   "id": 484,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 140.92,
+   "z": 109.91,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    483,
+    485
+   ]
+  },
+  {
+   "id": 485,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 133.76,
+   "z": 120.83,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    476,
+    484,
+    495
+   ]
+  },
+  {
+   "id": 486,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 126.71,
+   "z": 133.43,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    477,
+    496
+   ]
+  },
+  {
+   "id": 487,
+   "regiao": 5,
+   "tipo": "Bau",
+   "x": 198.39,
+   "z": 38.62,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    488
+   ]
+  },
+  {
+   "id": 488,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 190.69,
+   "z": 50.34,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    478,
+    487,
+    489
+   ]
+  },
+  {
+   "id": 489,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 185.59,
+   "z": 60.58,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    488,
+    499
+   ]
+  },
+  {
+   "id": 490,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 176.58,
+   "z": 71.7,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    500
+   ]
+  },
+  {
+   "id": 491,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 170.29,
+   "z": 83.4,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    481,
+    492,
+    501
+   ]
+  },
+  {
+   "id": 492,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 162.96,
+   "z": 95.17,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    482,
+    491,
+    502
+   ]
+  },
+  {
+   "id": 493,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 157.25,
+   "z": 104.98,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    494,
+    503
+   ]
+  },
+  {
+   "id": 494,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 150.87,
+   "z": 118.5,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    493,
+    504
+   ]
+  },
+  {
+   "id": 495,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 143.81,
+   "z": 129.54,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    485,
+    496
+   ]
+  },
+  {
+   "id": 496,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 138.03,
+   "z": 140.39,
+   "nivel": 8,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    486,
+    495,
+    497,
+    506
+   ]
+  },
+  {
+   "id": 497,
+   "regiao": 5,
+   "tipo": "Arena",
+   "x": 132.34,
+   "z": 151.39,
+   "nivel": 8,
+   "rotulo": "Arena de Gelo (Anfiteatro)",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    496
+   ]
+  },
+  {
+   "id": 498,
+   "regiao": 5,
+   "tipo": "VilarejoLocal",
+   "x": 201.33,
+   "z": 56.58,
+   "nivel": 9,
+   "rotulo": "Lago Congelado",
+   "alemPortao": false,
+   "vilarejo": 2,
+   "vizinhos": [
+    499,
+    507
+   ]
+  },
+  {
+   "id": 499,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 196.38,
+   "z": 68.68,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    489,
+    498
+   ]
+  },
+  {
+   "id": 500,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 187.95,
+   "z": 79.31,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    490,
+    509
+   ]
+  },
+  {
+   "id": 501,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 182.58,
+   "z": 91.56,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    491,
+    510
+   ]
+  },
+  {
+   "id": 502,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 175.91,
+   "z": 101.86,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    492,
+    511
+   ]
+  },
+  {
+   "id": 503,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 169.65,
+   "z": 114.66,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    493,
+    512
+   ]
+  },
+  {
+   "id": 504,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 163.57,
+   "z": 123.69,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    494,
+    505
+   ]
+  },
+  {
+   "id": 505,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 154.66,
+   "z": 135.27,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    504,
+    506
+   ]
+  },
+  {
+   "id": 506,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 150.72,
+   "z": 147.28,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    496,
+    505,
+    515
+   ]
+  },
+  {
+   "id": 507,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 212.07,
+   "z": 61.85,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    498,
+    508
+   ]
+  },
+  {
+   "id": 508,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 207.17,
+   "z": 73.89,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    507,
+    517
+   ]
+  },
+  {
+   "id": 509,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 201.11,
+   "z": 86.53,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    500,
+    518
+   ]
+  },
+  {
+   "id": 510,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 192.9,
+   "z": 97.86,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    501,
+    519
+   ]
+  },
+  {
+   "id": 511,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 186.55,
+   "z": 108.52,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    502,
+    512,
+    520
+   ]
+  },
+  {
+   "id": 512,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 181.36,
+   "z": 120.08,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    503,
+    511
+   ]
+  },
+  {
+   "id": 513,
+   "regiao": 5,
+   "tipo": "VilarejoLocal",
+   "x": 173.73,
+   "z": 130.94,
+   "nivel": 9,
+   "rotulo": "Aurora Baixa",
+   "alemPortao": false,
+   "vilarejo": 3,
+   "vizinhos": [
+    514,
+    522
+   ]
+  },
+  {
+   "id": 514,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 168.93,
+   "z": 142.21,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    513
+   ]
+  },
+  {
+   "id": 515,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 160.05,
+   "z": 153.42,
+   "nivel": 9,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    506,
+    524
+   ]
+  },
+  {
+   "id": 516,
+   "regiao": 5,
+   "tipo": "Bau",
+   "x": 223.92,
+   "z": 68.5,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    517
+   ]
+  },
+  {
+   "id": 517,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 217.19,
+   "z": 80.26,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    508,
+    516,
+    518,
+    525
+   ]
+  },
+  {
+   "id": 518,
+   "regiao": 5,
+   "tipo": "Bau",
+   "x": 211.78,
+   "z": 93.74,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    509,
+    517,
+    519,
+    526
+   ]
+  },
+  {
+   "id": 519,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 205.38,
+   "z": 103.84,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    510,
+    518,
+    520
+   ]
+  },
+  {
+   "id": 520,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 196.65,
+   "z": 115.02,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    511,
+    519,
+    521
+   ]
+  },
+  {
+   "id": 521,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 190.61,
+   "z": 126.33,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    520,
+    522
+   ]
+  },
+  {
+   "id": 522,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 184.49,
+   "z": 137.82,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    513,
+    521,
+    530
+   ]
+  },
+  {
+   "id": 523,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 178.89,
+   "z": 148.62,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    524,
+    531
+   ]
+  },
+  {
+   "id": 524,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 171.35,
+   "z": 159.31,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    515,
+    523
+   ]
+  },
+  {
+   "id": 525,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 228.59,
+   "z": 85.42,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    517,
+    526
+   ]
+  },
+  {
+   "id": 526,
+   "regiao": 5,
+   "tipo": "VilarejoLocal",
+   "x": 222.75,
+   "z": 97.94,
+   "nivel": 10,
+   "rotulo": "Muralha de Gelo",
+   "alemPortao": false,
+   "vilarejo": 4,
+   "vizinhos": [
+    518,
+    525,
+    527
+   ]
+  },
+  {
+   "id": 527,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 214.36,
+   "z": 109.75,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    526,
+    528,
+    533
+   ]
+  },
+  {
+   "id": 528,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 209.0,
+   "z": 120.98,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    527,
+    529,
+    534
+   ]
+  },
+  {
+   "id": 529,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 201.12,
+   "z": 132.66,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    528,
+    535
+   ]
+  },
+  {
+   "id": 530,
+   "regiao": 5,
+   "tipo": "Bau",
+   "x": 197.17,
+   "z": 143.29,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    522,
+    531
+   ]
+  },
+  {
+   "id": 531,
+   "regiao": 5,
+   "tipo": "Neutra",
+   "x": 190.39,
+   "z": 156.31,
+   "nivel": 10,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    523,
+    530
+   ]
+  },
+  {
+   "id": 532,
+   "regiao": 5,
+   "tipo": "Bau",
+   "x": 234.54,
+   "z": 106.2,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    533
+   ]
+  },
+  {
+   "id": 533,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 227.51,
+   "z": 114.69,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    527,
+    532,
+    534
+   ]
+  },
+  {
+   "id": 534,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 220.7,
+   "z": 127.67,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    528,
+    533,
+    538
+   ]
+  },
+  {
+   "id": 535,
+   "regiao": 5,
+   "tipo": "Evento",
+   "x": 213.95,
+   "z": 138.15,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    529,
+    536
+   ]
+  },
+  {
+   "id": 536,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 208.6,
+   "z": 150.51,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    535
+   ]
+  },
+  {
+   "id": 537,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 102.15,
+   "z": 59.0,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    450,
+    541
+   ]
+  },
+  {
+   "id": 538,
+   "regiao": 5,
+   "tipo": "Subchefe",
+   "x": 226.85,
+   "z": 131.0,
+   "nivel": 11,
+   "rotulo": "Cavaleiro Glacial",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    534
+   ]
+  },
+  {
+   "id": 539,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 64.61,
+   "z": 41.76,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    5,
+    540
+   ]
+  },
+  {
+   "id": 540,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 79.14,
+   "z": 48.44,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    539,
+    541
+   ]
+  },
+  {
+   "id": 541,
+   "regiao": 5,
+   "tipo": "Batalha",
+   "x": 92.46,
+   "z": 54.55,
+   "nivel": 5,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    537,
+    540
+   ]
+  },
+  {
+   "id": 542,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 2,
+   "z": 64,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    6,
+    543
+   ]
+  },
+  {
+   "id": 543,
+   "regiao": 6,
+   "tipo": "Evento",
+   "x": -3,
+   "z": 78,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    542,
+    544
+   ]
+  },
+  {
+   "id": 544,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 3,
+   "z": 92,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    543,
+    547
+   ]
+  },
+  {
+   "id": 545,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -25.14,
+   "z": 113.33,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    546,
+    550
+   ]
+  },
+  {
+   "id": 546,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -13.13,
+   "z": 114.83,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    545,
+    547,
+    551
+   ]
+  },
+  {
+   "id": 547,
+   "regiao": 6,
+   "tipo": "Evento",
+   "x": 1.36,
+   "z": 113.9,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    544,
+    546
+   ]
+  },
+  {
+   "id": 548,
    "regiao": 6,
    "tipo": "Bau",
-   "x": 37.21,
-   "z": 181.52,
+   "x": 11.78,
+   "z": 115.0,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    549
+   ]
+  },
+  {
+   "id": 549,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 26.01,
+   "z": 114.74,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    548,
+    554
+   ]
+  },
+  {
+   "id": 550,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -25.01,
+   "z": 126.91,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    545,
+    551
+   ]
+  },
+  {
+   "id": 551,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -12.27,
+   "z": 127.26,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    546,
+    550,
+    552
+   ]
+  },
+  {
+   "id": 552,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 1.49,
+   "z": 127.27,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    551,
+    553,
+    555
+   ]
+  },
+  {
+   "id": 553,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 13.28,
+   "z": 125.54,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    552,
+    554
+   ]
+  },
+  {
+   "id": 554,
+   "regiao": 6,
+   "tipo": "Neutra",
+   "x": 26.44,
+   "z": 126.73,
+   "nivel": 7,
+   "rotulo": "",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    549,
+    553
+   ]
+  },
+  {
+   "id": 555,
+   "regiao": 6,
+   "tipo": "Portao",
+   "x": 0,
+   "z": 140,
+   "nivel": 9,
+   "rotulo": "Portão das 5 Chaves",
+   "alemPortao": false,
+   "vilarejo": -1,
+   "vizinhos": [
+    552,
+    561
+   ]
+  },
+  {
+   "id": 556,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -39.35,
+   "z": 138.59,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    558
+   ]
+  },
+  {
+   "id": 557,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 40.24,
+   "z": 140.98,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    564
+   ]
+  },
+  {
+   "id": 558,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -38.46,
+   "z": 153.03,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    556,
+    559,
+    565
+   ]
+  },
+  {
+   "id": 559,
+   "regiao": 6,
+   "tipo": "Evento",
+   "x": -27.49,
+   "z": 154.18,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    558,
+    560
+   ]
+  },
+  {
+   "id": 560,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -11.59,
+   "z": 153.24,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    559
+   ]
+  },
+  {
+   "id": 561,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 0.45,
+   "z": 152.29,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    555,
+    568
+   ]
+  },
+  {
+   "id": 562,
+   "regiao": 6,
+   "tipo": "Bau",
+   "x": 12.58,
+   "z": 151.61,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    563,
+    569
+   ]
+  },
+  {
+   "id": 563,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 25.33,
+   "z": 153.73,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    562,
+    564
+   ]
+  },
+  {
+   "id": 564,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 40.07,
+   "z": 153.52,
+   "nivel": 11,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    557,
+    563,
+    571
+   ]
+  },
+  {
+   "id": 565,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -38.12,
+   "z": 164.94,
    "nivel": 12,
    "rotulo": "",
    "alemPortao": true,
+   "vilarejo": -1,
    "vizinhos": [
-    408,
-    421
+    558,
+    566,
+    572
+   ]
+  },
+  {
+   "id": 566,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -25.31,
+   "z": 167.25,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    565,
+    567,
+    573
+   ]
+  },
+  {
+   "id": 567,
+   "regiao": 6,
+   "tipo": "Neutra",
+   "x": -12.93,
+   "z": 164.68,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    566,
+    568
+   ]
+  },
+  {
+   "id": 568,
+   "regiao": 6,
+   "tipo": "Evento",
+   "x": -0.61,
+   "z": 166.96,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    561,
+    567
+   ]
+  },
+  {
+   "id": 569,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 13.55,
+   "z": 167.34,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    562,
+    570
+   ]
+  },
+  {
+   "id": 570,
+   "regiao": 6,
+   "tipo": "Neutra",
+   "x": 25.17,
+   "z": 166.23,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    569,
+    577
+   ]
+  },
+  {
+   "id": 571,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 39.8,
+   "z": 167.21,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    564,
+    578
+   ]
+  },
+  {
+   "id": 572,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -39.06,
+   "z": 178.25,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    565,
+    573,
+    579
+   ]
+  },
+  {
+   "id": 573,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -25.79,
+   "z": 177.64,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    566,
+    572,
+    574
+   ]
+  },
+  {
+   "id": 574,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -14.14,
+   "z": 180.27,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    573,
+    581
+   ]
+  },
+  {
+   "id": 575,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -1.39,
+   "z": 178.5,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    576,
+    582
+   ]
+  },
+  {
+   "id": 576,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 13.66,
+   "z": 178.64,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    575,
+    583
+   ]
+  },
+  {
+   "id": 577,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 25.91,
+   "z": 179.42,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    570
+   ]
+  },
+  {
+   "id": 578,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 39.49,
+   "z": 178.33,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    571,
+    585
+   ]
+  },
+  {
+   "id": 579,
+   "regiao": 6,
+   "tipo": "Evento",
+   "x": -38.58,
+   "z": 192.2,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    572,
+    580
+   ]
+  },
+  {
+   "id": 580,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -25.69,
+   "z": 190.86,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    579,
+    581,
+    586
+   ]
+  },
+  {
+   "id": 581,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -11.56,
+   "z": 192.26,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    574,
+    580
+   ]
+  },
+  {
+   "id": 582,
+   "regiao": 6,
+   "tipo": "Neutra",
+   "x": 0.04,
+   "z": 193.05,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    575,
+    588
+   ]
+  },
+  {
+   "id": 583,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 12.42,
+   "z": 192.08,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    576,
+    584
+   ]
+  },
+  {
+   "id": 584,
+   "regiao": 6,
+   "tipo": "Evento",
+   "x": 25.57,
+   "z": 191.98,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    583,
+    585,
+    590
+   ]
+  },
+  {
+   "id": 585,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 40.12,
+   "z": 192.14,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    578,
+    584
+   ]
+  },
+  {
+   "id": 586,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -27.32,
+   "z": 205.45,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    580,
+    591
+   ]
+  },
+  {
+   "id": 587,
+   "regiao": 6,
+   "tipo": "Bau",
+   "x": -12.82,
+   "z": 204.66,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    588,
+    592
+   ]
+  },
+  {
+   "id": 588,
+   "regiao": 6,
+   "tipo": "Neutra",
+   "x": 0.22,
+   "z": 206.0,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    582,
+    587,
+    595
+   ]
+  },
+  {
+   "id": 589,
+   "regiao": 6,
+   "tipo": "Bau",
+   "x": 12.86,
+   "z": 204.95,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    593
+   ]
+  },
+  {
+   "id": 590,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 26.05,
+   "z": 203.57,
+   "nivel": 12,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    584,
+    594
+   ]
+  },
+  {
+   "id": 591,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -26.01,
+   "z": 219.37,
+   "nivel": 13,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    586,
+    592
+   ]
+  },
+  {
+   "id": 592,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": -13.22,
+   "z": 218.74,
+   "nivel": 13,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    587,
+    591
+   ]
+  },
+  {
+   "id": 593,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 12.95,
+   "z": 217.38,
+   "nivel": 13,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    589,
+    594
+   ]
+  },
+  {
+   "id": 594,
+   "regiao": 6,
+   "tipo": "Batalha",
+   "x": 25.72,
+   "z": 216.52,
+   "nivel": 13,
+   "rotulo": "",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    590,
+    593
+   ]
+  },
+  {
+   "id": 595,
+   "regiao": 6,
+   "tipo": "ChefeFinal",
+   "x": 0,
+   "z": 222.0,
+   "nivel": 14,
+   "rotulo": "Soberano das Sombras",
+   "alemPortao": true,
+   "vilarejo": -1,
+   "vizinhos": [
+    588
    ]
   }
  ]

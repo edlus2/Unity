@@ -12,7 +12,7 @@ Quando gerar o modelo 3D do baú, coloque com este nome exato:
 
 | Arquivo | Onde aparece | Altura alvo |
 |---|---|---|
-| `Bau.fbx` | Ao lado do ponto de cada casa de baú (53 casas), fora do leito da estrada, de frente para a casa | 1,15 m |
+| `Bau.fbx` | Ao lado do ponto de cada casa de baú (46 casas), fora do leito da estrada, de frente para a casa | 1,15 m |
 
 - Caminho completo: `Assets/Resources/Modelos3D/Decoracoes/Bau.fbx`
   (sem acento, B maiúsculo — é o nome que o código procura).
@@ -41,3 +41,20 @@ Quando gerar o modelo 3D do baú, coloque com este nome exato:
 
 O Portão das 5 Chaves continua em `Vilarejo/Portao_CincoChaves.fbx`
 (agora no lugar certo, atrás da porta que desce ao abrir).
+
+## Vilarejos locais das regiões (Lote 13)
+
+Cada região (Vulcão, Deserto, Ilhas, Floresta, Gelo) tem 5
+vilarejos simples espalhados pelo mapa, cada um com chefe local.
+O vilarejo é um lugar no mapa (casinhas ao redor do ponto da
+casa), não um ícone sobre a estrada. Modelo trocável futuro:
+
+| Arquivo | Onde aparece | Altura alvo |
+|---|---|---|
+| `Vilarejo_Local.fbx` | Grupo de casinhas ao lado do ponto de cada vilarejo local (25), fora do leito das estradas | 6 m |
+
+- Caminho completo: `Assets/Resources/Modelos3D/Decoracoes/Vilarejo_Local.fbx`
+- Sem o arquivo, o provisório por código desenha 3 casinhas no
+  estilo do bioma (hook no MapaQuest, ver RELATORIO-LOTE13-MAPA).
+- Um modelo só para os 25; a cor do telhado pode variar por bioma
+  no código se o modelo tiver material próprio simples.

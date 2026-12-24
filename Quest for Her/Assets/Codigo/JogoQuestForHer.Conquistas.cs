@@ -37,7 +37,7 @@ namespace QuestForHer
         {
             Vitorias, Nivel, Chaves, Arenas, Missoes, Turnos,
             ConversasCasa, Equipamentos, Banco, Derrotas,
-            Baus, Eventos, Compras, Regiao
+            Baus, Eventos, Compras, Regiao, Vilarejos
         }
 
         class FamiliaConquista
@@ -70,7 +70,7 @@ namespace QuestForHer
         // paga bem mais (nivel 5 = 8x o nivel 1).
         static readonly int[] MultiplicadorConquista = { 1, 2, 3, 5, 8 };
 
-        // 18 familias ligadas a contadores reais do save. As 13
+        // 19 familias ligadas a contadores reais do save. As 13
         // primeiras reusam contadores existentes (baus/eventos/
         // compras sao os contadores novos do Lote 9); as 5 ultimas
         // sao os guardioes de cada regiao (derrotadosPorRegiao).
@@ -168,6 +168,13 @@ namespace QuestForHer
                 FonteConquista.Regiao, 5,
                 new[] { 3, 8, 15, 25, 40 }, 45, 15,
                 new Color(0.68f, 0.88f, 1.00f)),
+            // Lote 13: familia nova entra no FIM (conquistasPagas
+            // antigas continuam apontando para as mesmas familias).
+            new FamiliaConquista("Libertador de Vilarejos",
+                "Liberte os vilarejos locais das regiões (5 por região).",
+                FonteConquista.Vilarejos, 0,
+                new[] { 1, 5, 10, 15, 25 }, 60, 20,
+                new Color(0.95f, 0.62f, 0.25f)),
         };
 
         int selecaoConquista;        // card focado (0..familias-1)
@@ -257,6 +264,8 @@ namespace QuestForHer
                     return Mathf.Max(0, save.eventosVividos);
                 case FonteConquista.Compras:
                     return Mathf.Max(0, save.comprasFeitas);
+                case FonteConquista.Vilarejos:
+                    return save.TotalVilarejosLiberados();
                 case FonteConquista.Regiao:
                     if (save.derrotadosPorRegiao != null &&
                         familia.regiao >= 0 &&

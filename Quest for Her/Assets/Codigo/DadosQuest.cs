@@ -35,7 +35,11 @@ namespace QuestForHer
         Arena,
         Subchefe,
         Portao,
-        ChefeFinal
+        ChefeFinal,
+        // Lote 13: vilarejo simples dentro de uma regiao (5 por
+        // regiao 1..5), cada um com chefe local. Nao confundir
+        // com Vilarejo (o Inicial, no centro do mapa).
+        VilarejoLocal
     }
 
     // Casa do tabuleiro, vinda de Assets/Resources/Mapa/mapa.json
@@ -50,6 +54,10 @@ namespace QuestForHer
         public int nivel;
         public string rotulo;
         public bool alemPortao;
+        // Lote 13: indice 0..4 do vilarejo local dentro da regiao
+        // (tipo VilarejoLocal); -1 nas demais casas. Aponta para
+        // Catalogo.Vilarejos[(regiao-1)*5 + vilarejo].
+        public int vilarejo = -1;
         public List<int> vizinhos = new List<int>();
 
         public Regiao RegiaoEnum { get { return (Regiao)regiao; } }
@@ -77,10 +85,13 @@ namespace QuestForHer
     public class SaveJogo
     {
         // v6 (Lote 9): conquistas. v7 (Lote 10): tutorial de dicas.
+        // v9 (Lote 13): mapa espalhado com ids novos + vilarejos
+        // locais (migracao no CarregarSave volta a posicao ao
+        // vilarejo e marca vilarejos de regiao com chave).
         // Campos novos sao aditivos; save antigo sem eles carrega
         // com os padroes e o Normalizar recria/completa as listas
         // (sem transformar dado nenhum).
-        public int versao = 8;
+        public int versao = 9;
         public int heroi;               // 0 = pai, 1 = mae
         public int nivel = 1;
         public int xp;
@@ -160,6 +171,12 @@ namespace QuestForHer
         // 1=Baixa 2=Media 3=Alta. Save antigo carrega 0/0.
         public int tamanhoTexto;
         public int qualidadeGrafica;
+        // Lote 13: vilarejos locais liberados, 25 no total
+        // (indice (regiao-1)*5 + vilarejo, regioes 1..5). So com
+        // os 5 de uma regiao o subchefe dela pode ser desafiado
+        // (quem ja tem a chave nao precisa refazer: a migracao
+        // marca os 5 e ChefeRegiaoLiberado aceita a chave).
+        public List<bool> vilarejosLiberados = new List<bool>();
 
         public int TotalChaves
         {
@@ -223,6 +240,45 @@ namespace QuestForHer
                    i < habilidades.Count && habilidades[i];
         }
 
+        // Lote 13: vilarejos locais (5 por regiao 1..5).
+        public bool VilarejoLiberado(int regiao, int vilarejo)
+        {
+            if (regiao < 1 || regiao > 5 || vilarejo < 0 || vilarejo > 4)
+                return false;
+            if (TemChave(regiao - 1)) return true;
+            int indice = (regiao - 1) * 5 + vilarejo;
+            return vilarejosLiberados != null &&
+                   indice < vilarejosLiberados.Count &&
+                   vilarejosLiberados[indice];
+        }
+
+        public int VilarejosLiberadosNaRegiao(int regiao)
+        {
+            if (regiao < 1 || regiao > 5) return 0;
+            if (TemChave(regiao - 1)) return 5;
+            int n = 0;
+            for (int i = 0; i < 5; i++)
+                if (VilarejoLiberado(regiao, i)) n++;
+            return n;
+        }
+
+        public int TotalVilarejosLiberados()
+        {
+            int n = 0;
+            for (int regiao = 1; regiao <= 5; regiao++)
+                n += VilarejosLiberadosNaRegiao(regiao);
+            return n;
+        }
+
+        // Subchefe so pode ser desafiado com os 5 vilarejos da
+        // regiao liberados (ou com a chave ja conquistada).
+        public bool ChefeRegiaoLiberado(int regiao)
+        {
+            if (regiao < 1 || regiao > 5) return true;
+            return TemChave(regiao - 1) ||
+                   VilarejosLiberadosNaRegiao(regiao) >= 5;
+        }
+
         public int QtdItem(int i)
         {
             return itens != null && i >= 0 && i < itens.Count ? itens[i] : 0;
@@ -237,6 +293,7 @@ namespace QuestForHer
             Garantir(ref chaves, 5, false);
             Garantir(ref arenas, 5, false);
             Garantir(ref habilidades, 5, false);
+            Garantir(ref vilarejosLiberados, 25, false);
             heroi = Mathf.Clamp(heroi, 0, 1);
             if (missoesFeitas == null) missoesFeitas = new List<bool>();
             Garantir(ref missoesFeitas, Catalogo.Missoes.Length, false);
@@ -417,6 +474,24 @@ namespace QuestForHer
             this.ouroMin = ouroMin; this.ouroMax = ouroMax; this.fraqueza = fraqueza;
             this.chanceVeneno = chanceVeneno; this.modelo = modelo;
             this.acessorio = acessorio;
+        }
+    }
+
+    // Lote 13: vilarejo simples de uma regiao + chefe local
+    // (mini-chefe). A ordem no Catalogo.Vilarejos e (regiao-1)*5 +
+    // indice da casa no mapa.json (campo vilarejo), do mais perto
+    // da entrada ao mais fundo da regiao.
+    public class VilarejoDef
+    {
+        public string nome;
+        public MonstroDef chefe;
+        public int itemRecompensa;   // indice em Catalogo.Itens
+        public VilarejoDef(string nome, MonstroDef chefe,
+                           int itemRecompensa)
+        {
+            this.nome = nome;
+            this.chefe = chefe;
+            this.itemRecompensa = itemRecompensa;
         }
     }
 
@@ -1002,6 +1077,62 @@ namespace QuestForHer
             new MonstroDef("Campeão da Floresta", 1, C(0.35f,0.60f,0.30f), C(0.85f,0.70f,0.30f), 430, 37, 13, 620, 620, 820, 1, 0.20f, "Arena_Floresta_Elite"),
             new MonstroDef("Campeão do Anfiteatro", 4, C(0.85f,0.92f,1.00f), C(0.40f,0.65f,0.95f), 520, 42, 15, 780, 800, 1050, 1, 0f, "Arena_Gelo_Elite")
         };
+
+        // Lote 13: 25 vilarejos locais (5 por regiao 1..5, na
+        // ordem do campo vilarejo das casas do mapa.json, da
+        // entrada ao fundo da regiao). Mini-chefe mais forte que
+        // o comum tipico da regiao e mais fraco que o subchefe
+        // (HP ~42-58% do subchefe, ataque ~82-98%; simulacao em
+        // ferramentas/simular_lote13_mapa.py). Nomes PROVISORIOS.
+        // modelo: FBX futuro em Modelos3D/Chefes/ com este nome
+        // exato; sem arquivo, o provisorio por codigo usa a forma
+        // (a palavra-chave no nome escolhe o construtor, igual
+        // aos monstros comuns). Recompensa alem do ouro/XP do
+        // chefe: item + descanso dos moradores (cura parcial,
+        // no JogoQuestForHer.Batalha).
+        public static readonly VilarejoDef[] Vilarejos =
+        {
+            // 1 Vulcao
+            new VilarejoDef("Cinzal", new MonstroDef("Capataz Brasa", 0, C(0.80f,0.35f,0.12f), C(0.95f,0.75f,0.25f), 115, 19, 6, 150, 130, 190, 1, 0f, "Vilarejo_Vulcao_1_GoblinCinzal", 5), 0),
+            new VilarejoDef("Pedra Quente", new MonstroDef("Forjadora Ígnea", 0, C(0.55f,0.30f,0.22f), C(1.00f,0.60f,0.15f), 125, 20, 7, 165, 145, 210, 0, 0f, "Vilarejo_Vulcao_2_EsqueletoForjadora", 2), 1),
+            new VilarejoDef("Margem da Lava", new MonstroDef("Guardião de Magma", 4, C(0.65f,0.25f,0.12f), C(1.00f,0.80f,0.30f), 135, 21, 8, 180, 160, 230, 1, 0.10f, "Vilarejo_Vulcao_3_GolemMagma", 3), 0),
+            new VilarejoDef("Fumaça Baixa", new MonstroDef("Bruxa Sibila das Cinzas", 2, C(0.40f,0.32f,0.38f), C(0.95f,0.45f,0.15f), 142, 21, 7, 195, 175, 250, 0, 0.10f, "Vilarejo_Vulcao_4_MorcegoSibila", 1), 2),
+            new VilarejoDef("Cratera Menor", new MonstroDef("Arauto das Brasas", 2, C(0.95f,0.50f,0.15f), C(1.00f,0.85f,0.35f), 152, 22, 8, 215, 195, 280, 1, 0f, "Vilarejo_Vulcao_5_FenixArauto", 2), 3),
+            // 2 Deserto
+            new VilarejoDef("Poço Seco", new MonstroDef("Capitão Areia", 0, C(0.85f,0.65f,0.35f), C(0.45f,0.30f,0.15f), 160, 23, 8, 210, 180, 260, 1, 0.10f, "Vilarejo_Deserto_1_MumiaCapitao", 0), 0),
+            new VilarejoDef("Duna Alta", new MonstroDef("Sacerdote do Sol", 0, C(0.95f,0.80f,0.35f), C(0.85f,0.45f,0.15f), 172, 24, 9, 225, 195, 280, 0, 0f, "Vilarejo_Deserto_2_GenioSacerdote", 4), 1),
+            new VilarejoDef("Oásis Pequeno", new MonstroDef("Rainha das Miragens", 2, C(0.85f,0.92f,0.95f), C(0.45f,0.75f,0.90f), 184, 25, 9, 245, 215, 305, 1, 0f, "Vilarejo_Deserto_3_FantasmaRainha", 0), 0),
+            new VilarejoDef("Caravana Parada", new MonstroDef("Chefe dos Saqueadores", 1, C(0.72f,0.58f,0.38f), C(0.40f,0.30f,0.20f), 196, 26, 10, 265, 235, 330, 0, 0.15f, "Vilarejo_Deserto_4_EscorpiaoSaqueador", 7), 2),
+            new VilarejoDef("Pedra do Sol", new MonstroDef("Guardião de Arenito", 4, C(0.85f,0.70f,0.48f), C(0.35f,0.55f,0.85f), 208, 27, 10, 290, 260, 365, 1, 0f, "Vilarejo_Deserto_5_GolemArenito", 3), 3),
+            // 3 Ilhas da Tempestade
+            new VilarejoDef("Porto Calmo", new MonstroDef("Capitã Maré Baixa", 0, C(0.90f,0.88f,0.82f), C(0.20f,0.22f,0.35f), 210, 28, 9, 280, 240, 340, 0, 0f, "Vilarejo_Ilhas_1_EsqueletoCapita", 4), 0),
+            new VilarejoDef("Baía Serena", new MonstroDef("Sereia Capitã", 5, C(0.40f,0.75f,0.70f), C(0.90f,0.55f,0.75f), 224, 29, 10, 300, 260, 365, 1, 0.10f, "Vilarejo_Ilhas_2_SereiaCapita", 6), 1),
+            new VilarejoDef("Ilha das Conchas", new MonstroDef("Caranguejo Rei", 5, C(0.88f,0.38f,0.25f), C(0.95f,0.75f,0.45f), 238, 30, 11, 325, 285, 400, 0, 0f, "Vilarejo_Ilhas_3_CaranguejoRei", 1), 0),
+            new VilarejoDef("Ponta do Vento", new MonstroDef("Gaivota Capitã", 2, C(0.95f,0.95f,0.95f), C(0.25f,0.30f,0.45f), 252, 31, 10, 350, 310, 435, 0, 0f, "Vilarejo_Ilhas_4_GaivotaCapita", 4), 2),
+            new VilarejoDef("Ancoradouro", new MonstroDef("Tubarão Capitão", 5, C(0.55f,0.65f,0.75f), C(0.90f,0.93f,0.95f), 268, 32, 11, 380, 340, 475, 1, 0f, "Vilarejo_Ilhas_5_TubaraoCapitao", 2), 3),
+            // 4 Floresta Ancia
+            new VilarejoDef("Raiz Velha", new MonstroDef("Duende Chefe", 0, C(0.55f,0.75f,0.45f), C(0.45f,0.65f,0.30f), 270, 32, 11, 360, 310, 440, 1, 0.10f, "Vilarejo_Floresta_1_DuendeChefe", 5), 0),
+            new VilarejoDef("Clareira Alta", new MonstroDef("Coruja Anciã", 2, C(0.62f,0.48f,0.35f), C(0.92f,0.85f,0.65f), 288, 33, 12, 385, 335, 470, 0, 0f, "Vilarejo_Floresta_2_CorujaAncia", 5), 1),
+            new VilarejoDef("Vila do Musgo", new MonstroDef("Treant Guardião", 4, C(0.45f,0.35f,0.25f), C(0.35f,0.70f,0.35f), 306, 35, 13, 415, 365, 515, 1, 0.15f, "Vilarejo_Floresta_3_TreantGuardiao", 2), 0),
+            new VilarejoDef("Copa Baixa", new MonstroDef("Lobo Alfa", 1, C(0.45f,0.48f,0.45f), C(0.30f,0.55f,0.30f), 324, 36, 12, 445, 395, 555, 0, 0f, "Vilarejo_Floresta_4_LoboAlfa", 5), 2),
+            new VilarejoDef("Riozinho", new MonstroDef("Planta Rainha", 3, C(0.35f,0.70f,0.35f), C(0.90f,0.35f,0.45f), 345, 37, 14, 480, 430, 600, 1, 0.20f, "Vilarejo_Floresta_5_PlantaRainha", 0), 3),
+            // 5 Reino de Gelo
+            new VilarejoDef("Vila da Neve", new MonstroDef("Pinguim Capitão", 0, C(0.25f,0.30f,0.42f), C(0.95f,0.95f,0.95f), 335, 37, 13, 460, 400, 560, 1, 0f, "Vilarejo_Gelo_1_PinguimCapitao", 4), 0),
+            new VilarejoDef("Pinheiro Branco", new MonstroDef("Alfa do Gelo", 1, C(0.90f,0.94f,0.99f), C(0.55f,0.72f,0.92f), 356, 38, 14, 490, 430, 600, 0, 0f, "Vilarejo_Gelo_2_LoboAlfa", 5), 1),
+            new VilarejoDef("Lago Congelado", new MonstroDef("Foca Rainha", 5, C(0.88f,0.92f,0.96f), C(0.65f,0.80f,0.95f), 378, 40, 14, 525, 465, 650, 1, 0f, "Vilarejo_Gelo_3_FocaRainha", 2), 0),
+            new VilarejoDef("Aurora Baixa", new MonstroDef("Elemental da Aurora", 0, C(0.65f,0.88f,1.00f), C(0.95f,0.99f,1.00f), 400, 41, 15, 560, 500, 700, 0, 0f, "Vilarejo_Gelo_4_ElementalAurora", 3), 2),
+            new VilarejoDef("Muralha de Gelo", new MonstroDef("Golem de Cristal Ancião", 4, C(0.75f,0.90f,1.00f), C(0.45f,0.70f,0.98f), 425, 43, 16, 605, 545, 760, 1, 0f, "Vilarejo_Gelo_5_GolemCristal", 3), 3)
+        };
+
+        // Vilarejo local da casa (null se nao for casa de vilarejo
+        // ou indice fora da faixa: save/mapa editado nao estoura).
+        public static VilarejoDef VilarejoDaCasa(CasaDados casa)
+        {
+            if (casa == null || casa.regiao < 1 || casa.regiao > 5 ||
+                casa.vilarejo < 0 || casa.vilarejo > 4)
+                return null;
+            return Vilarejos[(casa.regiao - 1) * 5 + casa.vilarejo];
+        }
     }
 
     public static class Regras

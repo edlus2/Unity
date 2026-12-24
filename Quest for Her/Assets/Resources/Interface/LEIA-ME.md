@@ -1,4 +1,4 @@
-# Interface — kit de imagens (Lote 10, vale o zip mais recente)
+# Interface — kit de imagens (Lote 13, vale o zip mais recente)
 
 Extraia o zip do kit **dentro de `Quest for Her/`** para os PNGs caírem
 nesta pasta (`Assets/Resources/Interface/`), com os nomes exatos abaixo.
@@ -31,7 +31,9 @@ Play de novo (o cache de imagens limpa a cada Play).
 | `IconeEscudo.png` | Slot Escudos da Bolsa | Quadrado, escudo com coração |
 | `IconeRoupa.png` | Slot Roupas da Bolsa | Quadrado, capa vermelha + ombreira |
 | `IconeCajado.png` | Slot Cajados da Bolsa | Quadrado, cajado com estrela |
+| `RetratoPai.png` | Retrato do Pai no círculo do HUD (e batalha/Bolsa/mapa) | Quadrado 1024, cantos transparentes, sem texto |
+| `RetratoMae.png` | Retrato da Mãe no círculo do HUD (e batalha/Bolsa/mapa) | Quadrado 1024, cantos transparentes, sem texto |
 
-São 22 imagens (14 do Lote 6 + 8 da Bolsa no Lote 10). Nome diferente do da tabela = o jogo ignora e usa o
+São 24 imagens (22 até o Lote 10 + 2 retratos no Lote 13; bases de botão/painel refeitas no Lote 13). Os IconeCasa*.png não são mais usados desde o Lote 12. Nome diferente do da tabela = o jogo ignora e usa o
 desenho por código, então confira o nome exato (maiúsculas incluídas)
 antes de subir pelo GitHub Desktop.

@@ -83,7 +83,9 @@ namespace QuestForHer
             "Aperte Start/RB ou Tab/M para ver o mundo inteiro " +
             "do alto: as regiões, os portões e onde fica cada chefe.",
             "Cada região tem um portão: a chave do chefe de uma " +
-            "abre a próxima. A ordem é Vulcão, Deserto, Ilhas da " +
+            "abre a próxima. Antes do chefe, liberte os 5 " +
+            "vilarejos da região derrotando o chefe local de " +
+            "cada um. A ordem é Vulcão, Deserto, Ilhas da " +
             "Tempestade, Floresta Anciã e Reino de Gelo.",
             "Escolha com direção e confirme com [A]/Enter: " +
             "ATACAR, MAGIA, DEFENDER, ITEM ou FUGIR. " +
