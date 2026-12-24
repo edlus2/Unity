@@ -204,6 +204,7 @@ public class TelaInicialAnimada : MonoBehaviour
     }
 
     private Image imagemBotao;
+    private string sufixoArteAplicado = null;
 
     private void ConfigurarBordaETextoBotao()
     {
@@ -278,13 +279,45 @@ public class TelaInicialAnimada : MonoBehaviour
             Image imgBotao = botaoIniciarRect.GetComponent<Image>();
             if (imgBotao != null)
             {
-                Sprite botao = CarregarSpriteLobby("Botoa_inicio");
+                // Escrita pintada por idioma: em English usa
+                // Botoa_inicio_EN ("START"); sem o arquivo EN,
+                // cai para o Botoa_inicio PT ("INICIAR"). O fundo
+                // Fundo_inicio nao tem escrita PT (so ORBIT
+                // DOMINION), entao e o mesmo nos dois idiomas.
+                Sprite botao = CarregarSpriteLobbyIdioma(
+                    "Botoa_inicio");
                 if (botao != null) imgBotao.sprite = botao;
                 imgBotao.color = Color.white;
                 imgBotao.raycastTarget = true;
             }
             GarantirTextoBotao();
         }
+    }
+
+    // Sufixo da arte pintada do idioma atual ("" = pt-BR,
+    // "_EN" = English; "_ES" ja previsto p/ o espanhol futuro).
+    private static string SufixoArteIdioma()
+    {
+        switch (IdiomaOrbit.Atual)
+        {
+            case IdiomaOrbitTipo.English: return "_EN";
+            case IdiomaOrbitTipo.Espanol: return "_ES";
+            default: return "";
+        }
+    }
+
+    // Arte com escrita pintada: tenta a do idioma atual e, sem
+    // ela, cai para a arte pt-BR (nunca fica sem botao).
+    private Sprite CarregarSpriteLobbyIdioma(string nomeBase)
+    {
+        sufixoArteAplicado = SufixoArteIdioma();
+        if (sufixoArteAplicado.Length > 0)
+        {
+            Sprite traduzido = CarregarSpriteLobby(
+                nomeBase + sufixoArteAplicado);
+            if (traduzido != null) return traduzido;
+        }
+        return CarregarSpriteLobby(nomeBase);
     }
 
     private static Sprite CarregarSpriteLobby(string nome)
@@ -614,6 +647,12 @@ public class TelaInicialAnimada : MonoBehaviour
             painelTelaInicial.SetActive(telaInicialAberta);
 
         if (!telaInicialAberta) return;
+
+        // Idioma trocado com a tela aberta: troca a arte pintada
+        // do botao (START/INICIAR) sem reiniciar o jogo.
+        if (sufixoArteAplicado != null
+            && sufixoArteAplicado != SufixoArteIdioma())
+            GarantirArteTelaInicial();
 
         // Detecta o ultimo dispositivo. O analogico vai pelo
         // InputSystem: os eixos legados Horizontal/Vertical
