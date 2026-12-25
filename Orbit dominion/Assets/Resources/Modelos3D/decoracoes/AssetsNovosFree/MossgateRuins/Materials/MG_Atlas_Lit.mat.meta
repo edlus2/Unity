@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 1de109d20a8952d4cba70cb21b04bc74
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 417884
+  packageName: MossgateRuins
+  packageVersion: 1.0
+  assetPath: Assets/MossgateRuins/Materials/MG_Atlas_Lit.mat
+  uploadId: 1021620
