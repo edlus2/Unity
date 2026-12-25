@@ -975,7 +975,32 @@ namespace QuestForHer
         static string[] RaizesPacote(string nome)
         {
             string provavel = null;
-            if (nome.StartsWith("Gate") || nome.StartsWith("Portal") ||
+            // Lote 18: familias novas, prefab ja com prefixo em
+            // Pacotes/<Familia>/Prefabs (estrutura combinada do
+            // ZIP novo). Vem antes das regras antigas porque
+            // "Oceano_" tambem comeca com "Ocean" do TinyFantasy
+            // e "Gelo_" mistura duas familias (GeeZyy x cabana).
+            if (nome.StartsWith("Oceano_"))
+                provavel = "Oceano/Prefabs";
+            else if (nome == "Gelo_hut" || nome == "Gelo_igloo" ||
+                     nome == "Gelo_lamp")
+                provavel = "GeloGeeZyy/Prefabs";
+            else if (nome.StartsWith("Gelo_"))
+                provavel = "GeloCabana/Prefabs";
+            else if (nome.StartsWith("Sombras_"))
+                provavel = "Sombras/Prefabs";
+            else if (nome.StartsWith("Vila_"))
+                provavel = "VilaMedieval/Prefabs";
+            else if (nome.StartsWith("Mercado_"))
+                provavel = "Mercado/Prefabs";
+            else if (nome.StartsWith("Oasis_"))
+                provavel = "Oasis/Prefabs";
+            else if (nome.StartsWith("Deserto_"))
+                provavel = "DesertoGeeZyy/Prefabs";
+            else if (nome.StartsWith("Floresta_"))
+                provavel = "FlorestaGeeZyy/Prefabs";
+            else if (nome.StartsWith("Gate") ||
+                     nome.StartsWith("Portal") ||
                 nome.StartsWith("TreeStump") ||
                 nome.StartsWith("GroundPadding") ||
                 nome.StartsWith("LM") || nome.StartsWith("Ocean") ||
@@ -1025,7 +1050,17 @@ namespace QuestForHer
                 "VilaFantasia/Prefabs", "VilaDeserto/Prefabs",
                 "Pinheiros/Prefabs", "Pandazole/Natureza/Prefabs",
                 "Pandazole/Sobrevivencia/Prefabs",
-                "Recompensas/Prefabs"
+                "Recompensas/Prefabs",
+                // Lote 18 (Prefabs provavel, Modelos de reserva)
+                "Oceano/Prefabs", "Oceano/Modelos",
+                "GeloCabana/Prefabs", "GeloCabana/Modelos",
+                "GeloGeeZyy/Prefabs", "GeloGeeZyy/Modelos",
+                "Sombras/Prefabs", "Sombras/Modelos",
+                "VilaMedieval/Prefabs", "VilaMedieval/Modelos",
+                "Mercado/Prefabs", "Mercado/Modelos",
+                "Oasis/Prefabs", "Oasis/Modelos",
+                "DesertoGeeZyy/Prefabs", "DesertoGeeZyy/Modelos",
+                "FlorestaGeeZyy/Prefabs", "FlorestaGeeZyy/Modelos"
             };
             var ordenadas = new List<string>();
             if (provavel != null) ordenadas.Add(provavel);
@@ -1230,6 +1265,40 @@ namespace QuestForHer
                 UnityEngine.Rendering.ShaderPropertyType.Vector;
         }
 
+        // Cor salva no material mesmo com o shader ausente
+        // (VilaMedieval e URP num projeto sem URP, o material
+        // nasce com shader de erro e HasProperty nao enxerga
+        // _BaseColor, mas o valor continua salvo no .mat).
+        // GetPropertyNames lista o que esta salvo, entao o
+        // GetColor so e chamado p/ nome confirmado.
+        static bool CorSalvaPacote(Material mat, string nome,
+                                   out Color cor)
+        {
+            cor = Color.white;
+            if (mat == null) return false;
+            if (PropriedadeCor(mat, nome))
+            {
+                cor = mat.GetColor(nome);
+                return true;
+            }
+            MaterialPropertyType[] tipos =
+            {
+                MaterialPropertyType.Color,
+                MaterialPropertyType.Vector
+            };
+            for (int t = 0; t < tipos.Length; t++)
+            {
+                string[] salvas = mat.GetPropertyNames(tipos[t]);
+                for (int i = 0; i < salvas.Length; i++)
+                {
+                    if (salvas[i] != nome) continue;
+                    cor = mat.GetColor(nome);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         static bool PropriedadeTextura(Material mat, string nome)
         {
             if (mat == null || mat.shader == null ||
@@ -1313,12 +1382,72 @@ namespace QuestForHer
         // confiavel. O atlas de cada familia e conhecido e o
         // caminho dele no ZIP foi conferido arquivo a arquivo.
         // Agua/portal ficam de fora (cor propria, transparente).
+        // Agua pelo nome (cor/transparencia no codigo): o
+        // "Ocean" do TinyFantasy e exato p/ nao pegar a familia
+        // nova "Oceano_" (navio nao e agua), e a agua do oasis
+        // entra junto.
+        static bool EhAguaPacote(string nomePrefab)
+        {
+            string nome = nomePrefab ?? "";
+            return nome.StartsWith("Waterfall") ||
+                   nome.StartsWith("River") ||
+                   nome == "Ocean" ||
+                   nome.StartsWith("Ocean0") ||
+                   nome == "Oasis_Water";
+        }
+
+        // Familia nova do Lote 18 (prefixo no nome do prefab).
+        static bool FamiliaNovaPacote(string nomePrefab)
+        {
+            string nome = nomePrefab ?? "";
+            return nome.StartsWith("Oceano_") ||
+                   nome.StartsWith("Gelo_") ||
+                   nome.StartsWith("Sombras_") ||
+                   nome.StartsWith("Vila_") ||
+                   nome.StartsWith("Mercado_") ||
+                   nome.StartsWith("Oasis_") ||
+                   nome.StartsWith("Deserto_") ||
+                   nome.StartsWith("Floresta_");
+        }
+
         static string AtlasReservaPacote(string nomePrefab)
         {
             string nome = nomePrefab ?? "";
-            if (nome.StartsWith("Waterfall") ||
-                nome.StartsWith("River") ||
-                nome.StartsWith("Ocean"))
+            // Lote 18, familias novas primeiro. Estrutura
+            // combinada do ZIP: Pacotes/<Familia>/ com Prefabs,
+            // Modelos, Materiais e Texturas. Se a pasta vier
+            // "Textures", CarregarAtlasPacote tenta a troca.
+            // Familia de paleta unica: atlas primeiro, como no
+            // lote 17. Familia sem textura ou mista (cor chapada
+            // por slot + uma textura): null aqui, p/ valer a
+            // cor/textura do material original de cada slot, e
+            // o atlas dela vira reserva secundaria (so entra em
+            // slot branco sem textura, nunca por cima de cor).
+            if (nome.StartsWith("Oceano_"))
+                return PastaPacote +
+                    "/Oceano/Texturas/ocean_assets_texture";
+            if (nome == "Gelo_hut" || nome == "Gelo_igloo" ||
+                nome == "Gelo_lamp")
+                return null; // GeeZyy misto: mountains.001 + cor
+            if (nome.StartsWith("Gelo_"))
+                return PastaPacote +
+                    "/GeloCabana/Texturas/winter_pack_texture";
+            if (nome == "Sombras_buried_grave1")
+                return PastaPacote + "/Sombras/Texturas/Ground";
+            if (nome.StartsWith("Sombras_"))
+                return null; // cor e vertex color, sem atlas
+            if (nome.StartsWith("Vila_"))
+                return null; // cor chapada nos materiais
+            if (nome.StartsWith("Mercado_"))
+                return PastaPacote +
+                    "/Mercado/Texturas/market-stalls-colors";
+            if (nome.StartsWith("Oasis_"))
+                return PastaPacote + "/Oasis/Texturas/oasis-colors";
+            if (nome.StartsWith("Deserto_"))
+                return null; // GeeZyy: cor chapada
+            if (nome.StartsWith("Floresta_"))
+                return null; // GeeZyy misto: treecut + cor
+            if (EhAguaPacote(nome))
                 return null;
             if (nome == "Tree02" || nome == "Flower01" ||
                 nome == "Grass01" || nome.StartsWith("Gate") ||
@@ -1357,6 +1486,62 @@ namespace QuestForHer
             return PastaPacote + "/CartoonNature/Palette_Nature";
         }
 
+        // Atlas de reserva secundaria das familias mistas do
+        // Lote 18: so entra quando o slot nao tem textura do
+        // material original E a cor dele e branca (slot sem
+        // cor propria). Slot com cor chapada nunca recebe
+        // atlas por cima (hut marrom nao vira montanha).
+        static string AtlasSecundarioPacote(string nomePrefab)
+        {
+            string nome = nomePrefab ?? "";
+            if (nome == "Gelo_hut" || nome == "Gelo_igloo" ||
+                nome == "Gelo_lamp")
+                return PastaPacote +
+                    "/GeloGeeZyy/Texturas/mountains.001";
+            if (nome.StartsWith("Floresta_"))
+                return PastaPacote +
+                    "/FlorestaGeeZyy/Texturas/treecut";
+            return null;
+        }
+
+        // Carrega o atlas tentando tambem a pasta trocada
+        // (Texturas x Textures): a estrutura combinada do ZIP
+        // do lote 18 e Texturas, mas o caminho do Oceano foi
+        // passado como Textures, qualquer um dos dois vale e
+        // o log diz qual carregou.
+        static Texture2D CarregarAtlasPacote(string caminho,
+                                             out string usado)
+        {
+            usado = caminho;
+            if (caminho == null) return null;
+            Texture2D tex = Resources.Load<Texture2D>(caminho);
+            if (tex != null) return tex;
+            string trocado = null;
+            if (caminho.Contains("/Texturas/"))
+                trocado = caminho.Replace("/Texturas/",
+                                          "/Textures/");
+            else if (caminho.Contains("/Textures/"))
+                trocado = caminho.Replace("/Textures/",
+                                          "/Texturas/");
+            if (trocado != null)
+            {
+                tex = Resources.Load<Texture2D>(trocado);
+                if (tex != null) usado = trocado;
+            }
+            return tex;
+        }
+
+        // Cor chapada de verdade no material original (slot
+        // pintado de marrom, creme, cinza...), diferente do
+        // branco multiplicador de paleta/atlas. Creme da Vila
+        // (0,93/0,91/0,83) conta, branco exato nao.
+        static bool CorSignificativaPacote(Color cor)
+        {
+            return Mathf.Abs(1f - cor.r) > 0.03f ||
+                   Mathf.Abs(1f - cor.g) > 0.03f ||
+                   Mathf.Abs(1f - cor.b) > 0.03f;
+        }
+
         // Cor de reserva por modelo: se nem atlas nem textura
         // do material existirem, a peca nasce com esta cor em
         // vez de branca, e o Console avisa em amarelo nomeando
@@ -1364,6 +1549,84 @@ namespace QuestForHer
         static Color TintReservaPacote(string nomePrefab)
         {
             string nome = nomePrefab ?? "";
+            // Lote 18: cor nomeada de cada modelo novo (so
+            // entra se atlas, textura e cor chapada falharem).
+            if (nome.StartsWith("Oceano_"))
+            {
+                if (nome.Contains("Buoy"))
+                    return new Color(0.85f, 0.25f, 0.18f);
+                if (nome.Contains("Anemone"))
+                    return new Color(0.72f, 0.42f, 0.85f);
+                if (nome.Contains("Coral"))
+                    return new Color(0.96f, 0.50f, 0.42f);
+                if (nome.Contains("LongPlant"))
+                    return new Color(0.22f, 0.58f, 0.34f);
+                return new Color(0.50f, 0.36f, 0.24f); // navios
+            }
+            if (nome.StartsWith("Gelo_"))
+            {
+                if (nome.Contains("snowman") ||
+                    nome.Contains("now_mound") ||
+                    nome == "Gelo_igloo")
+                    return new Color(0.90f, 0.94f, 1f);
+                if (nome.Contains("Rock"))
+                    return new Color(0.62f, 0.68f, 0.76f);
+                if (nome.Contains("lamp"))
+                    return new Color(0.98f, 0.78f, 0.38f);
+                if (nome.Contains("birch"))
+                    return new Color(0.78f, 0.74f, 0.70f);
+                if (nome.Contains("Dead_Bush"))
+                    return new Color(0.46f, 0.38f, 0.30f);
+                return new Color(0.52f, 0.38f, 0.26f); // madeira
+            }
+            if (nome.StartsWith("Sombras_"))
+            {
+                if (nome.Contains("bone") ||
+                    nome.Contains("sjull"))
+                    return new Color(0.88f, 0.84f, 0.74f);
+                if (nome.Contains("coffin"))
+                    return new Color(0.38f, 0.26f, 0.18f);
+                if (nome.Contains("fence"))
+                    return new Color(0.26f, 0.26f, 0.32f);
+                return new Color(0.52f, 0.50f, 0.60f); // pedra
+            }
+            if (nome.StartsWith("Vila_"))
+            {
+                if (nome.Contains("Well"))
+                    return new Color(0.60f, 0.62f, 0.66f);
+                if (nome.Contains("Hay"))
+                    return new Color(0.88f, 0.72f, 0.34f);
+                if (nome.Contains("Bucket"))
+                    return new Color(0.42f, 0.52f, 0.68f);
+                return new Color(0.56f, 0.42f, 0.28f); // madeira
+            }
+            if (nome.StartsWith("Mercado_"))
+            {
+                if (nome.Contains("Stall"))
+                    return new Color(0.78f, 0.42f, 0.30f);
+                if (nome.Contains("Jar"))
+                    return new Color(0.72f, 0.44f, 0.28f);
+                if (nome.Contains("Basket") ||
+                    nome.Contains("Bag"))
+                    return new Color(0.82f, 0.68f, 0.44f);
+                return new Color(0.54f, 0.40f, 0.26f); // madeira
+            }
+            if (nome.StartsWith("Oasis_"))
+            {
+                if (nome.Contains("Palm"))
+                    return new Color(0.30f, 0.62f, 0.30f);
+                if (nome.Contains("Water"))
+                    return new Color(0.25f, 0.60f, 0.85f, 0.55f);
+                return new Color(0.84f, 0.70f, 0.48f); // ruinas
+            }
+            if (nome.StartsWith("Deserto_"))
+            {
+                if (nome.Contains("green_plant"))
+                    return new Color(0.32f, 0.62f, 0.30f);
+                return new Color(0.86f, 0.72f, 0.48f); // areia
+            }
+            if (nome.StartsWith("Floresta_"))
+                return new Color(0.50f, 0.36f, 0.24f); // tronco
             if (nome.Contains("Sakura"))
                 return new Color(0.95f, 0.62f, 0.72f);
             if (nome.Contains("Mushroom_FlyAgaric") ||
@@ -1408,6 +1671,78 @@ namespace QuestForHer
             return new Color(0.62f, 0.58f, 0.52f);
         }
 
+        // Sombras (Lote 18): material do codigo com o shader
+        // de vertex color do pacote (Custom/VertexColorsStandard,
+        // surface shader Built-in que le COLOR do vertice, o
+        // projeto nao tem URP, entao ele funciona como veio).
+        // Se esse shader nao estiver no projeto, tenta clonar
+        // o material original se o shader dele resolver, se
+        // nenhum resolver, devolve null e quem chamou descarta
+        // a instancia (fica o provisorio) -- nunca branco nem
+        // rosa silencioso. O _Color desse shader nao entra no
+        // surf (Albedo = vertex color), entao tint nao tinge:
+        // quem coloca passa tint null.
+        static Material MaterialVertexColorPacote(
+            Material original, Color? tint, string nomePrefab)
+        {
+            string chave = "vertex-color:sombras";
+            Material emCache;
+            if (CacheMateriaisPacote.TryGetValue(chave,
+                                                 out emCache) &&
+                emCache != null)
+            {
+                materiaisReutilizados++;
+                return emCache;
+            }
+            Shader shader = Shader.Find(
+                "Custom/VertexColorsStandard");
+            string via = "shader Custom/VertexColorsStandard";
+            Material m = null;
+            if (shader != null)
+            {
+                m = new Material(shader);
+            }
+            else if (original != null && original.shader != null &&
+                     original.shader.name !=
+                         "Hidden/InternalErrorShader" &&
+                     Shader.Find(original.shader.name) != null)
+            {
+                m = new Material(original);
+                via = "clone do material original " +
+                      original.name + " (shader " +
+                      original.shader.name + ")";
+            }
+            if (m == null)
+            {
+                AvisoPacoteUmaVez("vertex-sem-shader:" + nomePrefab,
+                    "[Quest] pacote " + nomePrefab +
+                    " e vertex color mas o shader " +
+                    "Custom/VertexColorsStandard nao foi " +
+                    "encontrado (shader do pacote fora do ZIP?); " +
+                    "instancia descartada, fica o provisorio " +
+                    "em vez de lapide branca.");
+                return null;
+            }
+            m.enableInstancing = true;
+            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+            if (m.HasProperty("_Color"))
+                m.SetColor("_Color",
+                           tint.HasValue ? tint.Value : Color.white);
+            if (m.HasProperty("_Glossiness"))
+                m.SetFloat("_Glossiness", 0.12f);
+            if (m.HasProperty("_Metallic"))
+                m.SetFloat("_Metallic", 0f);
+            if (PacoteLogMaterial.Add(nomePrefab + ":vertex"))
+                Debug.Log("[Quest] pacote " + nomePrefab +
+                    " material " +
+                    (original != null ? original.name : "?") +
+                    " VERTEX COLOR via " + via +
+                    " (cor vem do vertice, sem atlas).");
+            materiaisCriados++;
+            CacheMateriaisPacote[chave] = m;
+            return m;
+        }
+
         // Material do codigo a partir do original, com cache por
         // textura + cor final (base x tint) + modo + UV + extras.
         // Cache limpo entre Plays e material destruido recriado.
@@ -1429,8 +1764,34 @@ namespace QuestForHer
             bool recorte = false;
             float cutoff = 0.5f;
 
+            // Lote 18 (Sombras): a cor e VERTEX COLOR, com
+            // material Vertexcolor e shader proprio Built-in
+            // (Custom/VertexColorsStandard, surface shader que
+            // le COLOR do vertice). Converter p/ o material do
+            // codigo (Standard) apagaria a cor e a lapide
+            // nasceria branca/cinza chapada, entao este caminho
+            // e separado e nunca cai no conversor comum. A
+            // excecao e o buried_grave1, que usa Ground.png.
+            if ((nomePrefab ?? "").StartsWith("Sombras_") &&
+                nomePrefab != "Sombras_buried_grave1")
+                return MaterialVertexColorPacote(original, tint,
+                                                 nomePrefab);
+
             if (original != null)
             {
+                // Cor primeiro (Lote 18): familia nova tem slot
+                // de cor chapada (Vila, GeeZyy, chao da barraca
+                // do Mercado) e a decisao atlas x cor depende
+                // dela. Cor so de propriedade de COR: _BaseColor
+                // nos ShaderGraph e textura, GetColor nele nao
+                // vale.
+                Color corSalva;
+                if (CorSalvaPacote(original, "_BaseColor",
+                                   out corSalva))
+                    corBase = corSalva;
+                else if (CorSalvaPacote(original, "_Color",
+                                        out corSalva))
+                    corBase = corSalva;
                 // Correcao arvore branca (24/12): nos materiais
                 // ShaderGraph do pacote (Tree01/Grass01, shader
                 // Grass) o atlas NAO esta em _BaseMap/_MainTex: a
@@ -1443,12 +1804,29 @@ namespace QuestForHer
                 // atlas nao carregar. O caminho antigo da paleta
                 // do Cartoon (dentro de Scenes/...fbm) tambem e
                 // tentado, p/ quem nao reextrair o ZIP novo.
+                // Lote 18: slot novo com cor chapada e sem
+                // textura propria NAO recebe atlas (a cor dele
+                // e a pintura), slot branco de paleta recebe.
                 string atlas = AtlasReservaPacote(nomePrefab);
-                if (atlas != null)
+                Texture texturaOriginal = null;
+                string fonteOriginal = "nenhuma";
+                Vector2 escalaOriginal = Vector2.one;
+                Vector2 offsetOriginal = Vector2.zero;
+                // Textura do original sempre lida: e a reserva
+                // se o atlas nao carregar (regra do lote 17) e
+                // decide o slot chapado nas familias novas.
+                texturaOriginal = TexturaDifusaPacote(
+                    original, out fonteOriginal,
+                    out escalaOriginal, out offsetOriginal);
+                bool slotChapado = FamiliaNovaPacote(nomePrefab) &&
+                    texturaOriginal == null &&
+                    CorSignificativaPacote(corBase);
+                if (atlas != null && !slotChapado)
                 {
-                    textura = Resources.Load<Texture2D>(atlas);
+                    string usado;
+                    textura = CarregarAtlasPacote(atlas, out usado);
                     if (textura != null)
-                        fonteTextura = "atlas da familia " + atlas;
+                        fonteTextura = "atlas da familia " + usado;
                     else if (atlas.EndsWith("Palette_Nature"))
                     {
                         string antigo = PastaPacote +
@@ -1462,16 +1840,34 @@ namespace QuestForHer
                                 "atlas da familia " + antigo;
                     }
                 }
-                if (textura == null)
-                    textura = TexturaDifusaPacote(original,
-                        out fonteTextura, out escalaUV,
-                        out offsetUV);
-                // Cor so de propriedade de COR: _BaseColor nos
-                // ShaderGraph e textura, GetColor nele nao vale.
-                if (PropriedadeCor(original, "_BaseColor"))
-                    corBase = original.GetColor("_BaseColor");
-                else if (PropriedadeCor(original, "_Color"))
-                    corBase = original.GetColor("_Color");
+                if (textura == null && texturaOriginal != null)
+                {
+                    textura = texturaOriginal;
+                    fonteTextura = fonteOriginal;
+                    escalaUV = escalaOriginal;
+                    offsetUV = offsetOriginal;
+                }
+                if (textura == null && slotChapado)
+                    fonteTextura =
+                        "cor chapada do material original";
+                // Familia mista (hut/igloo/lamp, Floresta): slot
+                // branco sem textura ganha o atlas secundario
+                // antes de qualquer tint de reserva.
+                if (textura == null &&
+                    !CorSignificativaPacote(corBase))
+                {
+                    string secundario =
+                        AtlasSecundarioPacote(nomePrefab);
+                    if (secundario != null)
+                    {
+                        string usadoSec;
+                        textura = CarregarAtlasPacote(secundario,
+                                                      out usadoSec);
+                        if (textura != null)
+                            fonteTextura =
+                                "atlas secundario " + usadoSec;
+                    }
+                }
                 // Agua do pacote: cor vem de _DeepWaterColor, sem
                 // textura difusa; sem isto o rio/oceano nascia
                 // branco opaco.
@@ -1572,15 +1968,17 @@ namespace QuestForHer
 
             // Agua pelo nome: material ShaderGraph sem URP nao
             // entrega cor/transparencia; sem isto rio/oceano/
-            // cachoeira nascem branco opaco.
-            string nomeAgua = nomePrefab ?? "";
-            if (nomeAgua.StartsWith("Waterfall") ||
-                nomeAgua.StartsWith("River") ||
-                nomeAgua.StartsWith("Ocean"))
+            // cachoeira nascem branco opaco. EhAguaPacote nao
+            // pega a familia Oceano_ (navio nao e agua) e pega
+            // Oasis_Water. Com textura (paleta do oasis), a
+            // cor branca multiplicadora fica, o azul de
+            // reserva so entra sem textura.
+            if (EhAguaPacote(nomePrefab))
             {
                 transparente = true;
                 recorte = false;
-                if (corBase.r > 0.95f && corBase.g > 0.95f &&
+                if (textura == null &&
+                    corBase.r > 0.95f && corBase.g > 0.95f &&
                     corBase.b > 0.95f)
                     corBase = new Color(0.25f, 0.55f, 0.85f,
                                         0.75f);
@@ -1592,17 +1990,29 @@ namespace QuestForHer
             // sol. Teto baixo e metallic zero p/ todo pacote.
             smoothness = Mathf.Min(smoothness, 0.35f);
             metallic = 0f;
-            if (textura == null && !transparente)
+            if (textura == null &&
+                !CorSignificativaPacote(corBase))
             {
                 // Ultima rede: cor de reserva do modelo em vez
                 // de branco, com aviso amarelo nomeando ele.
+                // Vale tambem p/ transparente (agua do oasis
+                // sem textura nasceria branco translucido).
+                // Slot com cor chapada de verdade (Vila/GeeZyy)
+                // nao entra aqui: a cor dele e a pintura e fica.
+                float alphaAntes = corBase.a;
                 corBase = TintReservaPacote(nomePrefab);
+                if (transparente)
+                    corBase.a = alphaAntes < 0.95f
+                        ? Mathf.Max(alphaAntes, 0.45f) : 0.75f;
                 fonteTextura = "SEM TEXTURA, tint de reserva";
                 AvisoPacoteUmaVez("sem-textura:" + nomePrefab,
                     "[Quest] pacote " + nomePrefab +
                     " SEM textura (atlas e material falharam); " +
                     "usado tint de reserva " + corBase + ".");
             }
+            else if (textura == null && fonteTextura == "nenhuma")
+                fonteTextura =
+                    "cor chapada do material original";
             Color cor = corBase;
             if (tint.HasValue) cor = cor * tint.Value;
             // Opaco/recorte forca alpha 1 (regra do Mat); no
