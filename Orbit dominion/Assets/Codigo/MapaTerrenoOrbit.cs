@@ -3908,7 +3908,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private enum TipoDecoracao
     {
         Arvore, Pinheiro, Arbusto, Pedra, Cacto, Osso, Cristal,
-        Ruina, Cogumelo, Tronco, Lagoa, Craterinha, PocoLava, Flor
+        Ruina, Cogumelo, Tronco, Lagoa, Craterinha, PocoLava, Flor,
+        Container
     }
 
     // Assets novos da Asset Store (Drive, 24/12), escolhidos no
@@ -3991,7 +3992,24 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         ? "Decoracao_CristalCratera"
                         : "Decoracao_CristalLua",
                     "Decoracao_Cristal");
+            case TipoDecoracao.Container:
+                // Industrial raro (Shipping free, 25/12); sem zip,
+                // cai na pedra do bioma e nada quebra.
+                return NovoOuAntigo(
+                    numero % 3 == 0
+                        ? "Decoracao_PalletNovo"
+                        : "Decoracao_ContainerNovo",
+                    "Decoracao_Pedra");
             case TipoDecoracao.Ruina:
+                // Mossgate (URP, leve) na Planicie/Pantano.
+                if (indiceMapa == 0 || indiceMapa == 3)
+                    return NovoOuAntigo(
+                        numero % 3 == 0
+                            ? "Decoracao_RuinaMossgate"
+                            : numero % 3 == 1
+                                ? "Decoracao_ColunaMossgate"
+                                : "Decoracao_EntulhoMossgate",
+                        "Decoracao_Ruina");
                 if (indiceMapa == 4)
                     return NovoOuAntigo(
                         "Decoracao_RuinaCratera", "Decoracao_Ruina");
@@ -4028,6 +4046,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case TipoDecoracao.Ruina: return 3.6f;
             case TipoDecoracao.Cogumelo: return 1.7f;
             case TipoDecoracao.Tronco: return 3.2f; // arvore morta em pe (Tripo)
+            case TipoDecoracao.Container: return 2.6f;
             default: return 2f;
         }
     }
@@ -4050,6 +4069,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case TipoDecoracao.Cristal: return 0.80f;
             case TipoDecoracao.Ruina: return 1.50f;
             case TipoDecoracao.Tronco: return 0.90f;
+            case TipoDecoracao.Container: return 1.60f;
             default: return 0f;
         }
     }
@@ -4154,27 +4174,31 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 if (sorteio < 0.36f) tipo = TipoDecoracao.Cacto;
                 else if (sorteio < 0.50f) tipo = TipoDecoracao.Osso;
                 else if (sorteio < 0.66f) tipo = TipoDecoracao.Arbusto;
-                else tipo = TipoDecoracao.Pedra;
+                else if (sorteio < 0.94f) tipo = TipoDecoracao.Pedra;
+                else tipo = TipoDecoracao.Container;
                 break;
             case 2: // Lua: cristais, pedras, craterinhas e ruína
                 if (sorteio < 0.30f) tipo = TipoDecoracao.Cristal;
                 else if (sorteio < 0.48f) tipo = TipoDecoracao.Craterinha;
                 else if (sorteio < 0.58f) tipo = TipoDecoracao.Ruina;
-                else tipo = TipoDecoracao.Pedra;
+                else if (sorteio < 0.92f) tipo = TipoDecoracao.Pedra;
+                else tipo = TipoDecoracao.Container;
                 break;
             case 3: // Pântano: árvores tortas, cogumelos, troncos e lagoas
                 if (sorteio < 0.34f) tipo = TipoDecoracao.Arvore;
                 else if (sorteio < 0.52f) tipo = TipoDecoracao.Cogumelo;
                 else if (sorteio < 0.66f) tipo = TipoDecoracao.Tronco;
                 else if (sorteio < 0.82f) tipo = TipoDecoracao.Lagoa;
-                else tipo = TipoDecoracao.Pedra;
+                else if (sorteio < 0.94f) tipo = TipoDecoracao.Pedra;
+                else tipo = TipoDecoracao.Ruina;
                 break;
             case 4: // Cratera: cristais de lava, ruínas, poços de lava e rochas
                 if (sorteio < 0.29f) tipo = TipoDecoracao.Cristal;
                 else if (sorteio < 0.46f) tipo = TipoDecoracao.Ruina;
                 else if (sorteio < 0.58f) tipo = TipoDecoracao.PocoLava;
                 else if (sorteio < 0.68f) tipo = TipoDecoracao.Tronco;
-                else tipo = TipoDecoracao.Pedra;
+                else if (sorteio < 0.93f) tipo = TipoDecoracao.Pedra;
+                else tipo = TipoDecoracao.Container;
                 break;
             default: // Planície: árvores, pinheiros, arbustos e lagoas
                 if (sorteio < 0.35f) tipo = TipoDecoracao.Arvore;
@@ -4182,7 +4206,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 else if (sorteio < 0.67f) tipo = TipoDecoracao.Arbusto;
                 else if (sorteio < 0.79f) tipo = TipoDecoracao.Arbusto;
                 else if (sorteio < 0.87f) tipo = TipoDecoracao.Lagoa;
-                else tipo = TipoDecoracao.Pedra;
+                else if (sorteio < 0.93f) tipo = TipoDecoracao.Pedra;
+                else if (sorteio < 0.97f) tipo = TipoDecoracao.Ruina;
+                else tipo = TipoDecoracao.Container;
                 break;
         }
 
