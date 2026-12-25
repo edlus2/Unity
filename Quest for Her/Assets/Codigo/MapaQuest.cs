@@ -3226,18 +3226,34 @@ namespace QuestForHer
 
         void CriarVilarejo()
         {
+            // Correcao 25/12 (foto do Edlu): telhado de
+            // provisiorio no tom das casinhas de modelo
+            // (marrom/terracota), nunca vermelho/azul liso
+            // destoando do vilarejo.
             Color[] telhados =
             {
-                new Color(0.85f, 0.28f, 0.20f), new Color(0.35f, 0.50f, 0.85f),
-                new Color(0.88f, 0.60f, 0.22f), new Color(0.42f, 0.68f, 0.35f)
+                new Color(0.45f, 0.26f, 0.16f), new Color(0.55f, 0.32f, 0.20f),
+                new Color(0.38f, 0.24f, 0.18f), new Color(0.62f, 0.40f, 0.24f)
             };
-            // Casa grande do heroi atras do ponto inicial + placa do
-            // vilarejo (plaquinha de madeira, nao nome flutuante).
-            // Posicoes na escala nova: casas da vila vao ate r~88 e
-            // o rio fica em r~115-121.
-            if (!TentarMarco("Marco_CasaHeroi", 10f, new Vector3(0f, 0f, 20f), 180f))
-                ModelosQuest.Casa(raizMapa, new Vector3(0f, 0f, 20f), 180f,
-                    new Color(0.97f, 0.90f, 0.76f), new Color(0.85f, 0.28f, 0.20f), 2.5f);
+            // Casa grande do heroi atras do ponto inicial.
+            // Correcao 25/12: ela caia no provisiorio por
+            // codigo (caixa bege, telhado vermelho liso) no
+            // meio das casinhas bonitas de modelo. Ordem:
+            // FBX futuro Marco_CasaHeroi (encaixe p/ pacote
+            // da lista nova, quando o Edlu baixar) -> casa
+            // medieval FREE maior que as vizinhas, frente p/
+            // a praca (180 = p/ o centro, mesma convencao dos
+            // marcos) -> casinha do pacote lote 17 ->
+            // provisiorio refeito no estilo das vizinhas.
+            Vector3 posCasaCentral = new Vector3(0f, 0f, 20f);
+            if (!TentarMarco("Marco_CasaHeroi", 10f, posCasaCentral, 180f) &&
+                TentarPacoteContado("Free_VilaCasa2", posCasaCentral,
+                    9.5f, 180f, null, 6) == null &&
+                !TentarPacoteRodizio(CasasVilaPacote, posCasaCentral,
+                    8.5f, 180f, null, 48))
+                ModelosQuest.Casa(raizMapa, posCasaCentral, 180f,
+                    new Color(0.96f, 0.90f, 0.76f),
+                    new Color(0.45f, 0.26f, 0.16f), 2.5f);
             // Sem plaquinha "Vilarejo Inicial" no mundo: na foto ela
             // aparecia minuscula sob o painel do HUD, duplicando o
             // nome que ja esta no topo da tela.
@@ -6173,7 +6189,7 @@ namespace QuestForHer
             PredioInterno(t, "banco", "Banco", new Vector3(-27f, 0f, -1f), 90f,
                           new Color(0.92f, 0.75f, 0.28f));
             PredioInterno(t, "casa", "Sua Casa", new Vector3(0f, 0f, 22f), 180f,
-                          new Color(0.85f, 0.28f, 0.20f), 3.0f);
+                          new Color(0.55f, 0.32f, 0.20f), 3.0f);
             // Coracao sobre a casa do heroi
             ModelosQuest.Primitivo(PrimitiveType.Sphere, t, "CoracaoCasa",
                 new Vector3(0f, 11.6f, 22f), new Vector3(1.5f, 1.5f, 0.8f),

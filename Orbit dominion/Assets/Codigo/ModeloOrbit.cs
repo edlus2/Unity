@@ -664,6 +664,16 @@ public static class ModeloOrbit
                 Object.Destroy(som);
         }
 
+        // Script de pacote free nao entra: decoracao/estrutura so
+        // precisa malha/material; script orfao viraria erro no Play.
+        if (opcoes.nomeModelo != null &&
+            (opcoes.nomeModelo.StartsWith("Decoracao_") ||
+             opcoes.nomeModelo == "Tropa_13_TorreFixa" ||
+             opcoes.nomeModelo == "Tropa_14_GeradorEnergia"))
+            foreach (MonoBehaviour script in
+                     instancia.GetComponentsInChildren<MonoBehaviour>(true))
+                if (script != null) Object.Destroy(script);
+
         AplicarTexturaSeFaltar(instancia, opcoes);
 
         if (opcoes.aplicarTint)
@@ -1022,7 +1032,9 @@ public static class ModeloOrbit
                 // StartsWith("Decoracao_") cobre tambem os nomes
                 // novos Decoracao_*Nova / Decoracao_*Novo.
                 if (opcoes.nomeModelo != null &&
-                    opcoes.nomeModelo.StartsWith("Decoracao_") &&
+                    (opcoes.nomeModelo.StartsWith("Decoracao_") ||
+                     opcoes.nomeModelo == "Tropa_13_TorreFixa" ||
+                     opcoes.nomeModelo == "Tropa_14_GeradorEnergia") &&
                     material.shader != null &&
                     !material.shader.name.StartsWith(
                         "Universal Render Pipeline"))
@@ -1083,6 +1095,8 @@ public static class ModeloOrbit
             ? new Material(shader) : new Material(origem);
         Texture textura = origem.HasProperty("_MainTex")
             ? origem.GetTexture("_MainTex") : null;
+        if (textura == null && origem.HasProperty("_Albedo"))
+            textura = origem.GetTexture("_Albedo");
         if (textura == null && origem.HasProperty("_BaseMap"))
             textura = origem.GetTexture("_BaseMap");
         bool arvore = nomeModelo != null &&
@@ -1134,7 +1148,9 @@ public static class ModeloOrbit
                     new Color(0.05f, 0.09f, 0.05f, 1f));
                 material.EnableKeyword("_EMISSION");
             }
-            else if (cristalLua || cristalCratera)
+            else if (cristalLua || cristalCratera ||
+                     nomeModelo == "Tropa_13_TorreFixa" ||
+                     nomeModelo == "Tropa_14_GeradorEnergia")
             {
                 material.SetColor("_EmissionColor", corBase * 0.55f);
                 if (textura != null &&

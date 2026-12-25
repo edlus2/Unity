@@ -136,29 +136,60 @@ namespace QuestForHer
             return tex;
         }
 
-        // Chao dos pacotes FREE (Blink Stylized, BaseColor
-        // 1024 em Resources/Texturas/Free/): manda nos biomas
-        // quando o zip foi extraido; estrada/agua/praca/ponte
-        // seguem no kit pintado (identidade ja aprovada jogando)
-        // e sem nenhum dos dois cai no procedural abaixo.
+        // Correcao 25/12 (foto do Edlu): o chao Blink passava
+        // NA FRENTE do kit pintado e estragava o vilarejo --
+        // Grass_Mud e lama marrom com tufo verde (chao
+        // manchado laranja/preto) e Rocks_1_Sand_3 e pedra
+        // laranja (estrada feia). Varredura nos outros
+        // biomas: Sand_1 laranja saturado, Snow_4 azulado,
+        // Dry_Lava cinza, Rock_Ground marrom no lugar do
+        // roxo das Sombras, Ice_3 azul em toda lateral de
+        // ilha. Quem manda volta a ser o kit pintado
+        // (grama verde, estrada bege com meio-fio de pedra);
+        // sem o kit, o procedural abaixo espelha o kit.
+        // Do Blink so fica o emissivo da lava, que nao
+        // compete com nada.
         static readonly Dictionary<string, string> ArquivoFreeDaChave =
             new Dictionary<string, string>
             {
-                { "grama_vila", "Grass_Mud" },
-                { "grama_floresta", "Grass_Mud" },
-                { "areia_deserto", "Sand_1" },
-                { "areia_clara", "Sand_1" },
-                { "rocha_vulcao", "Dry_Lava" },
                 { "lava_emissivo", "Rock_Ground_Emissive" },
-                { "neve_gelo", "Snow_4" },
-                { "sombras", "Rock_Ground_Cliff_1" },
-                { "pedra_caminho", "Cliff_3" },
-                { "terra_caminho", "Rocks_1_Sand_3" },
-                { "camadas_ilha", "Ice_3" },
             };
 
         static Texture2D CarregarDoKit(string chave)
         {
+            string arquivo;
+            if (!ArquivoDaChave.TryGetValue(chave, out arquivo))
+                arquivo = null;
+            // Encaixe p/ pacote futuro (lista assets-3 que o
+            // Edlu ainda vai baixar): textura nova com o MESMO
+            // nome do kit em Resources/Texturas/Futuro/ assume
+            // sozinha, sem mexer no codigo; sem ela, vale o
+            // visual corrigido de agora (kit/procedural).
+            if (arquivo != null)
+            {
+                Texture2D texFuturo = Resources.Load<Texture2D>(
+                    "Texturas/Futuro/" + arquivo);
+                if (texFuturo != null)
+                {
+                    texFuturo.wrapMode = TextureWrapMode.Repeat;
+                    texFuturo.filterMode = FilterMode.Trilinear;
+                    texFuturo.anisoLevel = anisotropia;
+                    Debug.Log("[Quest for Her] Textura futura: " +
+                              arquivo + " (" + chave + ")");
+                    return texFuturo;
+                }
+                Texture2D tex = Resources.Load<Texture2D>(
+                    "Texturas/" + arquivo);
+                if (tex != null)
+                {
+                    tex.wrapMode = TextureWrapMode.Repeat;
+                    tex.filterMode = FilterMode.Trilinear;
+                    tex.anisoLevel = anisotropia;
+                    Debug.Log("[Quest for Her] Textura do kit: " +
+                              arquivo);
+                    return tex;
+                }
+            }
             string arquivoFree;
             if (ArquivoFreeDaChave.TryGetValue(chave, out arquivoFree))
             {
@@ -174,15 +205,7 @@ namespace QuestForHer
                     return texFree;
                 }
             }
-            string arquivo;
-            if (!ArquivoDaChave.TryGetValue(chave, out arquivo)) return null;
-            Texture2D tex = Resources.Load<Texture2D>("Texturas/" + arquivo);
-            if (tex == null) return null; // kit nao extraido: fallback
-            tex.wrapMode = TextureWrapMode.Repeat;
-            tex.filterMode = FilterMode.Trilinear;
-            tex.anisoLevel = anisotropia; // qualidade (Lote 11)
-            Debug.Log("[Quest for Her] Textura do kit: " + arquivo);
-            return tex;
+            return null; // sem kit: procedural abaixo
         }
 
         // ---------------- base matematica (tileavel) ----------------
