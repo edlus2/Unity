@@ -504,7 +504,17 @@ namespace QuestForHer
                 DesenharBaseBotao(imagem, rect);
             if (!desenhou && focado && habilitado)
                 desenhou = DesenharBaseBotao("BotaoAcaoFoco", rect);
-            if (!desenhou && !DesenharBaseBotao("BotaoAcao", rect))
+            if (!desenhou)
+                desenhou = DesenharBaseBotao("BotaoAcao", rect);
+            // FANTASTIC UI (FREE): botao madeira 9-slice borda
+            // 12 px; grande/destaque usa a variante escura.
+            if (!desenhou)
+                desenhou = DesenharBase9Fatias(
+                    grande ? "Free/Button_Wood_Dark"
+                           : "Free/Button_Wood",
+                    rect, 12f / 66f, 12f / 48f,
+                    16f * escalaUI, 12f * escalaUI);
+            if (!desenhou)
             {
                 // Fallback por codigo, tom por variante: equipar
                 // verde, aba ativa ambar, destaque/grande mais
@@ -660,6 +670,13 @@ namespace QuestForHer
                                     92f / 1024f, 78f / 560f,
                                     30f * escalaUI, 24f * escalaUI))
                 return;
+            // FANTASTIC UI (pacotes FREE): painel de madeira
+            // 9-slice (borda 30 px do .meta) se o kit nao veio.
+            if (!faixaFina &&
+                DesenharBase9Fatias("Free/Panel_WoodFrame", rect,
+                                    30f / 252f, 30f / 248f,
+                                    26f * escalaUI, 26f * escalaUI))
+                return;
             DesenharMadeiraCodigo(rect,
                 new Color(0.50f, 0.32f, 0.18f, 0.97f),
                 new Color(0.33f, 0.20f, 0.11f, 0.97f), false);
@@ -809,7 +826,22 @@ namespace QuestForHer
             GUI.DrawTexture(rect, TexCor(new Color(0.08f, 0.09f, 0.13f, 0.95f)));
             Rect dentro = new Rect(rect.x + 2f, rect.y + 2f,
                                    Mathf.Max(0f, (rect.width - 4f) * fracao), rect.height - 4f);
-            GUI.DrawTexture(dentro, TexCor(cor));
+            // Preenchimento FANTASTIC UI (FREE) pela cor da
+            // barra (verde vida, vermelho dano, azul mana,
+            // dourado XP), recortado na fracao; sem sprite,
+            // cor chapada de sempre.
+            string spriteBarra =
+                cor.g > cor.r && cor.g > cor.b ? "Free/Bar_Fill_Green"
+                : cor.b > cor.r && cor.b > cor.g ? "Free/Bar_Fill_Blue"
+                : cor.r > 0.75f && cor.g < 0.45f ? "Free/Bar_Fill_Red"
+                : "Free/Bar_Gold_Thin";
+            Texture2D texBarra =
+                ModelosQuest.TexturaInterface(spriteBarra);
+            if (texBarra != null && dentro.width > 1f)
+                GUI.DrawTextureWithTexCoords(dentro, texBarra,
+                    new Rect(0f, 0f, fracao, 1f));
+            else
+                GUI.DrawTexture(dentro, TexCor(cor));
             RotuloUmaLinha(rect, texto, estiloPequenoCentro);
         }
 

@@ -1497,7 +1497,6 @@ namespace QuestForHer
             CriarJardimFamiliaVilarejo(raiz, vida);
             CriarDetalhesRuaVilarejo(raiz, vida);
             CriarMoradoresVilarejo(raiz, vida);
-            CriarPlacasEPropsSyntyVilarejo(raiz);
 
             Debug.Log("[Quest] Vilarejo Lote 9+10: " + pecasVilarejoBonito +
                       " pecas novas (teto 730), " +
@@ -1819,6 +1818,7 @@ namespace QuestForHer
                 return;
             }
             CriarPropsServicoVilarejo(raiz, vida, id, f, corServico);
+            CriarPropsFreeVilarejo(raiz, id, f);
         }
 
         GameObject ConeVilarejo(Transform pai, string nome, Vector3 pos,
@@ -2056,6 +2056,65 @@ namespace QuestForHer
                     PontoFachadaVilarejo(f, 3.05f, 1.74f, 2.68f),
                     new Vector3(0.24f, 0.24f, 0.12f),
                     new Color(0.16f, 0.12f, 0.10f), 0f, Vector3.zero, false);
+            }
+        }
+
+        // Props dos pacotes FREE na frente de cada servico
+        // (bigorna/suporte/arco do ferreiro, bau/garrafa do
+        // mercado e banco, livro/pergaminho/caldeirao): so
+        // nasce se o zip foi extraido, ao lado dos props por
+        // codigo, sem bloquear a porta (lateral +-3,1).
+        void CriarPropsFreeVilarejo(Transform raiz, string id,
+                                    FachadaVilarejo f)
+        {
+            string[] nomes;
+            float[] alturas;
+            float[] laterais;
+            if (id == "ferreiro")
+            {
+                nomes = new[] { "Free_PropBigorna",
+                    "Free_PropSuporteArmas", "Free_Arco" };
+                alturas = new[] { 1.0f, 1.7f, 1.5f };
+                laterais = new[] { -3.1f, 3.1f, 3.9f };
+            }
+            else if (id == "mercado")
+            {
+                nomes = new[] { "Free_PropBau", "Free_PropGarrafa" };
+                alturas = new[] { 0.9f, 0.7f };
+                laterais = new[] { 3.1f, -3.1f };
+            }
+            else if (id == "banco")
+            {
+                nomes = new[] { "Free_PropBau" };
+                alturas = new[] { 1.0f };
+                laterais = new[] { 3.2f };
+            }
+            else if (id == "hospedaria")
+            {
+                nomes = new[] { "Free_PropLivro" };
+                alturas = new[] { 0.55f };
+                laterais = new[] { 3.0f };
+            }
+            else if (id == "taverna")
+            {
+                nomes = new[] { "Free_PropCaldeirao",
+                    "Free_PropGarrafa" };
+                alturas = new[] { 1.0f, 0.7f };
+                laterais = new[] { -3.1f, 3.1f };
+            }
+            else if (id == "casa")
+            {
+                nomes = new[] { "Free_PropPergaminho" };
+                alturas = new[] { 0.5f };
+                laterais = new[] { -3.0f };
+            }
+            else return;
+            for (int i = 0; i < nomes.Length; i++)
+            {
+                Vector3 pos = PontoFachadaVilarejo(f, laterais[i],
+                                                   1.05f, 0f);
+                ModelosQuest.TentarPacote(nomes[i], raiz, pos,
+                    alturas[i], f.rotY, null);
             }
         }
 
@@ -2685,51 +2744,6 @@ namespace QuestForHer
                                         bool vestido,
                                         VilarejoVidaQuest.Morador dados)
         {
-            // Lote Synty: morador com modelo do pacote
-            // (Fantasy Character / Adventure), andando na
-            // mesma rota; braco/perna ficam nulos (a vida
-            // ja guarda null) e o balanco do corpo continua.
-            // Sem o zip Synty, provisorio por codigo abaixo.
-            string syntyMorador = null;
-            switch (nome)
-            {
-                case "MoradoraAna":
-                    syntyMorador =
-                        "SyntyPersonagem_SM_Chr_Fantasy_FemalePeasant_01";
-                    break;
-                case "MoradorBento":
-                    syntyMorador =
-                        "SyntyPersonagem_SM_Chr_Fantasy_MalePeasant_01";
-                    break;
-                case "MoradoraClara":
-                    syntyMorador =
-                        "SyntyAventura_SM_Chr_Peasant_01_White";
-                    break;
-                case "MoradorDavi":
-                    syntyMorador =
-                        "SyntyPersonagem_SM_Chr_Adventure_ShopKeeper_01";
-                    break;
-                case "MoradoraElisa":
-                    syntyMorador =
-                        "SyntyPersonagem_SM_Chr_Fantasy_Bard_01";
-                    break;
-                case "MoradorFabio":
-                    syntyMorador =
-                        "SyntyAventura_SM_Chr_Shopkeeper_01_White";
-                    break;
-            }
-            if (syntyMorador != null)
-            {
-                GameObject modeloSynty = ModelosQuest.TentarPacote(
-                    syntyMorador, raiz, Vector3.zero, 2.65f, 0f,
-                    null);
-                if (modeloSynty != null)
-                {
-                    modeloSynty.name = nome;
-                    dados.corpo = modeloSynty.transform;
-                    return modeloSynty;
-                }
-            }
             var go = new GameObject(nome);
             go.transform.SetParent(raiz, false);
             Transform t = go.transform;
@@ -2834,76 +2848,6 @@ namespace QuestForHer
             }
             dados.corpo = t;
             return go;
-        }
-
-        // Lote Synty: icones 3D do Icons Pack como placa
-        // flutuante dos servicos (o pacote nao traz sprite
-        // 2D p/ HUD/Bolsa) + props de loja do Shops/Town
-        // (so generico: prateleira, mesa, banco, planta).
-        // Sem o zip Synty, nada nasce e a vila fica igual.
-        void CriarPlacasEPropsSyntyVilarejo(Transform raiz)
-        {
-            int antes = pecasVilarejoBonito;
-            string[] icones =
-            {
-                "SyntyIcone_SM_Icon_Coin_01",      // mercado
-                "SyntyIcone_SM_Icon_Sword_01",     // ferreiro
-                "SyntyIcone_SM_Icon_Bed_01",       // hospedaria
-                "SyntyIcone_SM_Icon_MusicNote_01", // taverna
-                "SyntyIcone_SM_Icon_Key_01",       // banco
-                "SyntyIcone_SM_Icon_Heart_01"      // sua casa
-            };
-            Vector3[] predios =
-            {
-                new Vector3(-17f, 0f, 12f), new Vector3(17f, 0f, 12f),
-                new Vector3(-17f, 0f, -13f), new Vector3(17f, 0f, -13f),
-                new Vector3(-27f, 0f, -1f), new Vector3(0f, 0f, 22f)
-            };
-            for (int i = 0; i < icones.Length; i++)
-            {
-                Vector3 pos = predios[i] * 0.80f;
-                pos.y = 7.6f;
-                GameObject icone = ModelosQuest.TentarPacote(
-                    icones[i], raiz, pos, 1.7f, 0f, null);
-                if (icone != null) pecasVilarejoBonito++;
-            }
-            // Props junto as fachadas, fora das rotas dos
-            // moradores e dos pontos de interacao.
-            string[] props =
-            {
-                "SyntyLoja_SM_Prop_Shop_Shelf_01",
-                "SyntyLoja_SM_Prop_Shop_Table_01",
-                "SyntyLoja_SM_Prop_Bench_02",
-                "SyntyLoja_SM_Env_Plant_01",
-                "SyntyCidade_SM_Prop_Fountain_01",
-                "SyntyLoja_SM_Bld_Fountain_01"
-            };
-            Vector3[] lugares =
-            {
-                new Vector3(-13.5f, 0f, 14.5f),
-                new Vector3(-20.5f, 0f, 8.5f),
-                new Vector3(8.5f, 0f, -9.5f),
-                new Vector3(-8.5f, 0f, -9.5f),
-                new Vector3(24f, 0f, 6f),
-                new Vector3(-24f, 0f, 6f)
-            };
-            float[] alturas = { 2.6f, 1.3f, 1.1f, 1.6f, 2.2f, 2.2f };
-            for (int i = 0; i < props.Length; i++)
-            {
-                GameObject prop = ModelosQuest.TentarPacote(
-                    props[i], raiz, lugares[i], alturas[i],
-                    i * 35f, null);
-                if (prop != null)
-                {
-                    pecasVilarejoBonito++;
-                    RegistrarObstaculoVilarejo(lugares[i].x,
-                        lugares[i].z, 1.1f);
-                }
-            }
-            Debug.Log("[Quest] lote Synty vilarejo interno: " +
-                      (pecasVilarejoBonito - antes) +
-                      " placas/props Synty (0 = sem o zip, " +
-                      "provisorio mantido)");
         }
 
         // 6 moradores: 4 circulando a fonte em dois aneis

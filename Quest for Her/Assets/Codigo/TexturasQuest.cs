@@ -136,8 +136,44 @@ namespace QuestForHer
             return tex;
         }
 
+        // Chao dos pacotes FREE (Blink Stylized, BaseColor
+        // 1024 em Resources/Texturas/Free/): manda nos biomas
+        // quando o zip foi extraido; estrada/agua/praca/ponte
+        // seguem no kit pintado (identidade ja aprovada jogando)
+        // e sem nenhum dos dois cai no procedural abaixo.
+        static readonly Dictionary<string, string> ArquivoFreeDaChave =
+            new Dictionary<string, string>
+            {
+                { "grama_vila", "Grass_Mud" },
+                { "grama_floresta", "Grass_Mud" },
+                { "areia_deserto", "Sand_1" },
+                { "areia_clara", "Sand_1" },
+                { "rocha_vulcao", "Dry_Lava" },
+                { "lava_emissivo", "Rock_Ground_Emissive" },
+                { "neve_gelo", "Snow_4" },
+                { "sombras", "Rock_Ground_Cliff_1" },
+                { "pedra_caminho", "Cliff_3" },
+                { "terra_caminho", "Rocks_1_Sand_3" },
+                { "camadas_ilha", "Ice_3" },
+            };
+
         static Texture2D CarregarDoKit(string chave)
         {
+            string arquivoFree;
+            if (ArquivoFreeDaChave.TryGetValue(chave, out arquivoFree))
+            {
+                Texture2D texFree = Resources.Load<Texture2D>(
+                    "Texturas/Free/" + arquivoFree);
+                if (texFree != null)
+                {
+                    texFree.wrapMode = TextureWrapMode.Repeat;
+                    texFree.filterMode = FilterMode.Trilinear;
+                    texFree.anisoLevel = anisotropia;
+                    Debug.Log("[Quest for Her] Textura FREE: " +
+                              arquivoFree + " (" + chave + ")");
+                    return texFree;
+                }
+            }
             string arquivo;
             if (!ArquivoDaChave.TryGetValue(chave, out arquivo)) return null;
             Texture2D tex = Resources.Load<Texture2D>("Texturas/" + arquivo);

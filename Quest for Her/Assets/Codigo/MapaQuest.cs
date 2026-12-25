@@ -1211,69 +1211,34 @@ namespace QuestForHer
 
         static readonly string[] FolhosasPacote =
             { "Oak_Green_1", "Oak_Green_2", "Tree02",
-              "Oak_DarkGreen_1", "Sakura_1",
-              // Lote Synty
-              "SyntyAventura_SM_Env_Tree_01",
-              "SyntyFantasia_SM_Env_Generic_Tree_01",
-              "SyntyCidade_SM_Env_Tree_01",
-              "SyntySamurai_SM_Env_Tree_01" };
+              "Oak_DarkGreen_1", "Sakura_1" };
         static readonly string[] PinheirosPacote =
             { "Spruce_Green_1", "Spruce_Green_2",
-              "Spruce_DarkGreen_1",
-              "SyntyAventura_SM_Env_TreePine_02" };
+              "Spruce_DarkGreen_1" };
         static readonly string[] PinheirosNevePacote =
             { "Spruce_Cold_Green_1", "Spruce_Cold_Green_2",
-              "pine_tree_1_snowy", "pine_tree_2_snowy",
-              "SyntyAventura_SM_Env_TreePine_02_Snow",
-              "SyntyAventura_SM_Env_Tree_01_Snow" };
+              "pine_tree_1_snowy", "pine_tree_2_snowy" };
         static readonly string[] PalmeirasPacote =
             { "Palm_Green_1", "Palm_Green_2",
-              "Oasis_Palm1", "Oasis_Palm3", "Oasis_Palm5",
-              "SyntyFantasia_SM_Env_Pirate_Palm_01",
-              "SyntyFantasia_SM_Env_Pirate_Palm_02" };
+              "Oasis_Palm1", "Oasis_Palm3", "Oasis_Palm5" };
         static readonly string[] CactosPacote =
             { "Cactus_Green_1", "Cactus_Green_2",
-              "Cactus_Lime_1",
-              "SyntyFantasia_SM_Env_Western_Cactus_01" };
+              "Cactus_Lime_1" };
         static readonly string[] ArbustosPacote =
-            { "Bush_Green_1", "Bush_Green_2",
-              "SyntyAventura_SM_Env_Bush_01",
-              "SyntyFantasia_SM_Env_Generic_Bush_01",
-              "SyntySamurai_SM_Env_Bush_01" };
+            { "Bush_Green_1", "Bush_Green_2" };
         static readonly string[] CogumelosPacote =
-            { "Mushroom_FlyAgaric_Red_1", "Mushroom_Brown_1",
-              "SyntyFantasia_SM_Env_Dungeon_Mushroom_01",
-              "SyntyAventura_SM_Env_Mushroom_01" };
+            { "Mushroom_FlyAgaric_Red_1", "Mushroom_Brown_1" };
         static readonly string[] CristaisPacote =
-            { "Jem_01", "Jem_02",
-              "SyntyFantasia_SM_Env_Dungeon_Crystal_01" };
+            { "Jem_01", "Jem_02" };
         static readonly string[] CasasVilaPacote =
-            { "House_1", "House_2", "House_3",
-              // Lote Synty: casinha chibi de fantasia
-              "SyntyFantasia_SM_Bld_Knights_House_01",
-              "SyntyFantasia_SM_Bld_Knights_House_02",
-              "SyntyFantasia_SM_Bld_Adventure_House_01",
-              "SyntyAventura_SM_Bld_Village_01",
-              "SyntyAventura_SM_Bld_Village_02" };
-        // Lote Synty: vilarejo local das Ilhas com casa de
-        // pirata; sem o zip, cai nas casas da vila.
-        static readonly string[] CasasIlhasPacote =
-            { "SyntyFantasia_SM_Bld_Pirates_House_01",
-              "SyntyFantasia_SM_Bld_Pirates_House_02",
-              "SyntyFantasia_SM_Bld_Pirate_Shack_01",
-              "House_1", "House_2" };
+            { "House_1", "House_2", "House_3" };
         static readonly string[] CasasDesertoPacote =
-            { "House1", "House2", "House3", "House4", "House6",
-              "SyntyFantasia_SM_Bld_Western_Building_01" };
+            { "House1", "House2", "House3", "House4", "House6" };
         static readonly string[] FloresPacote =
             { "Flower_Red_1", "Flower_Pink_1", "Flower01",
-              "Flower_Blue_1", "Tulip_Red_1",
-              "SyntyAventura_SM_Env_Flower_01",
-              "SyntyCidade_SM_Env_FlowerPatch_01",
-              "SyntySamurai_SM_Env_Flowers_01" };
+              "Flower_Blue_1", "Tulip_Red_1" };
         static readonly string[] GramasPacote =
-            { "Grass_Green_1", "Grass01",
-              "SyntyAventura_SM_Env_Grass_01" };
+            { "Grass_Green_1", "Grass01" };
         // Lote 18: modelos novos nos mesmos pontos/pegadas ja
         // conferidos (troca de slot) + props pequenos em ponto
         // conferido ao lado. So entra se PacoteExiste, sem o
@@ -1285,14 +1250,9 @@ namespace QuestForHer
         // contagem por nome p/ conferir no Play.
         static readonly string[] BarracasMercadoPacote =
             { "Mercado_Stall1", "Mercado_Stall3",
-              "Mercado_Stall5",
-              "SyntyAventura_SM_Bld_Stall_01",
-              "SyntyAventura_SM_Bld_Stall_02" };
+              "Mercado_Stall5" };
         static readonly string[] CasasGeloPacote =
             { "Gelo_hut", "Gelo_igloo",
-              "SyntyAventura_SM_Bld_Hut_01_Snow",
-              "SyntyFantasia_SM_Bld_Viking_House_01",
-              "SyntyFantasia_SM_Bld_Viking_Hut_01",
               "House_1", "House_2", "House_3" };
         static readonly string[] RuinasOasisPacote =
             { "Oasis_Ruins1", "Oasis_Ruins3", "Oasis_Ruins5" };
@@ -3290,13 +3250,26 @@ namespace QuestForHer
             pontosVilaOcupados.Add(new Vector3(22f, 4f, 22f));
             CriarCasinhasInicio(telhados);
             CriarArcoEntradaCentral();
+            // Pedido do Edlu (25/12): andando no mapa, o
+            // vilarejo tem que parecer vilarejo o caminho
+            // todo, nao so na praca. Bairros de casinhas no
+            // miolo entre a praca e as saidas verdes.
+            CriarRuasVilarejo(telhados);
+            // Marcos dos pacotes FREE (kit medieval + animais):
+            // predio com funcao no miolo, vida na praca. Ponto
+            // conferido igual as casinhas; sem o zip, nada nasce
+            // e o vilarejo dos lotes 17/19 continua igual.
+            CriarMarcosFreeVilarejo();
 
             // Casinhas de telhado colorido em volta, fora das
             // estradas e das casas (anel entre a vila e o rio,
             // posicao testada contra caminho/casa, deterministico).
             var rngVila = new System.Random(13579);
             int casinhas = 0;
-            for (int tentativa = 0; tentativa < 90 && casinhas < 7; tentativa++)
+            // Anel longe encolhe (7 -> 3): as casinhas novas
+            // ficam no miolo do vilarejo, onde ele anda, e
+            // compensam o teto de objetos do pacote.
+            for (int tentativa = 0; tentativa < 90 && casinhas < 3; tentativa++)
             {
                 float rad = (float)rngVila.NextDouble() * Mathf.PI * 2f;
                 float raioAnel = 96f + (float)rngVila.NextDouble() * 10f;
@@ -3347,7 +3320,7 @@ namespace QuestForHer
             float[] alturasPropBarraca =
                 { 1.05f, 0.95f, 0.75f, 0.85f, 0.85f };
             int barracas = 0;
-            for (int tentativa = 0; tentativa < 60 && barracas < 3; tentativa++)
+            for (int tentativa = 0; tentativa < 60 && barracas < 1; tentativa++)
             {
                 float rad = (float)rngVila.NextDouble() * Mathf.PI * 2f;
                 Vector3 pos = new Vector3(Mathf.Cos(rad) * 100f, 0f,
@@ -3402,7 +3375,7 @@ namespace QuestForHer
             // Cercas de madeira nos quintais do anel (preenche o
             // vazio novo sem bloquear caminho: longe da estrada)
             int cercas = 0;
-            for (int tentativa = 0; tentativa < 80 && cercas < 8; tentativa++)
+            for (int tentativa = 0; tentativa < 80 && cercas < 4; tentativa++)
             {
                 float rad = (float)rngVila.NextDouble() * Mathf.PI * 2f;
                 float raioCerca = 78f + (float)rngVila.NextDouble() * 26f;
@@ -3724,6 +3697,185 @@ namespace QuestForHer
                       " props ao redor da praca central");
         }
 
+        // Pedido do Edlu (25/12): "no vilarejo quando eu estou
+        // no mapa andando gostaria que estivesse umas casa
+        // mostrando como se ali fosse o vilarejo mesmo". O
+        // aglomerado do lote 19 cobre a praca (r ate ~35) e o
+        // anel longe fica em r 96-106, alem das saidas: o
+        // miolo (r 42-84), onde ele anda entre a praca e as
+        // saidas verdes, era grama e estrada vazias. Agora
+        // sao bairros de casinhas nesse miolo, em grupos a
+        // caminho de cada saida e entre elas, frente para a
+        // praca, com cerca de quintal, lampiao e prop de
+        // mercado junto. So modelos dos lotes 17/18
+        // (House_1/2/3, barracas, cerca, props), sem modelo a
+        // casinha por codigo no mesmo ponto. Posicoes
+        // desejadas simuladas contra o mapa.json real e
+        // conferidas de novo aqui (AcharPontoVila): longe de
+        // casa de andar, de estrada e de pegada ocupada, sem
+        // cobrir ponto verde de entrada nem bloquear caminho.
+        // Compensacao no teto de objetos: anel longe de
+        // casinhas 7 -> 3, barracas do anel 3 -> 1, cercas do
+        // anel 8 -> 4 e arvores do vilarejo 18 -> 12.
+        void CriarRuasVilarejo(Color[] telhados)
+        {
+            Vector2[] desejos =
+            {
+                new Vector2(-32.2f, -40.4f),
+                new Vector2(-58f, -26f),
+                new Vector2(-52f, -54f),
+                new Vector2(-47.8f, 19.6f),
+                new Vector2(-41.2f, 48.4f),
+                new Vector2(-66.4f, 34.8f),
+                new Vector2(13f, -50f),
+                new Vector2(-14f, -62f),
+                new Vector2(12f, -74f),
+                new Vector2(47.8f, -19.6f),
+                new Vector2(41.2f, -48.4f),
+                new Vector2(66.4f, -34.8f),
+                new Vector2(32.2f, 40.4f),
+                new Vector2(58f, 26f),
+                new Vector2(52f, 54f),
+                new Vector2(-13f, 50f),
+                new Vector2(14f, 62f),
+                new Vector2(-12f, 74f),
+                new Vector2(-46f, 0f),
+                new Vector2(-41.1f, -20.6f),
+                new Vector2(20.6f, -41.1f),
+                new Vector2(46f, 0f),
+                new Vector2(20.6f, 41.1f),
+                new Vector2(-41.1f, 20.6f)
+            };
+            // Tres pontos dos bairros sao barraca de mercado,
+            // p/ o vilarejo ter vida tambem longe da praca.
+            bool[] barraca = new bool[desejos.Length];
+            barraca[6] = true;
+            barraca[12] = true;
+            barraca[18] = true;
+            string[] propsRua =
+            {
+                "Mercado_Barrel", "Mercado_Crate1",
+                "Vila_SM_Bucket", "Mercado_Jar1",
+                "Mercado_Basket1", "Mercado_BagOpened1"
+            };
+            float[] alturasPropRua =
+                { 1.05f, 0.95f, 0.65f, 0.85f, 0.75f, 0.85f };
+            int casasRua = 0;
+            int barracasRua = 0;
+            int cercasRua = 0;
+            int lampioesRua = 0;
+            int propsRuaColocados = 0;
+            for (int i = 0; i < desejos.Length; i++)
+            {
+                Vector3 desejo = new Vector3(desejos[i].x, 0f,
+                                             desejos[i].y);
+                Vector3 pos;
+                if (!AcharPontoVila(desejo, 9.5f, 6.5f, 5.2f,
+                                    out pos))
+                    continue;
+                float rotY = Mathf.Atan2(-pos.x, -pos.z) *
+                             Mathf.Rad2Deg;
+                if (barraca[i])
+                {
+                    if (!TentarPacoteRodizio(BarracasMercadoPacote,
+                            pos, 3.6f, rotY, null, 12))
+                    {
+                        ModelosQuest.Primitivo(PrimitiveType.Cube,
+                            raizMapa, "BarracaRua",
+                            pos + new Vector3(0f, 0.95f, 0f),
+                            new Vector3(3.6f, 1.9f, 2.4f),
+                            new Color(0.72f, 0.54f, 0.35f), 0f,
+                            new Vector3(0f, rotY, 0f));
+                        ModelosQuest.Cone(raizMapa, "ToldoRua",
+                            pos + new Vector3(0f, 1.9f, 0f), 2.8f,
+                            1.5f, telhados[i % telhados.Length], 4);
+                    }
+                    barracasRua++;
+                }
+                else
+                {
+                    float altura = 5.0f + (i % 4) * 0.5f;
+                    if (!TentarPacoteRodizio(CasasVilaPacote, pos,
+                            altura, rotY, null, 48))
+                        ModelosQuest.Casa(raizMapa, pos, rotY,
+                            new Color(0.96f, 0.90f, 0.76f),
+                            telhados[i % telhados.Length], 1.65f);
+                    casasRua++;
+                }
+                pontosVilaOcupados.Add(
+                    new Vector3(pos.x, 4.2f, pos.z));
+                pontosDecoracao.Add(new Vector3(pos.x, 4.2f, pos.z));
+
+                // Vida do bairro em rodizio: cerca de quintal
+                // atras, lampiao na frente ou prop ao lado.
+                // Ponto conferido igual ao da casinha; sem
+                // folga ou sem modelo, nada nasce no lugar.
+                Vector3 fora = pos;
+                fora.y = 0f;
+                if (fora.sqrMagnitude < 1f) continue;
+                fora.Normalize();
+                Vector3 lado = new Vector3(-fora.z, 0f, fora.x);
+                Vector3 posExtra;
+                if (i % 3 == 0)
+                {
+                    if (!AcharPontoVila(pos + fora * 6.5f, 6f,
+                                        4.5f, 2.2f, out posExtra))
+                        continue;
+                    float giro = Mathf.Atan2(fora.x, fora.z) *
+                                 Mathf.Rad2Deg + 90f;
+                    if (TentarPacoteContado("Vila_SM_Fence_Wood_2m",
+                            posExtra, 1.25f, giro, null, 16) == null)
+                        CriarCerca(posExtra, giro);
+                    pontosVilaOcupados.Add(new Vector3(
+                        posExtra.x, 2.2f, posExtra.z));
+                    pontosDecoracao.Add(new Vector3(
+                        posExtra.x, 2.2f, posExtra.z));
+                    cercasRua++;
+                }
+                else if (i % 3 == 1)
+                {
+                    if (!AcharPontoVila(pos - fora * 5.5f + lado * 3f,
+                                        5f, 3.5f, 1.2f, out posExtra))
+                        continue;
+                    ModelosQuest.Primitivo(PrimitiveType.Cylinder,
+                        raizMapa, "LampiaoRuaPoste",
+                        posExtra + new Vector3(0f, 1.6f, 0f),
+                        new Vector3(0.18f, 3.2f, 0.18f),
+                        new Color(0.30f, 0.28f, 0.32f));
+                    ModelosQuest.Primitivo(PrimitiveType.Sphere,
+                        raizMapa, "LampiaoRua",
+                        posExtra + new Vector3(0f, 3.4f, 0f),
+                        new Vector3(0.62f, 0.62f, 0.62f),
+                        new Color(1f, 0.88f, 0.55f), 1f);
+                    pontosVilaOcupados.Add(new Vector3(
+                        posExtra.x, 1f, posExtra.z));
+                    lampioesRua++;
+                }
+                else
+                {
+                    int prop = i % propsRua.Length;
+                    if (!PacoteExiste(propsRua[prop])) continue;
+                    if (!AcharPontoVila(pos + lado * 5.5f, 5f,
+                                        3.5f, 1.4f, out posExtra))
+                        continue;
+                    if (TentarPacoteContado(propsRua[prop],
+                            posExtra, alturasPropRua[prop],
+                            i * 40f, null, 12) != null)
+                    {
+                        pontosVilaOcupados.Add(new Vector3(
+                            posExtra.x, 1f, posExtra.z));
+                        propsRuaColocados++;
+                    }
+                }
+            }
+            Debug.Log("[Quest] vilarejo no mapa: " + casasRua +
+                      " casinhas e " + barracasRua +
+                      " barracas nos bairros entre a praca e " +
+                      "as saidas, " + cercasRua + " cercas, " +
+                      lampioesRua + " lampioes e " +
+                      propsRuaColocados + " props");
+        }
+
         // Lote 19: arco verde atras do ponto inicial mais placa
         // do pacote ao lado. O ponto verde central e a entrada
         // principal, o arco nao fica sobre estrada nenhuma.
@@ -3783,6 +3935,97 @@ namespace QuestForHer
         // Lote 19: cada saida verde ganha placa e lampiao verde
         // ao lado, no ponto com mais folga de estrada e casa.
         // Nada nasce sobre o leito nem tampando o ponto.
+        // Marcos FREE do vilarejo (25/12): House00-03 como
+        // predio com funcao (loja/ferreiro/hospedaria/banco do
+        // mapa), igreja, celeiro, mercados, fonte, animais de
+        // vida em numero pequeno e props de praca. Casinha em
+        // massa continua a dos lotes 17/19. Cada ponto passa
+        // pelo AcharPontoVila (folga de casa/estrada/pegada) e
+        // pelo teto de objetos do pacote (680, contado); sem
+        // ponto ou sem modelo, nada nasce naquele lugar.
+        void CriarMarcosFreeVilarejo()
+        {
+            string[] nomes =
+            {
+                "Free_VilaCasa0", "Free_VilaCasa1",
+                "Free_VilaCasa2", "Free_VilaCasa3",
+                "Free_VilaIgreja", "Free_VilaCeleiro",
+                "Free_VilaMercado0", "Free_VilaMercado1",
+                "Free_VilaMercado2", "Free_VilaMercado3",
+                "Free_VilaMercado4", "Free_VilaFonte",
+                "Free_Cachorro", "Free_Gato", "Free_Galinha",
+                "Free_Cavalo", "Free_Cervo",
+                "Free_VilaLampiao", "Free_VilaBanco",
+                "Free_VilaBandeira", "Free_VilaPlaca",
+                "Free_VilaBarril", "Free_VilaCaixa",
+                "Free_VilaCarroca"
+            };
+            Vector2[] desejos =
+            {
+                // Pontos de predio simulados contra o mapa
+                // real (ferramentas/simular_modelos_free.py):
+                // desejo generico nao achava folga no miolo.
+                new Vector2(-62f, -38f), new Vector2(34f, -20f),
+                new Vector2(-34f, 30f), new Vector2(40f, 60f),
+                new Vector2(-30f, 68f), new Vector2(-72f, 18f),
+                new Vector2(-18f, -52f), new Vector2(26f, -72f),
+                new Vector2(60f, -58f), new Vector2(66f, 40f),
+                new Vector2(-50f, -68f), new Vector2(-14f, -8f),
+                new Vector2(14f, -15f), new Vector2(-15f, -19f),
+                new Vector2(27f, -7f), new Vector2(-52f, 52f),
+                new Vector2(55f, 51f),
+                new Vector2(18f, 8f), new Vector2(28f, 26f),
+                new Vector2(8f, -30f), new Vector2(-9f, -31f),
+                new Vector2(33f, 16f), new Vector2(-34f, 15f),
+                new Vector2(-36f, -46f)
+            };
+            float[] alturas =
+            {
+                8.5f, 8f, 9f, 7.5f, 10f, 7f,
+                3.8f, 3.8f, 3.8f, 3.8f, 3.8f, 2.6f,
+                1.1f, 0.8f, 0.8f, 2.2f, 2.3f,
+                3.6f, 1.1f, 4.2f, 2.7f, 1.1f, 1.0f, 2.2f
+            };
+            float[] pegadas =
+            {
+                7f, 7f, 7f, 6f, 6f, 6f,
+                4f, 4f, 4f, 4f, 4f, 3f,
+                1.2f, 1f, 1f, 2.2f, 2.2f,
+                1.2f, 1.4f, 1.2f, 1.2f, 1f, 1f, 2.4f
+            };
+            int nascidos = 0;
+            for (int i = 0; i < nomes.Length; i++)
+            {
+                if (!PacoteExiste(nomes[i])) continue;
+                Vector3 desejo = new Vector3(desejos[i].x, 0f,
+                                             desejos[i].y);
+                // Folga pela pegada: predio grande longe de
+                // casa/estrada, animal/prop pequeno pode ficar
+                // na praca sem tampar ponto nem caminho.
+                float distCasa = pegadas[i] >= 6f ? 11f
+                    : pegadas[i] >= 3f ? 9.5f : 6f;
+                float distEstrada = pegadas[i] >= 6f ? 8f
+                    : pegadas[i] >= 3f ? 6.5f : 4.5f;
+                Vector3 pos;
+                if (!AcharPontoVila(desejo, distCasa, distEstrada,
+                                    pegadas[i] + 1.5f, out pos))
+                    continue;
+                float rotY = Mathf.Atan2(-pos.x, -pos.z) *
+                             Mathf.Rad2Deg;
+                if (TentarPacoteContado(nomes[i], pos, alturas[i],
+                        rotY, null, 6) == null)
+                    continue;
+                pontosVilaOcupados.Add(new Vector3(pos.x,
+                    pegadas[i], pos.z));
+                nascidos++;
+            }
+            if (nascidos > 0)
+                Debug.Log("[Quest] modelos FREE no vilarejo: " +
+                          nascidos + " marcos/animais/props " +
+                          "(predios com funcao, mercados, fonte, " +
+                          "vida na praca).");
+        }
+
         void CriarMarcosEntradaVilarejo()
         {
             int placas = 0;
@@ -4080,9 +4323,7 @@ namespace QuestForHer
                     ? CasasDesertoPacote
                     : casa.regiao == 5
                         ? CasasGeloPacote
-                        : casa.regiao == 3
-                            ? CasasIlhasPacote
-                            : CasasVilaPacote;
+                        : CasasVilaPacote;
                 float alturaCasa = casa.regiao == 5
                     ? 3.8f + i * 0.4f : 4.4f + i * 0.5f;
                 if (!TentarPacoteRodizio(casas, pos,
@@ -4284,6 +4525,33 @@ namespace QuestForHer
                     new Vector3(-0.36f + i * 0.18f, 0.05f, -0.62f),
                     new Vector3(0.10f, 0.10f, 0.10f), Catalogo.CoresChave[i], 1.0f);
             }
+            // Fortaleza FREE flanqueando a muralha (kit
+            // medieval): castelo a esquerda, torre de entrada a
+            // direita, muros ligando. So nasce com o zip; porta,
+            // fechaduras e portal nao mudam.
+            TentarPacoteContado("Free_VilaCastelo",
+                centro + new Vector3(-60f, 0f, -5f), 15f, 12f,
+                null, 1);
+            TentarPacoteContado("Free_VilaEntrada",
+                centro + new Vector3(60f, 0f, -5f), 13f, -12f,
+                null, 1);
+            TentarPacoteContado("Free_VilaMuro0",
+                centro + new Vector3(-50f, 0f, 0f), 7.6f, 90f,
+                null, 2);
+            TentarPacoteContado("Free_VilaMuro1",
+                centro + new Vector3(50f, 0f, 0f), 7.6f, 90f,
+                null, 2);
+            TentarPacoteContado("Free_VilaTorre",
+                centro + new Vector3(-72f, 0f, -8f), 12f, 0f,
+                null, 2);
+            TentarPacoteContado("Free_VilaTorreCircular",
+                centro + new Vector3(72f, 0f, -8f), 12f, 0f,
+                null, 2);
+            // Ponte FREE 1x sobre o rio do vilarejo, ao lado da
+            // saida sul (marco, nao caminho novo: grafo intacto).
+            TentarPacoteContado("Free_VilaPonte",
+                new Vector3(16f, 0f, -118f), 6.5f, 0f, null, 1);
+
             // Modelo trocavel do portao no lugar certo, atras da porta
             // que desce (a animacao e as fechaduras continuam valendo).
             if (modeloPortao != null)
@@ -5324,9 +5592,10 @@ namespace QuestForHer
             // Vilarejo dentro do rio: folhosas e arbustos nos quintais
             // (anel 18..88 m: fora da praca central e do anel das
             // casinhas/barracas/cercas em r ~78..106). Lote 19:
-            // 24 -> 18, as casinhas do inicio ocupam parte do
-            // vazio e compensam o teto de objetos.
-            for (int i = 0; i < 18; i++)
+            // 24 -> 18 no lote 19 e 18 -> 12 com os bairros
+            // de casinhas no miolo: a casa ocupa o vazio e
+            // compensa o teto de objetos do pacote.
+            for (int i = 0; i < 12; i++)
             {
                 int sorte = InteiroSorteio(ref rng, 10);
                 float pegada = sorte <= 5 ? 2.4f : 1.6f;
@@ -5402,7 +5671,6 @@ namespace QuestForHer
                 }
             }
             CriarExtrasLote18();
-            CriarExtrasSynty();
         }
 
         // Lote 18: props novos em ponto conferido, depois da
@@ -5603,184 +5871,6 @@ namespace QuestForHer
                         new Vector3(posRuina.x, 2.4f, posRuina.z));
                 }
             }
-        }
-
-        // Lote Synty: marcos e props dos pacotes POLYGON em
-        // ponto conferido, depois dos extras do lote 18
-        // (prioridade do que ja existia no teto de 680).
-        // Sorteio proprio: sem o zip Synty, nenhum item
-        // sorteia ponto e o mapa fica igual ao lote 19.
-        // So peca que combina com o Quest: Town/Shops sao
-        // cidade/interior moderno (so generico atemporal),
-        // Samurai so natureza generica da Floresta (tema
-        // japones fora), Icons viram placa dos servicos no
-        // vilarejo interno (JogoQuestForHer.Vilarejo).
-        void CriarExtrasSynty()
-        {
-            uint rng = SementeSorteio(20261227);
-            int antes = objetosPacote;
-            // nome, centro, altura, pegada
-            var itens = new System.Collections.Generic.List<
-                System.Tuple<string, Vector3, float, float>>();
-            System.Action<string, Vector3, float, float> add =
-                (nome, centro, altura, pegada) => itens.Add(
-                    System.Tuple.Create(nome, centro, altura, pegada));
-
-            // Vilarejo e arredores: torre de vigia, moinho,
-            // carroca, poco, placa, lenha, cerca, banco,
-            // fonte, bebedouro de passaros e props de mercado.
-            add("SyntyFantasia_SM_Bld_Adventure_Tower_01",
-                Vector3.zero, 11f, 4.5f);
-            add("SyntyFantasia_SM_Bld_Western_Windmill_01",
-                Vector3.zero, 10f, 4.5f);
-            add("SyntyFantasia_SM_Prop_Knights_Wagon_01",
-                Vector3.zero, 2.6f, 2.2f);
-            add("SyntyFantasia_SM_Prop_Adventure_Well_01",
-                Vector3.zero, 2.4f, 1.6f);
-            add("SyntyAventura_SM_Prop_RoadSign_01",
-                Vector3.zero, 2.6f, 1f);
-            add("SyntyAventura_SM_Prop_Logpile_01",
-                Vector3.zero, 1.6f, 1.8f);
-            add("SyntyCidade_SM_Env_Fence_Wood_Straight_01",
-                Vector3.zero, 1.3f, 1.8f);
-            add("SyntyCidade_SM_Prop_ParkBench_01",
-                Vector3.zero, 1.2f, 1.4f);
-            add("SyntyCidade_SM_Prop_BirdBath_01",
-                Vector3.zero, 1.5f, 1f);
-            add("SyntyLoja_SM_Prop_Market_Produce_Stand_02",
-                Vector3.zero, 2.8f, 2f);
-            add("SyntyLoja_SM_Prop_Market_Produce_Stand_04",
-                Vector3.zero, 2.8f, 2f);
-            add("SyntyAventura_SM_Prop_Cart_01",
-                Vector3.zero, 2f, 1.8f);
-            add("SyntyAventura_SM_Prop_Barrel_01",
-                Vector3.zero, 1.2f, 0.9f);
-            add("SyntyAventura_SM_Prop_Crate_01",
-                Vector3.zero, 1.2f, 0.9f);
-            add("SyntyAventura_SM_Prop_Basket_01",
-                Vector3.zero, 1f, 0.8f);
-            add("SyntyAventura_SM_Prop_Sack_01",
-                Vector3.zero, 1.1f, 0.8f);
-
-            // Floresta Ancia: cabana, tenda, fogueira, bambu e
-            // arco do Samurai (so natureza generica), pedra zen.
-            add("SyntyFantasia_SM_Bld_Adventure_Hut_01",
-                CentroFloresta, 5f, 3.4f);
-            add("SyntyFantasia_SM_Bld_Knights_Tent_01",
-                CentroFloresta, 3.2f, 2.4f);
-            add("SyntyAventura_SM_Env_CampFire_01",
-                CentroFloresta, 1.2f, 1.4f);
-            add("SyntySamurai_SM_Env_Bamboo_Group_01",
-                CentroFloresta, 6.5f, 2.2f);
-            add("SyntySamurai_SM_Env_Bamboo_Group_01",
-                CentroFloresta, 5.5f, 2.2f);
-            add("SyntySamurai_SM_Env_Archway_01",
-                CentroFloresta, 5.5f, 2.6f);
-            add("SyntySamurai_SM_Env_Zen_Rock_01",
-                CentroFloresta, 1.6f, 1.6f);
-            add("SyntyAventura_SM_Env_TreeDead_01",
-                CentroFloresta, 6f, 2f);
-
-            // Vulcao: arvore morta, pedra escura, ossos e
-            // rochas de masmorra tingidas pelo bioma.
-            add("SyntyFantasia_SM_Env_Generic_Dead_Tree_01",
-                CentroVulcao, 6f, 2f);
-            add("SyntyAventura_SM_Env_Rock_01",
-                CentroVulcao, 2.6f, 2f);
-            add("SyntyFantasia_SM_Env_Dungeon_Bones_01",
-                CentroVulcao, 1.2f, 1.6f);
-            add("SyntyFantasia_SM_Env_Dungeon_Rocks_01",
-                CentroVulcao, 2.2f, 2f);
-
-            // Deserto: mesa de pedra (butte), tenda e fogueira
-            // de acampamento, placa de caminho.
-            add("SyntyFantasia_SM_Env_Western_Butte_01",
-                CentroDeserto, 7f, 4.5f);
-            add("SyntyFantasia_SM_Bld_Knights_Tent_01",
-                CentroDeserto, 3.2f, 2.4f);
-            add("SyntyFantasia_SM_Prop_Generic_CampFire_01",
-                CentroDeserto, 1.2f, 1.4f);
-            add("SyntyAventura_SM_Prop_RoadSign_01",
-                CentroDeserto, 2.6f, 1f);
-
-            // Ilhas da Tempestade: forte e torre pirata, barco
-            // pirata, rocha caveira (marcos da ilha central e
-            // vizinhas; ponto conferido fora do mar).
-            add("SyntyFantasia_SM_Bld_Pirate_Fort_01",
-                IlhasCentros[6], 8f, 4.5f);
-            add("SyntyFantasia_SM_Bld_Pirate_Tower_01",
-                IlhasCentros[0], 9f, 3.6f);
-            add("SyntyFantasia_SM_Prop_Pirate_Boat_01",
-                IlhasCentros[1], 3.4f, 2.6f);
-            add("SyntyFantasia_SM_Env_Pirate_SkullRock_01",
-                IlhasCentros[2], 5f, 3.4f);
-            add("SyntyAventura_SM_Prop_Barrel_01",
-                IlhasCentros[3], 1.2f, 0.9f);
-            add("SyntyAventura_SM_Prop_Crate_01",
-                IlhasCentros[4], 1.2f, 0.9f);
-
-            // Reino de Gelo: torre viking, barco viking,
-            // iceberg, gelo, mercado de neve e cerca nevada.
-            add("SyntyFantasia_SM_Bld_Viking_Tower_01",
-                CentroGelo, 9f, 3.6f);
-            add("SyntyFantasia_SM_Prop_Viking_Boat_01",
-                CentroGelo, 3.6f, 2.8f);
-            add("SyntyFantasia_SM_Env_Viking_Iceberg_01",
-                CentroGelo, 4.5f, 3.4f);
-            add("SyntyAventura_SM_Env_Ice_01",
-                CentroGelo, 2.4f, 2f);
-            add("SyntyAventura_SM_Bld_Market_Snow_01",
-                CentroGelo, 4.5f, 3.2f);
-            add("SyntyAventura_SM_Bld_Fence_01_Snow",
-                CentroGelo, 1.3f, 1.8f);
-            add("SyntyAventura_SM_Env_Rock_03_Snow",
-                CentroGelo, 2.4f, 2f);
-
-            // Reino das Sombras: castelo e cripta como marco
-            // da fortaleza, arvore morta e ossos.
-            add("SyntyFantasia_SM_Bld_Knights_Castle_01",
-                CentroSombras, 12f, 5.5f);
-            add("SyntyFantasia_SM_Bld_Dungeon_Crypt_01",
-                CentroSombras, 5.5f, 3.4f);
-            add("SyntyFantasia_SM_Env_Generic_Dead_Tree_01",
-                CentroSombras, 6f, 2f);
-            add("SyntyFantasia_SM_Env_Dungeon_Bones_01",
-                CentroSombras, 1.2f, 1.6f);
-
-            Vector3 p;
-            float v;
-            float giro;
-            for (int i = 0; i < itens.Count; i++)
-            {
-                string nome = itens[i].Item1;
-                if (!PacoteExiste(nome)) continue;
-                Vector3 centro = itens[i].Item2;
-                bool ilha = centro == IlhasCentros[0] ||
-                            centro == IlhasCentros[1] ||
-                            centro == IlhasCentros[2] ||
-                            centro == IlhasCentros[3] ||
-                            centro == IlhasCentros[4] ||
-                            centro == IlhasCentros[6];
-                float raioLongo = ilha ? 34f : 104f;
-                float raioCurto = ilha ? 34f : 78f;
-                if (centro == Vector3.zero)
-                {
-                    raioLongo = 100f;
-                    raioCurto = 100f;
-                }
-                if (!SortearPontoDecoracao(ref rng, centro,
-                        0f, raioLongo, raioCurto, itens[i].Item4,
-                        out p, out v, out giro))
-                    continue;
-                gruposDecoracao++;
-                TentarPacoteContado(nome, p, itens[i].Item3,
-                                    giro, null, 4);
-            }
-            Debug.Log("[Quest] lote Synty marcos/props: " +
-                      (objetosPacote - antes) +
-                      " objetos Synty novos no mapa (teto " +
-                      TetoObjetosPacote + ", total pacote " +
-                      objetosPacote + ")");
         }
 
         // ---------------- detalhes de chao (Lote 8) ----------------

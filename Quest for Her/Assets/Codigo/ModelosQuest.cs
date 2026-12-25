@@ -148,6 +148,7 @@ namespace QuestForHer
             PacoteLogAviso.Clear();
             PacoteLogMaterial.Clear();
             pacoteIndexado = false;
+            LogMonstroFree.Clear();
             pacoteInstancias = 0;
             shaderBase = null;
             shaderTransparente = null;
@@ -689,13 +690,13 @@ namespace QuestForHer
                           luzes.Length + " luz(es), " +
                           ouvidos.Length + " audio listener(s) " +
                           "importados do FBX");
-            // Pecas de exposicao que vem dentro de FBX comprado
-            // (Canhao Unicornio, 25/12/2026): texto do titulo
-            // (Text.001...) e plano de chao gigante (10x10 m,
-            // altura zero). Sem esconder, o texto entra na tela
-            // e os bounds normalizam pela peca errada (texto tem
-            // 18 m de largura e 2,27 m de altura, maior que o
-            // modelo). Desativar antes de qualquer bounds.
+            // Pecas de exposicao que vem dentro de FBX
+            // importado: texto do titulo (Text.001...) e
+            // plano de chao gigante (10x10 m, altura zero).
+            // Sem esconder, o texto entra na tela e os
+            // bounds normalizam pela peca errada (texto
+            // pode ser maior que o modelo). Desativar
+            // antes de qualquer bounds.
             Renderer[] pecas = RenderersMalha(instancia);
             int escondidas = 0;
             for (int i = 0; i < pecas.Length; i++)
@@ -713,8 +714,6 @@ namespace QuestForHer
                 Debug.Log("[Quest] modelo " + nome + ": " +
                           escondidas + " peca(s) de exposicao " +
                           "(texto/plano) escondidas");
-            if (nome == "Canhao_Unicornio")
-                TexturasCanhaoUnicornio(instancia);
 
             // Aviso de textura faltando: material sem textura
             // nenhuma entra cinza liso (arquivo do Edlu sem o
@@ -735,69 +734,6 @@ namespace QuestForHer
                 Debug.LogWarning("[Quest] modelo " + nome +
                     " sem textura: entra cinza. Colocar o arquivo " +
                     "de textura (ex.: Image_0) na mesma pasta do FBX.");
-        }
-
-
-        // Canhao Unicornio: as 42 texturas de cor (mat0_c..
-        // mat41_c) vao ao lado do FBX em Modelos3D/Chefes/.
-        // O Unity costuma ligar sozinho pelo nome do arquivo;
-        // se algum material nascer sem textura, esta tabela
-        // (material -> textura, lida do .mtl original) liga
-        // pelo nome do material. Nunca cinza silencioso.
-        static readonly System.Collections.Generic.Dictionary<string, Texture2D>
-            CacheTexturasCanhao =
-                new System.Collections.Generic.Dictionary<string, Texture2D>();
-
-        static void TexturasCanhaoUnicornio(GameObject instancia)
-        {
-            const string tabela = "None=mat0_c.jpg;barrel.001=mat0_c.jpg;barrel.002=mat0_c.jpg;barrel_lid_1=mat1_c.jpg;barrel_lid_1.001=mat1_c.jpg;barrel_lid_1.002=mat1_c.jpg;barrel_lid_2=mat2_c.jpg;barrel_lid_2.001=mat2_c.jpg;barrel_lid_2.002=mat2_c.jpg;barrel_stand=mat3_c.jpg;barrel_stopper=mat4_c.jpg;barrel_stopper.001=mat4_c.jpg;barrel_stopper.002=mat4_c.jpg;barrel_stopper.003=mat4_c.jpg;barrel_stopper.004=mat4_c.jpg;barrel_stopper.005=mat4_c.jpg;bench=mat5_c.jpg;bench.001=mat5_c.jpg;box_for_cores_1=mat6_c.jpg;box_for_cores_1.001=mat6_c.jpg;box_for_cores_1.002=mat6_c.jpg;box_for_cores_1.003=mat6_c.jpg;box_for_cores_1.004=mat6_c.jpg;box_for_cores_1.005=mat6_c.jpg;box_for_cores_1.006=mat6_c.jpg;box_for_cores_1.007=mat6_c.jpg;box_for_cores_1.008=mat6_c.jpg;box_for_cores_1.009=mat6_c.jpg;bucket=mat7_c.jpg;bucket.001=mat7_c.jpg;bucket_2=mat8_c.jpg;cannon_adjustment_of_the_vertical_aiming=mat9_c.jpg;cannon_carriage=mat10_c.jpg;cannon_muzzle=mat11_c.jpg;cannon_vertical_aiming=mat12_c.jpg;cannon_wheel_1=mat13_c.jpg;cannon_wheel_1.001=mat13_c.jpg;cannon_wheel_1.002=mat13_c.jpg;cannon_wheel_1.003=mat13_c.jpg;cannon_wheel_1.004=mat13_c.jpg;cannon_wheel_1.005=mat13_c.jpg;cannon_wheel_1.006=mat13_c.jpg;cannon_wheel_1.007=mat13_c.jpg;cannonball_1=mat14_c.jpg;cannonball_1.001=mat14_c.jpg;cannonball_1.002=mat14_c.jpg;cannonball_1.003=mat14_c.jpg;cannonball_1.004=mat14_c.jpg;cannonball_1.005=mat14_c.jpg;cannonball_1.006=mat14_c.jpg;cannonball_1.007=mat14_c.jpg;cannonball_1.008=mat14_c.jpg;cannonball_1.009=mat14_c.jpg;cannonball_1.010=mat14_c.jpg;cannonball_1.011=mat14_c.jpg;cannonball_1.012=mat14_c.jpg;cannonball_1.013=mat14_c.jpg;cannonball_1.014=mat14_c.jpg;cannonball_1.015=mat14_c.jpg;cannonball_2=mat15_c.jpg;cannonball_2.001=mat15_c.jpg;cannonball_2.002=mat15_c.jpg;cannonball_2.003=mat15_c.jpg;cannonball_3=mat16_c.jpg;cannonball_3.001=mat16_c.jpg;cannonball_3.002=mat16_c.jpg;cannonball_3.003=mat16_c.jpg;cart_axle_1=mat17_c.jpg;cart_axle_1.001=mat17_c.jpg;cart_axle_1.002=mat17_c.jpg;cart_for_ammo_boxes_1=mat18_c.jpg;cart_for_ammo_boxes_1_tailgate=mat19_c.jpg;cart_for_ammo_boxes_2=mat20_c.jpg;cart_for_ammo_boxes_2_tailgate=mat21_c.jpg;cauldron=mat22_c.jpg;compartment_for_accessories=mat23_c.jpg;core_box_lid_1=mat24_c.jpg;core_box_lid_1.001=mat24_c.jpg;core_box_lid_1.002=mat24_c.jpg;core_box_lid_1.003=mat24_c.jpg;core_box_lid_1.004=mat24_c.jpg;core_box_lid_1.005=mat24_c.jpg;core_box_lid_1.006=mat24_c.jpg;core_box_lid_1.007=mat24_c.jpg;core_box_lid_1.008=mat24_c.jpg;core_box_lid_1.009=mat24_c.jpg;gabion_big=mat25_c.jpg;gabion_big.001=mat25_c.jpg;gabion_small_1=mat26_c.jpg;gabion_small_1.001=mat26_c.jpg;gabion_small_1.002=mat26_c.jpg;gabion_small_1.003=mat26_c.jpg;ground=mat27_c.jpg;gunpowder=mat28_c.jpg;ladle=mat29_c.jpg;log_1=mat30_c.jpg;log_1.001=mat30_c.jpg;log_1.002=mat30_c.jpg;musket=mat31_c.jpg;musket.001=mat31_c.jpg;musket.002=mat31_c.jpg;shelves_1=mat32_c.jpg;shelves_1.001=mat32_c.jpg;shelves_1.002=mat32_c.jpg;stand_for_a_cauldron=mat33_c.jpg;stand_for_swabs=mat34_c.jpg;stone_brazier=mat35_c.jpg;swab_1=mat36_c.jpg;swab_2=mat37_c.jpg;swab_3=mat38_c.jpg;swab_4=mat39_c.jpg;swab_5=mat40_c.jpg;thill_1=mat41_c.jpg;thill_1.001=mat41_c.jpg;thill_1.002=mat41_c.jpg;thill_1.003=mat41_c.jpg";
-            var mapa = new System.Collections.Generic.Dictionary<string, string>();
-            string[] pares = tabela.Split(';');
-            for (int i = 0; i < pares.Length; i++)
-            {
-                int eq = pares[i].IndexOf('=');
-                if (eq > 0) mapa[pares[i].Substring(0, eq)] =
-                    pares[i].Substring(eq + 1);
-            }
-            Renderer[] malhas = RenderersMalha(instancia);
-            int ligadas = 0, semMapa = 0;
-            for (int i = 0; i < malhas.Length; i++)
-            {
-                Material[] mats = malhas[i].sharedMaterials;
-                bool mudou = false;
-                for (int j = 0; j < mats.Length; j++)
-                {
-                    if (mats[j] == null || mats[j].mainTexture != null)
-                        continue;
-                    string nomeMat = mats[j].name.Replace(" (Instance)", "");
-                    string arquivo;
-                    if (!mapa.TryGetValue(nomeMat, out arquivo))
-                    {
-                        semMapa++;
-                        continue;
-                    }
-                    string recurso = "Modelos3D/Chefes/" +
-                        arquivo.Replace(".jpg", "");
-                    Texture2D tex;
-                    if (!CacheTexturasCanhao.TryGetValue(recurso, out tex))
-                    {
-                        tex = Resources.Load<Texture2D>(recurso);
-                        CacheTexturasCanhao[recurso] = tex;
-                    }
-                    if (tex == null) { semMapa++; continue; }
-                    Material copia = new Material(mats[j]);
-                    copia.mainTexture = tex;
-                    mats[j] = copia;
-                    mudou = true;
-                    ligadas++;
-                }
-                if (mudou) malhas[i].sharedMaterials = mats;
-            }
-            Debug.Log("[Quest] Canhao Unicornio: " + ligadas +
-                      " material(is) ligados a textura pelo nome" +
-                      (semMapa > 0
-                          ? ", " + semMapa + " sem mapa (conferir)"
-                          : ""));
         }
 
         // So renderers de malha de verdade p/ bounds: particula/
@@ -1069,25 +1005,11 @@ namespace QuestForHer
         static string[] RaizesPacote(string nome)
         {
             string provavel = null;
-            // Lote Synty (pacotes POLYGON comprados pelo Edlu,
-            // zip QuestForHer_Synty.zip): prefab com prefixo
-            // Synty<Familia>_ em Pacotes/Synty/<Familia>/Prefabs.
-            if (nome.StartsWith("SyntyAventura_"))
-                provavel = "Synty/Aventura/Prefabs";
-            else if (nome.StartsWith("SyntyFantasia_"))
-                provavel = "Synty/Fantasia/Prefabs";
-            else if (nome.StartsWith("SyntyPersonagem_"))
-                provavel = "Synty/Personagem/Prefabs";
-            else if (nome.StartsWith("SyntyCidade_"))
-                provavel = "Synty/Cidade/Prefabs";
-            else if (nome.StartsWith("SyntyLoja_"))
-                provavel = "Synty/Loja/Prefabs";
-            else if (nome.StartsWith("SyntySamurai_"))
-                provavel = "Synty/Samurai/Prefabs";
-            else if (nome.StartsWith("SyntyLobo_"))
-                provavel = "Synty/Lobo/Prefabs";
-            else if (nome.StartsWith("SyntyIcone_"))
-                provavel = "Synty/Icone/Prefabs";
+            // Modelos FREE (25/12): prefab renomeado Free_* em
+            // Pacotes/Free/Prefabs (zip QuestForHer_ModelosFree).
+            if (nome.StartsWith("Free_"))
+                provavel = "Free/Prefabs";
+            else
             // Lote 18: familias novas, prefab ja com prefixo em
             // Pacotes/<Familia>/Prefabs (estrutura combinada do
             // ZIP novo). Vem antes das regras antigas porque
@@ -1174,11 +1096,7 @@ namespace QuestForHer
                 "Oasis/Prefabs", "Oasis/Modelos",
                 "DesertoGeeZyy/Prefabs", "DesertoGeeZyy/Modelos",
                 "FlorestaGeeZyy/Prefabs", "FlorestaGeeZyy/Modelos",
-                // Lote Synty
-                "Synty/Aventura/Prefabs", "Synty/Fantasia/Prefabs",
-                "Synty/Personagem/Prefabs", "Synty/Cidade/Prefabs",
-                "Synty/Loja/Prefabs", "Synty/Samurai/Prefabs",
-                "Synty/Lobo/Prefabs", "Synty/Icone/Prefabs"
+                "Free/Prefabs", "Free/Modelos"
             };
             var ordenadas = new List<string>();
             if (provavel != null) ordenadas.Add(provavel);
@@ -1233,17 +1151,15 @@ namespace QuestForHer
                           indexados + " prefab(s) em " + PastaPacote);
         }
 
-        // Lote Synty: personagem de pacote nasce em pose de
-        // bind (T-pose) porque o prefab Synty nao traz
-        // Animator controller (conferido nos arquivos:
-        // m_Controller vazio no Fantasy Character e no
-        // Werewolf; o Adventure traz controller proprio).
-        // Sem controller, desliga o Animator e abaixa os
-        // bracos girando o osso do ombro ate o cotovelo
-        // apontar p/ baixo e um pouco p/ fora -- pose de
-        // descanso legivel no mapa, na Bolsa e na batalha.
-        // Com controller, a animacao do pacote manda e nada
-        // e mexido. Vale p/ qualquer pacote, nao so Synty.
+        // Personagem de pacote pode nascer em pose de
+        // bind (T-pose) quando o prefab nao traz
+        // Animator controller. Sem controller, desliga
+        // o Animator e abaixa os bracos girando o osso
+        // do ombro ate o cotovelo apontar p/ baixo e
+        // um pouco p/ fora -- pose de descanso legivel
+        // no mapa, na Bolsa e na batalha. Com
+        // controller, a animacao do pacote manda e nada
+        // e mexido. Vale p/ qualquer pacote.
         static void PosarPersonagemPacote(GameObject instancia,
                                           string nome)
         {
@@ -1262,19 +1178,23 @@ namespace QuestForHer
             string[][] bracos =
             {
                 new[] { "upperarm_l", "UpperArm_L", "Shoulder_L",
-                        "lowerarm_l", "LowerArm_L", "Elbow_L" },
+                        "bind_l_shoulder01", "UpperArm_Left",
+                        "lowerarm_l", "LowerArm_L", "Elbow_L",
+                        "bind_l_forearm01", "LowerArm_Left" },
                 new[] { "upperarm_r", "UpperArm_R", "Shoulder_R",
-                        "lowerarm_r", "LowerArm_R", "Elbow_R" }
+                        "bind_r_shoulder01", "UpperArm_Right",
+                        "lowerarm_r", "LowerArm_R", "Elbow_R",
+                        "bind_r_forearm01", "LowerArm_Right" }
             };
             int posados = 0;
             for (int lado = 0; lado < 2; lado++)
             {
                 Transform ombro = null;
                 Transform cotovelo = null;
-                for (int i = 0; i < 3 && ombro == null; i++)
+                for (int i = 0; i < 5 && ombro == null; i++)
                     ombro = BuscarFilho(instancia.transform,
                                         bracos[lado][i]);
-                for (int i = 3; i < 6 && cotovelo == null; i++)
+                for (int i = 5; i < 10 && cotovelo == null; i++)
                     cotovelo = BuscarFilho(instancia.transform,
                                            bracos[lado][i]);
                 if (ombro == null || cotovelo == null) continue;
@@ -1584,8 +1504,7 @@ namespace QuestForHer
         static bool FamiliaNovaPacote(string nomePrefab)
         {
             string nome = nomePrefab ?? "";
-            return nome.StartsWith("Synty") ||
-                   nome.StartsWith("Oceano_") ||
+            return nome.StartsWith("Oceano_") ||
                    nome.StartsWith("Gelo_") ||
                    nome.StartsWith("Sombras_") ||
                    nome.StartsWith("Vila_") ||
@@ -1597,7 +1516,48 @@ namespace QuestForHer
 
         static string AtlasReservaPacote(string nomePrefab)
         {
+            return AtlasReservaPacote(nomePrefab, null);
+        }
+
+        static string AtlasReservaPacote(string nomePrefab,
+                                         string nomeMaterial)
+        {
             string nome = nomePrefab ?? "";
+            // Modelos FREE (25/12): atlas cadastrado por familia,
+            // primeira fonte como nos lotes 17/18 (material do
+            // pacote e URP/ShaderGraph num projeto Built-in).
+            // Slot Props do kit medieval usa a paleta gradiente
+            // dele, nao o atlas das paredes.
+            if (nome.StartsWith("Free_"))
+            {
+                if (nomeMaterial != null &&
+                    nomeMaterial.Contains("Props"))
+                    return PastaPacote +
+                        "/Free/Texturas/Gradient_Palette";
+                if (nome == "Free_Pai" || nome == "Free_Mae")
+                    return PastaPacote + "/Free/Texturas/Heroi_Albedo";
+                if (nome == "Free_Slime" || nome == "Free_Tartaruga")
+                    return PastaPacote +
+                        "/Free/Texturas/Monstro_Albedo";
+                if (nome == "Free_Mumia")
+                    return PastaPacote + "/Free/Texturas/Mumia_Albedo";
+                if (nome == "Free_DragaoSombras")
+                    return PastaPacote +
+                        "/Free/Texturas/Dragao_Roxo";
+                if (nome == "Free_DragaoBrasas")
+                    return PastaPacote +
+                        "/Free/Texturas/Dragao_Vermelho";
+                if (nome.StartsWith("Free_Arma") ||
+                    nome.StartsWith("Free_Escudo") ||
+                    nome.StartsWith("Free_Prop") ||
+                    nome == "Free_Arco")
+                    return PastaPacote +
+                        "/Free/Texturas/Armory_Atlas";
+                if (nome.StartsWith("Free_Vila"))
+                    return PastaPacote +
+                        "/Free/Texturas/Atlas_BaseColor";
+                return PastaPacote + "/Free/Texturas/Animal_Atlas";
+            }
             // Lote 18, familias novas primeiro. Estrutura
             // combinada do ZIP: Pacotes/<Familia>/ com Prefabs,
             // Modelos, Materiais e Texturas. Se a pasta vier
@@ -1608,14 +1568,6 @@ namespace QuestForHer
             // cor/textura do material original de cada slot, e
             // o atlas dela vira reserva secundaria (so entra em
             // slot branco sem textura, nunca por cima de cor).
-            // Lote Synty: atlas e por MATERIAL (cada material
-            // Synty aponta p/ sua paleta em _Albedo_Map, e a
-            // variante Snow/Dark/personagem muda a textura).
-            // Atlas fixo por familia pintaria a peca de neve
-            // com a paleta normal; quem resolve e
-            // AtlasSyntyPacote, chamado no MaterialPacote.
-            if (nome.StartsWith("Synty"))
-                return null;
             if (nome.StartsWith("Oceano_"))
                 return PastaPacote +
                     "/Oceano/Texturas/ocean_assets_texture";
@@ -1697,97 +1649,6 @@ namespace QuestForHer
             return null;
         }
 
-        // Lote Synty: paleta pelo NOME do material original.
-        // Provado nos arquivos dos 8 pacotes: o material Synty
-        // guarda a textura em _Albedo_Map (propriedade que o
-        // shader ShaderGraph ausente nao entrega p/ leitura) e
-        // o nome do material quase sempre e o nome da textura
-        // ou uma transformacao fixa dela:
-        //   PolygonTown_01_A        -> PolygonTown_01_A
-        //   PolygonShops_Mat_01_A   -> PolygonShops_Texture_01_A
-        //   PolygonMiniFantasyCharacters_Blue_A
-        //                           -> PolygonMinis_Blue_A
-        //   PolygonMiniFantasy_02   -> PolygonMiniFantasy_01_Green
-        //   PolyAdventure_01_Snow   -> PolyAdventureTexture_01_Snow
-        // Tenta os candidatos em ordem e, se nenhum carregar,
-        // cai na paleta base da familia. Nunca branco calado:
-        // sem textura nenhuma, o tint de reserva + aviso
-        // amarelo do MaterialPacote continuam valendo.
-        static Texture2D AtlasSyntyPacote(string nomePrefab,
-                                          string nomeMaterial,
-                                          out string usado)
-        {
-            usado = null;
-            string nome = nomePrefab ?? "";
-            string familia = null;
-            string basePaleta = null;
-            if (nome.StartsWith("SyntyAventura_"))
-            { familia = "Aventura"; basePaleta = "PolyAdventure_01"; }
-            else if (nome.StartsWith("SyntyFantasia_"))
-            { familia = "Fantasia";
-              basePaleta = "PolygonMiniFantasy_01"; }
-            else if (nome.StartsWith("SyntyPersonagem_"))
-            { familia = "Personagem";
-              basePaleta = "PolygonMinis_01_A"; }
-            else if (nome.StartsWith("SyntyCidade_"))
-            { familia = "Cidade"; basePaleta = "PolygonTown_01_A"; }
-            else if (nome.StartsWith("SyntyLoja_"))
-            { familia = "Loja";
-              basePaleta = "PolygonShops_Texture_01_A"; }
-            else if (nome.StartsWith("SyntySamurai_"))
-            { familia = "Samurai"; basePaleta = "PolygonSamurai_01"; }
-            else if (nome.StartsWith("SyntyLobo_"))
-            { familia = "Lobo"; basePaleta = "PolygonWerewolf_01_A"; }
-            else if (nome.StartsWith("SyntyIcone_"))
-            { familia = "Icone"; basePaleta = "PolygonIcons_01_A"; }
-            if (familia == null) return null;
-
-            var candidatos = new List<string>();
-            string mat = (nomeMaterial ?? "").Trim();
-            if (mat.Length > 0)
-            {
-                candidatos.Add(mat);
-                candidatos.Add(mat.Replace(
-                    "PolygonMiniFantasyCharacters_",
-                    "PolygonMinis_"));
-                candidatos.Add(mat.Replace("_Mat_", "_Texture_"));
-                if (mat == "PolygonMiniFantasy_02")
-                    candidatos.Add("PolygonMiniFantasy_01_Green");
-                else if (mat == "PolygonMiniFantasy_03")
-                    candidatos.Add("PolygonMiniFantasy_01_Red");
-                else if (mat == "PolygonMiniFantasy_04")
-                    candidatos.Add("PolygonMiniFantasy_01_Yellow");
-                else if (mat == "PolygonMiniFantasy_05")
-                    candidatos.Add("PolygonMiniFantasy_01_Blue");
-                else if (mat == "PolygonMiniFantasy_06")
-                    candidatos.Add("PolygonMiniFantasy_01_Purple");
-                else if (mat == "PolyAdventure_01_Snow")
-                    candidatos.Add("PolyAdventureTexture_01_Snow");
-                else if (mat == "PolyAdventure_02_Dark")
-                    candidatos.Add("PolyAdventureTexture_02_Dark");
-                string[] sufixos = { "_Colour_Emissive", "_Emissive",
-                                     "_Glass", "_Alt" };
-                for (int i = 0; i < sufixos.Length; i++)
-                    if (mat.EndsWith(sufixos[i]))
-                        candidatos.Add(mat.Substring(0,
-                            mat.Length - sufixos[i].Length));
-            }
-            candidatos.Add(basePaleta);
-            for (int i = 0; i < candidatos.Count; i++)
-            {
-                if (string.IsNullOrEmpty(candidatos[i])) continue;
-                string caminho = PastaPacote + "/Synty/" + familia +
-                                 "/Texturas/" + candidatos[i];
-                Texture2D tex = Resources.Load<Texture2D>(caminho);
-                if (tex != null)
-                {
-                    usado = caminho;
-                    return tex;
-                }
-            }
-            return null;
-        }
-
         // Carrega o atlas tentando tambem a pasta trocada
         // (Texturas x Textures): a estrutura combinada do ZIP
         // do lote 18 e Texturas, mas o caminho do Oceano foi
@@ -1833,39 +1694,29 @@ namespace QuestForHer
         static Color TintReservaPacote(string nomePrefab)
         {
             string nome = nomePrefab ?? "";
-            // Lote Synty: cor nomeada por tipo de peca (so
-            // entra se a paleta Synty nao carregar).
-            if (nome.StartsWith("Synty"))
+            // Modelos FREE: cor nomeada se o atlas falhar.
+            if (nome.StartsWith("Free_"))
             {
-                if (nome.Contains("Tree") || nome.Contains("Bush") ||
-                    nome.Contains("Bamboo") ||
-                    nome.Contains("Grass") || nome.Contains("Palm"))
-                    return new Color(0.30f, 0.62f, 0.28f);
-                if (nome.Contains("Snow") || nome.Contains("Ice"))
-                    return new Color(0.90f, 0.94f, 1f);
-                if (nome.Contains("House") || nome.Contains("Hut") ||
-                    nome.Contains("Village") ||
-                    nome.Contains("Castle") ||
-                    nome.Contains("Tower") ||
-                    nome.Contains("Building"))
-                    return new Color(0.85f, 0.68f, 0.48f);
-                if (nome.Contains("Werewolf") ||
-                    nome.Contains("Goblin"))
-                    return new Color(0.45f, 0.48f, 0.42f);
-                if (nome.Contains("Skeleton"))
-                    return new Color(0.88f, 0.84f, 0.74f);
-                if (nome.Contains("Crystal"))
-                    return new Color(0.55f, 0.80f, 0.95f);
-                if (nome.Contains("Rock") || nome.Contains("Crypt") ||
-                    nome.Contains("Fountain") ||
-                    nome.Contains("Well"))
-                    return new Color(0.58f, 0.58f, 0.62f);
-                if (nome.Contains("Coin") || nome.Contains("Key"))
-                    return new Color(0.95f, 0.78f, 0.28f);
-                if (nome.Contains("Heart") ||
-                    nome.Contains("Potion"))
-                    return new Color(0.85f, 0.30f, 0.35f);
-                return new Color(0.62f, 0.52f, 0.38f);
+                if (nome.Contains("DragaoSombras"))
+                    return new Color(0.38f, 0.24f, 0.58f);
+                if (nome.Contains("DragaoBrasas"))
+                    return new Color(0.72f, 0.24f, 0.16f);
+                if (nome.Contains("Mumia"))
+                    return new Color(0.86f, 0.78f, 0.60f);
+                if (nome.Contains("Slime"))
+                    return new Color(0.45f, 0.80f, 0.45f);
+                if (nome.Contains("Tartaruga"))
+                    return new Color(0.35f, 0.62f, 0.55f);
+                if (nome.Contains("Pinguim"))
+                    return new Color(0.30f, 0.36f, 0.50f);
+                if (nome.Contains("Tigre"))
+                    return new Color(0.90f, 0.55f, 0.25f);
+                if (nome.Contains("Vila"))
+                    return new Color(0.82f, 0.68f, 0.50f);
+                if (nome.Contains("Arma") || nome.Contains("Escudo") ||
+                    nome.Contains("Prop") || nome.Contains("Arco"))
+                    return new Color(0.72f, 0.74f, 0.80f);
+                return new Color(0.78f, 0.62f, 0.45f);
             }
             // Lote 18: cor nomeada de cada modelo novo (so
             // entra se atlas, textura e cor chapada falharem).
@@ -2125,7 +1976,8 @@ namespace QuestForHer
                 // Lote 18: slot novo com cor chapada e sem
                 // textura propria NAO recebe atlas (a cor dele
                 // e a pintura), slot branco de paleta recebe.
-                string atlas = AtlasReservaPacote(nomePrefab);
+                string atlas = AtlasReservaPacote(nomePrefab,
+                    original != null ? original.name : null);
                 Texture texturaOriginal = null;
                 string fonteOriginal = "nenhuma";
                 Vector2 escalaOriginal = Vector2.one;
@@ -2157,18 +2009,6 @@ namespace QuestForHer
                             fonteTextura =
                                 "atlas da familia " + antigo;
                     }
-                }
-                // Lote Synty: paleta pelo nome do material
-                // (variante Snow/Dark/personagem certa), antes
-                // da textura do material original.
-                if (textura == null &&
-                    (nomePrefab ?? "").StartsWith("Synty"))
-                {
-                    string usadoSynty;
-                    textura = AtlasSyntyPacote(nomePrefab,
-                        original.name, out usadoSynty);
-                    if (textura != null)
-                        fonteTextura = "atlas Synty " + usadoSynty;
                 }
                 if (textura == null && texturaOriginal != null)
                 {
@@ -2540,23 +2380,20 @@ namespace QuestForHer
                                    equipRoupa);
                 return modelo;
             }
-            // Lote Synty: sem o FBX definitivo do heroi (a Mae
-            // ainda nao tem; o Pai tem o provisorio dele e
-            // continua mandando), entra o cavaleiro/a cavaleira
-            // chibi do Fantasy Character como provisorio
-            // bonito, com o equipamento nos sockets (mao do
-            // rig hand_r/hand_l reconhecida). Sem o zip Synty,
-            // cai no provisorio por codigo abaixo.
-            string syntyHeroi = heroi == 0
-                ? "SyntyPersonagem_SM_Chr_Dungeon_KnightMale_01"
-                : "SyntyPersonagem_SM_Chr_Dungeon_KnightFemale_01";
-            GameObject modeloSynty = TentarPacote(syntyHeroi, null,
+            // Provisorio bonito dos pacotes FREE (Tiny Hero Duo
+            // Polyart): so sem o FBX proprio do Edlu, que continua
+            // mandando. A espada/escudo que vem no prefab sai de
+            // cena: quem aparece na mao e a peca da Bolsa, no
+            // socket weapon_r/weapon_l do rig.
+            GameObject heroiFree = TentarPacote(
+                heroi == 0 ? "Free_Pai" : "Free_Mae", null,
                 Vector3.zero, 2.6f, 0f, null);
-            if (modeloSynty != null)
+            if (heroiFree != null)
             {
-                AplicarEquipamento(modeloSynty, equipArma,
+                EsconderArmasDoPrefabFree(heroiFree.transform);
+                AplicarEquipamento(heroiFree, equipArma,
                                    equipEscudo, equipRoupa);
-                return modeloSynty;
+                return heroiFree;
             }
             Color corRoupa = Catalogo.EquipPorId(equipRoupa).cor;
 
@@ -2670,6 +2507,22 @@ namespace QuestForHer
         // (nome exato no Catalogo/LEIA-ME) ou provisorio por codigo
         // com forma/cor proprias do tier.
 
+        // Espada/escudo embutidos no prefab do heroi FREE
+        // (OHS03/OHS06/Shield05/Shield08 Polyart): escondidos p/
+        // nao duplicar com a peca equipada da Bolsa.
+        static void EsconderArmasDoPrefabFree(Transform t)
+        {
+            for (int i = 0; i < t.childCount; i++)
+            {
+                Transform filho = t.GetChild(i);
+                if (filho.name.StartsWith("OHS") ||
+                    filho.name.StartsWith("Shield"))
+                    filho.gameObject.SetActive(false);
+                else
+                    EsconderArmasDoPrefabFree(filho);
+            }
+        }
+
         public const string SocketMaoDireita = "SocketMaoDireita";
         public const string SocketMaoEsquerda = "SocketMaoEsquerda";
         public const string SocketCorpo = "SocketCorpo";
@@ -2748,13 +2601,15 @@ namespace QuestForHer
             if (raiz == null) return null;
             string[] aliases;
             if (nome == SocketMaoDireita)
-                aliases = new[] { SocketMaoDireita, "MaoDireita",
-                    "RightHand", "hand_r", "Hand_R", "mixamorig:RightHand",
-                    "Bip001 R Hand", "Right Hand" };
+                aliases = new[] { SocketMaoDireita, "weapon_r",
+                    "MaoDireita", "RightHand", "hand_r", "Hand_R",
+                    "mixamorig:RightHand", "Bip001 R Hand",
+                    "Right Hand" };
             else if (nome == SocketMaoEsquerda)
-                aliases = new[] { SocketMaoEsquerda, "MaoEsquerda",
-                    "LeftHand", "hand_l", "Hand_L", "mixamorig:LeftHand",
-                    "Bip001 L Hand", "Left Hand" };
+                aliases = new[] { SocketMaoEsquerda, "weapon_l",
+                    "MaoEsquerda", "LeftHand", "hand_l", "Hand_L",
+                    "mixamorig:LeftHand", "Bip001 L Hand",
+                    "Left Hand" };
             else
                 aliases = new[] { SocketCorpo, "Corpo", "Spine1",
                     "mixamorig:Spine1", "Bip001 Spine1" };
@@ -2860,6 +2715,11 @@ namespace QuestForHer
             EquipDef e = Catalogo.EquipPorId(equipId);
             GameObject modelo = TentarModeloEquipamento(e);
             if (modelo != null) return modelo;
+            // Peca dos pacotes FREE (Fantasy Armory) por tier:
+            // arma/escudo do catalogo, elmo como visual da roupa.
+            // Sem o zip extraido, cai no provisorio por codigo.
+            GameObject pecaFree = CriarPecaFree(e);
+            if (pecaFree != null) return pecaFree;
             var raiz = new GameObject("Peca_" + e.modelo + "_Provisorio");
             Transform t = raiz.transform;
             switch (e.slot)
@@ -2868,6 +2728,31 @@ namespace QuestForHer
                 case 2: ConstruirRoupaProvisoria(t, e); break;
                 default: ConstruirArmaProvisoria(t, e); break;
             }
+            return raiz;
+        }
+
+        static GameObject CriarPecaFree(EquipDef e)
+        {
+            string nome;
+            float altura = AlturaPeca(e);
+            float deslocaY = -altura * FracaoEmpunhadura(e);
+            Color? tint = null;
+            if (e.slot == 0) nome = "Free_Arma" + e.tier;
+            else if (e.slot == 1) nome = "Free_Escudo" + e.tier;
+            else
+            {
+                nome = "Free_PropElmo";
+                altura = 0.62f;
+                deslocaY = 0.78f; // socket do corpo -> cabeca
+                tint = Color.Lerp(Color.white, e.cor, 0.35f);
+            }
+            GameObject interno = TentarPacote(nome, null,
+                Vector3.zero, altura, 0f, tint);
+            if (interno == null) return null;
+            var raiz = new GameObject("Peca_" + e.modelo + "_Free");
+            interno.transform.SetParent(raiz.transform, false);
+            interno.transform.localPosition =
+                new Vector3(0f, deslocaY, 0f);
             return raiz;
         }
 
@@ -3295,120 +3180,12 @@ namespace QuestForHer
             float altura = (chefeOuElite ? 4.4f : 2.5f) * def.escala;
             GameObject modelo = TentarModelo(pasta + def.modelo, altura, def.modelo);
             if (modelo != null) return modelo;
-            // Lote Synty: monstro com equivalente no pacote
-            // entra com o modelo bonito enquanto o FBX
-            // definitivo dele nao existir (o FBX do Edlu,
-            // quando vier, manda). Stats/nome intactos: so o
-            // visual troca. Sem o zip Synty, provisorio abaixo.
-            string syntyMonstro = null;
-            Color? tintSynty = null;
-            switch (def.modelo)
-            {
-                case "Monstro_Floresta_LoboDaFloresta":
-                    syntyMonstro = "SyntyLobo_SM_Chr_Werewolf_01";
-                    break;
-                case "Monstro_Gelo_LoboArtico":
-                    syntyMonstro = "SyntyLobo_SM_Chr_Werewolf_01";
-                    tintSynty = new Color(1.15f, 1.18f, 1.30f);
-                    break;
-                case "Monstro_Vulcao_GoblinDeFogo":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Dungeon_GoblinMale_01";
-                    tintSynty = new Color(1.20f, 0.85f, 0.70f);
-                    break;
-                case "Monstro_Floresta_DuendeDoBosque":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Dungeon_GoblinMale_01";
-                    break;
-                case "Monstro_Vulcao_EsqueletoFlamejante":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Dungeon_Skeleton_01";
-                    tintSynty = new Color(1.20f, 0.90f, 0.75f);
-                    break;
-                case "Monstro_Ilhas_PirataEsqueleto":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Dungeon_Skeleton_01";
-                    break;
-                case "Monstro_Sombras_CavaleiroSombrio":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Knights_Dark_01";
-                    break;
-                case "Monstro_Sombras_CultistaSombrio":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Fantasy_Sorcerer_01";
-                    tintSynty = new Color(0.85f, 0.80f, 1.10f);
-                    break;
-                case "Monstro_Vulcao_GolemDePedra":
-                case "Monstro_Gelo_GolemDeCristal":
-                case "Monstro_Sombras_GolemDeObsidiana":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Dungeon_RockGolem_01";
-                    break;
-                case "Chefe_Deserto":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Fantasy_Sorcerer_01";
-                    tintSynty = new Color(1.15f, 1.05f, 0.80f);
-                    break;
-                case "Chefe_Gelo":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Dungeon_SkeletonKnight_01";
-                    tintSynty = new Color(0.95f, 1.05f, 1.25f);
-                    break;
-                case "Monstro_Vulcao_DiabreteDasCinzas":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Dungeon_GoblinShaman_01";
-                    tintSynty = new Color(1.20f, 0.80f, 0.65f);
-                    break;
-                case "Monstro_Floresta_FadaTravessa":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Fantasy_Witch_01";
-                    tintSynty = new Color(0.85f, 1.10f, 0.90f);
-                    break;
-                case "Monstro_Floresta_TreantJovem":
-                case "Chefe_Floresta":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Fantasy_Druid_01";
-                    break;
-                case "Monstro_Ilhas_GaivotaPirata":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Pirates_FemalePirate_01";
-                    break;
-                case "Chefe_Ilhas":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Pirates_Captain_01";
-                    break;
-                case "Monstro_Gelo_YetiBebe":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Vikings_Warrior_01";
-                    tintSynty = new Color(1.10f, 1.12f, 1.25f);
-                    break;
-                case "Monstro_Gelo_UrsoPolar":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Vikings_ShieldMaiden_01";
-                    tintSynty = new Color(1.12f, 1.12f, 1.20f);
-                    break;
-                case "Monstro_Deserto_GolemDeArenito":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Dungeon_RockGolem_01";
-                    tintSynty = new Color(1.15f, 1.02f, 0.78f);
-                    break;
-                case "Chefe_Vulcao":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Dungeon_SkeletonKnight_01";
-                    tintSynty = new Color(1.25f, 0.85f, 0.65f);
-                    break;
-                case "Chefe_Final":
-                    syntyMonstro =
-                        "SyntyPersonagem_SM_Chr_Knights_Dark_01";
-                    tintSynty = new Color(0.80f, 0.75f, 1.05f);
-                    break;
-            }
-            if (syntyMonstro != null)
-            {
-                GameObject modeloSynty = TentarPacote(syntyMonstro,
-                    null, Vector3.zero, altura, 0f, tintSynty);
-                if (modeloSynty != null) return modeloSynty;
-            }
+            // Modelo dos pacotes FREE mapeado p/ este inimigo
+            // (slime tingido por bioma, mumia, dragao chefe,
+            // animais): sem o zip, provisorio por codigo abaixo.
+            GameObject monstroFree = CriarMonstroFree(def, altura,
+                                                      chefeOuElite);
+            if (monstroFree != null) return monstroFree;
 
             var raiz = new GameObject(def.modelo + "_Provisorio");
             Transform t = raiz.transform;
@@ -3433,6 +3210,80 @@ namespace QuestForHer
                 Debug.LogWarning("[Quest] monstro provisorio com objetos " +
                                  "demais (" + t.childCount + "): " + def.modelo);
             return raiz;
+        }
+
+        static readonly HashSet<string> LogMonstroFree =
+            new HashSet<string>();
+
+        // Mapa inimigo -> prefab FREE + tint. Esqueleto das
+        // Sombras/Pirata/Flamejante NAO entra: o pacote Stylized
+        // Low Poly Skeleton nao veio no Drive, seguem
+        // provisorios ate ele baixar/subir.
+        static GameObject CriarMonstroFree(MonstroDef def,
+            float altura, bool chefeOuElite)
+        {
+            string m = def.modelo ?? "";
+            string nome = null;
+            Color? tint = null;
+            float fatorAltura = 1f;
+            if (m.Contains("Slime") || m.Contains("ElementalDeAgua"))
+            {
+                nome = "Free_Slime";
+                tint = Color.Lerp(Color.white, def.cor, 0.72f);
+            }
+            else if (m.Contains("Mumia"))
+            {
+                nome = "Free_Mumia";
+                tint = new Color(1f, 0.98f, 0.92f);
+            }
+            else if (m == "Chefe_Deserto")
+            {
+                nome = "Free_Mumia";
+                tint = new Color(1.25f, 1.02f, 0.55f); // Farao dourado
+                fatorAltura = 1.12f;
+            }
+            else if (m == "Arena_Ilhas_Elite")
+            {
+                nome = "Free_Tartaruga";
+                tint = Color.Lerp(Color.white, def.cor, 0.45f);
+            }
+            else if (m.Contains("Pinguim"))
+                nome = "Free_Pinguim";
+            else if (m.Contains("Lobo") || m.Contains("Javali"))
+            {
+                nome = "Free_Tigre";
+                tint = Color.Lerp(Color.white, def.cor, 0.80f);
+            }
+            else if (m.Contains("CaoDeLava"))
+            {
+                nome = "Free_Cachorro";
+                tint = new Color(0.62f, 0.40f, 0.34f);
+            }
+            else if (m == "Chefe_Vulcao")
+            {
+                nome = "Free_DragaoBrasas";
+                fatorAltura = 1.18f;
+            }
+            else if (m == "Chefe_Final")
+            {
+                nome = "Free_DragaoSombras";
+                fatorAltura = 1.25f;
+            }
+            if (nome == null) return null;
+            GameObject go = TentarPacote(nome, null, Vector3.zero,
+                altura * fatorAltura, 0f, tint);
+            if (go == null) return null;
+            go.name = def.modelo + "_Free";
+            if (LogMonstroFree.Add(m))
+                Debug.Log("[Quest] modelos FREE: " + def.nome +
+                          " usando " + nome + ".");
+            if (chefeOuElite)
+                Primitivo(PrimitiveType.Cylinder, go.transform,
+                    "AnelPoderFree", new Vector3(0f, 0.05f, 0f),
+                    new Vector3(altura * 0.62f, 0.08f,
+                                altura * 0.62f),
+                    def.detalhe, 0.9f);
+            return go;
         }
 
         // Atalhos de primitiva em unidades do monstro (s = escala).
@@ -3486,7 +3337,6 @@ namespace QuestForHer
             if (m == "Chefe_Ilhas") return MonstroPolvo(t, def, s, true);
             if (m == "Chefe_Floresta") return MonstroGolem(t, def, s, true);
             if (m == "Arena_Ilhas_Elite") return MonstroPeixe(t, def, s);
-            if (m == "Canhao_Unicornio") return MonstroGolem(t, def, s, false); // provisorio bronze sem o FBX
             if (m == "Arena_Gelo_Elite") return MonstroGolem(t, def, s, false);
             if (m.StartsWith("Arena_")) return MonstroCavaleiro(t, def, s);
 
