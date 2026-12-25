@@ -1189,6 +1189,21 @@ public class TropaController : MonoBehaviour
             // (os dois marcham por aqui).
             Vector3 dirDesviando = ObstaculosOrbit.DirecaoDesviando(
                 transform.position, dir, RaioCorpo);
+            // Na ponte o desvio nao pode empurrar para a grade nem
+            // inverter a marcha: pista larga (z = +-4,2), correcao
+            // lateral suave e sempre avancando para o outro lado
+            // (era o agarramento da foto 25/12).
+            if (MapaTerrenoOrbit.MapaPonteAtivo &&
+                Mathf.Abs(transform.position.x) <= 26f &&
+                Mathf.Abs(transform.position.z) <= 7f)
+            {
+                float sinalMarcha = dir.x >= 0f ? 1f : -1f;
+                if (dirDesviando.x * sinalMarcha < 0.55f)
+                    dirDesviando.x = sinalMarcha * 0.55f;
+                dirDesviando.z = Mathf.Clamp(dirDesviando.z, -0.4f, 0.4f);
+                dirDesviando.y = 0f;
+                dirDesviando.Normalize();
+            }
             if (tempoPassoLateral > 0f)
             {
                 tempoPassoLateral -= Time.deltaTime;
@@ -1223,22 +1238,22 @@ public class TropaController : MonoBehaviour
                     tempoPassoLateral = 0.8f;
                     Vector3 dirMarcha = dir.normalized;
                     if (MapaTerrenoOrbit.MapaPonteAtivo &&
-                        Mathf.Abs(transform.position.x) <= 22f &&
-                        Mathf.Abs(transform.position.z) <= 5.5f)
+                        Mathf.Abs(transform.position.x) <= 26f &&
+                        Mathf.Abs(transform.position.z) <= 7f)
                     {
                         // Na ponte o passo perpendicular jogava a
                         // tropa contra a grade lateral invisível e
                         // ela ficava agarrada (foto 25/12). Aqui o
-                        // passo é para a pista lateral do próprio
-                        // lado (z = ±2,9, contornando o posto do
-                        // meio); já encostada na grade, volta para
-                        // o centro da pista.
+                        // passo e diagonal: avanca para o outro lado
+                        // corrigindo para a pista do proprio lado
+                        // (z = +-4,2, fora das torres neutras dos
+                        // cantos do posto do meio).
                         float zAtual = transform.position.z;
-                        float sinalZ = zAtual >= 0f ? 1f : -1f;
-                        direcaoPassoLateral =
-                            Mathf.Abs(zAtual) > 3.8f
-                                ? new Vector3(0f, 0f, -sinalZ)
-                                : new Vector3(0f, 0f, sinalZ);
+                        float pistaAlvo = (zAtual >= 0f ? 1f : -1f) * 4.2f;
+                        Vector3 passoPonte = dirMarcha * 0.85f +
+                            new Vector3(0f, 0f,
+                                Mathf.Sign(pistaAlvo - zAtual) * 0.55f);
+                        direcaoPassoLateral = passoPonte.normalized;
                     }
                     else
                     {

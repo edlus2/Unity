@@ -1186,6 +1186,19 @@ public static class ModeloOrbit
                         : Color.white);
                 material.EnableKeyword("_EMISSION");
             }
+            else if (nomeModelo == "Decoracao_PosteLuz" &&
+                     origem.name != null &&
+                     origem.name.Contains("WindowGlass"))
+            {
+                // Vidro da lanterna aceso (a Point Light do pacote
+                // e removida: luz repetida mata o Xbox).
+                material.SetColor("_EmissionColor",
+                    new Color(1f, 0.72f, 0.42f, 1f) * 1.6f);
+                if (textura != null &&
+                    material.HasProperty("_EmissionMap"))
+                    material.SetTexture("_EmissionMap", textura);
+                material.EnableKeyword("_EMISSION");
+            }
             else if (cristalLua || cristalCratera ||
                      nomeModelo == "Tropa_13_TorreFixa" ||
                      nomeModelo == "Tropa_14_GeradorEnergia")
