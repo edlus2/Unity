@@ -76,6 +76,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static Vector2 gradePasso;    // distância entre pontos da grade
     private static GameObject raizAtual;
     private static int indiceMapaAtual = -1;
+    // Ponte de rampa do pacote free plugada no Mapa 2 (25/12):
+    // o piso segue a rampa das pontas. Sem o zip extraido volta
+    // o tabuleiro cinza plano e o piso plano de antes.
+    private static bool ponteRampaAtiva;
     public static bool MapaPonteAtivo => indiceMapaAtual == 1 && TerrenoAtivo;
     // Bioma do mapa ativo (0 Planicie, 1 Deserto, 2 Lua, 3 Pantano,
     // 4 Cratera): o pad da base tinge a fundacao por ele.
@@ -109,8 +113,24 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (MapaPonteAtivo && Mathf.Abs(posicao.z) <= 5.5f &&
             Mathf.Abs(posicao.x) < 26f)
         {
-            float pisoPonte = Mathf.Lerp(0.87f, altura,
-                Mathf.SmoothStep(20f, 26f, Mathf.Abs(posicao.x)));
+            float pisoPonte;
+            if (ponteRampaAtiva)
+            {
+                // Deck plano ate |x| 14,8 e rampa descendo ate
+                // 0,29 em |x| 20 (medido do prefab Bridge2_
+                // Secured_Ramp esticado 44 x 11): a tropa desce
+                // junto com a rampa, sem flutuar sobre ela nem
+                // afundar no deck. Fora dai manda o terreno.
+                float axPonte = Mathf.Abs(posicao.x);
+                pisoPonte = axPonte <= 14.8f ? 0.87f
+                    : Mathf.Lerp(0.87f, 0.29f,
+                        Mathf.SmoothStep(14.8f, 20f, axPonte));
+            }
+            else
+            {
+                pisoPonte = Mathf.Lerp(0.87f, altura,
+                    Mathf.SmoothStep(20f, 26f, Mathf.Abs(posicao.x)));
+            }
             altura = Mathf.Max(altura, pisoPonte);
         }
         return altura;
@@ -123,6 +143,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         raizAtual = null;
         gradeAlturas = null;
         indiceMapaAtual = -1;
+        ponteRampaAtiva = false;
         // Os obstáculos sólidos são das decorações deste mapa: somem
         // junto com o terreno, para a próxima partida não colidir
         // com árvore invisível do mapa anterior.
@@ -3117,10 +3138,41 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // deixa transparente"). O bloqueio invisível do
             // ResolverCorte continua: ninguém cai da ponte, só
             // não tem mais a faixa azul desenhada.
-            // Topo do tabuleiro em 0,87 (AlturaSolo devolve isto no
-            // corredor); o terreno embaixo fica em ~0,55, sem piscar.
-            CaixaEstrutura(pai, "Ponte_Tabuleiro", new Vector3(0f, 0.32f, 0f),
-                new Vector3(40f, 1.1f, 11f), metal);
+            // Ponte grande de rampa (25/12, pedido do Edlu: rampa,
+            // nao escada, de um lado ao outro): Bridge2_Secured_
+            // Ramp do Bridges 3D Basic Pack (free, Drive),
+            // esticada para 44 de comprimento x 11 de largura,
+            // deck plano no meio (topo em 0,87, igual ao
+            // tabuleiro antigo) e rampa descendo nas duas
+            // pontas ate a margem. Grade lateral nas bordas
+            // (z = +-5,5), fora das pistas +-2,9 e do bloqueio
+            // invisivel +-4,6: travessia/captura nao mudam.
+            // Sem o zip OrbitDominion_PonteRampa extraido, volta
+            // o tabuleiro cinza plano de antes.
+            ponteRampaAtiva = false;
+            GameObject ponteRampa = ModeloOrbit.PlugarEmPosicao(
+                pai, "Decoracao_PonteRampa",
+                new Vector3(0f, 0.85f, 0f), 90f,
+                new ModeloOrbit.Opcoes
+                {
+                    nomeSuporte = "Ponte_Rampa",
+                    dimensoesAlvo = new Vector3(11f, 2.47f, 44f),
+                    ancoragem = ModeloOrbit.Ancoragem.Centro,
+                    giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                });
+            if (ponteRampa != null)
+            {
+                ponteRampaAtiva = true;
+            }
+            else
+            {
+                // Topo do tabuleiro em 0,87 (AlturaSolo devolve
+                // isto no corredor); o terreno embaixo fica em
+                // ~0,55, sem piscar.
+                CaixaEstrutura(pai, "Ponte_Tabuleiro",
+                    new Vector3(0f, 0.32f, 0f),
+                    new Vector3(40f, 1.1f, 11f), metal);
+            }
             // Mureta/pilares/plataforma removidos (foto 25/12:
             // colunas dos cantos transparentes). Bloqueio invisivel
             // do ResolverCorte continua segurando.

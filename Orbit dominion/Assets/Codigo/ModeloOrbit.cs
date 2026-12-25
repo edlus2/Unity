@@ -1212,13 +1212,33 @@ public static class ModeloOrbit
                 material.SetFloat("_Cull", 0f);
             material.EnableKeyword("_ALPHATEST_ON");
         }
+        bool ponteRampa = nomeModelo == "Decoracao_PonteRampa";
+        if (ponteRampa && textura != null &&
+            material.HasProperty("_BaseMap"))
+        {
+            // Ponte esticada 44 m: sem repetir, a grade do deck
+            // (big_double/low_double) e as faixas de perigo
+            // esticam junto e ficam borradas/gigantes. Repete a
+            // textura no comprimento da peca.
+            string nomeMat = origem.name ?? "";
+            Vector2 repeticao =
+                nomeMat.Contains("big_double") ||
+                nomeMat.Contains("low_double")
+                    ? new Vector2(1f, 6f)
+                    : new Vector2(4f, 1f);
+            material.SetTextureScale("_BaseMap", repeticao);
+            if (material.HasProperty("_MainTex"))
+                material.SetTextureScale("_MainTex", repeticao);
+        }
         if (material.HasProperty("_Smoothness"))
             material.SetFloat("_Smoothness",
                 torreNeutra ? 0.63f
+                : ponteRampa ? 0.45f
                 : (cristalLua || cristalCratera) ? 0.85f : 0f);
         if (material.HasProperty("_Metallic"))
             material.SetFloat("_Metallic",
                 torreNeutra ? 0.65f
+                : ponteRampa ? 0.55f
                 : (cristalLua || cristalCratera) ? 0.1f : 0f);
         cacheMateriaisTextura[chave] = material;
         return material;
