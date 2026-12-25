@@ -569,10 +569,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 vento = new Vector2(1f, 0.45f);
                 velocidadeVento = 1.15f;
                 break;
-            case 3: // Pântano: névoa baixa e espessa, quase parada
-                quantidade = 12;
-                corNuvem = new Color(0.78f, 0.86f, 0.78f, 0.34f);
-                alturaBase = 22f;
+            case 3: // Pântano: véu alto e ralo, quase parado.
+                // NUNCA na altura da câmera: ela voa a ~17-33 m
+                // (líder a 5,5 m + deslocamento 18 m x zoom
+                // 0,62-1,55) e as esferas antigas a 22-31 m, com
+                // até ~26 m de largura e alfa 0,34 empilhado nas
+                // 4-6 bolas, viravam o borrão cinza/branco cobrindo
+                // a tela (foto 24/12). A atmosfera baixa do bioma
+                // continua vindo da névoa do RenderSettings
+                // (42-150 m em AplicarClimaBioma), que não tapa a
+                // área de jogo; aqui só restam nuvens acima do
+                // alcance máximo da câmera, bem transparentes.
+                quantidade = 6;
+                corNuvem = new Color(0.62f, 0.74f, 0.62f, 0.10f);
+                alturaBase = 42f;
                 vento = new Vector2(1f, 0.10f);
                 velocidadeVento = 0.45f;
                 break;
@@ -3139,13 +3149,58 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static void PedraBarranco(Transform pai, Vector3 posicao, float escala,
         System.Random rng)
     {
-        // Blocos angulares sobrepostos (foto 19/12: esfera lisa parecia
-        // ovo). Cubos girados em ângulos diferentes, tom variado e sem
-        // brilho = pedra quebrada de barranco.
+        // Foto 24/12: pedra quadrada feia em todos os mapas. Era este
+        // cubo primitivo (curva da estrada em todo mapa, margem do
+        // cânion e anel da cratera) — a decoração já usava o kit do
+        // Drive, o barranco não. Agora usa a mesma pedra do bioma
+        // (Decoracao_Pedra<Bioma> do zip AssetsNovos5Mapas), em
+        // aglomerado: uma grande + uma menor encostada, dimensionadas
+        // pela MAIOR dimensão (pela altura a pedra vira torre
+        // quadrada) e com a base enterrada.
+        string arquivoPedra = ArquivoDecoracao(
+            TipoDecoracao.Pedra, indiceMapaAtual, 0);
+        if (arquivoPedra != null &&
+            ModeloOrbit.ExisteModelo(arquivoPedra))
+        {
+            float giro = (float)rng.NextDouble() * 360f;
+            Vector3 basePedra = posicao - Vector3.up * escala * 0.22f;
+            GameObject grande = ModeloOrbit.PlugarEmPosicao(
+                pai, arquivoPedra, basePedra, giro,
+                new ModeloOrbit.Opcoes
+                {
+                    nomeSuporte = "Pedra_Barranco",
+                    tamanhoAlvo = escala * 1.9f,
+                    usarAltura = false,
+                    ancoragem = ModeloOrbit.Ancoragem.Base,
+                    giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                });
+            if (grande != null)
+            {
+                float ang = (float)rng.NextDouble() * 6.28f;
+                Vector3 posMenor = basePedra + new Vector3(
+                    Mathf.Cos(ang) * escala * 0.85f, -escala * 0.06f,
+                    Mathf.Sin(ang) * escala * 0.85f);
+                ModeloOrbit.PlugarEmPosicao(
+                    pai, arquivoPedra, posMenor, giro + 137f,
+                    new ModeloOrbit.Opcoes
+                    {
+                        nomeSuporte = "Pedra_Barranco_Menor",
+                        tamanhoAlvo = escala * 0.95f,
+                        usarAltura = false,
+                        ancoragem = ModeloOrbit.Ancoragem.Base,
+                        giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                    });
+                ObstaculosOrbit.RegistrarDecoracao(
+                    posicao, escala * 0.85f);
+                return;
+            }
+        }
+        // Sem o zip extraído: aglomerado de esferas achatadas e
+        // meio enterradas — nunca mais o cubo quadrado da foto.
         int blocos = 2 + rng.Next(2);
         for (int i = 0; i < blocos; i++)
         {
-            GameObject pedra = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            GameObject pedra = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             pedra.name = "Pedra_Barranco";
             pedra.transform.SetParent(pai, false);
             float f = 1f - i * 0.28f;
@@ -3158,7 +3213,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 (float)rng.NextDouble() * 360f,
                 (float)rng.NextDouble() * 50f - 25f);
             pedra.transform.localScale = new Vector3(
-                escala * 1.5f * f, escala * 0.95f * f, escala * 1.15f * f);
+                escala * 1.5f * f, escala * 0.80f * f, escala * 1.15f * f);
             MeshRenderer mr = pedra.GetComponent<MeshRenderer>();
             if (mr != null)
             {
@@ -4159,13 +4214,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // cabeca gigante; 1,3 m ja le como cranio de bicho grande.
             float altura = AlturaAlvoDecoracao(tipo);
             if (arquivo.Contains("Cranio")) altura = 1.3f;
+            // Pedra (foto 24/12, quadrada em todo mapa): dimensionar
+            // pela altura (1,8 m x escala) fazia bloco alto e
+            // quadrado, porque as pedras do kit sao largas/baixas
+            // (Supercyan ~1:1, Deserto/Lua/Cratera 1,4-2x mais
+            // largas que altas). Pela MAIOR dimensao (2,3 m x
+            // escala) ela le como rocha assentada, com a base
+            // levemente enterrada.
+            bool pedra = tipo == TipoDecoracao.Pedra;
             GameObject modelo = ModeloOrbit.PlugarEmPosicao(pai, arquivo, posicao, rotacaoY,
                 new ModeloOrbit.Opcoes
                 {
                     nomeSuporte = tipo.ToString() + "_" + numero,
-                    tamanhoAlvo = altura * escala,
-                    usarAltura = true,
+                    tamanhoAlvo = pedra ? 2.3f * escala : altura * escala,
+                    usarAltura = !pedra,
                     ancoragem = ModeloOrbit.Ancoragem.Base,
+                    deslocamentoY = pedra ? -0.12f * escala : 0f,
                     giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
                 });
             if (modelo != null) return;
@@ -4441,15 +4505,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
         GameObject pedra = GrupoDecoracao(pai, "Pedra_" + numero, pos, rotY, escala);
         Transform t = pedra.transform;
 
-        // Rocha facetada: blocos girados encaixados, meio enterrados.
-        ModeloOrbit.Parte(t, "Bloco_Principal", PrimitiveType.Cube,
-            new Vector3(0f, 0.55f, 0f), new Vector3(1.65f, 1.25f, 1.35f),
+        // Reserva sem o kit do Drive (foto 24/12: cubo = pedra
+        // quadrada feia). Aglomerado de esferas achatadas,
+        // encaixadas e meio enterradas, le como rocha assentada.
+        ModeloOrbit.Parte(t, "Bloco_Principal", PrimitiveType.Sphere,
+            new Vector3(0f, 0.42f, 0f), new Vector3(1.85f, 1.05f, 1.50f),
             new Vector3(9f, 18f, -7f), cor);
-        ModeloOrbit.Parte(t, "Bloco_Superior", PrimitiveType.Cube,
-            new Vector3(0.35f, 1.15f, -0.15f), new Vector3(1.05f, 0.85f, 0.95f),
+        ModeloOrbit.Parte(t, "Bloco_Superior", PrimitiveType.Sphere,
+            new Vector3(0.38f, 0.82f, -0.15f), new Vector3(1.15f, 0.72f, 1.00f),
             new Vector3(-12f, -24f, 10f), cor * 1.12f);
-        ModeloOrbit.Parte(t, "Bloco_Lateral", PrimitiveType.Cube,
-            new Vector3(-0.85f, 0.32f, 0.45f), new Vector3(0.80f, 0.65f, 0.75f),
+        ModeloOrbit.Parte(t, "Bloco_Lateral", PrimitiveType.Sphere,
+            new Vector3(-0.88f, 0.26f, 0.45f), new Vector3(0.90f, 0.55f, 0.80f),
             new Vector3(16f, 40f, 6f), cor * 0.88f);
         for (int i = 0; i < 3; i++)
         {
@@ -4980,7 +5046,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 new Vector3(Mathf.Cos(angulo) * 1.15f, 0.24f, Mathf.Sin(angulo) * 0.85f),
                 new Vector3(0.42f, 0.26f, 0.42f),
                 new Color(1f, 0.62f, 0.18f), true, false);
-            ModeloOrbit.Parte(t, "Pedra_Poco", PrimitiveType.Cube,
+            ModeloOrbit.Parte(t, "Pedra_Poco", PrimitiveType.Sphere,
                 new Vector3(Mathf.Cos(angulo + 0.8f) * 2.45f, 0.28f,
                             Mathf.Sin(angulo + 0.8f) * 1.95f),
                 new Vector3(0.72f, 0.55f, 0.62f),

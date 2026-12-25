@@ -225,6 +225,15 @@ public class HUDXbox : MonoBehaviour
     private int dicaCarregamentoIndice;
     private float proximaTrocaDicaCarregamento;
     private float progressoExibidoCarregamento;
+    // Gradientes suaves do carregamento em textura única (véu sobre
+    // a arte, fundo reserva sem arte e barra): gerados uma vez e
+    // reaproveitados. O véu só é refeito se a força dele mudar
+    // (arte em tela cheia/reserva ou alto contraste).
+    private Texture2D texVeuCarregamento;
+    private float veuCarregamentoGerado = -1f;
+    private Texture2D texFundoReservaCarregamento;
+    private Texture2D texTrilhoBarraCarregamento;
+    private Texture2D texPreenchimentoBarraCarregamento;
 
     // Dicas reais do jogo (mesmas informações do Como Jogar).
     private static readonly string[] DicasCarregamento =
@@ -3169,6 +3178,83 @@ public class HUDXbox : MonoBehaviour
         }
     }
 
+    // Gradiente vertical suave em textura única (4x256, bilinear),
+    // só para a tela de carregamento. Antes o véu e a barra usavam
+    // o DesenharGradienteVertical fatiado (16+16 faixas no véu):
+    // cada faixa tem cor chapada (salto de alpha de até ~0,04 de
+    // uma para a outra) e altura+1 para não deixar fresta, então a
+    // faixa seguinte redesenhava 1 unidade por cima da anterior e,
+    // com alpha < 1, essa linha era composta duas vezes e ficava
+    // bem mais escura — as linhas/cortes horizontais atravessando
+    // a imagem de fundo na foto do teste. Nos menus o mesmo helper
+    // roda com alpha bem menor e a linha quase não aparece; no
+    // carregamento o véu chega a 0,62 e ela gritava. Com a textura
+    // única desenhada de uma vez, o alpha varia pixel a pixel, sem
+    // faixa, sem sobreposição e sem linha. (SetPixel conta y de
+    // baixo para cima: y = 0 é a base, y = altura-1 é o topo.)
+    private static Texture2D CriarTexturaGradienteSuaveCarregamento(
+        Color corTopo, Color corBase)
+    {
+        const int largura = 4;
+        const int altura = 256;
+        Texture2D textura = new Texture2D(largura, altura,
+            TextureFormat.RGBA32, false);
+        Color[] pixels = new Color[largura * altura];
+        for (int y = 0; y < altura; y++)
+        {
+            float fracaoDoTopo = 1f - (float)y / (altura - 1);
+            Color cor = Color.Lerp(corTopo, corBase, fracaoDoTopo);
+            for (int x = 0; x < largura; x++)
+                pixels[y * largura + x] = cor;
+        }
+        textura.SetPixels(pixels);
+        textura.filterMode = FilterMode.Bilinear;
+        textura.wrapMode = TextureWrapMode.Clamp;
+        textura.Apply();
+        return textura;
+    }
+
+    // Véu do carregamento já combinado numa textura só: o gradiente
+    // da tela toda (alpha 0,34 no topo -> 0,05 na base) composto
+    // com o reforço da metade de baixo (0 aos 45% da altura ->
+    // veuBase na base), na mesma cor escura de sempre. O alpha
+    // combinado é 1-(1-a1)(1-a2), igual ao de desenhar os dois
+    // gradientes um sobre o outro, só que sem as faixas.
+    private Texture2D ObterVeuCarregamento(float veuBase)
+    {
+        if (texVeuCarregamento != null &&
+            Mathf.Abs(veuCarregamentoGerado - veuBase) < 0.001f)
+            return texVeuCarregamento;
+        if (texVeuCarregamento != null)
+            Destroy(texVeuCarregamento);
+        veuCarregamentoGerado = veuBase;
+
+        const int largura = 4;
+        const int altura = 256;
+        texVeuCarregamento = new Texture2D(largura, altura,
+            TextureFormat.RGBA32, false);
+        Color[] pixels = new Color[largura * altura];
+        for (int y = 0; y < altura; y++)
+        {
+            // t = 0 no topo da tela, 1 na base.
+            float t = 1f - (float)y / (altura - 1);
+            float alphaTelaToda = Mathf.Lerp(0.34f, 0.05f, t);
+            float alphaReforco = t <= 0.45f
+                ? 0f
+                : Mathf.Lerp(0f, veuBase, (t - 0.45f) / 0.55f);
+            float alpha = 1f -
+                (1f - alphaTelaToda) * (1f - alphaReforco);
+            Color cor = new Color(0.02f, 0.05f, 0.10f, alpha);
+            for (int x = 0; x < largura; x++)
+                pixels[y * largura + x] = cor;
+        }
+        texVeuCarregamento.SetPixels(pixels);
+        texVeuCarregamento.filterMode = FilterMode.Bilinear;
+        texVeuCarregamento.wrapMode = TextureWrapMode.Clamp;
+        texVeuCarregamento.Apply();
+        return texVeuCarregamento;
+    }
+
     // Tela de carregamento no padrão visual atual: fundo claro/vidro,
     // borda ciano, sem amarelo permanente. Arte da nave ao fundo, véu
     // claro para leitura, título discreto no topo e, embaixo, a barra
@@ -3206,9 +3292,14 @@ public class HUDXbox : MonoBehaviour
             }
             else
             {
-                DesenharGradienteVertical(new Rect(0f, 0f, w, h),
-                    new Color(0.03f, 0.06f, 0.12f, 1f),
-                    new Color(0.02f, 0.10f, 0.14f, 1f), 16);
+                if (texFundoReservaCarregamento == null)
+                    texFundoReservaCarregamento =
+                        CriarTexturaGradienteSuaveCarregamento(
+                            new Color(0.03f, 0.06f, 0.12f, 1f),
+                            new Color(0.02f, 0.10f, 0.14f, 1f));
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(0f, 0f, w, h),
+                    texFundoReservaCarregamento);
             }
             DesenharBrilhosHangar(w, h);
         }
@@ -3219,12 +3310,12 @@ public class HUDXbox : MonoBehaviour
         // o fundo escuro novo do lobby.
         float veuBase = arteCarregamentoTelaCheia ? 0.62f : 0.42f;
         if (OpcoesOrbit.altoContraste) veuBase *= 1.25f;
-        DesenharGradienteVertical(new Rect(0f, 0f, w, h),
-            new Color(0.02f, 0.05f, 0.10f, 0.34f),
-            new Color(0.02f, 0.05f, 0.10f, 0.05f), 16);
-        DesenharGradienteVertical(new Rect(0f, h * 0.45f, w, h * 0.55f),
-            new Color(0.02f, 0.05f, 0.10f, 0f),
-            new Color(0.02f, 0.05f, 0.10f, veuBase), 16);
+        // Véu em textura única suave (ver ObterVeuCarregamento):
+        // os dois gradientes fatiados de antes desenhavam as
+        // linhas horizontais sobre a arte de fundo.
+        GUI.color = Color.white;
+        GUI.DrawTexture(new Rect(0f, 0f, w, h),
+            ObterVeuCarregamento(veuBase));
 
         // Sem quadro embaixo (pedido 22/12): so a barra e a dica.
         float larguraBarra = Mathf.Min(920f, w - 160f);
@@ -3328,17 +3419,30 @@ public class HUDXbox : MonoBehaviour
                 barra.width + 60f, barra.height + 52f),
                 texBrilhoCircular);
         }
-        DesenharGradienteVertical(barra,
-            new Color(0.05f, 0.14f, 0.24f, 0.88f),
-            new Color(0.01f, 0.05f, 0.10f, 0.88f), 6);
+        // Trilho e preenchimento também em gradiente suave de
+        // textura única: fatiados em 6/8 faixas eles tinham o
+        // mesmo degrau de cor (e, no trilho com alpha 0,88, a
+        // linha de sobreposição) dentro da barra.
+        if (texTrilhoBarraCarregamento == null)
+            texTrilhoBarraCarregamento =
+                CriarTexturaGradienteSuaveCarregamento(
+                    new Color(0.05f, 0.14f, 0.24f, 0.88f),
+                    new Color(0.01f, 0.05f, 0.10f, 0.88f));
+        GUI.color = Color.white;
+        GUI.DrawTexture(barra, texTrilhoBarraCarregamento);
         float larguraPreenchida =
             (barra.width - 6f) * progressoExibidoCarregamento;
         if (larguraPreenchida > 0.5f)
         {
-            DesenharGradienteVertical(new Rect(barra.x + 3f, barra.y + 3f,
+            if (texPreenchimentoBarraCarregamento == null)
+                texPreenchimentoBarraCarregamento =
+                    CriarTexturaGradienteSuaveCarregamento(
+                        new Color(0.62f, 0.98f, 1f),
+                        new Color(0.04f, 0.55f, 0.98f));
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(barra.x + 3f, barra.y + 3f,
                     larguraPreenchida, barra.height - 6f),
-                new Color(0.62f, 0.98f, 1f), new Color(0.04f, 0.55f, 0.98f),
-                8);
+                texPreenchimentoBarraCarregamento);
             // Brilho fino no topo do preenchimento.
             GUI.color = new Color(1f, 1f, 1f, 0.45f);
             GUI.DrawTexture(new Rect(barra.x + 3f, barra.y + 3f,
