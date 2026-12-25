@@ -2283,14 +2283,14 @@ public class FumacaDanoOrbit : MonoBehaviour
             EfeitosOrbit.CarregarEfeitoPrefab("Efeito_Fogo");
         if (prefabFogo != null)
         {
-            fogoPrefab = Instantiate(prefabFogo, emissor);
+            fogoPrefab = Instantiate(prefabFogo, emissor.transform);
             fogoPrefab.name = "Efeito_Fogo";
             fogoPrefab.transform.localPosition = Vector3.zero;
             fogoPrefab.transform.localRotation = Quaternion.identity;
             // Escala de mundo: raiz de base pode vir escalada.
             fogoPrefab.transform.localScale =
                 ModeloOrbit.EscalaLocalParaMundo(
-                    emissor, Quaternion.identity, 0.75f * escala);
+                    emissor.transform, Quaternion.identity, 0.75f * escala);
             EfeitosOrbit.PrepararInstanciaEfeito(fogoPrefab);
             fogoPrefab.SetActive(false);
         }
