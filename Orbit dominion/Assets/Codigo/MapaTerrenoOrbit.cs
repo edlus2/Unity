@@ -3908,7 +3908,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private enum TipoDecoracao
     {
         Arvore, Pinheiro, Arbusto, Pedra, Cacto, Osso, Cristal,
-        Ruina, Cogumelo, Tronco, Lagoa, Craterinha, PocoLava, Flor, Antena
+        Ruina, Cogumelo, Tronco, Lagoa, Craterinha, PocoLava, Flor
     }
 
     // Assets novos da Asset Store (Drive, 24/12), escolhidos no
@@ -4010,23 +4010,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case TipoDecoracao.Tronco:
                 return NovoOuAntigo(
                     "Decoracao_TroncoNovo", "Decoracao_Tronco");
-            case TipoDecoracao.Antena:
-                // Antennas Collection (Drive, 25/12): torre
-                // trelicada e antena tripe alternando. O modelo
-                // extraido e de uso LOCAL (nao subir o original
-                // pago nem o derivado para o repo publico); sem
-                // o zip extraido, cai na antena primitiva.
-                string preferida = numero % 2 == 0
-                    ? "Decoracao_AntenaTorre"
-                    : "Decoracao_AntenaTripe";
-                string reserva = numero % 2 == 0
-                    ? "Decoracao_AntenaTripe"
-                    : "Decoracao_AntenaTorre";
-                if (ModeloOrbit.ExisteModelo("Modelos3D/" + preferida))
-                    return "Modelos3D/" + preferida;
-                if (ModeloOrbit.ExisteModelo("Modelos3D/" + reserva))
-                    return "Modelos3D/" + reserva;
-                return null;
             default: return null; // lagoa/craterinha/lava/flor: só primitiva
         }
     }
@@ -4045,7 +4028,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case TipoDecoracao.Ruina: return 3.6f;
             case TipoDecoracao.Cogumelo: return 1.7f;
             case TipoDecoracao.Tronco: return 3.2f; // arvore morta em pe (Tripo)
-            case TipoDecoracao.Antena: return 5.2f; // torre trelicada
             default: return 2f;
         }
     }
@@ -4068,7 +4050,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case TipoDecoracao.Cristal: return 0.80f;
             case TipoDecoracao.Ruina: return 1.50f;
             case TipoDecoracao.Tronco: return 0.90f;
-            case TipoDecoracao.Antena: return 0.55f;
             default: return 0f;
         }
     }
@@ -4169,18 +4150,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         switch (indiceMapa)
         {
-            case 1: // Deserto: cactos, ossos, pedras, arbustos secos e antena rara
+            case 1: // Deserto: cactos, ossos, pedras e arbustos secos
                 if (sorteio < 0.36f) tipo = TipoDecoracao.Cacto;
                 else if (sorteio < 0.50f) tipo = TipoDecoracao.Osso;
                 else if (sorteio < 0.66f) tipo = TipoDecoracao.Arbusto;
-                else if (sorteio < 0.70f) tipo = TipoDecoracao.Antena;
                 else tipo = TipoDecoracao.Pedra;
                 break;
-            case 2: // Lua: cristais, pedras, craterinhas, ruína e antena
+            case 2: // Lua: cristais, pedras, craterinhas e ruína
                 if (sorteio < 0.30f) tipo = TipoDecoracao.Cristal;
                 else if (sorteio < 0.48f) tipo = TipoDecoracao.Craterinha;
                 else if (sorteio < 0.58f) tipo = TipoDecoracao.Ruina;
-                else if (sorteio < 0.65f) tipo = TipoDecoracao.Antena;
                 else tipo = TipoDecoracao.Pedra;
                 break;
             case 3: // Pântano: árvores tortas, cogumelos, troncos e lagoas
@@ -4190,21 +4169,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 else if (sorteio < 0.82f) tipo = TipoDecoracao.Lagoa;
                 else tipo = TipoDecoracao.Pedra;
                 break;
-            case 4: // Cratera: cristais de lava, ruínas, poços de lava, rochas e antena rara
+            case 4: // Cratera: cristais de lava, ruínas, poços de lava e rochas
                 if (sorteio < 0.29f) tipo = TipoDecoracao.Cristal;
                 else if (sorteio < 0.46f) tipo = TipoDecoracao.Ruina;
                 else if (sorteio < 0.58f) tipo = TipoDecoracao.PocoLava;
                 else if (sorteio < 0.68f) tipo = TipoDecoracao.Tronco;
-                else if (sorteio < 0.72f) tipo = TipoDecoracao.Antena;
                 else tipo = TipoDecoracao.Pedra;
                 break;
-            default: // Planície: árvores, pinheiros, arbustos, lagoas e antena rara
+            default: // Planície: árvores, pinheiros, arbustos e lagoas
                 if (sorteio < 0.35f) tipo = TipoDecoracao.Arvore;
                 else if (sorteio < 0.51f) tipo = TipoDecoracao.Pinheiro;
                 else if (sorteio < 0.67f) tipo = TipoDecoracao.Arbusto;
                 else if (sorteio < 0.79f) tipo = TipoDecoracao.Arbusto;
                 else if (sorteio < 0.87f) tipo = TipoDecoracao.Lagoa;
-                else if (sorteio < 0.90f) tipo = TipoDecoracao.Antena;
                 else tipo = TipoDecoracao.Pedra;
                 break;
         }
@@ -4218,9 +4195,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             tipo != TipoDecoracao.PocoLava &&
             tipo != TipoDecoracao.Flor)
             CriarSombraContato(pai, posicao,
-                tipo == TipoDecoracao.Antena
-                    ? 0.80f * escala
-                    : AlturaAlvoDecoracao(tipo) * escala * 0.46f);
+                AlturaAlvoDecoracao(tipo) * escala * 0.46f);
 
         // Sólida para unidade terrestre (vale para FBX e primitiva:
         // o raio é do tipo, na mesma escala sorteada do modelo).
@@ -4237,9 +4212,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // cabeca gigante; 1,3 m ja le como cranio de bicho grande.
             float altura = AlturaAlvoDecoracao(tipo);
             if (arquivo.Contains("Cranio")) altura = 1.3f;
-            // Antena tripe e mais baixa que a torre trelicada;
-            // na altura da torre o painel viraria gigante.
-            if (arquivo.Contains("AntenaTripe")) altura = 3.8f;
             // Pedra (foto 24/12, quadrada em todo mapa): dimensionar
             // pela altura (1,8 m x escala) fazia bloco alto e
             // quadrado, porque as pedras do kit sao largas/baixas
@@ -4373,9 +4345,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
             case TipoDecoracao.Flor:
                 CriarFlores(pai, numero, posicao, escala, rng);
-                break;
-            case TipoDecoracao.Antena:
-                CriarAntenaQuebrada(pai, numero, posicao, rotacaoY, escala);
                 break;
             default: // Pedra, cor conforme o bioma
                 Color corPedra = indiceMapa == 1 ? new Color(0.62f, 0.48f, 0.34f)
@@ -5135,33 +5104,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     coresFlor[rng.Next(coresFlor.Length)], false, false);
             }
         }
-    }
-
-    private static void CriarAntenaQuebrada(Transform pai, int numero, Vector3 pos, float rotY, float escala)
-    {
-        GameObject antena = GrupoDecoracao(pai, "AntenaQuebrada_" + numero, pos, rotY, escala);
-        Transform t = antena.transform;
-        Color metal = new Color(0.55f, 0.58f, 0.62f);
-        Color metalEscuro = new Color(0.32f, 0.34f, 0.38f);
-
-        ModeloOrbit.Parte(t, "Base_Antena", PrimitiveType.Cylinder,
-            new Vector3(0f, 0.22f, 0f), new Vector3(1.05f, 0.22f, 1.05f), metalEscuro);
-        ModeloOrbit.Parte(t, "Mastro_Antena", PrimitiveType.Cylinder,
-            new Vector3(0f, 1.65f, 0f), new Vector3(0.14f, 1.45f, 0.14f),
-            new Vector3(0f, 0f, 7f), metal);
-        // Prato parabólico torto apontando para o céu.
-        ModeloOrbit.Parte(t, "Prato_Antena", PrimitiveType.Sphere,
-            new Vector3(0.42f, 3.05f, 0f), new Vector3(1.65f, 0.55f, 1.65f),
-            new Vector3(-32f, 0f, -14f), metal);
-        ModeloOrbit.Parte(t, "Ponta_Antena", PrimitiveType.Cylinder,
-            new Vector3(0.72f, 3.45f, 0.28f), new Vector3(0.05f, 0.55f, 0.05f),
-            new Vector3(48f, 0f, -20f), metalEscuro, false, false);
-        ModeloOrbit.Parte(t, "Luz_Antena", PrimitiveType.Sphere,
-            new Vector3(0.88f, 3.78f, 0.52f), new Vector3(0.14f, 0.14f, 0.14f),
-            new Color(1f, 0.30f, 0.25f), true, false);
-        ModeloOrbit.Parte(t, "Caixa_Equipamento", PrimitiveType.Cube,
-            new Vector3(-0.75f, 0.42f, 0.55f), new Vector3(0.85f, 0.85f, 0.65f),
-            new Vector3(0f, 24f, 0f), metalEscuro);
     }
 
     private static readonly Dictionary<Color, Material> materiaisPorCor = new Dictionary<Color, Material>();
