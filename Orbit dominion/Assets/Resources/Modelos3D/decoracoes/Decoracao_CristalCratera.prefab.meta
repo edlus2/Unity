@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 7585071c5f0a3aa30f587042565e1f8b
+timeCreated: 1512191191
+licenseType: Store
+NativeFormatImporter:
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 106274
+  packageName: Translucent Crystals
+  packageVersion: 1.2
+  assetPath: Assets/SineVFX/TranslucentCrystals/Prefabs/Crystalsv02.prefab
+  uploadId: 740708
