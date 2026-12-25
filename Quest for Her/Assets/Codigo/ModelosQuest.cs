@@ -1281,9 +1281,10 @@ namespace QuestForHer
                 cor = mat.GetColor(nome);
                 return true;
             }
+            // MaterialPropertyType nao tem Color: cor salva
+            // no .mat aparece na lista de Vector.
             MaterialPropertyType[] tipos =
             {
-                MaterialPropertyType.Color,
                 MaterialPropertyType.Vector
             };
             for (int t = 0; t < tipos.Length; t++)
