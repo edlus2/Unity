@@ -3570,7 +3570,11 @@ namespace QuestForHer
             }
 
             // Lote 12: casas redondas lisas, cor e tamanho unicos
-            // (sem icone/cor/tamanho por tipo, igual a estrada)
+            // (sem icone/cor/tamanho por tipo, igual a estrada).
+            // Lote 19: unica excecao pedida pelo Edlu, a mesma do
+            // mundo 3D. Onde da para entrar no Vilarejo Inicial o
+            // ponto e verde-esmeralda, povoado local so o aro
+            // verde-escuro e o resto segue dourado igual.
             foreach (CasaDados casa in mapa.Casas)
             {
                 Vector2 p = ProjetarMapaAlto(casa.x, casa.z);
@@ -3578,10 +3582,20 @@ namespace QuestForHer
                 if (p.x < -folga || p.x > vista.width + folga ||
                     p.y < -folga || p.y > vista.height + folga) continue;
                 float tam = 11f * escalaUI * Mathf.Sqrt(mapaZoom);
+                bool entradaVila = casa.TipoEnum == TipoCasa.Vilarejo ||
+                    casa.TipoEnum == TipoCasa.EntradaVilarejo;
+                bool povoado = casa.TipoEnum == TipoCasa.VilarejoLocal;
+                Color corAro = entradaVila
+                    ? new Color(0.04f, 0.62f, 0.36f)
+                    : povoado
+                        ? new Color(0.03f, 0.32f, 0.20f)
+                        : new Color(0.92f, 0.70f, 0.28f);
                 Circulo(new Rect(p.x - tam / 2f, p.y - tam / 2f, tam, tam),
-                        new Color(0.92f, 0.70f, 0.28f));
+                        corAro);
                 float dentro = tam * 0.76f;
-                Color corCasa = new Color(0.97f, 0.93f, 0.82f);
+                Color corCasa = entradaVila
+                    ? new Color(0.38f, 0.95f, 0.55f)
+                    : new Color(0.97f, 0.93f, 0.82f);
                 if (!save.RegiaoLiberada(casa.regiao))
                     corCasa = Color.Lerp(corCasa,
                                          new Color(0.35f, 0.37f, 0.42f), 0.55f);

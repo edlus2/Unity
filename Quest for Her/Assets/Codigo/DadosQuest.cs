@@ -483,13 +483,14 @@ namespace QuestForHer
         public MonstroDef(string nome, int forma, Color cor, Color detalhe, int hp,
                           int ataque, int defesa, int xp, int ouroMin, int ouroMax,
                           int fraqueza, float chanceVeneno, string modelo,
-                          int acessorio = 0)
+                          int acessorio = 0, float escalaModelo = 1f)
         {
             this.nome = nome; this.forma = forma; this.cor = cor; this.detalhe = detalhe;
             this.hp = hp; this.ataque = ataque; this.defesa = defesa; this.xp = xp;
             this.ouroMin = ouroMin; this.ouroMax = ouroMax; this.fraqueza = fraqueza;
             this.chanceVeneno = chanceVeneno; this.modelo = modelo;
             this.acessorio = acessorio;
+            this.escala = escalaModelo;
         }
     }
 
@@ -1087,7 +1088,13 @@ namespace QuestForHer
             new MonstroDef("Campeão do Coliseu", 0, C(0.80f,0.45f,0.20f), C(0.95f,0.80f,0.30f), 190, 21, 8, 260, 250, 350, 0, 0f, "Arena_Vulcao_Elite"),
             new MonstroDef("Campeão das Ruínas", 0, C(0.75f,0.60f,0.35f), C(0.90f,0.30f,0.25f), 250, 26, 10, 360, 350, 480, 1, 0.15f, "Arena_Deserto_Elite"),
             new MonstroDef("Campeão do Farol", 5, C(0.30f,0.60f,0.75f), C(0.95f,0.85f,0.35f), 330, 32, 11, 480, 480, 650, 0, 0.10f, "Arena_Ilhas_Elite"),
-            new MonstroDef("Campeão da Floresta", 1, C(0.35f,0.60f,0.30f), C(0.85f,0.70f,0.30f), 430, 37, 13, 620, 620, 820, 1, 0.20f, "Arena_Floresta_Elite"),
+            // Canhao Unicornio (modelo comprado pelo Edlu,
+// encaminhado p/ este jogo em 25/12/2026): e um canhao
+            // historico "unicorn" com acessorios, nao um animal.
+            // Elite da arena da Floresta; chefe da chave intacto.
+            // escala 0.5: o conjunto e largo (5,6 m) e baixo
+            // (1,36 m), normalizar so pela altura estouraria a arena.
+            new MonstroDef("Canhão Unicórnio", 4, C(0.45f,0.32f,0.18f), C(0.85f,0.65f,0.25f), 430, 37, 13, 620, 620, 820, 1, 0.20f, "Canhao_Unicornio", 0, 0.5f),
             new MonstroDef("Campeão do Anfiteatro", 4, C(0.85f,0.92f,1.00f), C(0.40f,0.65f,0.95f), 520, 42, 15, 780, 800, 1050, 1, 0f, "Arena_Gelo_Elite")
         };
 

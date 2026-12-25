@@ -17,7 +17,7 @@ Sem o arquivo, o jogo usa o modelo provisório por código.
 - `Arena_Vulcao_Elite.fbx` — Campeão do Coliseu
 - `Arena_Deserto_Elite.fbx` — Campeão das Ruínas
 - `Arena_Ilhas_Elite.fbx` — Campeão do Farol
-- `Arena_Floresta_Elite.fbx` — Campeão da Floresta
+- `Canhao_Unicornio.fbx` — Canhão Unicórnio, elite da arena da Floresta Anciã (modelo comprado pelo Edlu; as 42 texturas `mat0_c.jpg`..`mat41_c.jpg` ficam nesta mesma pasta, ao lado do FBX — sem elas o canhão entra cinza)
 - `Arena_Gelo_Elite.fbx` — Campeão do Anfiteatro
 
 
