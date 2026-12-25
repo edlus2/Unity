@@ -4570,14 +4570,46 @@ namespace QuestForHer
             raiz.transform.localPosition = pos;
             raiz.transform.localRotation = Quaternion.Euler(0f, rotY, 0f);
             Transform t = raiz.transform;
-            Primitivo(PrimitiveType.Cube, t, "Parede", new Vector3(0f, 1.1f, 0f) * escala,
+            // Provisiorio refeito 25/12 no estilo das casinhas
+            // de modelo: base de pedra, vigas de madeira nos
+            // cantos e na frente, duas janelas com moldura,
+            // chamine de pedra. Nunca caixa lisa.
+            Color madeira = new Color(0.40f, 0.26f, 0.16f);
+            Color pedra = new Color(0.55f, 0.52f, 0.48f);
+            Primitivo(PrimitiveType.Cube, t, "BasePedra",
+                      new Vector3(0f, 0.18f, 0f) * escala,
+                      new Vector3(2.85f, 0.36f, 2.45f) * escala, pedra);
+            Primitivo(PrimitiveType.Cube, t, "Parede", new Vector3(0f, 1.28f, 0f) * escala,
                       new Vector3(2.6f, 2.2f, 2.2f) * escala, parede);
-            Cone(t, "Telhado", new Vector3(0f, 2.2f, 0f) * escala, 2.05f * escala, 1.5f * escala, telhado, 4)
+            for (int sx = -1; sx <= 1; sx += 2)
+            for (int sz = -1; sz <= 1; sz += 2)
+                Primitivo(PrimitiveType.Cube, t, "VigaCanto",
+                          new Vector3(1.28f * sx, 1.28f, 1.08f * sz) * escala,
+                          new Vector3(0.18f, 2.24f, 0.18f) * escala, madeira);
+            Primitivo(PrimitiveType.Cube, t, "VigaFrente",
+                      new Vector3(0f, 2.30f, 1.10f) * escala,
+                      new Vector3(2.66f, 0.20f, 0.14f) * escala, madeira);
+            Cone(t, "Telhado", new Vector3(0f, 2.38f, 0f) * escala, 2.15f * escala, 1.5f * escala, telhado, 4)
                 .transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
-            Primitivo(PrimitiveType.Cube, t, "Porta", new Vector3(0f, 0.75f, 1.12f) * escala,
-                      new Vector3(0.65f, 1.5f, 0.08f) * escala, new Color(0.40f, 0.26f, 0.16f));
-            Primitivo(PrimitiveType.Cube, t, "Janela", new Vector3(0.75f, 1.35f, 1.12f) * escala,
-                      new Vector3(0.55f, 0.55f, 0.08f) * escala, new Color(1.00f, 0.90f, 0.55f), 0.55f);
+            Primitivo(PrimitiveType.Cube, t, "Chamine",
+                      new Vector3(0.85f, 3.45f, -0.45f) * escala,
+                      new Vector3(0.42f, 1.05f, 0.42f) * escala, pedra);
+            Primitivo(PrimitiveType.Cube, t, "PortaMoldura",
+                      new Vector3(0f, 1.02f, 1.10f) * escala,
+                      new Vector3(0.84f, 1.72f, 0.10f) * escala, madeira);
+            Primitivo(PrimitiveType.Cube, t, "Porta", new Vector3(0f, 0.98f, 1.14f) * escala,
+                      new Vector3(0.65f, 1.58f, 0.08f) * escala,
+                      new Color(0.52f, 0.34f, 0.20f));
+            for (int lado = -1; lado <= 1; lado += 2)
+            {
+                Primitivo(PrimitiveType.Cube, t, "JanelaMoldura",
+                          new Vector3(0.82f * lado, 1.55f, 1.10f) * escala,
+                          new Vector3(0.68f, 0.68f, 0.10f) * escala, madeira);
+                Primitivo(PrimitiveType.Cube, t, "Janela",
+                          new Vector3(0.82f * lado, 1.55f, 1.14f) * escala,
+                          new Vector3(0.52f, 0.52f, 0.08f) * escala,
+                          new Color(1.00f, 0.90f, 0.55f), 0.55f);
+            }
         }
 
         public static void Torre(Transform pai, Vector3 pos, Color parede, Color telhado,

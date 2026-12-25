@@ -337,9 +337,9 @@ namespace QuestForHer
                 if (r == 0)
                 {
                     ModelosQuest.Casa(t, new Vector3(-16f, 0f, 27f), 0f,
-                        new Color(0.94f, 0.88f, 0.76f), new Color(0.80f, 0.32f, 0.26f), 2.2f);
+                        new Color(0.94f, 0.88f, 0.76f), new Color(0.55f, 0.32f, 0.20f), 2.2f);
                     ModelosQuest.Casa(t, new Vector3(17f, 0f, 28f), 0f,
-                        new Color(0.92f, 0.86f, 0.72f), new Color(0.35f, 0.55f, 0.85f), 1.9f);
+                        new Color(0.92f, 0.86f, 0.72f), new Color(0.45f, 0.26f, 0.16f), 1.9f);
                 }
             }
             else if (r == 5) // Gelo: montanhas nevadas e pinheiros
