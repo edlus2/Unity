@@ -1572,24 +1572,9 @@ public class GameManager : MonoBehaviour
             // Grupo manual ligado = Edlu montou o cenário na mão: sem decoração automática.
             bool gerarDecoracoes = cfg.grupoCenarioManualNaCena == null;
 
-            // Cratera rasa numa base so (25/12): sorteia UMA base
-            // do lado inimigo a cada partida -- posto neutro do
-            // lado de la (x positivo) ou portal da Sobrevivencia.
-            // Nunca a central do jogador nem a central inimiga.
-            List<BaseController> candidatasCratera =
-                new List<BaseController>();
-            foreach (BaseController b in todasAsBases)
-            {
-                if (b == null || b.ehBaseCentral) continue;
-                if (b.dono == BaseController.Dono.Inimigo ||
-                    (b.dono == BaseController.Dono.Neutro &&
-                     b.transform.position.x > 1f))
-                    candidatasCratera.Add(b);
-            }
-            Vector3? posicaoBaseCratera = candidatasCratera.Count > 0
-                ? candidatasCratera[Random.Range(
-                    0, candidatasCratera.Count)].transform.position
-                : (Vector3?)null;
+            // Cratera de base removida (25/12 20:27): nao
+            // sorteia mais base nenhuma p/ cratera.
+            Vector3? posicaoBaseCratera = null;
 
             // Geração fatiada atrás da tela de carregamento: o
             // progresso do mapa (0..1) entra na faixa 0,10–0,84 da
@@ -1688,11 +1673,17 @@ public class GameManager : MonoBehaviour
             b.OrientarFrentePara(alvoFrente);
         }
 
-        // 7. Barreiras de limite, na altura do relevo de cada lado
-        CriarParedeLimite("Limite_Norte", new Vector3(0f, AlturaSoloAtual(new Vector3(0f, 0f, metadeZ)) + 2f, metadeZ + 1f), new Vector3(tamanhoMundoMapa.x + 4f, 4f, 2f), cfg.materialParedesLimite);
-        CriarParedeLimite("Limite_Sul", new Vector3(0f, AlturaSoloAtual(new Vector3(0f, 0f, -metadeZ)) + 2f, -metadeZ - 1f), new Vector3(tamanhoMundoMapa.x + 4f, 4f, 2f), cfg.materialParedesLimite);
-        CriarParedeLimite("Limite_Leste", new Vector3(metadeX + 1f, AlturaSoloAtual(new Vector3(metadeX, 0f, 0f)) + 2f, 0f), new Vector3(2f, 4f, tamanhoMundoMapa.y + 4f), cfg.materialParedesLimite);
-        CriarParedeLimite("Limite_Oeste", new Vector3(-metadeX - 1f, AlturaSoloAtual(new Vector3(-metadeX, 0f, 0f)) + 2f, 0f), new Vector3(2f, 4f, tamanhoMundoMapa.y + 4f), cfg.materialParedesLimite);
+        // 7. Barreiras de limite na linha da CERCA (25/12
+        // 20:27: "diminui o limite e ir ate a cerca"): a cerca
+        // das bordas fica a 5,2 m da borda do mapa
+        // (MapaTerrenoOrbit.CriarBordasMapa) e as pedras
+        // grandes ficam fora, atras dela. Parede invisivel
+        // com a face interna exatamente na cerca.
+        const float recuoCerca = 5.2f;
+        CriarParedeLimite("Limite_Norte", new Vector3(0f, AlturaSoloAtual(new Vector3(0f, 0f, metadeZ - recuoCerca)) + 2f, metadeZ - recuoCerca + 1f), new Vector3(tamanhoMundoMapa.x, 4f, 2f), cfg.materialParedesLimite);
+        CriarParedeLimite("Limite_Sul", new Vector3(0f, AlturaSoloAtual(new Vector3(0f, 0f, -metadeZ + recuoCerca)) + 2f, -metadeZ + recuoCerca - 1f), new Vector3(tamanhoMundoMapa.x, 4f, 2f), cfg.materialParedesLimite);
+        CriarParedeLimite("Limite_Leste", new Vector3(metadeX - recuoCerca + 1f, AlturaSoloAtual(new Vector3(metadeX - recuoCerca, 0f, 0f)) + 2f, 0f), new Vector3(2f, 4f, tamanhoMundoMapa.y), cfg.materialParedesLimite);
+        CriarParedeLimite("Limite_Oeste", new Vector3(-metadeX + recuoCerca - 1f, AlturaSoloAtual(new Vector3(-metadeX + recuoCerca, 0f, 0f)) + 2f, 0f), new Vector3(2f, 4f, tamanhoMundoMapa.y), cfg.materialParedesLimite);
 
         DefinirProgressoCarregamento(0.88f, "Ajustando as bases no relevo...");
         yield return null;

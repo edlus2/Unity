@@ -1687,8 +1687,9 @@ public class InimigoIA : MonoBehaviour
         Vector2 tamanho = GameManager.Instance != null
             ? GameManager.Instance.TamanhoMapaAtual()
             : new Vector2(180f, 126f);
-        pos.x = Mathf.Clamp(pos.x, -tamanho.x * 0.5f + 2f, tamanho.x * 0.5f - 2f);
-        pos.z = Mathf.Clamp(pos.z, -tamanho.y * 0.5f + 2f, tamanho.y * 0.5f - 2f);
+        // Mesmo limite do jogador: linha da cerca (5,2 m da borda).
+        pos.x = Mathf.Clamp(pos.x, -tamanho.x * 0.5f + 5.2f, tamanho.x * 0.5f - 5.2f);
+        pos.z = Mathf.Clamp(pos.z, -tamanho.y * 0.5f + 5.2f, tamanho.y * 0.5f - 5.2f);
 
         // Mesma regra do jogador: pousado desliza ao redor de
         // decoração/base, voando passa por cima. Ele pousa perto da

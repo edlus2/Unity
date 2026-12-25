@@ -156,7 +156,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
         List<Vector3> casinhas, int indiceMapa,
         Vector3? posicaoBaseCratera)
     {
+        // Cratera de base REMOVIDA (foto 25/12 20:27: "tire a
+        // cratera criada... nao esta ficando bom"): nenhuma
+        // cratera e registrada, entao nao nasce malha, pintura
+        // no chao, rebaixo nem rota pelas entradas -- a base
+        // assenta no terreno normal, como as outras. (A
+        // cratera grande do Mapa 5 e do bioma, nao desta.)
         craterasBases.Clear();
+        return;
         if (casinhas == null || casinhas.Count == 0) return;
         List<Vector2> pontos = new List<Vector2>();
         foreach (Vector3 c in casinhas)
@@ -3940,19 +3947,23 @@ public class MapaTerrenoOrbit : MonoBehaviour
             float comp = comprimentos[lado];
             float dist = distancias[lado];
 
-            // Montanhas/pedras grandes sobre a linha do limite,
-            // sobrepostas, alturas variando: parede natural.
+            // Montanhas/pedras grandes FORA do limite jogavel
+            // (foto 25/12 20:27: limite diminui ate a cerca e
+            // as pedras ficam do lado de fora): centro alem da
+            // borda do mapa, atras da cerca (dist - 5,2), que e
+            // onde a nave/tropa para agora.
             for (float t = -comp + 3f; t <= comp - 3f; t += 7.5f)
             {
-                Vector2 ponto = dir * t - normal * (dist - 1.8f);
+                Vector2 ponto = dir * t - normal * (dist + 1.2f);
                 float y = AlturaSolo(new Vector3(ponto.x, 0f, ponto.y));
                 PedraBarranco(pai,
                     new Vector3(ponto.x, y + 0.4f, ponto.y),
                     2.6f + (float)rng.NextDouble() * 1.5f, rng);
             }
 
-            // Cerca logo dentro das pedras, seguindo o relevo
-            // em trechos curtos (poste + 2 travessas por trecho).
+            // Cerca na linha do limite jogavel (dist - 5,2),
+            // seguindo o relevo em trechos curtos (poste + 2
+            // travessas por trecho). E ate aqui que a nave vai.
             const float trecho = 9f;
             for (float t = -comp + 4f; t < comp - 4f; t += trecho)
             {

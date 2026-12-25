@@ -11065,6 +11065,20 @@ public class HUDXbox : MonoBehaviour
         if (BotaoComSom(rectPausaHud, textoPausaHud, stPausaHud))
             AlternarPausa();
 
+        // Botao provisorio MAPA TODO embaixo do PAUSA (25/12
+        // 20:27): alterna zoom mostrando o mapa inteiro /
+        // zoom normal. So p/ teste, sai depois.
+        Rect rectMapaTodo = new Rect(w - 162f, 110f, 150f, 30f);
+        if (rectMapaTodo.Contains(Event.current.mousePosition))
+            mouseSobreHudBatalha = true;
+        GUIStyle stMapaTodo = new GUIStyle(estiloBotaoGrande);
+        string textoMapaTodo = CameraIsometrica.ZoomMapaTodoAtivo
+            ? "ZOOM NORMAL" : "MAPA TODO";
+        EncolherFonteParaCaber(stMapaTodo,
+            IdiomaOrbit.Traduzir(textoMapaTodo), 142f, 11);
+        if (BotaoComSom(rectMapaTodo, textoMapaTodo, stMapaTodo))
+            CameraIsometrica.AlternarZoomMapaTodo();
+
         // Fila de construção vertical à esquerda (estilo referência).
         DesenharFilaConstrucao(baseJog);
 

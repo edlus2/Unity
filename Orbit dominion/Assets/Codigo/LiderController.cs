@@ -646,9 +646,10 @@ public class LiderController : MonoBehaviour
             OndaVisual.CriarOnda(solo, Color.cyan, 3.2f, 0.3f);
         }
 
-        // Limites sincronizados com o tamanho do mapa configurado no GameManager
-        float limX = (GameManager.Instance != null) ? (GameManager.Instance.tamanhoMundoMapa.x * 0.5f) - 2f : 58f;
-        float limZ = (GameManager.Instance != null) ? (GameManager.Instance.tamanhoMundoMapa.y * 0.5f) - 2f : 40f;
+        // Limite na linha da cerca das bordas (25/12 20:27):
+        // 5,2 m recuado da borda do mapa, pedras fora.
+        float limX = (GameManager.Instance != null) ? (GameManager.Instance.tamanhoMundoMapa.x * 0.5f) - 5.2f : 58f;
+        float limZ = (GameManager.Instance != null) ? (GameManager.Instance.tamanhoMundoMapa.y * 0.5f) - 5.2f : 40f;
 
         novaPos.x = Mathf.Clamp(novaPos.x, -limX, limX);
         novaPos.z = Mathf.Clamp(novaPos.z, -limZ, limZ);
