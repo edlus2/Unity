@@ -106,9 +106,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // base do lado inimigo, sorteada a cada partida pelo
     // GameManager, em todos os mapas -- NUNCA na central do
     // jogador nem na central inimiga, e nao em todas as bases.
-    // Menor e bem mais rasa que a primeira versao (foto: "a
-    // cratera ficou muito grande... tem que ser pouco baixa"):
-    // fundo -0,40, borda +0,28, raio 7,0. DUAS entradas em rampa
+    // Bem menor e quase plana (foto 25/12 18:32: "cratera
+    // muito grande ainda" -- a parede vinha do plato rebaixado
+    // da base contra o morro em volta, nao so do perfil):
+    // fundo -0,12, borda +0,06, raio 5,2, influencia ate ~7,2.
+    // DUAS entradas em rampa
     // -- na frente da base e a direita dela; os outros lados
     // fechados (borda + pedras com obstaculo) e a tropa entra/sai
     // pelas entradas (DestinoTerrestre).
@@ -186,12 +188,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
             frente = frente,
             // Direita de quem olha pela frente (+Z -> +X).
             direita = new Vector2(frente.y, -frente.x),
-            raio = 7.0f
+            raio = 5.2f
         });
     }
 
-    // Perfil da cratera somado ao relevo: fundo -0,40, borda +0,28
-    // (rasa, so um rebaixo -- nao um buraco).
+    // Perfil da cratera somado ao relevo: fundo -0,12, borda +0,06
+    // (so um rebaixo leve -- nao um buraco nem uma parede).
     // Nas entradas (frente/direita) a borda some e o fundo vira
     // rampa suave ate o chao de fora.
     private static float AplicarCraterasBases(Vector2 ponto, float altura)
@@ -201,21 +203,21 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             Vector2 delta = ponto - cratera.centro;
             float r = delta.magnitude;
-            if (r > cratera.raio + 3.5f) continue;
+            if (r > cratera.raio + 2.0f) continue;
             Vector2 direcao = r > 0.01f ? delta / r : cratera.frente;
             float alinhamento = Mathf.Max(
                 Vector2.Dot(direcao, cratera.frente),
                 Vector2.Dot(direcao, cratera.direita));
             float abertura = Mathf.SmoothStep(0.70f, 0.92f, alinhamento);
-            float fundo = -0.40f * (1f - Mathf.SmoothStep(
-                cratera.raio - 2.4f, cratera.raio + 0.4f, r));
+            float fundo = -0.12f * (1f - Mathf.SmoothStep(
+                cratera.raio - 1.6f, cratera.raio + 0.3f, r));
             fundo *= 1f - abertura * 0.88f * Mathf.SmoothStep(
-                cratera.raio - 2.8f, cratera.raio + 0.9f, r);
-            float borda = 0.28f * Mathf.Exp(
-                -Mathf.Pow((r - cratera.raio) / 1.15f, 2f))
+                cratera.raio - 1.9f, cratera.raio + 0.6f, r);
+            float borda = 0.06f * Mathf.Exp(
+                -Mathf.Pow((r - cratera.raio) / 0.8f, 2f))
                 * (1f - abertura);
-            float saia = 0.10f * Mathf.Exp(
-                -Mathf.Pow((r - (cratera.raio + 1.7f)) / 1.5f, 2f))
+            float saia = 0.02f * Mathf.Exp(
+                -Mathf.Pow((r - (cratera.raio + 1.0f)) / 0.9f, 2f))
                 * (1f - abertura * 0.7f);
             resultado += fundo + borda + saia;
         }
@@ -1188,8 +1190,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     float dist = Vector2.Distance(ponto, new Vector2(casinha.x, casinha.z));
                     if (dist < 19f)
                     {
-                        float alturaPlato = AmostrarGrade(alturasBrutas, new Vector2(casinha.x, casinha.z)) * 0.45f;
-                        float peso = 1f - Mathf.SmoothStep(8.5f, 19f, dist);
+                        // Base da cratera: plato mais alto e curto.
+                        // O plato comum (0,45 da altura bruta ate
+                        // 19 m) rebaixava a base contra o morro em
+                        // volta e a foto mostrava uma parede gigante
+                        // ao redor -- era isso, nao o perfil raso.
+                        bool ehCratera = false;
+                        foreach (BaseCratera cratera in craterasBases)
+                            if (Vector2.Distance(
+                                    new Vector2(casinha.x, casinha.z),
+                                    cratera.centro) < 0.5f)
+                                ehCratera = true;
+                        float alturaPlato = AmostrarGrade(alturasBrutas, new Vector2(casinha.x, casinha.z))
+                            * (ehCratera ? 0.85f : 0.45f);
+                        float peso = ehCratera
+                            ? 1f - Mathf.SmoothStep(5.5f, 12f, dist)
+                            : 1f - Mathf.SmoothStep(8.5f, 19f, dist);
                         altura = Mathf.Lerp(altura, alturaPlato, peso);
                     }
                 }
@@ -1215,8 +1231,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // o aplainamento na parede: a base assenta pela altura do
         // centro e a pegada inteira precisa estar nessa altura.
         // Fundo plano ate 6,5 m, fundindo ate 11 m. Na base da
-        // cratera rasa o plano e menor (4,3 m, fundindo ate
-        // 5,9 m) para nao apagar a borda em 7,0 m. Posto do
+        // cratera o plano e menor (4,0 m, fundindo ate 4,7 m)
+        // para nao apagar a borda em 5,2 m. Posto do
         // meio da ponte fora: embaixo dele e o canion vazio.
         {
             float[,] antesReplano = (float[,])alturas.Clone();
@@ -1231,8 +1247,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 foreach (BaseCratera cratera in craterasBases)
                     if (Vector2.Distance(centroBase, cratera.centro) < 0.5f)
                         ehBaseCratera = true;
-                float raioPlano = ehBaseCratera ? 4.3f : 6.5f;
-                float raioFusao = ehBaseCratera ? 5.9f : 11f;
+                float raioPlano = ehBaseCratera ? 4.0f : 6.5f;
+                float raioFusao = ehBaseCratera ? 4.7f : 11f;
                 int raioPx = Mathf.CeilToInt(11f / gradePasso.x) + 1;
                 int cx = Mathf.RoundToInt(
                     (casinha.x - gradeOrigem.x) / gradePasso.x);
@@ -3415,9 +3431,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 Vector2 entrada = MelhorEntradaCratera(cratera, a, d);
                 Vector2 dentro = cratera.centro +
-                    entrada * (cratera.raio - 2.4f);
+                    entrada * (cratera.raio - 1.8f);
                 Vector2 fora = cratera.centro +
-                    entrada * (cratera.raio + 2.8f);
+                    entrada * (cratera.raio + 2.0f);
                 ponto = Vector2.Distance(a, dentro) > 1.8f &&
                         distAtual < cratera.raio - 2.2f
                     ? new Vector3(dentro.x, atual.y, dentro.y)
@@ -3429,9 +3445,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 Vector2 entrada = MelhorEntradaCratera(cratera, a, d);
                 Vector2 fora = cratera.centro +
-                    entrada * (cratera.raio + 2.8f);
+                    entrada * (cratera.raio + 2.0f);
                 Vector2 dentro = cratera.centro +
-                    entrada * (cratera.raio - 2.4f);
+                    entrada * (cratera.raio - 1.8f);
                 ponto = Vector2.Distance(a, fora) > 1.8f
                     ? new Vector3(fora.x, atual.y, fora.y)
                     : new Vector3(dentro.x, atual.y, dentro.y);
@@ -3454,7 +3470,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float angulo = anguloAtual + passoAngular;
                 Vector2 contorno = cratera.centro + new Vector2(
                     Mathf.Cos(angulo), Mathf.Sin(angulo)) *
-                    (cratera.raio + 2.8f);
+                    (cratera.raio + 2.0f);
                 ponto = new Vector3(contorno.x, atual.y, contorno.y);
                 return true;
             }
@@ -3471,7 +3487,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         foreach (Vector2 entrada in entradas)
         {
             Vector2 fora = cratera.centro +
-                entrada * (cratera.raio + 2.8f);
+                entrada * (cratera.raio + 2.0f);
             float custo = Vector2.Distance(atual, fora) +
                           Vector2.Distance(fora, destino);
             if (custo < melhorCusto)
@@ -3688,9 +3704,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             System.Random rngCratera = new System.Random(20261225 + indiceMapa * 733);
             foreach (BaseCratera cratera in craterasBases)
             {
-                float giroInicial = (float)rngCratera.NextDouble() * 0.50f;
+                float giroInicial = (float)rngCratera.NextDouble() * 0.65f;
                 for (float angulo = giroInicial; angulo < Mathf.PI * 2f;
-                     angulo += 0.50f)
+                     angulo += 0.65f)
                 {
                     Vector2 direcao = new Vector2(
                         Mathf.Cos(angulo), Mathf.Sin(angulo));
@@ -3706,10 +3722,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
                             larguraEstrada * 0.5f + 1.8f)
                         continue; // estrada passando = abertura
                     Vector3 pos = new Vector3(ponto.x,
-                        AlturaSolo(new Vector3(ponto.x, 0f, ponto.y)) + 0.25f,
+                        AlturaSolo(new Vector3(ponto.x, 0f, ponto.y)) + 0.12f,
                         ponto.y);
-                    float escala = 1.20f +
-                        (float)rngCratera.NextDouble() * 0.35f;
+                    float escala = 0.65f +
+                        (float)rngCratera.NextDouble() * 0.20f;
                     PedraBarranco(pai, pos, escala, rngCratera);
                 }
             }
