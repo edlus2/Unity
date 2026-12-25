@@ -3856,20 +3856,49 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Ruina, Cogumelo, Tronco, Lagoa, Craterinha, PocoLava, Flor, Antena
     }
 
-    private static string ArquivoDecoracao(TipoDecoracao tipo)
+    private static string ArquivoDecoracao(TipoDecoracao tipo, int indiceMapa)
     {
         switch (tipo)
         {
-            case TipoDecoracao.Arvore: return "Modelos3D/Decoracao_Arvore";
-            case TipoDecoracao.Pinheiro: return "Modelos3D/Decoracao_Pinheiro";
-            case TipoDecoracao.Arbusto: return "Modelos3D/Decoracao_Arbusto";
+            // Modelos novos do Drive (24/12) tem prioridade; o nome
+            // antigo so entra se o novo nao existir no projeto.
+            // ExisteModelo usa cache, entao checar por decoracao e barato.
+            case TipoDecoracao.Arvore:
+                // Mapa 1 (Planicie): fantasia nova primeiro, depois a
+                // arvore nova, depois os antigos (fantasia e Tripo).
+                if (indiceMapa == 0 && ModeloOrbit.ExisteModelo(
+                        "Modelos3D/Decoracao_ArvoreFantasiaNova"))
+                    return "Modelos3D/Decoracao_ArvoreFantasiaNova";
+                if (ModeloOrbit.ExisteModelo(
+                        "Modelos3D/Decoracao_ArvoreNova"))
+                    return "Modelos3D/Decoracao_ArvoreNova";
+                if (indiceMapa == 0 && ModeloOrbit.ExisteModelo(
+                        "Modelos3D/Decoracao_ArvoreFantasia"))
+                    return "Modelos3D/Decoracao_ArvoreFantasia";
+                return "Modelos3D/Decoracao_Arvore";
+            case TipoDecoracao.Pinheiro:
+                return ModeloOrbit.ExisteModelo(
+                        "Modelos3D/Decoracao_PinheiroNovo")
+                    ? "Modelos3D/Decoracao_PinheiroNovo"
+                    : "Modelos3D/Decoracao_Pinheiro";
+            case TipoDecoracao.Arbusto:
+                // Com o ArbustoNovo no projeto, o arbusto antigo
+                // nunca nasce: o arquivo devolvido e sempre o novo.
+                return ModeloOrbit.ExisteModelo(
+                        "Modelos3D/Decoracao_ArbustoNovo")
+                    ? "Modelos3D/Decoracao_ArbustoNovo"
+                    : "Modelos3D/Decoracao_Arbusto";
             case TipoDecoracao.Pedra: return "Modelos3D/Decoracao_Pedra";
             case TipoDecoracao.Cacto: return "Modelos3D/Decoracao_Cacto";
             case TipoDecoracao.Osso: return "Modelos3D/Decoracao_Osso";
             case TipoDecoracao.Cristal: return "Modelos3D/Decoracao_Cristal";
             case TipoDecoracao.Ruina: return "Modelos3D/Decoracao_Ruina";
             case TipoDecoracao.Cogumelo: return "Modelos3D/Decoracao_Cogumelo";
-            case TipoDecoracao.Tronco: return "Modelos3D/Decoracao_Tronco";
+            case TipoDecoracao.Tronco:
+                return ModeloOrbit.ExisteModelo(
+                        "Modelos3D/Decoracao_TroncoNovo")
+                    ? "Modelos3D/Decoracao_TroncoNovo"
+                    : "Modelos3D/Decoracao_Tronco";
             default: return null; // lagoa/craterinha/lava/flor/antena: só primitiva
         }
     }
@@ -4065,14 +4094,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             posicao, RaioObstaculoDecoracao(tipo) * escala);
 
         // FBX plugável do Edlu tem prioridade sobre a primitiva composta.
-        string arquivo = ArquivoDecoracao(tipo);
-        // Arvore do pacote Fantasy Forest (24/12): so no Mapa 1
-        // (Planicie), sem apagar a Decoracao_Arvore do Tripo dos
-        // outros mapas. Sem o FBX novo, cai na arvore de sempre.
-        if (tipo == TipoDecoracao.Arvore && indiceMapa == 0 &&
-            ModeloOrbit.ExisteModelo(
-                "Modelos3D/Decoracao_ArvoreFantasia"))
-            arquivo = "Modelos3D/Decoracao_ArvoreFantasia";
+        // A preferencia pelos modelos novos (e, no Mapa 1, pela
+        // ArvoreFantasiaNova) fica dentro de ArquivoDecoracao.
+        string arquivo = ArquivoDecoracao(tipo, indiceMapa);
         if (arquivo != null)
         {
             GameObject modelo = ModeloOrbit.PlugarEmPosicao(pai, arquivo, posicao, rotacaoY,
