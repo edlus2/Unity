@@ -1483,24 +1483,60 @@ public class GameManager : MonoBehaviour
             foreach (BaseController b in listaBases)
                 if (b != null && !b.ehBaseCentral && b.gameObject.activeInHierarchy) postosAtivos.Add(b);
 
+            // 5 bases neutras em todos os mapas (foto 25/12
+            // 19:47, item 5): a cena tem 3 postos; os que faltam
+            // nascem como clone do modelo, com nome Posto_Extra_
+            // (a limpeza da arena ja apaga os clones entre
+            // partidas, igual aos portais da Sobrevivencia).
+            // Sobrevivencia nao entra aqui: la os postos sao os
+            // portais da horda, na quantidade da tela de preparo.
+            if (modeloPosto != null)
+            {
+                int numeroExtra = 1;
+                while (postosAtivos.Count < 5)
+                {
+                    GameObject extra = Instantiate(
+                        modeloPosto.gameObject,
+                        new Vector3(0f, 0.5f, 0f),
+                        Quaternion.identity);
+                    extra.name = "Posto_Extra_" + numeroExtra++;
+                    extra.SetActive(true);
+                    BaseController bcExtra =
+                        extra.GetComponent<BaseController>();
+                    bcExtra.ehBaseCentral = false;
+                    bcExtra.dono = BaseController.Dono.Neutro;
+                    bcExtra.vidaMaxima =
+                        modoSelecionado == ModoJogo.CampanhaFases
+                        ? 450f * (1f + (faseCampanhaAtual - 1) * 0.04f)
+                        : 450f;
+                    bcExtra.vidaAtual = bcExtra.vidaMaxima;
+                    bcExtra.defensoresVivos.Clear();
+                    postosAtivos.Add(bcExtra);
+                    listaBases.Add(bcExtra);
+                }
+            }
+
             if (postosAtivos.Count > 0)
             {
+                // 5 postos simetricos (2 de cada lado + centro),
+                // com a identidade de cada mapa no desenho:
+                // Planicie em X, Lua em cruz, Pantano em losango
+                // aberto. Simetria = nenhum lado nasce com posto
+                // a mais; o centro e o disputado.
                 Vector3[][] formacoesPostos = new Vector3[][]
                 {
-                    new Vector3[] { new Vector3(-distPostoX, 0.5f,  distPostoZ), new Vector3( distPostoX, 0.5f, -distPostoZ), new Vector3(0f, 0.5f, 0f) },
-                    new Vector3[] { new Vector3(0f, 0.5f,  distPostoZ * 1.15f),  new Vector3(0f, 0.5f, -distPostoZ * 1.15f),  new Vector3(0f, 0.5f, 0f) },
-                    new Vector3[] { new Vector3(-distPostoX, 0.5f, -distPostoZ), new Vector3( distPostoX, 0.5f,  distPostoZ), new Vector3(0f, 0.5f, distPostoZ) },
-                    new Vector3[] { new Vector3(-distPostoX, 0.5f,  0f),         new Vector3( distPostoX, 0.5f,  0f),         new Vector3(0f, 0.5f, -distPostoZ) },
-                    new Vector3[] { new Vector3(-distPostoX * 1.2f, 0.5f, distPostoZ), new Vector3(distPostoX * 1.2f, 0.5f, distPostoZ), new Vector3(0f, 0.5f, -distPostoZ) }
+                    new Vector3[] { new Vector3(-distPostoX, 0.5f,  distPostoZ), new Vector3( distPostoX, 0.5f, -distPostoZ), new Vector3(-distPostoX, 0.5f, -distPostoZ), new Vector3( distPostoX, 0.5f,  distPostoZ), new Vector3(0f, 0.5f, 0f) },
+                    new Vector3[] { new Vector3(0f, 0.5f, 0f), new Vector3(-distPostoX, 0.5f, distPostoZ), new Vector3(distPostoX, 0.5f, -distPostoZ), new Vector3(-distPostoX, 0.5f, -distPostoZ), new Vector3(distPostoX, 0.5f, distPostoZ) },
+                    new Vector3[] { new Vector3(-distPostoX, 0.5f, 0f), new Vector3( distPostoX, 0.5f, 0f), new Vector3(0f, 0.5f,  distPostoZ * 1.15f), new Vector3(0f, 0.5f, -distPostoZ * 1.15f), new Vector3(0f, 0.5f, 0f) },
+                    new Vector3[] { new Vector3(-distPostoX * 1.15f, 0.5f,  distPostoZ * 0.8f), new Vector3( distPostoX * 1.15f, 0.5f, -distPostoZ * 0.8f), new Vector3(-distPostoX * 1.15f, 0.5f, -distPostoZ * 0.8f), new Vector3( distPostoX * 1.15f, 0.5f,  distPostoZ * 0.8f), new Vector3(0f, 0.5f, 0f) },
+                    new Vector3[] { new Vector3(0f, 0.5f, 0f), new Vector3(-distPostoX * 1.05f, 0.5f, distPostoZ * 0.82f), new Vector3(distPostoX * 1.05f, 0.5f, distPostoZ * 0.82f), new Vector3(-distPostoX * 1.05f, 0.5f, -distPostoZ * 0.82f), new Vector3(distPostoX * 1.05f, 0.5f, -distPostoZ * 0.82f) }
                 };
 
                 Vector3[] layoutEscolhido = formacoesPostos[idxMapa % formacoesPostos.Length];
-                // Mapa 2 (ponte): posto neutro no meio da ponte, um de cada lado.
-                if (idxMapa == 1)
-                    layoutEscolhido = new Vector3[] { new Vector3(0f, 0.5f, 0f), new Vector3(-distPostoX, 0.5f, distPostoZ), new Vector3(distPostoX, 0.5f, -distPostoZ) };
-                // Mapa 5 (cratera): posto neutro no fundo da cratera, rua em rampa até ele.
-                if (idxMapa == 4)
-                    layoutEscolhido = new Vector3[] { new Vector3(0f, 0.5f, 0f), new Vector3(-distPostoX * 1.2f, 0.5f, distPostoZ), new Vector3(distPostoX * 1.2f, 0.5f, distPostoZ) };
+                // Mapa 5 (cratera): centro no fundo + 4 na parede
+                // interna, mais para dentro que antes (foto
+                // 25/12: base da parede com metade voando -- a
+                // posicao antiga caia na parte mais ingreme).
                 for (int i = 0; i < postosAtivos.Count; i++)
                 {
                     postosAtivos[i].transform.position = layoutEscolhido[i % layoutEscolhido.Length];
