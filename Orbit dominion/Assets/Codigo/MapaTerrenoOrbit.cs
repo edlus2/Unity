@@ -396,6 +396,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
         parametros.tamanhoMapa = tamanhoMapa;
         parametros.alturaMorros = alturaMorros;
         parametros.semente = semente;
+        // Referencia 25/12 (foto 1 x foto 2): o campo atual e
+        // ralo (90 decoracoes num mapa de 180x126). Adensa por
+        // qualidade -- Baixa (Xbox) sobe pouco, Alta dobra.
+        OpcoesOrbit.GarantirCarregado();
+        float fatorDecoracao = OpcoesOrbit.qualidadeGrafica <= 0 ? 1.35f
+            : OpcoesOrbit.qualidadeGrafica >= 2 ? 2.3f : 1.8f;
+        quantidadeDecoracoes = Mathf.Min(240,
+            Mathf.RoundToInt(quantidadeDecoracoes * fatorDecoracao));
         parametros.quantidadeDecoracoes = quantidadeDecoracoes;
         parametros.larguraEstrada = larguraEstrada;
         parametros.gerarDecoracoes = gerarDecoracoes;
@@ -582,20 +590,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
             default: // 0 Planície: dia claro e limpo
                 corSol = new Color(1f, 0.97f, 0.90f);
-                intensidadeSol = 1.30f;
+                intensidadeSol = 1.38f;
                 forcaSombra = 0.92f;
                 anguloSol = new Vector3(38f, -42f, 0f); // sol lateral (foto referencia)
                 corNeblina = new Color(0.72f, 0.84f, 0.95f);
-                neblinaInicio = 110f;
-                neblinaFim = 260f;
+                neblinaInicio = 150f;
+                neblinaFim = 330f;
                 corCeuTopo = new Color(0.36f, 0.58f, 0.92f);
                 corHorizonte = new Color(0.78f, 0.86f, 0.92f);
                 exposicaoCeu = 1.12f;
                 espessuraAtmosfera = 0.90f;
                 tamanhoSolCeu = 0.045f;
-                ambienteCeu = new Color(0.38f, 0.52f, 0.66f);
-                ambienteMeio = new Color(0.40f, 0.50f, 0.42f);
-                ambienteChao = new Color(0.24f, 0.34f, 0.20f);
+                // Ambiente mais baixo = verde rico e sombra
+                // marcada da referencia (foto 1), sem lavar.
+                ambienteCeu = new Color(0.32f, 0.44f, 0.56f);
+                ambienteMeio = new Color(0.33f, 0.42f, 0.35f);
+                ambienteChao = new Color(0.19f, 0.28f, 0.16f);
                 break;
         }
 
@@ -756,7 +766,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 return;
             case 4: // Cratera: poucas nuvens escuras de cinza, vento cruzado
                 quantidade = 7;
-                corNuvem = new Color(0.32f, 0.28f, 0.28f, 0.50f);
+                corNuvem = new Color(0.32f, 0.28f, 0.28f, 0.34f);
                 alturaBase = 34f;
                 vento = new Vector2(1f, 0.45f);
                 velocidadeVento = 1.15f;
@@ -780,15 +790,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
             case 1: // Deserto: nuvens altas e ralas, vento rápido
                 quantidade = 8;
-                corNuvem = new Color(1f, 0.96f, 0.90f, 0.42f);
+                corNuvem = new Color(1f, 0.96f, 0.90f, 0.26f);
                 alturaBase = 38f;
                 vento = new Vector2(1f, -0.30f);
                 velocidadeVento = 1.45f;
                 break;
             default: // Planície
-                quantidade = 14;
-                corNuvem = new Color(1f, 1f, 1f, 0.55f);
-                alturaBase = 32f;
+                quantidade = 10;
+                corNuvem = new Color(1f, 1f, 1f, 0.30f);
+                alturaBase = 36f;
                 vento = new Vector2(1f, 0.18f);
                 velocidadeVento = 1f;
                 break;
@@ -802,7 +812,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // Barriga da nuvem: mesmo tom, mais escuro (volume sem sombra real).
         Color corBarriga = new Color(
             corNuvem.r * 0.78f, corNuvem.g * 0.80f, corNuvem.b * 0.86f,
-            corNuvem.a);
+            corNuvem.a * 0.85f);
         Material materialBarriga = ModeloOrbit.MaterialTransparente(corBarriga);
 
         for (int i = 0; i < quantidade; i++)
@@ -817,24 +827,34 @@ public class MapaTerrenoOrbit : MonoBehaviour
             nuvem.transform.rotation = Quaternion.Euler(0f,
                 -Mathf.Atan2(vento.y, vento.x) * Mathf.Rad2Deg, 0f);
 
-            int bolas = 4 + rng.Next(3);
-            float escalaNuvem = 1.6f + (float)rng.NextDouble() * 2.2f;
+            // Foto 25/12: nuvem atual = elipse branca chapada e
+            // opaca; referencia = fiapos macios translucidos.
+            // Muitas bolas pequenas em cupula, alfa baixo: a
+            // borda dissolve em vez de recortar um disco.
+            int bolas = 8 + rng.Next(5);
+            float escalaNuvem = 1.0f + (float)rng.NextDouble() * 1.3f;
             for (int b = 0; b < bolas; b++)
             {
                 GameObject bola = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 bola.name = "Bola_Nuvem";
                 Object.Destroy(bola.GetComponent<Collider>());
                 bola.transform.SetParent(nuvem.transform, false);
-                float alturaBola = (float)rng.NextDouble() * 0.9f * escalaNuvem;
+                float fracBola = bolas > 1
+                    ? (b / (float)(bolas - 1)) * 2f - 1f : 0f;
+                float alturaBola = (1f - fracBola * fracBola)
+                    * 0.85f * escalaNuvem
+                    + (float)rng.NextDouble() * 0.35f * escalaNuvem;
                 bola.transform.localPosition = new Vector3(
-                    (b - (bolas - 1) * 0.5f) * 2.6f * escalaNuvem * 0.62f,
+                    fracBola * 4.6f * escalaNuvem
+                        + (float)(rng.NextDouble() - 0.5) * 1.2f * escalaNuvem,
                     alturaBola,
-                    (float)(rng.NextDouble() * 2.0 - 1.0) * 1.4f * escalaNuvem);
-                float raio = (2.2f + (float)rng.NextDouble() * 2.4f) * escalaNuvem;
-                bola.transform.localScale = new Vector3(raio * 1.5f, raio * 0.52f, raio);
+                    (float)(rng.NextDouble() * 2.0 - 1.0) * 1.15f * escalaNuvem);
+                float raio = (1.35f + (float)rng.NextDouble() * 1.35f)
+                    * escalaNuvem * (1.15f - Mathf.Abs(fracBola) * 0.35f);
+                bola.transform.localScale = new Vector3(raio * 1.45f, raio * 0.62f, raio);
                 MeshRenderer mr = bola.GetComponent<MeshRenderer>();
                 // Bolas de baixo = barriga sombreada; as de cima pegam o sol.
-                mr.sharedMaterial = alturaBola < 0.45f * escalaNuvem
+                mr.sharedMaterial = alturaBola < 0.40f * escalaNuvem
                     ? materialBarriga
                     : materialNuvem;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -3086,6 +3106,23 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     externaEstrada.g = Mathf.Clamp01((externaEstrada.g - 0.5f) * 1.25f + 0.5f);
                     externaEstrada.b = Mathf.Clamp01((externaEstrada.b - 0.5f) * 1.25f + 0.5f);
                     cor = Color.Lerp(cor, externaEstrada, 0.97f);
+                    // Referencia 25/12: sulcos de pneu bem marcados
+                    // sobre a foto (a foto sozinha lava no mip).
+                    if (!asfalto)
+                    {
+                        float ondulaFoto = (RuidoFbm(v * 7f, 3.7f,
+                            818 + indiceMapa, 2) - 0.5f) * 0.07f;
+                        float sulcoFoto =
+                            Mathf.Exp(-Mathf.Pow((u - (0.29f + ondulaFoto)) / 0.050f, 2f)) +
+                            Mathf.Exp(-Mathf.Pow((u - (0.71f + ondulaFoto)) / 0.050f, 2f));
+                        cor = Color.Lerp(cor, corTerraEscura * 0.55f,
+                            Mathf.Clamp01(sulcoFoto) * 0.55f);
+                        float bermaFoto =
+                            Mathf.Exp(-Mathf.Pow((u - (0.205f + ondulaFoto)) / 0.028f, 2f)) +
+                            Mathf.Exp(-Mathf.Pow((u - (0.795f + ondulaFoto)) / 0.028f, 2f));
+                        cor = Color.Lerp(cor, corTerra * 1.18f,
+                            Mathf.Clamp01(bermaFoto) * 0.30f);
+                    }
                     float lumEstrada = externaEstrada.r * 0.299f
                         + externaEstrada.g * 0.587f + externaEstrada.b * 0.114f;
                     relevoEstrada[py * largura + px] += (lumEstrada - 0.42f) * 0.9f;
@@ -3952,13 +3989,68 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // as pedras ficam do lado de fora): centro alem da
             // borda do mapa, atras da cerca (dist - 5,2), que e
             // onde a nave/tropa para agora.
-            for (float t = -comp + 3f; t <= comp - 3f; t += 7.5f)
+            // Referencia 25/12: anel continuo de montanha (pedras
+            // sobrepostas, nao bolas espacadas) + fileira de
+            // arvores atras, fechando o limite. Baixa adensa
+            // menos (Xbox); Media/Alta fecham o anel.
+            OpcoesOrbit.GarantirCarregado();
+            float passoPedra = OpcoesOrbit.qualidadeGrafica <= 0
+                ? 6.2f : 4.6f;
+            for (float t = -comp + 2f; t <= comp - 2f; t += passoPedra)
             {
-                Vector2 ponto = dir * t - normal * (dist + 1.2f);
+                float tj = t + (float)(rng.NextDouble() - 0.5) * 1.6f;
+                Vector2 ponto = dir * tj - normal * (dist + 1.6f);
                 float y = AlturaSolo(new Vector3(ponto.x, 0f, ponto.y));
                 PedraBarranco(pai,
                     new Vector3(ponto.x, y + 0.4f, ponto.y),
-                    2.6f + (float)rng.NextDouble() * 1.5f, rng);
+                    3.1f + (float)rng.NextDouble() * 1.8f, rng);
+            }
+            // Segunda fileira, maior e mais atras (profundidade
+            // de serra nos cantos/fundo, como na referencia).
+            for (float t = -comp + 5f; t <= comp - 5f; t += 11f)
+            {
+                float tj = t + (float)(rng.NextDouble() - 0.5) * 3f;
+                Vector2 ponto = dir * tj - normal * (dist + 7.5f);
+                float y = AlturaSolo(new Vector3(ponto.x, 0f, ponto.y));
+                PedraBarranco(pai,
+                    new Vector3(ponto.x, y + 0.2f, ponto.y),
+                    4.6f + (float)rng.NextDouble() * 2.2f, rng);
+            }
+            // Fileira de arvores/props do bioma atras da cerca,
+            // entre as pedras: e ela que vende "nao passa".
+            float passoArvore = OpcoesOrbit.qualidadeGrafica <= 0
+                ? 9f : 6f;
+            int numeroArvoreBorda = 700 + lado * 200;
+            for (float t = -comp + 3f; t <= comp - 3f; t += passoArvore)
+            {
+                if (rng.NextDouble() < 0.18) continue; // respiro
+                float tj = t + (float)(rng.NextDouble() - 0.5) * 2.4f;
+                Vector2 ponto = dir * tj - normal * (dist + 4.4f
+                    + (float)rng.NextDouble() * 1.6f);
+                TipoDecoracao tipoBorda =
+                    indiceMapa == 1 ? TipoDecoracao.Cacto
+                    : indiceMapa == 2 ? TipoDecoracao.Cristal
+                    : indiceMapa == 4 ? TipoDecoracao.Tronco
+                    : (numeroArvoreBorda % 2 == 0
+                        ? TipoDecoracao.Pinheiro
+                        : TipoDecoracao.Arvore);
+                string arquivoBorda = ArquivoDecoracao(
+                    tipoBorda, indiceMapa, numeroArvoreBorda);
+                numeroArvoreBorda++;
+                if (arquivoBorda == null) continue;
+                float y = AlturaSolo(new Vector3(ponto.x, 0f, ponto.y));
+                ModeloOrbit.PlugarEmPosicao(pai, arquivoBorda,
+                    new Vector3(ponto.x, y - 0.15f, ponto.y),
+                    (float)rng.NextDouble() * 360f,
+                    new ModeloOrbit.Opcoes
+                    {
+                        nomeSuporte = "Borda_Arvore",
+                        tamanhoAlvo = AlturaAlvoDecoracao(tipoBorda)
+                            * (1.25f + (float)rng.NextDouble() * 0.45f),
+                        usarAltura = true,
+                        ancoragem = ModeloOrbit.Ancoragem.Base,
+                        giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                    });
             }
 
             // Cerca na linha do limite jogavel (dist - 5,2),
@@ -5028,6 +5120,58 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         posPedra2.y);
                     PedraBarranco(pai, posPedra,
                         1.8f + (float)rngPedra.NextDouble() * 1.2f, rngPedra);
+                }
+            }
+
+            // Pedrinhas assentadas nas margens da estrada
+            // (referencia 25/12: borda viva, nao fita lisa sobre
+            // a grama). Sem obstaculo: e so leitura visual.
+            {
+                System.Random rngMargem = new System.Random(
+                    20261227 + numero * 613 + indiceMapa * 71);
+                float desdePedra = 3f;
+                int ladoPedraMargem = 1;
+                for (int sIdx = 1; sIdx + 1 < centros.Count; sIdx++)
+                {
+                    desdePedra -= Vector2.Distance(
+                        centros[sIdx - 1], centros[sIdx]);
+                    if (desdePedra > 0f) continue;
+                    desdePedra = 5.5f + (float)rngMargem.NextDouble() * 3.5f;
+                    Vector2 dirM = (centros[sIdx + 1]
+                        - centros[sIdx - 1]).normalized;
+                    Vector2 perpM = new Vector2(-dirM.y, dirM.x);
+                    Vector2 posM = centros[sIdx] + perpM
+                        * ladoPedraMargem * (larguraEstrada * 0.5f
+                            + 0.55f + (float)rngMargem.NextDouble() * 0.7f);
+                    ladoPedraMargem = -ladoPedraMargem;
+                    if (indiceMapa == 1 && Mathf.Abs(posM.x) < 34f
+                        && Mathf.Abs(posM.y) < 10f) continue;
+                    float escM = 0.35f
+                        + (float)rngMargem.NextDouble() * 0.55f;
+                    GameObject pedrinha = GameObject.CreatePrimitive(
+                        PrimitiveType.Sphere);
+                    pedrinha.name = "Pedra_Margem_Estrada";
+                    Destroy(pedrinha.GetComponent<Collider>());
+                    pedrinha.transform.SetParent(pai, false);
+                    pedrinha.transform.position = new Vector3(posM.x,
+                        AlturaSolo(new Vector3(posM.x, 0f, posM.y))
+                            + escM * 0.18f, posM.y);
+                    pedrinha.transform.rotation = Quaternion.Euler(
+                        (float)rngMargem.NextDouble() * 40f - 20f,
+                        (float)rngMargem.NextDouble() * 360f,
+                        (float)rngMargem.NextDouble() * 40f - 20f);
+                    pedrinha.transform.localScale = new Vector3(
+                        escM * 1.5f, escM * 0.75f, escM * 1.15f);
+                    MeshRenderer mrM =
+                        pedrinha.GetComponent<MeshRenderer>();
+                    if (mrM != null)
+                    {
+                        float tomM = 0.8f
+                            + (float)rngMargem.NextDouble() * 0.4f;
+                        mrM.sharedMaterial = MaterialEstrutura(
+                            new Color(0.42f * tomM, 0.38f * tomM,
+                                0.34f * tomM));
+                    }
                 }
             }
 
