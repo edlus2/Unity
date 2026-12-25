@@ -1024,8 +1024,12 @@ public static class ModeloOrbit
                 if (opcoes.nomeModelo != null &&
                     opcoes.nomeModelo.StartsWith("Decoracao_") &&
                     material.shader != null &&
-                    !material.shader.name.StartsWith(
-                        "Universal Render Pipeline"))
+                    (!material.shader.name.StartsWith(
+                        "Universal Render Pipeline") ||
+                     // Antena OBJ sem textura: converter sempre
+                     // para ganhar metal fosco e cor do MTL,
+                     // mesmo se o Unity importar ja em URP.
+                     opcoes.nomeModelo.Contains("Antena")))
                 {
                     materiais[m] = MaterialDecoracaoUrp(material, opcoes.nomeModelo);
                     mudou = true;
@@ -1091,6 +1095,10 @@ public static class ModeloOrbit
              nomeModelo == "Decoracao_ArbustoNovo");
         bool cristalLua = nomeModelo == "Decoracao_CristalLua";
         bool cristalCratera = nomeModelo == "Decoracao_CristalCratera";
+        // Antena do Drive vem sem textura (as mat*_c.jpg nao
+        // estavam na pasta): cor solida do MTL, metal fosco.
+        bool antena = nomeModelo != null &&
+            nomeModelo.Contains("Antena");
         if (cristalLua || cristalCratera)
         {
             // Mapa de emissao do pacote vira base+emissao: e a
@@ -1160,10 +1168,12 @@ public static class ModeloOrbit
         }
         if (material.HasProperty("_Smoothness"))
             material.SetFloat("_Smoothness",
-                (cristalLua || cristalCratera) ? 0.85f : 0f);
+                (cristalLua || cristalCratera) ? 0.85f
+                : antena ? 0.45f : 0f);
         if (material.HasProperty("_Metallic"))
             material.SetFloat("_Metallic",
-                (cristalLua || cristalCratera) ? 0.1f : 0f);
+                (cristalLua || cristalCratera) ? 0.1f
+                : antena ? 0.35f : 0f);
         cacheMateriaisTextura[chave] = material;
         return material;
     }
