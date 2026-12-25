@@ -997,7 +997,9 @@ public static class ModeloOrbit
                 // Arvore do Drive (Mobile ForestVision): material
                 // antigo do Built-in (Nature/Tree) fica rosa no URP.
                 // Converte para URP Lit mantendo o atlas (_MainTex),
-                // com recorte alfa das folhas e dois lados.
+                // com recorte alfa das folhas e dois lados. O
+                // StartsWith("Decoracao_") cobre tambem os nomes
+                // novos Decoracao_*Nova / Decoracao_*Novo.
                 if (opcoes.nomeModelo != null &&
                     opcoes.nomeModelo.StartsWith("Decoracao_") &&
                     material.shader != null &&
@@ -1059,8 +1061,27 @@ public static class ModeloOrbit
             if (material.HasProperty("_MainTex"))
                 material.SetTexture("_MainTex", textura);
         }
+        // Foto de 24/12: o pinheiro novo do Drive veio muito
+        // escuro, quase preto. O atlas dele ja e escuro, entao a
+        // cor base entra como multiplicador ACIMA de 1 (verde um
+        // pouco mais forte) para clarear a copa sem trocar a
+        // textura; 1,45-1,6 clareia sem estourar no sol.
         if (material.HasProperty("_BaseColor"))
-            material.SetColor("_BaseColor", Color.white);
+            material.SetColor("_BaseColor",
+                new Color(1.45f, 1.6f, 1.45f, 1f));
+        else if (material.HasProperty("_Color"))
+            material.SetColor("_Color",
+                new Color(1.45f, 1.6f, 1.45f, 1f));
+        // Emissao fraca esverdeada (sem mapa, de proposito): e um
+        // piso de luz constante, entao a copa nao fica preta no
+        // lado da sombra, onde o multiplicador acima nao alcanca.
+        // Fraca o bastante para nao brilhar nem lavar o tronco.
+        if (material.HasProperty("_EmissionColor"))
+        {
+            material.SetColor("_EmissionColor",
+                new Color(0.05f, 0.09f, 0.05f, 1f));
+            material.EnableKeyword("_EMISSION");
+        }
         if (material.HasProperty("_AlphaClip"))
             material.SetFloat("_AlphaClip", 1f);
         if (material.HasProperty("_Cutoff"))
