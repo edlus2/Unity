@@ -1534,6 +1534,25 @@ public class GameManager : MonoBehaviour
             // Grupo manual ligado = Edlu montou o cenário na mão: sem decoração automática.
             bool gerarDecoracoes = cfg.grupoCenarioManualNaCena == null;
 
+            // Cratera rasa numa base so (25/12): sorteia UMA base
+            // do lado inimigo a cada partida -- posto neutro do
+            // lado de la (x positivo) ou portal da Sobrevivencia.
+            // Nunca a central do jogador nem a central inimiga.
+            List<BaseController> candidatasCratera =
+                new List<BaseController>();
+            foreach (BaseController b in todasAsBases)
+            {
+                if (b == null || b.ehBaseCentral) continue;
+                if (b.dono == BaseController.Dono.Inimigo ||
+                    (b.dono == BaseController.Dono.Neutro &&
+                     b.transform.position.x > 1f))
+                    candidatasCratera.Add(b);
+            }
+            Vector3? posicaoBaseCratera = candidatasCratera.Count > 0
+                ? candidatasCratera[Random.Range(
+                    0, candidatasCratera.Count)].transform.position
+                : (Vector3?)null;
+
             // Geração fatiada atrás da tela de carregamento: o
             // progresso do mapa (0..1) entra na faixa 0,10–0,84 da
             // barra geral, com o nome da etapa vindo da geração.
@@ -1548,7 +1567,8 @@ public class GameManager : MonoBehaviour
                 {
                     if (mapaGerado != null)
                         elementosMapaGerado.Add(mapaGerado);
-                });
+                },
+                posicaoBaseCratera);
             while (rotinaTerreno.MoveNext())
                 yield return rotinaTerreno.Current;
         }

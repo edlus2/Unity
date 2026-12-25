@@ -96,15 +96,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private const float PonteEntradaX = 31f;
     private const float CanionParedeX = 21f;
     private const float PonteDeckY = 1.12f;
-    private const float PontePlatoY = 0.55f;
+    // Margens niveladas com a ponte (foto 25/12: "nivela o mapa
+    // com a ponte"): o plato das margens fica na MESMA altura do
+    // deck, entao a ponte entra no nivel do mapa, sem degrau nem
+    // rampa de terra nas pontas.
+    private const float PontePlatoY = PonteDeckY;
 
-    // Base dentro de cratera (25/12, foto AirMech): fundo rebaixado,
-    // borda de pedra fechada em volta e DUAS entradas em rampa --
-    // na frente da base e a direita dela. Os outros lados ficam
+    // Cratera rasa numa base so (25/12, correcao do Edlu): UMA
+    // base do lado inimigo, sorteada a cada partida pelo
+    // GameManager, em todos os mapas -- NUNCA na central do
+    // jogador nem na central inimiga, e nao em todas as bases.
+    // Menor e bem mais rasa que a primeira versao (foto: "a
+    // cratera ficou muito grande... tem que ser pouco baixa"):
+    // fundo -0,40, borda +0,28, raio 7,0. DUAS entradas em rampa
+    // -- na frente da base e a direita dela; os outros lados
     // fechados (borda + pedras com obstaculo) e a tropa entra/sai
-    // pelas entradas (DestinoTerrestre). Posto do meio da ponte e
-    // centro da Cratera (Mapa 5) nao ganham cratera nova: ja estao
-    // sobre a ponte / dentro da cratera do mapa.
+    // pelas entradas (DestinoTerrestre).
     private struct BaseCratera
     {
         public Vector2 centro;
@@ -116,7 +123,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         new List<BaseCratera>();
 
     private static void RegistrarCraterasBases(
-        List<Vector3> casinhas, int indiceMapa)
+        List<Vector3> casinhas, int indiceMapa,
+        Vector3? posicaoBaseCratera)
     {
         craterasBases.Clear();
         if (casinhas == null || casinhas.Count == 0) return;
@@ -124,34 +132,66 @@ public class MapaTerrenoOrbit : MonoBehaviour
         foreach (Vector3 c in casinhas)
             pontos.Add(new Vector2(c.x, c.z));
         Vector2[] frentes = FrentesDasBases(pontos);
-        // Centrais = par mais distante (mesma regra das frentes):
-        // cratera um pouco maior que a dos postos.
-        int centralA = 0, centralB = pontos.Count - 1;
-        float maior = -1f;
-        for (int i = 0; i < pontos.Count; i++)
-        for (int j = i + 1; j < pontos.Count; j++)
+
+        int escolhida = -1;
+        if (posicaoBaseCratera.HasValue)
         {
-            float d = Vector2.Distance(pontos[i], pontos[j]);
-            if (d > maior) { maior = d; centralA = i; centralB = j; }
-        }
-        for (int i = 0; i < pontos.Count; i++)
-        {
-            if ((indiceMapa == 1 || indiceMapa == 4) &&
-                pontos[i].magnitude < 6f)
-                continue;
-            Vector2 frente = frentes[i];
-            craterasBases.Add(new BaseCratera
+            // GameManager sorteou uma base do lado inimigo (posto
+            // neutro do lado de la ou portal da Sobrevivencia),
+            // nunca uma central: vale a casinha mais perto dela.
+            Vector2 alvo = new Vector2(posicaoBaseCratera.Value.x,
+                posicaoBaseCratera.Value.z);
+            float menor = float.MaxValue;
+            for (int i = 0; i < pontos.Count; i++)
             {
-                centro = pontos[i],
-                frente = frente,
-                // Direita de quem olha pela frente (+Z -> +X).
-                direita = new Vector2(frente.y, -frente.x),
-                raio = (i == centralA || i == centralB) ? 10.5f : 9.5f
-            });
+                float d = Vector2.Distance(pontos[i], alvo);
+                if (d < menor) { menor = d; escolhida = i; }
+            }
         }
+        if (escolhida < 0)
+        {
+            // Sem sorteio (regenerar pelo Inspector): deduz uma
+            // base do lado inimigo -- fora das centrais (par mais
+            // distante), fora do centro e com x positivo. Na
+            // Sobrevivencia a central do jogador fica no centro e
+            // os portais inimigos sao os de x positivo.
+            bool temCentro = false;
+            foreach (Vector2 ponto in pontos)
+                if (ponto.magnitude < 6f) temCentro = true;
+            int centralA = 0, centralB = pontos.Count - 1;
+            float maior = -1f;
+            for (int i = 0; i < pontos.Count; i++)
+            for (int j = i + 1; j < pontos.Count; j++)
+            {
+                float d = Vector2.Distance(pontos[i], pontos[j]);
+                if (d > maior) { maior = d; centralA = i; centralB = j; }
+            }
+            List<int> candidatas = new List<int>();
+            for (int i = 0; i < pontos.Count; i++)
+            {
+                if (pontos[i].magnitude < 6f) continue;
+                if (pontos[i].x <= 1f) continue;
+                if (!temCentro && (i == centralA || i == centralB))
+                    continue;
+                candidatas.Add(i);
+            }
+            if (candidatas.Count == 0) return;
+            escolhida = candidatas[Random.Range(0, candidatas.Count)];
+        }
+
+        Vector2 frente = frentes[escolhida];
+        craterasBases.Add(new BaseCratera
+        {
+            centro = pontos[escolhida],
+            frente = frente,
+            // Direita de quem olha pela frente (+Z -> +X).
+            direita = new Vector2(frente.y, -frente.x),
+            raio = 7.0f
+        });
     }
 
-    // Perfil da cratera somado ao relevo: fundo -1,15, borda +0,85.
+    // Perfil da cratera somado ao relevo: fundo -0,40, borda +0,28
+    // (rasa, so um rebaixo -- nao um buraco).
     // Nas entradas (frente/direita) a borda some e o fundo vira
     // rampa suave ate o chao de fora.
     private static float AplicarCraterasBases(Vector2 ponto, float altura)
@@ -161,21 +201,21 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             Vector2 delta = ponto - cratera.centro;
             float r = delta.magnitude;
-            if (r > cratera.raio + 5f) continue;
+            if (r > cratera.raio + 3.5f) continue;
             Vector2 direcao = r > 0.01f ? delta / r : cratera.frente;
             float alinhamento = Mathf.Max(
                 Vector2.Dot(direcao, cratera.frente),
                 Vector2.Dot(direcao, cratera.direita));
             float abertura = Mathf.SmoothStep(0.70f, 0.92f, alinhamento);
-            float fundo = -1.15f * (1f - Mathf.SmoothStep(
-                cratera.raio - 3.4f, cratera.raio + 0.6f, r));
+            float fundo = -0.40f * (1f - Mathf.SmoothStep(
+                cratera.raio - 2.4f, cratera.raio + 0.4f, r));
             fundo *= 1f - abertura * 0.88f * Mathf.SmoothStep(
-                cratera.raio - 3.8f, cratera.raio + 1.2f, r);
-            float borda = 0.85f * Mathf.Exp(
-                -Mathf.Pow((r - cratera.raio) / 1.7f, 2f))
+                cratera.raio - 2.8f, cratera.raio + 0.9f, r);
+            float borda = 0.28f * Mathf.Exp(
+                -Mathf.Pow((r - cratera.raio) / 1.15f, 2f))
                 * (1f - abertura);
-            float saia = 0.28f * Mathf.Exp(
-                -Mathf.Pow((r - (cratera.raio + 2.4f)) / 2.1f, 2f))
+            float saia = 0.10f * Mathf.Exp(
+                -Mathf.Pow((r - (cratera.raio + 1.7f)) / 1.5f, 2f))
                 * (1f - abertura * 0.7f);
             resultado += fundo + borda + saia;
         }
@@ -208,18 +248,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                   Mathf.Lerp(h01, h11, fx), fz);
         // Mapa 2: sobre a ponte quem manda e o deck (1,12), nao a
         // grade do terreno -- embaixo e o fundo vazio do canion
-        // (-5,5), sem terra encostando na ponte. Rampa do prefab
-        // descendo do deck ate o plato plano das margens (0,55) nas
-        // pontas; a tropa desce junto, sem flutuar nem afundar.
+        // (-5,5), sem terra encostando na ponte. As margens estao
+        // niveladas na mesma altura do deck (PontePlatoY =
+        // PonteDeckY), entao o piso e plano de ponta a ponta e a
+        // tropa entra/sai da ponte sem degrau.
         if (MapaPonteAtivo && Mathf.Abs(posicao.z) <= PonteMeiaLargura &&
             Mathf.Abs(posicao.x) <= PonteMeioComprimento)
-        {
-            float axPonte = Mathf.Abs(posicao.x);
-            float pisoPonte = axPonte <= 17.5f ? PonteDeckY
-                : Mathf.Lerp(PonteDeckY, PontePlatoY,
-                    Mathf.SmoothStep(17.5f, PonteMeioComprimento, axPonte));
-            altura = Mathf.Max(altura, pisoPonte);
-        }
+            altura = Mathf.Max(altura, PonteDeckY);
         return altura;
     }
 
@@ -271,14 +306,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
         int indiceMapa, string nomeMapa, Vector2 tamanhoMapa,
         float alturaMorros, int semente, int quantidadeDecoracoes, float larguraEstrada,
         bool gerarDecoracoes, GameObject[] modelosExclusivos, Vector2 escalaMinMaxObjetos,
-        Color corTonalidade, List<Vector3> posicoesCasinhas)
+        Color corTonalidade, List<Vector3> posicoesCasinhas,
+        Vector3? posicaoBaseCratera = null)
     {
         GameObject raiz = null;
         IEnumerator rotina = GerarRotina(
             indiceMapa, nomeMapa, tamanhoMapa, alturaMorros, semente,
             quantidadeDecoracoes, larguraEstrada, gerarDecoracoes,
             modelosExclusivos, escalaMinMaxObjetos, corTonalidade,
-            posicoesCasinhas, null, gerado => raiz = gerado);
+            posicoesCasinhas, null, gerado => raiz = gerado,
+            posicaoBaseCratera);
         // As sub-rotinas são achatadas (yield do Current delas, sempre
         // null), então andar na rotina aqui executa tudo de uma vez.
         while (rotina.MoveNext()) { }
@@ -298,7 +335,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         bool gerarDecoracoes, GameObject[] modelosExclusivos, Vector2 escalaMinMaxObjetos,
         Color corTonalidade, List<Vector3> posicoesCasinhas,
         System.Action<float, string> aoProgredir,
-        System.Action<GameObject> aoConcluir)
+        System.Action<GameObject> aoConcluir,
+        Vector3? posicaoBaseCratera = null)
     {
         aoProgredir?.Invoke(0f, "Preparando o terreno...");
         Limpar();
@@ -306,7 +344,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         GameObject raiz = new GameObject("MapaEditavel_" + nomeMapa);
         raizAtual = raiz;
         indiceMapaAtual = indiceMapa;
-        RegistrarCraterasBases(posicoesCasinhas, indiceMapa);
+        RegistrarCraterasBases(posicoesCasinhas, indiceMapa,
+            posicaoBaseCratera);
 
         MapaTerrenoOrbit parametros = raiz.AddComponent<MapaTerrenoOrbit>();
         parametros.indiceMapa = indiceMapa;
@@ -1175,8 +1214,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // antes da cratera/canion, entao o perfil especial desfazia
         // o aplainamento na parede: a base assenta pela altura do
         // centro e a pegada inteira precisa estar nessa altura.
-        // Fundo plano ate 6,5 m, fundindo ate 11 m (a borda da
-        // cratera da base, em ~9,5 m, continua de pe). Posto do
+        // Fundo plano ate 6,5 m, fundindo ate 11 m. Na base da
+        // cratera rasa o plano e menor (4,3 m, fundindo ate
+        // 5,9 m) para nao apagar a borda em 7,0 m. Posto do
         // meio da ponte fora: embaixo dele e o canion vazio.
         {
             float[,] antesReplano = (float[,])alturas.Clone();
@@ -1187,6 +1227,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     continue;
                 Vector2 centroBase = new Vector2(casinha.x, casinha.z);
                 float alturaCentro = AmostrarGrade(antesReplano, centroBase);
+                bool ehBaseCratera = false;
+                foreach (BaseCratera cratera in craterasBases)
+                    if (Vector2.Distance(centroBase, cratera.centro) < 0.5f)
+                        ehBaseCratera = true;
+                float raioPlano = ehBaseCratera ? 4.3f : 6.5f;
+                float raioFusao = ehBaseCratera ? 5.9f : 11f;
                 int raioPx = Mathf.CeilToInt(11f / gradePasso.x) + 1;
                 int cx = Mathf.RoundToInt(
                     (casinha.x - gradeOrigem.x) / gradePasso.x);
@@ -1201,8 +1247,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         gradeOrigem.x + x * gradePasso.x,
                         gradeOrigem.y + z * gradePasso.y);
                     float dist = Vector2.Distance(ponto, centroBase);
-                    if (dist > 11f) continue;
-                    float peso = 1f - Mathf.SmoothStep(6.5f, 11f, dist);
+                    if (dist > raioFusao) continue;
+                    float peso = 1f - Mathf.SmoothStep(
+                        raioPlano, raioFusao, dist);
                     alturas[x, z] = Mathf.Lerp(
                         antesReplano[x, z], alturaCentro, peso);
                 }
@@ -3190,10 +3237,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
         if (indiceMapa == 1)
         {
-            // Margens do canion em plato plano (foto 25/12: tirar a
-            // descida feia e a terra debaixo da ponte). Perto do
-            // corte o chao fica em 0,55, sem rampa de terra subindo
-            // para a ponte; os morros voltam longe do corte.
+            // Margens do canion em plato plano nivelado com a
+            // ponte (foto 25/12: tirar a descida feia, a terra
+            // debaixo da ponte e nivelar o mapa com ela). Perto do
+            // corte o chao fica em 1,12, a altura do deck, sem
+            // degrau nas pontas; os morros voltam longe do corte.
             float ax = Mathf.Abs(ponto.x);
             if (ax >= CanionParedeX)
             {
@@ -3201,7 +3249,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 resultado = Mathf.Lerp(resultado, PontePlatoY, pesoPlato);
             }
         }
-        // Cratera de cada base (fundo/borda/entradas) por cima do
+        // Cratera rasa da base sorteada (fundo/borda/entradas) por cima do
         // relevo do bioma.
         resultado = AplicarCraterasBases(ponto, resultado);
         if (indiceMapa == 1)
@@ -3222,7 +3270,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
     }
 
     // Rota terrestre com pontos de passagem: ponte do Mapa 2 e
-    // crateras das bases. Sem isto a tropa marchava reto, batia na
+    // cratera da base sorteada. Sem isto a tropa marchava reto, batia na
     // parede do canion / na borda fechada da cratera e ficava
     // agarrada deslizando (fotos 25/12).
     public static Vector3 DestinoTerrestre(Vector3 atual, Vector3 destino)
@@ -3566,8 +3614,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // nao escada, de um lado ao outro -- e maior): Bridge2_
             // Secured_Ramp do Bridges 3D Basic Pack (free, Drive),
             // esticada para 52 de comprimento x 14 de largura,
-            // deck plano no meio (topo em 1,12) e rampa descendo
-            // nas duas pontas ate o plato plano das margens, com o
+            // deck plano no meio (topo em 1,12) e margens do mapa
+            // niveladas na mesma altura do deck (as pontas da
+            // rampa do prefab ficam enterradas no plato), com o
             // canion fundo e vazio embaixo (sem terra encostando).
             // Grade lateral nas bordas (z = +-7), pista em +-4,2 e
             // bloqueio invisivel em +-5,8.
@@ -3630,7 +3679,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             }
         }
 
-        // Borda de pedra fechada da cratera de cada base (foto
+        // Borda de pedra fechada da cratera da base sorteada (foto
         // AirMech): pedras do bioma em volta, com obstaculo, menos
         // nas entradas da frente e da direita -- e menos onde uma
         // estrada passa (a estrada vira a abertura) ou onde o
@@ -3639,9 +3688,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             System.Random rngCratera = new System.Random(20261225 + indiceMapa * 733);
             foreach (BaseCratera cratera in craterasBases)
             {
-                float giroInicial = (float)rngCratera.NextDouble() * 0.38f;
+                float giroInicial = (float)rngCratera.NextDouble() * 0.50f;
                 for (float angulo = giroInicial; angulo < Mathf.PI * 2f;
-                     angulo += 0.38f)
+                     angulo += 0.50f)
                 {
                     Vector2 direcao = new Vector2(
                         Mathf.Cos(angulo), Mathf.Sin(angulo));
@@ -3659,8 +3708,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     Vector3 pos = new Vector3(ponto.x,
                         AlturaSolo(new Vector3(ponto.x, 0f, ponto.y)) + 0.25f,
                         ponto.y);
-                    float escala = (cratera.raio > 10f ? 2.05f : 1.85f) +
-                        (float)rngCratera.NextDouble() * 0.45f;
+                    float escala = 1.20f +
+                        (float)rngCratera.NextDouble() * 0.35f;
                     PedraBarranco(pai, pos, escala, rngCratera);
                 }
             }
