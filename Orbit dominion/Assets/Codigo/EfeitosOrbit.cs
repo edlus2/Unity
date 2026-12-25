@@ -275,9 +275,14 @@ public static class EfeitosOrbit
     // Explosão grande (base central destruída, líder abatido).
     public static void ExplosaoGrande(Vector3 posicao, Color? corChama = null)
     {
-        // A onda de choque grande substitui o anel de captura que era
-        // chamado aqui (mesmo raio/duração aproximados, visual novo).
-        ExplosaoInterna(posicao, 2.6f, corChama, 10.5f, 0.75f, true);
+        // Cinematic Explosions FREE (Drive, 25/12): flipbook no
+        // lugar das camadas por codigo. Sem o zip, explosao de
+        // sempre. Poeira continua nos dois casos.
+        if (!TentarEfeitoPrefab("Efeito_ExplosaoCinematica",
+                posicao, 1f, 2.6f))
+            // A onda de choque grande substitui o anel de captura que era
+            // chamado aqui (mesmo raio/duração aproximados, visual novo).
+            ExplosaoInterna(posicao, 2.6f, corChama, 10.5f, 0.75f, true);
         Poeira(new Vector3(posicao.x, MapaTerrenoOrbit.AlturaSolo(posicao), posicao.z), 2.2f);
     }
 
@@ -587,8 +592,19 @@ public static class EfeitosOrbit
     // dentro do raio curado, por cima do anel que quem chama já faz.
     // Com trava de frequência (quem chama repete a cada 1,2 s) e fora
     // da Baixa, onde fica só o anel de sempre.
+    private static float ultimoCirculoCura = -10f;
+
     public static void Cura(Vector3 posicao, float raio)
     {
+        // Magic Effects FREE: circulo de cura no chao, com trava
+        // propria (quem chama repete); vale tambem na Baixa.
+        if (Time.time - ultimoCirculoCura >= 2.4f &&
+            TentarEfeitoPrefab("Efeito_CirculoCura",
+                new Vector3(posicao.x,
+                    MapaTerrenoOrbit.AlturaSolo(posicao) + 0.15f,
+                    posicao.z),
+                Mathf.Clamp(raio * 0.45f, 0.8f, 2.2f), 2.4f))
+            ultimoCirculoCura = Time.time;
         if (QualidadeBaixa) return;
         if (Time.time - ultimoEfeitoCura < 0.9f) return;
         ultimoEfeitoCura = Time.time;
@@ -708,6 +724,12 @@ public static class EfeitosOrbit
         OpcoesOrbit.GarantirCarregado();
         float alfa = 0.85f * (0.45f + 0.55f * OpcoesOrbit.FatorClaroes);
 
+        // Magic Effects FREE: escudo magico subindo no posto
+        // dominado/renascimento, por cima dos aneis de sempre.
+        TentarEfeitoPrefab("Efeito_EscudoMagico",
+            new Vector3(posicao.x,
+                MapaTerrenoOrbit.AlturaSolo(posicao) + 0.4f, posicao.z),
+            Mathf.Clamp(raioFinal * 0.32f, 1f, 2.4f), 2.2f);
         CriarAnelChao(posicao, cor, raioFinal, 0.70f, alfa, 0f, false, 0.22f);
         CriarAnelChao(posicao, cor, raioFinal * 0.80f, 0.70f,
                       alfa * 0.55f, 0.14f, true, 0.26f);
@@ -920,6 +942,135 @@ public static class EfeitosOrbit
         if (dono == null || dono.GetComponent<FumacaDanoOrbit>() != null) return;
         FumacaDanoOrbit fumaca = dono.AddComponent<FumacaDanoOrbit>();
         fumaca.Inicializar(percentualVida, offsetLocal, escala);
+    }
+
+
+    // ------------------------------------------------- efeitos prefab (free)
+    // Pacotes free do Drive (25/12): Cinematic Explosions, Free
+    // Fire VFX URP e Magic Effects, extraidos so com o usado em
+    // Resources/Modelos3D/Efeitos/Efeito_*.prefab (zip
+    // OrbitDominion_TorreNeutraEfeitosFree.zip). Sem o zip, cada
+    // chamada devolve false e o efeito por codigo de sempre roda.
+    // Teto de vivos p/ nao empilhar overdraw no Xbox; luz, som,
+    // camera, collider e script de pacote sao removidos na
+    // instancia (script orfao/Cinemachine viraria erro no Play).
+    private static readonly System.Collections.Generic.Dictionary<string, GameObject>
+        cacheEfeitosPrefab =
+            new System.Collections.Generic.Dictionary<string, GameObject>();
+    private static readonly System.Collections.Generic.Dictionary<Material, Material>
+        cacheMateriaisEfeito =
+            new System.Collections.Generic.Dictionary<Material, Material>();
+    internal static int efeitosPrefabVivos = 0;
+
+    internal static GameObject CarregarEfeitoPrefab(string nome)
+    {
+        if (!cacheEfeitosPrefab.TryGetValue(nome, out GameObject prefab))
+        {
+            prefab = Resources.Load<GameObject>(
+                "Modelos3D/Efeitos/" + nome);
+            cacheEfeitosPrefab[nome] = prefab;
+        }
+        return prefab;
+    }
+
+    // Limpa a instancia de pacote e devolve pronta p/ tocar.
+    internal static void PrepararInstanciaEfeito(GameObject obj)
+    {
+        foreach (Transform t in obj.GetComponentsInChildren<Transform>(true))
+        {
+            // Heat Distortion do Fire referencia malha/material que
+            // nao vieram no recorte; Lights e luz repetida no Xbox.
+            if (t.name == "Heat Distortion" || t.name == "Lights")
+                t.gameObject.SetActive(false);
+        }
+        foreach (Light luz in obj.GetComponentsInChildren<Light>(true))
+            UnityEngine.Object.Destroy(luz);
+        foreach (AudioSource som in
+                 obj.GetComponentsInChildren<AudioSource>(true))
+            UnityEngine.Object.Destroy(som);
+        foreach (Camera cam in obj.GetComponentsInChildren<Camera>(true))
+            UnityEngine.Object.Destroy(cam);
+        foreach (Collider col in obj.GetComponentsInChildren<Collider>(true))
+            UnityEngine.Object.Destroy(col);
+        foreach (MonoBehaviour script in
+                 obj.GetComponentsInChildren<MonoBehaviour>(true))
+            if (script != null) UnityEngine.Object.Destroy(script);
+        foreach (Renderer r in obj.GetComponentsInChildren<Renderer>(true))
+        {
+            r.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            Material[] mats = r.sharedMaterials;
+            bool mudou = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material convertido = MaterialEfeitoUrp(mats[i]);
+                if (convertido != mats[i]) { mats[i] = convertido; mudou = true; }
+            }
+            if (mudou) r.sharedMaterials = mats;
+        }
+    }
+
+    // Material de pacote fora do URP (Magic Effects usa
+    // Particles/Standard Unlit do Built-in: rosa no URP) vira
+    // URP Particles/Unlit mantendo textura/cor/blend. Shader
+    // Graph URP (Fire/Explosao) passa intacto.
+    private static Material MaterialEfeitoUrp(Material origem)
+    {
+        if (origem == null || origem.shader == null) return origem;
+        string nomeShader = origem.shader.name;
+        if (nomeShader.StartsWith("Universal Render Pipeline") ||
+            nomeShader.StartsWith("Shader Graphs"))
+            return origem;
+        if (cacheMateriaisEfeito.TryGetValue(origem, out Material pronto)
+            && pronto != null)
+            return pronto;
+        Shader shader = Shader.Find(
+            "Universal Render Pipeline/Particles/Unlit");
+        if (shader == null) return origem;
+        Material material = new Material(shader);
+        Texture tex = origem.HasProperty("_MainTex")
+            ? origem.GetTexture("_MainTex") : null;
+        if (tex != null && material.HasProperty("_BaseMap"))
+            material.SetTexture("_BaseMap", tex);
+        if (origem.HasProperty("_Color") &&
+            material.HasProperty("_BaseColor"))
+            material.SetColor("_BaseColor", origem.GetColor("_Color"));
+        if (material.HasProperty("_Surface"))
+            material.SetFloat("_Surface", 1f);
+        // _DstBlend 1 (One) = aditivo, o brilho do pacote.
+        bool aditivo = origem.HasProperty("_DstBlend") &&
+            origem.GetFloat("_DstBlend") < 1.5f;
+        if (material.HasProperty("_Blend"))
+            material.SetFloat("_Blend", aditivo ? 1f : 0f);
+        if (material.HasProperty("_ZWrite"))
+            material.SetFloat("_ZWrite", 0f);
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.renderQueue = 3000;
+        cacheMateriaisEfeito[origem] = material;
+        return material;
+    }
+
+    private static bool TentarEfeitoPrefab(
+        string nome, Vector3 posicao, float escala, float duracao)
+    {
+        OpcoesOrbit.GarantirCarregado();
+        int teto = QualidadeBaixa ? 2 : 4;
+        if (efeitosPrefabVivos >= teto) return false;
+        GameObject prefab = CarregarEfeitoPrefab(nome);
+        if (prefab == null) return false;
+        GameObject obj = UnityEngine.Object.Instantiate(
+            prefab, posicao, Quaternion.identity);
+        obj.name = nome;
+        obj.transform.localScale = Vector3.one * Mathf.Max(0.1f, escala);
+        PrepararInstanciaEfeito(obj);
+        EfeitoPrefabOrbit auto = obj.AddComponent<EfeitoPrefabOrbit>();
+        auto.tempoRestante = duracao;
+        efeitosPrefabVivos++;
+        foreach (ParticleSystem ps in
+                 obj.GetComponentsInChildren<ParticleSystem>(true))
+            ps.Play(true);
+        return true;
     }
 
     // ------------------------------------------------------------- partículas base
@@ -2089,6 +2240,7 @@ public class FumacaDanoOrbit : MonoBehaviour
     private Func<float> percentualVida;
     private ParticleSystem particulas;
     private Transform emissorFumaca;
+    private GameObject fogoPrefab;
     private float escala = 1f;
     private float cronometroBrasas = 0f;
 
@@ -2123,6 +2275,25 @@ public class FumacaDanoOrbit : MonoBehaviour
         forma.radius = 0.35f * escala;
 
         particulas.Play();
+
+        // Free Fire VFX URP (Drive, 25/12): chama de verdade
+        // junto da fumaca quando a vida esta baixa. Sem o zip,
+        // fica so a fumaca de sempre. Nasce desligado.
+        GameObject prefabFogo =
+            EfeitosOrbit.CarregarEfeitoPrefab("Efeito_Fogo");
+        if (prefabFogo != null)
+        {
+            fogoPrefab = Instantiate(prefabFogo, emissor);
+            fogoPrefab.name = "Efeito_Fogo";
+            fogoPrefab.transform.localPosition = Vector3.zero;
+            fogoPrefab.transform.localRotation = Quaternion.identity;
+            // Escala de mundo: raiz de base pode vir escalada.
+            fogoPrefab.transform.localScale =
+                ModeloOrbit.EscalaLocalParaMundo(
+                    emissor, Quaternion.identity, 0.75f * escala);
+            EfeitosOrbit.PrepararInstanciaEfeito(fogoPrefab);
+            fogoPrefab.SetActive(false);
+        }
     }
 
     void Update()
@@ -2135,7 +2306,16 @@ public class FumacaDanoOrbit : MonoBehaviour
         if (!partidaAtiva || pct >= 0.30f || pct <= 0f)
         {
             emissao.rateOverTime = 0f;
+            if (fogoPrefab != null && fogoPrefab.activeSelf)
+                fogoPrefab.SetActive(false);
             return;
+        }
+        if (fogoPrefab != null && !fogoPrefab.activeSelf)
+        {
+            fogoPrefab.SetActive(true);
+            foreach (ParticleSystem ps in
+                     fogoPrefab.GetComponentsInChildren<ParticleSystem>(true))
+                ps.Play(true);
         }
 
         // Quanto menor a vida, mais fumaça.
@@ -2155,5 +2335,27 @@ public class FumacaDanoOrbit : MonoBehaviour
             EfeitosOrbit.Faiscas(emissorFumaca.position,
                                  new Color(1f, 0.55f, 0.15f), 3);
         }
+    }
+}
+
+// Vida curta dos efeitos prefab free: conta no teto global e
+// destroi no fim (prefab de pacote nao volta p/ pool).
+public class EfeitoPrefabOrbit : MonoBehaviour
+{
+    public float tempoRestante = 2f;
+    private bool descontado = false;
+
+    void Update()
+    {
+        tempoRestante -= Time.deltaTime;
+        if (tempoRestante <= 0f) Destroy(gameObject);
+    }
+
+    void OnDestroy()
+    {
+        if (descontado) return;
+        descontado = true;
+        EfeitosOrbit.efeitosPrefabVivos =
+            Mathf.Max(0, EfeitosOrbit.efeitosPrefabVivos - 1);
     }
 }

@@ -207,6 +207,10 @@ public static class ModeloOrbit
     // fatiadas, _Pivos.txt e _Rig antigos são IGNORADOS mesmo se
     // continuarem na pasta.
     public const string NomeChaoInimigo = "Chao_Inimigo";
+    // Tower Defence Sci-Fi Turret (free, Drive 25/12): visual dos
+    // guardas dos postos neutros (GuardaNeutro). Sem o zip, o
+    // guarda volta ao visual de tropa de antes.
+    public const string NomeTorreNeutra = "Base_TorreNeutra_TowerDefence";
 
     // Robô de uma roda por personagem: Chao_<id>_<Nome>, mesmo número
     // e nome da nave (Chao_0_VanguardaEstelar...). Sem o arquivo, o
@@ -668,6 +672,7 @@ public static class ModeloOrbit
         // precisa malha/material; script orfao viraria erro no Play.
         if (opcoes.nomeModelo != null &&
             (opcoes.nomeModelo.StartsWith("Decoracao_") ||
+             opcoes.nomeModelo == NomeTorreNeutra ||
              opcoes.nomeModelo == "Tropa_13_TorreFixa" ||
              opcoes.nomeModelo == "Tropa_14_GeradorEnergia"))
             foreach (MonoBehaviour script in
@@ -1033,6 +1038,7 @@ public static class ModeloOrbit
                 // novos Decoracao_*Nova / Decoracao_*Novo.
                 if (opcoes.nomeModelo != null &&
                     (opcoes.nomeModelo.StartsWith("Decoracao_") ||
+                     opcoes.nomeModelo == NomeTorreNeutra ||
                      opcoes.nomeModelo == "Tropa_13_TorreFixa" ||
                      opcoes.nomeModelo == "Tropa_14_GeradorEnergia") &&
                     material.shader != null &&
@@ -1122,6 +1128,28 @@ public static class ModeloOrbit
             if (material.HasProperty("_MainTex"))
                 material.SetTexture("_MainTex", textura);
         }
+        bool torreNeutra = nomeModelo == NomeTorreNeutra;
+        if (torreNeutra)
+        {
+            // Standard -> URP Lit sem perder o PBR do pacote:
+            // normal, oclusao e emissao (luzes azuis da foto)
+            // vem dos mapas originais, nao da textura de cor.
+            if (material.HasProperty("_BumpMap") &&
+                origem.HasProperty("_BumpMap"))
+            {
+                material.SetTexture("_BumpMap",
+                    origem.GetTexture("_BumpMap"));
+                material.EnableKeyword("_NORMALMAP");
+            }
+            if (material.HasProperty("_OcclusionMap") &&
+                origem.HasProperty("_OcclusionMap"))
+                material.SetTexture("_OcclusionMap",
+                    origem.GetTexture("_OcclusionMap"));
+            if (material.HasProperty("_EmissionMap") &&
+                origem.HasProperty("_EmissionMap"))
+                material.SetTexture("_EmissionMap",
+                    origem.GetTexture("_EmissionMap"));
+        }
         Color corBase = Color.white;
         if (arvore)
             // Foto de 24/12: pinheiro novo muito escuro, quase
@@ -1146,6 +1174,16 @@ public static class ModeloOrbit
                 // Piso de luz fraco: copa nao fica preta na sombra.
                 material.SetColor("_EmissionColor",
                     new Color(0.05f, 0.09f, 0.05f, 1f));
+                material.EnableKeyword("_EMISSION");
+            }
+            else if (torreNeutra)
+            {
+                // Cor de emissao original (HDR do pacote), com o
+                // mapa proprio ja ligado acima.
+                material.SetColor("_EmissionColor",
+                    origem.HasProperty("_EmissionColor")
+                        ? origem.GetColor("_EmissionColor")
+                        : Color.white);
                 material.EnableKeyword("_EMISSION");
             }
             else if (cristalLua || cristalCratera ||
@@ -1176,10 +1214,12 @@ public static class ModeloOrbit
         }
         if (material.HasProperty("_Smoothness"))
             material.SetFloat("_Smoothness",
-                (cristalLua || cristalCratera) ? 0.85f : 0f);
+                torreNeutra ? 0.63f
+                : (cristalLua || cristalCratera) ? 0.85f : 0f);
         if (material.HasProperty("_Metallic"))
             material.SetFloat("_Metallic",
-                (cristalLua || cristalCratera) ? 0.1f : 0f);
+                torreNeutra ? 0.65f
+                : (cristalLua || cristalCratera) ? 0.1f : 0f);
         cacheMateriaisTextura[chave] = material;
         return material;
     }

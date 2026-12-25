@@ -14,6 +14,9 @@ public class GuardaNeutro : MonoBehaviour
 
     [Header("Visual (preenchido ao nascer no posto avançado)")]
     public int tipoVisual = 0;
+    // true quando o visual e a torre Tower Defence (zip free);
+    // barra de vida e boca do canhao sobem junto.
+    public bool ehTorreNeutra = false;
     public Color corFaccao = new Color(1f, 0.85f, 0.1f);
     private Transform visualGuarda;
     private Vector3 visualPosicaoBase;
@@ -31,6 +34,14 @@ public class GuardaNeutro : MonoBehaviour
     // Posição em cache para as buscas de alvo/impacto (ver
     // TropaController.posicaoCache).
     public Vector3 posicaoCache;
+
+    void Awake()
+    {
+        // Antes de qualquer Start (a barra de vida le isto p/
+        // nascer na altura da torre, nao dentro dela).
+        ehTorreNeutra = ModeloOrbit.ExisteModelo(
+            "Modelos3D/Bases/" + ModeloOrbit.NomeTorreNeutra);
+    }
 
     void OnEnable()
     {
@@ -67,15 +78,32 @@ public class GuardaNeutro : MonoBehaviour
             Mathf.Abs(escalaRaiz.y) > 0.01f ? 1f / escalaRaiz.y : 1f,
             Mathf.Abs(escalaRaiz.z) > 0.01f ? 1f / escalaRaiz.z : 1f);
 
-        GameObject visual = TropaController.CriarVisualTropa(
-            transform, tipoVisual, corFaccao, compensacao);
+        // Torre Tower Defence defendendo o posto neutro (pedido
+        // 25/12): mesmo guarda (vida/dano/alcance/cadencia), so o
+        // visual troca. Sem o zip extraido, volta a tropa de antes.
+        GameObject torre = ModeloOrbit.Plugar(
+            transform, "Modelos3D/Bases/" + ModeloOrbit.NomeTorreNeutra,
+            new ModeloOrbit.Opcoes
+            {
+                nomeSuporte = "Visual_TorreNeutra",
+                nomeModelo = ModeloOrbit.NomeTorreNeutra,
+                tamanhoAlvo = 2.4f,
+                usarAltura = true,
+                ancoragem = ModeloOrbit.Ancoragem.Base,
+                aplicarTint = false
+            });
+        ehTorreNeutra = torre != null;
+        GameObject visual = ehTorreNeutra ? torre
+            : TropaController.CriarVisualTropa(
+                transform, tipoVisual, corFaccao, compensacao);
         visualGuarda = visual.transform;
         visualPosicaoBase = new Vector3(0f, -0.5f * compensacao.y, 0f);
         visualGuarda.localPosition = visualPosicaoBase;
         faseRespiracao = Random.Range(0f, 6.28f);
 
         // Mesma sombra de contato das tropas (disco suave no chão).
-        diametroSombra = TropaController.DiametroSombraDoTipo(tipoVisual);
+        diametroSombra = ehTorreNeutra ? 1.9f
+            : TropaController.DiametroSombraDoTipo(tipoVisual);
         sombraContato = TropaController.CriarSombraContato(
             transform, diametroSombra);
         rumoDesejado = transform.rotation;
@@ -113,16 +141,28 @@ public class GuardaNeutro : MonoBehaviour
                 ? 1f / escalaRaiz.z : 1f;
             // Olhar varrendo o posto, que firma enquanto o recuo dura;
             // o respiro só levanta (pés nunca afundam no chão).
-            float varredura = Mathf.Sin(faseRespiracao * 0.5f)
-                * 3.5f * (1f - 0.7f * Mathf.Clamp01(recuoTiro));
-            visualGuarda.localPosition = visualPosicaoBase + new Vector3(
-                Mathf.Sin(faseRespiracao * 0.5f) * 0.015f * compX,
-                (respiro * 0.018f + Mathf.Max(recuoTiro, 0f) * 0.018f) * compY,
-                -recuoTiro * 0.12f * compZ);
-            visualGuarda.localRotation = Quaternion.Euler(
-                -recuoTiro * 6f + Mathf.Sin(faseRespiracao) * 0.4f,
-                varredura,
-                Mathf.Sin(faseRespiracao * 0.5f) * 0.6f);
+            if (ehTorreNeutra)
+            {
+                // Torre fixa: sem respiro/varredura, so o recuo
+                // seco do tiro (o giro ao alvo e da raiz).
+                visualGuarda.localPosition = visualPosicaoBase +
+                    new Vector3(0f, 0f, -recuoTiro * 0.10f * compZ);
+                visualGuarda.localRotation = Quaternion.Euler(
+                    -recuoTiro * 3f, 0f, 0f);
+            }
+            else
+            {
+                float varredura = Mathf.Sin(faseRespiracao * 0.5f)
+                    * 3.5f * (1f - 0.7f * Mathf.Clamp01(recuoTiro));
+                visualGuarda.localPosition = visualPosicaoBase + new Vector3(
+                    Mathf.Sin(faseRespiracao * 0.5f) * 0.015f * compX,
+                    (respiro * 0.018f + Mathf.Max(recuoTiro, 0f) * 0.018f) * compY,
+                    -recuoTiro * 0.12f * compZ);
+                visualGuarda.localRotation = Quaternion.Euler(
+                    -recuoTiro * 6f + Mathf.Sin(faseRespiracao) * 0.4f,
+                    varredura,
+                    Mathf.Sin(faseRespiracao * 0.5f) * 0.6f);
+            }
         }
         if (sombraContato != null)
             TropaController.PosicionarSombraContato(
@@ -241,10 +281,13 @@ public class GuardaNeutro : MonoBehaviour
             rumoDefinido = true;
         }
 
-        Vector3 origem = transform.position + Vector3.up * 0.4f;
+        // Boca do canhao: na torre, na altura das armas dela.
+        Vector3 origem = transform.position +
+            Vector3.up * (ehTorreNeutra ? 1.45f : 0.4f);
         Vector3 dirTiro = (new Vector3(posicaoAlvo.x, origem.y, posicaoAlvo.z) - origem).normalized;
         tempoDesdeTiro = 0f;
-        EfeitosOrbit.Faiscas(origem + dirTiro * 0.7f, new Color(1f, 0.8f, 0.2f), 5);
+        EfeitosOrbit.Faiscas(origem + dirTiro *
+            (ehTorreNeutra ? 1.05f : 0.7f), new Color(1f, 0.8f, 0.2f), 5);
 
         // Mesmo timbre por tipo das tropas (guarda é Soldado/Atirador).
         SonsOrbit.TocarTiroTropa(tipoVisual, 0.30f);

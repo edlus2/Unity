@@ -126,6 +126,7 @@ public class BarraVida3D : MonoBehaviour
             else if (tropa != null && tropa.tipoTropa == TropaController.IdTropaGerador) { alturaOffset = 1.85f; larguraBarra = 1.55f; }
             else if (tropa != null && tropa.tipoTropa == TropaController.IdTropaMedico) { alturaOffset = 1.60f; larguraBarra = 1.50f; }
             else if (tropa != null && tropa.tipoTropa >= 4) { alturaOffset = 2.15f; larguraBarra = 1.55f; }
+            else if (guarda != null && guarda.ehTorreNeutra) { alturaOffset = 2.75f; larguraBarra = 1.5f; }
             else if (guarda != null) { alturaOffset = 1.15f; larguraBarra = 1.2f; }
             else { alturaOffset = 1.05f; larguraBarra = 1.3f; }
         }
@@ -134,7 +135,8 @@ public class BarraVida3D : MonoBehaviour
         {
             alturaOffset = 2.15f;
         }
-        else if (guarda != null && alturaOffset > 1.5f)
+        else if (guarda != null && !guarda.ehTorreNeutra &&
+                 alturaOffset > 1.5f)
         {
             alturaOffset = 1.15f;
         }
