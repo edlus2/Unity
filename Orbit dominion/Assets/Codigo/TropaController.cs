@@ -1200,6 +1200,11 @@ public class TropaController : MonoBehaviour
             transform.position += dirDesviando * velocidade * Time.deltaTime;
             transform.position = ObstaculosOrbit.Resolver(
                 transform.position, RaioCorpo, Time.deltaTime);
+            // Ponte: nunca andar no fundo do canion/embaixo do
+            // tabuleiro (foto 25/12) -- ResolverCorte existia mas
+            // ninguem chamava.
+            transform.position = MapaTerrenoOrbit.ResolverCorte(
+                transform.position, Time.deltaTime);
             AjustarAlturaNoRelevo();
 
             // Progresso real muito menor que o passo tentado por um

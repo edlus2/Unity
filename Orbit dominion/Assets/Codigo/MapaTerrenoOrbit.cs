@@ -3121,29 +3121,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // corredor); o terreno embaixo fica em ~0,55, sem piscar.
             CaixaEstrutura(pai, "Ponte_Tabuleiro", new Vector3(0f, 0.32f, 0f),
                 new Vector3(40f, 1.1f, 11f), metal);
-            // Fechamento das margens: mureta seguindo o relevo em
-            // x = ±20, dos dois lados do cânion, aberta só no vão da
-            // ponte (|z| < 5,5). Visual do bloqueio do ResolverCorte:
-            // ninguém cai no corte pelo canto nem sobe do outro lado.
-            foreach (float ladoX in new[] { -20f, 20f })
-            {
-                for (float z = -59.5f; z <= 59.5f; z += 7f)
-                {
-                    if (Mathf.Abs(z) < 9f) continue;
-                    float solo = AlturaSolo(new Vector3(ladoX, 0f, z));
-                    CaixaEstrutura(pai, "Canion_Mureta",
-                        new Vector3(ladoX, solo + 0.45f, z),
-                        new Vector3(0.7f, 0.9f, 7.2f), metal);
-                }
-            }
-            // Plataforma do posto neutro SOBRE a ponte, no meio dela:
-            // o posto assenta aqui (GameManager põe a base em y=1,5),
-            // visível, nunca embaixo do tabuleiro.
-            CaixaEstrutura(pai, "Ponte_Plataforma_Posto", new Vector3(0f, 1.02f, 0f),
-                new Vector3(9f, 0.3f, 9f), metal);
-            for (int i = -1; i <= 1; i++)
-                CaixaEstrutura(pai, "Ponte_Pilar_" + (i + 2),
-                    new Vector3(i * 8f, -3.2f, 0f), new Vector3(2.2f, 7f, 8f), metal);
+            // Mureta/pilares/plataforma removidos (foto 25/12:
+            // colunas dos cantos transparentes). Bloqueio invisivel
+            // do ResolverCorte continua segurando.
             // Pedras nas margens do cânion (menos na ponte).
             System.Random rng = new System.Random(777);
             for (float z = -58f; z <= 58f; z += 7f)
@@ -3191,7 +3171,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             ModeloOrbit.ExisteModelo(arquivoPedra))
         {
             float giro = (float)rng.NextDouble() * 360f;
-            Vector3 basePedra = posicao - Vector3.up * escala * 0.22f;
+            Vector3 basePedra = posicao - Vector3.up * escala * 0.45f;
             GameObject grande = ModeloOrbit.PlugarEmPosicao(
                 pai, arquivoPedra, basePedra, giro,
                 new ModeloOrbit.Opcoes
@@ -4210,7 +4190,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 else if (sorteio < 0.48f) tipo = TipoDecoracao.Craterinha;
                 else if (sorteio < 0.58f) tipo = TipoDecoracao.Ruina;
                 else if (sorteio < 0.92f) tipo = TipoDecoracao.Pedra;
-                else tipo = TipoDecoracao.Container;
+                else tipo = TipoDecoracao.Pedra;
                 break;
             case 3: // Pântano: árvores tortas, cogumelos, troncos e lagoas
                 if (sorteio < 0.34f) tipo = TipoDecoracao.Arvore;
@@ -4226,7 +4206,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 else if (sorteio < 0.58f) tipo = TipoDecoracao.PocoLava;
                 else if (sorteio < 0.68f) tipo = TipoDecoracao.Tronco;
                 else if (sorteio < 0.93f) tipo = TipoDecoracao.Pedra;
-                else tipo = TipoDecoracao.Container;
+                else tipo = TipoDecoracao.Pedra;
                 break;
             default: // Planície: árvores, pinheiros, arbustos e lagoas
                 if (sorteio < 0.35f) tipo = TipoDecoracao.Arvore;
@@ -4281,7 +4261,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     tamanhoAlvo = pedra ? 2.3f * escala : altura * escala,
                     usarAltura = !pedra,
                     ancoragem = ModeloOrbit.Ancoragem.Base,
-                    deslocamentoY = pedra ? -0.12f * escala : 0f,
+                    deslocamentoY = pedra ? -0.38f * escala
+                        : tipo == TipoDecoracao.Cristal ? -0.42f * escala : 0f,
                     giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
                 });
             if (modelo != null) return;

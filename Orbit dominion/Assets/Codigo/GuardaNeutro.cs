@@ -97,7 +97,8 @@ public class GuardaNeutro : MonoBehaviour
             : TropaController.CriarVisualTropa(
                 transform, tipoVisual, corFaccao, compensacao);
         visualGuarda = visual.transform;
-        visualPosicaoBase = new Vector3(0f, -0.5f * compensacao.y, 0f);
+        visualPosicaoBase = new Vector3(0f,
+            -(ehTorreNeutra ? 0.72f : 0.5f) * compensacao.y, 0f); // torre enterrada 0,22: nao flutua
         visualGuarda.localPosition = visualPosicaoBase;
         faseRespiracao = Random.Range(0f, 6.28f);
 

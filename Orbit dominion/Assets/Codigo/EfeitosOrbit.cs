@@ -596,15 +596,7 @@ public static class EfeitosOrbit
 
     public static void Cura(Vector3 posicao, float raio)
     {
-        // Magic Effects FREE: circulo de cura no chao, com trava
-        // propria (quem chama repete); vale tambem na Baixa.
-        if (Time.time - ultimoCirculoCura >= 2.4f &&
-            TentarEfeitoPrefab("Efeito_CirculoCura",
-                new Vector3(posicao.x,
-                    MapaTerrenoOrbit.AlturaSolo(posicao) + 0.15f,
-                    posicao.z),
-                Mathf.Clamp(raio * 0.45f, 0.8f, 2.2f), 2.4f))
-            ultimoCirculoCura = Time.time;
+        // Circulo magico removido (foto 25/12: quadrado preto feio).
         if (QualidadeBaixa) return;
         if (Time.time - ultimoEfeitoCura < 0.9f) return;
         ultimoEfeitoCura = Time.time;
@@ -724,12 +716,7 @@ public static class EfeitosOrbit
         OpcoesOrbit.GarantirCarregado();
         float alfa = 0.85f * (0.45f + 0.55f * OpcoesOrbit.FatorClaroes);
 
-        // Magic Effects FREE: escudo magico subindo no posto
-        // dominado/renascimento, por cima dos aneis de sempre.
-        TentarEfeitoPrefab("Efeito_EscudoMagico",
-            new Vector3(posicao.x,
-                MapaTerrenoOrbit.AlturaSolo(posicao) + 0.4f, posicao.z),
-            Mathf.Clamp(raioFinal * 0.32f, 1f, 2.4f), 2.2f);
+        // Escudo magico removido (foto 25/12: disco azul c/ quadrado preto).
         CriarAnelChao(posicao, cor, raioFinal, 0.70f, alfa, 0f, false, 0.22f);
         CriarAnelChao(posicao, cor, raioFinal * 0.80f, 0.70f,
                       alfa * 0.55f, 0.14f, true, 0.26f);
