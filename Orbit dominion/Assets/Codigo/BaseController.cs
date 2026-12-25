@@ -232,6 +232,52 @@ public class BaseController : MonoBehaviour
     public int maxCreepsVivosPorLado = 6;
     private float cronometroCreep = 0f;
 
+    // Clone de posto (Posto_Extra_ dos 5 neutros / portal da
+    // Sobrevivencia): o Instantiate copia o visual ja montado do
+    // modelo -- modelo, adornos, anel, barra de vida e fumaca --
+    // com referencias e materiais compartilhados com a base
+    // original. Era o bug da foto 25/12 20:03: base neutra com
+    // a cupula metade amarela (anel/material do original vazando
+    // no clone) e nivel/fila herdados. Aqui o clone nasce limpo:
+    // apaga o visual copiado e zera o estado; o Start dele
+    // remonta tudo proprio (GarantirVisualBase3D + barra + fumaca).
+    public void PrepararClonePosto()
+    {
+        string[] prefixosVisuais =
+        {
+            "Modelo_Base", "Visual_Casinha", "Adornos_Base",
+            "Faccao_AnelChao", "BarraVida", "Efeito_FumacaDano",
+            "AnelCaptura"
+        };
+        for (int i = transform.childCount - 1; i >= 0; i--)
+        {
+            Transform filho = transform.GetChild(i);
+            foreach (string prefixo in prefixosVisuais)
+                if (filho.name.StartsWith(prefixo))
+                {
+                    DestroyImmediate(filho.gameObject);
+                    break;
+                }
+        }
+        FumacaDanoOrbit fumaca = GetComponentInChildren<FumacaDanoOrbit>(true);
+        if (fumaca != null) DestroyImmediate(fumaca);
+        visualBaseInstanciado = false;
+        visualCasinha = null;
+        visualCasinhaEhModelo = false;
+        escalaVisualCasinhaBase = Vector3.one;
+        modeloBaseAtual = null;
+        modeloBaseAtualEhPersonagem = false;
+        giroModeloBaseAtual = float.NaN;
+        escalaMundoVisual = 0f;
+        escalaMundoVisualEixos = Vector3.zero;
+        nivelBase = 1;
+        construindoTropa = false;
+        filaEsperaConstrucao.Clear();
+        tropasProntasNaBase.Clear();
+        defensoresVivos.Clear();
+        ReiniciarCronometrosPartida();
+    }
+
     void Start()
     {
         GarantirVisualBase3D();

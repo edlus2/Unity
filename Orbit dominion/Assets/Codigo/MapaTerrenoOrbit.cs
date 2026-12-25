@@ -1823,10 +1823,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         Mathf.Cos(anguloCratera - 2.35f), 0.42f, 1.24f);
 
                     Color fundoCratera = Color.Lerp(corTerraEscura,
-                        corCratera, 0.62f) * 0.74f;
+                        corCratera, 0.62f) * 0.98f;
                     fundoCratera *= 0.88f + micro * 0.24f;
                     cor = Color.Lerp(cor, fundoCratera,
-                        interiorCratera * 0.90f);
+                        interiorCratera * 0.72f);
 
                     Color paredeCor = Color.Lerp(corTerraEscura,
                         corBordaCratera, 0.38f) * luzParede;
@@ -3778,15 +3778,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
             : new Color(0.72f, 0.60f, 0.40f);
         System.Random rng = new System.Random(
             20261225 + indiceMapa * 977);
-        float limX = tamanhoMapa.x * 0.5f - 4f;
-        float limZ = tamanhoMapa.y * 0.5f - 4f;
+        // Cerca colada no limite do mapa (foto 25/12 20:03:
+        // estava recuada demais, no meio do campo).
+        float limX = tamanhoMapa.x * 0.5f - 1.6f;
+        float limZ = tamanhoMapa.y * 0.5f - 1.6f;
         int numero = 700;
         foreach (float sx in new[] { -1f, 1f })
         foreach (float sz in new[] { -1f, 1f })
         {
             // Canto da cerca em L, recuado da borda do mapa.
-            float cx = sx * (limX - 6f);
-            float cz = sz * (limZ - 6f);
+            float cx = sx * (limX - 1.2f);
+            float cz = sz * (limZ - 1.2f);
             const float comprimento = 15f;
             // Dois lances: um ao longo de X, outro ao longo de Z,
             // abrindo para o centro do mapa.
@@ -3904,6 +3906,85 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
     }
 
+    // Bordas do mapa (foto 25/12 20:03, linhas vermelhas): onde
+    // a nave nao passa tem que PARECER que nao passa. Anel de
+    // pedra grande/montanha do bioma colado no limite, com a
+    // cerca logo dentro dele, nos 4 lados de todos os mapas.
+    // O bloqueio continua sendo a parede invisivel do
+    // GameManager; isto e a leitura visual do limite.
+    private static void CriarBordasMapa(Transform pai,
+        int indiceMapa, Vector2 tamanhoMapa, List<Vector3> casinhas)
+    {
+        System.Random rng = new System.Random(20261226 + indiceMapa * 613);
+        float metadeX = tamanhoMapa.x * 0.5f;
+        float metadeZ = tamanhoMapa.y * 0.5f;
+        Color corPoste = indiceMapa == 1 ? new Color(0.38f, 0.26f, 0.16f)
+            : indiceMapa == 2 ? new Color(0.30f, 0.34f, 0.42f)
+            : indiceMapa == 3 ? new Color(0.26f, 0.20f, 0.13f)
+            : indiceMapa == 4 ? new Color(0.20f, 0.17f, 0.16f)
+            : new Color(0.42f, 0.30f, 0.18f);
+
+        // Um lado por vez: (direcao ao longo, normal p/ dentro,
+        // metade do comprimento, distancia do centro ao limite).
+        Vector2[] aoLongo = { Vector2.right, Vector2.right,
+                              Vector2.up, Vector2.up };
+        Vector2[] normais = { new Vector2(0f, -1f), new Vector2(0f, 1f),
+                              new Vector2(-1f, 0f), new Vector2(1f, 0f) };
+        float[] comprimentos = { metadeX, metadeX, metadeZ, metadeZ };
+        float[] distancias = { metadeZ, metadeZ, metadeX, metadeX };
+
+        for (int lado = 0; lado < 4; lado++)
+        {
+            Vector2 dir = aoLongo[lado];
+            Vector2 normal = normais[lado];
+            float comp = comprimentos[lado];
+            float dist = distancias[lado];
+
+            // Montanhas/pedras grandes sobre a linha do limite,
+            // sobrepostas, alturas variando: parede natural.
+            for (float t = -comp + 3f; t <= comp - 3f; t += 7.5f)
+            {
+                Vector2 ponto = dir * t - normal * (dist - 1.8f);
+                float y = AlturaSolo(new Vector3(ponto.x, 0f, ponto.y));
+                PedraBarranco(pai,
+                    new Vector3(ponto.x, y + 0.4f, ponto.y),
+                    2.6f + (float)rng.NextDouble() * 1.5f, rng);
+            }
+
+            // Cerca logo dentro das pedras, seguindo o relevo
+            // em trechos curtos (poste + 2 travessas por trecho).
+            const float trecho = 9f;
+            for (float t = -comp + 4f; t < comp - 4f; t += trecho)
+            {
+                float t2 = Mathf.Min(t + trecho, comp - 4f);
+                Vector2 a = dir * t - normal * (dist - 5.2f);
+                Vector2 b = dir * t2 - normal * (dist - 5.2f);
+                // Nao atravessa base: trecho perto de casinha sai.
+                bool pertoBase = false;
+                foreach (Vector3 casinha in casinhas)
+                    if (Vector2.Distance((a + b) * 0.5f,
+                        new Vector2(casinha.x, casinha.z)) < 13f)
+                        pertoBase = true;
+                if (pertoBase) continue;
+                float yA = AlturaSolo(new Vector3(a.x, 0f, a.y));
+                float yB = AlturaSolo(new Vector3(b.x, 0f, b.y));
+                Vector2 meio = (a + b) * 0.5f;
+                float yMeio = (yA + yB) * 0.5f;
+                float giro = Mathf.Atan2(b.x - a.x, b.y - a.y)
+                    * Mathf.Rad2Deg;
+                float comprimento = Vector2.Distance(a, b);
+                foreach (float alturaTravessa in new[] { 0.55f, 1.05f })
+                    CaixaGirada(pai, "Borda_Cerca_Travessa",
+                        new Vector3(meio.x, yMeio + alturaTravessa, meio.y),
+                        new Vector3(0.07f, 0.07f, comprimento),
+                        giro, corPoste * 1.15f);
+                CaixaGirada(pai, "Borda_Cerca_Poste",
+                    new Vector3(a.x, yA + 0.65f, a.y),
+                    new Vector3(0.16f, 1.3f, 0.16f), giro, corPoste);
+            }
+        }
+    }
+
     private static void GerarEstruturasMapa(Transform pai, int indiceMapa,
         List<Vector2[]> trechos, float larguraEstrada, Vector2 tamanhoMapa,
         List<Vector3> casinhas)
@@ -3952,6 +4033,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
 
         CriarCantosTematicos(pai, indiceMapa, tamanhoMapa);
+        CriarBordasMapa(pai, indiceMapa, tamanhoMapa, casinhas);
 
         if (indiceMapa == 1)
         {
@@ -4072,15 +4154,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // Tinta escura avermelhada, como o chao da cratera
             // do Mapa 5 (item 7) -- a textura assada sozinha
             // ficava marrom claro de terra seca.
+            // Terra escavada marrom-avermelhada da referencia
+            // (foto 25/12 20:03, imagem 5): nem o marrom escuro
+            // quase preto da foto 4, nem cinza de pedra.
             if (materialCrateraBase.HasProperty("_BaseColor"))
                 materialCrateraBase.SetColor("_BaseColor",
-                    new Color(0.52f, 0.40f, 0.34f));
+                    new Color(0.78f, 0.62f, 0.50f));
             if (normalPolished != null &&
                 materialCrateraBase.HasProperty("_BumpMap"))
             {
                 materialCrateraBase.SetTexture("_BumpMap", normalPolished);
                 if (materialCrateraBase.HasProperty("_BumpScale"))
-                    materialCrateraBase.SetFloat("_BumpScale", 0.35f);
+                    materialCrateraBase.SetFloat("_BumpScale", 0.85f);
                 materialCrateraBase.EnableKeyword("_NORMALMAP");
             }
             if (materialCrateraBase.HasProperty("_Smoothness"))
@@ -5315,7 +5400,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 else if (sorteio < 0.50f) tipo = TipoDecoracao.Osso;
                 else if (sorteio < 0.66f) tipo = TipoDecoracao.Arbusto;
                 else if (sorteio < 0.94f) tipo = TipoDecoracao.Pedra;
-                else tipo = TipoDecoracao.Container;
+                else tipo = TipoDecoracao.Pedra;
                 break;
             case 2: // Lua: cristais, pedras, craterinhas e ruína
                 if (sorteio < 0.30f) tipo = TipoDecoracao.Cristal;
@@ -5348,7 +5433,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 else if (sorteio < 0.87f) tipo = TipoDecoracao.Lagoa;
                 else if (sorteio < 0.93f) tipo = TipoDecoracao.Pedra;
                 else if (sorteio < 0.97f) tipo = TipoDecoracao.Ruina;
-                else tipo = TipoDecoracao.Container;
+                else tipo = TipoDecoracao.Pedra;
                 break;
         }
 

@@ -1439,6 +1439,7 @@ public class GameManager : MonoBehaviour
                     portal.SetActive(true);
 
                     BaseController bc = portal.GetComponent<BaseController>();
+                    bc.PrepararClonePosto();
                     bc.dono = BaseController.Dono.Inimigo;
                     bc.ehBaseCentral = false;
                     bc.vidaMaxima = 999999f;
@@ -1503,6 +1504,7 @@ public class GameManager : MonoBehaviour
                     extra.SetActive(true);
                     BaseController bcExtra =
                         extra.GetComponent<BaseController>();
+                    bcExtra.PrepararClonePosto();
                     bcExtra.ehBaseCentral = false;
                     bcExtra.dono = BaseController.Dono.Neutro;
                     bcExtra.vidaMaxima =
