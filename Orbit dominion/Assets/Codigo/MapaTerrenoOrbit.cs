@@ -3856,7 +3856,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Ruina, Cogumelo, Tronco, Lagoa, Craterinha, PocoLava, Flor, Antena
     }
 
-    private static string ArquivoDecoracao(TipoDecoracao tipo, int indiceMapa)
+    // Assets novos da Asset Store (Drive, 24/12), escolhidos no
+    // estilo pintado/texturizado das arvores novas: cada bioma tem
+    // a sua pedra e os seus elementos. Sem o zip extraido, cai no
+    // modelo antigo de sempre (nada quebra).
+    private static string NovoOuAntigo(string novo, string antigo)
+    {
+        return ModeloOrbit.ExisteModelo("Modelos3D/" + novo)
+            ? "Modelos3D/" + novo
+            : "Modelos3D/" + antigo;
+    }
+
+    private static string ArquivoDecoracao(
+        TipoDecoracao tipo, int indiceMapa, int numero)
     {
         switch (tipo)
         {
@@ -3877,28 +3889,72 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     return "Modelos3D/Decoracao_ArvoreFantasia";
                 return "Modelos3D/Decoracao_Arvore";
             case TipoDecoracao.Pinheiro:
-                return ModeloOrbit.ExisteModelo(
-                        "Modelos3D/Decoracao_PinheiroNovo")
-                    ? "Modelos3D/Decoracao_PinheiroNovo"
-                    : "Modelos3D/Decoracao_Pinheiro";
+                return NovoOuAntigo(
+                    "Decoracao_PinheiroNovo", "Decoracao_Pinheiro");
             case TipoDecoracao.Arbusto:
-                // Com o ArbustoNovo no projeto, o arbusto antigo
-                // nunca nasce: o arquivo devolvido e sempre o novo.
-                return ModeloOrbit.ExisteModelo(
-                        "Modelos3D/Decoracao_ArbustoNovo")
-                    ? "Modelos3D/Decoracao_ArbustoNovo"
-                    : "Modelos3D/Decoracao_Arbusto";
-            case TipoDecoracao.Pedra: return "Modelos3D/Decoracao_Pedra";
-            case TipoDecoracao.Cacto: return "Modelos3D/Decoracao_Cacto";
-            case TipoDecoracao.Osso: return "Modelos3D/Decoracao_Osso";
-            case TipoDecoracao.Cristal: return "Modelos3D/Decoracao_Cristal";
-            case TipoDecoracao.Ruina: return "Modelos3D/Decoracao_Ruina";
-            case TipoDecoracao.Cogumelo: return "Modelos3D/Decoracao_Cogumelo";
+                // Deserto: arbusto seco do pacote do deserto, nao a
+                // arvorezinha verde. Com o novo no projeto, o
+                // arbusto antigo nunca nasce nos outros mapas.
+                if (indiceMapa == 1)
+                    return NovoOuAntigo(
+                        "Decoracao_ArbustoSecoNovo",
+                        "Decoracao_Arbusto");
+                return NovoOuAntigo(
+                    "Decoracao_ArbustoNovo", "Decoracao_Arbusto");
+            case TipoDecoracao.Pedra:
+                // Uma pedra por bioma, no estilo de cada pacote.
+                switch (indiceMapa)
+                {
+                    case 1: return NovoOuAntigo(
+                        "Decoracao_PedraDeserto", "Decoracao_Pedra");
+                    case 2: return NovoOuAntigo(
+                        "Decoracao_PedraLua", "Decoracao_Pedra");
+                    case 3: return NovoOuAntigo(
+                        "Decoracao_PedraPantano", "Decoracao_Pedra");
+                    case 4: return NovoOuAntigo(
+                        "Decoracao_PedraCratera", "Decoracao_Pedra");
+                    default: return NovoOuAntigo(
+                        "Decoracao_PedraPlanicie", "Decoracao_Pedra");
+                }
+            case TipoDecoracao.Cacto:
+                // Verde e seco alternando pelo numero da decoracao.
+                return NovoOuAntigo(
+                    numero % 2 == 0
+                        ? "Decoracao_CactoNovo"
+                        : "Decoracao_CactoSecoNovo",
+                    "Decoracao_Cacto");
+            case TipoDecoracao.Osso:
+                return NovoOuAntigo(
+                    numero % 2 == 0
+                        ? "Decoracao_OssoNovo"
+                        : "Decoracao_CranioNovo",
+                    "Decoracao_Osso");
+            case TipoDecoracao.Cristal:
+                // Azul na Lua, vermelho/laranja na Cratera.
+                return NovoOuAntigo(
+                    indiceMapa == 4
+                        ? "Decoracao_CristalCratera"
+                        : "Decoracao_CristalLua",
+                    "Decoracao_Cristal");
+            case TipoDecoracao.Ruina:
+                if (indiceMapa == 4)
+                    return NovoOuAntigo(
+                        "Decoracao_RuinaCratera", "Decoracao_Ruina");
+                // Arco quebrado e parede de canto alternando.
+                return NovoOuAntigo(
+                    numero % 3 == 0
+                        ? "Decoracao_RuinaParedeNova"
+                        : "Decoracao_RuinaNova",
+                    "Decoracao_Ruina");
+            case TipoDecoracao.Cogumelo:
+                return NovoOuAntigo(
+                    numero % 2 == 0
+                        ? "Decoracao_CogumeloAzulNovo"
+                        : "Decoracao_CogumeloVermelhoNovo",
+                    "Decoracao_Cogumelo");
             case TipoDecoracao.Tronco:
-                return ModeloOrbit.ExisteModelo(
-                        "Modelos3D/Decoracao_TroncoNovo")
-                    ? "Modelos3D/Decoracao_TroncoNovo"
-                    : "Modelos3D/Decoracao_Tronco";
+                return NovoOuAntigo(
+                    "Decoracao_TroncoNovo", "Decoracao_Tronco");
             default: return null; // lagoa/craterinha/lava/flor/antena: só primitiva
         }
     }
@@ -4096,14 +4152,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // FBX plugável do Edlu tem prioridade sobre a primitiva composta.
         // A preferencia pelos modelos novos (e, no Mapa 1, pela
         // ArvoreFantasiaNova) fica dentro de ArquivoDecoracao.
-        string arquivo = ArquivoDecoracao(tipo, indiceMapa);
+        string arquivo = ArquivoDecoracao(tipo, indiceMapa, numero);
         if (arquivo != null)
         {
+            // Cranio do deserto na altura do osso (2,4 m) vira
+            // cabeca gigante; 1,3 m ja le como cranio de bicho grande.
+            float altura = AlturaAlvoDecoracao(tipo);
+            if (arquivo.Contains("Cranio")) altura = 1.3f;
             GameObject modelo = ModeloOrbit.PlugarEmPosicao(pai, arquivo, posicao, rotacaoY,
                 new ModeloOrbit.Opcoes
                 {
                     nomeSuporte = tipo.ToString() + "_" + numero,
-                    tamanhoAlvo = AlturaAlvoDecoracao(tipo) * escala,
+                    tamanhoAlvo = altura * escala,
                     usarAltura = true,
                     ancoragem = ModeloOrbit.Ancoragem.Base,
                     giroYGraus = ModeloOrbit.AjusteGiro.Decoracao

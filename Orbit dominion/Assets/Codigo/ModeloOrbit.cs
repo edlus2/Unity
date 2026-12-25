@@ -641,7 +641,28 @@ public static class ModeloOrbit
             opcoes.nomeModelo.StartsWith("Decoracao_"))
             foreach (LODGroup grupo in
                      instancia.GetComponentsInChildren<LODGroup>(true))
-                grupo.enabled = false;
+                // So o grupo de UM nivel desliga (arvore sumia de
+                // longe). Prefab com LOD0/1/2 de verdade (cacto do
+                // deserto) mantem o grupo: desligar desenharia os
+                // tres niveis juntos, um dentro do outro.
+                if (grupo.GetLODs().Length <= 1)
+                    grupo.enabled = false;
+        // Prefab de pacote pode trazer luz/camera/som dentro
+        // (cristal SineVFX vem com Point Light): decoracao nao
+        // ilumina nem filma nada, e luz repetida mata o Xbox.
+        if (opcoes.nomeModelo != null &&
+            opcoes.nomeModelo.StartsWith("Decoracao_"))
+        {
+            foreach (Light luz in
+                     instancia.GetComponentsInChildren<Light>(true))
+                Object.Destroy(luz);
+            foreach (Camera camera in
+                     instancia.GetComponentsInChildren<Camera>(true))
+                Object.Destroy(camera);
+            foreach (AudioSource som in
+                     instancia.GetComponentsInChildren<AudioSource>(true))
+                Object.Destroy(som);
+        }
 
         AplicarTexturaSeFaltar(instancia, opcoes);
 
@@ -1006,7 +1027,7 @@ public static class ModeloOrbit
                     !material.shader.name.StartsWith(
                         "Universal Render Pipeline"))
                 {
-                    materiais[m] = MaterialArvoreDriveUrp(material);
+                    materiais[m] = MaterialDecoracaoUrp(material, opcoes.nomeModelo);
                     mudou = true;
                     continue;
                 }
@@ -1043,9 +1064,17 @@ public static class ModeloOrbit
         }
     }
 
-    private static Material MaterialArvoreDriveUrp(Material origem)
+    // Converte material fora do URP (Built-in antigo, shader
+    // proprio de pacote) para URP Lit mantendo textura/cor.
+    // Arvore/pinheiro/arbusto do ForestVision mantem o clareamento
+    // verde da foto de 24/12; cristal ganha cor/emissao do bioma
+    // (o shader translucido original nao entra); o resto
+    // (cogumelo, pedra) preserva a cor original, sem tingir.
+    private static Material MaterialDecoracaoUrp(
+        Material origem, string nomeModelo)
     {
-        string chave = origem.GetHashCode() + "|arvore-drive-urp";
+        string chave = origem.GetHashCode() + "|decoracao-urp|" +
+            nomeModelo;
         if (cacheMateriaisTextura.TryGetValue(chave, out Material pronto)
             && pronto != null)
             return pronto;
@@ -1054,6 +1083,24 @@ public static class ModeloOrbit
             ? new Material(shader) : new Material(origem);
         Texture textura = origem.HasProperty("_MainTex")
             ? origem.GetTexture("_MainTex") : null;
+        if (textura == null && origem.HasProperty("_BaseMap"))
+            textura = origem.GetTexture("_BaseMap");
+        bool arvore = nomeModelo != null &&
+            (nomeModelo.Contains("Arvore") ||
+             nomeModelo.Contains("Pinheiro") ||
+             nomeModelo == "Decoracao_ArbustoNovo");
+        bool cristalLua = nomeModelo == "Decoracao_CristalLua";
+        bool cristalCratera = nomeModelo == "Decoracao_CristalCratera";
+        if (cristalLua || cristalCratera)
+        {
+            // Mapa de emissao do pacote vira base+emissao: e a
+            // parte que brilha no cristal original.
+            Texture emissao = origem.HasProperty("_Emission")
+                ? origem.GetTexture("_Emission") : null;
+            if (emissao == null && origem.HasProperty("_EmissionMap"))
+                emissao = origem.GetTexture("_EmissionMap");
+            if (emissao != null) textura = emissao;
+        }
         if (textura != null)
         {
             if (material.HasProperty("_BaseMap"))
@@ -1061,39 +1108,62 @@ public static class ModeloOrbit
             if (material.HasProperty("_MainTex"))
                 material.SetTexture("_MainTex", textura);
         }
-        // Foto de 24/12: o pinheiro novo do Drive veio muito
-        // escuro, quase preto. O atlas dele ja e escuro, entao a
-        // cor base entra como multiplicador ACIMA de 1 (verde um
-        // pouco mais forte) para clarear a copa sem trocar a
-        // textura; 1,45-1,6 clareia sem estourar no sol.
+        Color corBase = Color.white;
+        if (arvore)
+            // Foto de 24/12: pinheiro novo muito escuro, quase
+            // preto. Multiplicador acima de 1 clareia a copa.
+            corBase = new Color(1.45f, 1.6f, 1.45f, 1f);
+        else if (cristalLua)
+            corBase = new Color(0.55f, 0.85f, 1f, 1f);
+        else if (cristalCratera)
+            corBase = new Color(1f, 0.50f, 0.22f, 1f);
+        else if (origem.HasProperty("_Color"))
+            corBase = origem.GetColor("_Color");
+        else if (origem.HasProperty("_BaseColor"))
+            corBase = origem.GetColor("_BaseColor");
         if (material.HasProperty("_BaseColor"))
-            material.SetColor("_BaseColor",
-                new Color(1.45f, 1.6f, 1.45f, 1f));
+            material.SetColor("_BaseColor", corBase);
         else if (material.HasProperty("_Color"))
-            material.SetColor("_Color",
-                new Color(1.45f, 1.6f, 1.45f, 1f));
-        // Emissao fraca esverdeada (sem mapa, de proposito): e um
-        // piso de luz constante, entao a copa nao fica preta no
-        // lado da sombra, onde o multiplicador acima nao alcanca.
-        // Fraca o bastante para nao brilhar nem lavar o tronco.
+            material.SetColor("_Color", corBase);
         if (material.HasProperty("_EmissionColor"))
         {
-            material.SetColor("_EmissionColor",
-                new Color(0.05f, 0.09f, 0.05f, 1f));
-            material.EnableKeyword("_EMISSION");
+            if (arvore)
+            {
+                // Piso de luz fraco: copa nao fica preta na sombra.
+                material.SetColor("_EmissionColor",
+                    new Color(0.05f, 0.09f, 0.05f, 1f));
+                material.EnableKeyword("_EMISSION");
+            }
+            else if (cristalLua || cristalCratera)
+            {
+                material.SetColor("_EmissionColor", corBase * 0.55f);
+                if (textura != null &&
+                    material.HasProperty("_EmissionMap"))
+                    material.SetTexture("_EmissionMap", textura);
+                material.EnableKeyword("_EMISSION");
+            }
         }
-        if (material.HasProperty("_AlphaClip"))
-            material.SetFloat("_AlphaClip", 1f);
-        if (material.HasProperty("_Cutoff"))
-            material.SetFloat("_Cutoff",
-                origem.HasProperty("_Cutoff")
-                    ? Mathf.Clamp(origem.GetFloat("_Cutoff"), 0.05f, 0.9f)
-                    : 0.5f);
-        if (material.HasProperty("_Cull"))
-            material.SetFloat("_Cull", 0f);
+        if (arvore)
+        {
+            // Folha recortada do atlas: alfa vira recorte, dois lados.
+            if (material.HasProperty("_AlphaClip"))
+                material.SetFloat("_AlphaClip", 1f);
+            if (material.HasProperty("_Cutoff"))
+                material.SetFloat("_Cutoff",
+                    origem.HasProperty("_Cutoff")
+                        ? Mathf.Clamp(
+                            origem.GetFloat("_Cutoff"), 0.05f, 0.9f)
+                        : 0.5f);
+            if (material.HasProperty("_Cull"))
+                material.SetFloat("_Cull", 0f);
+            material.EnableKeyword("_ALPHATEST_ON");
+        }
         if (material.HasProperty("_Smoothness"))
-            material.SetFloat("_Smoothness", 0f);
-        material.EnableKeyword("_ALPHATEST_ON");
+            material.SetFloat("_Smoothness",
+                (cristalLua || cristalCratera) ? 0.85f : 0f);
+        if (material.HasProperty("_Metallic"))
+            material.SetFloat("_Metallic",
+                (cristalLua || cristalCratera) ? 0.1f : 0f);
         cacheMateriaisTextura[chave] = material;
         return material;
     }
