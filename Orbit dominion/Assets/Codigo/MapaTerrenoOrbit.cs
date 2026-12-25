@@ -193,7 +193,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
     }
 
     // Perfil da cratera somado ao relevo: fundo -0,12, borda +0,06
-    // (so um rebaixo leve -- nao um buraco nem uma parede).
+    // (so um rebaixo leve -- nao um buraco nem uma parede). A
+    // transicao e concentrada perto do raio para a crista ler
+    // como cratera sem aumentar raio nem altura (foto 25/12
+    // 18:39: altura boa, mas nao parecia cratera).
     // Nas entradas (frente/direita) a borda some e o fundo vira
     // rampa suave ate o chao de fora.
     private static float AplicarCraterasBases(Vector2 ponto, float altura)
@@ -210,14 +213,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 Vector2.Dot(direcao, cratera.direita));
             float abertura = Mathf.SmoothStep(0.70f, 0.92f, alinhamento);
             float fundo = -0.12f * (1f - Mathf.SmoothStep(
-                cratera.raio - 1.6f, cratera.raio + 0.3f, r));
+                cratera.raio - 1.15f, cratera.raio + 0.15f, r));
             fundo *= 1f - abertura * 0.88f * Mathf.SmoothStep(
                 cratera.raio - 1.9f, cratera.raio + 0.6f, r);
             float borda = 0.06f * Mathf.Exp(
-                -Mathf.Pow((r - cratera.raio) / 0.8f, 2f))
+                -Mathf.Pow((r - cratera.raio) / 0.42f, 2f))
                 * (1f - abertura);
             float saia = 0.02f * Mathf.Exp(
-                -Mathf.Pow((r - (cratera.raio + 1.0f)) / 0.9f, 2f))
+                -Mathf.Pow((r - (cratera.raio + 0.75f)) / 0.58f, 2f))
                 * (1f - abertura * 0.7f);
             resultado += fundo + borda + saia;
         }
@@ -1729,6 +1732,106 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         cor = Color.Lerp(cor, terra, peso * 0.62f);
                         pesoCodigo = Mathf.Max(pesoCodigo, peso * 0.8f);
                     }
+                }
+
+                // Cratera da base sorteada pintada no chao (foto
+                // 25/12 18:39): o relevo raso aprovado nao lia como
+                // cratera de cima. Sem aumentar raio/altura, o
+                // desenho faz o trabalho -- fundo de terra escura,
+                // parede interna com sombra de um lado e luz do
+                // outro, crista clara estreita e detritos lancados
+                // para fora em raios irregulares. Nas entradas da
+                // frente/direita a crista some (a estrada, pintada
+                // logo abaixo, continua por cima da abertura).
+                foreach (BaseCratera crateraBase in craterasBases)
+                {
+                    float dxCratera = ponto.x - crateraBase.centro.x;
+                    float alcanceCratera = crateraBase.raio * 1.38f;
+                    if (dxCratera > alcanceCratera ||
+                        dxCratera < -alcanceCratera) continue;
+                    float dzCratera = ponto.y - crateraBase.centro.y;
+                    if (dzCratera > alcanceCratera ||
+                        dzCratera < -alcanceCratera) continue;
+                    float distCratera = Mathf.Sqrt(dxCratera * dxCratera +
+                                                   dzCratera * dzCratera);
+                    float anguloCratera = Mathf.Atan2(dzCratera, dxCratera);
+                    Vector2 direcaoCratera = distCratera > 0.01f
+                        ? new Vector2(dxCratera, dzCratera) / distCratera
+                        : crateraBase.frente;
+                    float aberturaCratera = Mathf.SmoothStep(0.70f, 0.92f,
+                        Mathf.Max(Vector2.Dot(direcaoCratera, crateraBase.frente),
+                                  Vector2.Dot(direcaoCratera, crateraBase.direita)));
+                    float irregularCratera = 1f
+                        + 0.045f * Mathf.Sin(anguloCratera * 3f + crateraBase.centro.x)
+                        + 0.035f * Mathf.Sin(anguloCratera * 7f + crateraBase.centro.y)
+                        + (warp - 0.5f) * 0.07f;
+                    float dnCratera = distCratera /
+                        (crateraBase.raio * irregularCratera);
+                    if (dnCratera > 1.36f) continue;
+
+                    float interiorCratera = 1f -
+                        Mathf.SmoothStep(0.86f, 1.00f, dnCratera);
+                    float paredeCratera = Mathf.Exp(-Mathf.Pow(
+                        (dnCratera - 0.91f) / 0.13f, 2f));
+                    float cristaCratera = Mathf.Exp(-Mathf.Pow(
+                        (dnCratera - 1.00f) / 0.075f, 2f));
+                    float raiosDetritos = 0.55f + 0.45f * Mathf.Sin(
+                        anguloCratera * 19f +
+                        Mathf.Sin(anguloCratera * 5f +
+                                  crateraBase.centro.x) * 2.2f);
+                    float detritosCratera =
+                        Mathf.SmoothStep(0.99f, 1.08f, dnCratera) *
+                        (1f - Mathf.SmoothStep(1.12f, 1.36f, dnCratera)) *
+                        Mathf.SmoothStep(0.38f, 0.78f,
+                            raiosDetritos * 0.62f + micro * 0.48f);
+                    float luzParede = Mathf.Clamp(0.78f + 0.52f *
+                        Mathf.Cos(anguloCratera - 2.35f), 0.42f, 1.24f);
+
+                    Color fundoCratera = Color.Lerp(corTerraEscura,
+                        corCratera, 0.62f) * 0.74f;
+                    fundoCratera *= 0.88f + micro * 0.24f;
+                    cor = Color.Lerp(cor, fundoCratera,
+                        interiorCratera * 0.90f);
+
+                    Color paredeCor = Color.Lerp(corTerraEscura,
+                        corBordaCratera, 0.38f) * luzParede;
+                    paredeCor *= 0.90f + estrias * 0.20f;
+                    cor = Color.Lerp(cor, paredeCor,
+                        paredeCratera * 0.92f *
+                        (1f - aberturaCratera * 0.78f));
+
+                    Color cristaCor = Color.Lerp(corBordaCratera,
+                        corTerra, 0.28f) * 1.14f;
+                    cristaCor *= 0.92f + micro * 0.16f;
+                    cor = Color.Lerp(cor, cristaCor,
+                        cristaCratera * 0.88f *
+                        (1f - aberturaCratera * 0.92f));
+
+                    Color detritosCor = Color.Lerp(corTerra,
+                        corBordaCratera, 0.55f) * 0.94f;
+                    detritosCor *= 0.86f + micro * 0.28f;
+                    cor = Color.Lerp(cor, detritosCor,
+                        detritosCratera * 0.62f *
+                        (1f - aberturaCratera * 0.45f));
+
+                    // Pedrinhas claras/escuras no fundo e nos
+                    // detritos: textura de impacto, nao disco liso.
+                    float pedrinhaCratera = Hash(px + 811, py + 389,
+                        semente + 25125);
+                    float faixaPedrinha = Mathf.Max(interiorCratera,
+                        detritosCratera);
+                    if (pedrinhaCratera > 0.986f)
+                        cor = Color.Lerp(cor,
+                            new Color(0.58f, 0.54f, 0.48f),
+                            faixaPedrinha * 0.85f);
+                    else if (pedrinhaCratera < 0.012f)
+                        cor *= 1f - faixaPedrinha * 0.38f;
+
+                    pesoCodigo = Mathf.Max(pesoCodigo, Mathf.Max(
+                        interiorCratera,
+                        Mathf.Max(paredeCratera * (1f - aberturaCratera),
+                                  Mathf.Max(cristaCratera,
+                                            detritosCratera))));
                 }
 
                 // Acostamento de terra irregular + marcas de pneu + asfalto de
@@ -3704,9 +3807,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             System.Random rngCratera = new System.Random(20261225 + indiceMapa * 733);
             foreach (BaseCratera cratera in craterasBases)
             {
-                float giroInicial = (float)rngCratera.NextDouble() * 0.65f;
+                float giroInicial = (float)rngCratera.NextDouble() * 0.52f;
                 for (float angulo = giroInicial; angulo < Mathf.PI * 2f;
-                     angulo += 0.65f)
+                     angulo += 0.52f)
                 {
                     Vector2 direcao = new Vector2(
                         Mathf.Cos(angulo), Mathf.Sin(angulo));
@@ -3714,7 +3817,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         Vector2.Dot(direcao, cratera.frente),
                         Vector2.Dot(direcao, cratera.direita));
                     if (alinhamento > 0.76f) continue; // entrada aberta
-                    Vector2 ponto = cratera.centro + direcao * cratera.raio;
+                    float raioPedra = cratera.raio +
+                        ((float)rngCratera.NextDouble() - 0.5f) * 0.56f;
+                    Vector2 ponto = cratera.centro + direcao * raioPedra;
                     if (indiceMapa == 1 && Mathf.Abs(ponto.x) < 23f)
                         continue; // canion ja fecha este lado
                     if (trechos.Count > 0 &&
@@ -3724,8 +3829,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     Vector3 pos = new Vector3(ponto.x,
                         AlturaSolo(new Vector3(ponto.x, 0f, ponto.y)) + 0.12f,
                         ponto.y);
-                    float escala = 0.65f +
-                        (float)rngCratera.NextDouble() * 0.20f;
+                    float escala = 0.58f +
+                        (float)rngCratera.NextDouble() * 0.34f;
                     PedraBarranco(pai, pos, escala, rngCratera);
                 }
             }
