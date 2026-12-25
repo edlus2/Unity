@@ -1642,10 +1642,11 @@ public class GameManager : MonoBehaviour
 
     private void CriarParedeLimite(string nome, Vector3 posicao, Vector3 escala, Material matParede)
     {
-        // Limite invisível (pedido 19/12: o muro preto era feio): a
-        // parede continua existindo como colisor, mas sem desenho.
-        // No lugar fica só uma faixinha baixa ciano no chão, discreta,
-        // marcando onde o mapa acaba.
+        // Limite invisível: a parede continua existindo como
+        // colisor, mas sem desenho nenhum. A faixinha ciano que
+        // marcava a borda saiu (foto 25/12: "tira as bordas dessa
+        // cor meio azul, deixa transparente") — vale para os
+        // 5 mapas; o bloqueio continua igual.
         GameObject parede = GameObject.CreatePrimitive(PrimitiveType.Cube);
         parede.name = nome;
         parede.transform.position = posicao;
@@ -1653,32 +1654,6 @@ public class GameManager : MonoBehaviour
 
         MeshRenderer mr = parede.GetComponent<MeshRenderer>();
         if (mr != null) mr.enabled = false;
-
-        bool aoLongoX = escala.x > escala.z;
-        GameObject faixa = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        faixa.name = nome + "_Faixa";
-        faixa.transform.SetParent(parede.transform, false);
-        // Filho da parede (escala herdada): faixa fina e baixa.
-        faixa.transform.localPosition = new Vector3(0f, -0.46f, 0f);
-        faixa.transform.localScale = aoLongoX
-            ? new Vector3(1f, 0.04f, 0.18f)
-            : new Vector3(0.18f, 0.04f, 1f);
-        Collider colFaixa = faixa.GetComponent<Collider>();
-        if (colFaixa != null) Destroy(colFaixa);
-        MeshRenderer mrFaixa = faixa.GetComponent<MeshRenderer>();
-        if (mrFaixa != null)
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
-            Material m = new Material(shader);
-            m.color = new Color(0.10f, 0.55f, 0.70f);
-            if (m.HasProperty("_EmissionColor"))
-            {
-                m.EnableKeyword("_EMISSION");
-                m.SetColor("_EmissionColor", new Color(0.05f, 0.35f, 0.45f));
-            }
-            mrFaixa.sharedMaterial = m;
-        }
 
         elementosMapaGerado.Add(parede);
     }

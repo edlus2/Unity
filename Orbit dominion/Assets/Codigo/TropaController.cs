@@ -1216,11 +1216,33 @@ public class TropaController : MonoBehaviour
                 {
                     cronometroSemProgresso = 0f;
                     tempoPassoLateral = 0.8f;
-                    ultimoPassoFoiParaDireita = !ultimoPassoFoiParaDireita;
                     Vector3 dirMarcha = dir.normalized;
-                    direcaoPassoLateral = ultimoPassoFoiParaDireita
-                        ? new Vector3(dirMarcha.z, 0f, -dirMarcha.x)
-                        : new Vector3(-dirMarcha.z, 0f, dirMarcha.x);
+                    if (MapaTerrenoOrbit.MapaPonteAtivo &&
+                        Mathf.Abs(transform.position.x) <= 22f &&
+                        Mathf.Abs(transform.position.z) <= 5.5f)
+                    {
+                        // Na ponte o passo perpendicular jogava a
+                        // tropa contra a grade lateral invisível e
+                        // ela ficava agarrada (foto 25/12). Aqui o
+                        // passo é para a pista lateral do próprio
+                        // lado (z = ±2,9, contornando o posto do
+                        // meio); já encostada na grade, volta para
+                        // o centro da pista.
+                        float zAtual = transform.position.z;
+                        float sinalZ = zAtual >= 0f ? 1f : -1f;
+                        direcaoPassoLateral =
+                            Mathf.Abs(zAtual) > 3.8f
+                                ? new Vector3(0f, 0f, -sinalZ)
+                                : new Vector3(0f, 0f, sinalZ);
+                    }
+                    else
+                    {
+                        ultimoPassoFoiParaDireita =
+                            !ultimoPassoFoiParaDireita;
+                        direcaoPassoLateral = ultimoPassoFoiParaDireita
+                            ? new Vector3(dirMarcha.z, 0f, -dirMarcha.x)
+                            : new Vector3(-dirMarcha.z, 0f, dirMarcha.x);
+                    }
                 }
             }
             else

@@ -2950,9 +2950,24 @@ public class MapaTerrenoOrbit : MonoBehaviour
         return altura;
     }
 
-    // Ponto de passagem da ponte: tropa/creep/guarda que precisa
-    // cruzar o corte anda até a entrada, atravessa e segue. Sem
-    // isto marchava reto e travava na beira do cânion.
+    // Ponto de passagem da ponte: tropa/creep que precisa cruzar
+    // o corte primeiro ALINHA fora da mureta, atravessa por uma
+    // pista lateral e só então segue para o destino. Sem isto
+    // marchava reto e travava na beira do cânion.
+    //
+    // Foto 25/12 ("os inimigos estão agarrando nesta ponte"): o
+    // ponto de entrada antigo ficava DENTRO do corte (x = ±16,
+    // z = 0), então quem vinha de diagonal batia na mureta da
+    // margem (x = ±20) fora do corredor e ficava deslizando
+    // agarrado nela; e a pista pelo centro (z = 0) jogava todo
+    // mundo de frente no posto do meio da ponte, onde o desvio
+    // do obstáculo brigava com a grade lateral. Agora:
+    //  - alinhamento em x = ±24 (fora da mureta), na pista;
+    //  - pista lateral z = ±2,9 (lado de onde a tropa veio):
+    //    passa ao lado do posto do meio sem encostar no raio de
+    //    bloqueio dele (1,9 + corpo) nem na grade (z = ±4,6);
+    //  - saída também em x = ±24, já fora do corte, para a
+    //    tropa não virar de diagonal ainda sobre a ponte.
     public static Vector3 DestinoTerrestre(Vector3 atual, Vector3 destino)
     {
         if (!MapaPonteAtivo) return destino;
@@ -2960,13 +2975,24 @@ public class MapaTerrenoOrbit : MonoBehaviour
                      (atual.x > 2f && destino.x < -2f);
         bool destinoNoCorte = Mathf.Abs(destino.x) < 11f && Mathf.Abs(destino.z) > 7f;
         if (!cruza && !destinoNoCorte) return destino;
-        float ladoAtual = atual.x >= 0f ? 1f : -1f;
-        if (Mathf.Abs(atual.z) > 5.5f || Mathf.Abs(atual.x) > 17f)
-            return new Vector3(ladoAtual * 16f, atual.y, 0f);
+        // Posto do meio da ponte: vai direto nele (atacar/capturar
+        // é o objetivo, não atravessar).
         if (Mathf.Abs(destino.x) <= 2f && Mathf.Abs(destino.z) <= 7f)
-            return destino; // posto do meio da ponte
+            return destino;
+        float pista = (atual.z >= 0f ? 1f : -1f) * 2.9f;
+        float ladoAtual = atual.x >= 0f ? 1f : -1f;
+        bool noCorredor = Mathf.Abs(atual.x) <= 20f &&
+                          Mathf.Abs(atual.z) <= 4.6f;
+        bool alinhado = Mathf.Abs(atual.x) <= 26f &&
+                        Mathf.Abs(atual.z - pista) <= 1.2f;
+        if (!noCorredor && !alinhado)
+            return new Vector3(ladoAtual * 24f, atual.y, pista);
         float ladoDestino = destino.x >= 0f ? 1f : -1f;
-        return new Vector3(ladoDestino * 16f, atual.y, 0f);
+        // Destino dentro do corte fora do corredor (unidade
+        // inimiga no cânion): sai pela margem do lado dele.
+        if (destinoNoCorte && !cruza)
+            ladoDestino = ladoAtual;
+        return new Vector3(ladoDestino * 24f, atual.y, pista);
     }
 
     // Bloqueio do corte para quem anda no chão (tropa, creep, guarda,
@@ -2985,10 +3011,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (ax >= 20f || az <= 4.6f) return posicao;
         float sairPelaMargem = 20f - ax;   // distância até x = ±20
         float sairPelaGrade = az - 4.6f;   // distância até z = ±4,6
+        // Empurrão limitado (antes era teleporte seco para a
+        // borda): quem foi solto/empurrado para dentro do corte
+        // desliza para fora a 8 m/s, igual ao empurrão dos
+        // obstáculos, sem tranco nem ficar preso no canto.
+        float passo = 8f * dt;
         if (sairPelaGrade <= sairPelaMargem)
-            posicao.z = Mathf.Sign(posicao.z) * 4.6f;
+            posicao.z = Mathf.Sign(posicao.z) *
+                Mathf.Max(4.6f, az - passo);
         else
-            posicao.x = Mathf.Sign(posicao.x) * 20f;
+            posicao.x = Mathf.Sign(posicao.x) *
+                Mathf.Min(20f, ax + passo);
         return posicao;
     }
 
@@ -3079,15 +3112,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (indiceMapa == 1)
         {
             Color metal = new Color(0.32f, 0.38f, 0.46f);
-            Color detalhe = new Color(0.10f, 0.65f, 0.85f);
+            // Bordas ciano da ponte/mureta/plataforma removidas
+            // (foto 25/12: "tira as bordas dessa cor meio azul,
+            // deixa transparente"). O bloqueio invisível do
+            // ResolverCorte continua: ninguém cai da ponte, só
+            // não tem mais a faixa azul desenhada.
             // Topo do tabuleiro em 0,87 (AlturaSolo devolve isto no
             // corredor); o terreno embaixo fica em ~0,55, sem piscar.
             CaixaEstrutura(pai, "Ponte_Tabuleiro", new Vector3(0f, 0.32f, 0f),
                 new Vector3(40f, 1.1f, 11f), metal);
-            CaixaEstrutura(pai, "Ponte_Borda_Norte", new Vector3(0f, 1.32f, 5.2f),
-                new Vector3(40f, 0.9f, 0.6f), detalhe);
-            CaixaEstrutura(pai, "Ponte_Borda_Sul", new Vector3(0f, 1.32f, -5.2f),
-                new Vector3(40f, 0.9f, 0.6f), detalhe);
             // Fechamento das margens: mureta seguindo o relevo em
             // x = ±20, dos dois lados do cânion, aberta só no vão da
             // ponte (|z| < 5,5). Visual do bloqueio do ResolverCorte:
@@ -3101,9 +3134,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     CaixaEstrutura(pai, "Canion_Mureta",
                         new Vector3(ladoX, solo + 0.45f, z),
                         new Vector3(0.7f, 0.9f, 7.2f), metal);
-                    CaixaEstrutura(pai, "Canion_Mureta_Topo",
-                        new Vector3(ladoX, solo + 0.95f, z),
-                        new Vector3(0.85f, 0.18f, 7.2f), detalhe);
                 }
             }
             // Plataforma do posto neutro SOBRE a ponte, no meio dela:
@@ -3111,8 +3141,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // visível, nunca embaixo do tabuleiro.
             CaixaEstrutura(pai, "Ponte_Plataforma_Posto", new Vector3(0f, 1.02f, 0f),
                 new Vector3(9f, 0.3f, 9f), metal);
-            CaixaEstrutura(pai, "Ponte_Plataforma_Borda", new Vector3(0f, 0.89f, 0f),
-                new Vector3(9.6f, 0.18f, 9.6f), detalhe);
             for (int i = -1; i <= 1; i++)
                 CaixaEstrutura(pai, "Ponte_Pilar_" + (i + 2),
                     new Vector3(i * 8f, -3.2f, 0f), new Vector3(2.2f, 7f, 8f), metal);
