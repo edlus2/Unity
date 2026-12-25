@@ -629,8 +629,19 @@ public static class ModeloOrbit
         // (o LODGroup era do prefab do pacote). Sem isto os tres
         // desenham juntos; com isto, longe troca pelo leve, igual
         // ao prefab original (0,55 / 0,15 / 0,01).
-        if (opcoes.nomeModelo == "Decoracao_ArvoreFantasia")
+        if (opcoes.nomeModelo == "Decoracao_ArvoreFantasia" &&
+            instancia.GetComponentInChildren<LODGroup>(true) == null)
             ConfigurarLodArvoreFantasia(instancia);
+        // Arvores do pacote Mobile ForestVision (Drive, 24/12) vem
+        // como prefab otimizado com LODGroup de um nivel so
+        // (screenRelativeHeight 0,1): de longe a arvore sumia.
+        // Desligar o grupo mantem o renderer sempre visivel; a
+        // malha ja e leve (1,4-2,7 mil triangulos).
+        if (opcoes.nomeModelo != null &&
+            opcoes.nomeModelo.StartsWith("Decoracao_"))
+            foreach (LODGroup grupo in
+                     instancia.GetComponentsInChildren<LODGroup>(true))
+                grupo.enabled = false;
 
         AplicarTexturaSeFaltar(instancia, opcoes);
 
@@ -983,6 +994,20 @@ public static class ModeloOrbit
                     (material.name.Contains("FactionColor") ||
                      material.name.Contains("ChaoTeamColor")))
                     continue;
+                // Arvore do Drive (Mobile ForestVision): material
+                // antigo do Built-in (Nature/Tree) fica rosa no URP.
+                // Converte para URP Lit mantendo o atlas (_MainTex),
+                // com recorte alfa das folhas e dois lados.
+                if (opcoes.nomeModelo != null &&
+                    opcoes.nomeModelo.StartsWith("Decoracao_") &&
+                    material.shader != null &&
+                    !material.shader.name.StartsWith(
+                        "Universal Render Pipeline"))
+                {
+                    materiais[m] = MaterialArvoreDriveUrp(material);
+                    mudou = true;
+                    continue;
+                }
                 // Modelo com 2+ materiais e textura por material
                 // (arvore Fantasy: casca bark01_bottom + folhas
                 // tree_branches): a textura solta leva o nome do
@@ -1014,6 +1039,42 @@ public static class ModeloOrbit
             }
             if (mudou) r.sharedMaterials = materiais;
         }
+    }
+
+    private static Material MaterialArvoreDriveUrp(Material origem)
+    {
+        string chave = origem.GetHashCode() + "|arvore-drive-urp";
+        if (cacheMateriaisTextura.TryGetValue(chave, out Material pronto)
+            && pronto != null)
+            return pronto;
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        Material material = shader != null
+            ? new Material(shader) : new Material(origem);
+        Texture textura = origem.HasProperty("_MainTex")
+            ? origem.GetTexture("_MainTex") : null;
+        if (textura != null)
+        {
+            if (material.HasProperty("_BaseMap"))
+                material.SetTexture("_BaseMap", textura);
+            if (material.HasProperty("_MainTex"))
+                material.SetTexture("_MainTex", textura);
+        }
+        if (material.HasProperty("_BaseColor"))
+            material.SetColor("_BaseColor", Color.white);
+        if (material.HasProperty("_AlphaClip"))
+            material.SetFloat("_AlphaClip", 1f);
+        if (material.HasProperty("_Cutoff"))
+            material.SetFloat("_Cutoff",
+                origem.HasProperty("_Cutoff")
+                    ? Mathf.Clamp(origem.GetFloat("_Cutoff"), 0.05f, 0.9f)
+                    : 0.5f);
+        if (material.HasProperty("_Cull"))
+            material.SetFloat("_Cull", 0f);
+        if (material.HasProperty("_Smoothness"))
+            material.SetFloat("_Smoothness", 0f);
+        material.EnableKeyword("_ALPHATEST_ON");
+        cacheMateriaisTextura[chave] = material;
+        return material;
     }
 
     private static Texture2D TexturaDoMaterial(

@@ -1,5 +1,7 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 public class TelaInicialAnimada : MonoBehaviour
@@ -61,8 +63,39 @@ public class TelaInicialAnimada : MonoBehaviour
     private float[] cadentesDuracao;
     private float[] cadentesEspera;
 
+    // Erro da foto 24/12 (Map/Control/Binding index out of range +
+    // NullReference no InputActionState ao apertar D): o EventSystem
+    // da cena usa InputSystemUIInputModule com o asset padrao
+    // (InputSystem_Actions, Move=WASD). Esse trio e bug conhecido do
+    // Input System quando o Domain Reload esta desligado ao entrar
+    // no Play de novo: o monitor de estado fica com indice velho.
+    // O jogo nao usa esse modulo para nada (menus sao IMGUI e o
+    // teclado/controle sao lidos direto); so o clique no botao
+    // INICIAR precisa de modulo de UI. Trocar pelo modulo legado
+    // (StandaloneInputModule, activeInputHandler=Both) tira o
+    // InputActionState do caminho sem mudar controle nenhum.
+    [RuntimeInitializeOnLoadMethod(
+        RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void TrocarModuloEntradaUI()
+    {
+        EventSystem sistema = FindFirstObjectByType<EventSystem>();
+        if (sistema == null) return;
+        bool tinhaModuloNovo = false;
+        foreach (InputSystemUIInputModule modulo in
+                 sistema.GetComponents<InputSystemUIInputModule>())
+        {
+            tinhaModuloNovo = true;
+            modulo.enabled = false;
+            Destroy(modulo);
+        }
+        if (tinhaModuloNovo &&
+            sistema.GetComponent<StandaloneInputModule>() == null)
+            sistema.gameObject.AddComponent<StandaloneInputModule>();
+    }
+
     void Awake()
     {
+        TrocarModuloEntradaUI();
         telaInicialAberta = true;
         // No Xbox (controle ligado, sem mouse) o prompt ja nasce
         // [A]; antes nascia [Enter] ate mexer no analogico.
