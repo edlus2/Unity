@@ -3818,8 +3818,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         Vector2.Dot(direcao, cratera.frente),
                         Vector2.Dot(direcao, cratera.direita));
                     if (alinhamento > 0.76f) continue; // entrada aberta
-                    float raioPedra = cratera.raio + 1.05f +
-                        ((float)rngCratera.NextDouble() - 0.5f) * 0.9f;
+                    float ladoPedra = Mathf.Abs(Vector2.Dot(
+                        direcao, cratera.direita));
+                    float raioPedra = (cratera.raio + 1.15f) *
+                        (1f + 0.20f * ladoPedra * ladoPedra) +
+                        ((float)rngCratera.NextDouble() - 0.5f) * 1.1f;
                     Vector2 ponto = cratera.centro + direcao * raioPedra;
                     if (indiceMapa == 1 && Mathf.Abs(ponto.x) < 23f)
                         continue; // canion ja fecha este lado
@@ -3829,10 +3832,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         continue; // estrada passando = abertura
                     Vector3 pos = new Vector3(ponto.x,
                         AlturaSolo(new Vector3(cratera.centro.x, 0f,
-                            cratera.centro.y)) + 0.55f,
+                            cratera.centro.y)) + 0.30f,
                         ponto.y);
-                    float escala = 0.95f +
-                        (float)rngCratera.NextDouble() * 0.75f;
+                    float escala = 0.65f +
+                        (float)rngCratera.NextDouble() * 0.60f;
+                    // Pedra PolishedSurfaces encravada na borda
+                    // (2 de cada 3; o resto e a pedra do bioma,
+                    // p/ variar e nao pesar no Xbox). Sem o zip
+                    // da cratera, cai na pedra do bioma de sempre.
+                    if (rngCratera.NextDouble() < 0.66 &&
+                        PedraCrateraPolished(pai, pos, escala,
+                            rngCratera))
+                        continue;
                     PedraBarranco(pai, pos, escala, rngCratera);
                 }
             }
@@ -3846,12 +3857,44 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // codigo sobre o terreno: fundo de terra, parede interna
     // ingreme estratificada, crista alta e saia de detritos,
     // aberto nas entradas da frente/direita (rampa de terra).
-    // Textura gerada com bandas de terra/rocha + ruido; sem
-    // asset novo e sem colisor (quem bloqueia e a rota/pedras).
+    // Sem colisor (quem bloqueia e a rota/pedras). Textura:
+    // PolishedSurfaces free (25/12 19:13, zip
+    // OrbitDominion_CrateraPolished.zip) assada das texturas
+    // Ground+Small do pacote e tingida p/ terra escavada, com
+    // normal map; sem o zip extraido, volta a procedural abaixo.
     private static Material materialCrateraBase;
     private static Material MaterialCrateraBase()
     {
         if (materialCrateraBase != null) return materialCrateraBase;
+        Texture2D texPolished = Resources.Load<Texture2D>(
+            "Modelos3D/Texturas/Decoracoes/Cratera_Polished_Albedo");
+        Texture2D normalPolished = Resources.Load<Texture2D>(
+            "Modelos3D/Texturas/Decoracoes/Cratera_Polished_Normal");
+        if (texPolished != null)
+        {
+            Shader shP = Shader.Find("Universal Render Pipeline/Lit");
+            if (shP == null) shP = Shader.Find("Standard");
+            materialCrateraBase = new Material(shP)
+                { name = "Material_CrateraBase" };
+            materialCrateraBase.mainTexture = texPolished;
+            if (materialCrateraBase.HasProperty("_BaseMap"))
+                materialCrateraBase.SetTexture("_BaseMap", texPolished);
+            if (materialCrateraBase.HasProperty("_BaseColor"))
+                materialCrateraBase.SetColor("_BaseColor", Color.white);
+            if (normalPolished != null &&
+                materialCrateraBase.HasProperty("_BumpMap"))
+            {
+                materialCrateraBase.SetTexture("_BumpMap", normalPolished);
+                if (materialCrateraBase.HasProperty("_BumpScale"))
+                    materialCrateraBase.SetFloat("_BumpScale", 0.85f);
+                materialCrateraBase.EnableKeyword("_NORMALMAP");
+            }
+            if (materialCrateraBase.HasProperty("_Smoothness"))
+                materialCrateraBase.SetFloat("_Smoothness", 0.03f);
+            if (materialCrateraBase.HasProperty("_Metallic"))
+                materialCrateraBase.SetFloat("_Metallic", 0f);
+            return materialCrateraBase;
+        }
         const int L = 256, A = 256;
         Texture2D tex = new Texture2D(L, A, TextureFormat.RGB24, true);
         tex.name = "Textura_CrateraBase";
@@ -3860,29 +3903,42 @@ public class MapaTerrenoOrbit : MonoBehaviour
         for (int y = 0; y < A; y++)
         {
             float v = y / (float)(A - 1);
-            // Bandas: fundo escuro -> parede estratificada ->
-            // crista clara -> detritos da saia.
-            Color banda;
-            if (v < 0.30f) banda = Color.Lerp(
-                new Color(0.23f,0.16f,0.10f), new Color(0.32f,0.22f,0.14f), v/0.30f);
-            else if (v < 0.62f)
-            {
-                float f = (v-0.30f)/0.32f;
-                float estrato = 0.5f+0.5f*Mathf.Sin(f*26f);
-                banda = Color.Lerp(new Color(0.30f,0.20f,0.12f),
-                    new Color(0.48f,0.35f,0.22f), estrato);
-            }
-            else if (v < 0.74f) banda = Color.Lerp(
-                new Color(0.52f,0.40f,0.27f), new Color(0.62f,0.50f,0.36f), (v-0.62f)/0.12f);
-            else banda = Color.Lerp(new Color(0.45f,0.34f,0.22f),
-                new Color(0.36f,0.27f,0.18f), (v-0.74f)/0.26f);
+            // Zonas suaves (sem banda dura nem seno: era isso que
+            // desenhava os aneis concentricos da foto 25/12 19:06).
+            Color zona;
+            if (v < 0.34f) zona = Color.Lerp(
+                new Color(0.26f,0.19f,0.12f), new Color(0.34f,0.25f,0.16f), v/0.34f);
+            else if (v < 0.72f) zona = Color.Lerp(
+                new Color(0.34f,0.25f,0.16f), new Color(0.50f,0.38f,0.26f), (v-0.34f)/0.38f);
+            else zona = Color.Lerp(new Color(0.50f,0.38f,0.26f),
+                new Color(0.38f,0.29f,0.19f), (v-0.72f)/0.28f);
             for (int x = 0; x < L; x++)
             {
-                float n = Hash(x/3, y/3, 20261225);
-                float n2 = Hash(x, y, 777001);
-                Color c = banda * (0.78f + n*0.38f + n2*0.10f);
-                if (n2 > 0.985f) c = Color.Lerp(c, new Color(0.62f,0.60f,0.56f), 0.8f);
-                else if (n2 < 0.015f) c *= 0.55f;
+                // Ruido em varias escalas + estrias verticais
+                // (coluna quase constante em v) = parede de terra
+                // escavada, nao anel pintado.
+                float bloco = Hash(x/14, y/10, 20261225);
+                float medio = Hash(x/5, y/4, 777001);
+                float fino = Hash(x, y, 424243);
+                float estria = Hash(x/3, 0, 99173);
+                float f = 0.62f + bloco*0.34f + medio*0.22f
+                        + fino*0.12f + (estria-0.5f)*0.20f;
+                Color c = zona * f;
+                // Rachaduras/fendas escuras irregulares.
+                if (medio > 0.93f && fino > 0.45f) c *= 0.55f;
+                else if (fino > 0.986f)
+                    c = Color.Lerp(c, new Color(0.60f,0.57f,0.52f), 0.75f);
+                else if (fino < 0.014f) c *= 0.6f;
+                // Saia externa: manchas de capim/terra misturadas
+                // para a borda nao desenhar um circulo marrom no
+                // chao (referencia: detritos somem na grama).
+                if (v > 0.84f)
+                {
+                    float capim = Mathf.SmoothStep(0.45f, 0.85f, bloco)
+                        * (v - 0.84f) / 0.16f;
+                    c = Color.Lerp(c, new Color(0.30f,0.36f,0.16f),
+                        capim * 0.65f);
+                }
                 px[y*L+x] = c;
             }
         }
@@ -3906,13 +3962,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         // Perfil (raio, altura sobre o fundo, v da textura):
         // fundo plano, parede ingreme, crista, saia de detritos.
-        float[] raios  = { 0.01f, 2.6f, 4.15f, 4.85f, 5.55f, 6.25f, 6.95f, 7.85f, 8.85f };
-        float[] alturas= { 0.03f, 0.03f, 0.05f, 0.30f, 0.78f, 1.12f, 0.72f, 0.24f, 0.02f };
-        float[] vs     = { 0.02f, 0.10f, 0.28f, 0.42f, 0.58f, 0.70f, 0.82f, 0.94f, 1.00f };
-        const int segmentos = 96;
+        // Mais aneis + jitter por vertice + sombreamento facetado:
+        // a versao lisa desenhava circulos perfeitos (foto 25/12
+        // 19:06), a referencia e parede escavada irregular.
+        float[] raios  = { 0.01f, 2.4f, 3.9f, 4.55f, 5.05f, 5.55f, 6.05f, 6.55f, 7.25f, 8.15f, 9.30f };
+        float[] alturas= { 0.03f, 0.03f, 0.04f, 0.16f, 0.42f, 0.78f, 1.14f, 0.86f, 0.42f, 0.14f, 0.02f };
+        float[] vs     = { 0.02f, 0.08f, 0.20f, 0.30f, 0.42f, 0.54f, 0.66f, 0.76f, 0.86f, 0.94f, 1.00f };
+        const int segmentos = 128;
         int aneis = raios.Length;
-        Vector3[] vertices = new Vector3[segmentos * aneis];
-        Vector2[] uvs = new Vector2[vertices.Length];
+        Vector3[] grade = new Vector3[segmentos * aneis];
+        Vector2[] gradeUv = new Vector2[grade.Length];
         float yBase = AlturaSolo(new Vector3(cratera.centro.x, 0f, cratera.centro.y));
         for (int i = 0; i < segmentos; i++)
         {
@@ -3921,26 +3980,46 @@ public class MapaTerrenoOrbit : MonoBehaviour
             float alinhamento = Mathf.Max(Vector2.Dot(dir, cratera.frente),
                                           Vector2.Dot(dir, cratera.direita));
             float abertura = Mathf.SmoothStep(0.68f, 0.94f, alinhamento);
-            float irregular = 1f + 0.055f*Mathf.Sin(ang*3f + cratera.centro.x)
-                                 + 0.04f*Mathf.Sin(ang*7f + cratera.centro.y)
-                                 + 0.025f*Mathf.Sin(ang*13f);
-            float alturaIrregular = 0.88f + 0.16f*Mathf.Sin(ang*5f + 1.7f)
-                                          + 0.08f*Mathf.Sin(ang*11f);
+            float irregular = 1f + 0.075f*Mathf.Sin(ang*3f + cratera.centro.x)
+                                 + 0.055f*Mathf.Sin(ang*7f + cratera.centro.y)
+                                 + 0.035f*Mathf.Sin(ang*13f + 2.1f)
+                                 + 0.02f*Mathf.Sin(ang*23f);
+            // Crista sobe e desce bastante, como na referencia.
+            float alturaIrregular = 0.80f + 0.26f*Mathf.Sin(ang*4f + 1.7f)
+                                          + 0.14f*Mathf.Sin(ang*9f + 0.4f)
+                                          + 0.07f*Mathf.Sin(ang*17f);
+            // Um pouco maior para o lado (pedido 25/12 19:06):
+            // elipse alongada no eixo direita/esquerda da base.
+            float lado = Mathf.Abs(Vector2.Dot(dir, cratera.direita));
+            float alongamento = 1f + 0.20f * lado * lado;
             for (int j = 0; j < aneis; j++)
             {
-                float r = raios[j] * (j < 2 ? 1f : irregular);
-                // Entrada: parede vira rampa baixa de terra.
+                float jitterR = j < 2 ? 0f :
+                    (Hash(i, j*7, 13579) - 0.5f) * 0.34f;
+                float r = raios[j] * (j < 2 ? 1f : irregular)
+                        * alongamento + jitterR;
                 float h = alturas[j] * alturaIrregular;
+                if (j >= 3 && j <= 8)
+                    h += (Hash(i*3, j, 24680) - 0.5f) * 0.20f;
+                h = Mathf.Max(0.01f, h);
+                // Entrada: parede vira rampa baixa de terra.
                 h = Mathf.Lerp(h, Mathf.Min(h, 0.10f), abertura);
                 Vector2 ponto = cratera.centro + dir * r;
                 float yTerreno = AlturaSolo(new Vector3(ponto.x, 0f, ponto.y));
                 // Fundo/crista ancorados na base; saia cola no terreno.
-                float ancora = j >= 7 ? Mathf.Max(yBase, yTerreno - 0.05f) : yBase;
-                vertices[i*aneis+j] = new Vector3(ponto.x, ancora + h, ponto.y);
-                uvs[i*aneis+j] = new Vector2(i/(float)segmentos*10f, vs[j]);
+                float ancora = j >= aneis - 2
+                    ? Mathf.Max(yBase, yTerreno - 0.05f) : yBase;
+                grade[i*aneis+j] = new Vector3(ponto.x, ancora + h, ponto.y);
+                gradeUv[i*aneis+j] = new Vector2(
+                    i/(float)segmentos*16f, vs[j]);
             }
         }
-        int[] tris = new int[segmentos * (aneis-1) * 6];
+        // Triangulos soltos (vertices duplicados) = normal por
+        // face, parede facetada de rocha em vez de plastico liso.
+        int qtdTris = segmentos * (aneis - 1) * 2;
+        Vector3[] vertices = new Vector3[qtdTris * 3];
+        Vector2[] uvs = new Vector2[qtdTris * 3];
+        int[] tris = new int[qtdTris * 3];
         int t = 0;
         for (int i = 0; i < segmentos; i++)
         {
@@ -3948,8 +4027,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
             for (int j = 0; j < aneis-1; j++)
             {
                 int a=i*aneis+j, b=prox*aneis+j, c=i*aneis+j+1, d=prox*aneis+j+1;
-                tris[t++]=a; tris[t++]=b; tris[t++]=c;
-                tris[t++]=b; tris[t++]=d; tris[t++]=c;
+                int[] quad = { a, b, c, b, d, c };
+                foreach (int indice in quad)
+                {
+                    vertices[t] = grade[indice];
+                    uvs[t] = gradeUv[indice];
+                    tris[t] = t;
+                    t++;
+                }
             }
         }
         Mesh malha = new Mesh { name = "Malha_CrateraBase" };
@@ -3962,6 +4047,33 @@ public class MapaTerrenoOrbit : MonoBehaviour
         mr.sharedMaterial = MaterialCrateraBase();
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         mr.receiveShadows = true;
+    }
+
+    // Pedra Small do PolishedSurfaces free na borda da cratera:
+    // rocha PBR de verdade encravada na parede (referencia
+    // 25/12), dimensionada pela maior dimensao e meio enterrada.
+    // Devolve false sem o zip extraido (quem chama usa a pedra
+    // do bioma).
+    private static bool PedraCrateraPolished(Transform pai,
+        Vector3 posicao, float escala, System.Random rng)
+    {
+        const string arquivo = "Decoracao_PedraCrateraPolished";
+        if (!ModeloOrbit.ExisteModelo(arquivo)) return false;
+        float giro = (float)rng.NextDouble() * 360f;
+        Vector3 basePedra = posicao - Vector3.up * escala * 0.30f;
+        GameObject pedra = ModeloOrbit.PlugarEmPosicao(
+            pai, arquivo, basePedra, giro,
+            new ModeloOrbit.Opcoes
+            {
+                nomeSuporte = "Pedra_Cratera_Polished",
+                tamanhoAlvo = escala * 1.55f,
+                usarAltura = false,
+                ancoragem = ModeloOrbit.Ancoragem.Base,
+                giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+            });
+        if (pedra == null) return false;
+        ObstaculosOrbit.RegistrarDecoracao(posicao, escala * 0.80f);
+        return true;
     }
 
     private static void PedraBarranco(Transform pai, Vector3 posicao, float escala,
