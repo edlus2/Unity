@@ -4004,6 +4004,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 PedraBarranco(pai,
                     new Vector3(ponto.x, y + 0.4f, ponto.y),
                     3.1f + (float)rng.NextDouble() * 1.8f, rng);
+                // Pedra de borda tambem e obstaculo (foto 25/12:
+                // passava por dentro da pedra).
             }
             // Segunda fileira, maior e mais atras (profundidade
             // de serra nos cantos/fundo, como na referencia).
@@ -4475,7 +4477,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
                     });
                 ObstaculosOrbit.RegistrarDecoracao(
-                    posicao, escala * 0.85f);
+                    posicao, escala * 1.15f);
                 return;
             }
         }
@@ -4510,7 +4512,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             Collider col = pedra.GetComponent<Collider>();
             if (col != null) Destroy(col);
         }
-        ObstaculosOrbit.RegistrarDecoracao(posicao, escala * 0.85f);
+        ObstaculosOrbit.RegistrarDecoracao(posicao, escala * 1.15f);
     }
 
     // Micro-detalhes do chao fundidos (Paint Details do Terrain,
@@ -5423,7 +5425,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case TipoDecoracao.Cacto: return 2.9f;
             case TipoDecoracao.Osso: return 2.4f;
             case TipoDecoracao.Cristal: return 2.6f;
-            case TipoDecoracao.Ruina: return 3.6f;
+            case TipoDecoracao.Ruina: return 2.4f;
             case TipoDecoracao.Cogumelo: return 1.7f;
             case TipoDecoracao.Tronco: return 3.2f; // arvore morta em pe (Tripo)
             case TipoDecoracao.Container: return 2.6f;
@@ -5443,12 +5445,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             case TipoDecoracao.Arvore: return 0.55f;
             case TipoDecoracao.Pinheiro: return 0.50f;
-            case TipoDecoracao.Pedra: return 1.00f;
+            case TipoDecoracao.Pedra: return 1.25f;
             case TipoDecoracao.Cacto: return 0.45f;
-            case TipoDecoracao.Osso: return 1.10f;
-            case TipoDecoracao.Cristal: return 0.80f;
-            case TipoDecoracao.Ruina: return 1.50f;
-            case TipoDecoracao.Tronco: return 0.90f;
+            case TipoDecoracao.Osso: return 1.35f;
+            case TipoDecoracao.Cristal: return 1.00f;
+            case TipoDecoracao.Ruina: return 2.10f;
+            case TipoDecoracao.Tronco: return 1.15f;
             case TipoDecoracao.Container: return 1.60f;
             default: return 0f;
         }
@@ -5560,7 +5562,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case 2: // Lua: cristais, pedras, craterinhas e ruína
                 if (sorteio < 0.30f) tipo = TipoDecoracao.Cristal;
                 else if (sorteio < 0.48f) tipo = TipoDecoracao.Craterinha;
-                else if (sorteio < 0.58f) tipo = TipoDecoracao.Ruina;
+                else if (sorteio < 0.54f) tipo = TipoDecoracao.Ruina;
                 else if (sorteio < 0.92f) tipo = TipoDecoracao.Pedra;
                 else tipo = TipoDecoracao.Pedra;
                 break;
@@ -5574,8 +5576,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
             case 4: // Cratera: cristais de lava, ruínas, poços de lava e rochas
                 if (sorteio < 0.29f) tipo = TipoDecoracao.Cristal;
-                else if (sorteio < 0.46f) tipo = TipoDecoracao.Ruina;
-                else if (sorteio < 0.58f) tipo = TipoDecoracao.PocoLava;
+                else if (sorteio < 0.40f) tipo = TipoDecoracao.Ruina;
+                else if (sorteio < 0.62f) tipo = TipoDecoracao.PocoLava;
                 else if (sorteio < 0.68f) tipo = TipoDecoracao.Tronco;
                 else if (sorteio < 0.93f) tipo = TipoDecoracao.Pedra;
                 else tipo = TipoDecoracao.Pedra;
@@ -5587,7 +5589,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 else if (sorteio < 0.79f) tipo = TipoDecoracao.Arbusto;
                 else if (sorteio < 0.87f) tipo = TipoDecoracao.Lagoa;
                 else if (sorteio < 0.93f) tipo = TipoDecoracao.Pedra;
-                else if (sorteio < 0.97f) tipo = TipoDecoracao.Ruina;
+                else if (sorteio < 0.95f) tipo = TipoDecoracao.Ruina;
                 else tipo = TipoDecoracao.Pedra;
                 break;
         }

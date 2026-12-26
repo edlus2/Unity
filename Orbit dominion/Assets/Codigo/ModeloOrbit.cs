@@ -37,6 +37,7 @@ public static class ModeloOrbit
         // o mesmo tamanho final, independente do modelo do Tripo
         // (umas vinham achatadas, quase no chao).
         public Vector3 dimensoesAlvo = Vector3.zero;
+        public bool preservarProporcoes = false; // encaixa na caixa sem deformar
         public bool manterTamanhoOriginal = false; // true: não reescala, só centraliza
         public Ancoragem ancoragem = Ancoragem.Centro;
         public float giroYGraus = 0f;         // ajuste fino de orientação (ver AjusteGiro)
@@ -797,6 +798,15 @@ public static class ModeloOrbit
                 alvo.x / tamanho.x,
                 alvo.y / tamanho.y,
                 alvo.z / tamanho.z);
+            if (opcoes.preservarProporcoes)
+            {
+                // Foto 25/12: base deformada/achatada pela
+                // normalizacao eixo a eixo. Encaixe uniforme:
+                // maior escala que cabe na caixa, proporcao intacta.
+                float uniforme = Mathf.Min(escalaPorEixo.x,
+                    Mathf.Min(escalaPorEixo.y, escalaPorEixo.z));
+                escalaPorEixo = Vector3.one * uniforme;
+            }
             suporte.transform.localScale = EscalaLocalParaMundo(
                 pai, suporte.transform.rotation, escalaPorEixo);
         }

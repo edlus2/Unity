@@ -1638,6 +1638,7 @@ public class BaseController : MonoBehaviour
                     ? new Vector3(7.0f, 3.6f, 6.0f)
                     : new Vector3(5.6f, 2.8f, 4.8f),
                 ancoragem = ModeloOrbit.Ancoragem.Base,
+                preservarProporcoes = true,
                 giroYGraus = giroModelo,
                 // A raiz da base fica 0,5 m acima do solo.
                 deslocamentoY = -0.5f
