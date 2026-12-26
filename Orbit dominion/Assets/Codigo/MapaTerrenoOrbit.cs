@@ -2419,10 +2419,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     new Vector4(escalaFoto.x, escalaFoto.y, 0f, 0f));
         }
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
-        if (!fotoDireta && material.HasProperty("_BumpMap"))
-            material.SetTexture("_BumpMap", normalTerreno);
-        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.05f); // relevo quase zero: normal forte sem tangente lia como agua no campo todo (26/12 14:24)
-        material.EnableKeyword("_NORMALMAP");
+        // SEM normal map no terreno (26/12 14:42 "esta a mesma
+        // coisa"): normal/detail/specular sao os unicos caminhos
+        // que pintam estria azul ondulada sobre a foto da grama;
+        // desligados de vez, o campo e so a foto fosca.
+        if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", null);
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0f);
+        material.DisableKeyword("_NORMALMAP");
+        if (material.HasProperty("_SpecularHighlights")) material.SetFloat("_SpecularHighlights", 0f);
+        if (material.HasProperty("_EnvironmentReflections")) material.SetFloat("_EnvironmentReflections", 0f);
         float suavidadeTerreno = indiceMapa == 3 ? 0.22f   // Pantano encharcado reflete
                                : indiceMapa == 2 ? 0.03f   // Lua fosca
                                : indiceMapa == 4 ? 0.05f   // cinza vulcanica
@@ -2449,8 +2454,6 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // detailUv = uvDoBase * _DetailAlbedoMap_ST, entao a
             // escala do detail e o INVERSO da escala da foto para
             // a macro cobrir o mapa inteiro uma vez so.
-            if (material.HasProperty("_BumpMap"))
-                material.SetTexture("_BumpMap", detalheNormal);
             material.SetTexture("_DetailAlbedoMap", macroCodificada);
             material.SetTextureScale("_DetailAlbedoMap",
                 new Vector2(repeticaoFoto / larguraTotal,
@@ -2475,6 +2478,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_DetailAlbedoMapScale"))
             material.SetFloat("_DetailAlbedoMapScale", 1f);
         material.EnableKeyword("_DETAIL_MULX2");
+        material.DisableKeyword("_DETAIL_NORMAL");
         aoProgredir?.Invoke(1f, "Chão pronto!");
         aoConcluir?.Invoke(material);
     }
@@ -3406,7 +3410,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // recortada sobre a grama (foto 21/12).
                 float limiarBorda = asfalto ? 0.012f
                     : 0.05f + RuidoPeriodicoXY(0.5f, v * 28f, 1, 28, 424 + indiceMapa) * 0.07f;
-                cor.a = Mathf.SmoothStep(0f, limiarBorda + 0.045f, distanciaBorda);
+                cor.a = asfalto ? 1f : Mathf.SmoothStep(0f, limiarBorda + 0.045f, distanciaBorda); // asfalto opaco de verdade
                 pixels[py * largura + px] = cor;
             }
 
@@ -3571,9 +3575,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
             ? normalFotoEstrada
             : CriarNormalMap(relevoEstrada, largura, altura, 3.1f, true);
         normalEstrada.name = "Normal_Estrada_Mapa" + (indiceMapa + 1);
-        if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", normalEstrada);
-        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.35f); // v13
-        material.EnableKeyword("_NORMALMAP");
+        // Sem normal/gloss na estrada (26/12 14:42): reflexo
+        // especular do ceu sobre normal forte lavava o asfalto
+        // escuro em mancha cinza-azulada e a rua sumia.
+        if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", null);
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0f);
+        material.DisableKeyword("_NORMALMAP");
+        if (material.HasProperty("_SpecularHighlights")) material.SetFloat("_SpecularHighlights", 0f);
+        if (material.HasProperty("_EnvironmentReflections")) material.SetFloat("_EnvironmentReflections", 0f);
         // Smoothness por pixel (lama/oleo brilham, terra seca nao):
         // _MetallicGlossMap do URP Lit, R=metalico 0, A=smoothness.
         Texture2D mapaBrilho = new Texture2D(largura, altura, TextureFormat.RGBA32, true);
@@ -3587,10 +3596,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (texturaFotoEstrada == null)
         {
             if (material.HasProperty("_MetallicGlossMap"))
-                material.SetTexture("_MetallicGlossMap", mapaBrilho);
-            material.EnableKeyword("_METALLICSPECGLOSSMAP");
-            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", asfalto ? 0.25f : 1f); // asfalto fosco, sem espelhar o ceu azul
-            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", asfalto ? 0.25f : 1f);
+                material.SetTexture("_MetallicGlossMap", null);
+            material.DisableKeyword("_METALLICSPECGLOSSMAP");
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0f);
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0f);
         }
         else
         {
@@ -4914,7 +4923,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v20: campo sem \"agua\" (tangentes no terreno, normal/detail contidos, sem nuvem na Planicie, ambiente menos azul) e ruas opacas visiveis de longe, "
+        Debug.Log("[Orbit] Mapa1 v21: chao/estrada SEM normal/detail/reflexo (so foto fosca e asfalto escuro opaco); v20: campo sem \"agua\" (tangentes no terreno, normal/detail contidos, sem nuvem na Planicie, ambiente menos azul) e ruas opacas visiveis de longe, "
             + "postes/bases com luz acesa e outros mapas no mesmo nivel.");
         foreach (Vector3 casinha in casinhas)
         {
