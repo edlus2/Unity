@@ -603,7 +603,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 tamanhoSolCeu = 0.045f;
                 // Ambiente mais baixo = verde rico e sombra
                 // marcada da referencia (foto 1), sem lavar.
-                ambienteCeu = new Color(0.26f, 0.38f, 0.52f);
+                ambienteCeu = new Color(0.30f, 0.40f, 0.42f); // menos azul: ambiente azul + normal forte = campo "alagado"
                 ambienteMeio = new Color(0.28f, 0.36f, 0.30f);
                 ambienteChao = new Color(0.16f, 0.24f, 0.13f);
                 break;
@@ -887,6 +887,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // de 25-55 m com alfa alto sobre o campo todo le como
         // agua/fog de cima. Planicie volta as nuvens de
         // textura procedurais (altas, alfa baixo).
+        if (indiceMapa == 0) return; // Planicie sem nuvem: no MAPA TODO a camera fica acima delas e o veu le como agua sobre o campo
         GameObject prefabNuvem = indiceMapa == 0 ? null
             : Resources.Load<GameObject>(
             "Modelos3D/Decoracoes/AssetsNovosFree/NuvemLava/PF_CloudLayer");
@@ -1589,6 +1590,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
         malha.uv = uvs;
         malha.triangles = triangulos;
         malha.RecalculateNormals();
+        // Tangentes: sem elas o normal map do chao usa TBN
+        // degenerado e a luz vira estria azulada no campo
+        // inteiro (foto 26/12 14:24 "agua ocupando mapa todo").
+        malha.RecalculateTangents();
         malha.RecalculateBounds();
 
         GameObject objetoTerreno = new GameObject("Terreno_Morros");
@@ -2416,7 +2421,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
         if (!fotoDireta && material.HasProperty("_BumpMap"))
             material.SetTexture("_BumpMap", normalTerreno);
-        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.16f); // relevo minimo: relevo forte + sol lia como ondulacao de agua no campo (26/12)
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.05f); // relevo quase zero: normal forte sem tangente lia como agua no campo todo (26/12 14:24)
         material.EnableKeyword("_NORMALMAP");
         float suavidadeTerreno = indiceMapa == 3 ? 0.22f   // Pantano encharcado reflete
                                : indiceMapa == 2 ? 0.03f   // Lua fosca
@@ -2466,7 +2471,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
         if (material.HasProperty("_DetailNormalMapScale"))
             material.SetFloat("_DetailNormalMapScale",
-                indiceMapa == 3 ? 0.55f : 0.55f); // detalhe contido, sem onda de agua
+                0f); // detail normal DESLIGADO: era estria de "agua" no campo
         if (material.HasProperty("_DetailAlbedoMapScale"))
             material.SetFloat("_DetailAlbedoMapScale", 1f);
         material.EnableKeyword("_DETAIL_MULX2");
@@ -3584,8 +3589,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (material.HasProperty("_MetallicGlossMap"))
                 material.SetTexture("_MetallicGlossMap", mapaBrilho);
             material.EnableKeyword("_METALLICSPECGLOSSMAP");
-            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 1f);
-            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 1f);
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", asfalto ? 0.25f : 1f); // asfalto fosco, sem espelhar o ceu azul
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", asfalto ? 0.25f : 1f);
         }
         else
         {
@@ -3608,7 +3613,21 @@ public class MapaTerrenoOrbit : MonoBehaviour
             material.renderQueue = -1;
             texturaFotoEstrada.filterMode = FilterMode.Trilinear;
         }
-        else TornarRecorteAlfa(material); // gerada: borda irregular opaca
+        else
+        {
+            // Estrada OPACA (26/12 14:24 "ruas nao da para
+            // ver"): recorte alfa + mipmap erode a fita de
+            // longe (alfa medio cai abaixo do cutoff no
+            // MAPA TODO) e a rua some em manchas. Borda ja
+            // vem pintada escura na textura; alfa nao precisa.
+            if (material.HasProperty("_AlphaClip")) material.SetFloat("_AlphaClip", 0f);
+            if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 0f);
+            if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 1f);
+            material.DisableKeyword("_ALPHATEST_ON");
+            material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Opaque");
+            material.renderQueue = -1;
+        }
         // v12: acostamento geometrico removido (v11 saiu cinza/branco
         // liso dos dois lados). A borda da foto ja e grama/terra e
         // dissolve no chao sem faixa lateral.
@@ -4895,7 +4914,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v19: agua SO nos dois riachos (sem nuvem do Drive sobre a Planicie, chao fosco), postes de metal escuro, pontes de metal/asfalto com faixa e luz, "
+        Debug.Log("[Orbit] Mapa1 v20: campo sem "agua" (tangentes no terreno, normal/detail contidos, sem nuvem na Planicie, ambiente menos azul) e ruas opacas visiveis de longe, "
             + "postes/bases com luz acesa e outros mapas no mesmo nivel.");
         foreach (Vector3 casinha in casinhas)
         {
