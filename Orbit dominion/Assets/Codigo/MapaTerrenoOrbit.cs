@@ -4527,6 +4527,101 @@ public class MapaTerrenoOrbit : MonoBehaviour
             metal * 1.25f);
     }
 
+
+    // Cerca de COLUNAS + TRILHOS (26/12 09:54, ele: "Tira
+    // a grade vamos colocar outra coisa... uma coluna
+    // melhor"): a grade do kit vazava nas pontas e ficava
+    // uma por cima da outra mesmo com recuo. Aqui nao ha
+    // folha nenhuma: cada lance e dividido em segmentos e
+    // sapata/trilhos nascem com o comprimento EXATO entre
+    // as faces das colunas, encostando sem passar, sem
+    // cruzar X e sem sobrepor. A coluna do canto (maior)
+    // fecha o L; a da abertura marca onde a estrada entra.
+    private static void PosteCercaColuna(Transform pai,
+        Vector2 pos, bool canto)
+    {
+        float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y));
+        float larg = canto ? 0.44f : 0.36f;
+        float alt = canto ? 1.58f : 1.48f;
+        Color aco = new Color(0.30f, 0.34f, 0.38f);
+        CaixaGiradaMaterial(pai, "Composto_Cerca_Coluna",
+            new Vector3(pos.x, y + alt * 0.5f, pos.y),
+            new Vector3(larg, alt, larg), 0f,
+            MaterialConcreto(aco));
+        CaixaGiradaMaterial(pai, "Composto_Cerca_ColunaCapa",
+            new Vector3(pos.x, y + alt + 0.05f, pos.y),
+            new Vector3(larg + 0.14f, 0.10f, larg + 0.14f), 0f,
+            MaterialConcreto(new Color(0.72f, 0.74f, 0.76f)));
+        CaixaGirada(pai, "Composto_Cerca_ColunaFaixa",
+            new Vector3(pos.x, y + alt - 0.22f, pos.y),
+            new Vector3(larg + 0.03f, 0.14f, larg + 0.03f), 0f,
+            new Color(0.92f, 0.68f, 0.18f));
+    }
+
+    private static void LanceCercaColunas(Transform pai,
+        Vector2 a, Vector2 b)
+    {
+        float comprimento = Vector2.Distance(a, b);
+        if (comprimento < 0.6f) return;
+        OpcoesOrbit.GarantirCarregado();
+        bool baixa = OpcoesOrbit.qualidadeGrafica <= 0;
+        int segmentos = Mathf.Max(1, Mathf.RoundToInt(
+            comprimento / (baixa ? 3.6f : 2.75f)));
+        float giro = Mathf.Atan2(b.x - a.x, b.y - a.y)
+            * Mathf.Rad2Deg;
+        Color aco = new Color(0.38f, 0.42f, 0.46f);
+        Color acoClaro = new Color(0.55f, 0.59f, 0.63f);
+        // Meia coluna de cada ponta: sapata e trilhos param
+        // na FACE da coluna do canto/abertura, nunca passam.
+        const float meiaColuna = 0.22f;
+        for (int i = 0; i < segmentos; i++)
+        {
+            Vector2 p0 = Vector2.Lerp(a, b,
+                i / (float)segmentos);
+            Vector2 p1 = Vector2.Lerp(a, b,
+                (i + 1) / (float)segmentos);
+            Vector2 dir = (p1 - p0).normalized;
+            Vector2 q0 = p0 + dir * meiaColuna;
+            Vector2 q1 = p1 - dir * meiaColuna;
+            Vector2 meio = (q0 + q1) * 0.5f;
+            float seg = Vector2.Distance(q0, q1);
+            if (seg < 0.2f) continue;
+            float y = AlturaSolo(
+                new Vector3(meio.x, 0f, meio.y));
+            // Sapata de concreto baixa + 2 trilhos de aco.
+            CaixaGiradaMaterial(pai, "Composto_Cerca_Sapata",
+                new Vector3(meio.x, y + 0.16f, meio.y),
+                new Vector3(0.34f, 0.32f, seg), giro,
+                MaterialConcreto(
+                    new Color(0.58f, 0.59f, 0.60f)));
+            CaixaGiradaMaterial(pai, "Composto_Cerca_Trilho",
+                new Vector3(meio.x, y + 0.78f, meio.y),
+                new Vector3(0.10f, 0.16f, seg), giro,
+                MaterialConcreto(aco));
+            CaixaGiradaMaterial(pai, "Composto_Cerca_TrilhoTopo",
+                new Vector3(meio.x, y + 1.32f, meio.y),
+                new Vector3(0.12f, 0.18f, seg), giro,
+                MaterialConcreto(acoClaro));
+            // Coluna interna na junta (pontas tem a propria).
+            if (i > 0)
+            {
+                float yp = AlturaSolo(
+                    new Vector3(p0.x, 0f, p0.y));
+                CaixaGiradaMaterial(pai,
+                    "Composto_Cerca_ColunaMeio",
+                    new Vector3(p0.x, yp + 0.74f, p0.y),
+                    new Vector3(0.30f, 1.48f, 0.30f), giro,
+                    MaterialConcreto(aco));
+                CaixaGiradaMaterial(pai,
+                    "Composto_Cerca_ColunaMeioCapa",
+                    new Vector3(p0.x, yp + 1.53f, p0.y),
+                    new Vector3(0.42f, 0.10f, 0.42f), giro,
+                    MaterialConcreto(
+                        new Color(0.72f, 0.74f, 0.76f)));
+            }
+        }
+    }
+
     // Cercado de MURO DE CONCRETO em volta de cada base do
     // Mapa 1, como na referencia (foto 25/12 22:13): fundo
     // FECHADO e entradas so onde a estrada chega. Central:
@@ -4550,7 +4645,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v9: grade em L nos cantos, sem cruzar X nem vazar, "
+        Debug.Log("[Orbit] Mapa1 v10: cerca de colunas e trilhos, sem grade, pontas encostando na coluna, "
             + "das bases, sem muro, abertura so nas estradas.");
         foreach (Vector3 casinha in casinhas)
         {
@@ -4614,30 +4709,27 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 Vector2 pontaB = meioLado + tangente * meia;
                 if (!aberto)
                 {
-                    GradeSobreMuro(pai, pontaA, pontaB,
-                        0.02f, 1.55f, 0.18f);
+                    LanceCercaColunas(pai, pontaA, pontaB);
                     continue;
                 }
-                GradeSobreMuro(pai, pontaA,
-                    meioLado - tangente * portao,
-                    0.02f, 1.55f, 0.18f);
-                GradeSobreMuro(pai,
-                    meioLado + tangente * portao, pontaB,
-                    0.02f, 1.55f, 0.18f);
-                PosteGradePlanicie(pai,
+                LanceCercaColunas(pai, pontaA,
                     meioLado - tangente * portao);
-                PosteGradePlanicie(pai,
-                    meioLado + tangente * portao);
+                LanceCercaColunas(pai,
+                    meioLado + tangente * portao, pontaB);
+                PosteCercaColuna(pai,
+                    meioLado - tangente * portao, false);
+                PosteCercaColuna(pai,
+                    meioLado + tangente * portao, false);
             }
             // Postes nos 4 cantos: quadrado fechado certinho.
-            PosteGradePlanicie(pai,
-                new Vector2(cx - hx, cz - hz));
-            PosteGradePlanicie(pai,
-                new Vector2(cx + hx, cz - hz));
-            PosteGradePlanicie(pai,
-                new Vector2(cx - hx, cz + hz));
-            PosteGradePlanicie(pai,
-                new Vector2(cx + hx, cz + hz));
+            PosteCercaColuna(pai,
+                new Vector2(cx - hx, cz - hz), true);
+            PosteCercaColuna(pai,
+                new Vector2(cx + hx, cz - hz), true);
+            PosteCercaColuna(pai,
+                new Vector2(cx - hx, cz + hz), true);
+            PosteCercaColuna(pai,
+                new Vector2(cx + hx, cz + hz), true);
             // Caixas empilhadas num canto, barris no outro.
             float cantoX = cx + (cx <= 0f ? hx - 1.7f : -hx + 1.7f);
             float cantoZ = cz + hz - 1.6f;
