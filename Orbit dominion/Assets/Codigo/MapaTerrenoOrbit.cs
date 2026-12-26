@@ -8027,7 +8027,15 @@ public class AguaOrbit : MonoBehaviour
                 Vector2 desloc = new Vector2(
                     Mathf.Sin(fase * 0.35f) * 0.015f,
                     -Mathf.Repeat(Time.time * velocidade, 1f));
-                materialProprio.mainTextureOffset = desloc;
+                // Shader Water (Drive) nao tem _MainTex: mexer
+                // em mainTextureOffset gera warning no Console
+                // (foto 25/12 22:49). Sem _MainTex, a onda do
+                // proprio shader ja anima a agua.
+                if (materialProprio.HasProperty("_MainTex"))
+                    materialProprio.mainTextureOffset = desloc;
+                else if (materialProprio.HasProperty("_BaseMap"))
+                    materialProprio.SetTextureOffset("_BaseMap",
+                        desloc);
                 if (materialProprio.HasProperty("_BumpMap"))
                     materialProprio.SetTextureOffset("_BumpMap",
                         desloc * 1.7f);
