@@ -314,6 +314,23 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // junto com o terreno, para a próxima partida não colidir
         // com árvore invisível do mapa anterior.
         ObstaculosOrbit.LimparDecoracoes();
+        // Caches estaticos de material zerados a cada mapa
+        // (26/12 19:38 "ainda esta": material de agua/margem/
+        // fluxo/manchas de um Play anterior nao pode sobreviver
+        // e pintar o campo do mapa seguinte).
+        materialAguaRiacho = null;
+        materialMargemRiacho = null;
+        materialFluxoRiacho = null;
+        matSulcoEstrada = null;
+        matCentroEstrada = null;
+        indiceSulcoEstrada = -1;
+        materiaisManchaPlanicie.Clear();
+        cacheMateriaisEstrutura.Clear();
+        cacheMateriaisEmissivos.Clear();
+        materiaisConcreto.Clear();
+        texturaConcreto = null;
+        materiaisNuvem.Clear();
+        texturaNuvemRealista = null;
     }
 
     // Orçamento de tempo de cada trecho da geração fatiada: passou
@@ -594,8 +611,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 forcaSombra = 0.95f;
                 anguloSol = new Vector3(38f, -42f, 0f); // sol lateral (foto referencia)
                 corNeblina = new Color(0.72f, 0.84f, 0.95f);
-                neblinaInicio = 185f;
-                neblinaFim = 390f;
+                // Nevoa longe (26/12 19:38): no MAPA TODO a
+                // camera passa de 185 m e o veu azul claro
+                // lavava o campo inteiro p/ tom de agua.
+                neblinaInicio = 300f;
+                neblinaFim = 620f;
                 corCeuTopo = new Color(0.36f, 0.58f, 0.92f);
                 corHorizonte = new Color(0.78f, 0.86f, 0.92f);
                 exposicaoCeu = 1.12f;
@@ -1590,6 +1610,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         Mesh malha = new Mesh { name = "Relevo_Morros" };
         malha.vertices = vertices;
+        // Cor de vertice branca explicita: nenhum vertice
+        // tinge o campo (rastreio 26/12 19:38).
+        Color[] coresVertices = new Color[vertices.Length];
+        for (int i = 0; i < coresVertices.Length; i++)
+            coresVertices[i] = Color.white;
+        malha.colors = coresVertices;
         malha.uv = uvs;
         malha.triangles = triangulos;
         malha.RecalculateNormals();
@@ -2508,6 +2534,48 @@ public class MapaTerrenoOrbit : MonoBehaviour
             material.SetFloat("_DetailAlbedoMapScale", 0f);
         material.DisableKeyword("_DETAIL_MULX2");
         material.DisableKeyword("_DETAIL_NORMAL");
+        // Zerar TODA propriedade que pode tingir o campo
+        // (26/12 19:38, foto "ainda esta" com o campo azul
+        // ondulado e a estrada bege): cor base branca nos
+        // dois nomes, emissao preta desligada, oclusao/
+        // metalico/parallax nulos, superficie opaca. O que
+        // sobra e SO a textura base (foto da grama tileada
+        // ou pintura assada) com luz fosca.
+        material.color = Color.white;
+        if (material.HasProperty("_Color"))
+            material.SetColor("_Color", Color.white);
+        if (material.HasProperty("_EmissionColor"))
+            material.SetColor("_EmissionColor", Color.black);
+        material.DisableKeyword("_EMISSION");
+        if (material.HasProperty("_OcclusionMap"))
+            material.SetTexture("_OcclusionMap", null);
+        if (material.HasProperty("_MetallicGlossMap"))
+            material.SetTexture("_MetallicGlossMap", null);
+        if (material.HasProperty("_SpecGlossMap"))
+            material.SetTexture("_SpecGlossMap", null);
+        if (material.HasProperty("_ParallaxMap"))
+            material.SetTexture("_ParallaxMap", null);
+        material.DisableKeyword("_METALLICSPECGLOSSMAP");
+        material.DisableKeyword("_SPECGLOSSMAP");
+        material.DisableKeyword("_PARALLAXMAP");
+        material.DisableKeyword("_OCCLUSIONMAP");
+        if (material.HasProperty("_AlphaClip"))
+            material.SetFloat("_AlphaClip", 0f);
+        if (material.HasProperty("_Surface"))
+            material.SetFloat("_Surface", 0f);
+        if (material.HasProperty("_ZWrite"))
+            material.SetFloat("_ZWrite", 1f);
+        material.DisableKeyword("_ALPHATEST_ON");
+        material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.SetOverrideTag("RenderType", "Opaque");
+        material.renderQueue = -1;
+        Debug.Log("[Orbit] Chao v24: fotoDireta=" + fotoDireta
+            + " base=" + texturaBase.name + " "
+            + texturaBase.width + "x" + texturaBase.height
+            + " escala=" + material.mainTextureScale
+            + " detalhe=" + (material.HasProperty("_DetailAlbedoMap")
+                && material.GetTexture("_DetailAlbedoMap") != null)
+            + " (Mapa " + (indiceMapa + 1) + ")");
         aoProgredir?.Invoke(1f, "Chão pronto!");
         aoConcluir?.Invoke(material);
     }
@@ -3666,6 +3734,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
             material.SetOverrideTag("RenderType", "Opaque");
             material.renderQueue = -1;
         }
+        // Zerar tingimento da fita (26/12 19:38, estrada
+        // bege na foto): emissao preta, oclusao/metalico
+        // nulos; a cor e SO a textura de asfalto/terra.
+        if (material.HasProperty("_EmissionColor"))
+            material.SetColor("_EmissionColor", Color.black);
+        material.DisableKeyword("_EMISSION");
+        if (material.HasProperty("_OcclusionMap"))
+            material.SetTexture("_OcclusionMap", null);
+        if (material.HasProperty("_DetailAlbedoMap"))
+            material.SetTexture("_DetailAlbedoMap", null);
+        material.DisableKeyword("_DETAIL_MULX2");
+        material.DisableKeyword("_OCCLUSIONMAP");
         // v12: acostamento geometrico removido (v11 saiu cinza/branco
         // liso dos dois lados). A borda da foto ja e grama/terra e
         // dissolve no chao sem faixa lateral.
@@ -4952,8 +5032,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v23: rio SO nos dois riachos (detail/macro do chao desligado de vez, campo so foto da grama fosca), "
-            + "estrada de asfalto por cima (fita a 0,16 m, sem receber sombra) e movimento de descida so na espuma do rio.");
+        Debug.Log("[Orbit] Mapa1 v24: rio SO nos dois riachos descendo, campo so grama (material do chao zerado, caches limpos, nevoa longe), "
+            + "estrada de asfalto escuro por cima (fita a 0,32 m) -- ver tambem o log Chao v24.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
@@ -7537,7 +7617,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // fita escura por cima de verdade, sem
                     // degrau visivel de perto.
                     float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y))
-                            + 0.16f + coroa - sulco;
+                            + 0.32f + coroa - sulco;
                     vertices.Add(new Vector3(pos.x, y, pos.y));
                     uvsEstrada.Add(new Vector2((t + 1f) * 0.5f, vEstrada));
                 }
@@ -7560,6 +7640,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
             Mesh malha = new Mesh { name = "Estrada_" + numero };
             malha.SetVertices(vertices);
+            Color[] coresEstrada = new Color[vertices.Count];
+            for (int i = 0; i < coresEstrada.Length; i++)
+                coresEstrada[i] = Color.white;
+            malha.colors = coresEstrada;
             malha.SetUVs(0, uvsEstrada);
             malha.SetTriangles(triangulos, 0);
             // v13: normal sempre p/ cima. Com a normal do relevo, o
