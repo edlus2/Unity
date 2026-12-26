@@ -4165,6 +4165,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             "Modelos3D/Decoracoes/AssetsNovosFree/ConcretoAgua/A_Wall");
         prefabBarreiraConcreto = Resources.Load<GameObject>(
             "Modelos3D/Decoracoes/AssetsNovosFree/ConcretoAgua/Barrier");
+        Debug.Log("[Orbit] Muro/pontinha/agua v2: A_Wall no "
+            + "eixo certo (comprimento no Z), pontinha em "
+            + "arco e agua calma sem shader de profundidade.");
     }
 
     private static void LanceCercaPlanicie(Transform pai,
@@ -4175,12 +4178,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
         ProcurarConcretoDrive();
         if (prefabMuroConcreto != null)
         {
-            // A_Wall do Concrete Props: painel de ~3,99 m de
-            // comprimento x ~3,98 m de altura (centro na
-            // origem). Escala uniforme por segmento de
-            // ~2,2 m (altura ~2,2 m, sem deformar o modelo),
-            // seguindo o relevo; comprimento do modelo corre
-            // no X local, por isso giro - 90.
+            // A_Wall do Concrete Props (FBX medido 26/12:
+            // X 0,31 m espessura, Y 3,99 m altura, Z 3,98 m
+            // comprimento, centro na origem). O comprimento
+            // corre no Z local, entao o giro alinha +Z com o
+            // lance SEM -90: com -90 o painel nascia de lado,
+            // perpendicular ao muro (foto 26/12 07:04, todas
+            // as bases com muro de lado). Escala uniforme por
+            // segmento de ~2,2 m, 4% de sobra p/ nao abrir
+            // fresta entre pecas no relevo.
             int pecas = Mathf.Max(1,
                 Mathf.RoundToInt(comprimento / 2.2f));
             float giroMuro = Mathf.Atan2(b.x - a.x, b.y - a.y)
@@ -4190,7 +4196,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 Vector2 meio = Vector2.Lerp(a, b,
                     (i + 0.5f) / pecas);
                 float seg = comprimento / pecas;
-                float escala = seg / 3.99f;
+                float escala = seg * 1.04f / 3.98f;
                 float y = AlturaSolo(
                     new Vector3(meio.x, 0f, meio.y));
                 GameObject muro = Object.Instantiate(
@@ -4199,7 +4205,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 muro.transform.position = new Vector3(
                     meio.x, y + seg * 0.5f - 0.06f, meio.y);
                 muro.transform.rotation = Quaternion.Euler(
-                    0f, giroMuro - 90f, 0f);
+                    0f, giroMuro, 0f);
                 muro.transform.localScale =
                     Vector3.one * escala;
                 foreach (Collider col in
@@ -4266,16 +4272,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
         ProcurarConcretoDrive();
         if (prefabBarreiraConcreto != null)
         {
-            // Barrier do Concrete Props (~1,76 x 0,90 m) na
-            // base do pilar do portao, ao longo do muro:
-            // leitura de checkpoint na entrada aberta.
+            // Barrier do Concrete Props (FBX medido: X 0,37,
+            // Y 0,90, Z 1,76 m) na base do pilar do portao.
+            // Comprimento no Z local e o giro recebido e a
+            // normal do portao: +90 deita a barreira ao longo
+            // do muro, nao apontando p/ fora da entrada.
             GameObject barreira = Object.Instantiate(
                 prefabBarreiraConcreto, pai);
             barreira.name = "Composto_Portao_Barrier";
             barreira.transform.position =
                 new Vector3(pos.x, y + 0.52f, pos.y);
             barreira.transform.rotation =
-                Quaternion.Euler(0f, giro, 0f);
+                Quaternion.Euler(0f, giro + 90f, 0f);
             barreira.transform.localScale =
                 Vector3.one * 1.15f;
             foreach (Collider col in
@@ -4471,7 +4479,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float alturaExtra, Material material, float zMax,
         bool nivelPlano = false)
     {
-        int passos = 72;
+        int passos = 110;
         Vector3[] vertices = new Vector3[(passos + 1) * 2];
         Vector3[] normais = new Vector3[vertices.Length];
         Vector2[] uvs = new Vector2[vertices.Length];
@@ -4534,33 +4542,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static Material MaterialAguaRiacho()
     {
         if (materialAguaRiacho != null) return materialAguaRiacho;
-        // Water URP do Drive (Shader Water + M_AguaRealista
-        // no zip OrbitDominion_ConcretoAguaDrive.zip): onda,
-        // cor por profundidade e reflexo do pacote, com
-        // cores menos turquesa para o riacho da Planicie.
-        // Sem o zip, cai na textura procedural abaixo.
-        Material aguaDrive = Resources.Load<Material>(
-            "Modelos3D/Decoracoes/AssetsNovosFree/ConcretoAgua/M_AguaRealista");
-        if (aguaDrive != null)
-        {
-            materialAguaRiacho = new Material(aguaDrive)
-                { name = "Material_Agua_Riacho_Drive" };
-            if (materialAguaRiacho.HasProperty("_Deep_Water_Color"))
-                materialAguaRiacho.SetColor("_Deep_Water_Color",
-                    new Color(0.05f, 0.27f, 0.33f, 0.90f));
-            if (materialAguaRiacho.HasProperty("_Shallow_Water_Color"))
-                materialAguaRiacho.SetColor("_Shallow_Water_Color",
-                    new Color(0.30f, 0.62f, 0.62f, 0.75f));
-            if (materialAguaRiacho.HasProperty("_Amplitude_Wave"))
-                materialAguaRiacho.SetFloat("_Amplitude_Wave", 0.015f);
-            if (materialAguaRiacho.HasProperty("_Speed_Wave"))
-                materialAguaRiacho.SetFloat("_Speed_Wave", 0.65f);
-            if (materialAguaRiacho.HasProperty("_Max_Depth"))
-                materialAguaRiacho.SetFloat("_Max_Depth", 2.2f);
-            if (materialAguaRiacho.HasProperty("_Fall_Off"))
-                materialAguaRiacho.SetFloat("_Fall_Off", 0.75f);
-            return materialAguaRiacho;
-        }
+        // NAO usar o Shader Water do Drive neste riacho
+        // (foto 26/12 07:04: "agua piscando, nao ta legal").
+        // Ele colore por profundidade (Scene Depth) e a
+        // fita do riacho fica so ~0,12 m acima do leito:
+        // diferenca de profundidade minima, somada ao ruido
+        // rapido do pacote (_Speed_Noise 300), faz a cor
+        // oscilar quadro a quadro. A agua procedural abaixo
+        // e calma, sem profundidade, e o fluxo lento do
+        // AguaOrbit da o movimento. O M_AguaRealista do zip
+        // fica sem uso no riacho (nao apagar do projeto).
         const int L = 256;
         Texture2D tex = new Texture2D(L, L, TextureFormat.RGBA32,
             true)
@@ -4572,9 +4563,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
           wrapMode = TextureWrapMode.Repeat };
         Color[] pixels = new Color[L * L];
         Color[] pixelsNormal = new Color[L * L];
-        Color fundo = new Color(0.04f, 0.23f, 0.30f);
-        Color meio = new Color(0.10f, 0.42f, 0.48f);
-        Color raso = new Color(0.38f, 0.66f, 0.66f);
+        Color fundo = new Color(0.07f, 0.28f, 0.30f);
+        Color meio = new Color(0.14f, 0.44f, 0.44f);
+        Color raso = new Color(0.36f, 0.60f, 0.57f);
         for (int y = 0; y < L; y++)
         for (int x = 0; x < L; x++)
         {
@@ -4596,7 +4587,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 Mathf.SmoothStep(0.05f, 0.55f, centro));
             cor = Color.Lerp(cor, fundo,
                 Mathf.SmoothStep(0.55f, 1f, centro) * 0.85f);
-            cor *= 0.92f + onda * 0.10f + ruido * 0.12f;
+            cor *= 0.96f + onda * 0.05f + ruido * 0.06f;
             // Fios de espuma correndo, mais perto das bordas.
             float fio = Mathf.SmoothStep(0.55f, 0.95f,
                     0.5f + 0.28f
@@ -4605,13 +4596,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         * Mathf.Sin((v * 7f - u * 5f) * 6.2831f))
                 * (0.35f + 0.65f * (1f - centro));
             cor = Color.Lerp(cor, new Color(0.90f, 0.96f, 0.96f),
-                fio * 0.5f);
+                fio * 0.22f);
             // Brilho especular desenhado em faixas do fluxo.
             float brilho = Mathf.Pow(Mathf.Max(0f, onda), 3f)
                 * centro;
             cor = Color.Lerp(cor, new Color(0.75f, 0.90f, 0.94f),
-                brilho * 0.35f);
-            cor.a = Mathf.SmoothStep(0f, 0.16f, centro) * 0.92f;
+                brilho * 0.16f);
+            cor.a = Mathf.SmoothStep(0f, 0.16f, centro) * 0.94f;
             pixels[y * L + x] = cor;
             // Normal a partir da mesma ondulacao.
             float dx = Mathf.Cos((v * 13f - u * 4.5f) * 6.2831f)
@@ -4640,7 +4631,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             m.SetTexture("_BumpMap", normal);
             m.EnableKeyword("_NORMALMAP");
             if (m.HasProperty("_BumpScale"))
-                m.SetFloat("_BumpScale", 0.65f);
+                m.SetFloat("_BumpScale", 0.35f);
         }
         m.SetOverrideTag("RenderType", "Transparent");
         m.SetInt("_SrcBlend",
@@ -4656,7 +4647,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             m.DisableKeyword("_ALPHATEST_ON");
         }
         if (m.HasProperty("_Smoothness"))
-            m.SetFloat("_Smoothness", 0.94f);
+            m.SetFloat("_Smoothness", 0.82f);
         if (m.HasProperty("_Metallic"))
             m.SetFloat("_Metallic", 0f);
         materialAguaRiacho = m;
@@ -4745,7 +4736,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 MaterialEstrutura(new Color(0.24f, 0.22f, 0.15f)),
                 zMax);
             GameObject agua = FitaRiachoPlanicie(pai,
-                "Riacho_Agua", baseX, 1.70f, 0.12f,
+                "Riacho_Agua", baseX, 1.70f, 0.16f,
                 MaterialAguaRiacho(), zMax, true);
             AguaOrbit fluxo = agua.AddComponent<AguaOrbit>();
             fluxo.fluxoRiacho = true;
@@ -4808,7 +4799,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     if (Mathf.Abs(cruz.y) > zMax - 2f) continue;
                     bool perto = false;
                     foreach (Vector2 f in feitas)
-                        if (Vector2.Distance(f, cruz) < 9f)
+                        if (Vector2.Distance(f, cruz) < 13f)
                             perto = true;
                     if (perto) continue;
                     feitas.Add(cruz);
@@ -4818,49 +4809,101 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     Vector2 perp = new Vector2(-dir.y, dir.x);
                     float y = AlturaSolo(
                         new Vector3(cruz.x, 0f, cruz.y));
-                    // Tabuas transversais ao longo da travessia.
-                    const float comprimento = 6.4f;
-                    const float largura = 4.6f;
-                    int tabuas = 9;
+                    // Deck em ARCO suave seguindo a estrada
+                    // (foto 26/12 07:04: placa marrom chapada,
+                    // pontas flutuando/deslocadas da rua).
+                    // Comprimento cobre margem a margem (agua
+                    // 3,4 m + margens ~5,5 m), largura da
+                    // estrada, tabuas com fresta e tom alternado
+                    // forte p/ ler madeira de cima, vigas por
+                    // baixo acompanhando o arco, guarda dos dois
+                    // lados e cabeceira de pedra nas pontas
+                    // assentando na margem. Altura interpola
+                    // entre as duas margens: sem degrau na rua.
+                    const float comprimento = 8.6f;
+                    const float largura = 5.2f;
+                    Vector2 pontaA = cruz - dir * (comprimento * 0.5f);
+                    Vector2 pontaB = cruz + dir * (comprimento * 0.5f);
+                    float yA = AlturaSolo(
+                        new Vector3(pontaA.x, 0f, pontaA.y));
+                    float yB = AlturaSolo(
+                        new Vector3(pontaB.x, 0f, pontaB.y));
+                    System.Func<float, float> alturaDeck = ao =>
+                    {
+                        float tt = ao / comprimento + 0.5f;
+                        float arco = Mathf.Sin(tt * Mathf.PI) * 0.42f;
+                        return Mathf.Lerp(yA, yB, tt) + 0.22f + arco;
+                    };
+                    int tabuas = 13;
                     for (int k = 0; k < tabuas; k++)
                     {
                         float ao = -comprimento * 0.5f
                             + comprimento * (k + 0.5f) / tabuas;
                         Vector2 pos = cruz + dir * ao;
-                        float yT = Mathf.Max(y, AlturaSolo(
-                            new Vector3(pos.x, 0f, pos.y)));
                         CaixaGirada(pai, "Riacho_Pontinha_Tabua",
-                            new Vector3(pos.x, yT + 0.14f, pos.y),
-                            new Vector3(largura, 0.14f,
-                                comprimento / tabuas - 0.07f),
+                            new Vector3(pos.x, alturaDeck(ao), pos.y),
+                            new Vector3(largura, 0.16f,
+                                comprimento / tabuas - 0.12f),
                             giro, madeira * (k % 2 == 0
-                                ? 1.08f : 0.92f));
+                                ? 1.18f : 0.82f));
                     }
-                    // Vigas laterais + guarda com postes.
+                    // Vigas longitudinais em trechos sob o arco
+                    // + guarda (trilho alto, trilho medio, postes
+                    // assentados no deck) dos dois lados.
                     foreach (float lado in new[] { -1f, 1f })
                     {
-                        Vector2 posV = cruz
-                            + perp * lado * (largura * 0.5f - 0.15f);
-                        CaixaGirada(pai, "Riacho_Pontinha_Viga",
-                            new Vector3(posV.x, y + 0.08f, posV.y),
-                            new Vector3(0.28f, 0.30f, comprimento),
-                            giro, madeira * 0.8f);
-                        CaixaGirada(pai, "Riacho_Pontinha_Grade",
-                            new Vector3(posV.x, y + 0.95f, posV.y),
-                            new Vector3(0.10f, 0.10f, comprimento),
-                            giro, madeira * 1.15f);
-                        for (int k = 0; k < 4; k++)
+                        Vector2 eixo = cruz
+                            + perp * lado * (largura * 0.5f - 0.18f);
+                        int trechosViga = 6;
+                        for (int k = 0; k < trechosViga; k++)
                         {
-                            float ao = -comprimento * 0.5f + 0.4f
-                                + k * (comprimento - 0.8f) / 3f;
-                            Vector2 posP = posV + dir * ao;
+                            float ao = -comprimento * 0.5f
+                                + comprimento * (k + 0.5f) / trechosViga;
+                            Vector2 posV = eixo + dir * ao;
+                            CaixaGirada(pai, "Riacho_Pontinha_Viga",
+                                new Vector3(posV.x,
+                                    alturaDeck(ao) - 0.22f, posV.y),
+                                new Vector3(0.30f, 0.34f,
+                                    comprimento / trechosViga + 0.06f),
+                                giro, madeira * 0.72f);
+                            CaixaGirada(pai, "Riacho_Pontinha_Grade",
+                                new Vector3(posV.x,
+                                    alturaDeck(ao) + 0.92f, posV.y),
+                                new Vector3(0.12f, 0.12f,
+                                    comprimento / trechosViga + 0.06f),
+                                giro, madeira * 1.22f);
+                            CaixaGirada(pai, "Riacho_Pontinha_GradeMeio",
+                                new Vector3(posV.x,
+                                    alturaDeck(ao) + 0.52f, posV.y),
+                                new Vector3(0.09f, 0.09f,
+                                    comprimento / trechosViga + 0.06f),
+                                giro, madeira * 1.05f);
+                        }
+                        for (int k = 0; k < 5; k++)
+                        {
+                            float ao = -comprimento * 0.5f + 0.35f
+                                + k * (comprimento - 0.7f) / 4f;
+                            Vector2 posP = eixo + dir * ao;
                             CaixaGirada(pai,
                                 "Riacho_Pontinha_Poste",
-                                new Vector3(posP.x, y + 0.55f,
-                                    posP.y),
-                                new Vector3(0.14f, 0.95f, 0.14f),
-                                giro, madeira * 0.9f);
+                                new Vector3(posP.x,
+                                    alturaDeck(ao) + 0.48f, posP.y),
+                                new Vector3(0.16f, 1.02f, 0.16f),
+                                giro, madeira * 0.88f);
                         }
+                    }
+                    // Cabeceiras de pedra nas duas pontas,
+                    // enterradas na margem sob o deck.
+                    foreach (float sinal in new[] { -1f, 1f })
+                    {
+                        Vector2 posC = cruz
+                            + dir * sinal * (comprimento * 0.5f - 0.45f);
+                        float yC = AlturaSolo(
+                            new Vector3(posC.x, 0f, posC.y));
+                        CaixaGirada(pai, "Riacho_Pontinha_Cabeceira",
+                            new Vector3(posC.x, yC + 0.18f, posC.y),
+                            new Vector3(largura + 0.5f, 0.55f, 1.1f),
+                            giro, new Color(0.52f, 0.50f, 0.46f));
                     }
                 }
             }
@@ -8023,7 +8066,7 @@ public class AguaOrbit : MonoBehaviour
         {
             if (materialProprio != null)
             {
-                float velocidade = qualidadeBaixa ? 0.10f : 0.20f;
+                float velocidade = qualidadeBaixa ? 0.02f : 0.035f;
                 Vector2 desloc = new Vector2(
                     Mathf.Sin(fase * 0.35f) * 0.015f,
                     -Mathf.Repeat(Time.time * velocidade, 1f));
@@ -8038,7 +8081,7 @@ public class AguaOrbit : MonoBehaviour
                         desloc);
                 if (materialProprio.HasProperty("_BumpMap"))
                     materialProprio.SetTextureOffset("_BumpMap",
-                        desloc * 1.7f);
+                        desloc * 1.3f);
             }
             return;
         }
