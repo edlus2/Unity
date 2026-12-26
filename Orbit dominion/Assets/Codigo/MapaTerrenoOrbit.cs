@@ -590,7 +590,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
             default: // 0 Planície: dia claro e limpo
                 corSol = new Color(1f, 0.97f, 0.90f);
-                intensidadeSol = 1.38f;
+                intensidadeSol = 1.42f;
                 forcaSombra = 0.92f;
                 anguloSol = new Vector3(38f, -42f, 0f); // sol lateral (foto referencia)
                 corNeblina = new Color(0.72f, 0.84f, 0.95f);
@@ -603,8 +603,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 tamanhoSolCeu = 0.045f;
                 // Ambiente mais baixo = verde rico e sombra
                 // marcada da referencia (foto 1), sem lavar.
-                ambienteCeu = new Color(0.32f, 0.44f, 0.56f);
-                ambienteMeio = new Color(0.33f, 0.42f, 0.35f);
+                ambienteCeu = new Color(0.30f, 0.42f, 0.58f);
+                ambienteMeio = new Color(0.32f, 0.40f, 0.34f);
                 ambienteChao = new Color(0.19f, 0.28f, 0.16f);
                 break;
         }
@@ -4191,20 +4191,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
             materialGradeMuro.mainTexture = texGrade;
             if (materialGradeMuro.HasProperty("_BaseMap"))
                 materialGradeMuro.SetTexture("_BaseMap", texGrade);
-            Color tomGrade = new Color(0.82f, 0.84f, 0.86f);
+            Color tomGrade = new Color(0.58f, 0.62f, 0.66f);
             materialGradeMuro.color = tomGrade;
             if (materialGradeMuro.HasProperty("_BaseColor"))
                 materialGradeMuro.SetColor("_BaseColor", tomGrade);
             if (materialGradeMuro.HasProperty("_AlphaClip"))
                 materialGradeMuro.SetFloat("_AlphaClip", 1f);
             if (materialGradeMuro.HasProperty("_Cutoff"))
-                materialGradeMuro.SetFloat("_Cutoff", 0.35f);
+                materialGradeMuro.SetFloat("_Cutoff", 0.28f);
             if (materialGradeMuro.HasProperty("_Cull"))
                 materialGradeMuro.SetFloat("_Cull", 0f);
             if (materialGradeMuro.HasProperty("_Smoothness"))
-                materialGradeMuro.SetFloat("_Smoothness", 0.35f);
+                materialGradeMuro.SetFloat("_Smoothness", 0.48f);
             if (materialGradeMuro.HasProperty("_Metallic"))
-                materialGradeMuro.SetFloat("_Metallic", 0.35f);
+                materialGradeMuro.SetFloat("_Metallic", 0.65f);
             materialGradeMuro.EnableKeyword("_ALPHATEST_ON");
             materialGradeMuro.SetOverrideTag(
                 "RenderType", "TransparentCutout");
@@ -4230,16 +4230,29 @@ public class MapaTerrenoOrbit : MonoBehaviour
             return;
         float comprimento = Vector2.Distance(a, b);
         if (comprimento < 0.4f) return;
+        // Pontas quebrando/sobrepostas (foto 26/12 08:26):
+        // a grade corria de ponta a ponta do lance e cruzava
+        // a grade perpendicular no canto e invadia o portao.
+        // Agora recua 0,55 m de cada ponta (canto e portao
+        // livres, muro de concreto fecha embaixo) e cada peca
+        // nasce 1,5% MENOR que o segmento (antes 2% maior,
+        // uma dentro da outra na junta).
+        Vector2 dirGrade = (b - a) / comprimento;
+        float recuoGrade = Mathf.Min(0.55f, comprimento * 0.18f);
+        Vector2 aGrade = a + dirGrade * recuoGrade;
+        Vector2 bGrade = b - dirGrade * recuoGrade;
+        float comprimentoUtil = comprimento - recuoGrade * 2f;
+        if (comprimentoUtil < 0.4f) return;
         OpcoesOrbit.GarantirCarregado();
         bool baixaGrade = OpcoesOrbit.qualidadeGrafica <= 0;
         int pecas = Mathf.Max(1, Mathf.RoundToInt(
-            comprimento / (baixaGrade ? 3.3f : 2.2f)));
-        float seg = comprimento / pecas;
+            comprimentoUtil / (baixaGrade ? 3.3f : 2.2f)));
+        float seg = comprimentoUtil / pecas;
         float giroGrade = Mathf.Atan2(b.x - a.x, b.y - a.y)
             * Mathf.Rad2Deg - 90f; // comprimento no X local
         for (int i = 0; i < pecas; i++)
         {
-            Vector2 meio = Vector2.Lerp(a, b,
+            Vector2 meio = Vector2.Lerp(aGrade, bGrade,
                 (i + 0.5f) / pecas);
             float y = AlturaSolo(new Vector3(meio.x, 0f, meio.y));
             GameObject grade = Object.Instantiate(
@@ -4250,7 +4263,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             grade.transform.rotation =
                 Quaternion.Euler(0f, giroGrade, 0f);
             grade.transform.localScale = new Vector3(
-                seg * 1.02f / 1.575f, 0.85f, 1f);
+                seg * 0.985f / 1.575f, 0.85f, 1f);
             foreach (MeshRenderer mrGrade in
                 grade.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -4745,36 +4758,36 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 "Color_36218622185947c6a5ae36366d8e21d8"))
                 mc.SetColor(
                     "Color_36218622185947c6a5ae36366d8e21d8",
-                    new Color(0.13f, 0.56f, 0.62f, 0.90f));
+                    new Color(0.015f, 0.32f, 0.82f, 0.94f));
             if (mc.HasProperty(
                 "Color_93e06cd551a5449091bcde90b46765a0"))
                 mc.SetColor(
                     "Color_93e06cd551a5449091bcde90b46765a0",
-                    new Color(0.45f, 0.85f, 0.84f, 0.55f));
+                    new Color(0.22f, 0.62f, 1.00f, 0.62f));
             if (mc.HasProperty(
                 "Vector1_687f54e8c371429f86b9eaab0e7dfe3e"))
                 mc.SetFloat(
                     "Vector1_687f54e8c371429f86b9eaab0e7dfe3e",
-                    0.25f); // Normal Strenght
+                    0.38f); // Normal Strenght
             if (mc.HasProperty(
                 "Vector1_7273530c27a34c9f8ee5723b84f96baa"))
                 mc.SetFloat(
                     "Vector1_7273530c27a34c9f8ee5723b84f96baa",
-                    0.12f); // Displacement
+                    0.06f); // Displacement
             if (mc.HasProperty(
                 "Vector1_55003dfa023448c3bffa42f3ca4a99a4"))
                 mc.SetFloat(
                     "Vector1_55003dfa023448c3bffa42f3ca4a99a4",
-                    0.15f); // Distortion Power
+                    0.10f); // Distortion Power
             if (mc.HasProperty(
                 "Vector2_4351ac2be1d74054986ec5378db9d578"))
                 mc.SetVector(
                     "Vector2_4351ac2be1d74054986ec5378db9d578",
-                    new Vector4(3f, 3f, 0f, 0f)); // Normal Tiling
+                    new Vector4(4f, 4f, 0f, 0f)); // Normal Tiling
             materialAguaRiacho = mc;
-            Debug.Log("[Orbit] Mapa1 v4: agua clara Simple "
-                + "Water (Water_mat_03) + grade CartoonTrack "
-                + "sobre os muros.");
+            Debug.Log("[Orbit] Mapa1 v5: agua AZUL clara "
+                + "(fundo/raso azuis, sem verde) + grade com "
+                + "recuo nas pontas, sem cruzar canto/portao.");
             return materialAguaRiacho;
         }
         // Sem o zip: agua procedural, tambem clareada.
@@ -4799,9 +4812,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
           wrapMode = TextureWrapMode.Repeat };
         Color[] pixels = new Color[L * L];
         Color[] pixelsNormal = new Color[L * L];
-        Color fundo = new Color(0.10f, 0.38f, 0.42f);
-        Color meio = new Color(0.16f, 0.55f, 0.58f);
-        Color raso = new Color(0.42f, 0.72f, 0.70f);
+        Color fundo = new Color(0.02f, 0.30f, 0.78f);
+        Color meio = new Color(0.05f, 0.48f, 0.94f);
+        Color raso = new Color(0.30f, 0.70f, 1.00f);
         for (int y = 0; y < L; y++)
         for (int x = 0; x < L; x++)
         {
@@ -4831,12 +4844,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         + 0.22f
                         * Mathf.Sin((v * 7f - u * 5f) * 6.2831f))
                 * (0.35f + 0.65f * (1f - centro));
-            cor = Color.Lerp(cor, new Color(0.90f, 0.96f, 0.96f),
+            cor = Color.Lerp(cor, new Color(0.88f, 0.96f, 1.00f),
                 fio * 0.22f);
             // Brilho especular desenhado em faixas do fluxo.
             float brilho = Mathf.Pow(Mathf.Max(0f, onda), 3f)
                 * centro;
-            cor = Color.Lerp(cor, new Color(0.75f, 0.90f, 0.94f),
+            cor = Color.Lerp(cor, new Color(0.65f, 0.88f, 1.00f),
                 brilho * 0.16f);
             cor.a = Mathf.SmoothStep(0f, 0.13f, centro) * 0.97f;
             pixels[y * L + x] = cor;
@@ -4904,8 +4917,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         { name = "Riacho_Margem_Tex",
           wrapMode = TextureWrapMode.Repeat };
         Color[] pixels = new Color[L * L];
-        Color molhada = new Color(0.32f, 0.30f, 0.18f);
-        Color areia = new Color(0.68f, 0.58f, 0.40f);
+        Color molhada = new Color(0.34f, 0.36f, 0.30f);
+        Color areia = new Color(0.72f, 0.66f, 0.50f);
         for (int y = 0; y < L; y++)
         for (int x = 0; x < L; x++)
         {
@@ -4973,14 +4986,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 3.15f, 0.04f, MaterialMargemRiacho(), zMax);
             FitaRiachoPlanicie(pai, "Riacho_Leito", baseX,
                 2.35f, 0.07f,
-                MaterialEstrutura(new Color(0.30f, 0.34f, 0.24f)),
+                MaterialEstrutura(new Color(0.24f, 0.36f, 0.44f)),
                 zMax);
             GameObject agua = FitaRiachoPlanicie(pai,
                 "Riacho_Agua", baseX, 1.95f, 0.30f,
                 MaterialAguaRiacho(), zMax, true);
             AguaOrbit fluxo = agua.AddComponent<AguaOrbit>();
             fluxo.fluxoRiacho = true;
-            fluxo.corBase = new Color(0.55f, 0.80f, 0.85f, 0.92f);
+            fluxo.corBase = new Color(0.22f, 0.62f, 1.00f, 0.94f);
             // Pedras 3D do bioma encostadas nas margens,
             // longe dos cruzamentos com estrada/pontinha.
             OpcoesOrbit.GarantirCarregado();
