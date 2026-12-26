@@ -1714,13 +1714,27 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // por cima). Sem o arquivo, fica só a genérica por código.
         // Organizacao nova: Texturas/Chao/ primeiro, raiz antiga de
         // Texturas/ como reserva (nada quebra antes de mover).
-        Color[] pixelsExternos = CarregarPixelsTexturaExterna(
-            "Modelos3D/Texturas/Chao/Chao_" + NomeBiomaTextura(indiceMapa),
-            out int externaLargura, out int externaAltura);
-        if (pixelsExternos == null)
+        // v26 (26/12 20:22, foto com log v25 presente e o
+        // campo AINDA teal ondulado + estrada bege): a foto
+        // externa Chao_Planicie entrava DENTRO da pintura
+        // assada com peso 0,94 onde a pintura por codigo
+        // nao mandava -- ou seja, quem pintava o campo era
+        // a foto, nao a grama procedural. Foto do chao
+        // REMOVIDA no Mapa 1: nem carrega, campo e so a
+        // grama procedural verde da paleta. Outros biomas
+        // mantem a foto deles.
+        Color[] pixelsExternos = null;
+        int externaLargura = 0, externaAltura = 0;
+        if (indiceMapa != 0)
+        {
             pixelsExternos = CarregarPixelsTexturaExterna(
-                "Modelos3D/Texturas/Chao_" + NomeBiomaTextura(indiceMapa),
+                "Modelos3D/Texturas/Chao/Chao_" + NomeBiomaTextura(indiceMapa),
                 out externaLargura, out externaAltura);
+            if (pixelsExternos == null)
+                pixelsExternos = CarregarPixelsTexturaExterna(
+                    "Modelos3D/Texturas/Chao_" + NomeBiomaTextura(indiceMapa),
+                    out externaLargura, out externaAltura);
+        }
 
         // Crateras/buracos sorteados longe de estrada e das casinhas.
         List<Vector3> crateras = new List<Vector3>(); // x, z, raio
@@ -1883,12 +1897,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // fundo nas baixadas umidas, amarelo seco nas
                     // manchas de sol, para a grama nao ser um tapete
                     // de uma cor so visto de longe (foto 21/12).
-                    cor = Color.Lerp(cor, new Color(0.13f, 0.32f, 0.12f),
+                    cor = Color.Lerp(cor, new Color(0.14f, 0.38f, 0.13f),
                         Mathf.SmoothStep(0.52f, 0.85f, sombraMancha) * 0.55f);
                     cor = Color.Lerp(cor, new Color(0.45f, 0.48f, 0.20f),
                         Mathf.SmoothStep(0.68f, 0.92f, seco) * 0.20f);
-                    cor = Color.Lerp(cor, new Color(0.25f, 0.50f, 0.18f),
-                        Mathf.SmoothStep(0.56f, 0.86f, macro) * 0.40f);
+                    cor = Color.Lerp(cor, new Color(0.28f, 0.58f, 0.20f),
+                        Mathf.SmoothStep(0.56f, 0.86f, macro) * 0.45f);
+                    // v26: trava anti-teal da grama procedural:
+                    // verde sempre acima do azul, sem foto
+                    // externa o campo nao pode ler como agua.
+                    if (cor.b > cor.g * 0.72f) cor.b = cor.g * 0.72f;
                     // Clareiras de terra rala dentro da grama.
                     cor = Color.Lerp(cor, corTerra,
                         Mathf.SmoothStep(0.66f, 0.90f, meso) *
@@ -2617,7 +2635,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
         material.SetOverrideTag("RenderType", "Opaque");
         material.renderQueue = -1;
-        Debug.Log("[Orbit] Chao v25: pinturaAssadaBaseUnica fotoDireta=" + fotoDireta
+        Debug.Log("[Orbit] Chao v26: gramaProceduralSemFoto fotoDireta=" + fotoDireta
             + " base=" + texturaBase.name + " "
             + texturaBase.width + "x" + texturaBase.height
             + " escala=" + material.mainTextureScale
@@ -3619,10 +3637,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // tinta de terra e multiplicar de volta so lavava o
         // contraste do sulco (foto 21/12, estrada lisa). Sem
         // foto, continua a protecao anti-estrada-branca.
-        Color tintaEstrada = asfalto || pixelsEstradaExterna != null
+        // v26: no asfalto a tinta NAO e branca. Na foto a
+        // fita saia bege/creme larga = textura nao lida e
+        // _BaseColor branco virando a cor da rua (mesmo bug
+        // da estrada branca de 20/12). Tinta = asfalto
+        // escuro e pixels normalizados por ela: com
+        // textura o produto e o asfalto com faixa; sem
+        // textura a rua continua escura, nunca bege.
+        Color tintaEstrada = asfalto
+            ? new Color(0.16f, 0.17f, 0.19f)
+            : pixelsEstradaExterna != null
             ? Color.white
             : Color.Lerp(corTerra, Color.white, 0.18f);
-        if (!asfalto && pixelsEstradaExterna == null)
+        if (pixelsEstradaExterna == null)
         {
             for (int i = 0; i < pixels.Length; i++)
             {
@@ -3798,7 +3825,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // liso dos dois lados). A borda da foto ja e grama/terra e
         // dissolve no chao sem faixa lateral.
         Material materialAcostamento = null;
-        Debug.Log("[Orbit] Estrada v15: Mapa 1 asfalto com faixa branca/amarela, outros terra (Mapa "
+        Debug.Log("[Orbit] Estrada v26: Mapa 1 asfalto escuro com faixa branca/amarela (tinta escura), outros terra (Mapa "
             + (indiceMapa + 1) + ")");
         aoProgredir?.Invoke(1f, "Estradas prontas!");
         aoConcluir?.Invoke(material, materialAcostamento);
@@ -5080,8 +5107,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v25: rio SO nos dois riachos descendo, campo = pintura assada como camada base unica (Terrain Layers da Unity, sem foto tileada por cima), "
-            + "estrada escura assada + fita de asfalto por cima -- ver tambem o log Chao v25.");
+        Debug.Log("[Orbit] Mapa1 v26: rio SO nos dois riachos descendo, campo = grama procedural verde SEM foto externa do chao, "
+            + "estrada de asfalto escuro (tinta escura na fita, nunca bege) -- ver tambem o log Chao v26.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
