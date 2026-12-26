@@ -4247,7 +4247,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             // Sem o zip da grade: trilhos + postes de metal
             // por codigo, p/ o quadrado nao sumir.
-            float compFb = Vector2.Distance(a, b);
+            float compTotalFb = Vector2.Distance(a, b);
+            if (compTotalFb < 0.4f) return;
+            // Mesmo recuo da grade do kit: ponta para antes
+            // do poste do canto/abertura (L, sem cruzar X).
+            Vector2 dirFb = (b - a) / compTotalFb;
+            float recuoFb = Mathf.Min(recuoPonta,
+                compTotalFb * 0.18f);
+            a = a + dirFb * recuoFb;
+            b = b - dirFb * recuoFb;
+            float compFb = compTotalFb - recuoFb * 2f;
             if (compFb < 0.4f) return;
             Color metalFb = new Color(0.45f, 0.48f, 0.52f);
             float giroFb = Mathf.Atan2(b.x - a.x, b.y - a.y)
@@ -4318,8 +4327,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 y + topo - 0.479f * escalaAltura, meio.y);
             grade.transform.rotation =
                 Quaternion.Euler(0f, giroGrade, 0f);
+            // Comprimento real da GRADE medido no FBX:
+            // 1,476 m (1,575 era o muro do modelo). Com o
+            // divisor certo cada peca preenche o segmento
+            // sem passar da ponta. Espessura pela metade:
+            // a malha nasce deslocada do eixo (0 a 0,21 m)
+            // e cheia ela vazava p/ fora no canto.
             grade.transform.localScale = new Vector3(
-                seg / 1.575f, escalaAltura, 1f);
+                seg / 1.476f, escalaAltura, 0.5f);
             foreach (MeshRenderer mrGrade in
                 grade.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -4500,12 +4515,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y));
         Color metal = new Color(0.42f, 0.45f, 0.49f);
+        // Poste largo (0,30) fecha o L do canto: as duas
+        // grades param na face dele, sem uma passar por
+        // dentro/por cima da outra formando X (26/12 09:47).
         CaixaGirada(pai, "Composto_Grade_PosteCanto",
             new Vector3(pos.x, y + 0.96f, pos.y),
-            new Vector3(0.16f, 1.92f, 0.16f), 0f, metal);
+            new Vector3(0.30f, 1.92f, 0.30f), 0f, metal);
         CaixaGirada(pai, "Composto_Grade_PosteCapa",
             new Vector3(pos.x, y + 1.95f, pos.y),
-            new Vector3(0.24f, 0.08f, 0.24f), 0f,
+            new Vector3(0.38f, 0.08f, 0.38f), 0f,
             metal * 1.25f);
     }
 
@@ -4532,7 +4550,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v8: grade com furo, pontas exatas e quadrado maior, "
+        Debug.Log("[Orbit] Mapa1 v9: grade em L nos cantos, sem cruzar X nem vazar, "
             + "das bases, sem muro, abertura so nas estradas.");
         foreach (Vector3 casinha in casinhas)
         {
@@ -4550,8 +4568,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // (mesma regra dos portoes de
             // MontarEstradasPlanicie). Nada de muro de
             // concreto, pilar de portao nem barreira.
-            // Sem recuo: ponta bate certinho no poste do canto/
-            // abertura, sem passar nem sobrepor (26/12 09:36),
+            // Recuo de 0,18: ponta para na face do poste do
+            // canto/abertura formando L, sem vazar p/ fora,
+            // sem cruzar X e sem ficar por cima (26/12 09:47),
             // com poste de metal no
             // canto e nas bordas da abertura.
             const float portao = 3.0f; // meia abertura (estrada 5 m)
@@ -4596,15 +4615,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 if (!aberto)
                 {
                     GradeSobreMuro(pai, pontaA, pontaB,
-                        0.02f, 1.55f, 0f);
+                        0.02f, 1.55f, 0.18f);
                     continue;
                 }
                 GradeSobreMuro(pai, pontaA,
                     meioLado - tangente * portao,
-                    0.02f, 1.55f, 0f);
+                    0.02f, 1.55f, 0.18f);
                 GradeSobreMuro(pai,
                     meioLado + tangente * portao, pontaB,
-                    0.02f, 1.55f, 0f);
+                    0.02f, 1.55f, 0.18f);
                 PosteGradePlanicie(pai,
                     meioLado - tangente * portao);
                 PosteGradePlanicie(pai,
