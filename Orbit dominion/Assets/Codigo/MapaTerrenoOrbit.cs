@@ -1107,8 +1107,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static void MeiasMedidasComposto(bool central,
         out float hx, out float hz)
     {
-        hx = central ? 10.5f : 9f;
-        hz = central ? 8.5f : 7.5f;
+        hx = central ? 12f : 10.5f;
+        hz = central ? 10f : 9f;
     }
 
     private static Vector2 PontoPortaoPlanicie(Vector2 centro,
@@ -4195,10 +4195,23 @@ public class MapaTerrenoOrbit : MonoBehaviour
             materialGradeMuro.color = tomGrade;
             if (materialGradeMuro.HasProperty("_BaseColor"))
                 materialGradeMuro.SetColor("_BaseColor", tomGrade);
+            // Foto 26/12 09:35: grade virou CHAPA cinza.
+            // A textura tem furo de verdade (52% alfa zero,
+            // cobertura media 0,36), mas com cutoff 0,28 o
+            // mip de longe (alfa medio 0,36 em todo pixel)
+            // passava no recorte e fechava a grade inteira.
+            // Cutoff 0,5 mantem ~36% de fio em todo mip:
+            // furo continua furo de perto e de longe.
+            if (materialGradeMuro.HasProperty("_Surface"))
+                materialGradeMuro.SetFloat("_Surface", 0f);
             if (materialGradeMuro.HasProperty("_AlphaClip"))
                 materialGradeMuro.SetFloat("_AlphaClip", 1f);
             if (materialGradeMuro.HasProperty("_Cutoff"))
-                materialGradeMuro.SetFloat("_Cutoff", 0.28f);
+                materialGradeMuro.SetFloat("_Cutoff", 0.5f);
+            if (materialGradeMuro.HasProperty("_ZWrite"))
+                materialGradeMuro.SetFloat("_ZWrite", 1f);
+            texGrade.mipMapBias = -0.5f;
+            texGrade.anisoLevel = 4;
             if (materialGradeMuro.HasProperty("_Cull"))
                 materialGradeMuro.SetFloat("_Cull", 0f);
             if (materialGradeMuro.HasProperty("_Smoothness"))
@@ -4206,8 +4219,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (materialGradeMuro.HasProperty("_Metallic"))
                 materialGradeMuro.SetFloat("_Metallic", 0.65f);
             materialGradeMuro.EnableKeyword("_ALPHATEST_ON");
+            materialGradeMuro.DisableKeyword(
+                "_SURFACE_TYPE_TRANSPARENT");
             materialGradeMuro.SetOverrideTag(
                 "RenderType", "TransparentCutout");
+            materialGradeMuro.renderQueue = 2450;
         }
         Debug.Log("[Orbit] Muro/pontinha/agua v2: A_Wall no "
             + "eixo certo (comprimento no Z), pontinha em "
@@ -4303,7 +4319,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             grade.transform.rotation =
                 Quaternion.Euler(0f, giroGrade, 0f);
             grade.transform.localScale = new Vector3(
-                seg * 0.985f / 1.575f, escalaAltura, 1f);
+                seg / 1.575f, escalaAltura, 1f);
             foreach (MeshRenderer mrGrade in
                 grade.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -4323,6 +4339,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
             foreach (Collider col in
                 grade.GetComponentsInChildren<Collider>(true))
                 Destroy(col);
+            // Trilho de cima e de baixo por codigo: marca a
+            // linha da grade de cima mesmo quando o fio da
+            // textura fica fino no mip (sem virar chapa).
+            float giroTrilho = Mathf.Atan2(b.x - a.x, b.y - a.y)
+                * Mathf.Rad2Deg;
+            float alturaGrade = 1.204f * escalaAltura;
+            Color metalTrilho = new Color(0.42f, 0.45f, 0.49f);
+            foreach (float fracao in new[] { 0.03f, 0.98f })
+                CaixaGirada(pai, "Composto_Grade_Trilho",
+                    new Vector3(meio.x,
+                        y + topo + alturaGrade * fracao, meio.y),
+                    new Vector3(0.07f, 0.07f, seg),
+                    giroTrilho, metalTrilho);
         }
     }
 
@@ -4503,7 +4532,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v7: SO grade no quadrado "
+        Debug.Log("[Orbit] Mapa1 v8: grade com furo, pontas exatas e quadrado maior, "
             + "das bases, sem muro, abertura so nas estradas.");
         foreach (Vector3 casinha in casinhas)
         {
@@ -4521,8 +4550,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // (mesma regra dos portoes de
             // MontarEstradasPlanicie). Nada de muro de
             // concreto, pilar de portao nem barreira.
-            // Recuo de ponta pequeno (0,06) p/ os cantos
-            // fecharem certinhos, com poste de metal no
+            // Sem recuo: ponta bate certinho no poste do canto/
+            // abertura, sem passar nem sobrepor (26/12 09:36),
+            // com poste de metal no
             // canto e nas bordas da abertura.
             const float portao = 3.0f; // meia abertura (estrada 5 m)
             bool centroMapa = !central
@@ -4566,15 +4596,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 if (!aberto)
                 {
                     GradeSobreMuro(pai, pontaA, pontaB,
-                        0.02f, 1.55f, 0.06f);
+                        0.02f, 1.55f, 0f);
                     continue;
                 }
                 GradeSobreMuro(pai, pontaA,
                     meioLado - tangente * portao,
-                    0.02f, 1.55f, 0.06f);
+                    0.02f, 1.55f, 0f);
                 GradeSobreMuro(pai,
                     meioLado + tangente * portao, pontaB,
-                    0.02f, 1.55f, 0.06f);
+                    0.02f, 1.55f, 0f);
                 PosteGradePlanicie(pai,
                     meioLado - tangente * portao);
                 PosteGradePlanicie(pai,
