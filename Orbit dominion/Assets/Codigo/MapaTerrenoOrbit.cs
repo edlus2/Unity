@@ -1023,6 +1023,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
             List<Vector2[]> redePonte = MontarEstradasPonte(pontos, frentes);
             if (redePonte.Count > 0) return redePonte;
         }
+        // Mapa 1 (referencia 25/12 22:01): rede desenhada e
+        // simetrica em lacos (avenida central + aneis de cima/
+        // baixo + diagonais aos postos), nao a arvore minima do
+        // Prim, que ligava cada base so a vizinha e lia baguncado
+        // de cima. Sobrevivencia (menos de 7 pontos) cai no Prim.
+        if (indiceMapa == 0)
+        {
+            List<Vector2[]> redePlanicie =
+                MontarEstradasPlanicie(pontos);
+            if (redePlanicie.Count > 0) return redePlanicie;
+        }
         // Prim: conecta tudo com o menor caminho total.
         List<int> ligados = new List<int> { 0 };
         while (ligados.Count < pontos.Count)
@@ -1065,6 +1076,65 @@ public class MapaTerrenoOrbit : MonoBehaviour
                      + t * t * t * b;
         }
         return curva;
+    }
+
+
+    // Rede de estradas do Mapa 1 igual a referencia: avenida
+    // central ligando as duas centrais pelo posto do meio, cada
+    // central ligando nos seus dois postos, cada posto ligando
+    // no centro e os postos de cima/baixo ligando entre si em
+    // arco -- lacos organizados e simetricos, estrada chegando
+    // em TODAS as 7 bases (2 centrais + 5 neutras).
+    private static List<Vector2[]> MontarEstradasPlanicie(
+        List<Vector2> pontos)
+    {
+        List<Vector2[]> trechos = new List<Vector2[]>();
+        if (pontos.Count < 7) return trechos;
+        int centralL = -1, centralR = -1, centro = -1;
+        int postoLT = -1, postoLB = -1, postoRT = -1, postoRB = -1;
+        for (int i = 0; i < pontos.Count; i++)
+        {
+            if (centralL < 0 || pontos[i].x < pontos[centralL].x)
+                centralL = i;
+            if (centralR < 0 || pontos[i].x > pontos[centralR].x)
+                centralR = i;
+            if (pontos[i].magnitude < 6f) centro = i;
+        }
+        for (int i = 0; i < pontos.Count; i++)
+        {
+            if (i == centralL || i == centralR || i == centro)
+                continue;
+            if (pontos[i].x < 0f && pontos[i].y > 0f) postoLT = i;
+            else if (pontos[i].x < 0f) postoLB = i;
+            else if (pontos[i].y > 0f) postoRT = i;
+            else postoRB = i;
+        }
+        if (centro < 0 || postoLT < 0 || postoLB < 0 ||
+            postoRT < 0 || postoRB < 0)
+            return trechos;
+        // (de, para, arco lateral): arco positivo curva para a
+        // esquerda do sentido; aneis de cima/baixo arqueiam
+        // para fora, avenida e diagonais so um respiro.
+        int[] de = { centralL, centralR, centralL, centralL,
+            centralR, centralR, postoLT, postoLB, postoRT,
+            postoRB, postoLT, postoLB };
+        int[] para = { centro, centro, postoLT, postoLB,
+            postoRT, postoRB, centro, centro, centro, centro,
+            postoRT, postoRB };
+        float[] arco = { 2.5f, 2.5f, 4f, -4f, -4f, 4f,
+            3f, -3f, -3f, 3f, 7f, -7f };
+        for (int k = 0; k < de.Length; k++)
+        {
+            Vector2 a = pontos[de[k]], b = pontos[para[k]];
+            Vector2 dir = (b - a).normalized;
+            Vector2 perp = new Vector2(-dir.y, dir.x);
+            float len = Vector2.Distance(a, b);
+            trechos.Add(CurvaBezier(a,
+                a + dir * len * 0.32f + perp * arco[k],
+                b - dir * len * 0.32f + perp * arco[k],
+                b, 14));
+        }
+        return trechos;
     }
 
     // Rede de estradas do Mapa 2: central -> entrada da ponte em
@@ -3947,6 +4017,261 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (col != null) Destroy(col);
     }
 
+
+    // Lance de cerca de madeira entre dois pontos (postes +
+    // duas travessas), seguindo o relevo nas pontas.
+    private static void LanceCercaPlanicie(Transform pai,
+        Vector2 a, Vector2 b, Color corMadeira)
+    {
+        float yA = AlturaSolo(new Vector3(a.x, 0f, a.y));
+        float yB = AlturaSolo(new Vector3(b.x, 0f, b.y));
+        Vector2 meio = (a + b) * 0.5f;
+        float yMeio = (yA + yB) * 0.5f;
+        float giro = Mathf.Atan2(b.x - a.x, b.y - a.y)
+            * Mathf.Rad2Deg;
+        float comprimento = Vector2.Distance(a, b);
+        foreach (float h in new[] { 0.5f, 1.0f })
+            CaixaGirada(pai, "Composto_Cerca_Travessa",
+                new Vector3(meio.x, yMeio + h, meio.y),
+                new Vector3(0.08f, 0.08f, comprimento),
+                giro, corMadeira * 1.12f);
+        int postes = Mathf.Max(2,
+            Mathf.RoundToInt(comprimento / 3f));
+        for (int i = 0; i <= postes; i++)
+        {
+            Vector2 poste = Vector2.Lerp(a, b, i / (float)postes);
+            float y = AlturaSolo(new Vector3(poste.x, 0f, poste.y));
+            CaixaGirada(pai, "Composto_Cerca_Poste",
+                new Vector3(poste.x, y + 0.62f, poste.y),
+                new Vector3(0.17f, 1.25f, 0.17f), giro, corMadeira);
+        }
+    }
+
+    // Cercado organizado em volta de cada base do Mapa 1,
+    // como na referencia: retangulo de cerca de madeira com
+    // portao no meio dos 4 lados (a estrada/tropa entra sem
+    // atravessar cerca desenhada), caixas e barris nos cantos
+    // e torre de vigia num canto. Cerca e so visual (quem
+    // bloqueia continua sendo base/obstaculo de sempre);
+    // caixa/barril registram obstaculo pequeno no canto.
+    private static void CriarCompostosPlanicie(Transform pai,
+        List<Vector3> casinhas)
+    {
+        OpcoesOrbit.GarantirCarregado();
+        bool baixa = OpcoesOrbit.qualidadeGrafica <= 0;
+        Color madeira = new Color(0.42f, 0.30f, 0.18f);
+        Color caixaCor = new Color(0.55f, 0.42f, 0.26f);
+        Color barrilCor = new Color(0.35f, 0.42f, 0.30f);
+        System.Random rng = new System.Random(20261229);
+        float extremoX = 0f;
+        foreach (Vector3 c in casinhas)
+            extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
+        foreach (Vector3 casinha in casinhas)
+        {
+            bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
+            float hx = central ? 10.5f : 9f;
+            float hz = central ? 8.5f : 7.5f;
+            float cx = casinha.x, cz = casinha.z;
+            const float portao = 2.7f; // meia abertura do portao
+            // Lados de cima/baixo (lances ao longo de X).
+            foreach (float sz in new[] { -1f, 1f })
+            {
+                LanceCercaPlanicie(pai,
+                    new Vector2(cx - hx, cz + sz * hz),
+                    new Vector2(cx - portao, cz + sz * hz), madeira);
+                LanceCercaPlanicie(pai,
+                    new Vector2(cx + portao, cz + sz * hz),
+                    new Vector2(cx + hx, cz + sz * hz), madeira);
+            }
+            // Lados esquerdo/direito (lances ao longo de Z).
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                LanceCercaPlanicie(pai,
+                    new Vector2(cx + sx * hx, cz - hz),
+                    new Vector2(cx + sx * hx, cz - portao), madeira);
+                LanceCercaPlanicie(pai,
+                    new Vector2(cx + sx * hx, cz + portao),
+                    new Vector2(cx + sx * hx, cz + hz), madeira);
+            }
+            // Caixas empilhadas num canto, barris no outro.
+            float cantoX = cx + (cx <= 0f ? hx - 1.7f : -hx + 1.7f);
+            float cantoZ = cz + hz - 1.6f;
+            for (int i = 0; i < (baixa ? 2 : 3); i++)
+            {
+                Vector2 pos = new Vector2(
+                    cantoX + (i % 2) * 1.15f - 0.55f,
+                    cantoZ - (i / 2) * 1.15f);
+                float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y));
+                CaixaGirada(pai, "Composto_Caixa",
+                    new Vector3(pos.x, y + 0.5f, pos.y),
+                    new Vector3(1.05f, 1.0f, 1.05f),
+                    (float)rng.NextDouble() * 24f - 12f, caixaCor);
+                ObstaculosOrbit.RegistrarDecoracao(
+                    new Vector3(pos.x, y, pos.y), 0.8f);
+            }
+            float barrilX = cx + (cx <= 0f ? -hx + 1.6f : hx - 1.6f);
+            for (int i = 0; i < 2; i++)
+            {
+                Vector2 pos = new Vector2(barrilX,
+                    cz - hz + 1.5f + i * 1.05f);
+                float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y));
+                GameObject barril = GameObject.CreatePrimitive(
+                    PrimitiveType.Cylinder);
+                barril.name = "Composto_Barril";
+                barril.transform.SetParent(pai, false);
+                barril.transform.position =
+                    new Vector3(pos.x, y + 0.5f, pos.y);
+                barril.transform.localScale =
+                    new Vector3(0.85f, 0.5f, 0.85f);
+                MeshRenderer mrB =
+                    barril.GetComponent<MeshRenderer>();
+                if (mrB != null)
+                    mrB.sharedMaterial =
+                        MaterialEstrutura(barrilCor);
+                Collider colB = barril.GetComponent<Collider>();
+                if (colB != null) Destroy(colB);
+                ObstaculosOrbit.RegistrarDecoracao(
+                    new Vector3(pos.x, y, pos.y), 0.6f);
+            }
+            if (baixa) continue;
+            // Torre de vigia de madeira no canto de tras:
+            // 4 pernas, plataforma e telhado em cone.
+            Vector2 torre = new Vector2(
+                cx + (cx <= 0f ? -hx + 1.8f : hx - 1.8f),
+                cz + hz - 1.8f);
+            float yT = AlturaSolo(new Vector3(torre.x, 0f, torre.y));
+            foreach (float ox in new[] { -0.75f, 0.75f })
+            foreach (float oz in new[] { -0.75f, 0.75f })
+                CaixaGirada(pai, "Composto_Torre_Perna",
+                    new Vector3(torre.x + ox, yT + 1.6f,
+                        torre.y + oz),
+                    new Vector3(0.18f, 3.2f, 0.18f), 0f, madeira);
+            CaixaGirada(pai, "Composto_Torre_Plataforma",
+                new Vector3(torre.x, yT + 3.3f, torre.y),
+                new Vector3(2.3f, 0.18f, 2.3f), 0f, madeira * 1.1f);
+            CaixaGirada(pai, "Composto_Torre_Cabine",
+                new Vector3(torre.x, yT + 4.0f, torre.y),
+                new Vector3(1.7f, 1.2f, 1.7f), 0f, caixaCor);
+            ModeloOrbit.ParteCone(pai, "Composto_Torre_Telhado",
+                new Vector3(torre.x, yT + 5.05f, torre.y),
+                new Vector3(2.9f, 1.0f, 2.9f), Vector3.zero,
+                new Color(0.45f, 0.28f, 0.16f));
+            ObstaculosOrbit.RegistrarDecoracao(
+                new Vector3(torre.x, yT, torre.y), 1.2f);
+        }
+    }
+
+    // Centro do riacho da Planicie num z dado (mesma curva na
+    // fita de agua e nas pontinhas).
+    private static float CentroRiachoPlanicie(float baseX, float z)
+    {
+        return baseX + Mathf.Sin(z * 0.045f
+            + (baseX < 0f ? 0.7f : 2.4f)) * 4.5f;
+    }
+
+    // Fita plana seguindo o relevo (margem ou agua do riacho).
+    private static void FitaRiachoPlanicie(Transform pai,
+        string nome, float baseX, float meiaLargura,
+        float alturaExtra, Material material, float zMax)
+    {
+        int passos = 30;
+        Vector3[] vertices = new Vector3[(passos + 1) * 2];
+        Vector3[] normais = new Vector3[vertices.Length];
+        Vector2[] uvs = new Vector2[vertices.Length];
+        int[] triangulos = new int[passos * 6];
+        for (int i = 0; i <= passos; i++)
+        {
+            float z = Mathf.Lerp(-zMax, zMax, i / (float)passos);
+            float cx = CentroRiachoPlanicie(baseX, z);
+            for (int lado = 0; lado < 2; lado++)
+            {
+                float x = cx + (lado == 0
+                    ? -meiaLargura : meiaLargura);
+                float y = AlturaSolo(new Vector3(x, 0f, z))
+                    + alturaExtra;
+                int v = i * 2 + lado;
+                vertices[v] = new Vector3(x, y, z);
+                normais[v] = Vector3.up;
+                uvs[v] = new Vector2(lado, i * 0.5f);
+            }
+            if (i < passos)
+            {
+                int t = i * 6, v = i * 2;
+                triangulos[t] = v;
+                triangulos[t + 1] = v + 2;
+                triangulos[t + 2] = v + 1;
+                triangulos[t + 3] = v + 1;
+                triangulos[t + 4] = v + 2;
+                triangulos[t + 5] = v + 3;
+            }
+        }
+        Mesh malha = new Mesh { name = nome };
+        malha.vertices = vertices;
+        malha.normals = normais;
+        malha.uv = uvs;
+        malha.triangles = triangulos;
+        GameObject obj = new GameObject(nome);
+        obj.transform.SetParent(pai, false);
+        obj.AddComponent<MeshFilter>().sharedMesh = malha;
+        MeshRenderer mr = obj.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = material;
+        mr.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    // Dois riachos sinuosos cortando a Planicie de cima a
+    // baixo (referencia: agua serpenteando entre os postos),
+    // com margem de areia e pontinha de madeira onde cada
+    // estrada da rede cruza (avenida, diagonais e aneis).
+    // Agua atravessavel, como a lagoa: e leitura visual.
+    private static void CriarRiachosPlanicie(Transform pai,
+        Vector2 tamanhoMapa)
+    {
+        float zMax = tamanhoMapa.y * 0.5f - 7f;
+        Color madeira = new Color(0.45f, 0.33f, 0.20f);
+        foreach (float baseX in new[] { -14f, 14f })
+        {
+            FitaRiachoPlanicie(pai, "Riacho_Margem", baseX,
+                2.3f, 0.05f,
+                MaterialEstrutura(new Color(0.62f, 0.54f, 0.38f)),
+                zMax);
+            FitaRiachoPlanicie(pai, "Riacho_Agua", baseX,
+                1.65f, 0.10f,
+                MaterialAgua(new Color(0.22f, 0.48f, 0.62f, 0.78f)),
+                zMax);
+            // Pontinhas nos cruzamentos com a rede de estradas:
+            // z=0 avenida, +-18 diagonais, +-40 aneis.
+            foreach (float zPonte in new[]
+                { -40f, -18f, 0f, 18f, 40f })
+            {
+                float cx = CentroRiachoPlanicie(baseX, zPonte);
+                float y = AlturaSolo(new Vector3(cx, 0f, zPonte));
+                bool diagonal = Mathf.Abs(zPonte) == 18f;
+                float giro = diagonal
+                    ? (baseX * zPonte > 0f ? -38f : 38f) + 90f
+                    : 90f;
+                CaixaGirada(pai, "Riacho_Pontinha",
+                    new Vector3(cx, y + 0.22f, zPonte),
+                    new Vector3(5.2f, 0.20f, 7.5f), giro, madeira);
+                Vector2 dirPonte = new Vector2(
+                    Mathf.Sin(giro * Mathf.Deg2Rad),
+                    Mathf.Cos(giro * Mathf.Deg2Rad));
+                Vector2 perpPonte =
+                    new Vector2(-dirPonte.y, dirPonte.x);
+                foreach (float lado in new[] { -1f, 1f })
+                {
+                    Vector2 posRail = new Vector2(cx, zPonte)
+                        + perpPonte * lado * 2.45f;
+                    CaixaGirada(pai, "Riacho_Pontinha_Grade",
+                        new Vector3(posRail.x, y + 0.75f,
+                            posRail.y),
+                        new Vector3(0.10f, 0.10f, 7.5f),
+                        giro, madeira * 1.15f);
+                }
+            }
+        }
+    }
+
     // Cantos tematicos (foto 25/12 item 3: o canto de deserto
     // que o Edlu criou -- cerca de arame, barreiras, placas de
     // perigo, sacos de areia -- "queria fazer em todos os mapa
@@ -4358,6 +4683,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
             }
         }
 
+        // Mapa 1 igual a referencia (25/12 22:01): cada base
+        // num cercado organizado com portoes, caixas/barris e
+        // torre de vigia, e dois riachos sinuosos com pontinhas
+        // de madeira onde as estradas cruzam. So no modo com
+        // 7 bases (Sobrevivencia nao ganha cercado no portal).
+        if (indiceMapa == 0 && casinhas.Count >= 7)
+        {
+            CriarRiachosPlanicie(pai, tamanhoMapa);
+            CriarCompostosPlanicie(pai, casinhas);
+        }
         CriarCantosTematicos(pai, indiceMapa, tamanhoMapa);
         CriarBordasMapa(pai, indiceMapa, tamanhoMapa, casinhas);
 
