@@ -2203,16 +2203,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         // foto quando a fita nao lia.
                         cor = Color.Lerp(cor, acostamento, pesoAcostamento * 0.35f);
                         pesoCodigo = Mathf.Max(pesoCodigo, pesoAcostamento);
-                        if (distEstrada < meiaLargura + 0.65f)
+                        if (distEstrada < meiaLargura + 0.28f)
                         {
                             // Reserva ESCURA em toda a largura da
                             // rua (e 0,65 m alem): mesmo se a fita
                             // falhar, a estrada assada e asfalto
                             // escuro, nunca bege (v25).
-                            float pesoEstrada = 1f - Mathf.SmoothStep(meiaLargura + 0.10f, meiaLargura + 0.65f, distEstrada);
+                            float pesoEstrada = 1f - Mathf.SmoothStep(meiaLargura + 0.02f, meiaLargura + 0.28f, distEstrada);
                             bool asfaltoMapa = indiceMapa == 0 || indiceMapa == 2 || indiceMapa == 4;
                             Color baseEstrada = asfaltoMapa
-                                ? corEstrada * 0.62f * (0.88f + micro * 0.24f)
+                                ? new Color(0.16f, 0.17f, 0.19f) * (0.92f + micro * 0.16f) // v28 cinza asfalto
                                 : Color.Lerp(corTerraEscura, corTerra, 0.45f + meso * 0.3f);
                             if (!asfaltoMapa)
                             {
@@ -2340,7 +2340,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 cor.g = Mathf.Clamp01((cor.g - 0.5f) * 1.14f + 0.5f);
                 cor.b = Mathf.Clamp01((cor.b - 0.5f) * 1.14f + 0.5f);
 
-                pixels[py * texLargura + px] = cor * matiz;
+                Color corFinal = cor * matiz;
+                if (indiceMapa == 0)
+                {
+                    // v28 trava final anti-teal: verde manda.
+                    if (corFinal.b > corFinal.g * 0.60f)
+                        corFinal.b = corFinal.g * 0.60f;
+                    if (corFinal.g < corFinal.r * 1.25f)
+                        corFinal.g = Mathf.Min(1f, corFinal.r * 1.25f);
+                }
+                pixels[py * texLargura + px] = corFinal;
                 pesosCodigo[py * texLargura + px] = pesoCodigo;
             }
 
@@ -2643,7 +2652,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
         material.SetOverrideTag("RenderType", "Opaque");
         material.renderQueue = -1;
-        Debug.Log("[Orbit] Chao v27: UNLIT gramaProceduralSemFoto fotoDireta=" + fotoDireta
+        Debug.Log("[Orbit] Chao v28: UNLIT gramaProceduralSemFoto fotoDireta=" + fotoDireta
             + " base=" + texturaBase.name + " "
             + texturaBase.width + "x" + texturaBase.height
             + " escala=" + material.mainTextureScale
@@ -3355,7 +3364,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     "Modelos3D/Texturas/Estrada/Estrada_Planicie",
                     out estradaExtLargura, out estradaExtAltura);
         }
-        Color faixa = new Color(0.90f, 0.89f, 0.83f);
+        Color faixa = new Color(0.72f, 0.71f, 0.66f); // v28 faixa contida, nao estoura branco
         Color[] pixels = new Color[largura * altura];
         float[] relevoEstrada = new float[largura * altura];
         float[] brilhoEstrada = new float[largura * altura]; // smoothness por pixel
@@ -3373,12 +3382,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float manchaGrande = RuidoPeriodicoXY(u * 4f, v * 4f, 4, 4, 727 + indiceMapa);
 
                 Color corBaseEstrada = asfalto
-                    ? new Color(0.24f, 0.25f, 0.28f) // v27 asfalto cinza legivel no unlit (0,145 lia preto)
+                    ? new Color(0.17f, 0.18f, 0.20f) // v28 asfalto cinza medio (branco na foto v27)
                     : Color.Lerp(corTerraEscura, corTerra, 0.55f); // terra batida
-                Color cor = corBaseEstrada * (0.74f + meso * 0.52f);
-                cor *= 0.80f + manchaGrande * 0.42f; // trechos claros/escuros ao longo
-                cor *= 0.88f + micro * 0.26f;
-                cor *= 0.92f + grao * 0.16f;
+                Color cor = corBaseEstrada * (asfalto ? 0.88f + meso * 0.24f : 0.74f + meso * 0.52f);
+                cor *= asfalto ? 0.92f + manchaGrande * 0.16f : 0.80f + manchaGrande * 0.42f;
+                cor *= asfalto ? 0.94f + micro * 0.12f : 0.88f + micro * 0.26f;
+                cor *= 0.95f + grao * 0.10f;
                 brilhoEstrada[py * largura + px] = asfalto ? 0.20f : 0.06f;
 
                 // Quadradinhos (so asfalto Lua/Cratera): 2 placas na largura
@@ -3443,7 +3452,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     if (faixaBorda || tracejado)
                     {
                         float desgaste = Mathf.Clamp01((RuidoFbm(u * 90f, v * 90f, 313 + indiceMapa, 2) - 0.16f) * 2.4f);
-                        cor = Color.Lerp(cor, tracejado ? new Color(0.95f, 0.74f, 0.14f) : faixa, 0.92f * desgaste);
+                        cor = Color.Lerp(cor, tracejado ? new Color(0.80f, 0.60f, 0.12f) : faixa, 0.85f * desgaste);
                     }
                 }
                 else
@@ -3653,12 +3662,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // textura o produto e o asfalto com faixa; sem
         // textura a rua continua escura, nunca bege.
         Color tintaEstrada = asfalto
-            ? Color.white // v27: pixels crus do asfalto, sem normalizar
+            ? new Color(0.35f, 0.36f, 0.39f) // v28: se textura nao ler, rua cinza (nunca branca)
             : pixelsEstradaExterna != null
             ? Color.white
             : Color.Lerp(corTerra, Color.white, 0.18f);
-        if (pixelsEstradaExterna == null && !asfalto)
+        if (pixelsEstradaExterna == null)
         {
+            // v28: normaliza tambem o asfalto pela tinta
+            // cinza; unlit mostra o produto exato pintado.
             for (int i = 0; i < pixels.Length; i++)
             {
                 Color p = pixels[i];
@@ -3839,7 +3850,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // liso dos dois lados). A borda da foto ja e grama/terra e
         // dissolve no chao sem faixa lateral.
         Material materialAcostamento = null;
-        Debug.Log("[Orbit] Estrada v27: Mapa 1 asfalto UNLIT cinza com faixa branca/amarela (pixels crus, tinta branca), outros terra (Mapa "
+        Debug.Log("[Orbit] Estrada v28: Mapa 1 asfalto UNLIT cinza medio, tinta cinza anti-branco, faixa contida, outros terra (Mapa "
             + (indiceMapa + 1) + ")");
         aoProgredir?.Invoke(1f, "Estradas prontas!");
         aoConcluir?.Invoke(material, materialAcostamento);
@@ -5121,8 +5132,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v27: rio SO nos dois riachos descendo, chao e estrada UNLIT (cor exatamente como pintada, sem luz tingindo), "
-            + "campo = grama procedural verde, asfalto cinza com faixa -- ver logs Chao v27/Estrada v27.");
+        Debug.Log("[Orbit] Mapa1 v28: SEM agua no mapa (sem riacho/lagoa/pontinha), chao verde UNLIT, estrada asfalto cinza assentada, "
+            + "campo = grama procedural verde -- ver logs Chao/Estrada v28.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
@@ -6711,7 +6722,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // 7 bases (Sobrevivencia nao ganha cercado no portal).
         if (indiceMapa == 0 && casinhas.Count >= 7)
         {
-            CriarRiachosPlanicie(pai, tamanhoMapa, trechos);
+            // v28 (26/12 20:43, Edlu: "remove a agua do
+            // mapa"): SEM riachos/pontinhas/espuma no
+            // Mapa 1. CriarRiachosPlanicie fica dormente
+            // (nao apagar: volta so se ele pedir).
             CriarCompostosPlanicie(pai, casinhas);
             CriarCachosPlanicie(pai, tamanhoMapa, trechos,
                 casinhas, larguraEstrada);
@@ -7685,10 +7699,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 Vector2 perpendicular = new Vector2(-direcao.y, direcao.x);
                 if (sIdx > 0)
                     percorrido += Vector2.Distance(centros[sIdx - 1], centro);
-                float ondEsq = 1f + 0.10f * Mathf.Sin(percorrido * 0.33f + numero * 1.7f)
-                                  + 0.05f * Mathf.Sin(percorrido * 0.91f + 2.1f);
-                float ondDir = 1f + 0.10f * Mathf.Sin(percorrido * 0.29f + 4.2f + numero)
-                                  + 0.05f * Mathf.Sin(percorrido * 0.83f + 0.7f);
+                float ondAmp = indiceMapa == 0 ? 0.015f : 0.10f; // v28 asfalto borda reta
+                float ondEsq = 1f + ondAmp * Mathf.Sin(percorrido * 0.33f + numero * 1.7f)
+                                  + ondAmp * 0.5f * Mathf.Sin(percorrido * 0.91f + 2.1f);
+                float ondDir = 1f + ondAmp * Mathf.Sin(percorrido * 0.29f + 4.2f + numero)
+                                  + ondAmp * 0.5f * Mathf.Sin(percorrido * 0.83f + 0.7f);
                 float meia = larguraEstrada * 0.5f;
                 float vEstrada = percorrido / 7f; // v5: repete a cada 7 m (14 esticava o sulco)
                 for (int c = 0; c < colunas.Length; c++)
@@ -7706,7 +7721,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // fita escura por cima de verdade, sem
                     // degrau visivel de perto.
                     float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y))
-                            + 0.32f + coroa - sulco;
+                            + (indiceMapa == 0 ? 0.14f : 0.32f) + coroa - sulco; // v28 fita assentada
                     vertices.Add(new Vector3(pos.x, y, pos.y));
                     uvsEstrada.Add(new Vector2((t + 1f) * 0.5f, vEstrada));
                 }
@@ -8279,7 +8294,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 else if (sorteio < 0.51f) tipo = TipoDecoracao.Pinheiro;
                 else if (sorteio < 0.67f) tipo = TipoDecoracao.Arbusto;
                 else if (sorteio < 0.79f) tipo = TipoDecoracao.Arbusto;
-                else if (sorteio < 0.87f) tipo = TipoDecoracao.Lagoa;
+                else if (sorteio < 0.87f) tipo = TipoDecoracao.Arbusto; // v28: sem lagoa/agua no Mapa 1
                 else if (sorteio < 0.93f) tipo = TipoDecoracao.Pedra;
                 else if (sorteio < 0.95f) tipo = TipoDecoracao.Ruina;
                 else tipo = TipoDecoracao.Pedra;
