@@ -522,12 +522,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             case 1: // Deserto: sol a pino, quente, horizonte de poeira
                 corSol = new Color(1f, 0.88f, 0.70f);
-                intensidadeSol = 1.35f;
+                intensidadeSol = 1.50f;
                 forcaSombra = 0.85f;
                 anguloSol = new Vector3(42f, -40f, 0f); // luz lateral quente: duna/sulco com sombra
                 corNeblina = new Color(0.92f, 0.78f, 0.55f);
-                neblinaInicio = 95f;
-                neblinaFim = 230f;
+                neblinaInicio = 150f;
+                neblinaFim = 340f;
                 corCeuTopo = new Color(0.46f, 0.66f, 0.95f);
                 corHorizonte = new Color(0.96f, 0.82f, 0.60f);
                 exposicaoCeu = 1.30f;
@@ -539,7 +539,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
             case 2: // Lua: céu preto de espaço, sol baixo e duro, sombra marcada
                 corSol = new Color(0.88f, 0.93f, 1f);
-                intensidadeSol = 1.25f;
+                intensidadeSol = 1.45f;
                 forcaSombra = 1f;
                 anguloSol = new Vector3(34f, -58f, 0f);
                 corNeblina = new Color(0.10f, 0.12f, 0.18f);
@@ -550,18 +550,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 exposicaoCeu = 0.55f;
                 espessuraAtmosfera = 0.12f;
                 tamanhoSolCeu = 0.028f;
-                ambienteCeu = new Color(0.20f, 0.24f, 0.34f);
+                ambienteCeu = new Color(0.16f, 0.20f, 0.30f);
                 ambienteMeio = new Color(0.30f, 0.34f, 0.44f);
                 ambienteChao = new Color(0.16f, 0.18f, 0.24f);
                 break;
             case 3: // Pântano: luz esverdeada difusa, névoa baixa por perto
                 corSol = new Color(0.82f, 0.95f, 0.78f);
-                intensidadeSol = 0.95f;
-                forcaSombra = 0.68f;
+                intensidadeSol = 1.15f;
+                forcaSombra = 0.85f;
                 anguloSol = new Vector3(38f, -48f, 0f); // lateral difusa: lama/poca com brilho
                 corNeblina = new Color(0.42f, 0.55f, 0.42f);
-                neblinaInicio = 42f;
-                neblinaFim = 150f;
+                neblinaInicio = 70f;
+                neblinaFim = 220f;
                 corCeuTopo = new Color(0.40f, 0.58f, 0.52f);
                 corHorizonte = new Color(0.60f, 0.70f, 0.58f);
                 exposicaoCeu = 0.92f;
@@ -573,12 +573,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
             case 4: // Cratera: sol baixo avermelhado, céu de cinza e brasa
                 corSol = new Color(1f, 0.72f, 0.55f);
-                intensidadeSol = 1.10f;
+                intensidadeSol = 1.30f;
                 forcaSombra = 0.80f;
                 anguloSol = new Vector3(30f, -125f, 0f);
                 corNeblina = new Color(0.45f, 0.30f, 0.26f);
-                neblinaInicio = 60f;
-                neblinaFim = 190f;
+                neblinaInicio = 95f;
+                neblinaFim = 280f;
                 corCeuTopo = new Color(0.34f, 0.20f, 0.19f);
                 corHorizonte = new Color(0.72f, 0.42f, 0.30f);
                 exposicaoCeu = 1.00f;
@@ -2331,7 +2331,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // detail cinza. Sem foto do bioma, caminho assado.
         bool fotoDireta = pixelsExternos != null
             && material.HasProperty("_DetailAlbedoMap");
-        float repeticaoFoto = indiceMapa == 0 ? 5f : 6f;
+        float repeticaoFoto = 5f;
         Texture2D texturaBase = textura;
         Texture2D macroCodificada = null;
         if (fotoDireta)
@@ -2449,7 +2449,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         else if (material.HasProperty("_DetailAlbedoMap"))
         {
             material.SetTexture("_DetailAlbedoMap", detalheAlbedo);
-            float repeticaoDetalhe = indiceMapa == 0 ? 5.5f : 4f;
+            float repeticaoDetalhe = 5.5f;
             material.SetTextureScale("_DetailAlbedoMap",
                 new Vector2(larguraTotal / repeticaoDetalhe,
                             comprimentoTotal / repeticaoDetalhe));
@@ -4062,6 +4062,72 @@ public class MapaTerrenoOrbit : MonoBehaviour
         return m;
     }
 
+    // Luz VISUAL (sem Light de verdade: dezenas de luzes
+    // reais matam o Xbox): esfera emissiva + poco de luz
+    // achatado no chao, material cacheado por cor.
+    private static readonly Dictionary<Color, Material>
+        cacheMateriaisEmissivos = new Dictionary<Color, Material>();
+
+    private static Material MaterialEmissivo(Color cor, float forca)
+    {
+        Color chave = new Color(Mathf.Round(cor.r*16f)/16f,
+            Mathf.Round(cor.g*16f)/16f, Mathf.Round(cor.b*16f)/16f,
+            Mathf.Round(forca*4f)/4f);
+        if (cacheMateriaisEmissivos.TryGetValue(chave, out Material pronto)
+            && pronto != null) return pronto;
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        Material m = new Material(shader);
+        m.color = new Color(chave.r, chave.g, chave.b, 1f);
+        if (m.HasProperty("_EmissionColor"))
+        {
+            m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor",
+                new Color(chave.r, chave.g, chave.b, 1f) * chave.a);
+        }
+        cacheMateriaisEmissivos[chave] = m;
+        return m;
+    }
+
+    private static void LuzVisual(Transform pai, Vector3 posicao,
+        Color cor, float raio)
+    {
+        GameObject globo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        globo.name = "Luz_Visual";
+        globo.transform.SetParent(pai, false);
+        globo.transform.position = posicao;
+        globo.transform.localScale = Vector3.one * raio * 2f;
+        MeshRenderer mr = globo.GetComponent<MeshRenderer>();
+        if (mr != null)
+        {
+            mr.sharedMaterial = MaterialEmissivo(cor, 2.2f);
+            mr.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        Collider col = globo.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+    }
+
+    private static void PocoDeLuz(Transform pai, Vector3 posicao,
+        Color cor, float raio)
+    {
+        GameObject poco = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        poco.name = "Poco_De_Luz";
+        poco.transform.SetParent(pai, false);
+        poco.transform.position = posicao;
+        poco.transform.localScale = new Vector3(raio*2f, 0.03f, raio*2f);
+        MeshRenderer mr = poco.GetComponent<MeshRenderer>();
+        if (mr != null)
+        {
+            mr.sharedMaterial = MaterialEmissivo(cor * 0.35f, 0.7f);
+            mr.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+        }
+        Collider col = poco.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+    }
+
     private static void CaixaEstrutura(Transform pai, string nome, Vector3 posicao,
         Vector3 escala, Color cor)
     {
@@ -4821,9 +4887,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v16: asfalto com faixa, arvore/pedra variadas e props detalhados; agua de ponta a ponta "
-            + "do mapa (alem das pedras), espuma correndo "
-            + "de verdade e textura mais realista.");
+        Debug.Log("[Orbit] Mapa1 v17: pontes de metal/asfalto com faixa e luz, "
+            + "postes/bases com luz acesa e outros mapas no mesmo nivel.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
@@ -4932,6 +4997,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 ObstaculosOrbit.RegistrarDecoracao(
                     new Vector3(postePos.x, yPoste, postePos.y),
                     0.45f);
+                LuzVisual(pai, new Vector3(postePos.x,
+                    yPoste + 3.25f, postePos.y),
+                    new Color(1f, 0.88f, 0.55f), 0.17f);
+                PocoDeLuz(pai, new Vector3(postePos.x,
+                    yPoste + 0.06f, postePos.y),
+                    new Color(1f, 0.88f, 0.55f), 2.4f);
                 if (!baixa)
                 {
                     Vector2 barrilExtra = new Vector2(
@@ -5618,12 +5689,35 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         float ao = -comprimento * 0.5f
                             + comprimento * (k + 0.5f) / tabuas;
                         Vector2 pos = cruz + dir * ao;
-                        CaixaGirada(pai, "Riacho_Pontinha_Tabua",
+                        // Deck de METAL/asfalto (26/12):
+                        // chapa escura alternando tom, faixa
+                        // branca nas bordas e tracejado
+                        // amarelo no centro, casando com a
+                        // estrada de asfalto do Mapa 1.
+                        CaixaGirada(pai, "Riacho_Pontinha_Chapa",
                             new Vector3(pos.x, alturaDeck(ao), pos.y),
                             new Vector3(largura, 0.16f,
-                                comprimento / tabuas - 0.12f),
-                            giro, madeira * (k % 2 == 0
-                                ? 1.24f : 0.88f));
+                                comprimento / tabuas - 0.05f),
+                            giro, new Color(0.20f, 0.22f, 0.26f)
+                                * (k % 2 == 0 ? 1.12f : 0.92f));
+                        foreach (float ladoFaixa in new[] { -1f, 1f })
+                        {
+                            Vector2 posF = pos + perp * ladoFaixa
+                                * (largura * 0.5f - 0.42f);
+                            CaixaGirada(pai, "Riacho_Pontinha_Faixa",
+                                new Vector3(posF.x,
+                                    alturaDeck(ao) + 0.09f, posF.y),
+                                new Vector3(0.20f, 0.03f,
+                                    comprimento / tabuas - 0.05f),
+                                giro, new Color(0.88f, 0.90f, 0.92f));
+                        }
+                        if (k % 2 == 0)
+                            CaixaGirada(pai, "Riacho_Pontinha_Tracejado",
+                                new Vector3(pos.x,
+                                    alturaDeck(ao) + 0.09f, pos.y),
+                                new Vector3(0.24f, 0.03f,
+                                    comprimento / tabuas * 0.62f),
+                                giro, new Color(0.95f, 0.75f, 0.20f));
                     }
                     // Vigas longitudinais em trechos sob o arco
                     // + guarda (trilho alto, trilho medio, postes
@@ -5643,19 +5737,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                     alturaDeck(ao) - 0.22f, posV.y),
                                 new Vector3(0.30f, 0.34f,
                                     comprimento / trechosViga + 0.06f),
-                                giro, madeira * 0.72f);
+                                giro, new Color(0.28f, 0.32f, 0.38f));
                             CaixaGirada(pai, "Riacho_Pontinha_Grade",
                                 new Vector3(posV.x,
                                     alturaDeck(ao) + 0.92f, posV.y),
                                 new Vector3(0.12f, 0.12f,
                                     comprimento / trechosViga + 0.06f),
-                                giro, madeira * 1.22f);
+                                giro, new Color(0.62f, 0.68f, 0.74f));
                             CaixaGirada(pai, "Riacho_Pontinha_GradeMeio",
                                 new Vector3(posV.x,
                                     alturaDeck(ao) + 0.52f, posV.y),
                                 new Vector3(0.09f, 0.09f,
                                     comprimento / trechosViga + 0.06f),
-                                giro, madeira * 1.05f);
+                                giro, new Color(0.50f, 0.56f, 0.62f));
                         }
                         for (int k = 0; k < 5; k++)
                         {
@@ -5667,7 +5761,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                 new Vector3(posP.x,
                                     alturaDeck(ao) + 0.48f, posP.y),
                                 new Vector3(0.16f, 1.02f, 0.16f),
-                                giro, madeira * 0.88f);
+                                giro, new Color(0.36f, 0.40f, 0.46f));
+                            if (k == 0 || k == 4)
+                                LuzVisual(pai, new Vector3(posP.x,
+                                    alturaDeck(ao) + 1.08f, posP.y),
+                                    new Color(1f, 0.72f, 0.30f), 0.13f);
                         }
                     }
                     // Cabeceiras de pedra nas duas pontas,
@@ -6421,6 +6519,35 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     new Vector3(0f, PonteDeckY - 0.55f, 0f),
                     new Vector3(64f, 1.1f, 14f), metal);
             }
+            // Pista de asfalto sobre o deck (26/12): faixa
+            // escura com tracejado amarelo e bordas claras
+            // + luzes ambar nas laterais, casando com a
+            // estrada. So visual, deck/rota intactos.
+            CaixaEstrutura(pai, "Ponte_Pista_Asfalto",
+                new Vector3(0f, PonteDeckY + 0.04f, 0f),
+                new Vector3(64f, 0.08f, 9.6f),
+                new Color(0.20f, 0.22f, 0.26f));
+            foreach (float ladoFaixaP in new[] { -4.35f, 4.35f })
+                CaixaEstrutura(pai, "Ponte_Faixa_Borda",
+                    new Vector3(0f, PonteDeckY + 0.10f, ladoFaixaP),
+                    new Vector3(64f, 0.03f, 0.24f),
+                    new Color(0.88f, 0.90f, 0.92f));
+            for (float xT = -30f; xT <= 30f; xT += 4f)
+                CaixaEstrutura(pai, "Ponte_Tracejado",
+                    new Vector3(xT, PonteDeckY + 0.10f, 0f),
+                    new Vector3(2.2f, 0.03f, 0.28f),
+                    new Color(0.95f, 0.75f, 0.20f));
+            for (float xL = -28f; xL <= 28f; xL += 8f)
+                foreach (float ladoLuz in new[] { -6.4f, 6.4f })
+                {
+                    CaixaEstrutura(pai, "Ponte_Poste_Luz",
+                        new Vector3(xL, PonteDeckY + 0.85f, ladoLuz),
+                        new Vector3(0.16f, 1.7f, 0.16f),
+                        new Color(0.36f, 0.40f, 0.46f));
+                    LuzVisual(pai,
+                        new Vector3(xL, PonteDeckY + 1.78f, ladoLuz),
+                        new Color(1f, 0.72f, 0.30f), 0.16f);
+                }
             // Mureta/pilares/plataforma removidos (foto 25/12:
             // colunas dos cantos transparentes). Bloqueio invisivel
             // do ResolverCorte continua segurando.
@@ -7510,7 +7637,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // Sem poste geometrico primitivo: so o modelo
                 // 3D detalhado (LanternPost_A). Sem o zip, nao
                 // nasce poste em vez de nascer cilindro/esfera.
-                if (poste3d == null) { /* segue sem poste */ }
+                if (poste3d != null)
+                {
+                    // Luz acesa visivel (26/12): globo
+                    // emissivo na altura do braco + poco de
+                    // luz no chao, cor do bioma. Sem Light
+                    // real (Xbox).
+                    Vector2 posGlobo = posPoste + rumoEstrada * 0.55f;
+                    LuzVisual(grupoPostes.transform,
+                        new Vector3(posGlobo.x, soloPoste + 3.25f,
+                            posGlobo.y), corLuzPoste, 0.17f);
+                    PocoDeLuz(grupoPostes.transform,
+                        new Vector3(posGlobo.x, soloPoste + 0.06f,
+                            posGlobo.y), corLuzPoste, 2.1f);
+                }
             }
 
             numero++;
