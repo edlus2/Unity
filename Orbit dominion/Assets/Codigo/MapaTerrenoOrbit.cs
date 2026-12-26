@@ -89,15 +89,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // quem manda e o deck. Pista lateral em z = +-4,2: fora das
     // torres neutras do posto do meio (cantos em z = +-2,6, era
     // nelas que a tropa agarrava) e longe da grade (z = +-5,8).
-    private const float PonteMeioComprimento = 28f;
+    private const float PonteMeioComprimento = 32f;
     private const float PonteMeiaLargura = 7f;
     private const float PontePistaZ = 4.2f;
     private const float PonteGradeZ = 5.8f;
-    private const float PonteEntradaX = 31f;
+    private const float PonteEntradaX = 35f;
     // Estrada de terra vai ATE a ponte (foto 25/12 item 2): a
     // fita termina sobre o inicio do deck (x = +-27), nao 5 m
     // antes dele. A rota da tropa continua alinhando em +-31.
-    private const float PonteEstradaX = 27f;
+    private const float PonteEstradaX = 31f;
     private const float CanionParedeX = 21f;
     private const float PonteDeckY = 1.12f;
     // Margens niveladas com a ponte (foto 25/12: "nivela o mapa
@@ -749,6 +749,73 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // Lua nunca tem nuvem; qualidade Baixa também não (ganho de performance);
     // Alta ganha ~40% mais nuvens. Cada nuvem tem a "barriga" mais escura
     // que o topo para dar volume sem custo de luz/sombra.
+    private static Mesh malhaQuadNuvem;
+    private static Mesh MalhaQuadNuvem()
+    {
+        if (malhaQuadNuvem != null) return malhaQuadNuvem;
+        malhaQuadNuvem = new Mesh { name = "Quad_Nuvem" };
+        malhaQuadNuvem.vertices = new[]
+        {
+            new Vector3(-0.5f,-0.5f,0f), new Vector3(0.5f,-0.5f,0f),
+            new Vector3(0.5f,0.5f,0f), new Vector3(-0.5f,0.5f,0f)
+        };
+        malhaQuadNuvem.uv = new[]
+        {
+            new Vector2(0f,0f), new Vector2(1f,0f),
+            new Vector2(1f,1f), new Vector2(0f,1f)
+        };
+        malhaQuadNuvem.triangles = new[] { 0,2,1, 0,3,2 };
+        malhaQuadNuvem.RecalculateNormals();
+        malhaQuadNuvem.RecalculateBounds();
+        return malhaQuadNuvem;
+    }
+
+    private static Texture2D texturaNuvemRealista;
+    private static readonly Dictionary<Color, Material> materiaisNuvem =
+        new Dictionary<Color, Material>();
+    private static Material MaterialNuvemRealista(Color cor)
+    {
+        if (materiaisNuvem.TryGetValue(cor, out Material pronto) && pronto != null)
+            return pronto;
+        if (texturaNuvemRealista == null)
+        {
+            const int L = 256, A = 160;
+            texturaNuvemRealista = new Texture2D(L, A, TextureFormat.RGBA32, true)
+            { name = "Nuvem_Realista", wrapMode = TextureWrapMode.Clamp };
+            Color[] px = new Color[L * A];
+            for (int y = 0; y < A; y++)
+            for (int x = 0; x < L; x++)
+            {
+                float u = x / (float)(L - 1), v = y / (float)(A - 1);
+                float dx = (u - 0.5f) * 2f, dy = (v - 0.5f) * 2f;
+                float mascara = Mathf.Clamp01(1f - (dx * dx * 0.92f + dy * dy * 1.55f));
+                float ruido = 0f, amp = 0.55f, freq = 3f;
+                for (int o = 0; o < 5; o++)
+                {
+                    ruido += Mathf.PerlinNoise(u * freq + 13.7f + o * 7.1f,
+                        v * freq * 0.72f + 4.3f + o * 3.9f) * amp;
+                    amp *= 0.55f; freq *= 2.05f;
+                }
+                float densidade = Mathf.Clamp01((ruido * 1.25f - 0.34f)
+                    * Mathf.Pow(mascara, 0.65f) * 1.9f);
+                float alfa = Mathf.SmoothStep(0.04f, 0.72f, densidade);
+                float luz = 0.72f + densidade * 0.38f + v * 0.10f;
+                px[y * L + x] = new Color(luz, luz * 0.99f, luz * 1.02f, alfa);
+            }
+            texturaNuvemRealista.SetPixels(px);
+            texturaNuvemRealista.Apply(true);
+        }
+        Shader sh = Shader.Find("Sprites/Default");
+        if (sh == null) sh = Shader.Find("Universal Render Pipeline/Lit");
+        Material m = new Material(sh) { name = "Material_NuvemRealista", color = cor };
+        m.mainTexture = texturaNuvemRealista;
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", texturaNuvemRealista);
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
+        m.renderQueue = 3050;
+        materiaisNuvem[cor] = m;
+        return m;
+    }
+
     private static void GerarNuvens(Transform pai, int indiceMapa, Vector2 tamanhoMapa, int semente)
     {
         OpcoesOrbit.GarantirCarregado();
@@ -808,12 +875,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
         vento = vento.normalized;
 
         System.Random rng = new System.Random(semente * 17 + indiceMapa * 313);
-        Material materialNuvem = ModeloOrbit.MaterialTransparente(corNuvem);
+        Material materialNuvem = MaterialNuvemRealista(corNuvem);
         // Barriga da nuvem: mesmo tom, mais escuro (volume sem sombra real).
         Color corBarriga = new Color(
             corNuvem.r * 0.78f, corNuvem.g * 0.80f, corNuvem.b * 0.86f,
             corNuvem.a * 0.85f);
-        Material materialBarriga = ModeloOrbit.MaterialTransparente(corBarriga);
+        Material materialBarriga = MaterialNuvemRealista(corBarriga);
 
         for (int i = 0; i < quantidade; i++)
         {
@@ -827,38 +894,48 @@ public class MapaTerrenoOrbit : MonoBehaviour
             nuvem.transform.rotation = Quaternion.Euler(0f,
                 -Mathf.Atan2(vento.y, vento.x) * Mathf.Rad2Deg, 0f);
 
-            // Foto 25/12: nuvem atual = elipse branca chapada e
-            // opaca; referencia = fiapos macios translucidos.
-            // Muitas bolas pequenas em cupula, alfa baixo: a
-            // borda dissolve em vez de recortar um disco.
-            int bolas = 8 + rng.Next(5);
+            // Nuvem realista (25/12 21:25): nada de esferas
+            // geometricas. Se houver modelo 3D detalhado
+            // (Decoracao_NuvemRealista, pacote free), ele entra;
+            // senao, camadas de textura macia com ruido fractal
+            // (alfa dissolvendo na borda, barriga sombreada),
+            // deitadas para a camera de cima do jogo.
             float escalaNuvem = 1.0f + (float)rng.NextDouble() * 1.3f;
-            for (int b = 0; b < bolas; b++)
+            GameObject modeloNuvem = ModeloOrbit.PlugarEmPosicao(
+                nuvem.transform, "Modelos3D/Decoracao_NuvemRealista",
+                Vector3.zero, (float)rng.NextDouble() * 360f,
+                new ModeloOrbit.Opcoes
+                {
+                    nomeSuporte = "Nuvem_Realista",
+                    tamanhoAlvo = 17f * escalaNuvem,
+                    usarAltura = false,
+                    ancoragem = ModeloOrbit.Ancoragem.Centro,
+                    giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                });
+            if (modeloNuvem == null)
             {
-                GameObject bola = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                bola.name = "Bola_Nuvem";
-                Object.Destroy(bola.GetComponent<Collider>());
-                bola.transform.SetParent(nuvem.transform, false);
-                float fracBola = bolas > 1
-                    ? (b / (float)(bolas - 1)) * 2f - 1f : 0f;
-                float alturaBola = (1f - fracBola * fracBola)
-                    * 0.85f * escalaNuvem
-                    + (float)rng.NextDouble() * 0.35f * escalaNuvem;
-                bola.transform.localPosition = new Vector3(
-                    fracBola * 4.6f * escalaNuvem
-                        + (float)(rng.NextDouble() - 0.5) * 1.2f * escalaNuvem,
-                    alturaBola,
-                    (float)(rng.NextDouble() * 2.0 - 1.0) * 1.15f * escalaNuvem);
-                float raio = (1.35f + (float)rng.NextDouble() * 1.35f)
-                    * escalaNuvem * (1.15f - Mathf.Abs(fracBola) * 0.35f);
-                bola.transform.localScale = new Vector3(raio * 1.45f, raio * 0.62f, raio);
-                MeshRenderer mr = bola.GetComponent<MeshRenderer>();
-                // Bolas de baixo = barriga sombreada; as de cima pegam o sol.
-                mr.sharedMaterial = alturaBola < 0.40f * escalaNuvem
-                    ? materialBarriga
-                    : materialNuvem;
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
+                int camadas = 3;
+                for (int c = 0; c < camadas; c++)
+                {
+                    GameObject camada = new GameObject("Camada_Nuvem");
+                    camada.transform.SetParent(nuvem.transform, false);
+                    camada.transform.localPosition = new Vector3(
+                        (float)(rng.NextDouble() - 0.5) * 3.2f * escalaNuvem,
+                        c * 0.55f * escalaNuvem,
+                        (float)(rng.NextDouble() - 0.5) * 1.8f * escalaNuvem);
+                    camada.transform.localRotation = Quaternion.Euler(
+                        90f, 0f, (float)rng.NextDouble() * 360f);
+                    float larg = (15f + (float)rng.NextDouble() * 8f)
+                        * escalaNuvem * (1f - c * 0.16f);
+                    camada.transform.localScale = new Vector3(
+                        larg, larg * (0.52f + (float)rng.NextDouble() * 0.18f), 1f);
+                    MeshFilter mf = camada.AddComponent<MeshFilter>();
+                    mf.sharedMesh = MalhaQuadNuvem();
+                    MeshRenderer mr = camada.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = c == 0 ? materialBarriga : materialNuvem;
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
+                }
             }
 
             NuvemOrbit movimento = nuvem.AddComponent<NuvemOrbit>();
@@ -965,78 +1042,41 @@ public class MapaTerrenoOrbit : MonoBehaviour
         List<Vector2[]> trechos = new List<Vector2[]>();
         Vector2 entradaEsq = new Vector2(-PonteEstradaX, 0f);
         Vector2 entradaDir = new Vector2(PonteEstradaX, 0f);
-
-        int idxCentro = -1, idxCentralEsq = -1, idxCentralDir = -1;
+        int idxCentralEsq = -1, idxCentralDir = -1, idxCentro = -1;
         for (int i = 0; i < pontos.Count; i++)
         {
             if (pontos[i].magnitude < 6f) idxCentro = i;
-            if (idxCentralEsq < 0 || pontos[i].x < pontos[idxCentralEsq].x)
-                idxCentralEsq = i;
-            if (idxCentralDir < 0 || pontos[i].x > pontos[idxCentralDir].x)
-                idxCentralDir = i;
+            if (idxCentralEsq < 0 || pontos[i].x < pontos[idxCentralEsq].x) idxCentralEsq = i;
+            if (idxCentralDir < 0 || pontos[i].x > pontos[idxCentralDir].x) idxCentralDir = i;
         }
-
-        if (pontos.Count >= 5 && idxCentro >= 0 &&
-            idxCentralEsq != idxCentralDir)
-        {
-            int idxPostoEsq = -1, idxPostoDir = -1;
-            for (int i = 0; i < pontos.Count; i++)
-            {
-                if (i == idxCentro || i == idxCentralEsq ||
-                    i == idxCentralDir) continue;
-                if (pontos[i].x < 0f && idxPostoEsq < 0) idxPostoEsq = i;
-                else if (pontos[i].x > 0f && idxPostoDir < 0) idxPostoDir = i;
-            }
-            if (idxPostoEsq < 0 || idxPostoDir < 0)
-                return new List<Vector2[]>();
-
-            // Central -> entrada: curva aberta (esquerda desce pelo
-            // sul, direita sobe pelo norte) chegando reta na ponte.
-            trechos.Add(CurvaBezier(pontos[idxCentralEsq],
-                new Vector2(Mathf.Lerp(pontos[idxCentralEsq].x,
-                    entradaEsq.x, 0.45f), -10f),
-                entradaEsq + new Vector2(-8f, 0f), entradaEsq));
-            trechos.Add(CurvaBezier(pontos[idxCentralDir],
-                new Vector2(Mathf.Lerp(pontos[idxCentralDir].x,
-                    entradaDir.x, 0.45f), 10f),
-                entradaDir + new Vector2(8f, 0f), entradaDir));
-            // Posto lateral -> entrada do lado dele, virando e
-            // descendo alinhado com a entrada.
-            trechos.Add(CurvaBezier(pontos[idxPostoEsq],
-                new Vector2(entradaEsq.x - 7f,
-                    pontos[idxPostoEsq].y * 0.72f),
-                new Vector2(entradaEsq.x,
-                    pontos[idxPostoEsq].y * 0.38f), entradaEsq));
-            trechos.Add(CurvaBezier(pontos[idxPostoDir],
-                new Vector2(entradaDir.x + 7f,
-                    pontos[idxPostoDir].y * 0.72f),
-                new Vector2(entradaDir.x,
-                    pontos[idxPostoDir].y * 0.38f), entradaDir));
-            // Central -> posto lateral (curva em S de sempre).
-            trechos.Add(CurvarTrecho(pontos[idxCentralEsq],
-                pontos[idxPostoEsq], 0,
-                frentes[idxCentralEsq], frentes[idxPostoEsq]));
-            trechos.Add(CurvarTrecho(pontos[idxCentralDir],
-                pontos[idxPostoDir], 0,
-                frentes[idxCentralDir], frentes[idxPostoDir]));
+        if (idxCentralEsq < 0 || idxCentralDir < 0 || idxCentralEsq == idxCentralDir)
             return trechos;
-        }
-
-        if (idxCentro >= 0 && pontos.Count >= 2)
+        // Centrais -> entrada da ponte, chegando alinhadas.
+        trechos.Add(CurvaBezier(pontos[idxCentralEsq],
+            new Vector2(Mathf.Lerp(pontos[idxCentralEsq].x, entradaEsq.x, 0.45f), -10f),
+            entradaEsq + new Vector2(-8f, 0f), entradaEsq));
+        trechos.Add(CurvaBezier(pontos[idxCentralDir],
+            new Vector2(Mathf.Lerp(pontos[idxCentralDir].x, entradaDir.x, 0.45f), 10f),
+            entradaDir + new Vector2(8f, 0f), entradaDir));
+        // TODAS as bases neutras novas (5: centro + 2 de cada
+        // lado) ganham estrada: cada posto lateral liga na
+        // entrada da ponte do lado dele E na central do lado
+        // dele. Antes so o primeiro posto de cada lado entrava
+        // na rede e os postos novos ficavam sem estrada
+        // (foto 25/12 21:25).
+        for (int i = 0; i < pontos.Count; i++)
         {
-            // Sobrevivencia: cada portal liga na entrada do lado dele.
-            for (int i = 0; i < pontos.Count; i++)
-            {
-                if (i == idxCentro) continue;
-                Vector2 entrada = pontos[i].x < 0f ? entradaEsq : entradaDir;
-                float sinal = pontos[i].x < 0f ? -1f : 1f;
-                trechos.Add(CurvaBezier(pontos[i],
-                    new Vector2(entrada.x + sinal * 10f,
-                        pontos[i].y * 0.75f),
-                    new Vector2(entrada.x, pontos[i].y * 0.35f),
-                    entrada));
-            }
-            return trechos;
+            if (i == idxCentralEsq || i == idxCentralDir || i == idxCentro) continue;
+            bool esquerda = pontos[i].x < 0f;
+            Vector2 entrada = esquerda ? entradaEsq : entradaDir;
+            float sinal = esquerda ? -1f : 1f;
+            int idxCentral = esquerda ? idxCentralEsq : idxCentralDir;
+            trechos.Add(CurvaBezier(pontos[i],
+                new Vector2(Mathf.Lerp(pontos[i].x, entrada.x, 0.42f), pontos[i].y),
+                new Vector2(entrada.x + sinal * 9f, pontos[i].y * 0.34f),
+                entrada));
+            trechos.Add(CurvarTrecho(pontos[idxCentral], pontos[i], 0,
+                frentes[idxCentral], frentes[i]));
         }
         return trechos;
     }
@@ -3443,7 +3483,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             float ax = Mathf.Abs(ponto.x);
             if (ax >= CanionParedeX)
             {
-                float pesoPlato = 1f - Mathf.SmoothStep(40f, 54f, ax);
+                float pesoPlato = 1f - Mathf.SmoothStep(54f, 68f, ax);
                 resultado = Mathf.Lerp(resultado, PontePlatoY, pesoPlato);
                 // Faixa da entrada cravada no nivel do deck
                 // (foto 25/12 item 2: a ponta ainda nao estava no
@@ -3452,7 +3492,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // areia da ponta ficava abaixo do deck: aqui,
                 // depois de tudo, a margem da ponte fica plana
                 // em PonteDeckY de ponta a ponta.
-                if (ax <= 40f && Mathf.Abs(ponto.y) <= 10f)
+                if (ax <= 44f && Mathf.Abs(ponto.y) <= 10f)
                     resultado = PonteDeckY;
             }
         }
@@ -3468,9 +3508,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (ax < CanionParedeX)
             {
                 float fundo = -5.5f;
-                resultado = ax <= 18f ? fundo
+                // Parede quase vertical: sem a descida/rampa de
+                // terra dos dois lados da ponte (foto 25/12
+                // 21:25). Plato plano ate a borda e corte seco
+                // para o fundo vazio do canion.
+                resultado = ax <= 20.45f ? fundo
                     : Mathf.Lerp(fundo, resultado,
-                        Mathf.SmoothStep(18f, CanionParedeX, ax));
+                        Mathf.SmoothStep(20.45f, CanionParedeX, ax));
             }
         }
         return resultado;
@@ -4168,7 +4212,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 new ModeloOrbit.Opcoes
                 {
                     nomeSuporte = "Ponte_Rampa",
-                    dimensoesAlvo = new Vector3(14f, 3.0f, 56f),
+                    dimensoesAlvo = new Vector3(14f, 3.0f, 64f),
                     ancoragem = ModeloOrbit.Ancoragem.Centro,
                     giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
                 });
@@ -4183,7 +4227,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // canion.
                 CaixaEstrutura(pai, "Ponte_Tabuleiro",
                     new Vector3(0f, 0.57f, 0f),
-                    new Vector3(56f, 1.1f, 14f), metal);
+                    new Vector3(64f, 1.1f, 14f), metal);
             }
             // Mureta/pilares/plataforma removidos (foto 25/12:
             // colunas dos cantos transparentes). Bloqueio invisivel
@@ -4191,13 +4235,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // Pedras na borda do plato do canion (menos na entrada
             // da ponte): marcam o corte sem invadir a pista.
             System.Random rng = new System.Random(777);
-            for (float z = -56f; z <= 56f; z += 7f)
+            for (float z = -56f; z <= 56f; z += 4.5f)
             {
                 if (Mathf.Abs(z) < 11f) continue;
-                foreach (float lado in new[] { -22.8f, 22.8f })
+                foreach (float lado in new[] { -21.7f, 21.7f })
                 {
                     Vector3 pos = new Vector3(lado, AlturaSolo(new Vector3(lado, 0f, z)) + 0.3f, z);
-                    PedraBarranco(pai, pos, 1.3f + (float)rng.NextDouble() * 0.8f, rng);
+                    PedraBarranco(pai, pos, 1.7f + (float)rng.NextDouble() * 0.9f, rng);
                 }
             }
         }
@@ -5150,30 +5194,23 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         && Mathf.Abs(posM.y) < 10f) continue;
                     float escM = 0.35f
                         + (float)rngMargem.NextDouble() * 0.55f;
-                    GameObject pedrinha = GameObject.CreatePrimitive(
-                        PrimitiveType.Sphere);
-                    pedrinha.name = "Pedra_Margem_Estrada";
-                    Destroy(pedrinha.GetComponent<Collider>());
-                    pedrinha.transform.SetParent(pai, false);
-                    pedrinha.transform.position = new Vector3(posM.x,
-                        AlturaSolo(new Vector3(posM.x, 0f, posM.y))
-                            + escM * 0.18f, posM.y);
-                    pedrinha.transform.rotation = Quaternion.Euler(
-                        (float)rngMargem.NextDouble() * 40f - 20f,
-                        (float)rngMargem.NextDouble() * 360f,
-                        (float)rngMargem.NextDouble() * 40f - 20f);
-                    pedrinha.transform.localScale = new Vector3(
-                        escM * 1.5f, escM * 0.75f, escM * 1.15f);
-                    MeshRenderer mrM =
-                        pedrinha.GetComponent<MeshRenderer>();
-                    if (mrM != null)
-                    {
-                        float tomM = 0.8f
-                            + (float)rngMargem.NextDouble() * 0.4f;
-                        mrM.sharedMaterial = MaterialEstrutura(
-                            new Color(0.42f * tomM, 0.38f * tomM,
-                                0.34f * tomM));
-                    }
+                    string arquivoPedrinha = ArquivoDecoracao(
+                        TipoDecoracao.Pedra, indiceMapa, sIdx);
+                    if (arquivoPedrinha != null &&
+                        ModeloOrbit.ExisteModelo(arquivoPedrinha))
+                        ModeloOrbit.PlugarEmPosicao(pai, arquivoPedrinha,
+                            new Vector3(posM.x,
+                                AlturaSolo(new Vector3(posM.x, 0f, posM.y))
+                                    - escM * 0.25f, posM.y),
+                            (float)rngMargem.NextDouble() * 360f,
+                            new ModeloOrbit.Opcoes
+                            {
+                                nomeSuporte = "Pedra_Margem_Estrada",
+                                tamanhoAlvo = escM * 1.6f,
+                                usarAltura = false,
+                                ancoragem = ModeloOrbit.Ancoragem.Base,
+                                giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                            });
                 }
             }
 
@@ -5217,21 +5254,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         ancoragem = ModeloOrbit.Ancoragem.Base,
                         giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
                     });
-                if (poste3d != null) continue;
-                GameObject poste = CriarGrupo(grupoPostes.transform, "Poste_Luz");
-                poste.transform.position = new Vector3(posPoste.x, soloPoste, posPoste.y);
-                ModeloOrbit.Parte(poste.transform, "Mastro", PrimitiveType.Cylinder,
-                    new Vector3(0f, 1.55f, 0f), new Vector3(0.13f, 1.55f, 0.13f),
-                    new Color(0.22f, 0.24f, 0.28f));
-                ModeloOrbit.Parte(poste.transform, "Base_Poste", PrimitiveType.Cylinder,
-                    new Vector3(0f, 0.16f, 0f), new Vector3(0.42f, 0.16f, 0.42f),
-                    new Color(0.40f, 0.42f, 0.45f));
-                ModeloOrbit.Parte(poste.transform, "Lampada", PrimitiveType.Sphere,
-                    new Vector3(0f, 3.25f, 0f), new Vector3(0.42f, 0.42f, 0.42f),
-                    corLuzPoste, true, false);
-                ModeloOrbit.ParteCone(poste.transform, "Chapeu_Poste",
-                    new Vector3(0f, 3.62f, 0f), new Vector3(0.85f, 0.38f, 0.85f),
-                    Vector3.zero, new Color(0.22f, 0.24f, 0.28f));
+                // Sem poste geometrico primitivo: so o modelo
+                // 3D detalhado (LanternPost_A). Sem o zip, nao
+                // nasce poste em vez de nascer cilindro/esfera.
+                if (poste3d == null) { /* segue sem poste */ }
             }
 
             numero++;
@@ -5410,7 +5436,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case TipoDecoracao.Tronco:
                 return NovoOuAntigo(
                     "Decoracao_TroncoNovo", "Decoracao_Tronco");
-            default: return null; // lagoa/craterinha/lava/flor: só primitiva
+            case TipoDecoracao.PocoLava:
+                // Inferno World Free: poco de lava / braseiro 3D
+                // detalhado no lugar do disco amarelo (Mapa 5).
+                if (ModeloOrbit.ExisteModelo("Modelos3D/Decoracao_PocoLavaInferno"))
+                    return "Modelos3D/Decoracao_PocoLavaInferno";
+                if (ModeloOrbit.ExisteModelo("Modelos3D/Decoracao_BraseiroLava"))
+                    return "Modelos3D/Decoracao_BraseiroLava";
+                return null;
+            case TipoDecoracao.Craterinha:
+                return ModeloOrbit.ExisteModelo("Modelos3D/Decoracao_CrateraLua")
+                    ? "Modelos3D/Decoracao_CrateraLua" : null;
+            default: return null; // lagoa/flor: malha texturizada
         }
     }
 
@@ -5429,6 +5466,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
             case TipoDecoracao.Cogumelo: return 1.7f;
             case TipoDecoracao.Tronco: return 3.2f; // arvore morta em pe (Tripo)
             case TipoDecoracao.Container: return 2.6f;
+            case TipoDecoracao.PocoLava: return 1.25f;
+            case TipoDecoracao.Craterinha: return 0.9f;
             default: return 2f;
         }
     }
@@ -5648,12 +5687,32 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (modelo != null) return;
         }
 
-        // Mato/flor/cogumelo primitivo e feio (foto 20/12): sem
-        // FBX, nao nasce nada no lugar.
-        if (tipo == TipoDecoracao.Arbusto ||
-            tipo == TipoDecoracao.Flor ||
-            tipo == TipoDecoracao.Cogumelo) return;
-        CriarDecoracaoPrimitiva(pai, indiceMapa, tipo, numero, posicao, rotacaoY, escala, rng);
+        // Sem modelo geometrico primitivo (25/12 21:25: trocar
+        // tudo por 3D detalhado). Lagoa/lava/craterinha sao
+        // malha irregular texturizada; o resto, sem FBX proprio,
+        // usa a pedra/arvore detalhada do bioma ou nao nasce.
+        if (tipo == TipoDecoracao.Lagoa || tipo == TipoDecoracao.PocoLava ||
+            tipo == TipoDecoracao.Craterinha)
+        {
+            CriarDecoracaoPrimitiva(pai, indiceMapa, tipo, numero, posicao, rotacaoY, escala, rng);
+            return;
+        }
+        TipoDecoracao substituto = (tipo == TipoDecoracao.Arvore ||
+            tipo == TipoDecoracao.Pinheiro || tipo == TipoDecoracao.Arbusto ||
+            tipo == TipoDecoracao.Cogumelo || tipo == TipoDecoracao.Flor)
+            ? TipoDecoracao.Arvore : TipoDecoracao.Pedra;
+        string arquivoSub = ArquivoDecoracao(substituto, indiceMapa, numero);
+        if (arquivoSub != null)
+            ModeloOrbit.PlugarEmPosicao(pai, arquivoSub, posicao, rotacaoY,
+                new ModeloOrbit.Opcoes
+                {
+                    nomeSuporte = tipo.ToString() + "_" + numero,
+                    tamanhoAlvo = AlturaAlvoDecoracao(substituto) * escala,
+                    usarAltura = substituto != TipoDecoracao.Pedra,
+                    ancoragem = ModeloOrbit.Ancoragem.Base,
+                    deslocamentoY = substituto == TipoDecoracao.Pedra ? -0.38f * escala : 0f,
+                    giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                });
     }
 
     private static Material materialSombraContato;
@@ -6422,67 +6481,135 @@ public class MapaTerrenoOrbit : MonoBehaviour
         return material;
     }
 
+    private static Material materialLavaDetalhada;
+    private static Material MaterialLavaDetalhada()
+    {
+        if (materialLavaDetalhada != null) return materialLavaDetalhada;
+        const int L = 256;
+        Texture2D tex = new Texture2D(L, L, TextureFormat.RGBA32, true)
+        { name = "Lava_Crosta", wrapMode = TextureWrapMode.Clamp };
+        Color[] px = new Color[L * L];
+        for (int y = 0; y < L; y++)
+        for (int x = 0; x < L; x++)
+        {
+            float u = x / (float)L, v = y / (float)L;
+            float dx = (u - 0.5f) * 2f, dy = (v - 0.5f) * 2f;
+            float raio = Mathf.Sqrt(dx * dx + dy * dy);
+            float n1 = Mathf.PerlinNoise(u * 9f + 31f, v * 9f + 7f);
+            float n2 = Mathf.PerlinNoise(u * 26f + 3f, v * 26f + 19f);
+            float fissura = Mathf.Pow(1f - Mathf.Abs(n1 * 2f - 1f), 6f);
+            Color crosta = Color.Lerp(new Color(0.10f,0.06f,0.05f),
+                new Color(0.34f,0.16f,0.10f), n2);
+            Color lava = Color.Lerp(new Color(0.85f,0.22f,0.03f),
+                new Color(1f,0.72f,0.16f), Mathf.Clamp01(fissura * 1.4f + n2 * 0.35f));
+            Color cor = Color.Lerp(crosta, lava,
+                Mathf.Clamp01(0.25f + fissura * 1.15f - raio * 0.22f));
+            cor.a = 1f - Mathf.SmoothStep(0.88f, 1f, raio);
+            px[y * L + x] = cor;
+        }
+        tex.SetPixels(px); tex.Apply(true);
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit");
+        bool urp = sh != null;
+        if (!urp) sh = Shader.Find("Standard");
+        materialLavaDetalhada = new Material(sh) { name = "Material_LavaDetalhada" };
+        materialLavaDetalhada.mainTexture = tex;
+        if (materialLavaDetalhada.HasProperty("_BaseMap"))
+            materialLavaDetalhada.SetTexture("_BaseMap", tex);
+        if (materialLavaDetalhada.HasProperty("_EmissionMap"))
+            materialLavaDetalhada.SetTexture("_EmissionMap", tex);
+        if (materialLavaDetalhada.HasProperty("_EmissionColor"))
+        {
+            materialLavaDetalhada.EnableKeyword("_EMISSION");
+            materialLavaDetalhada.SetColor("_EmissionColor",
+                new Color(1f, 0.42f, 0.10f) * 1.35f);
+        }
+        materialLavaDetalhada.SetOverrideTag("RenderType", "Transparent");
+        materialLavaDetalhada.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        materialLavaDetalhada.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        materialLavaDetalhada.SetInt("_ZWrite", 0);
+        if (urp && materialLavaDetalhada.HasProperty("_Surface"))
+        {
+            materialLavaDetalhada.SetFloat("_Surface", 1f);
+            materialLavaDetalhada.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        }
+        materialLavaDetalhada.renderQueue = 2950;
+        return materialLavaDetalhada;
+    }
+
+    // Poco/luz de lava do Mapa 5 (foto 25/12 21:25): sem disco
+    // amarelo geometrico. Malha irregular com crosta rachada
+    // emissiva + anel de pedras 3D detalhadas do bioma; com o
+    // Inferno World Free no Drive, o modelo dele entra antes
+    // (ArquivoDecoracao) e esta malha nem nasce.
     private static void CriarPocoLava(Transform pai, int numero, Vector3 pos, float escala)
     {
-        GameObject poco = GrupoDecoracao(pai, "PocoLava_" + numero, pos, 0f, escala);
+        GameObject poco = GrupoDecoracao(pai, "PocoLava_" + numero, pos,
+            (numero * 53f) % 360f, escala);
         Transform t = poco.transform;
-
-        ModeloOrbit.Parte(t, "Borda_Rocha", PrimitiveType.Cylinder,
-            new Vector3(0f, 0.10f, 0f), new Vector3(4.6f, 0.16f, 3.8f),
-            new Color(0.24f, 0.18f, 0.16f), false, false);
-
-        GameObject lava = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        lava.name = "Lava_Poco";
-        Destroy(lava.GetComponent<Collider>());
+        GameObject lava = CriarDiscoIrregularLagoa(
+            "Lava_Poco", 2.35f, 1.85f, numero * 17 + 5, 0.24f);
         lava.transform.SetParent(t, false);
-        lava.transform.localPosition = new Vector3(0f, 0.16f, 0f);
-        lava.transform.localScale = new Vector3(3.9f, 0.10f, 3.1f);
+        lava.transform.localPosition = new Vector3(0f, 0.07f, 0f);
         MeshRenderer mrLava = lava.GetComponent<MeshRenderer>();
-        Color corLava = new Color(1f, 0.42f, 0.10f, 0.96f);
-        mrLava.sharedMaterial = ModeloOrbit.MaterialEmissivo(
-            new Color(corLava.r, corLava.g, corLava.b), 1.5f);
+        mrLava.sharedMaterial = MaterialLavaDetalhada();
         mrLava.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mrLava.receiveShadows = false;
         AguaOrbit animacao = lava.AddComponent<AguaOrbit>();
-        animacao.corBase = corLava;
-        animacao.escalaBase = lava.transform.localScale;
+        animacao.corBase = new Color(1f, 0.55f, 0.20f, 1f);
+        animacao.escalaBase = Vector3.one;
         animacao.ehLava = true;
-
-        // Bolhas de lava e pedras ao redor.
-        for (int i = 0; i < 4; i++)
+        System.Random rng = new System.Random(4400 + numero * 61);
+        string arquivoPedra = ArquivoDecoracao(TipoDecoracao.Pedra, 4, numero);
+        for (int i = 0; i < 7; i++)
         {
-            float angulo = i * 1.65f + numero;
-            ModeloOrbit.Parte(t, "Bolha_Lava", PrimitiveType.Sphere,
-                new Vector3(Mathf.Cos(angulo) * 1.15f, 0.24f, Mathf.Sin(angulo) * 0.85f),
-                new Vector3(0.42f, 0.26f, 0.42f),
-                new Color(1f, 0.62f, 0.18f), true, false);
-            ModeloOrbit.Parte(t, "Pedra_Poco", PrimitiveType.Sphere,
-                new Vector3(Mathf.Cos(angulo + 0.8f) * 2.45f, 0.28f,
-                            Mathf.Sin(angulo + 0.8f) * 1.95f),
-                new Vector3(0.72f, 0.55f, 0.62f),
-                new Vector3(10f, i * 43f, -8f),
-                new Color(0.30f, 0.22f, 0.20f), false, false);
+            float angulo = i / 7f * Mathf.PI * 2f + (float)rng.NextDouble() * 0.5f;
+            Vector3 posPedra = pos + new Vector3(
+                Mathf.Cos(angulo) * 2.45f * escala, -0.22f * escala,
+                Mathf.Sin(angulo) * 1.95f * escala);
+            if (arquivoPedra != null && ModeloOrbit.ExisteModelo(arquivoPedra))
+                ModeloOrbit.PlugarEmPosicao(pai, arquivoPedra, posPedra,
+                    (float)rng.NextDouble() * 360f,
+                    new ModeloOrbit.Opcoes
+                    {
+                        nomeSuporte = "Pedra_PocoLava",
+                        tamanhoAlvo = (0.85f + (float)rng.NextDouble() * 0.65f) * escala,
+                        usarAltura = false,
+                        ancoragem = ModeloOrbit.Ancoragem.Base,
+                        giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                    });
         }
     }
 
     private static void CriarCraterinha(Transform pai, int numero, Vector3 pos, float escala, System.Random rng)
     {
-        GameObject craterinha = GrupoDecoracao(pai, "Craterinha_" + numero, pos, 0f, escala);
+        GameObject craterinha = GrupoDecoracao(pai, "Craterinha_" + numero, pos,
+            (numero * 41f) % 360f, escala);
         Transform t = craterinha.transform;
-
-        ModeloOrbit.Parte(t, "Borda_Cratera", PrimitiveType.Cylinder,
-            new Vector3(0f, 0.10f, 0f), new Vector3(4.4f, 0.14f, 4.4f),
-            new Color(0.58f, 0.61f, 0.68f), false, false);
-        ModeloOrbit.Parte(t, "Fundo_Cratera", PrimitiveType.Cylinder,
-            new Vector3(0f, 0.15f, 0f), new Vector3(3.5f, 0.10f, 3.5f),
-            new Color(0.34f, 0.37f, 0.44f), false, false);
-        for (int i = 0; i < 6; i++)
+        GameObject fundo = CriarDiscoIrregularLagoa(
+            "Fundo_Cratera", 2.15f, 1.85f, numero * 19 + 3, 0.22f);
+        fundo.transform.SetParent(t, false);
+        fundo.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+        MeshRenderer mr = fundo.GetComponent<MeshRenderer>();
+        mr.sharedMaterial = MaterialDiscoLagoa(false, false);
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        string arquivoPedra = ArquivoDecoracao(TipoDecoracao.Pedra, 2, numero);
+        for (int i = 0; i < 8; i++)
         {
-            float angulo = i / 6f * 6.28f + (float)rng.NextDouble() * 0.5f;
-            ModeloOrbit.Parte(t, "Pedra_Borda", PrimitiveType.Sphere,
-                new Vector3(Mathf.Cos(angulo) * 2.15f, 0.24f, Mathf.Sin(angulo) * 2.15f),
-                new Vector3(0.52f, 0.36f, 0.44f),
-                new Color(0.52f, 0.55f, 0.62f), false, false);
+            float angulo = i / 8f * Mathf.PI * 2f + (float)rng.NextDouble() * 0.45f;
+            Vector3 posPedra = pos + new Vector3(
+                Mathf.Cos(angulo) * 2.25f * escala, -0.20f * escala,
+                Mathf.Sin(angulo) * 1.95f * escala);
+            if (arquivoPedra != null && ModeloOrbit.ExisteModelo(arquivoPedra))
+                ModeloOrbit.PlugarEmPosicao(pai, arquivoPedra, posPedra,
+                    (float)rng.NextDouble() * 360f,
+                    new ModeloOrbit.Opcoes
+                    {
+                        nomeSuporte = "Pedra_Craterinha",
+                        tamanhoAlvo = (0.65f + (float)rng.NextDouble() * 0.55f) * escala,
+                        usarAltura = false,
+                        ancoragem = ModeloOrbit.Ancoragem.Base,
+                        giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                    });
         }
     }
 
