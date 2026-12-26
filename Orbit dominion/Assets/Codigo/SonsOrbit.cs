@@ -133,13 +133,13 @@ public static class OpcoesOrbit
             case 2:
                 QualitySettings.anisotropicFiltering =
                     AnisotropicFiltering.ForceEnable;
-                QualitySettings.lodBias = 2.5f;
+                QualitySettings.lodBias = 3.0f;
                 QualitySettings.globalTextureMipmapLimit = 0;
                 break;
             default:
                 QualitySettings.anisotropicFiltering =
                     AnisotropicFiltering.ForceEnable;
-                QualitySettings.lodBias = 1.75f;
+                QualitySettings.lodBias = 2.2f;
                 QualitySettings.globalTextureMipmapLimit = 0;
                 break;
         }
@@ -182,8 +182,15 @@ public static class OpcoesOrbit
                 pipeline.mainLightShadowmapResolution = 4096;
                 pipeline.shadowDistance = 230f;
                 pipeline.shadowCascadeCount = 4;
-                pipeline.msaaSampleCount = 4;
-                pipeline.renderScale = 1.35f;
+                pipeline.msaaSampleCount = 8;
+                pipeline.renderScale = 1.5f;
+                // Nivel referencia: profundidade + cor opaca
+                // ligadas p/ agua/refracao e pos lerem a cena;
+                // bias menor = sombra encostando no objeto.
+                pipeline.supportsCameraDepthTexture = true;
+                pipeline.supportsCameraOpaqueTexture = true;
+                pipeline.shadowDepthBias = 0.7f;
+                pipeline.shadowNormalBias = 0.5f;
                 pipeline.additionalLightsShadowmapResolution = 2048;
                 break;
             default: // Média
@@ -191,7 +198,11 @@ public static class OpcoesOrbit
                 pipeline.shadowDistance = 175f;
                 pipeline.shadowCascadeCount = 3;
                 pipeline.msaaSampleCount = 4;
-                pipeline.renderScale = 1.15f;
+                pipeline.renderScale = 1.2f;
+                pipeline.supportsCameraDepthTexture = true;
+                pipeline.supportsCameraOpaqueTexture = true;
+                pipeline.shadowDepthBias = 0.8f;
+                pipeline.shadowNormalBias = 0.6f;
                 pipeline.additionalLightsShadowmapResolution = 1024;
                 break;
         }

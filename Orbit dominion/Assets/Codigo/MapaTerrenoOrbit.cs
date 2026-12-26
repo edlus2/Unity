@@ -401,8 +401,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // qualidade -- Baixa (Xbox) sobe pouco, Alta dobra.
         OpcoesOrbit.GarantirCarregado();
         float fatorDecoracao = OpcoesOrbit.qualidadeGrafica <= 0 ? 1.5f
-            : OpcoesOrbit.qualidadeGrafica >= 2 ? 2.6f : 2.05f;
-        quantidadeDecoracoes = Mathf.Min(300,
+            : OpcoesOrbit.qualidadeGrafica >= 2 ? 3.1f : 2.35f;
+        quantidadeDecoracoes = Mathf.Min(360,
             Mathf.RoundToInt(quantidadeDecoracoes * fatorDecoracao));
         parametros.quantidadeDecoracoes = quantidadeDecoracoes;
         parametros.larguraEstrada = larguraEstrada;
@@ -4802,8 +4802,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v13: riachos em curvas descendo "
-            + "de cima para baixo + meio muro nas 7 bases.");
+        Debug.Log("[Orbit] Mapa1 v14: agua descendo visivel "
+            + "(fios de espuma correndo) e riacho nascendo "
+            + "embaixo das pedras da borda.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
@@ -4993,7 +4994,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float alturaExtra, Material material, float zMax,
         bool nivelPlano = false)
     {
-        int passos = 170;
+        int passos = 220;
         Vector3[] vertices = new Vector3[(passos + 1) * 2];
         Vector3[] normais = new Vector3[vertices.Length];
         Vector2[] uvs = new Vector2[vertices.Length];
@@ -5005,7 +5006,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
             float cx = CentroRiachoPlanicie(baseX, z);
             float fatorLargura = 0.78f + 0.42f
                 * (0.5f + 0.5f * Mathf.Sin(z * 0.10f + fase * 2f));
-            float yCentro = AlturaSolo(new Vector3(cx, 0f, z));
+            // Alem de |z| 56 a fita continua ate embaixo
+            // das pedras da borda (26/12 10:38: nao ver de
+            // onde a agua vem), mas a altura congela na do
+            // ultimo trecho jogavel: ela desliza POR BAIXO
+            // do relevo/pedras da margem em vez de subir
+            // junto e aparecer por cima.
+            float zSolo = Mathf.Clamp(z, -56f, 56f);
+            float cxSolo = CentroRiachoPlanicie(baseX, zSolo);
+            float yCentro = AlturaSolo(
+                new Vector3(cxSolo, 0f, zSolo));
             // Descida de cima (+z) para baixo (-z): a agua
             // nasce um pouco mais alta no topo e desce suave.
             float descida = nivelPlano ? z * 0.008f : 0f;
@@ -5019,7 +5029,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float zz = z + normal.y * afast;
                 float y = (nivelPlano
                     ? yCentro + descida
-                    : AlturaSolo(new Vector3(x, 0f, zz)))
+                    : AlturaSolo(new Vector3(x, 0f,
+                        Mathf.Clamp(zz, -56f, 56f))))
                     + alturaExtra;
                 int v = i * 2 + lado;
                 vertices[v] = new Vector3(x, y, zz);
@@ -5094,7 +5105,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 "Vector1_687f54e8c371429f86b9eaab0e7dfe3e"))
                 mc.SetFloat(
                     "Vector1_687f54e8c371429f86b9eaab0e7dfe3e",
-                    0.38f); // Normal Strenght
+                    0.55f); // Normal Strenght
             if (mc.HasProperty(
                 "Vector1_7273530c27a34c9f8ee5723b84f96baa"))
                 mc.SetFloat(
@@ -5104,7 +5115,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 "Vector1_55003dfa023448c3bffa42f3ca4a99a4"))
                 mc.SetFloat(
                     "Vector1_55003dfa023448c3bffa42f3ca4a99a4",
-                    0.10f); // Distortion Power
+                    0.16f); // Distortion Power
             if (mc.HasProperty(
                 "Vector2_4351ac2be1d74054986ec5378db9d578"))
                 mc.SetVector(
@@ -5289,6 +5300,84 @@ public class MapaTerrenoOrbit : MonoBehaviour
         return m;
     }
 
+    // Camada de fluxo do riacho (26/12 10:38: "a agua esta
+    // parada, quero sensacao de estar descendo"): o shader
+    // Simple Water da agua azul nao tem _MainTex, entao o
+    // offset do AguaOrbit nao mexia em nada e a ondulacao
+    // dele nao se ve de cima. Esta fita fina por cima da
+    // agua, com fios de espuma alongados no sentido do
+    // curso, desliza de verdade (AguaOrbit.fluxoRiacho):
+    // a espuma correndo para baixo e o que o olho le como
+    // agua descendo. Alfa baixo p/ nao lavar o azul.
+    private static Material materialFluxoRiacho;
+    private static Material MaterialFluxoRiacho()
+    {
+        if (materialFluxoRiacho != null)
+            return materialFluxoRiacho;
+        const int L = 256;
+        Texture2D tex = new Texture2D(L, L,
+            TextureFormat.RGBA32, true)
+        { name = "Riacho_Fluxo_Tex",
+          wrapMode = TextureWrapMode.Repeat };
+        Color[] pixels = new Color[L * L];
+        for (int y = 0; y < L; y++)
+        for (int x = 0; x < L; x++)
+        {
+            float u = x / (float)L;   // atravessando
+            float v = y / (float)L;   // ao longo do fluxo
+            float centro = 1f - Mathf.Abs(u - 0.5f) * 2f;
+            // Fios alongados: faixas estreitas em u que
+            // serpenteiam em v (frequencias inteiras em v
+            // p/ emendar sem corte ao repetir).
+            float fio = Mathf.Pow(0.5f + 0.5f
+                * Mathf.Sin((u * 14f
+                    + 0.55f * Mathf.Sin(v * 6.2831f * 3f)
+                    + 0.30f * Mathf.Sin(v * 6.2831f * 7f))
+                    * 6.2831f), 6f);
+            // Riscos curtos correndo: dashes alongados em v
+            // comecando e terminando, como espuma levada.
+            float risco = Mathf.Pow(0.5f + 0.5f
+                * Mathf.Sin((v * 5f + u * 9f) * 6.2831f), 3f)
+                * Mathf.Pow(0.5f + 0.5f
+                    * Mathf.Sin((v * 11f - u * 17f)
+                        * 6.2831f), 2f);
+            float alfa = (fio * 0.55f + risco * 0.45f)
+                * Mathf.SmoothStep(0f, 0.35f, centro);
+            pixels[y * L + x] = new Color(0.90f, 0.97f, 1.00f,
+                Mathf.Clamp01(alfa) * 0.62f);
+        }
+        tex.SetPixels(pixels);
+        tex.Apply(true);
+        Shader shader = Shader.Find(
+            "Universal Render Pipeline/Lit");
+        bool urp = shader != null;
+        if (!urp) shader = Shader.Find("Standard");
+        Material m = new Material(shader)
+            { name = "Material_Fluxo_Riacho" };
+        m.mainTexture = tex;
+        if (m.HasProperty("_BaseMap"))
+            m.SetTexture("_BaseMap", tex);
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.SetInt("_SrcBlend",
+            (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        m.SetInt("_DstBlend", (int)UnityEngine.Rendering
+            .BlendMode.OneMinusSrcAlpha);
+        m.SetInt("_ZWrite", 0);
+        m.renderQueue = 2970; // acima da agua (2960)
+        if (urp && m.HasProperty("_Surface"))
+        {
+            m.SetFloat("_Surface", 1f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.DisableKeyword("_ALPHATEST_ON");
+        }
+        if (m.HasProperty("_Smoothness"))
+            m.SetFloat("_Smoothness", 0.9f);
+        if (m.HasProperty("_Metallic"))
+            m.SetFloat("_Metallic", 0f);
+        materialFluxoRiacho = m;
+        return m;
+    }
+
     // Dois riachos sinuosos cortando a Planicie de cima a
     // baixo (referencia: agua serpenteando entre os postos),
     // com margem de areia e pontinha de madeira onde cada
@@ -5297,7 +5386,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static void CriarRiachosPlanicie(Transform pai,
         Vector2 tamanhoMapa, List<Vector2[]> trechos)
     {
-        float zMax = tamanhoMapa.y * 0.5f - 7f;
+        // Riacho nasce e some EMBAIXO das pedras da borda
+        // (26/12 10:38): a fita passa da cerca (57,8) e da
+        // borda do mapa (63) ate 72, escondida sob a serra
+        // de pedras; a altura congelada em |z| 56 (ver
+        // FitaRiachoPlanicie) faz ela mergulhar por baixo
+        // do relevo em vez de cortar reto na grama.
+        float zMax = tamanhoMapa.y * 0.5f + 9f;
         Color madeira = new Color(0.56f, 0.42f, 0.25f);
         foreach (float baseX in new[] { -14f, 14f })
         {
@@ -5320,6 +5415,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
             AguaOrbit fluxo = agua.AddComponent<AguaOrbit>();
             fluxo.fluxoRiacho = true;
             fluxo.corBase = new Color(0.22f, 0.62f, 1.00f, 0.94f);
+            // Fios de espuma correndo por cima da agua azul:
+            // e esta camada que da a sensacao de descida.
+            GameObject fios = FitaRiachoPlanicie(pai,
+                "Riacho_Fluxo", baseX, 1.60f, 0.37f,
+                MaterialFluxoRiacho(), zMax, true);
+            AguaOrbit fluxoFios =
+                fios.AddComponent<AguaOrbit>();
+            fluxoFios.fluxoRiacho = true;
             // Pedras 3D do bioma encostadas nas margens,
             // longe dos cruzamentos com estrada/pontinha.
             OpcoesOrbit.GarantirCarregado();
@@ -5327,8 +5430,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             System.Random rngRiacho = new System.Random(
                 baseX < 0f ? 20261231 : 20261232);
             float passoPedra = baixaRiacho ? 10f : 6.5f;
-            for (float z = -zMax + 4f; z < zMax - 3f;
-                 z += passoPedra)
+            // Pedrinhas so no trecho jogavel (a fita segue
+            // escondida sob as pedras da borda alem dele).
+            for (float z = -52f; z < 53f; z += passoPedra)
             {
                 float cxPedra = CentroRiachoPlanicie(baseX, z);
               foreach (float ladoPedra in new[] { -1f, 1f })
@@ -8924,7 +9028,10 @@ public class AguaOrbit : MonoBehaviour
         {
             if (materialProprio != null)
             {
-                float velocidade = qualidadeBaixa ? 0.032f : 0.058f;
+                // UV v = z*0,20: offset 0,16/s = espuma a
+                // ~0,8 m/s descendo (0,058 era ~0,3 m/s e
+                // lia como agua parada de cima).
+                float velocidade = qualidadeBaixa ? 0.09f : 0.16f;
                 Vector2 desloc = new Vector2(
                     Mathf.Sin(fase * 0.35f) * 0.015f,
                     Mathf.Repeat(Time.time * velocidade, 1f));

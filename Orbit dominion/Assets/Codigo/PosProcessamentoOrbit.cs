@@ -25,6 +25,8 @@ public static class PosProcessamentoOrbit
     private static GameObject objetoVolume;
     private static Bloom bloom;
     private static ColorAdjustments cor;
+    private static Tonemapping tom;
+    private static Vignette vinheta;
     private static Camera cameraConfigurada;
     private static int assinaturaAplicada = int.MinValue;
 
@@ -59,9 +61,9 @@ public static class PosProcessamentoOrbit
             // Baixa: cor inativa (o pós inteiro está desligado na
             // câmera); Média/Alta religam com os valores de sempre.
             cor.active = OpcoesOrbit.qualidadeGrafica > 0;
-            cor.saturation.value = 14f;
-            cor.contrast.value = 10f;
-            cor.postExposure.value = 0.05f;
+            cor.saturation.value = 18f;
+            cor.contrast.value = 12f;
+            cor.postExposure.value = 0.10f;
         }
     }
 
@@ -83,7 +85,7 @@ public static class PosProcessamentoOrbit
 
         bloom = perfil.Add<Bloom>(true);
         bloom.threshold.overrideState = true;
-        bloom.threshold.value = 1.05f;   // só brilho forte floresce
+        bloom.threshold.value = 0.92f;   // só brilho forte floresce
         bloom.intensity.overrideState = true;
         bloom.intensity.value = 0.35f;
         bloom.scatter.overrideState = true;
@@ -93,6 +95,21 @@ public static class PosProcessamentoOrbit
         cor.saturation.overrideState = true;
         cor.contrast.overrideState = true;
         cor.postExposure.overrideState = true;
+
+        // Acabamento nivel referencia (26/12): ACES da o
+        // contraste filmico das fotos de referencia sem
+        // estourar o ceu/agua; vinheta leve fecha as bordas
+        // e concentra o olho no campo. Media/Alta apenas
+        // (Baixa segue sem pos, custo zero no Xbox) -- o
+        // liga/desliga e o renderPostProcessing da camera.
+        tom = perfil.Add<Tonemapping>(true);
+        tom.mode.overrideState = true;
+        tom.mode.value = TonemappingMode.ACES;
+        vinheta = perfil.Add<Vignette>(true);
+        vinheta.intensity.overrideState = true;
+        vinheta.intensity.value = 0.18f;
+        vinheta.smoothness.overrideState = true;
+        vinheta.smoothness.value = 0.55f;
     }
 
     private static void GarantirCamera()
