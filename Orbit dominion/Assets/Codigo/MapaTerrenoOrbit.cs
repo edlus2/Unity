@@ -2485,9 +2485,28 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_DetailNormalMapScale"))
             material.SetFloat("_DetailNormalMapScale",
                 0f); // detail normal DESLIGADO: era estria de "agua" no campo
+        // DETAIL ALBEDO DESLIGADO DE VEZ (26/12 19:24, foto
+        // "o rio esta sobre todo o mapa, nao consigo ver as
+        // estradas nem ponte"): os lotes v18-v22 tiraram
+        // shader de agua, nuvem, normal, reflexo e sombra do
+        // terreno e o campo continuou azul ondulado com a
+        // estrada bege -- o unico caminho que sobrou
+        // pintando o campo inteiro por cima da foto e o
+        // _DetailAlbedoMap (macro cinza codificada em
+        // textura NPOT 2560x1920 com mipmaps + _DETAIL_MULX2):
+        // amostragem/mip dela estica em faixas onduladas e
+        // multiplica a grama p/ baixo, e a reserva bege da
+        // estrada pintada na macro aparecia sem o asfalto
+        // por cima. Sem detail, o campo e SO a foto da grama
+        // fosca tileada e a estrada e SO a fita de asfalto
+        // escuro com faixa -- nao sobra camada nenhuma sobre
+        // o mapa inteiro. A pintura macro continua assada
+        // no caminho sem foto (textura do mapa inteiro).
+        if (material.HasProperty("_DetailAlbedoMap"))
+            material.SetTexture("_DetailAlbedoMap", null);
         if (material.HasProperty("_DetailAlbedoMapScale"))
-            material.SetFloat("_DetailAlbedoMapScale", 1f);
-        material.EnableKeyword("_DETAIL_MULX2");
+            material.SetFloat("_DetailAlbedoMapScale", 0f);
+        material.DisableKeyword("_DETAIL_MULX2");
         material.DisableKeyword("_DETAIL_NORMAL");
         aoProgredir?.Invoke(1f, "Chão pronto!");
         aoConcluir?.Invoke(material);
@@ -4933,8 +4952,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v22: campo sem agua de verdade (terreno nao projeta sombra nele mesmo, bias de sombra no padrao, ambiente verde-neutro); "
-            + "v21: chao/estrada foscos sem normal/reflexo, postes/bases com luz acesa e outros mapas no mesmo nivel.");
+        Debug.Log("[Orbit] Mapa1 v23: rio SO nos dois riachos (detail/macro do chao desligado de vez, campo so foto da grama fosca), "
+            + "estrada de asfalto por cima (fita a 0,16 m, sem receber sombra) e movimento de descida so na espuma do rio.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
@@ -5262,7 +5281,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
         mr.sharedMaterial = material;
         mr.shadowCastingMode =
             UnityEngine.Rendering.ShadowCastingMode.Off;
-        mr.receiveShadows = true;
+        // Rio nao recebe sombra (26/12 19:24): o movimento
+        // de descida e so aqui, na fita estreita do rio
+        // (espuma correndo), nunca no campo inteiro.
+        mr.receiveShadows = false;
         return obj;
     }
 
@@ -7508,8 +7530,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     float coroa = 0.028f * (1f - t * t);
                     float sulco = 0.026f * Mathf.Exp(
                         -Mathf.Pow((Mathf.Abs(t) - 0.42f) / 0.17f, 2f));
+                    // Fita mais alta (26/12 19:24 "nao consigo
+                    // ver as estradas"): 0,075 m colava no
+                    // relevo e a reserva bege pintada no chao
+                    // engolia o asfalto de longe; 0,16 m poe a
+                    // fita escura por cima de verdade, sem
+                    // degrau visivel de perto.
                     float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y))
-                            + 0.075f + coroa - sulco;
+                            + 0.16f + coroa - sulco;
                     vertices.Add(new Vector3(pos.x, y, pos.y));
                     uvsEstrada.Add(new Vector2((t + 1f) * 0.5f, vEstrada));
                 }
@@ -7551,7 +7579,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
             renderEstrada.sharedMaterial = matEstrada;
             renderEstrada.shadowCastingMode =
                 UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderEstrada.receiveShadows = true;
+            // Estrada nao recebe sombra (26/12 19:24): acne
+            // de sombra sobre a fita lavava o asfalto escuro
+            // em mancha clara e a rua sumia no mapa todo.
+            // Sombra de arvore/base continua no terreno.
+            renderEstrada.receiveShadows = false;
             if (indiceMapa != 0 && indiceMapa != 2 && indiceMapa != 4)
                 CriarSulcosEstrada(pai, centros, larguraEstrada, numero, indiceMapa);
 
