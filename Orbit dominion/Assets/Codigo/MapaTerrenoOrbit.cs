@@ -874,6 +874,43 @@ public class MapaTerrenoOrbit : MonoBehaviour
             quantidade = Mathf.RoundToInt(quantidade * 1.4f);
         vento = vento.normalized;
 
+        // Nuvem realista do Drive (25/12 21:32, ele: "esses modelo
+        // ja esta la"): RainSnowCloudEffect/PF_CloudLayer subiu no
+        // Drive as 21h29. E camada de particulas do mapa inteiro
+        // (caixa 180x180, particulas 25-55 m, alfa baixo), entao
+        // entra UMA por mapa no lugar das nuvens de textura abaixo.
+        // Zip OrbitDominion_NuvemLavaDrive.zip extraido dentro de
+        // Orbit dominion; sem ele, cai nas camadas procedurais.
+        GameObject prefabNuvem = Resources.Load<GameObject>(
+            "Modelos3D/Decoracoes/AssetsNovosFree/NuvemLava/PF_CloudLayer");
+        if (prefabNuvem != null)
+        {
+            GameObject camadaNuvem = Object.Instantiate(prefabNuvem, pai);
+            camadaNuvem.name = "Nuvem_CloudLayer_Drive";
+            camadaNuvem.transform.localPosition =
+                new Vector3(0f, alturaBase, 0f);
+            camadaNuvem.transform.localRotation = Quaternion.identity;
+            camadaNuvem.transform.localScale = new Vector3(
+                tamanhoMapa.x / 180f, 1f, tamanhoMapa.y / 180f);
+            ParticleSystem psNuvem =
+                camadaNuvem.GetComponentInChildren<ParticleSystem>(true);
+            if (psNuvem != null)
+            {
+                ParticleSystem.MainModule principal = psNuvem.main;
+                float alfaMin = Mathf.Clamp(corNuvem.a * 1.1f, 0.05f, 0.45f);
+                float alfaMax = Mathf.Clamp(corNuvem.a * 1.7f, 0.08f, 0.55f);
+                principal.startColor = new ParticleSystem.MinMaxGradient(
+                    new Color(corNuvem.r * 0.92f, corNuvem.g * 0.94f,
+                        corNuvem.b * 0.98f, alfaMin),
+                    new Color(corNuvem.r, corNuvem.g, corNuvem.b, alfaMax));
+                // Sem prewarm no prefab e vida de 30-60 s: simular
+                // 40 s p/ a camada ja nascer cheia no Play.
+                psNuvem.Simulate(40f, true, true);
+                psNuvem.Play();
+            }
+            return;
+        }
+
         System.Random rng = new System.Random(semente * 17 + indiceMapa * 313);
         Material materialNuvem = MaterialNuvemRealista(corNuvem);
         // Barriga da nuvem: mesmo tom, mais escuro (volume sem sombra real).
@@ -6485,6 +6522,50 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static Material MaterialLavaDetalhada()
     {
         if (materialLavaDetalhada != null) return materialLavaDetalhada;
+        // Lava do Drive (25/12 21:32): StylizedLavaTextures ja estava
+        // la (Rock_Ground_Cliff_1 + Dry_Lava). Textura assada 512
+        // (crosta marrom, fissura emissiva, borda dissolvendo) no
+        // zip OrbitDominion_NuvemLavaDrive.zip; sem ele, procedural.
+        // Inferno World Free NAO esta no Drive (busca = 0).
+        Texture2D texLavaDrive = Resources.Load<Texture2D>(
+            "Modelos3D/Texturas/Decoracoes/Lava_Poco_Albedo");
+        if (texLavaDrive != null)
+        {
+            Texture2D emisLavaDrive = Resources.Load<Texture2D>(
+                "Modelos3D/Texturas/Decoracoes/Lava_Poco_Emissivo");
+            Shader shD = Shader.Find("Universal Render Pipeline/Lit");
+            bool urpD = shD != null;
+            if (!urpD) shD = Shader.Find("Standard");
+            materialLavaDetalhada = new Material(shD)
+                { name = "Material_LavaDetalhada" };
+            materialLavaDetalhada.mainTexture = texLavaDrive;
+            if (materialLavaDetalhada.HasProperty("_BaseMap"))
+                materialLavaDetalhada.SetTexture("_BaseMap", texLavaDrive);
+            if (emisLavaDrive != null &&
+                materialLavaDetalhada.HasProperty("_EmissionMap"))
+            {
+                materialLavaDetalhada.SetTexture(
+                    "_EmissionMap", emisLavaDrive);
+                materialLavaDetalhada.EnableKeyword("_EMISSION");
+                if (materialLavaDetalhada.HasProperty("_EmissionColor"))
+                    materialLavaDetalhada.SetColor("_EmissionColor",
+                        new Color(1f, 0.45f, 0.12f) * 1.6f);
+            }
+            materialLavaDetalhada.SetOverrideTag("RenderType", "Transparent");
+            materialLavaDetalhada.SetInt("_SrcBlend",
+                (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            materialLavaDetalhada.SetInt("_DstBlend",
+                (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            materialLavaDetalhada.SetInt("_ZWrite", 0);
+            if (urpD && materialLavaDetalhada.HasProperty("_Surface"))
+            {
+                materialLavaDetalhada.SetFloat("_Surface", 1f);
+                materialLavaDetalhada.EnableKeyword(
+                    "_SURFACE_TYPE_TRANSPARENT");
+            }
+            materialLavaDetalhada.renderQueue = 2950;
+            return materialLavaDetalhada;
+        }
         const int L = 256;
         Texture2D tex = new Texture2D(L, L, TextureFormat.RGBA32, true)
         { name = "Lava_Crosta", wrapMode = TextureWrapMode.Clamp };
