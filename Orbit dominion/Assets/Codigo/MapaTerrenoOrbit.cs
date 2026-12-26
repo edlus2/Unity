@@ -2179,14 +2179,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         float marcaPneu = Mathf.Exp(-Mathf.Pow((distEstrada - (meiaLargura + 0.65f)) / 0.34f, 2f));
                         sulcoPneu = marcaPneu;
                         acostamento *= 1f - marcaPneu * 0.22f;
-                        cor = Color.Lerp(cor, acostamento, pesoAcostamento * 0.58f);
+                        // v25: acostamento de terra so na borda
+                        // fina e com peso menor -- ele era a
+                        // faixa bege larga que tomava a rua na
+                        // foto quando a fita nao lia.
+                        cor = Color.Lerp(cor, acostamento, pesoAcostamento * 0.35f);
                         pesoCodigo = Mathf.Max(pesoCodigo, pesoAcostamento);
-                        if (distEstrada < meiaLargura + 0.35f)
+                        if (distEstrada < meiaLargura + 0.65f)
                         {
-                            float pesoEstrada = 1f - Mathf.SmoothStep(meiaLargura - 0.25f, meiaLargura + 0.35f, distEstrada);
+                            // Reserva ESCURA em toda a largura da
+                            // rua (e 0,65 m alem): mesmo se a fita
+                            // falhar, a estrada assada e asfalto
+                            // escuro, nunca bege (v25).
+                            float pesoEstrada = 1f - Mathf.SmoothStep(meiaLargura + 0.10f, meiaLargura + 0.65f, distEstrada);
                             bool asfaltoMapa = indiceMapa == 0 || indiceMapa == 2 || indiceMapa == 4;
                             Color baseEstrada = asfaltoMapa
-                                ? corEstrada * (0.88f + micro * 0.24f)
+                                ? corEstrada * 0.62f * (0.88f + micro * 0.24f)
                                 : Color.Lerp(corTerraEscura, corTerra, 0.45f + meso * 0.3f);
                             if (!asfaltoMapa)
                             {
@@ -2279,6 +2287,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                                                 (mundoX * 0.80f - mundoZ * 0.60f) / 3.7f,
                                                                 (mundoX * 0.60f + mundoZ * 0.80f) / 3.7f);
                         Color externa = Color.Lerp(externaA, externaB, 0.28f + macro * 0.30f);
+                        // Pixels lidos via Blit+ReadPixels vem em
+                        // LINEAR (doc Unity: textura de cor e
+                        // sRGB e a GPU converte ao amostrar);
+                        // a pintura assada e sRGB, entao converte
+                        // de volta (gamma) antes de misturar --
+                        // sem isso a grama entrava escura e
+                        // azul-esverdeada na pintura (v25).
+                        externa = new Color(
+                            Mathf.Pow(Mathf.Clamp01(externa.r), 0.4545f),
+                            Mathf.Pow(Mathf.Clamp01(externa.g), 0.4545f),
+                            Mathf.Pow(Mathf.Clamp01(externa.b), 0.4545f),
+                            externa.a);
                         // v5: modulacao suave — a de antes (0,68+0,58*macro)
                         // clareava/esverdeava a foto ate virar oliva liso
                         // na textura assada de baixa resolucao (foto 21/12).
@@ -2377,8 +2397,25 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // v14 (22/12, pedido do Edlu): padrao da Planicie p/
         // todos os biomas — foto original tileada direta +
         // detail cinza. Sem foto do bioma, caminho assado.
-        bool fotoDireta = pixelsExternos != null
-            && material.HasProperty("_DetailAlbedoMap");
+        // v25 (26/12 19:51, foto "ainda esta" + pedido dele
+        // de estudar a Unity oficial): Terrain Layers da
+        // Unity funcionam com UMA camada base cobrindo o
+        // terreno inteiro e as outras pintadas por cima com
+        // peso (alphamap/splatmap). O nosso equivalente e a
+        // PINTURA ASSADA: ela ja e o resultado da mistura
+        // (grama + terra + rocha + reserva da estrada) e
+        // passa a ser a camada base UNICA do material, 1:1
+        // no mapa inteiro (UV 0..1, escala 1, Clamp). A foto
+        // externa tileada direta (fotoDireta) saiu: era a
+        // camada que, no projeto dele, renderizava o campo
+        // azul-esverdeado ondulado com a estrada bege por
+        // cima -- os lotes v18-v24 desligaram shader, nuvem,
+        // normal, reflexo, sombra, detail e neblina e nada
+        // mudava, porque quem pintava o campo era a base.
+        // A foto continua entrando DENTRO da pintura assada
+        // (grao fotografico misturado por pixel, abaixo),
+        // nunca como camada separada sobre o mapa inteiro.
+        bool fotoDireta = false;
         float repeticaoFoto = 5f;
         Texture2D texturaBase = textura;
         Texture2D macroCodificada = null;
@@ -2453,6 +2490,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (material.HasProperty("_BaseMap_ST"))
                 material.SetVector("_BaseMap_ST",
                     new Vector4(escalaFoto.x, escalaFoto.y, 0f, 0f));
+        }
+        else
+        {
+            // Pintura assada 1:1 (v25): UV 0..1 da malha casa
+            // com a textura do mapa inteiro, sem repeticao.
+            material.mainTextureScale = Vector2.one;
+            material.mainTextureOffset = Vector2.zero;
+            if (material.HasProperty("_BaseMap_ST"))
+                material.SetVector("_BaseMap_ST",
+                    new Vector4(1f, 1f, 0f, 0f));
+            texturaBase.wrapMode = TextureWrapMode.Clamp;
         }
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
         // SEM normal map no terreno (26/12 14:42 "esta a mesma
@@ -2569,7 +2617,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
         material.SetOverrideTag("RenderType", "Opaque");
         material.renderQueue = -1;
-        Debug.Log("[Orbit] Chao v24: fotoDireta=" + fotoDireta
+        Debug.Log("[Orbit] Chao v25: pinturaAssadaBaseUnica fotoDireta=" + fotoDireta
             + " base=" + texturaBase.name + " "
             + texturaBase.width + "x" + texturaBase.height
             + " escala=" + material.mainTextureScale
@@ -5032,8 +5080,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v24: rio SO nos dois riachos descendo, campo so grama (material do chao zerado, caches limpos, nevoa longe), "
-            + "estrada de asfalto escuro por cima (fita a 0,32 m) -- ver tambem o log Chao v24.");
+        Debug.Log("[Orbit] Mapa1 v25: rio SO nos dois riachos descendo, campo = pintura assada como camada base unica (Terrain Layers da Unity, sem foto tileada por cima), "
+            + "estrada escura assada + fita de asfalto por cima -- ver tambem o log Chao v25.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
