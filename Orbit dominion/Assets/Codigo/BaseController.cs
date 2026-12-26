@@ -243,22 +243,19 @@ public class BaseController : MonoBehaviour
     // remonta tudo proprio (GarantirVisualBase3D + barra + fumaca).
     public void PrepararClonePosto()
     {
-        string[] prefixosVisuais =
-        {
-            "Modelo_Base", "Visual_Casinha", "Adornos_Base",
-            "Faccao_AnelChao", "BarraVida", "Efeito_FumacaDano",
-            "AnelCaptura"
-        };
+        // TODOS os filhos saem (25/12 21:43, "2 bases neutras
+        // ainda ruins em todos os mapas"): a lista de prefixos
+        // deixava passar qualquer filho fora dela (pad, luz ou
+        // peca solta da cena) e o clone nascia diferente dos
+        // postos originais. Clone limpo nao tem filho nenhum:
+        // o Start remonta modelo, adornos, pad, anel, barra e
+        // fumaca do zero, igual a um posto da cena.
         for (int i = transform.childCount - 1; i >= 0; i--)
-        {
-            Transform filho = transform.GetChild(i);
-            foreach (string prefixo in prefixosVisuais)
-                if (filho.name.StartsWith(prefixo))
-                {
-                    DestroyImmediate(filho.gameObject);
-                    break;
-                }
-        }
+            DestroyImmediate(transform.GetChild(i).gameObject);
+        giroFrenteGraus = 0f;
+        anelCapturaPosto = null;
+        mrAnelCapturaPosto = null;
+        corAnelCapturaAplicada = Color.clear;
         FumacaDanoOrbit fumaca = GetComponentInChildren<FumacaDanoOrbit>(true);
         if (fumaca != null) DestroyImmediate(fumaca);
         visualBaseInstanciado = false;
@@ -736,12 +733,16 @@ public class BaseController : MonoBehaviour
 
         if (dono != Dono.Neutro || ehBaseCentral) return;
 
+        // Fora dos cantos do pad (foto 25/12 21:43: as torres
+        // nasciam em cima do disco amarelo, grudadas na cupula
+        // e nos pilares do pad). A 3,15 m elas assentam no chao
+        // ao redor da fundacao, lendo como defesa do posto.
         Vector3[] pontas = new Vector3[]
         {
-            new Vector3(-2.6f, 0.5f,  2.6f),
-            new Vector3( 2.6f, 0.5f,  2.6f),
-            new Vector3(-2.6f, 0.5f, -2.6f),
-            new Vector3( 2.6f, 0.5f, -2.6f)
+            new Vector3(-3.15f, 0.5f,  3.15f),
+            new Vector3( 3.15f, 0.5f,  3.15f),
+            new Vector3(-3.15f, 0.5f, -3.15f),
+            new Vector3( 3.15f, 0.5f, -3.15f)
         };
 
         int total = Mathf.Clamp(quantidade, 1, 4);
@@ -1632,11 +1633,16 @@ public class BaseController : MonoBehaviour
                 // seja o modelo: as bases novas do Tripo vinham com
                 // proporcoes muito diferentes e algumas ficavam
                 // achatadas, quase no chao (foto do Edlu 20/12).
-                // Central (jogador e inimigo): 7,0 x 3,6 x 6,0 m.
-                // Posto avancado: 5,6 x 2,8 x 4,8 m.
+                // Central (jogador e inimigo): 7,0 x 4,3 x 6,0 m.
+                // Posto avancado: 5,6 x 3,35 x 4,8 m. A altura-alvo
+                // subiu (25/12 21:43): com preservarProporcoes, o
+                // teto de altura era quem encolhia a base neutra
+                // dentro do pad (cupula pequena no meio do disco);
+                // teto maior = modelo maior sem deformar, e a
+                // largura continua limitada pela pegada do pad.
                 dimensoesAlvo = ehBaseCentral
-                    ? new Vector3(7.0f, 3.6f, 6.0f)
-                    : new Vector3(5.6f, 2.8f, 4.8f),
+                    ? new Vector3(7.0f, 4.3f, 6.0f)
+                    : new Vector3(5.6f, 3.35f, 4.8f),
                 ancoragem = ModeloOrbit.Ancoragem.Base,
                 preservarProporcoes = true,
                 giroYGraus = giroModelo,
@@ -1674,33 +1680,78 @@ public class BaseController : MonoBehaviour
         visualBaseInstanciado = true;
     }
 
-    // Anel colorido no chão sob a base: mostra o dono de longe.
+    // Anel colorido no chão ao redor do pad: mostra o dono de
+    // longe. ANEL de verdade (25/12 21:43): antes era um disco
+    // cheio de cilindro com alfa 0,38 no posto -- nas fotos ele
+    // lia como uma pizza amarela solida sob a base neutra,
+    // escondendo o pad. Agora e uma faixa fina fora da laje,
+    // na cor do dono, e o pad/modelo aparecem.
+    private static Mesh malhaAnelPosto;
+    private static Mesh malhaAnelCentral;
+
+    private static Mesh MalhaAnelFaccao(float raioInterno, float raioExterno)
+    {
+        const int segmentos = 56;
+        var vertices = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var triangulos = new List<int>();
+        for (int i = 0; i <= segmentos; i++)
+        {
+            float angulo = i / (float)segmentos * Mathf.PI * 2f;
+            float c = Mathf.Cos(angulo), s = Mathf.Sin(angulo);
+            vertices.Add(new Vector3(c * raioInterno, 0f, s * raioInterno));
+            vertices.Add(new Vector3(c * raioExterno, 0f, s * raioExterno));
+            uvs.Add(new Vector2(0f, i / (float)segmentos));
+            uvs.Add(new Vector2(1f, i / (float)segmentos));
+        }
+        for (int i = 0; i < segmentos; i++)
+        {
+            int a = i * 2, b = a + 1, c2 = a + 2, d = a + 3;
+            triangulos.Add(a); triangulos.Add(c2); triangulos.Add(b);
+            triangulos.Add(b); triangulos.Add(c2); triangulos.Add(d);
+        }
+        Mesh malha = new Mesh { name = "AnelFaccaoChao" };
+        malha.SetVertices(vertices);
+        malha.SetUVs(0, uvs);
+        malha.SetTriangles(triangulos, 0);
+        malha.RecalculateNormals();
+        malha.RecalculateBounds();
+        return malha;
+    }
+
     private void CriarAnelFaccaoChao()
     {
         if (transform.Find("Faccao_AnelChao") != null) return;
-        float raio = ehBaseCentral ? 3.4f : 2.7f;
-        GameObject anel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        anel.name = "Faccao_AnelChao";
-        Destroy(anel.GetComponent<Collider>());
+        // Fora da laje do pad (posto 6,1 x 5,3; central 7,5 x 6,5):
+        // a faixa contorna a fundacao sem cobrir nada dela.
+        Mesh malha;
+        if (ehBaseCentral)
+        {
+            if (malhaAnelCentral == null)
+                malhaAnelCentral = MalhaAnelFaccao(3.78f, 4.08f);
+            malha = malhaAnelCentral;
+        }
+        else
+        {
+            if (malhaAnelPosto == null)
+                malhaAnelPosto = MalhaAnelFaccao(3.08f, 3.34f);
+            malha = malhaAnelPosto;
+        }
+        GameObject anel = new GameObject("Faccao_AnelChao");
         anel.transform.SetParent(transform, false);
 
         // Alinhado ao mundo: a raiz da base está girada 90 graus e com
-        // escala 10x10x4 na cena. Filho comum virava um disco translúcido
-        // gigante (a "luz grande" do teste). Aqui o anel fica plano no
-        // chão, com o tamanho certo, logo abaixo da base (raiz a 0,5 m
-        // do solo).
+        // escala 8x8x3/10x10x4 na cena. A malha ja nasce em metros;
+        // a escala local compensa a da raiz para o anel ficar plano
+        // no chão, rente ao solo (raiz a 0,5 m do solo).
         anel.transform.rotation = Quaternion.identity;
-        anel.transform.position = transform.position + Vector3.down * 0.44f;
-        Vector3 compensacao = ModeloOrbit.EscalaLocalParaMundo(
+        anel.transform.position = transform.position + Vector3.down * 0.46f;
+        anel.transform.localScale = ModeloOrbit.EscalaLocalParaMundo(
             transform, Quaternion.identity, 1f);
-        anel.transform.localScale = new Vector3(
-            raio * 2f * compensacao.x,
-            0.10f * compensacao.y,
-            raio * 2f * compensacao.z);
-
-        MeshRenderer mr = anel.GetComponent<MeshRenderer>();
+        anel.AddComponent<MeshFilter>().sharedMesh = malha;
+        MeshRenderer mr = anel.AddComponent<MeshRenderer>();
         mr.sharedMaterial = ModeloOrbit.MaterialTransparente(
-            new Color(1f, 0.85f, 0.1f, 0.22f));
+            new Color(1f, 0.85f, 0.1f, 0.55f));
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
     }
@@ -1882,12 +1933,28 @@ public class BaseController : MonoBehaviour
     // ------------------------------------------------------------------
     private void GarantirPadBase(Transform t)
     {
-        if (t.Find("Pad_Base") != null) return;
         int bioma = Mathf.Clamp(MapaTerrenoOrbit.IndiceMapaAtual, 0, 4);
+        // Pad por bioma, remontado quando o mapa muda (25/12
+        // 21:43): o visual da base nasce ANTES do terreno (Start
+        // da cena / clone durante o carregamento), quando o
+        // indice do mapa ainda e o da partida anterior (ou -1).
+        // Sem remontar, o pad ficava com a cor do bioma errado
+        // -- e os 2 postos extras, montados no carregamento,
+        // saiam diferentes dos originais. O nome carrega o
+        // bioma; GarantirAdornosBase chama aqui depois do
+        // terreno pronto (OrientarFrentePara), e ai remonta.
+        string nomePad = "Pad_Base_" + bioma;
+        for (int i = t.childCount - 1; i >= 0; i--)
+        {
+            Transform filho = t.GetChild(i);
+            if (!filho.name.StartsWith("Pad_Base")) continue;
+            if (filho.name == nomePad) return;
+            DestroyImmediate(filho.gameObject);
+        }
         float largura = ehBaseCentral ? 7.5f : 6.1f;
         float profundidade = ehBaseCentral ? 6.5f : 5.3f;
 
-        GameObject pad = new GameObject("Pad_Base");
+        GameObject pad = new GameObject(nomePad);
         pad.transform.SetParent(t, false);
         Transform pt = pad.transform;
 
@@ -2390,9 +2457,17 @@ public class BaseController : MonoBehaviour
         {
             MeshRenderer mrAnel = anel.GetComponent<MeshRenderer>();
             if (mrAnel != null)
+                // Faixa fina do anel (nao e mais o disco cheio):
+                // alfa maior para a cor do dono ler de longe sem
+                // virar pizza amarela sob a base neutra.
                 mrAnel.sharedMaterial = ModeloOrbit.MaterialTransparente(
-                    new Color(corAlvo.r, corAlvo.g, corAlvo.b, ehBaseCentral ? 0.22f : 0.38f));
+                    new Color(corAlvo.r, corAlvo.g, corAlvo.b, 0.55f));
         }
+
+        // Pad no bioma desta partida (remonta se nasceu com o
+        // indice do mapa anterior -- ver GarantirPadBase).
+        Transform adornosPad = transform.Find("Adornos_Base");
+        if (adornosPad != null) GarantirPadBase(adornosPad);
 
         // Bandeira/luzes acompanham o dono em todos os visuais (FBX
         // e casinha), antes dos retornos antecipados abaixo.

@@ -1434,7 +1434,13 @@ public class GameManager : MonoBehaviour
 
                 for (int i = 0; i < qtdPortais; i++)
                 {
-                    GameObject portal = Instantiate(modeloPosto.gameObject, bordas[i], Quaternion.identity);
+                    // Mesma rotacao/escala da raiz do modelo (a
+                    // cena tem a raiz girada 90 graus, escala
+                    // 8x8x3): clone com rotacao identidade
+                    // compensava diferente e nascia distinto dos
+                    // postos originais (foto 25/12 21:43).
+                    GameObject portal = Instantiate(modeloPosto.gameObject, bordas[i], modeloPosto.transform.rotation);
+                    portal.transform.localScale = modeloPosto.transform.localScale;
                     portal.name = "Portal_Invasao_" + (i + 1);
                     portal.SetActive(true);
 
@@ -1496,10 +1502,15 @@ public class GameManager : MonoBehaviour
                 int numeroExtra = 1;
                 while (postosAtivos.Count < 5)
                 {
+                    // Mesma rotacao/escala da raiz do modelo:
+                    // os 2 extras tem que nascer identicos aos
+                    // 3 postos da cena (foto 25/12 21:43).
                     GameObject extra = Instantiate(
                         modeloPosto.gameObject,
                         new Vector3(0f, 0.5f, 0f),
-                        Quaternion.identity);
+                        modeloPosto.transform.rotation);
+                    extra.transform.localScale =
+                        modeloPosto.transform.localScale;
                     extra.name = "Posto_Extra_" + numeroExtra++;
                     extra.SetActive(true);
                     BaseController bcExtra =
