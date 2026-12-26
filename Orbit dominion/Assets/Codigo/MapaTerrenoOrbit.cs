@@ -4802,9 +4802,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v12: MEIO MURO de concreto nas 7 bases "
-            + "(abertura so nas estradas) + fora do mapa fechado "
-            + "(chao externo e anel distante, sem ver o fim).");
+        Debug.Log("[Orbit] Mapa1 v13: riachos em curvas descendo "
+            + "de cima para baixo + meio muro nas 7 bases.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
@@ -4962,8 +4961,24 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // fita de agua e nas pontinhas).
     private static float CentroRiachoPlanicie(float baseX, float z)
     {
-        return baseX + Mathf.Sin(z * 0.045f
-            + (baseX < 0f ? 0.7f : 2.4f)) * 4.5f;
+        // Curvas bem visiveis de cima (26/12 10:30: estava
+        // reto demais): duas ondas somadas fazem o S do
+        // riacho descendo de cima para baixo do mapa.
+        float fase = baseX < 0f ? 0.7f : 2.4f;
+        return baseX
+            + Mathf.Sin(z * 0.075f + fase) * 5.8f
+            + Mathf.Sin(z * 0.031f + fase * 1.7f) * 2.6f;
+    }
+
+    // Inclinacao da curva (dx/dz) p/ a margem acompanhar
+    // perpendicular ao fluxo, sem esticar nas curvas.
+    private static float InclinacaoRiachoPlanicie(float baseX,
+        float z)
+    {
+        float fase = baseX < 0f ? 0.7f : 2.4f;
+        return Mathf.Cos(z * 0.075f + fase) * 5.8f * 0.075f
+            + Mathf.Cos(z * 0.031f + fase * 1.7f)
+                * 2.6f * 0.031f;
     }
 
     // Fita seguindo o relevo (margem/leito) ou em nivel
@@ -4978,7 +4993,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float alturaExtra, Material material, float zMax,
         bool nivelPlano = false)
     {
-        int passos = 110;
+        int passos = 170;
         Vector3[] vertices = new Vector3[(passos + 1) * 2];
         Vector3[] normais = new Vector3[vertices.Length];
         Vector2[] uvs = new Vector2[vertices.Length];
@@ -4988,19 +5003,26 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             float z = Mathf.Lerp(-zMax, zMax, i / (float)passos);
             float cx = CentroRiachoPlanicie(baseX, z);
-            float fatorLargura = 0.84f + 0.30f
+            float fatorLargura = 0.78f + 0.42f
                 * (0.5f + 0.5f * Mathf.Sin(z * 0.10f + fase * 2f));
             float yCentro = AlturaSolo(new Vector3(cx, 0f, z));
+            // Descida de cima (+z) para baixo (-z): a agua
+            // nasce um pouco mais alta no topo e desce suave.
+            float descida = nivelPlano ? z * 0.008f : 0f;
+            float inclinacao = InclinacaoRiachoPlanicie(baseX, z);
+            Vector2 normal = new Vector2(1f, -inclinacao).normalized;
             for (int lado = 0; lado < 2; lado++)
             {
-                float x = cx + (lado == 0
+                float afast = (lado == 0
                     ? -meiaLargura : meiaLargura) * fatorLargura;
+                float x = cx + normal.x * afast;
+                float zz = z + normal.y * afast;
                 float y = (nivelPlano
-                    ? yCentro
-                    : AlturaSolo(new Vector3(x, 0f, z)))
+                    ? yCentro + descida
+                    : AlturaSolo(new Vector3(x, 0f, zz)))
                     + alturaExtra;
                 int v = i * 2 + lado;
-                vertices[v] = new Vector3(x, y, z);
+                vertices[v] = new Vector3(x, y, zz);
                 normais[v] = Vector3.up;
                 uvs[v] = new Vector2(lado, z * 0.20f);
             }
@@ -8870,7 +8892,8 @@ public class AguaOrbit : MonoBehaviour
     public Vector3 escalaBase = Vector3.one;
     public bool deslizar = false;
     public bool ehLava = false;
-    // Riacho: desliza a textura ao longo do fluxo (sem
+    // Riacho: desliza a textura descendo de cima (+z)
+    // para baixo (-z) da tela, ao longo do fluxo (sem
     // escalar/mover a malha inteira, que e uma fita longa).
     public bool fluxoRiacho = false;
 
@@ -8901,10 +8924,10 @@ public class AguaOrbit : MonoBehaviour
         {
             if (materialProprio != null)
             {
-                float velocidade = qualidadeBaixa ? 0.02f : 0.035f;
+                float velocidade = qualidadeBaixa ? 0.032f : 0.058f;
                 Vector2 desloc = new Vector2(
                     Mathf.Sin(fase * 0.35f) * 0.015f,
-                    -Mathf.Repeat(Time.time * velocidade, 1f));
+                    Mathf.Repeat(Time.time * velocidade, 1f));
                 // Shader Water (Drive) nao tem _MainTex: mexer
                 // em mainTextureOffset gera warning no Console
                 // (foto 25/12 22:49). Sem _MainTex, a onda do
