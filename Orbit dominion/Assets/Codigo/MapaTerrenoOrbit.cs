@@ -603,8 +603,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 tamanhoSolCeu = 0.045f;
                 // Ambiente mais baixo = verde rico e sombra
                 // marcada da referencia (foto 1), sem lavar.
-                ambienteCeu = new Color(0.30f, 0.40f, 0.42f); // menos azul: ambiente azul + normal forte = campo "alagado"
-                ambienteMeio = new Color(0.28f, 0.36f, 0.30f);
+                ambienteCeu = new Color(0.32f, 0.42f, 0.34f); // verde-neutro: sombra de arvore/base na grama continua verde, nunca azul de "agua"
+                ambienteMeio = new Color(0.30f, 0.38f, 0.28f);
                 ambienteChao = new Color(0.16f, 0.24f, 0.13f);
                 break;
         }
@@ -689,8 +689,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         sol.shadows = LightShadows.Soft;
         sol.shadowStrength = forcaSombra;
-        sol.shadowBias = 0.03f;
-        sol.shadowNormalBias = 0.25f;
+        // Bias nos padroes do Unity (26/12 19:11): 0,03/
+        // 0,25 com alcance de 175-230 m era acne em
+        // faixas no campo inteiro ("agua no mapa todo").
+        sol.shadowBias = 0.05f;
+        sol.shadowNormalBias = 0.4f;
         sol.shadowNearPlane = 0.2f;
 
         switch (qualidade)
@@ -1601,13 +1604,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
         MeshFilter filtro = objetoTerreno.AddComponent<MeshFilter>();
         filtro.sharedMesh = malha;
         MeshRenderer renderizador = objetoTerreno.AddComponent<MeshRenderer>();
-        // Baixa: o terreno (a maior malha do mapa) não projeta sombra
-        // — fora do passe de sombra do sol; continua recebendo sombra
-        // de tropas/bases. Média/Alta projetam como antes.
-        OpcoesOrbit.GarantirCarregado();
-        renderizador.shadowCastingMode = OpcoesOrbit.qualidadeGrafica <= 0
-            ? UnityEngine.Rendering.ShadowCastingMode.Off
-            : UnityEngine.Rendering.ShadowCastingMode.On;
+        // Terreno NUNCA projeta sombra (26/12 19:11, foto
+        // "mapa embaixo de agua ainda"): com alcance de
+        // sombra de 175-230 m e bias baixo, o terreno
+        // projetando nele mesmo gerava acne em faixas
+        // onduladas no campo inteiro -- faixa em sombra so
+        // recebe o ambiente azulado do ceu e o campo lia
+        // como alagado, com as ruas lavadas em cinza. Os
+        // lotes v18-v21 mexeram em shader/normal/reflexo e
+        // nao tocaram na sombra, por isso nao mudava nada.
+        // Morro nao precisa projetar (o relevo ja vem da
+        // normal da malha + AO assado na pintura); arvore,
+        // base e tropa continuam projetando NO terreno.
+        renderizador.shadowCastingMode =
+            UnityEngine.Rendering.ShadowCastingMode.Off;
         renderizador.receiveShadows = true;
         objetoTerreno.AddComponent<MeshCollider>().sharedMesh = malha;
 
@@ -4923,8 +4933,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v21: chao/estrada SEM normal/detail/reflexo (so foto fosca e asfalto escuro opaco); v20: campo sem \"agua\" (tangentes no terreno, normal/detail contidos, sem nuvem na Planicie, ambiente menos azul) e ruas opacas visiveis de longe, "
-            + "postes/bases com luz acesa e outros mapas no mesmo nivel.");
+        Debug.Log("[Orbit] Mapa1 v22: campo sem agua de verdade (terreno nao projeta sombra nele mesmo, bias de sombra no padrao, ambiente verde-neutro); "
+            + "v21: chao/estrada foscos sem normal/reflexo, postes/bases com luz acesa e outros mapas no mesmo nivel.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;

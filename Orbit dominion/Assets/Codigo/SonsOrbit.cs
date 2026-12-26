@@ -184,13 +184,12 @@ public static class OpcoesOrbit
                 pipeline.shadowCascadeCount = 4;
                 pipeline.msaaSampleCount = 8;
                 pipeline.renderScale = 1.5f;
-                // Nivel referencia: profundidade + cor opaca
-                // ligadas p/ agua/refracao e pos lerem a cena;
-                // bias menor = sombra encostando no objeto.
+                // Profundidade/cor opaca desligadas e bias
+                // de sombra no padrao (ver abaixo).
                 pipeline.supportsCameraDepthTexture = false; // sem shader de agua por profundidade (vazou p/ o mapa todo, 26/12)
                 pipeline.supportsCameraOpaqueTexture = false;
-                pipeline.shadowDepthBias = 0.7f;
-                pipeline.shadowNormalBias = 0.5f;
+                pipeline.shadowDepthBias = 1f; // padrao URP: bias baixo = acne em faixas no campo (26/12 19:11)
+                pipeline.shadowNormalBias = 1f;
                 pipeline.additionalLightsShadowmapResolution = 2048;
                 break;
             default: // Média
@@ -201,8 +200,8 @@ public static class OpcoesOrbit
                 pipeline.renderScale = 1.2f;
                 pipeline.supportsCameraDepthTexture = false; // sem shader de agua por profundidade (vazou p/ o mapa todo, 26/12)
                 pipeline.supportsCameraOpaqueTexture = false;
-                pipeline.shadowDepthBias = 0.8f;
-                pipeline.shadowNormalBias = 0.6f;
+                pipeline.shadowDepthBias = 1f; // padrao URP: bias baixo = acne em faixas no campo (26/12 19:11)
+                pipeline.shadowNormalBias = 1f;
                 pipeline.additionalLightsShadowmapResolution = 1024;
                 break;
         }
