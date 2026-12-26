@@ -127,19 +127,19 @@ public static class OpcoesOrbit
         {
             case 0:
                 QualitySettings.anisotropicFiltering =
-                    AnisotropicFiltering.Enable;
-                QualitySettings.lodBias = 1f;
+                    AnisotropicFiltering.ForceEnable;
+                QualitySettings.lodBias = 1.15f;
                 break;
             case 2:
                 QualitySettings.anisotropicFiltering =
                     AnisotropicFiltering.ForceEnable;
-                QualitySettings.lodBias = 2f;
+                QualitySettings.lodBias = 2.5f;
                 QualitySettings.globalTextureMipmapLimit = 0;
                 break;
             default:
                 QualitySettings.anisotropicFiltering =
                     AnisotropicFiltering.ForceEnable;
-                QualitySettings.lodBias = 1.5f;
+                QualitySettings.lodBias = 1.75f;
                 QualitySettings.globalTextureMipmapLimit = 0;
                 break;
         }
@@ -180,18 +180,18 @@ public static class OpcoesOrbit
                 break;
             case 2: // Alta
                 pipeline.mainLightShadowmapResolution = 4096;
-                pipeline.shadowDistance = 195f;
+                pipeline.shadowDistance = 230f;
                 pipeline.shadowCascadeCount = 4;
                 pipeline.msaaSampleCount = 4;
-                pipeline.renderScale = 1.25f;
+                pipeline.renderScale = 1.35f;
                 pipeline.additionalLightsShadowmapResolution = 2048;
                 break;
             default: // Média
                 pipeline.mainLightShadowmapResolution = 2048;
-                pipeline.shadowDistance = 145f;
-                pipeline.shadowCascadeCount = 2;
-                pipeline.msaaSampleCount = 2;
-                pipeline.renderScale = 1.1f;
+                pipeline.shadowDistance = 175f;
+                pipeline.shadowCascadeCount = 3;
+                pipeline.msaaSampleCount = 4;
+                pipeline.renderScale = 1.15f;
                 pipeline.additionalLightsShadowmapResolution = 1024;
                 break;
         }

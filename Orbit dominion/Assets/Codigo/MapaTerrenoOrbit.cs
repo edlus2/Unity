@@ -400,9 +400,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // ralo (90 decoracoes num mapa de 180x126). Adensa por
         // qualidade -- Baixa (Xbox) sobe pouco, Alta dobra.
         OpcoesOrbit.GarantirCarregado();
-        float fatorDecoracao = OpcoesOrbit.qualidadeGrafica <= 0 ? 1.35f
-            : OpcoesOrbit.qualidadeGrafica >= 2 ? 2.3f : 1.8f;
-        quantidadeDecoracoes = Mathf.Min(240,
+        float fatorDecoracao = OpcoesOrbit.qualidadeGrafica <= 0 ? 1.5f
+            : OpcoesOrbit.qualidadeGrafica >= 2 ? 2.6f : 2.05f;
+        quantidadeDecoracoes = Mathf.Min(300,
             Mathf.RoundToInt(quantidadeDecoracoes * fatorDecoracao));
         parametros.quantidadeDecoracoes = quantidadeDecoracoes;
         parametros.larguraEstrada = larguraEstrada;
@@ -590,12 +590,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
             default: // 0 Planície: dia claro e limpo
                 corSol = new Color(1f, 0.97f, 0.90f);
-                intensidadeSol = 1.42f;
-                forcaSombra = 0.92f;
+                intensidadeSol = 1.50f;
+                forcaSombra = 0.95f;
                 anguloSol = new Vector3(38f, -42f, 0f); // sol lateral (foto referencia)
                 corNeblina = new Color(0.72f, 0.84f, 0.95f);
-                neblinaInicio = 150f;
-                neblinaFim = 330f;
+                neblinaInicio = 185f;
+                neblinaFim = 390f;
                 corCeuTopo = new Color(0.36f, 0.58f, 0.92f);
                 corHorizonte = new Color(0.78f, 0.86f, 0.92f);
                 exposicaoCeu = 1.12f;
@@ -603,9 +603,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 tamanhoSolCeu = 0.045f;
                 // Ambiente mais baixo = verde rico e sombra
                 // marcada da referencia (foto 1), sem lavar.
-                ambienteCeu = new Color(0.30f, 0.42f, 0.58f);
-                ambienteMeio = new Color(0.32f, 0.40f, 0.34f);
-                ambienteChao = new Color(0.19f, 0.28f, 0.16f);
+                ambienteCeu = new Color(0.26f, 0.38f, 0.52f);
+                ambienteMeio = new Color(0.28f, 0.36f, 0.30f);
+                ambienteChao = new Color(0.16f, 0.24f, 0.13f);
                 break;
         }
 
@@ -689,8 +689,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
         sol.shadows = LightShadows.Soft;
         sol.shadowStrength = forcaSombra;
-        sol.shadowBias = 0.04f;
-        sol.shadowNormalBias = 0.35f;
+        sol.shadowBias = 0.03f;
+        sol.shadowNormalBias = 0.25f;
         sol.shadowNearPlane = 0.2f;
 
         switch (qualidade)
@@ -705,18 +705,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
             case 2: // Alta: sombra nítida até longe
                 sol.shadowCustomResolution = 4096;
-                sol.shadowRadius = 4f;
+                sol.shadowRadius = 3f;
                 QualitySettings.shadowResolution = ShadowResolution.High;
-                QualitySettings.shadowDistance = 195f;
+                QualitySettings.shadowDistance = 230f;
                 QualitySettings.shadowCascades = 4;
                 QualitySettings.shadowNearPlaneOffset = 3f;
                 break;
             default: // Média
                 sol.shadowCustomResolution = 2048;
-                sol.shadowRadius = 3f;
+                sol.shadowRadius = 2.5f;
                 QualitySettings.shadowResolution = ShadowResolution.Medium;
-                QualitySettings.shadowDistance = 145f;
-                QualitySettings.shadowCascades = 2;
+                QualitySettings.shadowDistance = 175f;
+                QualitySettings.shadowCascades = 3;
                 QualitySettings.shadowNearPlaneOffset = 2.5f;
                 break;
         }
@@ -1636,12 +1636,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         float inicioTrecho = Time.realtimeSinceStartup;
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
-        int texLargura = qualidade >= 2 ? 2048 : qualidade == 1 ? 1536 : 1024;
-        int texAltura = qualidade >= 2 ? 1536 : qualidade == 1 ? 1152 : 768;
+        int texLargura = qualidade >= 1 ? 2048 : 1280;
+        int texAltura = qualidade >= 1 ? 1536 : 960;
         Texture2D textura = new Texture2D(texLargura, texAltura, TextureFormat.RGB24, true);
         textura.name = "Textura_Terreno_Mapa" + (indiceMapa + 1);
         textura.wrapMode = TextureWrapMode.Clamp;
-        textura.anisoLevel = qualidade >= 1 ? 8 : 4;
+        textura.anisoLevel = qualidade >= 1 ? 16 : 8;
 
         PaletaBioma(indiceMapa, out Color corBaixa, out Color corMedia, out Color corAlta, out Color corEstrada, out Color corRocha);
         CoresDetalheBioma(indiceMapa, out Color corTerra, out Color corTerraEscura,
@@ -2355,7 +2355,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 TextureFormat.RGB24, true);
             macroCodificada.name = "Macro_Terreno_Mapa" + (indiceMapa + 1);
             macroCodificada.wrapMode = TextureWrapMode.Clamp;
-            macroCodificada.anisoLevel = qualidade >= 1 ? 8 : 4;
+            macroCodificada.anisoLevel = qualidade >= 1 ? 16 : 8;
             macroCodificada.SetPixels(pixelsMacro);
             macroCodificada.Apply(false, true);
 
@@ -2375,14 +2375,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 texturaBase = new Texture2D(externaLargura, externaAltura,
                     TextureFormat.RGB24, true);
                 texturaBase.wrapMode = TextureWrapMode.Repeat;
-                texturaBase.anisoLevel = 8;
+                texturaBase.anisoLevel = qualidade >= 1 ? 16 : 8;
                 texturaBase.filterMode = FilterMode.Trilinear;
                 texturaBase.SetPixels(pixelsExternos);
                 texturaBase.Apply(false, true);
             }
             texturaBase.name = "Foto_Chao_Mapa" + (indiceMapa + 1);
             texturaBase.wrapMode = TextureWrapMode.Repeat;
-            texturaBase.anisoLevel = 8;
+            texturaBase.anisoLevel = qualidade >= 1 ? 16 : 8;
             Debug.Log("[Orbit] Chao v14: foto original tileada direta a cada "
                 + repeticaoFoto + " m (Mapa " + (indiceMapa + 1) + ")");
         }
@@ -2472,7 +2472,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         Texture2D normal = new Texture2D(largura, alturaPx, TextureFormat.RGBA32, true, true);
         normal.wrapMode = repetir ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
-        normal.anisoLevel = 8;
+        normal.anisoLevel = OpcoesOrbit.qualidadeGrafica >= 1 ? 16 : 8;
         Color[] pixelsNormal = new Color[largura * alturaPx];
         for (int py = 0; py < alturaPx; py++)
         {
@@ -3060,7 +3060,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 qtdCrateras = 10;
                 break;
             default: // 0 Planície: terra batida marrom, grama viva
-                terra = new Color(0.47f, 0.35f, 0.22f);
+                terra = new Color(0.44f, 0.34f, 0.24f);
                 terraEscura = new Color(0.30f, 0.21f, 0.13f);
                 cratera = new Color(0.36f, 0.27f, 0.19f);
                 bordaCratera = new Color(0.62f, 0.50f, 0.36f);
@@ -3140,12 +3140,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
         // Estrada v3 (foto 21/12: fita lisa de borda dura): textura
         // maior, RGBA p/ a borda dissolver no acostamento/grama.
-        int largura = qualidade >= 2 ? 1024 : qualidade == 1 ? 768 : 512;
+        int largura = qualidade >= 1 ? 1024 : 512;
         int altura = largura;
         Texture2D textura = new Texture2D(largura, altura, TextureFormat.RGBA32, true);
         textura.name = "Textura_Estrada_Mapa" + (indiceMapa + 1);
         textura.wrapMode = TextureWrapMode.Repeat;
-        textura.anisoLevel = qualidade >= 1 ? 8 : 4;
+        textura.anisoLevel = qualidade >= 1 ? 16 : 8;
 
         // v4: estrada fotografica de terra (sulcos escuros + mato
         // no centro, referencia 21/12) se o arquivo existir; sem
@@ -4645,91 +4645,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v10: cerca de colunas e trilhos, sem grade, pontas encostando na coluna, "
-            + "das bases, sem muro, abertura so nas estradas.");
+        Debug.Log("[Orbit] Mapa1 v11: SEM cercado nas bases (sem grade/muro/coluna) "
+            + "+ qualidade geral maior (luz/sombra/textura/densidade).");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
             MeiasMedidasComposto(central, out float hx, out float hz);
             float cx = casinha.x, cz = casinha.z;
-            // SO GRADE, SEM MURO (26/12 09:27, ele: "eu quero
-            // so a grade... fica certinho o quadrado da grade,
-            // so a abertura pra os caminhos que tem a estrada.
-            // Quando estava la parecia um muro e a grade
-            // junto"): a grade do kit nasce rente ao chao
-            // (topo 0,02 = base da grade no solo, altura
-            // ~1,87 m) fechando o quadrado da base, com
-            // abertura SO nos lados por onde a estrada entra
-            // (mesma regra dos portoes de
-            // MontarEstradasPlanicie). Nada de muro de
-            // concreto, pilar de portao nem barreira.
-            // Recuo de 0,18: ponta para na face do poste do
-            // canto/abertura formando L, sem vazar p/ fora,
-            // sem cruzar X e sem ficar por cima (26/12 09:47),
-            // com poste de metal no
-            // canto e nas bordas da abertura.
-            const float portao = 3.0f; // meia abertura (estrada 5 m)
-            bool centroMapa = !central
-                && Mathf.Abs(cx) < 6f && Mathf.Abs(cz) < 6f;
-            bool abreLeste, abreOeste, abreNorte, abreSul;
-            if (central)
-            {
-                abreLeste = cx < 0f;  // frente p/ o centro
-                abreOeste = cx > 0f;
-                abreNorte = true;
-                abreSul = true;
-            }
-            else if (centroMapa)
-            {
-                abreLeste = true;
-                abreOeste = true;
-                abreNorte = false;
-                abreSul = false;
-            }
-            else
-            {
-                abreLeste = cx < 0f;
-                abreOeste = cx > 0f;
-                abreNorte = cz < 0f;
-                abreSul = cz > 0f;
-            }
-            foreach (int lado in new[]
-                { LadoNorte, LadoSul, LadoLeste, LadoOeste })
-            {
-                bool aberto = lado == LadoNorte ? abreNorte
-                    : lado == LadoSul ? abreSul
-                    : lado == LadoLeste ? abreLeste : abreOeste;
-                Vector2 n = NormalLado(lado);
-                Vector2 meioLado = new Vector2(cx + n.x * hx,
-                    cz + n.y * hz);
-                Vector2 tangente = new Vector2(-n.y, n.x);
-                float meia = (lado == LadoNorte
-                    || lado == LadoSul) ? hx : hz;
-                Vector2 pontaA = meioLado - tangente * meia;
-                Vector2 pontaB = meioLado + tangente * meia;
-                if (!aberto)
-                {
-                    LanceCercaColunas(pai, pontaA, pontaB);
-                    continue;
-                }
-                LanceCercaColunas(pai, pontaA,
-                    meioLado - tangente * portao);
-                LanceCercaColunas(pai,
-                    meioLado + tangente * portao, pontaB);
-                PosteCercaColuna(pai,
-                    meioLado - tangente * portao, false);
-                PosteCercaColuna(pai,
-                    meioLado + tangente * portao, false);
-            }
-            // Postes nos 4 cantos: quadrado fechado certinho.
-            PosteCercaColuna(pai,
-                new Vector2(cx - hx, cz - hz), true);
-            PosteCercaColuna(pai,
-                new Vector2(cx + hx, cz - hz), true);
-            PosteCercaColuna(pai,
-                new Vector2(cx - hx, cz + hz), true);
-            PosteCercaColuna(pai,
-                new Vector2(cx + hx, cz + hz), true);
+            // SEM CERCADO (26/12 10:05, ele na foto do mapa
+            // todo: "tire as grade e melhorar qualidade de
+            // tudo"): nada de grade, muro, coluna ou trilho em
+            // volta das bases -- base aberta, estrada entrando
+            // livre. Ficam so os props do composto (caixas,
+            // barris, poste, sacos, torre de vigia).
             // Caixas empilhadas num canto, barris no outro.
             float cantoX = cx + (cx <= 0f ? hx - 1.7f : -hx + 1.7f);
             float cantoZ = cz + hz - 1.6f;
@@ -6424,7 +6352,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         List<Vector3> casinhas, List<Vector2[]> trechos)
     {
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
-        int alvo = qualidade >= 2 ? 5600 : qualidade == 1 ? 4000 : 2700; // denso como a referencia, fundido
+        int alvo = qualidade >= 2 ? 7200 : qualidade == 1 ? 5200 : 3200; // denso como a referencia, fundido
 
         // Grupos por cor: 0 pedra clara, 1 pedra escura,
         // 2 vegetacao, 3 especial (cristal Lua / brasa Cratera).

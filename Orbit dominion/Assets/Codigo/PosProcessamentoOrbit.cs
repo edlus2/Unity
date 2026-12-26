@@ -59,8 +59,8 @@ public static class PosProcessamentoOrbit
             // Baixa: cor inativa (o pós inteiro está desligado na
             // câmera); Média/Alta religam com os valores de sempre.
             cor.active = OpcoesOrbit.qualidadeGrafica > 0;
-            cor.saturation.value = 10f;
-            cor.contrast.value = 7f;
+            cor.saturation.value = 14f;
+            cor.contrast.value = 10f;
             cor.postExposure.value = 0.05f;
         }
     }
