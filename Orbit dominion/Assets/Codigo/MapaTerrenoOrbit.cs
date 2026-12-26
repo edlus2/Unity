@@ -4914,7 +4914,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v20: campo sem "agua" (tangentes no terreno, normal/detail contidos, sem nuvem na Planicie, ambiente menos azul) e ruas opacas visiveis de longe, "
+        Debug.Log("[Orbit] Mapa1 v20: campo sem \"agua\" (tangentes no terreno, normal/detail contidos, sem nuvem na Planicie, ambiente menos azul) e ruas opacas visiveis de longe, "
             + "postes/bases com luz acesa e outros mapas no mesmo nivel.");
         foreach (Vector3 casinha in casinhas)
         {
