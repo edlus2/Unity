@@ -99,7 +99,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // antes dele. A rota da tropa continua alinhando em +-31.
     private const float PonteEstradaX = 31f;
     private const float CanionParedeX = 21f;
-    private const float PonteDeckY = 1.12f;
+    private const float PonteDeckY = 1.9f;
     // Margens niveladas com a ponte (foto 25/12: "nivela o mapa
     // com a ponte"): o plato das margens fica na MESMA altura do
     // deck, entao a ponte entra no nivel do mapa, sem degrau nem
@@ -1348,7 +1348,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     }
                 }
 
-                altura = AplicarRelevoEspecial(indiceMapa, ponto, altura, trechos, larguraEstrada);
+                altura = AplicarRelevoEspecial(indiceMapa, ponto, altura, trechos, larguraEstrada, tamanhoMapa);
                 alturas[x, z] = altura;
             }
 
@@ -2020,6 +2020,46 @@ public class MapaTerrenoOrbit : MonoBehaviour
                             cor = Color.Lerp(cor, baseEstrada, pesoEstrada);
                         }
                     }
+                }
+
+                // Rio seco no fundo do canion (melhoria 25/12
+                // 21:57): leito claro sinuoso com lama seca
+                // rachada no centro e berma clara nas margens,
+                // para o corte ler como canion de verdade e nao
+                // vala lisa. pesoCodigo alto: a foto do chao nao
+                // lava o desenho.
+                if (indiceMapa == 1 && Mathf.Abs(mundoX) < 20.45f)
+                {
+                    float distRio = Mathf.Abs(
+                        mundoX - CentroRioSeco(mundoZ));
+                    float pesoLeito = 1f - Mathf.SmoothStep(
+                        3.2f, 5.2f, distRio + (warp - 0.5f) * 2f);
+                    if (pesoLeito > 0f)
+                    {
+                        Color leito = new Color(0.88f, 0.72f, 0.50f)
+                            * (0.90f + micro * 0.20f);
+                        cor = Color.Lerp(cor, leito, pesoLeito * 0.85f);
+                        float centroRio = 1f - Mathf.SmoothStep(
+                            0.7f, 1.6f, distRio);
+                        Color lamaSeca = new Color(0.62f, 0.47f, 0.32f)
+                            * (0.88f + estrias * 0.24f);
+                        cor = Color.Lerp(cor, lamaSeca,
+                            centroRio * pesoLeito * 0.80f);
+                        float pedrinhaRio = Hash(px + 613, py + 271,
+                            semente + 31225);
+                        if (pedrinhaRio > 0.982f)
+                            cor = Color.Lerp(cor,
+                                new Color(0.60f, 0.55f, 0.49f),
+                                pesoLeito * 0.80f);
+                        else if (pedrinhaRio < 0.016f)
+                            cor *= 1f - pesoLeito * 0.34f;
+                        pesoCodigo = Mathf.Max(pesoCodigo, pesoLeito);
+                    }
+                    float bermaRio = Mathf.Exp(-Mathf.Pow(
+                        (distRio - 4.6f) / 0.8f, 2f));
+                    cor = Color.Lerp(cor,
+                        new Color(0.92f, 0.78f, 0.56f),
+                        bermaRio * 0.45f);
                 }
 
                 float relevoBioma = 0f;
@@ -3094,9 +3134,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     if (indiceMapa == 1) lama *= 0.35f;      // Deserto: areia seca, pouca lama
                     if (indiceMapa == 3) lama = Mathf.Clamp01(lama * 1.35f); // Pantano: barro molhado
                     cor = Color.Lerp(cor, corTerraEscura * 0.62f, lama * 0.55f);
-                    if (indiceMapa == 1) // areia clara soprada sobre a estrada
-                        cor = Color.Lerp(cor, new Color(0.84f, 0.66f, 0.42f),
-                                         Mathf.SmoothStep(0.55f, 0.88f, meso) * 0.38f);
+                    if (indiceMapa == 1) // areia compactada clara (melhoria 21:57)
+                        cor = Color.Lerp(cor, new Color(0.86f, 0.68f, 0.44f),
+                                         0.34f + Mathf.SmoothStep(0.55f, 0.88f, meso) * 0.34f);
                     if (indiceMapa == 3) // poca rasa brilhando no sulco
                         cor = Color.Lerp(cor, new Color(0.32f, 0.44f, 0.40f),
                                          lama * Mathf.Clamp01(trilho) * 0.35f);
@@ -3318,8 +3358,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 texturaFotoEstrada.wrapMode = TextureWrapMode.Repeat;
                 texturaFotoEstrada.anisoLevel = 8;
-                if (indiceMapa == 1) // Deserto: areia clara sobre o barro
-                    tintaFotoEstrada = new Color(1.05f, 1.0f, 0.92f); // v14 foto propria
+                if (indiceMapa == 1) // Deserto: areia compactada clara
+                    tintaFotoEstrada = new Color(1.12f, 1.04f, 0.90f); // melhoria 21:57
                 else if (indiceMapa == 3) // Pantano: barro molhado escuro
                     tintaFotoEstrada = new Color(0.92f, 1.0f, 0.92f); // v14 foto propria
                 else if (indiceMapa == 2) // Lua: poeira cinza azulada
@@ -3481,8 +3521,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // Relevo especial aprovado: Mapa 5 = cratera afundada de verdade
     // (fundo plano, borda elevada, rua em rampa); Mapa 2 = corte no
     // meio (cânion fundo) atravessável só pela ponte central.
+    // Centro do rio seco do canion do Mapa 2 (melhoria 25/12
+    // 21:57): faixa clara sinuosa no fundo, mesma curva na
+    // pintura do chao e nas rochas 3D do fundo.
+    private static float CentroRioSeco(float z)
+    {
+        return Mathf.Sin(z * 0.055f) * 6f
+             + Mathf.Sin(z * 0.021f + 1.7f) * 4f;
+    }
+
     private static float AplicarRelevoEspecial(int indiceMapa, Vector2 ponto, float altura,
-        List<Vector2[]> trechos, float larguraEstrada)
+        List<Vector2[]> trechos, float larguraEstrada, Vector2 tamanhoMapa)
     {
         float resultado = altura;
         if (indiceMapa == 4)
@@ -3520,8 +3569,35 @@ public class MapaTerrenoOrbit : MonoBehaviour
             float ax = Mathf.Abs(ponto.x);
             if (ax >= CanionParedeX)
             {
-                float pesoPlato = 1f - Mathf.SmoothStep(54f, 68f, ax);
-                resultado = Mathf.Lerp(resultado, PontePlatoY, pesoPlato);
+                // Plato ate a cerca (foto 25/12 21:55: descida nas
+                // estradas ate a ponte): o deserto jogavel inteiro
+                // fica no nivel do deck, sem descida nenhuma.
+                // Melhoria 21:57: duna SO fora da area jogavel --
+                // atras da cerca (limite jogavel = borda - 5,2) o
+                // chao sobe em cristas de duna em vez de cair no
+                // penhasco de borda, fechando o fundo do mapa
+                // atras das pedras/cerca. Cerca, pedras e cactos
+                // da borda assentam pela AlturaSolo, entao sobem
+                // junto com a duna sem flutuar.
+                float cercaX = tamanhoMapa.x * 0.5f - 5.2f;
+                float cercaZ = tamanhoMapa.y * 0.5f - 5.2f;
+                float foraCerca = Mathf.Max(ax - cercaX,
+                    Mathf.Abs(ponto.y) - cercaZ);
+                if (foraCerca <= 0f)
+                {
+                    resultado = PontePlatoY;
+                }
+                else
+                {
+                    float subida = Mathf.SmoothStep(0f, 16f, foraCerca);
+                    float fase = ponto.x * 0.16f + ponto.y * 0.07f
+                        + RuidoFbm(ponto.x * 0.02f, ponto.y * 0.02f,
+                            20261226, 3) * 5f;
+                    float crista = Mathf.Pow(
+                        0.5f + 0.5f * Mathf.Sin(fase), 1.6f);
+                    resultado = PontePlatoY
+                        + subida * (1.2f + crista * 4.2f);
+                }
                 // Faixa da entrada cravada no nivel do deck
                 // (foto 25/12 item 2: a ponta ainda nao estava no
                 // mesmo nivel do mapa). A estrada rebaixava o
@@ -3529,7 +3605,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // areia da ponta ficava abaixo do deck: aqui,
                 // depois de tudo, a margem da ponte fica plana
                 // em PonteDeckY de ponta a ponta.
-                if (ax <= 44f && Mathf.Abs(ponto.y) <= 10f)
+                if (ax <= 52f && Mathf.Abs(ponto.y) <= 14f)
                     resultado = PonteDeckY;
             }
         }
@@ -3544,7 +3620,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             float ax = Mathf.Abs(ponto.x);
             if (ax < CanionParedeX)
             {
-                float fundo = -5.5f;
+                float fundo = -2.4f;
                 // Parede quase vertical: sem a descida/rampa de
                 // terra dos dois lados da ponte (foto 25/12
                 // 21:25). Plato plano ate a borda e corte seco
@@ -4218,6 +4294,70 @@ public class MapaTerrenoOrbit : MonoBehaviour
             }
         }
 
+        // Cachos do deserto (melhoria 25/12 21:57): com o campo
+        // jogavel plano no nivel da ponte, cacto/pedra/osso/
+        // arbusto seco agrupados em cachos longe de estrada,
+        // base e canion dao identidade sem virar sorteio ralo
+        // espalhado. Quantidade por qualidade (Baixa protege o
+        // Xbox); obstaculo registrado pelo CriarDecoracaoBioma.
+        if (indiceMapa == 1)
+        {
+            OpcoesOrbit.GarantirCarregado();
+            int qtdCachos = OpcoesOrbit.qualidadeGrafica <= 0 ? 8
+                : OpcoesOrbit.qualidadeGrafica >= 2 ? 16 : 12;
+            System.Random rngCacho = new System.Random(20261228);
+            float cercaX = tamanhoMapa.x * 0.5f - 5.2f;
+            float cercaZ = tamanhoMapa.y * 0.5f - 5.2f;
+            int numeroCacho = 1200;
+            for (int cacho = 0; cacho < qtdCachos; cacho++)
+            {
+                Vector2 centroCacho = Vector2.zero;
+                bool centroValido = false;
+                for (int tentativa = 0; tentativa < 24; tentativa++)
+                {
+                    float cx = (float)(rngCacho.NextDouble() * 2.0 - 1.0)
+                        * (cercaX - 8f);
+                    float cz = (float)(rngCacho.NextDouble() * 2.0 - 1.0)
+                        * (cercaZ - 8f);
+                    if (Mathf.Abs(cx) < 27f) continue; // canion/ponte
+                    Vector2 candidato = new Vector2(cx, cz);
+                    if (trechos.Count > 0 &&
+                        DistanciaAteEstrada(candidato, trechos, out _, null) <
+                            larguraEstrada * 0.5f + 6f) continue;
+                    bool pertoBaseCacho = false;
+                    foreach (Vector3 casinha in casinhas)
+                        if (Vector2.Distance(candidato,
+                            new Vector2(casinha.x, casinha.z)) < 16f)
+                            pertoBaseCacho = true;
+                    if (pertoBaseCacho) continue;
+                    centroCacho = candidato;
+                    centroValido = true;
+                    break;
+                }
+                if (!centroValido) continue;
+                int itensCacho = 3 + rngCacho.Next(2);
+                for (int k = 0; k < itensCacho; k++)
+                {
+                    Vector2 pontoCacho = centroCacho + new Vector2(
+                        (float)(rngCacho.NextDouble() - 0.5) * 7f,
+                        (float)(rngCacho.NextDouble() - 0.5) * 7f);
+                    if (Mathf.Abs(pontoCacho.x) < 25f) continue;
+                    if (Mathf.Abs(pontoCacho.x) > cercaX - 4f ||
+                        Mathf.Abs(pontoCacho.y) > cercaZ - 4f) continue;
+                    if (trechos.Count > 0 &&
+                        DistanciaAteEstrada(pontoCacho, trechos, out _, null) <
+                            larguraEstrada * 0.5f + 3.5f) continue;
+                    Vector3 posCacho = new Vector3(pontoCacho.x,
+                        AlturaSolo(new Vector3(
+                            pontoCacho.x, 0f, pontoCacho.y)),
+                        pontoCacho.y);
+                    CriarDecoracaoBioma(pai, indiceMapa, numeroCacho++,
+                        posCacho,
+                        (float)rngCacho.NextDouble() * 360f, rngCacho);
+                }
+            }
+        }
+
         CriarCantosTematicos(pai, indiceMapa, tamanhoMapa);
         CriarBordasMapa(pai, indiceMapa, tamanhoMapa, casinhas);
 
@@ -4245,7 +4385,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             ponteRampaAtiva = false;
             GameObject ponteRampa = ModeloOrbit.PlugarEmPosicao(
                 pai, "Decoracao_PonteRampa",
-                new Vector3(0f, 1.10f, 0f), 90f,
+                new Vector3(0f, PonteDeckY - 0.02f, 0f), 90f,
                 new ModeloOrbit.Opcoes
                 {
                     nomeSuporte = "Ponte_Rampa",
@@ -4263,7 +4403,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // isto no corredor); embaixo, o fundo vazio do
                 // canion.
                 CaixaEstrutura(pai, "Ponte_Tabuleiro",
-                    new Vector3(0f, 0.57f, 0f),
+                    new Vector3(0f, PonteDeckY - 0.55f, 0f),
                     new Vector3(64f, 1.1f, 14f), metal);
             }
             // Mureta/pilares/plataforma removidos (foto 25/12:
@@ -4280,6 +4420,26 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     Vector3 pos = new Vector3(lado, AlturaSolo(new Vector3(lado, 0f, z)) + 0.3f, z);
                     PedraBarranco(pai, pos, 1.7f + (float)rng.NextDouble() * 0.9f, rng);
                 }
+            }
+            // Rochas 3D no fundo do canion (melhoria 21:57, rio
+            // seco): pedras do bioma espalhadas fora do leito
+            // claro pintado no chao, longe do corredor da ponte
+            // (|z| < 10 livre). Baixa espaça mais (Xbox).
+            OpcoesOrbit.GarantirCarregado();
+            float passoRochaFundo = OpcoesOrbit.qualidadeGrafica <= 0
+                ? 11f : 7.5f;
+            for (float z = -52f; z <= 52f; z += passoRochaFundo)
+            {
+                float zj = z + (float)(rng.NextDouble() - 0.5) * 3f;
+                if (Mathf.Abs(zj) < 10f) continue;
+                float ladoRio = rng.NextDouble() < 0.5 ? -1f : 1f;
+                float xRocha = CentroRioSeco(zj) + ladoRio
+                    * (6.5f + (float)rng.NextDouble() * 8f);
+                xRocha = Mathf.Clamp(xRocha, -17.5f, 17.5f);
+                Vector3 posRocha = new Vector3(xRocha,
+                    AlturaSolo(new Vector3(xRocha, 0f, zj)) + 0.25f, zj);
+                PedraBarranco(pai, posRocha,
+                    0.9f + (float)rng.NextDouble() * 1.0f, rng);
             }
         }
         else if (indiceMapa == 4)
@@ -4964,6 +5124,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // curva, visiveis mesmo se a textura da foto nao carregar.
     private static Material matSulcoEstrada;
     private static Material matCentroEstrada;
+    private static int indiceSulcoEstrada = -1;
     private static Material MaterialFaixaEstrada(Color cor, string nome)
     {
         Shader sh = Shader.Find("Universal Render Pipeline/Lit");
@@ -4992,14 +5153,28 @@ public class MapaTerrenoOrbit : MonoBehaviour
         return m;
     }
     private static void CriarSulcosEstrada(Transform pai,
-        List<Vector2> centros, float larguraEstrada, int numero)
+        List<Vector2> centros, float larguraEstrada, int numero,
+        int indiceMapa)
     {
-        if (matSulcoEstrada == null)
+        // Material por bioma (melhoria 21:57): no deserto o
+        // centro da estrada e areia clara, nao mato verde, e o
+        // sulco e marrom quente sobre a areia compactada. O
+        // cache guarda o bioma: trocar de mapa refaz o material
+        // em vez de herdar a cor do mapa anterior.
+        if (matSulcoEstrada == null || indiceSulcoEstrada != indiceMapa)
+        {
+            indiceSulcoEstrada = indiceMapa;
             matSulcoEstrada = MaterialFaixaEstrada(
-                new Color(0.13f, 0.08f, 0.04f, 0.88f), "Material_SulcoEstrada");
-        if (matCentroEstrada == null)
+                indiceMapa == 1
+                    ? new Color(0.20f, 0.12f, 0.06f, 0.85f)
+                    : new Color(0.13f, 0.08f, 0.04f, 0.88f),
+                "Material_SulcoEstrada");
             matCentroEstrada = MaterialFaixaEstrada(
-                new Color(0.13f, 0.30f, 0.08f, 0.45f), "Material_CentroEstrada");
+                indiceMapa == 1
+                    ? new Color(0.78f, 0.60f, 0.38f, 0.35f)
+                    : new Color(0.13f, 0.30f, 0.08f, 0.45f),
+                "Material_CentroEstrada");
+        }
         float meia = larguraEstrada * 0.5f;
         // (deslocamento, meia-largura da faixa, material)
         var faixas = new (float, float, Material)[]
@@ -5170,7 +5345,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 UnityEngine.Rendering.ShadowCastingMode.Off;
             renderEstrada.receiveShadows = true;
             if (indiceMapa != 2 && indiceMapa != 4)
-                CriarSulcosEstrada(pai, centros, larguraEstrada, numero);
+                CriarSulcosEstrada(pai, centros, larguraEstrada, numero, indiceMapa);
 
             // v13: pedra grande encostada na curva (o motivo do
             // desvio, pedido 22/12): 1-2 por trecho longo, do lado
@@ -5212,6 +5387,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
             {
                 System.Random rngMargem = new System.Random(
                     20261227 + numero * 613 + indiceMapa * 71);
+                // Deserto (melhoria 21:57): margem de pedrinhas
+                // mais densa e dos DOIS lados da estrada de areia
+                // compactada, para a rota ler de longe. Baixa
+                // mantem o alternado de sempre (Xbox).
+                OpcoesOrbit.GarantirCarregado();
+                bool margemDupla = indiceMapa == 1
+                    && OpcoesOrbit.qualidadeGrafica >= 1;
                 float desdePedra = 3f;
                 int ladoPedraMargem = 1;
                 for (int sIdx = 1; sIdx + 1 < centros.Count; sIdx++)
@@ -5219,17 +5401,23 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     desdePedra -= Vector2.Distance(
                         centros[sIdx - 1], centros[sIdx]);
                     if (desdePedra > 0f) continue;
-                    desdePedra = 5.5f + (float)rngMargem.NextDouble() * 3.5f;
+                    desdePedra = margemDupla
+                        ? 4.0f + (float)rngMargem.NextDouble() * 2.5f
+                        : 5.5f + (float)rngMargem.NextDouble() * 3.5f;
                     Vector2 dirM = (centros[sIdx + 1]
                         - centros[sIdx - 1]).normalized;
                     Vector2 perpM = new Vector2(-dirM.y, dirM.x);
+                    int ladosMargem = margemDupla ? 2 : 1;
+                    for (int lm = 0; lm < ladosMargem; lm++)
+                    {
+                    int ladoM = margemDupla
+                        ? (lm == 0 ? -1 : 1) : ladoPedraMargem;
                     Vector2 posM = centros[sIdx] + perpM
-                        * ladoPedraMargem * (larguraEstrada * 0.5f
-                            + 0.55f + (float)rngMargem.NextDouble() * 0.7f);
-                    ladoPedraMargem = -ladoPedraMargem;
+                        * ladoM * (larguraEstrada * 0.5f
+                            + 0.45f + (float)rngMargem.NextDouble() * 0.7f);
                     if (indiceMapa == 1 && Mathf.Abs(posM.x) < 34f
                         && Mathf.Abs(posM.y) < 10f) continue;
-                    float escM = 0.35f
+                    float escM = (indiceMapa == 1 ? 0.45f : 0.35f)
                         + (float)rngMargem.NextDouble() * 0.55f;
                     string arquivoPedrinha = ArquivoDecoracao(
                         TipoDecoracao.Pedra, indiceMapa, sIdx);
@@ -5248,6 +5436,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                 ancoragem = ModeloOrbit.Ancoragem.Base,
                                 giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
                             });
+                    }
+                    ladoPedraMargem = -ladoPedraMargem;
                 }
             }
 
