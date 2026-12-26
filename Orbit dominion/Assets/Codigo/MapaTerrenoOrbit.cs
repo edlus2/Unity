@@ -881,7 +881,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // entra UMA por mapa no lugar das nuvens de textura abaixo.
         // Zip OrbitDominion_NuvemLavaDrive.zip extraido dentro de
         // Orbit dominion; sem ele, cai nas camadas procedurais.
-        GameObject prefabNuvem = Resources.Load<GameObject>(
+        // Planicie SEM a camada do Drive (26/12 14:00, foto
+        // dele: campo inteiro azul ondulado = "agua no mapa
+        // todo" mesmo sem shader de profundidade): particula
+        // de 25-55 m com alfa alto sobre o campo todo le como
+        // agua/fog de cima. Planicie volta as nuvens de
+        // textura procedurais (altas, alfa baixo).
+        GameObject prefabNuvem = indiceMapa == 0 ? null
+            : Resources.Load<GameObject>(
             "Modelos3D/Decoracoes/AssetsNovosFree/NuvemLava/PF_CloudLayer");
         if (prefabNuvem != null)
         {
@@ -2409,14 +2416,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
         if (!fotoDireta && material.HasProperty("_BumpMap"))
             material.SetTexture("_BumpMap", normalTerreno);
-        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.32f); // relevo contido: 0,50 lia como ondulacao de agua no campo (26/12)
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.16f); // relevo minimo: relevo forte + sol lia como ondulacao de agua no campo (26/12)
         material.EnableKeyword("_NORMALMAP");
         float suavidadeTerreno = indiceMapa == 3 ? 0.22f   // Pantano encharcado reflete
                                : indiceMapa == 2 ? 0.03f   // Lua fosca
                                : indiceMapa == 4 ? 0.05f   // cinza vulcanica
-                               : 0.06f;
+                               : 0.0f; // Planicie fosca: brilho do ceu no chao lia como agua
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", suavidadeTerreno);
         if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", suavidadeTerreno);
+        if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0f);
 
         // Detalhe repetido em escala real (licao dos Terrain Layers,
         // 21/12): a textura assada cobre o mapa inteiro (1024 px em
@@ -2458,7 +2466,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
         if (material.HasProperty("_DetailNormalMapScale"))
             material.SetFloat("_DetailNormalMapScale",
-                indiceMapa == 3 ? 0.55f : 1.10f); // Pantano liso, resto aspero sem virar onda
+                indiceMapa == 3 ? 0.55f : 0.55f); // detalhe contido, sem onda de agua
         if (material.HasProperty("_DetailAlbedoMapScale"))
             material.SetFloat("_DetailAlbedoMapScale", 1f);
         material.EnableKeyword("_DETAIL_MULX2");
@@ -4887,7 +4895,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v18: agua SO nos dois riachos (sem shader de profundidade vazando p/ o mapa todo), pontes de metal/asfalto com faixa e luz, "
+        Debug.Log("[Orbit] Mapa1 v19: agua SO nos dois riachos (sem nuvem do Drive sobre a Planicie, chao fosco), postes de metal escuro, pontes de metal/asfalto com faixa e luz, "
             + "postes/bases com luz acesa e outros mapas no mesmo nivel.");
         foreach (Vector3 casinha in casinhas)
         {

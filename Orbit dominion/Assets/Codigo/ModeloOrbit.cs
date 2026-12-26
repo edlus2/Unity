@@ -1072,6 +1072,20 @@ public static class ModeloOrbit
                     mudou = true;
                     continue;
                 }
+                // Poste de luz escuro (26/12 14:00, foto dele:
+                // postes todos brancos, sem cor): metal
+                // grafite no corpo/braco, vidro da lanterna
+                // continua aceso. Vale mesmo se o material
+                // veio URP branco sem textura.
+                if (opcoes.nomeModelo == "Decoracao_PosteLuz" &&
+                    (material.name == null ||
+                     !material.name.Contains("WindowGlass")))
+                {
+                    materiais[m] = MaterialComCor(material,
+                        new Color(0.16f, 0.18f, 0.21f));
+                    mudou = true;
+                    continue;
+                }
                 bool temMapa =
                     (material.HasProperty("_BaseMap") && material.GetTexture("_BaseMap") != null) ||
                     (material.HasProperty("_MainTex") && material.GetTexture("_MainTex") != null);
@@ -1169,6 +1183,10 @@ public static class ModeloOrbit
             corBase = new Color(0.55f, 0.85f, 1f, 1f);
         else if (cristalCratera)
             corBase = new Color(1f, 0.50f, 0.22f, 1f);
+        else if (nomeModelo == "Decoracao_PosteLuz" &&
+                 (origem.name == null ||
+                  !origem.name.Contains("WindowGlass")))
+            corBase = new Color(0.16f, 0.18f, 0.21f); // poste grafite, nao branco
         else if (origem.HasProperty("_Color"))
             corBase = origem.GetColor("_Color");
         else if (origem.HasProperty("_BaseColor"))
