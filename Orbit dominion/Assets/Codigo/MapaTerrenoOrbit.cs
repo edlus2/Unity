@@ -4431,6 +4431,81 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 ObstaculosOrbit.RegistrarDecoracao(
                     new Vector3(pos.x, y, pos.y), 0.6f);
             }
+            // Cercado menos vazio (26/12, melhoria 2): caixa
+            // empilhada, poste de luz 3D no canto livre e, fora
+            // da Baixa, barril extra + sacos de areia no fundo.
+            {
+                float yPilha = AlturaSolo(
+                    new Vector3(cantoX - 0.55f, 0f, cantoZ));
+                CaixaGirada(pai, "Composto_Caixa_Pilha",
+                    new Vector3(cantoX - 0.55f, yPilha + 1.42f,
+                        cantoZ),
+                    new Vector3(0.85f, 0.82f, 0.85f),
+                    (float)rng.NextDouble() * 30f - 15f,
+                    caixaCor * 1.08f);
+                Vector2 postePos = new Vector2(cantoX,
+                    cz - hz + 1.7f);
+                float yPoste = AlturaSolo(
+                    new Vector3(postePos.x, 0f, postePos.y));
+                ModeloOrbit.PlugarEmPosicao(pai,
+                    "Modelos3D/Decoracao_PosteLuz",
+                    new Vector3(postePos.x, yPoste, postePos.y),
+                    cx <= 0f ? 90f : -90f,
+                    new ModeloOrbit.Opcoes
+                    {
+                        nomeSuporte = "Composto_PosteLuz",
+                        tamanhoAlvo = 3.4f,
+                        usarAltura = true,
+                        ancoragem = ModeloOrbit.Ancoragem.Base,
+                        giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                    });
+                ObstaculosOrbit.RegistrarDecoracao(
+                    new Vector3(postePos.x, yPoste, postePos.y),
+                    0.45f);
+                if (!baixa)
+                {
+                    Vector2 barrilExtra = new Vector2(
+                        barrilX + (cx <= 0f ? 1.0f : -1.0f),
+                        cz - hz + 1.5f);
+                    float yBE = AlturaSolo(new Vector3(
+                        barrilExtra.x, 0f, barrilExtra.y));
+                    GameObject barril2 = GameObject.CreatePrimitive(
+                        PrimitiveType.Cylinder);
+                    barril2.name = "Composto_Barril_Extra";
+                    barril2.transform.SetParent(pai, false);
+                    barril2.transform.position = new Vector3(
+                        barrilExtra.x, yBE + 0.5f, barrilExtra.y);
+                    barril2.transform.localScale =
+                        new Vector3(0.85f, 0.5f, 0.85f);
+                    MeshRenderer mrBE =
+                        barril2.GetComponent<MeshRenderer>();
+                    if (mrBE != null)
+                        mrBE.sharedMaterial = MaterialEstrutura(
+                            barrilCor * 1.15f);
+                    Collider colBE =
+                        barril2.GetComponent<Collider>();
+                    if (colBE != null) Destroy(colBE);
+                    ObstaculosOrbit.RegistrarDecoracao(
+                        new Vector3(barrilExtra.x, yBE,
+                            barrilExtra.y), 0.6f);
+                    // Sacos de areia encostados no muro do fundo
+                    // (lado fechado, de fora): fileira baixa.
+                    float sacoX = cx + (cx <= 0f ? -hx + 1.0f
+                        : hx - 1.0f);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float sacoZ = cz - 2.1f + i * 1.05f;
+                        float ySaco = AlturaSolo(
+                            new Vector3(sacoX, 0f, sacoZ));
+                        CaixaGirada(pai, "Composto_SacoAreia",
+                            new Vector3(sacoX, ySaco + 0.28f,
+                                sacoZ),
+                            new Vector3(0.75f, 0.55f, 1.0f),
+                            (float)rng.NextDouble() * 16f - 8f,
+                            new Color(0.58f, 0.52f, 0.38f));
+                    }
+                }
+            }
             if (baixa) continue;
             // Torre de vigia de madeira no canto de tras:
             // 4 pernas, plataforma e telhado em cone.
@@ -4563,9 +4638,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
           wrapMode = TextureWrapMode.Repeat };
         Color[] pixels = new Color[L * L];
         Color[] pixelsNormal = new Color[L * L];
-        Color fundo = new Color(0.07f, 0.28f, 0.30f);
-        Color meio = new Color(0.14f, 0.44f, 0.44f);
-        Color raso = new Color(0.36f, 0.60f, 0.57f);
+        Color fundo = new Color(0.05f, 0.23f, 0.26f);
+        Color meio = new Color(0.10f, 0.40f, 0.42f);
+        Color raso = new Color(0.30f, 0.56f, 0.54f);
         for (int y = 0; y < L; y++)
         for (int x = 0; x < L; x++)
         {
@@ -4602,7 +4677,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 * centro;
             cor = Color.Lerp(cor, new Color(0.75f, 0.90f, 0.94f),
                 brilho * 0.16f);
-            cor.a = Mathf.SmoothStep(0f, 0.16f, centro) * 0.94f;
+            cor.a = Mathf.SmoothStep(0f, 0.13f, centro) * 0.97f;
             pixels[y * L + x] = cor;
             // Normal a partir da mesma ondulacao.
             float dx = Mathf.Cos((v * 13f - u * 4.5f) * 6.2831f)
@@ -4668,8 +4743,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         { name = "Riacho_Margem_Tex",
           wrapMode = TextureWrapMode.Repeat };
         Color[] pixels = new Color[L * L];
-        Color molhada = new Color(0.30f, 0.26f, 0.17f);
-        Color areia = new Color(0.68f, 0.59f, 0.41f);
+        Color molhada = new Color(0.21f, 0.18f, 0.11f);
+        Color areia = new Color(0.60f, 0.51f, 0.35f);
         for (int y = 0; y < L; y++)
         for (int x = 0; x < L; x++)
         {
@@ -4723,20 +4798,24 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Vector2 tamanhoMapa, List<Vector2[]> trechos)
     {
         float zMax = tamanhoMapa.y * 0.5f - 7f;
-        Color madeira = new Color(0.45f, 0.33f, 0.20f);
+        Color madeira = new Color(0.56f, 0.42f, 0.25f);
         foreach (float baseX in new[] { -14f, 14f })
         {
             // Tres camadas: margem de areia dissolvendo na
             // grama, leito de lama molhada e agua em nivel
             // plano com textura/fluxo (nao mais fita azul).
+            // Riacho mais legivel de cima (26/12, melhoria 3):
+            // um pouco mais largo e margem molhada escura,
+            // mantendo a agua procedural calma (sem o shader
+            // de profundidade que piscava).
             FitaRiachoPlanicie(pai, "Riacho_Margem", baseX,
-                2.75f, 0.04f, MaterialMargemRiacho(), zMax);
+                3.15f, 0.04f, MaterialMargemRiacho(), zMax);
             FitaRiachoPlanicie(pai, "Riacho_Leito", baseX,
-                2.05f, 0.07f,
-                MaterialEstrutura(new Color(0.24f, 0.22f, 0.15f)),
+                2.35f, 0.07f,
+                MaterialEstrutura(new Color(0.17f, 0.16f, 0.11f)),
                 zMax);
             GameObject agua = FitaRiachoPlanicie(pai,
-                "Riacho_Agua", baseX, 1.70f, 0.16f,
+                "Riacho_Agua", baseX, 1.95f, 0.16f,
                 MaterialAguaRiacho(), zMax, true);
             AguaOrbit fluxo = agua.AddComponent<AguaOrbit>();
             fluxo.fluxoRiacho = true;
@@ -4747,15 +4826,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
             bool baixaRiacho = OpcoesOrbit.qualidadeGrafica <= 0;
             System.Random rngRiacho = new System.Random(
                 baseX < 0f ? 20261231 : 20261232);
-            float passoPedra = baixaRiacho ? 13f : 8.5f;
+            float passoPedra = baixaRiacho ? 10f : 6.5f;
             for (float z = -zMax + 4f; z < zMax - 3f;
                  z += passoPedra)
             {
                 float cxPedra = CentroRiachoPlanicie(baseX, z);
-                float ladoPedra = rngRiacho.NextDouble() < 0.5
-                    ? -1f : 1f;
+              foreach (float ladoPedra in new[] { -1f, 1f })
+              {
+                if (rngRiacho.NextDouble() < (baixaRiacho ? 0.45 : 0.2))
+                    continue;
                 Vector2 posPedra = new Vector2(
-                    cxPedra + ladoPedra * (2.1f
+                    cxPedra + ladoPedra * (2.6f
                         + (float)rngRiacho.NextDouble() * 0.9f),
                     z + (float)rngRiacho.NextDouble() * 3f);
                 bool pertoEstrada = false;
@@ -4776,8 +4857,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     new Vector3(posPedra.x, 0f, posPedra.y));
                 PedraBarranco(pai,
                     new Vector3(posPedra.x, yPedra, posPedra.y),
-                    0.42f + (float)rngRiacho.NextDouble() * 0.30f,
+                    0.34f + (float)rngRiacho.NextDouble() * 0.30f,
                     rngRiacho);
+              }
             }
             // Pontinhas no cruzamento REAL da estrada com o
             // riacho (foto 25/12 22:07: placa marrom gigante
@@ -4820,7 +4902,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // lados e cabeceira de pedra nas pontas
                     // assentando na margem. Altura interpola
                     // entre as duas margens: sem degrau na rua.
-                    const float comprimento = 8.6f;
+                    const float comprimento = 9.4f;
                     const float largura = 5.2f;
                     Vector2 pontaA = cruz - dir * (comprimento * 0.5f);
                     Vector2 pontaB = cruz + dir * (comprimento * 0.5f);
@@ -4845,7 +4927,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                             new Vector3(largura, 0.16f,
                                 comprimento / tabuas - 0.12f),
                             giro, madeira * (k % 2 == 0
-                                ? 1.18f : 0.82f));
+                                ? 1.24f : 0.88f));
                     }
                     // Vigas longitudinais em trechos sob o arco
                     // + guarda (trilho alto, trilho medio, postes
@@ -4908,6 +4990,178 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 }
             }
         }
+    }
+
+
+    // Campo da Planicie menos vazio (26/12, melhoria 2):
+    // cachos de arvore/pinheiro/arbusto/pedra longe de estrada,
+    // base e riacho, e manchas de terra/grama variando o chao
+    // verde chapado entre as estradas. Densidade por qualidade
+    // (Baixa protege o Xbox). Obstaculo pelo caminho normal da
+    // decoracao; mancha e so pintura, atravessavel.
+    private static readonly Dictionary<Color, Material>
+        materiaisManchaPlanicie = new Dictionary<Color, Material>();
+
+    private static Material MaterialManchaPlanicie(Color cor)
+    {
+        if (materiaisManchaPlanicie.TryGetValue(cor,
+                out Material pronto) && pronto != null)
+            return pronto;
+        const int L = 128;
+        Texture2D tex = new Texture2D(L, L,
+            TextureFormat.RGBA32, true)
+        { name = "Mancha_Planicie", wrapMode = TextureWrapMode.Clamp };
+        Color[] pixels = new Color[L * L];
+        for (int y = 0; y < L; y++)
+        for (int x = 0; x < L; x++)
+        {
+            float dx = x / (float)L - 0.5f;
+            float dy = y / (float)L - 0.5f;
+            float r = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
+            float ruido = Mathf.PerlinNoise(x * 0.09f + 5f,
+                y * 0.09f + 9f);
+            float alfa = (1f - Mathf.SmoothStep(0.35f, 1f,
+                r + (ruido - 0.5f) * 0.35f)) * 0.42f;
+            pixels[y * L + x] = new Color(1f, 1f, 1f, alfa);
+        }
+        tex.SetPixels(pixels);
+        tex.Apply(true);
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        Material m = new Material(shader)
+            { name = "Material_Mancha_Planicie" };
+        m.mainTexture = tex;
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+        m.color = cor;
+        if (m.HasProperty("_BaseColor"))
+            m.SetColor("_BaseColor", cor);
+        TornarTransparente(m, 2920);
+        materiaisManchaPlanicie[cor] = m;
+        return m;
+    }
+
+    private static bool LongeDeTudoPlanicie(Vector2 ponto,
+        List<Vector2[]> trechos, List<Vector3> casinhas,
+        float larguraEstrada, float folgaEstrada, float folgaBase)
+    {
+        if (trechos.Count > 0 &&
+            DistanciaAteEstrada(ponto, trechos, out _, null)
+                < larguraEstrada * 0.5f + folgaEstrada)
+            return false;
+        foreach (Vector3 casinha in casinhas)
+            if (Vector2.Distance(ponto,
+                    new Vector2(casinha.x, casinha.z)) < folgaBase)
+                return false;
+        foreach (float baseX in new[] { -14f, 14f })
+            if (Mathf.Abs(ponto.x
+                    - CentroRiachoPlanicie(baseX, ponto.y)) < 5.5f)
+                return false;
+        return true;
+    }
+
+    private static void CriarCachosPlanicie(Transform pai,
+        Vector2 tamanhoMapa, List<Vector2[]> trechos,
+        List<Vector3> casinhas, float larguraEstrada)
+    {
+        OpcoesOrbit.GarantirCarregado();
+        int qualidade = OpcoesOrbit.qualidadeGrafica;
+        int qtdCachos = qualidade <= 0 ? 7
+            : qualidade >= 2 ? 15 : 11;
+        int qtdManchas = qualidade <= 0 ? 24
+            : qualidade >= 2 ? 52 : 38;
+        System.Random rng = new System.Random(20261233);
+        float cercaX = tamanhoMapa.x * 0.5f - 9f;
+        float cercaZ = tamanhoMapa.y * 0.5f - 9f;
+        int numero = 1600;
+        for (int cacho = 0; cacho < qtdCachos; cacho++)
+        {
+            Vector2 centro = Vector2.zero;
+            bool valido = false;
+            for (int tentativa = 0; tentativa < 28; tentativa++)
+            {
+                Vector2 candidato = new Vector2(
+                    (float)(rng.NextDouble() * 2.0 - 1.0) * cercaX,
+                    (float)(rng.NextDouble() * 2.0 - 1.0) * cercaZ);
+                if (!LongeDeTudoPlanicie(candidato, trechos,
+                        casinhas, larguraEstrada, 5f, 17f))
+                    continue;
+                centro = candidato;
+                valido = true;
+                break;
+            }
+            if (!valido) continue;
+            int itens = 3 + rng.Next(2);
+            for (int k = 0; k < itens; k++)
+            {
+                Vector2 ponto = centro + new Vector2(
+                    (float)(rng.NextDouble() - 0.5) * 7f,
+                    (float)(rng.NextDouble() - 0.5) * 7f);
+                if (Mathf.Abs(ponto.x) > cercaX + 3f
+                    || Mathf.Abs(ponto.y) > cercaZ + 3f)
+                    continue;
+                if (!LongeDeTudoPlanicie(ponto, trechos,
+                        casinhas, larguraEstrada, 3f, 14f))
+                    continue;
+                Vector3 pos = new Vector3(ponto.x,
+                    AlturaSolo(new Vector3(ponto.x, 0f, ponto.y)),
+                    ponto.y);
+                CriarDecoracaoBioma(pai, 0, numero++, pos,
+                    (float)rng.NextDouble() * 360f, rng);
+            }
+        }
+        Color[] tonsMancha =
+        {
+            new Color(0.42f, 0.36f, 0.20f), // terra batida
+            new Color(0.24f, 0.42f, 0.16f), // grama escura
+            new Color(0.55f, 0.52f, 0.24f), // capim seco
+        };
+        for (int i = 0; i < qtdManchas; i++)
+        {
+            Vector2 ponto = Vector2.zero;
+            bool valido = false;
+            for (int tentativa = 0; tentativa < 20; tentativa++)
+            {
+                Vector2 candidato = new Vector2(
+                    (float)(rng.NextDouble() * 2.0 - 1.0)
+                        * (cercaX + 3f),
+                    (float)(rng.NextDouble() * 2.0 - 1.0)
+                        * (cercaZ + 3f));
+                if (!LongeDeTudoPlanicie(candidato, trechos,
+                        casinhas, larguraEstrada, 2.5f, 13f))
+                    continue;
+                ponto = candidato;
+                valido = true;
+                break;
+            }
+            if (!valido) continue;
+            float y = AlturaSolo(new Vector3(ponto.x, 0f, ponto.y));
+            GameObject mancha = GameObject.CreatePrimitive(
+                PrimitiveType.Plane);
+            mancha.name = "Planicie_ManchaChao";
+            mancha.transform.SetParent(pai, false);
+            mancha.transform.position =
+                new Vector3(ponto.x, y + 0.035f, ponto.y);
+            mancha.transform.rotation = Quaternion.Euler(0f,
+                (float)rng.NextDouble() * 360f, 0f);
+            float diamX = 6f + (float)rng.NextDouble() * 9f;
+            float diamZ = diamX
+                * (0.55f + (float)rng.NextDouble() * 0.5f);
+            mancha.transform.localScale =
+                new Vector3(diamX / 10f, 1f, diamZ / 10f);
+            MeshRenderer mr = mancha.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.sharedMaterial = MaterialManchaPlanicie(
+                    tonsMancha[rng.Next(tonsMancha.Length)]);
+                mr.shadowCastingMode =
+                    UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = true;
+            }
+            Collider col = mancha.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+        }
+        Debug.Log("[Orbit] Mapa1 v3: borda natural, cachos/"
+            + "manchas/cercados e riacho legivel.");
     }
 
     // Cantos tematicos (foto 25/12 item 3: o canto de deserto
@@ -5114,41 +5368,63 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // arvores atras, fechando o limite. Baixa adensa
             // menos (Xbox); Media/Alta fecham o anel.
             OpcoesOrbit.GarantirCarregado();
+            bool planicie = indiceMapa == 0;
             float passoPedra = OpcoesOrbit.qualidadeGrafica <= 0
-                ? 6.2f : 4.6f;
+                ? (planicie ? 5.4f : 6.2f) : (planicie ? 4.0f : 4.6f);
             for (float t = -comp + 2f; t <= comp - 2f; t += passoPedra)
             {
-                float tj = t + (float)(rng.NextDouble() - 0.5) * 1.6f;
-                Vector2 ponto = dir * tj - normal * (dist + 1.6f);
+                // Borda natural do Mapa 1 (26/12, melhoria 1):
+                // tamanho, distancia e altura enterrada variando
+                // bem mais -- montanha irregular, nao fileira de
+                // bolas cinzas iguais (foto 26/12 07:14).
+                float tj = t + (float)(rng.NextDouble() - 0.5)
+                    * (planicie ? 2.6f : 1.6f);
+                float fora = planicie
+                    ? 0.7f + (float)rng.NextDouble() * 2.0f : 1.6f;
+                Vector2 ponto = dir * tj - normal * (dist + fora);
                 float y = AlturaSolo(new Vector3(ponto.x, 0f, ponto.y));
+                float enterrada = planicie
+                    ? -0.25f + (float)rng.NextDouble() * 0.95f : 0.4f;
                 PedraBarranco(pai,
-                    new Vector3(ponto.x, y + 0.4f, ponto.y),
-                    3.1f + (float)rng.NextDouble() * 1.8f, rng);
+                    new Vector3(ponto.x, y + enterrada, ponto.y),
+                    planicie
+                        ? 2.2f + (float)rng.NextDouble() * 3.1f
+                        : 3.1f + (float)rng.NextDouble() * 1.8f, rng);
                 // Pedra de borda tambem e obstaculo (foto 25/12:
                 // passava por dentro da pedra).
             }
             // Segunda fileira, maior e mais atras (profundidade
             // de serra nos cantos/fundo, como na referencia).
-            for (float t = -comp + 5f; t <= comp - 5f; t += 11f)
+            for (float t = -comp + 5f; t <= comp - 5f;
+                 t += planicie ? 8.5f : 11f)
             {
                 float tj = t + (float)(rng.NextDouble() - 0.5) * 3f;
-                Vector2 ponto = dir * tj - normal * (dist + 7.5f);
+                float fora2 = planicie
+                    ? 6.2f + (float)rng.NextDouble() * 2.6f : 7.5f;
+                Vector2 ponto = dir * tj - normal * (dist + fora2);
                 float y = AlturaSolo(new Vector3(ponto.x, 0f, ponto.y));
                 PedraBarranco(pai,
-                    new Vector3(ponto.x, y + 0.2f, ponto.y),
-                    4.6f + (float)rng.NextDouble() * 2.2f, rng);
+                    new Vector3(ponto.x,
+                        y + (planicie
+                            ? -0.3f + (float)rng.NextDouble() * 0.8f
+                            : 0.2f), ponto.y),
+                    planicie
+                        ? 3.6f + (float)rng.NextDouble() * 3.4f
+                        : 4.6f + (float)rng.NextDouble() * 2.2f, rng);
             }
             // Fileira de arvores/props do bioma atras da cerca,
             // entre as pedras: e ela que vende "nao passa".
             float passoArvore = OpcoesOrbit.qualidadeGrafica <= 0
-                ? 9f : 6f;
+                ? (planicie ? 7f : 9f) : (planicie ? 4.8f : 6f);
             int numeroArvoreBorda = 700 + lado * 200;
             for (float t = -comp + 3f; t <= comp - 3f; t += passoArvore)
             {
-                if (rng.NextDouble() < 0.18) continue; // respiro
+                if (rng.NextDouble() < (planicie ? 0.07 : 0.18)) continue; // respiro
                 float tj = t + (float)(rng.NextDouble() - 0.5) * 2.4f;
-                Vector2 ponto = dir * tj - normal * (dist + 4.4f
-                    + (float)rng.NextDouble() * 1.6f);
+                Vector2 ponto = dir * tj - normal * (dist
+                    + (planicie
+                        ? 3.7f + (float)rng.NextDouble() * 2.6f
+                        : 4.4f + (float)rng.NextDouble() * 1.6f));
                 TipoDecoracao tipoBorda =
                     indiceMapa == 1 ? TipoDecoracao.Cacto
                     : indiceMapa == 2 ? TipoDecoracao.Cristal
@@ -5168,7 +5444,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     {
                         nomeSuporte = "Borda_Arvore",
                         tamanhoAlvo = AlturaAlvoDecoracao(tipoBorda)
-                            * (1.25f + (float)rng.NextDouble() * 0.45f),
+                            * (planicie
+                                ? 1.30f + (float)rng.NextDouble() * 0.65f
+                                : 1.25f + (float)rng.NextDouble() * 0.45f),
                         usarAltura = true,
                         ancoragem = ModeloOrbit.Ancoragem.Base,
                         giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
@@ -5330,6 +5608,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         {
             CriarRiachosPlanicie(pai, tamanhoMapa, trechos);
             CriarCompostosPlanicie(pai, casinhas);
+            CriarCachosPlanicie(pai, tamanhoMapa, trechos,
+                casinhas, larguraEstrada);
         }
         CriarCantosTematicos(pai, indiceMapa, tamanhoMapa);
         CriarBordasMapa(pai, indiceMapa, tamanhoMapa, casinhas);
@@ -5663,12 +5943,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
             ModeloOrbit.ExisteModelo(arquivoPedra))
         {
             float giro = (float)rng.NextDouble() * 360f;
+            // Tom variando pedra a pedra (cinza quente/frio),
+            // p/ a borda nao ler como bolas iguais.
+            float tomPedra = 0.82f + (float)rng.NextDouble() * 0.30f;
+            Color corPedra = new Color(tomPedra,
+                tomPedra * (0.96f + (float)rng.NextDouble() * 0.07f),
+                tomPedra * (0.92f + (float)rng.NextDouble() * 0.10f));
             Vector3 basePedra = posicao - Vector3.up * escala * 0.45f;
             GameObject grande = ModeloOrbit.PlugarEmPosicao(
                 pai, arquivoPedra, basePedra, giro,
                 new ModeloOrbit.Opcoes
                 {
                     nomeSuporte = "Pedra_Barranco",
+                    aplicarTint = true, corTint = corPedra,
+                    forcaTint = 0.22f,
                     tamanhoAlvo = escala * 1.9f,
                     usarAltura = false,
                     ancoragem = ModeloOrbit.Ancoragem.Base,
@@ -5685,7 +5973,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     new ModeloOrbit.Opcoes
                     {
                         nomeSuporte = "Pedra_Barranco_Menor",
-                        tamanhoAlvo = escala * 0.95f,
+                        aplicarTint = true, corTint = corPedra * 0.92f,
+                        forcaTint = 0.22f,
+                        tamanhoAlvo = escala * (0.75f
+                            + (float)rng.NextDouble() * 0.45f),
                         usarAltura = false,
                         ancoragem = ModeloOrbit.Ancoragem.Base,
                         giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
