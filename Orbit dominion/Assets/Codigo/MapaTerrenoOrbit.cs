@@ -2409,7 +2409,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
         if (!fotoDireta && material.HasProperty("_BumpMap"))
             material.SetTexture("_BumpMap", normalTerreno);
-        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.50f); // v15 relevo
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.32f); // relevo contido: 0,50 lia como ondulacao de agua no campo (26/12)
         material.EnableKeyword("_NORMALMAP");
         float suavidadeTerreno = indiceMapa == 3 ? 0.22f   // Pantano encharcado reflete
                                : indiceMapa == 2 ? 0.03f   // Lua fosca
@@ -2458,7 +2458,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
         if (material.HasProperty("_DetailNormalMapScale"))
             material.SetFloat("_DetailNormalMapScale",
-                indiceMapa == 3 ? 0.55f : 1.35f); // Pantano liso, resto aspero
+                indiceMapa == 3 ? 0.55f : 1.10f); // Pantano liso, resto aspero sem virar onda
         if (material.HasProperty("_DetailAlbedoMapScale"))
             material.SetFloat("_DetailAlbedoMapScale", 1f);
         material.EnableKeyword("_DETAIL_MULX2");
@@ -4887,7 +4887,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v17: pontes de metal/asfalto com faixa e luz, "
+        Debug.Log("[Orbit] Mapa1 v18: agua SO nos dois riachos (sem shader de profundidade vazando p/ o mapa todo), pontes de metal/asfalto com faixa e luz, "
             + "postes/bases com luz acesa e outros mapas no mesmo nivel.");
         foreach (Vector3 casinha in casinhas)
         {
@@ -5208,6 +5208,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         malha.normals = normais;
         malha.uv = uvs;
         malha.triangles = triangulos;
+        malha.RecalculateBounds();
         GameObject obj = new GameObject(nome);
         obj.transform.SetParent(pai, false);
         obj.AddComponent<MeshFilter>().sharedMesh = malha;
@@ -5238,8 +5239,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // ficam claros e PERTO um do outro (oscilacao de
         // profundidade nao muda a cor = nao pisca) e a
         // fita subiu p/ 0,30 m sobre o leito claro.
-        Material aguaClara = Resources.Load<Material>(
-            "Modelos3D/Decoracoes/AssetsNovosFree/AguaGrade/M_AguaClara");
+        // CORRECAO 26/12 13:56 (foto dele: "agua no mapa
+        // todo"): o shadergraph Simple Water (M_AguaClara)
+        // colore/refrata por Scene Depth + Scene Color e,
+        // com a textura de profundidade ligada na qualidade
+        // Media/Alta, a agua vazou para o campo inteiro.
+        // Fora ele do riacho: fica so a agua procedural
+        // azul abaixo (fita estreita, alfa dissolvendo na
+        // margem, espuma correndo por cima). O material
+        // M_AguaClara continua no projeto, sem uso aqui.
+        Material aguaClara = null;
         if (aguaClara != null)
         {
             Material mc = new Material(aguaClara)

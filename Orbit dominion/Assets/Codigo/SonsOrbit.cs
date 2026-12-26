@@ -187,8 +187,8 @@ public static class OpcoesOrbit
                 // Nivel referencia: profundidade + cor opaca
                 // ligadas p/ agua/refracao e pos lerem a cena;
                 // bias menor = sombra encostando no objeto.
-                pipeline.supportsCameraDepthTexture = true;
-                pipeline.supportsCameraOpaqueTexture = true;
+                pipeline.supportsCameraDepthTexture = false; // sem shader de agua por profundidade (vazou p/ o mapa todo, 26/12)
+                pipeline.supportsCameraOpaqueTexture = false;
                 pipeline.shadowDepthBias = 0.7f;
                 pipeline.shadowNormalBias = 0.5f;
                 pipeline.additionalLightsShadowmapResolution = 2048;
@@ -199,8 +199,8 @@ public static class OpcoesOrbit
                 pipeline.shadowCascadeCount = 3;
                 pipeline.msaaSampleCount = 4;
                 pipeline.renderScale = 1.2f;
-                pipeline.supportsCameraDepthTexture = true;
-                pipeline.supportsCameraOpaqueTexture = true;
+                pipeline.supportsCameraDepthTexture = false; // sem shader de agua por profundidade (vazou p/ o mapa todo, 26/12)
+                pipeline.supportsCameraOpaqueTexture = false;
                 pipeline.shadowDepthBias = 0.8f;
                 pipeline.shadowNormalBias = 0.6f;
                 pipeline.additionalLightsShadowmapResolution = 1024;
