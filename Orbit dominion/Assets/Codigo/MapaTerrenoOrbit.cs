@@ -4622,6 +4622,163 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
     }
 
+    // MEIO MURO de concreto em volta das bases (26/12
+    // 10:14, ele: "temos que colocar algo em volta das
+    // base no lugar das grade, uns meio muro, uma cerca,
+    // algo assim para nao deixar sem nada"): painel baixo
+    // (~1,1 m) com capa clara e pilar nas juntas/cantos/
+    // aberturas. Sem folha de grade: cada segmento nasce
+    // com o comprimento EXATO entre as faces dos pilares,
+    // ponta encostando sem passar, sem cruzar X e sem uma
+    // peca por cima da outra. Abertura so onde a estrada
+    // entra (mesma regra de lados de MontarEstradasPlanicie).
+    private static void PilarMeioMuro(Transform pai,
+        Vector2 pos, bool portao)
+    {
+        float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y));
+        float larg = portao ? 0.58f : 0.54f;
+        float alt = portao ? 1.34f : 1.26f;
+        CaixaGiradaMaterial(pai, "Composto_MeioMuro_Pilar",
+            new Vector3(pos.x, y + alt * 0.5f, pos.y),
+            new Vector3(larg, alt, larg), 0f,
+            MaterialConcreto(new Color(0.56f, 0.57f, 0.58f)));
+        CaixaGiradaMaterial(pai, "Composto_MeioMuro_PilarCapa",
+            new Vector3(pos.x, y + alt + 0.06f, pos.y),
+            new Vector3(larg + 0.16f, 0.12f, larg + 0.16f), 0f,
+            MaterialConcreto(new Color(0.82f, 0.83f, 0.84f)));
+        if (portao)
+            CaixaGirada(pai, "Composto_MeioMuro_Faixa",
+                new Vector3(pos.x, y + alt - 0.30f, pos.y),
+                new Vector3(larg + 0.04f, 0.16f, larg + 0.04f),
+                0f, new Color(0.92f, 0.68f, 0.18f));
+    }
+
+    private static void LanceMeioMuro(Transform pai,
+        Vector2 a, Vector2 b)
+    {
+        float comprimento = Vector2.Distance(a, b);
+        if (comprimento < 0.5f) return;
+        OpcoesOrbit.GarantirCarregado();
+        bool baixa = OpcoesOrbit.qualidadeGrafica <= 0;
+        int segmentos = Mathf.Max(1, Mathf.RoundToInt(
+            comprimento / (baixa ? 3.6f : 2.75f)));
+        float giro = Mathf.Atan2(b.x - a.x, b.y - a.y)
+            * Mathf.Rad2Deg;
+        Material painel = MaterialConcreto(
+            new Color(0.66f, 0.67f, 0.68f));
+        Material painelAlt = MaterialConcreto(
+            new Color(0.60f, 0.61f, 0.62f));
+        Material capa = MaterialConcreto(
+            new Color(0.80f, 0.81f, 0.82f));
+        for (int i = 0; i < segmentos; i++)
+        {
+            Vector2 p0 = Vector2.Lerp(a, b,
+                i / (float)segmentos);
+            Vector2 p1 = Vector2.Lerp(a, b,
+                (i + 1) / (float)segmentos);
+            Vector2 meio = (p0 + p1) * 0.5f;
+            float seg = Vector2.Distance(p0, p1);
+            float y = AlturaSolo(
+                new Vector3(meio.x, 0f, meio.y));
+            // Painel do chao ate ~1,0 m + capa clara: meio
+            // muro, nao fecha a vista da base de cima.
+            CaixaGiradaMaterial(pai, "Composto_MeioMuro",
+                new Vector3(meio.x, y + 0.50f, meio.y),
+                new Vector3(0.36f, 1.0f, seg), giro,
+                i % 2 == 0 ? painel : painelAlt);
+            CaixaGiradaMaterial(pai, "Composto_MeioMuro_Capa",
+                new Vector3(meio.x, y + 1.05f, meio.y),
+                new Vector3(0.52f, 0.12f, seg), giro, capa);
+            // Pilar interno a cada duas juntas (cantos e
+            // aberturas tem pilar proprio, sem duplicar).
+            if (i > 0 && i % 2 == 0)
+            {
+                float yp = AlturaSolo(
+                    new Vector3(p0.x, 0f, p0.y));
+                CaixaGiradaMaterial(pai,
+                    "Composto_MeioMuro_PilarMeio",
+                    new Vector3(p0.x, yp + 0.63f, p0.y),
+                    new Vector3(0.50f, 1.26f, 0.50f), giro,
+                    MaterialConcreto(
+                        new Color(0.56f, 0.57f, 0.58f)));
+                CaixaGiradaMaterial(pai,
+                    "Composto_MeioMuro_PilarMeioCapa",
+                    new Vector3(p0.x, yp + 1.32f, p0.y),
+                    new Vector3(0.64f, 0.12f, 0.64f), giro, capa);
+            }
+        }
+    }
+
+    // Quadrado de meio muro de uma base: 4 lados, abertura
+    // centrada (6,2 m, estrada de 5 m passa) so nos lados
+    // por onde a estrada chega; fundo fechado de ponta a
+    // ponta. Lance para na face do pilar do canto/abertura.
+    private static void MeioMuroBasePlanicie(Transform pai,
+        float cx, float cz, float hx, float hz, bool central)
+    {
+        bool centro = Mathf.Abs(cx) < 6f && Mathf.Abs(cz) < 6f;
+        // Lados: 0 leste, 1 oeste, 2 norte, 3 sul.
+        bool[] aberto = new bool[4];
+        if (central)
+        {
+            // Frente (p/ o centro) + lados abertos; tras fechado.
+            aberto[cx <= 0f ? 0 : 1] = true;
+            aberto[2] = aberto[3] = true;
+        }
+        else if (centro)
+        {
+            aberto[0] = aberto[1] = true;
+        }
+        else
+        {
+            // Posto: lados voltados p/ fora fechados.
+            aberto[cx <= 0f ? 0 : 1] = true;
+            aberto[cz <= 0f ? 2 : 3] = true;
+        }
+        Vector2[] cantos =
+        {
+            new Vector2(cx + hx, cz + hz),
+            new Vector2(cx - hx, cz + hz),
+            new Vector2(cx - hx, cz - hz),
+            new Vector2(cx + hx, cz - hz)
+        };
+        foreach (Vector2 canto in cantos)
+            PilarMeioMuro(pai, canto, false);
+        // Cada lado entre dois cantos vizinhos.
+        int[][] lados =
+        {
+            new[] { 3, 0 }, // leste:  sul -> norte
+            new[] { 1, 2 }, // oeste:  norte -> sul
+            new[] { 1, 0 }, // norte:  oeste -> leste
+            new[] { 2, 3 }  // sul:    oeste -> leste
+        };
+        const float meiaAbertura = 3.1f;
+        const float recuoPilar = 0.28f;
+        for (int lado = 0; lado < 4; lado++)
+        {
+            Vector2 a = cantos[lados[lado][0]];
+            Vector2 b = cantos[lados[lado][1]];
+            Vector2 dir = (b - a).normalized;
+            Vector2 meioLado = (a + b) * 0.5f;
+            if (!aberto[lado])
+            {
+                LanceMeioMuro(pai,
+                    a + dir * recuoPilar, b - dir * recuoPilar);
+            }
+            else
+            {
+                Vector2 g0 = meioLado - dir * meiaAbertura;
+                Vector2 g1 = meioLado + dir * meiaAbertura;
+                PilarMeioMuro(pai, g0, true);
+                PilarMeioMuro(pai, g1, true);
+                LanceMeioMuro(pai,
+                    a + dir * recuoPilar, g0 - dir * recuoPilar);
+                LanceMeioMuro(pai,
+                    g1 + dir * recuoPilar, b - dir * recuoPilar);
+            }
+        }
+    }
+
     // Cercado de MURO DE CONCRETO em volta de cada base do
     // Mapa 1, como na referencia (foto 25/12 22:13): fundo
     // FECHADO e entradas so onde a estrada chega. Central:
@@ -4645,19 +4802,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v11: SEM cercado nas bases (sem grade/muro/coluna) "
-            + "+ qualidade geral maior (luz/sombra/textura/densidade).");
+        Debug.Log("[Orbit] Mapa1 v12: MEIO MURO de concreto nas 7 bases "
+            + "(abertura so nas estradas) + fora do mapa fechado "
+            + "(chao externo e anel distante, sem ver o fim).");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
             MeiasMedidasComposto(central, out float hx, out float hz);
             float cx = casinha.x, cz = casinha.z;
-            // SEM CERCADO (26/12 10:05, ele na foto do mapa
-            // todo: "tire as grade e melhorar qualidade de
-            // tudo"): nada de grade, muro, coluna ou trilho em
-            // volta das bases -- base aberta, estrada entrando
-            // livre. Ficam so os props do composto (caixas,
-            // barris, poste, sacos, torre de vigia).
+            // MEIO MURO no lugar da grade (26/12 10:14):
+            // quadrado baixo de concreto em volta da base,
+            // abertura so onde a estrada entra, fundo
+            // fechado. Props do composto continuam dentro.
+            MeioMuroBasePlanicie(pai, cx, cz, hx, hz, central);
             // Caixas empilhadas num canto, barris no outro.
             float cantoX = cx + (cx <= 0f ? hx - 1.7f : -hx + 1.7f);
             float cantoZ = cz + hz - 1.6f;
@@ -5651,6 +5808,46 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // cerca logo dentro dele, nos 4 lados de todos os mapas.
     // O bloqueio continua sendo a parede invisivel do
     // GameManager; isto e a leitura visual do limite.
+    // Fora do mapa sem ver o fim (26/12 10:14, foto dele:
+    // vazio claro alem das pedras da borda): chao externo
+    // gigante na cor do bioma, abaixo do barranco da
+    // margem, p/ a vista alem do terreno ler como campo/
+    // deserto/lua continuando ate a nevoa -- nunca o
+    // vazio do ceu colado no chao. Um plano so, sem
+    // colisor nem sombra: custo zero no Xbox. O anel
+    // distante de pedras grandes em CriarBordasMapa fecha
+    // a leitura entre a cerca e esse fundo.
+    private static void CriarChaoExterno(Transform pai,
+        int indiceMapa)
+    {
+        Color corFora = indiceMapa == 1
+                ? new Color(0.62f, 0.48f, 0.30f)
+            : indiceMapa == 2 ? new Color(0.32f, 0.34f, 0.38f)
+            : indiceMapa == 3 ? new Color(0.20f, 0.28f, 0.18f)
+            : indiceMapa == 4 ? new Color(0.30f, 0.22f, 0.18f)
+            : new Color(0.23f, 0.36f, 0.16f);
+        GameObject chao = GameObject.CreatePrimitive(
+            PrimitiveType.Plane);
+        chao.name = "ForaDoMapa_ChaoExterno";
+        chao.transform.SetParent(pai, false);
+        // Abaixo do fundo do barranco da margem (-7,5 a
+        // -0,5 na borda do terreno): dentro do mapa quem
+        // manda e o terreno; fora, este plano preenche.
+        chao.transform.position = new Vector3(0f, -5.5f, 0f);
+        chao.transform.localScale =
+            new Vector3(95f, 1f, 95f); // 950 x 950 m
+        MeshRenderer mr = chao.GetComponent<MeshRenderer>();
+        if (mr != null)
+        {
+            mr.sharedMaterial = MaterialEstrutura(corFora);
+            mr.shadowCastingMode =
+                UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+        }
+        Collider col = chao.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+    }
+
     private static void CriarBordasMapa(Transform pai,
         int indiceMapa, Vector2 tamanhoMapa, List<Vector3> casinhas)
     {
@@ -5732,6 +5929,31 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     planicie
                         ? 3.6f + (float)rng.NextDouble() * 3.4f
                         : 4.6f + (float)rng.NextDouble() * 2.2f, rng);
+            }
+            // Anel DISTANTE (26/12 10:14: nao ver o fim do
+            // mapa): terceira fileira de pedras bem grandes
+            // e espacadas, 13-18 m alem da borda, sobre o
+            // fundo do barranco -- serra longe fechando o
+            // horizonte entre a cerca e o chao externo.
+            float passoLonge = OpcoesOrbit.qualidadeGrafica <= 0
+                ? 17f : 13f;
+            for (float t = -comp + 6f; t <= comp - 6f;
+                 t += passoLonge)
+            {
+                float tj = t + (float)(rng.NextDouble() - 0.5)
+                    * 5f;
+                float fora3 = 13f
+                    + (float)rng.NextDouble() * 5f;
+                Vector2 ponto = dir * tj
+                    - normal * (dist + fora3);
+                float y = AlturaSolo(
+                    new Vector3(ponto.x, 0f, ponto.y));
+                PedraBarranco(pai,
+                    new Vector3(ponto.x,
+                        y - 0.4f
+                            + (float)rng.NextDouble() * 0.8f,
+                        ponto.y),
+                    5.5f + (float)rng.NextDouble() * 3.2f, rng);
             }
             // Fileira de arvores/props do bioma atras da cerca,
             // entre as pedras: e ela que vende "nao passa".
@@ -5933,6 +6155,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 casinhas, larguraEstrada);
         }
         CriarCantosTematicos(pai, indiceMapa, tamanhoMapa);
+        CriarChaoExterno(pai, indiceMapa);
         CriarBordasMapa(pai, indiceMapa, tamanhoMapa, casinhas);
 
         if (indiceMapa == 1)
