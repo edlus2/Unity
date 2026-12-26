@@ -1636,12 +1636,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         float inicioTrecho = Time.realtimeSinceStartup;
         int qualidade = Mathf.Clamp(OpcoesOrbit.qualidadeGrafica, 0, 2);
-        int texLargura = qualidade >= 1 ? 2048 : 1280;
-        int texAltura = qualidade >= 1 ? 1536 : 960;
+        int texLargura = qualidade >= 2 ? 2560
+            : qualidade >= 1 ? 2048 : 1280;
+        int texAltura = qualidade >= 2 ? 1920
+            : qualidade >= 1 ? 1536 : 960;
         Texture2D textura = new Texture2D(texLargura, texAltura, TextureFormat.RGB24, true);
         textura.name = "Textura_Terreno_Mapa" + (indiceMapa + 1);
         textura.wrapMode = TextureWrapMode.Clamp;
-        textura.anisoLevel = qualidade >= 1 ? 16 : 8;
+        textura.anisoLevel = 16;
 
         PaletaBioma(indiceMapa, out Color corBaixa, out Color corMedia, out Color corAlta, out Color corEstrada, out Color corRocha);
         CoresDetalheBioma(indiceMapa, out Color corTerra, out Color corTerraEscura,
@@ -2329,7 +2331,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // detail cinza. Sem foto do bioma, caminho assado.
         bool fotoDireta = pixelsExternos != null
             && material.HasProperty("_DetailAlbedoMap");
-        float repeticaoFoto = indiceMapa == 0 ? 6f : 7f;
+        float repeticaoFoto = indiceMapa == 0 ? 5f : 6f;
         Texture2D texturaBase = textura;
         Texture2D macroCodificada = null;
         if (fotoDireta)
@@ -2355,7 +2357,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 TextureFormat.RGB24, true);
             macroCodificada.name = "Macro_Terreno_Mapa" + (indiceMapa + 1);
             macroCodificada.wrapMode = TextureWrapMode.Clamp;
-            macroCodificada.anisoLevel = qualidade >= 1 ? 16 : 8;
+            macroCodificada.anisoLevel = 16;
             macroCodificada.SetPixels(pixelsMacro);
             macroCodificada.Apply(false, true);
 
@@ -2375,14 +2377,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 texturaBase = new Texture2D(externaLargura, externaAltura,
                     TextureFormat.RGB24, true);
                 texturaBase.wrapMode = TextureWrapMode.Repeat;
-                texturaBase.anisoLevel = qualidade >= 1 ? 16 : 8;
+                texturaBase.anisoLevel = 16;
                 texturaBase.filterMode = FilterMode.Trilinear;
                 texturaBase.SetPixels(pixelsExternos);
                 texturaBase.Apply(false, true);
             }
             texturaBase.name = "Foto_Chao_Mapa" + (indiceMapa + 1);
             texturaBase.wrapMode = TextureWrapMode.Repeat;
-            texturaBase.anisoLevel = qualidade >= 1 ? 16 : 8;
+            texturaBase.anisoLevel = 16;
             Debug.Log("[Orbit] Chao v14: foto original tileada direta a cada "
                 + repeticaoFoto + " m (Mapa " + (indiceMapa + 1) + ")");
         }
@@ -2407,7 +2409,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
         if (!fotoDireta && material.HasProperty("_BumpMap"))
             material.SetTexture("_BumpMap", normalTerreno);
-        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.35f); // v13
+        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0.50f); // v15 relevo
         material.EnableKeyword("_NORMALMAP");
         float suavidadeTerreno = indiceMapa == 3 ? 0.22f   // Pantano encharcado reflete
                                : indiceMapa == 2 ? 0.03f   // Lua fosca
@@ -2456,7 +2458,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
         if (material.HasProperty("_DetailNormalMapScale"))
             material.SetFloat("_DetailNormalMapScale",
-                indiceMapa == 3 ? 0.55f : 1.15f); // Pantano liso, resto aspero
+                indiceMapa == 3 ? 0.55f : 1.35f); // Pantano liso, resto aspero
         if (material.HasProperty("_DetailAlbedoMapScale"))
             material.SetFloat("_DetailAlbedoMapScale", 1f);
         material.EnableKeyword("_DETAIL_MULX2");
@@ -3145,7 +3147,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Texture2D textura = new Texture2D(largura, altura, TextureFormat.RGBA32, true);
         textura.name = "Textura_Estrada_Mapa" + (indiceMapa + 1);
         textura.wrapMode = TextureWrapMode.Repeat;
-        textura.anisoLevel = qualidade >= 1 ? 16 : 8;
+        textura.anisoLevel = 16;
 
         // v4: estrada fotografica de terra (sulcos escuros + mato
         // no centro, referencia 21/12) se o arquivo existir; sem
@@ -4802,9 +4804,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v14: agua descendo visivel "
-            + "(fios de espuma correndo) e riacho nascendo "
-            + "embaixo das pedras da borda.");
+        Debug.Log("[Orbit] Mapa1 v15: agua de ponta a ponta "
+            + "do mapa (alem das pedras), espuma correndo "
+            + "de verdade e textura mais realista.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
@@ -4994,7 +4996,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float alturaExtra, Material material, float zMax,
         bool nivelPlano = false)
     {
-        int passos = 220;
+        int passos = 340;
         Vector3[] vertices = new Vector3[(passos + 1) * 2];
         Vector3[] normais = new Vector3[vertices.Length];
         Vector2[] uvs = new Vector2[vertices.Length];
@@ -5006,19 +5008,28 @@ public class MapaTerrenoOrbit : MonoBehaviour
             float cx = CentroRiachoPlanicie(baseX, z);
             float fatorLargura = 0.78f + 0.42f
                 * (0.5f + 0.5f * Mathf.Sin(z * 0.10f + fase * 2f));
-            // Alem de |z| 56 a fita continua ate embaixo
-            // das pedras da borda (26/12 10:38: nao ver de
-            // onde a agua vem), mas a altura congela na do
-            // ultimo trecho jogavel: ela desliza POR BAIXO
-            // do relevo/pedras da margem em vez de subir
-            // junto e aparecer por cima.
-            float zSolo = Mathf.Clamp(z, -56f, 56f);
-            float cxSolo = CentroRiachoPlanicie(baseX, zSolo);
-            float yCentro = AlturaSolo(
-                new Vector3(cxSolo, 0f, zSolo));
+            // Ponta a ponta (26/12 13:40: "a agua ainda nao
+            // indo ate a pedra, faca comecar na ponta do
+            // mapa onde nao da para ir ate a outra ponta"):
+            // a altura SEGUE o terreno (suavizada) ate alem
+            // da ultima fileira de pedras -- congelar em
+            // |z| 56 fazia o relevo cobrir a fita antes da
+            // cerca e a agua cortava na grama. Fora do mapa
+            // o terreno cai no barranco e o riacho desce
+            // junto, passando por baixo das pedras.
+            float yCentro = (AlturaSolo(new Vector3(
+                    CentroRiachoPlanicie(baseX, z - 3f), 0f, z - 3f))
+                + AlturaSolo(new Vector3(cx, 0f, z)) * 2f
+                + AlturaSolo(new Vector3(
+                    CentroRiachoPlanicie(baseX, z + 3f), 0f, z + 3f)))
+                * 0.25f;
             // Descida de cima (+z) para baixo (-z): a agua
             // nasce um pouco mais alta no topo e desce suave.
-            float descida = nivelPlano ? z * 0.008f : 0f;
+            float descida = nivelPlano ? z * 0.004f : 0f;
+            // Fora da area jogavel o riacho alarga um pouco,
+            // como rio saindo do mapa entre as pedras.
+            fatorLargura *= 1f + 0.35f
+                * Mathf.SmoothStep(58f, 78f, Mathf.Abs(z));
             float inclinacao = InclinacaoRiachoPlanicie(baseX, z);
             Vector2 normal = new Vector2(1f, -inclinacao).normalized;
             for (int lado = 0; lado < 2; lado++)
@@ -5030,7 +5041,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float y = (nivelPlano
                     ? yCentro + descida
                     : AlturaSolo(new Vector3(x, 0f,
-                        Mathf.Clamp(zz, -56f, 56f))))
+                        zz)))
                     + alturaExtra;
                 int v = i * 2 + lado;
                 vertices[v] = new Vector3(x, y, zz);
@@ -5105,7 +5116,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 "Vector1_687f54e8c371429f86b9eaab0e7dfe3e"))
                 mc.SetFloat(
                     "Vector1_687f54e8c371429f86b9eaab0e7dfe3e",
-                    0.55f); // Normal Strenght
+                    0.72f); // Normal Strenght
             if (mc.HasProperty(
                 "Vector1_7273530c27a34c9f8ee5723b84f96baa"))
                 mc.SetFloat(
@@ -5115,12 +5126,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 "Vector1_55003dfa023448c3bffa42f3ca4a99a4"))
                 mc.SetFloat(
                     "Vector1_55003dfa023448c3bffa42f3ca4a99a4",
-                    0.16f); // Distortion Power
+                    0.20f); // Distortion Power
             if (mc.HasProperty(
                 "Vector2_4351ac2be1d74054986ec5378db9d578"))
                 mc.SetVector(
                     "Vector2_4351ac2be1d74054986ec5378db9d578",
-                    new Vector4(4f, 4f, 0f, 0f)); // Normal Tiling
+                    new Vector4(6f, 6f, 0f, 0f)); // Normal Tiling
             materialAguaRiacho = mc;
             Debug.Log("[Orbit] Mapa1 v5: agua AZUL clara "
                 + "(fundo/raso azuis, sem verde) + grade com "
@@ -5138,11 +5149,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // e calma, sem profundidade, e o fluxo lento do
         // AguaOrbit da o movimento. O M_AguaRealista do zip
         // fica sem uso no riacho (nao apagar do projeto).
-        const int L = 256;
+        const int L = 512;
         Texture2D tex = new Texture2D(L, L, TextureFormat.RGBA32,
             true)
         { name = "Riacho_Agua_Tex",
-          wrapMode = TextureWrapMode.Repeat };
+          wrapMode = TextureWrapMode.Repeat,
+          anisoLevel = 8, filterMode = FilterMode.Trilinear };
         Texture2D normal = new Texture2D(L, L,
             TextureFormat.RGBA32, true, true)
         { name = "Riacho_Agua_Normal",
@@ -5174,6 +5186,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
             cor = Color.Lerp(cor, fundo,
                 Mathf.SmoothStep(0.55f, 1f, centro) * 0.85f);
             cor *= 0.96f + onda * 0.05f + ruido * 0.06f;
+            // Caustica fina (26/12: textura mais realista):
+            // rede de luzinhas do sol no fundo raso.
+            float caustica = Mathf.Pow(0.5f + 0.5f
+                * Mathf.Sin((v * 31f + u * 13f) * 6.2831f)
+                * Mathf.Sin((v * 23f - u * 19f) * 6.2831f), 4f);
+            cor = Color.Lerp(cor, new Color(0.75f, 0.92f, 1.00f),
+                caustica * 0.14f * centro);
             // Fios de espuma correndo, mais perto das bordas.
             float fio = Mathf.SmoothStep(0.55f, 0.95f,
                     0.5f + 0.28f
@@ -5248,11 +5267,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         if (materialMargemRiacho != null)
             return materialMargemRiacho;
-        const int L = 128;
+        const int L = 256;
         Texture2D tex = new Texture2D(L, L, TextureFormat.RGBA32,
             true)
         { name = "Riacho_Margem_Tex",
-          wrapMode = TextureWrapMode.Repeat };
+          wrapMode = TextureWrapMode.Repeat,
+          anisoLevel = 8, filterMode = FilterMode.Trilinear };
         Color[] pixels = new Color[L * L];
         Color molhada = new Color(0.34f, 0.36f, 0.30f);
         Color areia = new Color(0.72f, 0.66f, 0.50f);
@@ -5314,11 +5334,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         if (materialFluxoRiacho != null)
             return materialFluxoRiacho;
-        const int L = 256;
+        const int L = 512;
         Texture2D tex = new Texture2D(L, L,
             TextureFormat.RGBA32, true)
         { name = "Riacho_Fluxo_Tex",
-          wrapMode = TextureWrapMode.Repeat };
+          wrapMode = TextureWrapMode.Repeat,
+          anisoLevel = 8, filterMode = FilterMode.Trilinear };
         Color[] pixels = new Color[L * L];
         for (int y = 0; y < L; y++)
         for (int x = 0; x < L; x++)
@@ -5344,7 +5365,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             float alfa = (fio * 0.55f + risco * 0.45f)
                 * Mathf.SmoothStep(0f, 0.35f, centro);
             pixels[y * L + x] = new Color(0.90f, 0.97f, 1.00f,
-                Mathf.Clamp01(alfa) * 0.62f);
+                Mathf.Clamp01(alfa) * 0.80f);
         }
         tex.SetPixels(pixels);
         tex.Apply(true);
@@ -5386,13 +5407,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static void CriarRiachosPlanicie(Transform pai,
         Vector2 tamanhoMapa, List<Vector2[]> trechos)
     {
-        // Riacho nasce e some EMBAIXO das pedras da borda
-        // (26/12 10:38): a fita passa da cerca (57,8) e da
-        // borda do mapa (63) ate 72, escondida sob a serra
-        // de pedras; a altura congelada em |z| 56 (ver
-        // FitaRiachoPlanicie) faz ela mergulhar por baixo
-        // do relevo em vez de cortar reto na grama.
-        float zMax = tamanhoMapa.y * 0.5f + 9f;
+        // Riacho de PONTA A PONTA (26/12 13:40): comeca
+        // alem da ultima fileira de pedras (63+18=81),
+        // onde ninguem alcanca, cruza o mapa inteiro
+        // descendo e some alem das pedras do outro lado.
+        float zMax = tamanhoMapa.y * 0.5f + 25f;
         Color madeira = new Color(0.56f, 0.42f, 0.25f);
         foreach (float baseX in new[] { -14f, 14f })
         {
@@ -9031,19 +9050,21 @@ public class AguaOrbit : MonoBehaviour
                 // UV v = z*0,20: offset 0,16/s = espuma a
                 // ~0,8 m/s descendo (0,058 era ~0,3 m/s e
                 // lia como agua parada de cima).
-                float velocidade = qualidadeBaixa ? 0.09f : 0.16f;
+                float velocidade = qualidadeBaixa ? 0.12f : 0.22f;
                 Vector2 desloc = new Vector2(
                     Mathf.Sin(fase * 0.35f) * 0.015f,
                     Mathf.Repeat(Time.time * velocidade, 1f));
-                // Shader Water (Drive) nao tem _MainTex: mexer
-                // em mainTextureOffset gera warning no Console
-                // (foto 25/12 22:49). Sem _MainTex, a onda do
-                // proprio shader ja anima a agua.
-                if (materialProprio.HasProperty("_MainTex"))
-                    materialProprio.mainTextureOffset = desloc;
-                else if (materialProprio.HasProperty("_BaseMap"))
+                // O URP Lit amostra o _BaseMap com o ST dele:
+                // mexer so no mainTextureOffset (_MainTex_ST)
+                // nao move nada na tela -- era por isso que a
+                // espuma parecia parada (26/12 13:41). Mexe
+                // nos dois, so onde a propriedade existe
+                // (shader sem _MainTex gera warning, 25/12).
+                if (materialProprio.HasProperty("_BaseMap"))
                     materialProprio.SetTextureOffset("_BaseMap",
                         desloc);
+                if (materialProprio.HasProperty("_MainTex"))
+                    materialProprio.mainTextureOffset = desloc;
                 if (materialProprio.HasProperty("_BumpMap"))
                     materialProprio.SetTextureOffset("_BumpMap",
                         desloc * 1.3f);
