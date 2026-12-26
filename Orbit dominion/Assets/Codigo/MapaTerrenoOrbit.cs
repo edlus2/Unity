@@ -2136,7 +2136,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         if (distEstrada < meiaLargura + 0.35f)
                         {
                             float pesoEstrada = 1f - Mathf.SmoothStep(meiaLargura - 0.25f, meiaLargura + 0.35f, distEstrada);
-                            bool asfaltoMapa = indiceMapa == 2 || indiceMapa == 4;
+                            bool asfaltoMapa = indiceMapa == 0 || indiceMapa == 2 || indiceMapa == 4;
                             Color baseEstrada = asfaltoMapa
                                 ? corEstrada * (0.88f + micro * 0.24f)
                                 : Color.Lerp(corTerraEscura, corTerra, 0.45f + meso * 0.3f);
@@ -3132,7 +3132,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
         PaletaBioma(indiceMapa, out _, out _, out _, out Color corEstrada, out _);
         CoresDetalheBioma(indiceMapa, out Color corTerra, out Color corTerraEscura,
                           out _, out _, out Color corTufo, out _);
-        bool asfalto = false; // v14: todos os biomas com estrada fotografica de sulcos (Lua/Cratera saem das placas)
+        // 26/12 (3 melhorias): Mapa 1 com ASFALTO e faixa
+        // (referencia); outros biomas seguem terra fotografica.
+        bool asfalto = indiceMapa == 0;
 
         // Estrada de quadradinhos (placas/tiles, pedido 19/12): a
         // textura externa Chao_Estrada*.jpg saiu de cena — era o
@@ -3182,20 +3184,21 @@ public class MapaTerrenoOrbit : MonoBehaviour
                             + 0.4f * RuidoPeriodicoXY(u * 110f, v * 110f, 110, 110, 717 + indiceMapa);
                 float manchaGrande = RuidoPeriodicoXY(u * 4f, v * 4f, 4, 4, 727 + indiceMapa);
 
-                Color corBaseEstrada = asfalto ? corEstrada
+                Color corBaseEstrada = asfalto
+                    ? new Color(0.145f, 0.155f, 0.175f) // asfalto cinza-azulado
                     : Color.Lerp(corTerraEscura, corTerra, 0.55f); // terra batida
                 Color cor = corBaseEstrada * (0.74f + meso * 0.52f);
                 cor *= 0.80f + manchaGrande * 0.42f; // trechos claros/escuros ao longo
                 cor *= 0.88f + micro * 0.26f;
                 cor *= 0.92f + grao * 0.16f;
-                brilhoEstrada[py * largura + px] = asfalto ? 0.10f : 0.06f;
+                brilhoEstrada[py * largura + px] = asfalto ? 0.20f : 0.06f;
 
                 // Quadradinhos (so asfalto Lua/Cratera): 2 placas na largura
                 // de cada repetição (placa ~2,5 x 2,25 m), cada uma com
                 // tom próprio, junta escura entre elas e borda clara
                 // fina no topo da placa (leitura de tile de perto e de
                 // longe, sem virar chão branco liso).
-                if (asfalto)
+                if (asfalto && indiceMapa != 0)
                 {
                     int placaX = u < 0.5f ? 0 : 1;
                     int placaY = Mathf.Min(3, (int)(v * 4f));
@@ -3237,8 +3240,18 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
                     // Faixas brancas gastas: erosão por ruído fino (o
                     // ruído só é calculado onde a faixa existe).
-                    bool faixaBorda = false; // sem faixa branca na borda (placas mandam)
-                    bool tracejado = u > 0.478f && u < 0.522f && v > 0.06f && v < 0.40f;
+                    // Faixa branca continua nas bordas + tracejado
+                    // amarelo no centro (referencia 26/12).
+                    bool faixaBorda = (u > 0.038f && u < 0.078f)
+                                   || (u > 0.922f && u < 0.962f);
+                    bool tracejado = u > 0.482f && u < 0.518f && v > 0.07f && v < 0.42f;
+                    // Trilho polido escuro onde o pneu passa.
+                    float trilhoAsfalto =
+                        Mathf.Exp(-Mathf.Pow((u - 0.29f) / 0.075f, 2f)) +
+                        Mathf.Exp(-Mathf.Pow((u - 0.71f) / 0.075f, 2f));
+                    cor *= 1f - Mathf.Clamp01(trilhoAsfalto) * 0.16f;
+                    brilhoEstrada[py * largura + px] +=
+                        Mathf.Clamp01(trilhoAsfalto) * 0.14f;
                     if (faixaBorda || tracejado)
                     {
                         float desgaste = Mathf.Clamp01((RuidoFbm(u * 90f, v * 90f, 313 + indiceMapa, 2) - 0.16f) * 2.4f);
@@ -3330,12 +3343,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 if (invasao > 0f)
                 {
                     Color terra = Color.Lerp(corTerraEscura, corTerra, meso) * (0.88f + micro * 0.24f);
-                    cor = Color.Lerp(cor, terra, invasao * 0.90f);
+                    cor = Color.Lerp(cor, terra, invasao * (asfalto ? 0.30f : 0.90f));
                 }
                 float poeira = (1f - Mathf.SmoothStep(0.05f, 0.22f, distanciaBorda))
                              * Mathf.SmoothStep(0.45f, 0.75f, meso);
                 if (poeira > 0f)
-                    cor = Color.Lerp(cor, corTerra, poeira * 0.32f);
+                    cor = Color.Lerp(cor, corTerra, poeira * (asfalto ? 0.12f : 0.32f));
 
                 if (pixelsEstradaExterna != null)
                 {
@@ -3378,7 +3391,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 relevoEstrada[py * largura + px] += micro * 0.45f + meso * 0.25f + grao * 0.20f;
                 // Borda dissolve (alfa irregular): nada de faixa
                 // recortada sobre a grama (foto 21/12).
-                float limiarBorda = asfalto ? 0.035f
+                float limiarBorda = asfalto ? 0.012f
                     : 0.05f + RuidoPeriodicoXY(0.5f, v * 28f, 1, 28, 424 + indiceMapa) * 0.07f;
                 cor.a = Mathf.SmoothStep(0f, limiarBorda + 0.045f, distanciaBorda);
                 pixels[py * largura + px] = cor;
@@ -3592,7 +3605,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // liso dos dois lados). A borda da foto ja e grama/terra e
         // dissolve no chao sem faixa lateral.
         Material materialAcostamento = null;
-        Debug.Log("[Orbit] Estrada v14: curvas em S pela frente das bases, brilho igual (Mapa "
+        Debug.Log("[Orbit] Estrada v15: Mapa 1 asfalto com faixa branca/amarela, outros terra (Mapa "
             + (indiceMapa + 1) + ")");
         aoProgredir?.Invoke(1f, "Estradas prontas!");
         aoConcluir?.Invoke(material, materialAcostamento);
@@ -4684,6 +4697,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 new Vector3(meio.x, 0f, meio.y));
             // Painel do chao ate ~1,0 m + capa clara: meio
             // muro, nao fecha a vista da base de cima.
+            CaixaGiradaMaterial(pai, "Composto_MeioMuro_Sapata",
+                new Vector3(meio.x, y + 0.09f, meio.y),
+                new Vector3(0.50f, 0.18f, seg), giro,
+                MaterialConcreto(new Color(0.42f, 0.43f, 0.44f)));
             CaixaGiradaMaterial(pai, "Composto_MeioMuro",
                 new Vector3(meio.x, y + 0.50f, meio.y),
                 new Vector3(0.36f, 1.0f, seg), giro,
@@ -4804,7 +4821,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v15: agua de ponta a ponta "
+        Debug.Log("[Orbit] Mapa1 v16: asfalto com faixa, arvore/pedra variadas e props detalhados; agua de ponta a ponta "
             + "do mapa (alem das pedras), espuma correndo "
             + "de verdade e textura mais realista.");
         foreach (Vector3 casinha in casinhas)
@@ -4826,10 +4843,19 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     cantoX + (i % 2) * 1.15f - 0.55f,
                     cantoZ - (i / 2) * 1.15f);
                 float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y));
+                float giroCaixa = (float)rng.NextDouble() * 24f - 12f;
                 CaixaGirada(pai, "Composto_Caixa",
                     new Vector3(pos.x, y + 0.5f, pos.y),
                     new Vector3(1.05f, 1.0f, 1.05f),
-                    (float)rng.NextDouble() * 24f - 12f, caixaCor);
+                    giroCaixa, caixaCor);
+                CaixaGirada(pai, "Composto_Caixa_Tampa",
+                    new Vector3(pos.x, y + 1.03f, pos.y),
+                    new Vector3(1.12f, 0.09f, 1.12f),
+                    giroCaixa, caixaCor * 0.82f);
+                CaixaGirada(pai, "Composto_Caixa_Faixa",
+                    new Vector3(pos.x, y + 0.5f, pos.y),
+                    new Vector3(1.09f, 0.16f, 1.09f),
+                    giroCaixa, madeira * 0.85f);
                 ObstaculosOrbit.RegistrarDecoracao(
                     new Vector3(pos.x, y, pos.y), 0.8f);
             }
@@ -4854,6 +4880,24 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         MaterialEstrutura(barrilCor);
                 Collider colB = barril.GetComponent<Collider>();
                 if (colB != null) Destroy(colB);
+                foreach (float aroY in new[] { 0.24f, 0.76f })
+                {
+                    GameObject aro = GameObject.CreatePrimitive(
+                        PrimitiveType.Cylinder);
+                    aro.name = "Composto_Barril_Aro";
+                    aro.transform.SetParent(pai, false);
+                    aro.transform.position =
+                        new Vector3(pos.x, y + aroY, pos.y);
+                    aro.transform.localScale =
+                        new Vector3(0.90f, 0.035f, 0.90f);
+                    MeshRenderer mrA =
+                        aro.GetComponent<MeshRenderer>();
+                    if (mrA != null)
+                        mrA.sharedMaterial = MaterialEstrutura(
+                            new Color(0.22f, 0.24f, 0.26f));
+                    Collider colA = aro.GetComponent<Collider>();
+                    if (colA != null) Destroy(colA);
+                }
                 ObstaculosOrbit.RegistrarDecoracao(
                     new Vector3(pos.x, y, pos.y), 0.6f);
             }
@@ -4929,6 +4973,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
                             new Vector3(0.75f, 0.55f, 1.0f),
                             (float)rng.NextDouble() * 16f - 8f,
                             new Color(0.58f, 0.52f, 0.38f));
+                        if (i % 2 == 0)
+                            CaixaGirada(pai,
+                                "Composto_SacoAreia_Top",
+                                new Vector3(sacoX,
+                                    ySaco + 0.80f, sacoZ + 0.18f),
+                                new Vector3(0.70f, 0.48f, 0.92f),
+                                (float)rng.NextDouble() * 16f - 8f,
+                                new Color(0.64f, 0.57f, 0.42f));
                     }
                 }
             }
@@ -4955,6 +5007,27 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 new Vector3(torre.x, yT + 5.05f, torre.y),
                 new Vector3(2.9f, 1.0f, 2.9f), Vector3.zero,
                 new Color(0.45f, 0.28f, 0.16f));
+            // Guarda-corpo, escada e antena com luz (detalhe).
+            foreach (float ox in new[] { -1.05f, 1.05f })
+                CaixaGirada(pai, "Composto_Torre_Guarda",
+                    new Vector3(torre.x + ox, yT + 3.85f, torre.y),
+                    new Vector3(0.08f, 0.08f, 2.2f), 0f, madeira);
+            for (int deg = 0; deg < 6; deg++)
+                CaixaGirada(pai, "Composto_Torre_Degrau",
+                    new Vector3(torre.x + 1.0f,
+                        yT + 0.45f + deg * 0.52f, torre.y),
+                    new Vector3(0.55f, 0.07f, 0.22f), 0f,
+                    madeira * 1.15f);
+            CaixaGirada(pai, "Composto_Torre_Antena",
+                new Vector3(torre.x + 0.65f, yT + 6.0f,
+                    torre.y + 0.65f),
+                new Vector3(0.05f, 1.9f, 0.05f), 0f,
+                new Color(0.20f, 0.22f, 0.25f));
+            CaixaGirada(pai, "Composto_Torre_Luz",
+                new Vector3(torre.x + 0.65f, yT + 6.98f,
+                    torre.y + 0.65f),
+                new Vector3(0.16f, 0.16f, 0.16f), 0f,
+                new Color(1f, 0.25f, 0.18f));
             ObstaculosOrbit.RegistrarDecoracao(
                 new Vector3(torre.x, yT, torre.y), 1.2f);
         }
@@ -7297,7 +7370,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             renderEstrada.shadowCastingMode =
                 UnityEngine.Rendering.ShadowCastingMode.Off;
             renderEstrada.receiveShadows = true;
-            if (indiceMapa != 2 && indiceMapa != 4)
+            if (indiceMapa != 0 && indiceMapa != 2 && indiceMapa != 4)
                 CriarSulcosEstrada(pai, centros, larguraEstrada, numero, indiceMapa);
 
             // v13: pedra grande encostada na curva (o motivo do
@@ -7635,9 +7708,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         switch (tipo)
         {
-            case TipoDecoracao.Arvore: return 4.6f;
-            case TipoDecoracao.Pinheiro: return 5.4f;
-            case TipoDecoracao.Arbusto: return 1.3f;
+            case TipoDecoracao.Arvore: return 5.2f;
+            case TipoDecoracao.Pinheiro: return 6.2f;
+            case TipoDecoracao.Arbusto: return 1.45f;
             case TipoDecoracao.Pedra: return 1.8f;
             case TipoDecoracao.Cacto: return 2.9f;
             case TipoDecoracao.Osso: return 2.4f;
@@ -7853,18 +7926,68 @@ public class MapaTerrenoOrbit : MonoBehaviour
             if (indiceMapa == 2 && pedra) escala *= 0.72f;
             if (indiceMapa == 2 && tipo == TipoDecoracao.Ruina)
                 altura = 2.3f;
+            // Variacao de tom/tamanho por numero (26/12):
+            // nenhuma arvore/pedra igual a vizinha.
+            float variacao = 0.88f
+                + (Mathf.Abs(numero * 37) % 10) / 10f * 0.34f;
+            bool tingir = tipo == TipoDecoracao.Arvore
+                || tipo == TipoDecoracao.Pinheiro
+                || tipo == TipoDecoracao.Pedra;
+            Color tomVar = pedra
+                ? Color.Lerp(new Color(0.72f, 0.70f, 0.66f),
+                    new Color(0.92f, 0.88f, 0.80f),
+                    (Mathf.Abs(numero * 53) % 10) / 10f)
+                : Color.Lerp(new Color(0.78f, 0.95f, 0.72f),
+                    new Color(1.05f, 1.02f, 0.82f),
+                    (Mathf.Abs(numero * 53) % 10) / 10f);
             GameObject modelo = ModeloOrbit.PlugarEmPosicao(pai, arquivo, posicao, rotacaoY,
                 new ModeloOrbit.Opcoes
                 {
                     nomeSuporte = tipo.ToString() + "_" + numero,
-                    tamanhoAlvo = pedra ? 2.3f * escala : altura * escala,
+                    tamanhoAlvo = (pedra ? 2.6f : altura) * escala * variacao,
                     usarAltura = !pedra,
                     ancoragem = ModeloOrbit.Ancoragem.Base,
-                    deslocamentoY = pedra ? (indiceMapa == 2 ? -0.55f : -0.38f) * escala
+                    deslocamentoY = pedra ? (indiceMapa == 2 ? -0.50f : -0.30f) * escala
                         : tipo == TipoDecoracao.Cristal ? -0.42f * escala : 0f,
-                    giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                    giroYGraus = ModeloOrbit.AjusteGiro.Decoracao,
+                    aplicarTint = tingir,
+                    corTint = tomVar,
+                    forcaTint = 0.18f
                 });
-            if (modelo != null) return;
+            if (modelo != null)
+            {
+                // Companheiro na base (Media/Alta, 1 em 3):
+                // arbusto/pedrinha encostado assenta a arvore/
+                // pedra no chao, sem obstaculo novo.
+                OpcoesOrbit.GarantirCarregado();
+                if (tingir && numero % 3 == 0
+                    && OpcoesOrbit.qualidadeGrafica >= 1)
+                {
+                    float ang = numero * 2.39f;
+                    Vector3 posComp = posicao + new Vector3(
+                        Mathf.Cos(ang) * 1.45f, 0f,
+                        Mathf.Sin(ang) * 1.45f);
+                    posComp.y = AlturaSolo(posComp);
+                    TipoDecoracao tipoComp = pedra
+                        ? TipoDecoracao.Pedra
+                        : TipoDecoracao.Arbusto;
+                    string arqComp = ArquivoDecoracao(
+                        tipoComp, indiceMapa, numero + 7);
+                    if (arqComp != null)
+                        ModeloOrbit.PlugarEmPosicao(pai, arqComp,
+                            posComp, numero * 47f,
+                            new ModeloOrbit.Opcoes
+                            {
+                                nomeSuporte = "Companheiro_" + numero,
+                                tamanhoAlvo = pedra ? 0.95f : 0.85f,
+                                usarAltura = !pedra,
+                                ancoragem = ModeloOrbit.Ancoragem.Base,
+                                deslocamentoY = pedra ? -0.12f : 0f,
+                                giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
+                            });
+                }
+                return;
+            }
         }
 
         // Sem modelo geometrico primitivo (25/12 21:25: trocar
@@ -7914,7 +8037,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float dy = y / (float)tamanho - 0.5f;
                 float raioPx = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
                 float alfa = (1f - Mathf.SmoothStep(0.25f, 1f, raioPx))
-                           * 0.34f;
+                           * 0.40f;
                 pixels[y * tamanho + x] =
                     new Color(0.05f, 0.07f, 0.04f, alfa);
             }
