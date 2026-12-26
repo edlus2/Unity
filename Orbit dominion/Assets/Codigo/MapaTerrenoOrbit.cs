@@ -2384,7 +2384,15 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                                  forcaNormalTerreno, false);
         normalTerreno.name = "Normal_Terreno_Mapa" + (indiceMapa + 1);
 
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        // v27 (26/12 20:32, foto ainda teal): chao do Mapa 1
+        // UNLIT -- a pintura assada (grama procedural verde)
+        // aparece EXATAMENTE como pintada, sem luz ambiente
+        // azulada, sombra ou reflexo tingindo o campo p/ teal.
+        // Garantia de cor: o que esta na textura e o que se ve.
+        // Outros biomas seguem Lit (sombra/relevo como antes).
+        Shader shader = indiceMapa == 0
+            ? Shader.Find("Universal Render Pipeline/Unlit") : null;
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
         Material material = new Material(shader) { name = "Material_Terreno_Mapa" + (indiceMapa + 1) };
 
@@ -2635,7 +2643,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
         material.SetOverrideTag("RenderType", "Opaque");
         material.renderQueue = -1;
-        Debug.Log("[Orbit] Chao v26: gramaProceduralSemFoto fotoDireta=" + fotoDireta
+        Debug.Log("[Orbit] Chao v27: UNLIT gramaProceduralSemFoto fotoDireta=" + fotoDireta
             + " base=" + texturaBase.name + " "
             + texturaBase.width + "x" + texturaBase.height
             + " escala=" + material.mainTextureScale
@@ -3365,7 +3373,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float manchaGrande = RuidoPeriodicoXY(u * 4f, v * 4f, 4, 4, 727 + indiceMapa);
 
                 Color corBaseEstrada = asfalto
-                    ? new Color(0.145f, 0.155f, 0.175f) // asfalto cinza-azulado
+                    ? new Color(0.24f, 0.25f, 0.28f) // v27 asfalto cinza legivel no unlit (0,145 lia preto)
                     : Color.Lerp(corTerraEscura, corTerra, 0.55f); // terra batida
                 Color cor = corBaseEstrada * (0.74f + meso * 0.52f);
                 cor *= 0.80f + manchaGrande * 0.42f; // trechos claros/escuros ao longo
@@ -3645,11 +3653,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // textura o produto e o asfalto com faixa; sem
         // textura a rua continua escura, nunca bege.
         Color tintaEstrada = asfalto
-            ? new Color(0.16f, 0.17f, 0.19f)
+            ? Color.white // v27: pixels crus do asfalto, sem normalizar
             : pixelsEstradaExterna != null
             ? Color.white
             : Color.Lerp(corTerra, Color.white, 0.18f);
-        if (pixelsEstradaExterna == null)
+        if (pixelsEstradaExterna == null && !asfalto)
         {
             for (int i = 0; i < pixels.Length; i++)
             {
@@ -3725,7 +3733,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
             Debug.LogWarning("[Orbit] Estrada v10: SEM foto (pixels="
                 + (pixelsEstradaExterna != null) + ") usando gerada por codigo com sulcos em geometria");
 
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        // v27: fita de asfalto UNLIT com tinta branca e pixels
+        // crus -- na foto v26 a rua saiu PRETA (tinta escura x
+        // textura normalizada x luz baixa). Unlit mostra o
+        // asfalto cinza com faixa branca/amarela como pintado.
+        Shader shader = asfalto
+            ? Shader.Find("Universal Render Pipeline/Unlit") : null;
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
         Material material = new Material(shader) { name = "Material_Estrada_Mapa" + (indiceMapa + 1) };
         // URP Lit usa _BaseMap; liga todos os nomes + transform 1:1
@@ -3825,7 +3839,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // liso dos dois lados). A borda da foto ja e grama/terra e
         // dissolve no chao sem faixa lateral.
         Material materialAcostamento = null;
-        Debug.Log("[Orbit] Estrada v26: Mapa 1 asfalto escuro com faixa branca/amarela (tinta escura), outros terra (Mapa "
+        Debug.Log("[Orbit] Estrada v27: Mapa 1 asfalto UNLIT cinza com faixa branca/amarela (pixels crus, tinta branca), outros terra (Mapa "
             + (indiceMapa + 1) + ")");
         aoProgredir?.Invoke(1f, "Estradas prontas!");
         aoConcluir?.Invoke(material, materialAcostamento);
@@ -5107,8 +5121,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v26: rio SO nos dois riachos descendo, campo = grama procedural verde SEM foto externa do chao, "
-            + "estrada de asfalto escuro (tinta escura na fita, nunca bege) -- ver tambem o log Chao v26.");
+        Debug.Log("[Orbit] Mapa1 v27: rio SO nos dois riachos descendo, chao e estrada UNLIT (cor exatamente como pintada, sem luz tingindo), "
+            + "campo = grama procedural verde, asfalto cinza com faixa -- ver logs Chao v27/Estrada v27.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
