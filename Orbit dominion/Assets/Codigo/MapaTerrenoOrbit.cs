@@ -4447,70 +4447,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
+        Debug.Log("[Orbit] Mapa1 v6: muros e grades dos "
+            + "cercados removidos, bases abertas.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
             MeiasMedidasComposto(central, out float hx, out float hz);
             float cx = casinha.x, cz = casinha.z;
-            const float portao = 3.0f; // meia abertura (estrada 5 m)
-            bool centroMapa = !central
-                && Mathf.Abs(cx) < 6f && Mathf.Abs(cz) < 6f;
-            // Lados abertos por papel da base (ver comentario).
-            bool abreLeste, abreOeste, abreNorte, abreSul;
-            if (central)
-            {
-                abreLeste = cx < 0f;  // frente p/ o centro
-                abreOeste = cx > 0f;
-                abreNorte = true;
-                abreSul = true;
-            }
-            else if (centroMapa)
-            {
-                abreLeste = true;
-                abreOeste = true;
-                abreNorte = false;
-                abreSul = false;
-            }
-            else
-            {
-                abreLeste = cx < 0f;
-                abreOeste = cx > 0f;
-                abreNorte = cz < 0f;
-                abreSul = cz > 0f;
-            }
-            // Cada lado: aberto = dois lances + pilares do
-            // portao; fechado = lance inteiro, sem abertura.
-            // Norte/Sul correm ao longo de X; Leste/Oeste, de Z.
-            foreach (int lado in new[]
-                { LadoNorte, LadoSul, LadoLeste, LadoOeste })
-            {
-                bool aberto = lado == LadoNorte ? abreNorte
-                    : lado == LadoSul ? abreSul
-                    : lado == LadoLeste ? abreLeste : abreOeste;
-                Vector2 n = NormalLado(lado);
-                Vector2 meioLado = new Vector2(cx + n.x * hx,
-                    cz + n.y * hz);
-                Vector2 tangente = new Vector2(-n.y, n.x);
-                float meia = (lado == LadoNorte || lado == LadoSul)
-                    ? hx : hz;
-                Vector2 pontaA = meioLado - tangente * meia;
-                Vector2 pontaB = meioLado + tangente * meia;
-                if (!aberto)
-                {
-                    LanceCercaPlanicie(pai, pontaA, pontaB);
-                    continue;
-                }
-                LanceCercaPlanicie(pai, pontaA,
-                    meioLado - tangente * portao);
-                LanceCercaPlanicie(pai,
-                    meioLado + tangente * portao, pontaB);
-                float giro = Mathf.Atan2(n.x, n.y)
-                    * Mathf.Rad2Deg;
-                PilarPortaoPlanicie(pai,
-                    meioLado - tangente * (portao + 0.15f), giro);
-                PilarPortaoPlanicie(pai,
-                    meioLado + tangente * (portao + 0.15f), giro);
-            }
+            // MUROS REMOVIDOS (26/12 09:01, foto dele:
+            // "grades feias" e depois "tirar muros antes"):
+            // nao nasce mais muro de concreto, grade sobre o
+            // muro, pilar de portao nem barreira em volta das
+            // bases do Mapa 1. As estradas/entradas continuam
+            // como estao e os props do composto (caixas,
+            // barris, poste, torre) ficam. LanceCercaPlanicie/
+            // GradeSobreMuro/PilarPortaoPlanicie ficam dormentes
+            // (sem chamada) p/ nao arriscar quebrar outra coisa.
             // Caixas empilhadas num canto, barris no outro.
             float cantoX = cx + (cx <= 0f ? hx - 1.7f : -hx + 1.7f);
             float cantoZ = cz + hz - 1.6f;
