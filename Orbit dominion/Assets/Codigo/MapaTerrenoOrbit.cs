@@ -1079,12 +1079,55 @@ public class MapaTerrenoOrbit : MonoBehaviour
     }
 
 
-    // Rede de estradas do Mapa 1 igual a referencia: avenida
-    // central ligando as duas centrais pelo posto do meio, cada
-    // central ligando nos seus dois postos, cada posto ligando
-    // no centro e os postos de cima/baixo ligando entre si em
-    // arco -- lacos organizados e simetricos, estrada chegando
-    // em TODAS as 7 bases (2 centrais + 5 neutras).
+    // Lados do cercado de concreto do Mapa 1. A estrada SO
+    // entra pelo portao aberto do lado certo (foto 25/12
+    // 22:13: a rede ligava centro a centro e a rua cruzava o
+    // muro fora da entrada). Fundos fechados: central fecha
+    // atras (lado de fora do mapa) e abre frente + lados;
+    // posto neutro fecha os dois lados de tras (voltados para
+    // fora) e abre os da frente/lados; posto do centro abre
+    // esquerda/direita, por onde a avenida e as diagonais
+    // chegam. CriarCompostosPlanicie usa a MESMA regra de
+    // lados abertos: todo portao aberto tem estrada e nenhuma
+    // estrada cruza lado fechado.
+    private const int LadoLeste = 0;
+    private const int LadoOeste = 1;
+    private const int LadoNorte = 2;
+    private const int LadoSul = 3;
+
+    private static Vector2 NormalLado(int lado)
+    {
+        return lado == LadoLeste ? Vector2.right
+            : lado == LadoOeste ? Vector2.left
+            : lado == LadoNorte ? Vector2.up
+            : Vector2.down;
+    }
+
+    // Meias medidas do cercado (mesmas em CriarCompostosPlanicie).
+    private static void MeiasMedidasComposto(bool central,
+        out float hx, out float hz)
+    {
+        hx = central ? 10.5f : 9f;
+        hz = central ? 8.5f : 7.5f;
+    }
+
+    private static Vector2 PontoPortaoPlanicie(Vector2 centro,
+        bool central, int lado)
+    {
+        MeiasMedidasComposto(central, out float hx, out float hz);
+        Vector2 n = NormalLado(lado);
+        return centro + new Vector2(n.x * hx, n.y * hz);
+    }
+
+    // Rede de estradas do Mapa 1 igual a referencia, mas cada
+    // trecho sai/entra pelo portao designado: avenida pela
+    // frente das centrais e pelos lados do posto central,
+    // central->posto pelos lados (norte/sul) das centrais
+    // entrando pelo lado do posto voltado para ela, posto->
+    // centro e anel de cima/baixo pelos lados leste/oeste.
+    // Dentro do cercado a rua vai reta do centro ate o portao;
+    // fora, a curva sai perpendicular ao muro (controle na
+    // direcao da normal) para nao cortar o canto do cercado.
     private static List<Vector2[]> MontarEstradasPlanicie(
         List<Vector2> pontos)
     {
@@ -1112,27 +1155,43 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (centro < 0 || postoLT < 0 || postoLB < 0 ||
             postoRT < 0 || postoRB < 0)
             return trechos;
-        // (de, para, arco lateral): arco positivo curva para a
-        // esquerda do sentido; aneis de cima/baixo arqueiam
-        // para fora, avenida e diagonais so um respiro.
         int[] de = { centralL, centralR, centralL, centralL,
             centralR, centralR, postoLT, postoLB, postoRT,
             postoRB, postoLT, postoLB };
         int[] para = { centro, centro, postoLT, postoLB,
             postoRT, postoRB, centro, centro, centro, centro,
             postoRT, postoRB };
-        float[] arco = { 2.5f, 2.5f, 4f, -4f, -4f, 4f,
-            3f, -3f, -3f, 3f, 7f, -7f };
+        int[] ladoDe = { LadoLeste, LadoOeste, LadoNorte,
+            LadoSul, LadoNorte, LadoSul, LadoLeste, LadoLeste,
+            LadoOeste, LadoOeste, LadoLeste, LadoLeste };
+        int[] ladoPara = { LadoOeste, LadoLeste, LadoSul,
+            LadoNorte, LadoSul, LadoNorte, LadoOeste, LadoOeste,
+            LadoLeste, LadoLeste, LadoOeste, LadoOeste };
+        float[] arco = { 0f, 0f, 3f, -3f, -3f, 3f,
+            2f, -2f, -2f, 2f, 5f, -5f };
         for (int k = 0; k < de.Length; k++)
         {
             Vector2 a = pontos[de[k]], b = pontos[para[k]];
-            Vector2 dir = (b - a).normalized;
+            bool centralA = de[k] == centralL || de[k] == centralR;
+            bool centralB = para[k] == centralL || para[k] == centralR;
+            Vector2 portaoA = PontoPortaoPlanicie(a, centralA,
+                ladoDe[k]);
+            Vector2 portaoB = PontoPortaoPlanicie(b, centralB,
+                ladoPara[k]);
+            Vector2 nA = NormalLado(ladoDe[k]);
+            Vector2 nB = NormalLado(ladoPara[k]);
+            float len = Vector2.Distance(portaoA, portaoB);
+            float alcance = Mathf.Clamp(len * 0.30f, 7f, 20f);
+            Vector2 dir = (portaoB - portaoA).normalized;
             Vector2 perp = new Vector2(-dir.y, dir.x);
-            float len = Vector2.Distance(a, b);
-            trechos.Add(CurvaBezier(a,
-                a + dir * len * 0.32f + perp * arco[k],
-                b - dir * len * 0.32f + perp * arco[k],
-                b, 14));
+            Vector2[] curva = CurvaBezier(portaoA,
+                portaoA + nA * alcance + perp * arco[k],
+                portaoB + nB * alcance + perp * arco[k],
+                portaoB, 16);
+            List<Vector2> caminho = new List<Vector2> { a };
+            caminho.AddRange(curva);
+            caminho.Add(b);
+            trechos.Add(caminho.ToArray());
         }
         return trechos;
     }
@@ -4005,6 +4064,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static void CaixaGirada(Transform pai, string nome,
         Vector3 posicao, Vector3 escala, float giroYGraus, Color cor)
     {
+        CaixaGiradaMaterial(pai, nome, posicao, escala, giroYGraus,
+            MaterialEstrutura(cor));
+    }
+
+    private static void CaixaGiradaMaterial(Transform pai, string nome,
+        Vector3 posicao, Vector3 escala, float giroYGraus,
+        Material material)
+    {
         GameObject caixa = GameObject.CreatePrimitive(PrimitiveType.Cube);
         caixa.name = nome;
         caixa.transform.SetParent(pai, false);
@@ -4012,25 +4079,149 @@ public class MapaTerrenoOrbit : MonoBehaviour
         caixa.transform.rotation = Quaternion.Euler(0f, giroYGraus, 0f);
         caixa.transform.localScale = escala;
         MeshRenderer mr = caixa.GetComponent<MeshRenderer>();
-        if (mr != null) mr.sharedMaterial = MaterialEstrutura(cor);
+        if (mr != null) mr.sharedMaterial = material;
         Collider col = caixa.GetComponent<Collider>();
         if (col != null) Destroy(col);
     }
 
+    // Concreto com textura procedural (foto 25/12 22:13: "os
+    // muros eram de concreto"): ruido fino, manchas, riscos
+    // verticais de escorrimento e junta horizontal de forma.
+    // Uma textura so, tingida por tom (painel/pilar/capa).
+    private static Texture2D texturaConcreto;
+    private static readonly Dictionary<Color, Material>
+        materiaisConcreto = new Dictionary<Color, Material>();
 
-    // Lance de paliçada FECHADA entre dois pontos (foto
-    // 25/12 22:07: cerca de travessas lia aberta, diferente
-    // da referencia): base de pedra + painel de madeira
-    // continuo com trilhos e postes, seguindo o relevo em
-    // segmentos curtos. Painel em pecas de ~2,2 m (nao tronco
-    // a tronco) para nao pesar no Xbox.
+    private static Material MaterialConcreto(Color tom)
+    {
+        if (materiaisConcreto.TryGetValue(tom, out Material pronto)
+            && pronto != null)
+            return pronto;
+        if (texturaConcreto == null)
+        {
+            const int L = 128;
+            texturaConcreto = new Texture2D(L, L,
+                TextureFormat.RGB24, true)
+            { name = "Concreto_Muro",
+              wrapMode = TextureWrapMode.Repeat };
+            Color[] pixels = new Color[L * L];
+            for (int y = 0; y < L; y++)
+            for (int x = 0; x < L; x++)
+            {
+                float ruido = Mathf.PerlinNoise(x * 0.11f + 7f,
+                    y * 0.11f + 3f);
+                float fino = Mathf.PerlinNoise(x * 0.55f + 21f,
+                    y * 0.55f + 13f);
+                float mancha = Mathf.PerlinNoise(x * 0.03f + 31f,
+                    y * 0.03f + 17f);
+                float v = 0.82f + ruido * 0.16f + fino * 0.10f
+                    - Mathf.SmoothStep(0.62f, 0.85f, mancha) * 0.14f;
+                // Escorrimento vertical perto da base.
+                float escorre = Mathf.PerlinNoise(x * 0.35f + 43f,
+                    2f) * (1f - y / (float)L);
+                v -= Mathf.SmoothStep(0.55f, 0.8f, escorre) * 0.12f;
+                // Junta horizontal da forma no meio do painel.
+                if (Mathf.Abs(y - L / 2) <= 1) v *= 0.78f;
+                pixels[y * L + x] = new Color(v, v, v * 1.01f);
+            }
+            texturaConcreto.SetPixels(pixels);
+            texturaConcreto.Apply(true);
+        }
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        Material m = new Material(shader) { name = "Material_Concreto" };
+        m.color = tom;
+        m.mainTexture = texturaConcreto;
+        if (m.HasProperty("_BaseMap"))
+            m.SetTexture("_BaseMap", texturaConcreto);
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", tom);
+        if (m.HasProperty("_Smoothness"))
+            m.SetFloat("_Smoothness", 0.18f);
+        materiaisConcreto[tom] = m;
+        return m;
+    }
+
+
+    // Lance de MURO DE CONCRETO fechado entre dois pontos
+    // (foto 25/12 22:13: "os muros eram de concreto", nao
+    // palicada de madeira marrom): sapata escura, painel de
+    // concreto texturizado, capa clara por cima e pilar de
+    // concreto a cada duas pecas, seguindo o relevo em
+    // segmentos de ~2,75 m para nao pesar no Xbox.
+    // Modelos do Drive (25/12 22:25, ele: "adicionar os
+    // que voce pediu"): Concrete Props Pack A_Wall/Barrier
+    // e Water URP, recortados no zip
+    // OrbitDominion_ConcretoAguaDrive.zip (extrair dentro
+    // de Orbit dominion). Sem o zip, muro/agua procedurais.
+    private static GameObject prefabMuroConcreto;
+    private static GameObject prefabBarreiraConcreto;
+    private static bool concretoDriveProcurado;
+
+    private static void ProcurarConcretoDrive()
+    {
+        if (concretoDriveProcurado) return;
+        concretoDriveProcurado = true;
+        prefabMuroConcreto = Resources.Load<GameObject>(
+            "Modelos3D/Decoracoes/AssetsNovosFree/ConcretoAgua/A_Wall");
+        prefabBarreiraConcreto = Resources.Load<GameObject>(
+            "Modelos3D/Decoracoes/AssetsNovosFree/ConcretoAgua/Barrier");
+    }
+
     private static void LanceCercaPlanicie(Transform pai,
-        Vector2 a, Vector2 b, Color corMadeira)
+        Vector2 a, Vector2 b)
     {
         float comprimento = Vector2.Distance(a, b);
+        if (comprimento < 0.4f) return;
+        ProcurarConcretoDrive();
+        if (prefabMuroConcreto != null)
+        {
+            // A_Wall do Concrete Props: painel de ~3,99 m de
+            // comprimento x ~3,98 m de altura (centro na
+            // origem). Escala uniforme por segmento de
+            // ~2,2 m (altura ~2,2 m, sem deformar o modelo),
+            // seguindo o relevo; comprimento do modelo corre
+            // no X local, por isso giro - 90.
+            int pecas = Mathf.Max(1,
+                Mathf.RoundToInt(comprimento / 2.2f));
+            float giroMuro = Mathf.Atan2(b.x - a.x, b.y - a.y)
+                * Mathf.Rad2Deg;
+            for (int i = 0; i < pecas; i++)
+            {
+                Vector2 meio = Vector2.Lerp(a, b,
+                    (i + 0.5f) / pecas);
+                float seg = comprimento / pecas;
+                float escala = seg / 3.99f;
+                float y = AlturaSolo(
+                    new Vector3(meio.x, 0f, meio.y));
+                GameObject muro = Object.Instantiate(
+                    prefabMuroConcreto, pai);
+                muro.name = "Composto_Muro_ConcreteProps";
+                muro.transform.position = new Vector3(
+                    meio.x, y + seg * 0.5f - 0.06f, meio.y);
+                muro.transform.rotation = Quaternion.Euler(
+                    0f, giroMuro - 90f, 0f);
+                muro.transform.localScale =
+                    Vector3.one * escala;
+                foreach (Collider col in
+                    muro.GetComponentsInChildren<Collider>(true))
+                    Destroy(col);
+            }
+            return;
+        }
         int segmentos = Mathf.Max(1,
-            Mathf.RoundToInt(comprimento / 2.2f));
-        Color pedra = new Color(0.48f, 0.46f, 0.42f);
+            Mathf.RoundToInt(comprimento / 2.75f));
+        Material painel = MaterialConcreto(
+            new Color(0.66f, 0.67f, 0.68f));
+        Material painelAlt = MaterialConcreto(
+            new Color(0.60f, 0.61f, 0.62f));
+        Material sapata = MaterialConcreto(
+            new Color(0.44f, 0.45f, 0.46f));
+        Material capa = MaterialConcreto(
+            new Color(0.80f, 0.81f, 0.82f));
+        Material pilar = MaterialConcreto(
+            new Color(0.54f, 0.55f, 0.56f));
+        float giro = Mathf.Atan2(b.x - a.x, b.y - a.y)
+            * Mathf.Rad2Deg;
         for (int i = 0; i < segmentos; i++)
         {
             Vector2 p0 = Vector2.Lerp(a, b, i / (float)segmentos);
@@ -4038,47 +4229,84 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 (i + 1) / (float)segmentos);
             Vector2 meio = (p0 + p1) * 0.5f;
             float y = AlturaSolo(new Vector3(meio.x, 0f, meio.y));
-            float giro = Mathf.Atan2(p1.x - p0.x, p1.y - p0.y)
-                * Mathf.Rad2Deg;
-            float seg = Vector2.Distance(p0, p1) + 0.06f;
-            float tom = (i % 2 == 0) ? 1f : 0.88f;
-            // Base de pedra.
-            CaixaGirada(pai, "Composto_Muro_Pedra",
-                new Vector3(meio.x, y + 0.26f, meio.y),
-                new Vector3(0.42f, 0.52f, seg), giro, pedra * tom);
-            // Painel de madeira fechado.
-            CaixaGirada(pai, "Composto_Palicada",
-                new Vector3(meio.x, y + 1.02f, meio.y),
-                new Vector3(0.24f, 1.05f, seg), giro,
-                corMadeira * tom);
-            // Trilho superior.
-            CaixaGirada(pai, "Composto_Palicada_Trilho",
-                new Vector3(meio.x, y + 1.58f, meio.y),
-                new Vector3(0.32f, 0.12f, seg), giro,
-                corMadeira * 1.18f);
-        }
-        int postes = Mathf.Max(2,
-            Mathf.RoundToInt(comprimento / 2.2f));
-        for (int i = 0; i <= postes; i++)
-        {
-            Vector2 poste = Vector2.Lerp(a, b, i / (float)postes);
-            float y = AlturaSolo(new Vector3(poste.x, 0f, poste.y));
-            float giro = Mathf.Atan2(b.x - a.x, b.y - a.y)
-                * Mathf.Rad2Deg;
-            CaixaGirada(pai, "Composto_Palicada_Poste",
-                new Vector3(poste.x, y + 0.85f, poste.y),
-                new Vector3(0.30f, 1.70f, 0.30f), giro,
-                corMadeira * 0.82f);
+            float seg = Vector2.Distance(p0, p1) + 0.05f;
+            CaixaGiradaMaterial(pai, "Composto_Muro_Sapata",
+                new Vector3(meio.x, y + 0.20f, meio.y),
+                new Vector3(0.52f, 0.42f, seg), giro, sapata);
+            CaixaGiradaMaterial(pai, "Composto_Muro_Concreto",
+                new Vector3(meio.x, y + 0.95f, meio.y),
+                new Vector3(0.34f, 1.12f, seg), giro,
+                i % 2 == 0 ? painel : painelAlt);
+            CaixaGiradaMaterial(pai, "Composto_Muro_Capa",
+                new Vector3(meio.x, y + 1.56f, meio.y),
+                new Vector3(0.48f, 0.13f, seg), giro, capa);
+            // Pilar na junta a cada duas pecas (e no fim).
+            if (i % 2 == 0 || i == segmentos - 1)
+            {
+                Vector2 pp = i == segmentos - 1 ? p1 : p0;
+                float yp = AlturaSolo(
+                    new Vector3(pp.x, 0f, pp.y));
+                CaixaGiradaMaterial(pai, "Composto_Muro_Pilar",
+                    new Vector3(pp.x, yp + 0.88f, pp.y),
+                    new Vector3(0.50f, 1.78f, 0.50f), giro, pilar);
+                CaixaGiradaMaterial(pai, "Composto_Muro_PilarCapa",
+                    new Vector3(pp.x, yp + 1.82f, pp.y),
+                    new Vector3(0.62f, 0.13f, 0.62f), giro, capa);
+            }
         }
     }
 
-    // Cercado organizado em volta de cada base do Mapa 1,
-    // como na referencia: retangulo de cerca de madeira com
-    // portao no meio dos 4 lados (a estrada/tropa entra sem
-    // atravessar cerca desenhada), caixas e barris nos cantos
-    // e torre de vigia num canto. Cerca e so visual (quem
-    // bloqueia continua sendo base/obstaculo de sempre);
-    // caixa/barril registram obstaculo pequeno no canto.
+    // Pilar de portao: marca a entrada aberta dos dois lados
+    // da abertura, um pouco mais alto que o muro, com capa e
+    // faixa de sinalizacao na cor do lado (ambar neutro).
+    private static void PilarPortaoPlanicie(Transform pai,
+        Vector2 pos, float giro)
+    {
+        float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y));
+        ProcurarConcretoDrive();
+        if (prefabBarreiraConcreto != null)
+        {
+            // Barrier do Concrete Props (~1,76 x 0,90 m) na
+            // base do pilar do portao, ao longo do muro:
+            // leitura de checkpoint na entrada aberta.
+            GameObject barreira = Object.Instantiate(
+                prefabBarreiraConcreto, pai);
+            barreira.name = "Composto_Portao_Barrier";
+            barreira.transform.position =
+                new Vector3(pos.x, y + 0.52f, pos.y);
+            barreira.transform.rotation =
+                Quaternion.Euler(0f, giro, 0f);
+            barreira.transform.localScale =
+                Vector3.one * 1.15f;
+            foreach (Collider col in
+                barreira.GetComponentsInChildren<Collider>(true))
+                Destroy(col);
+        }
+        CaixaGiradaMaterial(pai, "Composto_Portao_Pilar",
+            new Vector3(pos.x, y + 1.02f, pos.y),
+            new Vector3(0.58f, 2.05f, 0.58f), giro,
+            MaterialConcreto(new Color(0.56f, 0.57f, 0.58f)));
+        CaixaGiradaMaterial(pai, "Composto_Portao_Capa",
+            new Vector3(pos.x, y + 2.10f, pos.y),
+            new Vector3(0.74f, 0.15f, 0.74f), giro,
+            MaterialConcreto(new Color(0.82f, 0.83f, 0.84f)));
+        CaixaGirada(pai, "Composto_Portao_Faixa",
+            new Vector3(pos.x, y + 1.72f, pos.y),
+            new Vector3(0.62f, 0.20f, 0.62f), giro,
+            new Color(0.92f, 0.68f, 0.18f));
+    }
+
+    // Cercado de MURO DE CONCRETO em volta de cada base do
+    // Mapa 1, como na referencia (foto 25/12 22:13): fundo
+    // FECHADO e entradas so onde a estrada chega. Central:
+    // tras fechado (lado de fora), frente e lados abertos.
+    // Posto neutro: os dois lados de tras (para fora)
+    // fechados, frente/lados voltados ao centro abertos.
+    // Posto do centro: esquerda/direita abertos (avenida e
+    // diagonais), cima/baixo fechados. Mesma regra dos
+    // portoes de MontarEstradasPlanicie. Muro e visual (quem
+    // bloqueia continua base/obstaculo); caixa/barril
+    // registram obstaculo pequeno no canto.
     private static void CriarCompostosPlanicie(Transform pai,
         List<Vector3> casinhas)
     {
@@ -4094,29 +4322,66 @@ public class MapaTerrenoOrbit : MonoBehaviour
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
-            float hx = central ? 10.5f : 9f;
-            float hz = central ? 8.5f : 7.5f;
+            MeiasMedidasComposto(central, out float hx, out float hz);
             float cx = casinha.x, cz = casinha.z;
-            const float portao = 2.7f; // meia abertura do portao
-            // Lados de cima/baixo (lances ao longo de X).
-            foreach (float sz in new[] { -1f, 1f })
+            const float portao = 3.0f; // meia abertura (estrada 5 m)
+            bool centroMapa = !central
+                && Mathf.Abs(cx) < 6f && Mathf.Abs(cz) < 6f;
+            // Lados abertos por papel da base (ver comentario).
+            bool abreLeste, abreOeste, abreNorte, abreSul;
+            if (central)
             {
-                LanceCercaPlanicie(pai,
-                    new Vector2(cx - hx, cz + sz * hz),
-                    new Vector2(cx - portao, cz + sz * hz), madeira);
-                LanceCercaPlanicie(pai,
-                    new Vector2(cx + portao, cz + sz * hz),
-                    new Vector2(cx + hx, cz + sz * hz), madeira);
+                abreLeste = cx < 0f;  // frente p/ o centro
+                abreOeste = cx > 0f;
+                abreNorte = true;
+                abreSul = true;
             }
-            // Lados esquerdo/direito (lances ao longo de Z).
-            foreach (float sx in new[] { -1f, 1f })
+            else if (centroMapa)
             {
+                abreLeste = true;
+                abreOeste = true;
+                abreNorte = false;
+                abreSul = false;
+            }
+            else
+            {
+                abreLeste = cx < 0f;
+                abreOeste = cx > 0f;
+                abreNorte = cz < 0f;
+                abreSul = cz > 0f;
+            }
+            // Cada lado: aberto = dois lances + pilares do
+            // portao; fechado = lance inteiro, sem abertura.
+            // Norte/Sul correm ao longo de X; Leste/Oeste, de Z.
+            foreach (int lado in new[]
+                { LadoNorte, LadoSul, LadoLeste, LadoOeste })
+            {
+                bool aberto = lado == LadoNorte ? abreNorte
+                    : lado == LadoSul ? abreSul
+                    : lado == LadoLeste ? abreLeste : abreOeste;
+                Vector2 n = NormalLado(lado);
+                Vector2 meioLado = new Vector2(cx + n.x * hx,
+                    cz + n.y * hz);
+                Vector2 tangente = new Vector2(-n.y, n.x);
+                float meia = (lado == LadoNorte || lado == LadoSul)
+                    ? hx : hz;
+                Vector2 pontaA = meioLado - tangente * meia;
+                Vector2 pontaB = meioLado + tangente * meia;
+                if (!aberto)
+                {
+                    LanceCercaPlanicie(pai, pontaA, pontaB);
+                    continue;
+                }
+                LanceCercaPlanicie(pai, pontaA,
+                    meioLado - tangente * portao);
                 LanceCercaPlanicie(pai,
-                    new Vector2(cx + sx * hx, cz - hz),
-                    new Vector2(cx + sx * hx, cz - portao), madeira);
-                LanceCercaPlanicie(pai,
-                    new Vector2(cx + sx * hx, cz + portao),
-                    new Vector2(cx + sx * hx, cz + hz), madeira);
+                    meioLado + tangente * portao, pontaB);
+                float giro = Mathf.Atan2(n.x, n.y)
+                    * Mathf.Rad2Deg;
+                PilarPortaoPlanicie(pai,
+                    meioLado - tangente * (portao + 0.15f), giro);
+                PilarPortaoPlanicie(pai,
+                    meioLado + tangente * (portao + 0.15f), giro);
             }
             // Caixas empilhadas num canto, barris no outro.
             float cantoX = cx + (cx <= 0f ? hx - 1.7f : -hx + 1.7f);
@@ -4194,30 +4459,43 @@ public class MapaTerrenoOrbit : MonoBehaviour
             + (baseX < 0f ? 0.7f : 2.4f)) * 4.5f;
     }
 
-    // Fita plana seguindo o relevo (margem ou agua do riacho).
-    private static void FitaRiachoPlanicie(Transform pai,
+    // Fita seguindo o relevo (margem/leito) ou em nivel
+    // plano (agua: as duas bordas na mesma altura, como
+    // superficie de verdade, nao fita inclinada colada no
+    // morro). Largura varia ao longo do curso (estreita e
+    // alarga como riacho natural) com o mesmo fator nas tres
+    // camadas; UV v corre ao longo do fluxo p/ a textura da
+    // agua deslizar (AguaOrbit.fluxoRiacho).
+    private static GameObject FitaRiachoPlanicie(Transform pai,
         string nome, float baseX, float meiaLargura,
-        float alturaExtra, Material material, float zMax)
+        float alturaExtra, Material material, float zMax,
+        bool nivelPlano = false)
     {
-        int passos = 30;
+        int passos = 72;
         Vector3[] vertices = new Vector3[(passos + 1) * 2];
         Vector3[] normais = new Vector3[vertices.Length];
         Vector2[] uvs = new Vector2[vertices.Length];
         int[] triangulos = new int[passos * 6];
+        float fase = baseX < 0f ? 0.7f : 2.4f;
         for (int i = 0; i <= passos; i++)
         {
             float z = Mathf.Lerp(-zMax, zMax, i / (float)passos);
             float cx = CentroRiachoPlanicie(baseX, z);
+            float fatorLargura = 0.84f + 0.30f
+                * (0.5f + 0.5f * Mathf.Sin(z * 0.10f + fase * 2f));
+            float yCentro = AlturaSolo(new Vector3(cx, 0f, z));
             for (int lado = 0; lado < 2; lado++)
             {
                 float x = cx + (lado == 0
-                    ? -meiaLargura : meiaLargura);
-                float y = AlturaSolo(new Vector3(x, 0f, z))
+                    ? -meiaLargura : meiaLargura) * fatorLargura;
+                float y = (nivelPlano
+                    ? yCentro
+                    : AlturaSolo(new Vector3(x, 0f, z)))
                     + alturaExtra;
                 int v = i * 2 + lado;
                 vertices[v] = new Vector3(x, y, z);
                 normais[v] = Vector3.up;
-                uvs[v] = new Vector2(lado, i * 0.5f);
+                uvs[v] = new Vector2(lado, z * 0.20f);
             }
             if (i < passos)
             {
@@ -4242,6 +4520,207 @@ public class MapaTerrenoOrbit : MonoBehaviour
         mr.sharedMaterial = material;
         mr.shadowCastingMode =
             UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = true;
+        return obj;
+    }
+
+    // Agua do riacho com textura procedural (foto 25/12
+    // 22:13: fita azul chapada): fundo verde-azulado escuro
+    // no meio, raso claro nas bordas, fios de espuma e
+    // brilho correndo ao longo do fluxo, alfa dissolvendo na
+    // margem. Normal map de ondulacao p/ o sol cintilar.
+    // Textura repete no v; o fluxo anima o offset.
+    private static Material materialAguaRiacho;
+    private static Material MaterialAguaRiacho()
+    {
+        if (materialAguaRiacho != null) return materialAguaRiacho;
+        // Water URP do Drive (Shader Water + M_AguaRealista
+        // no zip OrbitDominion_ConcretoAguaDrive.zip): onda,
+        // cor por profundidade e reflexo do pacote, com
+        // cores menos turquesa para o riacho da Planicie.
+        // Sem o zip, cai na textura procedural abaixo.
+        Material aguaDrive = Resources.Load<Material>(
+            "Modelos3D/Decoracoes/AssetsNovosFree/ConcretoAgua/M_AguaRealista");
+        if (aguaDrive != null)
+        {
+            materialAguaRiacho = new Material(aguaDrive)
+                { name = "Material_Agua_Riacho_Drive" };
+            if (materialAguaRiacho.HasProperty("_Deep_Water_Color"))
+                materialAguaRiacho.SetColor("_Deep_Water_Color",
+                    new Color(0.05f, 0.27f, 0.33f, 0.90f));
+            if (materialAguaRiacho.HasProperty("_Shallow_Water_Color"))
+                materialAguaRiacho.SetColor("_Shallow_Water_Color",
+                    new Color(0.30f, 0.62f, 0.62f, 0.75f));
+            if (materialAguaRiacho.HasProperty("_Amplitude_Wave"))
+                materialAguaRiacho.SetFloat("_Amplitude_Wave", 0.015f);
+            if (materialAguaRiacho.HasProperty("_Speed_Wave"))
+                materialAguaRiacho.SetFloat("_Speed_Wave", 0.65f);
+            if (materialAguaRiacho.HasProperty("_Max_Depth"))
+                materialAguaRiacho.SetFloat("_Max_Depth", 2.2f);
+            if (materialAguaRiacho.HasProperty("_Fall_Off"))
+                materialAguaRiacho.SetFloat("_Fall_Off", 0.75f);
+            return materialAguaRiacho;
+        }
+        const int L = 256;
+        Texture2D tex = new Texture2D(L, L, TextureFormat.RGBA32,
+            true)
+        { name = "Riacho_Agua_Tex",
+          wrapMode = TextureWrapMode.Repeat };
+        Texture2D normal = new Texture2D(L, L,
+            TextureFormat.RGBA32, true, true)
+        { name = "Riacho_Agua_Normal",
+          wrapMode = TextureWrapMode.Repeat };
+        Color[] pixels = new Color[L * L];
+        Color[] pixelsNormal = new Color[L * L];
+        Color fundo = new Color(0.04f, 0.23f, 0.30f);
+        Color meio = new Color(0.10f, 0.42f, 0.48f);
+        Color raso = new Color(0.38f, 0.66f, 0.66f);
+        for (int y = 0; y < L; y++)
+        for (int x = 0; x < L; x++)
+        {
+            float u = x / (float)L;          // atravessando
+            float v = y / (float)L;          // ao longo do fluxo
+            float centro = 1f - Mathf.Abs(u - 0.5f) * 2f;
+            // Ondulacao alongada no sentido do fluxo (tileavel
+            // no v por usar frequencias inteiras).
+            float onda = Mathf.Sin((v * 6f + u * 2.2f)
+                    * 6.2831f) * 0.5f
+                + Mathf.Sin((v * 13f - u * 4.5f) * 6.2831f) * 0.3f
+                + Mathf.Sin((v * 27f + u * 9f) * 6.2831f) * 0.2f;
+            // Ruido por senos de frequencia inteira: a
+            // textura emenda sem corte ao repetir no fluxo.
+            float ruido = 0.5f + 0.5f
+                * Mathf.Sin((v * 9f + u * 3f) * 6.2831f)
+                * Mathf.Sin((v * 5f - u * 7f) * 6.2831f);
+            Color cor = Color.Lerp(raso, meio,
+                Mathf.SmoothStep(0.05f, 0.55f, centro));
+            cor = Color.Lerp(cor, fundo,
+                Mathf.SmoothStep(0.55f, 1f, centro) * 0.85f);
+            cor *= 0.92f + onda * 0.10f + ruido * 0.12f;
+            // Fios de espuma correndo, mais perto das bordas.
+            float fio = Mathf.SmoothStep(0.55f, 0.95f,
+                    0.5f + 0.28f
+                        * Mathf.Sin((v * 4f + u * 11f) * 6.2831f)
+                        + 0.22f
+                        * Mathf.Sin((v * 7f - u * 5f) * 6.2831f))
+                * (0.35f + 0.65f * (1f - centro));
+            cor = Color.Lerp(cor, new Color(0.90f, 0.96f, 0.96f),
+                fio * 0.5f);
+            // Brilho especular desenhado em faixas do fluxo.
+            float brilho = Mathf.Pow(Mathf.Max(0f, onda), 3f)
+                * centro;
+            cor = Color.Lerp(cor, new Color(0.75f, 0.90f, 0.94f),
+                brilho * 0.35f);
+            cor.a = Mathf.SmoothStep(0f, 0.16f, centro) * 0.92f;
+            pixels[y * L + x] = cor;
+            // Normal a partir da mesma ondulacao.
+            float dx = Mathf.Cos((v * 13f - u * 4.5f) * 6.2831f)
+                * 0.35f;
+            float dy = Mathf.Cos((v * 6f + u * 2.2f) * 6.2831f)
+                * 0.45f
+                + Mathf.Cos((v * 27f + u * 9f) * 6.2831f) * 0.2f;
+            Vector3 nrm = new Vector3(dx, dy, 1f).normalized;
+            pixelsNormal[y * L + x] = new Color(
+                nrm.x * 0.5f + 0.5f, nrm.y * 0.5f + 0.5f,
+                nrm.z * 0.5f + 0.5f, 1f);
+        }
+        tex.SetPixels(pixels);
+        tex.Apply(true);
+        normal.SetPixels(pixelsNormal);
+        normal.Apply(true);
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        bool urp = shader != null;
+        if (!urp) shader = Shader.Find("Standard");
+        Material m = new Material(shader)
+            { name = "Material_Agua_Riacho" };
+        m.mainTexture = tex;
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+        if (m.HasProperty("_BumpMap"))
+        {
+            m.SetTexture("_BumpMap", normal);
+            m.EnableKeyword("_NORMALMAP");
+            if (m.HasProperty("_BumpScale"))
+                m.SetFloat("_BumpScale", 0.65f);
+        }
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.SetInt("_SrcBlend",
+            (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        m.SetInt("_DstBlend",
+            (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        m.SetInt("_ZWrite", 0);
+        m.renderQueue = 2960;
+        if (urp && m.HasProperty("_Surface"))
+        {
+            m.SetFloat("_Surface", 1f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.DisableKeyword("_ALPHATEST_ON");
+        }
+        if (m.HasProperty("_Smoothness"))
+            m.SetFloat("_Smoothness", 0.94f);
+        if (m.HasProperty("_Metallic"))
+            m.SetFloat("_Metallic", 0f);
+        materialAguaRiacho = m;
+        return m;
+    }
+
+    // Margem/leito do riacho: alfa dissolvendo nas bordas
+    // (sem fita de areia com recorte duro na grama), lama
+    // molhada escura encostando na agua.
+    private static Material materialMargemRiacho;
+    private static Material MaterialMargemRiacho()
+    {
+        if (materialMargemRiacho != null)
+            return materialMargemRiacho;
+        const int L = 128;
+        Texture2D tex = new Texture2D(L, L, TextureFormat.RGBA32,
+            true)
+        { name = "Riacho_Margem_Tex",
+          wrapMode = TextureWrapMode.Repeat };
+        Color[] pixels = new Color[L * L];
+        Color molhada = new Color(0.30f, 0.26f, 0.17f);
+        Color areia = new Color(0.68f, 0.59f, 0.41f);
+        for (int y = 0; y < L; y++)
+        for (int x = 0; x < L; x++)
+        {
+            float u = x / (float)L;
+            float centro = 1f - Mathf.Abs(u - 0.5f) * 2f;
+            float vMargem = y / (float)L;
+            float ruido = 0.5f + 0.5f
+                * Mathf.Sin((vMargem * 8f + u * 5f) * 6.2831f)
+                * Mathf.Sin((vMargem * 3f - u * 9f) * 6.2831f);
+            Color cor = Color.Lerp(areia, molhada,
+                Mathf.SmoothStep(0.35f, 0.95f, centro));
+            cor *= 0.86f + ruido * 0.28f;
+            cor.a = Mathf.SmoothStep(0.02f, 0.42f, centro)
+                * 0.96f;
+            pixels[y * L + x] = cor;
+        }
+        tex.SetPixels(pixels);
+        tex.Apply(true);
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        bool urp = shader != null;
+        if (!urp) shader = Shader.Find("Standard");
+        Material m = new Material(shader)
+            { name = "Material_Margem_Riacho" };
+        m.mainTexture = tex;
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.SetInt("_SrcBlend",
+            (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        m.SetInt("_DstBlend",
+            (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        m.SetInt("_ZWrite", 0);
+        m.renderQueue = 2940;
+        if (urp && m.HasProperty("_Surface"))
+        {
+            m.SetFloat("_Surface", 1f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.DisableKeyword("_ALPHATEST_ON");
+        }
+        if (m.HasProperty("_Smoothness"))
+            m.SetFloat("_Smoothness", 0.35f);
+        materialMargemRiacho = m;
+        return m;
     }
 
     // Dois riachos sinuosos cortando a Planicie de cima a
@@ -4256,14 +4735,59 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Color madeira = new Color(0.45f, 0.33f, 0.20f);
         foreach (float baseX in new[] { -14f, 14f })
         {
+            // Tres camadas: margem de areia dissolvendo na
+            // grama, leito de lama molhada e agua em nivel
+            // plano com textura/fluxo (nao mais fita azul).
             FitaRiachoPlanicie(pai, "Riacho_Margem", baseX,
-                2.3f, 0.05f,
-                MaterialEstrutura(new Color(0.62f, 0.54f, 0.38f)),
+                2.75f, 0.04f, MaterialMargemRiacho(), zMax);
+            FitaRiachoPlanicie(pai, "Riacho_Leito", baseX,
+                2.05f, 0.07f,
+                MaterialEstrutura(new Color(0.24f, 0.22f, 0.15f)),
                 zMax);
-            FitaRiachoPlanicie(pai, "Riacho_Agua", baseX,
-                1.65f, 0.10f,
-                MaterialAgua(new Color(0.22f, 0.48f, 0.62f, 0.78f)),
-                zMax);
+            GameObject agua = FitaRiachoPlanicie(pai,
+                "Riacho_Agua", baseX, 1.70f, 0.12f,
+                MaterialAguaRiacho(), zMax, true);
+            AguaOrbit fluxo = agua.AddComponent<AguaOrbit>();
+            fluxo.fluxoRiacho = true;
+            fluxo.corBase = new Color(0.55f, 0.80f, 0.85f, 0.92f);
+            // Pedras 3D do bioma encostadas nas margens,
+            // longe dos cruzamentos com estrada/pontinha.
+            OpcoesOrbit.GarantirCarregado();
+            bool baixaRiacho = OpcoesOrbit.qualidadeGrafica <= 0;
+            System.Random rngRiacho = new System.Random(
+                baseX < 0f ? 20261231 : 20261232);
+            float passoPedra = baixaRiacho ? 13f : 8.5f;
+            for (float z = -zMax + 4f; z < zMax - 3f;
+                 z += passoPedra)
+            {
+                float cxPedra = CentroRiachoPlanicie(baseX, z);
+                float ladoPedra = rngRiacho.NextDouble() < 0.5
+                    ? -1f : 1f;
+                Vector2 posPedra = new Vector2(
+                    cxPedra + ladoPedra * (2.1f
+                        + (float)rngRiacho.NextDouble() * 0.9f),
+                    z + (float)rngRiacho.NextDouble() * 3f);
+                bool pertoEstrada = false;
+                foreach (Vector2[] trechoPedra in trechos)
+                for (int i = 0; i + 1 < trechoPedra.Length; i++)
+                {
+                    Vector2 ab = trechoPedra[i + 1]
+                        - trechoPedra[i];
+                    float tPedra = Mathf.Clamp01(Vector2.Dot(
+                        posPedra - trechoPedra[i], ab)
+                        / Mathf.Max(0.001f, ab.sqrMagnitude));
+                    if (Vector2.Distance(posPedra,
+                        trechoPedra[i] + ab * tPedra) < 4.5f)
+                        pertoEstrada = true;
+                }
+                if (pertoEstrada) continue;
+                float yPedra = AlturaSolo(
+                    new Vector3(posPedra.x, 0f, posPedra.y));
+                PedraBarranco(pai,
+                    new Vector3(posPedra.x, yPedra, posPedra.y),
+                    0.42f + (float)rngRiacho.NextDouble() * 0.30f,
+                    rngRiacho);
+            }
             // Pontinhas no cruzamento REAL da estrada com o
             // riacho (foto 25/12 22:07: placa marrom gigante
             // fora do centro da estrada). Acha onde cada trecho
@@ -7468,6 +7992,9 @@ public class AguaOrbit : MonoBehaviour
     public Vector3 escalaBase = Vector3.one;
     public bool deslizar = false;
     public bool ehLava = false;
+    // Riacho: desliza a textura ao longo do fluxo (sem
+    // escalar/mover a malha inteira, que e uma fita longa).
+    public bool fluxoRiacho = false;
 
     private Material materialProprio;
     private Vector3 posicaoBase;
@@ -7492,6 +8019,21 @@ public class AguaOrbit : MonoBehaviour
     void Update()
     {
         fase += Time.deltaTime * (ehLava ? 1.6f : 1.1f);
+        if (fluxoRiacho)
+        {
+            if (materialProprio != null)
+            {
+                float velocidade = qualidadeBaixa ? 0.10f : 0.20f;
+                Vector2 desloc = new Vector2(
+                    Mathf.Sin(fase * 0.35f) * 0.015f,
+                    -Mathf.Repeat(Time.time * velocidade, 1f));
+                materialProprio.mainTextureOffset = desloc;
+                if (materialProprio.HasProperty("_BumpMap"))
+                    materialProprio.SetTextureOffset("_BumpMap",
+                        desloc * 1.7f);
+            }
+            return;
+        }
         float pulso = 1f + Mathf.Sin(fase) * (ehLava ? 0.020f : 0.014f);
 
         if (deslizar)
