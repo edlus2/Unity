@@ -4155,6 +4155,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // de Orbit dominion). Sem o zip, muro/agua procedurais.
     private static GameObject prefabMuroConcreto;
     private static GameObject prefabBarreiraConcreto;
+    // Grade metalica do Cartoon Race Track - Oval (kit que
+    // ele baixou 26/12: "queria usar umas grade igual esse
+    // do canto"): prop_wall_A tem muro + wall_fence_001;
+    // so a grade entra, sobre o muro de concreto. Zip
+    // OrbitDominion_AguaClaraGrade.zip (extrair dentro de
+    // Orbit dominion). Sem o zip, muro sem grade.
+    private static GameObject prefabGradeMuro;
+    private static Material materialGradeMuro;
     private static bool concretoDriveProcurado;
 
     private static void ProcurarConcretoDrive()
@@ -4165,9 +4173,104 @@ public class MapaTerrenoOrbit : MonoBehaviour
             "Modelos3D/Decoracoes/AssetsNovosFree/ConcretoAgua/A_Wall");
         prefabBarreiraConcreto = Resources.Load<GameObject>(
             "Modelos3D/Decoracoes/AssetsNovosFree/ConcretoAgua/Barrier");
+        prefabGradeMuro = Resources.Load<GameObject>(
+            "Modelos3D/Decoracoes/AssetsNovosFree/AguaGrade/GradeMuro");
+        Texture2D texGrade = Resources.Load<Texture2D>(
+            "Modelos3D/Decoracoes/AssetsNovosFree/AguaGrade/metal_fence");
+        if (prefabGradeMuro != null && texGrade != null)
+        {
+            // FENCE do kit e Standard (Built-in): no URP
+            // nasceria rosa. Material URP proprio, recorte
+            // alfa (alpha clip) e dois lados, p/ a grade
+            // ler de cima e dos dois lados do muro.
+            Shader shGrade = Shader.Find(
+                "Universal Render Pipeline/Lit");
+            if (shGrade == null) shGrade = Shader.Find("Standard");
+            materialGradeMuro = new Material(shGrade)
+                { name = "Material_Grade_Muro" };
+            materialGradeMuro.mainTexture = texGrade;
+            if (materialGradeMuro.HasProperty("_BaseMap"))
+                materialGradeMuro.SetTexture("_BaseMap", texGrade);
+            Color tomGrade = new Color(0.82f, 0.84f, 0.86f);
+            materialGradeMuro.color = tomGrade;
+            if (materialGradeMuro.HasProperty("_BaseColor"))
+                materialGradeMuro.SetColor("_BaseColor", tomGrade);
+            if (materialGradeMuro.HasProperty("_AlphaClip"))
+                materialGradeMuro.SetFloat("_AlphaClip", 1f);
+            if (materialGradeMuro.HasProperty("_Cutoff"))
+                materialGradeMuro.SetFloat("_Cutoff", 0.35f);
+            if (materialGradeMuro.HasProperty("_Cull"))
+                materialGradeMuro.SetFloat("_Cull", 0f);
+            if (materialGradeMuro.HasProperty("_Smoothness"))
+                materialGradeMuro.SetFloat("_Smoothness", 0.35f);
+            if (materialGradeMuro.HasProperty("_Metallic"))
+                materialGradeMuro.SetFloat("_Metallic", 0.35f);
+            materialGradeMuro.EnableKeyword("_ALPHATEST_ON");
+            materialGradeMuro.SetOverrideTag(
+                "RenderType", "TransparentCutout");
+        }
         Debug.Log("[Orbit] Muro/pontinha/agua v2: A_Wall no "
             + "eixo certo (comprimento no Z), pontinha em "
             + "arco e agua calma sem shader de profundidade.");
+    }
+
+    // Grade metalica sobre o muro (26/12): o prop_wall_A
+    // mede 1,575 m de comprimento (X local) e a grade
+    // (wall_fence_001) comeca a 0,479 m do chao do modelo
+    // e sobe ate 1,683 m. So o renderer da grade fica
+    // ligado; o muro do modelo desliga (quem fecha e o
+    // A_Wall de concreto). topo = altura do topo do muro
+    // sobre o solo. Portao continua aberto: a grade so
+    // corre nos lances, nunca sobre a abertura.
+    private static void GradeSobreMuro(Transform pai,
+        Vector2 a, Vector2 b, float topo)
+    {
+        ProcurarConcretoDrive();
+        if (prefabGradeMuro == null || materialGradeMuro == null)
+            return;
+        float comprimento = Vector2.Distance(a, b);
+        if (comprimento < 0.4f) return;
+        OpcoesOrbit.GarantirCarregado();
+        bool baixaGrade = OpcoesOrbit.qualidadeGrafica <= 0;
+        int pecas = Mathf.Max(1, Mathf.RoundToInt(
+            comprimento / (baixaGrade ? 3.3f : 2.2f)));
+        float seg = comprimento / pecas;
+        float giroGrade = Mathf.Atan2(b.x - a.x, b.y - a.y)
+            * Mathf.Rad2Deg - 90f; // comprimento no X local
+        for (int i = 0; i < pecas; i++)
+        {
+            Vector2 meio = Vector2.Lerp(a, b,
+                (i + 0.5f) / pecas);
+            float y = AlturaSolo(new Vector3(meio.x, 0f, meio.y));
+            GameObject grade = Object.Instantiate(
+                prefabGradeMuro, pai);
+            grade.name = "Composto_Grade_CartoonTrack";
+            grade.transform.position = new Vector3(meio.x,
+                y + topo - 0.479f * 0.85f, meio.y);
+            grade.transform.rotation =
+                Quaternion.Euler(0f, giroGrade, 0f);
+            grade.transform.localScale = new Vector3(
+                seg * 1.02f / 1.575f, 0.85f, 1f);
+            foreach (MeshRenderer mrGrade in
+                grade.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                bool ehGrade = mrGrade.gameObject.name
+                    .IndexOf("fence",
+                        System.StringComparison.OrdinalIgnoreCase)
+                    >= 0;
+                mrGrade.enabled = ehGrade;
+                if (ehGrade)
+                {
+                    mrGrade.sharedMaterial = materialGradeMuro;
+                    mrGrade.shadowCastingMode =
+                        UnityEngine.Rendering.ShadowCastingMode.Off;
+                    mrGrade.receiveShadows = true;
+                }
+            }
+            foreach (Collider col in
+                grade.GetComponentsInChildren<Collider>(true))
+                Destroy(col);
+        }
     }
 
     private static void LanceCercaPlanicie(Transform pai,
@@ -4212,6 +4315,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     muro.GetComponentsInChildren<Collider>(true))
                     Destroy(col);
             }
+            // Topo do A_Wall: centro seg*0,5-0,06 + metade
+            // da altura (1,043*seg/2) = ~2,14 m (seg ~2,2).
+            GradeSobreMuro(pai, a, b, 2.14f);
             return;
         }
         int segmentos = Mathf.Max(1,
@@ -4260,6 +4366,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     new Vector3(0.62f, 0.13f, 0.62f), giro, capa);
             }
         }
+        GradeSobreMuro(pai, a, b, 1.62f);
     }
 
     // Pilar de portao: marca a entrada aberta dos dois lados
@@ -4617,7 +4724,61 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static Material MaterialAguaRiacho()
     {
         if (materialAguaRiacho != null) return materialAguaRiacho;
-        // NAO usar o Shader Water do Drive neste riacho
+        // Agua CLARA do Simple Water Shader URP que ele
+        // baixou (26/12: "a agua tem que ser pouco clara, a
+        // que esta la esta escura"): Water_mat_03, a mais
+        // clara do pacote, no zip
+        // OrbitDominion_AguaClaraGrade.zip. Ele tambem
+        // colore por profundidade, entao o fundo e o raso
+        // ficam claros e PERTO um do outro (oscilacao de
+        // profundidade nao muda a cor = nao pisca) e a
+        // fita subiu p/ 0,30 m sobre o leito claro.
+        Material aguaClara = Resources.Load<Material>(
+            "Modelos3D/Decoracoes/AssetsNovosFree/AguaGrade/M_AguaClara");
+        if (aguaClara != null)
+        {
+            Material mc = new Material(aguaClara)
+                { name = "Material_Agua_Riacho_Clara" };
+            // Propriedades conferidas no shadergraph do
+            // pacote (nomes gerados, sem _MainTex).
+            if (mc.HasProperty(
+                "Color_36218622185947c6a5ae36366d8e21d8"))
+                mc.SetColor(
+                    "Color_36218622185947c6a5ae36366d8e21d8",
+                    new Color(0.13f, 0.56f, 0.62f, 0.90f));
+            if (mc.HasProperty(
+                "Color_93e06cd551a5449091bcde90b46765a0"))
+                mc.SetColor(
+                    "Color_93e06cd551a5449091bcde90b46765a0",
+                    new Color(0.45f, 0.85f, 0.84f, 0.55f));
+            if (mc.HasProperty(
+                "Vector1_687f54e8c371429f86b9eaab0e7dfe3e"))
+                mc.SetFloat(
+                    "Vector1_687f54e8c371429f86b9eaab0e7dfe3e",
+                    0.25f); // Normal Strenght
+            if (mc.HasProperty(
+                "Vector1_7273530c27a34c9f8ee5723b84f96baa"))
+                mc.SetFloat(
+                    "Vector1_7273530c27a34c9f8ee5723b84f96baa",
+                    0.12f); // Displacement
+            if (mc.HasProperty(
+                "Vector1_55003dfa023448c3bffa42f3ca4a99a4"))
+                mc.SetFloat(
+                    "Vector1_55003dfa023448c3bffa42f3ca4a99a4",
+                    0.15f); // Distortion Power
+            if (mc.HasProperty(
+                "Vector2_4351ac2be1d74054986ec5378db9d578"))
+                mc.SetVector(
+                    "Vector2_4351ac2be1d74054986ec5378db9d578",
+                    new Vector4(3f, 3f, 0f, 0f)); // Normal Tiling
+            materialAguaRiacho = mc;
+            Debug.Log("[Orbit] Mapa1 v4: agua clara Simple "
+                + "Water (Water_mat_03) + grade CartoonTrack "
+                + "sobre os muros.");
+            return materialAguaRiacho;
+        }
+        // Sem o zip: agua procedural, tambem clareada.
+        // NAO usar o Shader Water antigo do Drive aqui
         // (foto 26/12 07:04: "agua piscando, nao ta legal").
         // Ele colore por profundidade (Scene Depth) e a
         // fita do riacho fica so ~0,12 m acima do leito:
@@ -4638,9 +4799,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
           wrapMode = TextureWrapMode.Repeat };
         Color[] pixels = new Color[L * L];
         Color[] pixelsNormal = new Color[L * L];
-        Color fundo = new Color(0.05f, 0.23f, 0.26f);
-        Color meio = new Color(0.10f, 0.40f, 0.42f);
-        Color raso = new Color(0.30f, 0.56f, 0.54f);
+        Color fundo = new Color(0.10f, 0.38f, 0.42f);
+        Color meio = new Color(0.16f, 0.55f, 0.58f);
+        Color raso = new Color(0.42f, 0.72f, 0.70f);
         for (int y = 0; y < L; y++)
         for (int x = 0; x < L; x++)
         {
@@ -4743,8 +4904,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         { name = "Riacho_Margem_Tex",
           wrapMode = TextureWrapMode.Repeat };
         Color[] pixels = new Color[L * L];
-        Color molhada = new Color(0.21f, 0.18f, 0.11f);
-        Color areia = new Color(0.60f, 0.51f, 0.35f);
+        Color molhada = new Color(0.32f, 0.30f, 0.18f);
+        Color areia = new Color(0.68f, 0.58f, 0.40f);
         for (int y = 0; y < L; y++)
         for (int x = 0; x < L; x++)
         {
@@ -4812,10 +4973,10 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 3.15f, 0.04f, MaterialMargemRiacho(), zMax);
             FitaRiachoPlanicie(pai, "Riacho_Leito", baseX,
                 2.35f, 0.07f,
-                MaterialEstrutura(new Color(0.17f, 0.16f, 0.11f)),
+                MaterialEstrutura(new Color(0.30f, 0.34f, 0.24f)),
                 zMax);
             GameObject agua = FitaRiachoPlanicie(pai,
-                "Riacho_Agua", baseX, 1.95f, 0.16f,
+                "Riacho_Agua", baseX, 1.95f, 0.30f,
                 MaterialAguaRiacho(), zMax, true);
             AguaOrbit fluxo = agua.AddComponent<AguaOrbit>();
             fluxo.fluxoRiacho = true;
