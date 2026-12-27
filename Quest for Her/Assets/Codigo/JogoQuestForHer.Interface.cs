@@ -1021,17 +1021,26 @@ namespace QuestForHer
             DesenharIconeMochila(new Rect(cab.x + 2f * e,
                                           cab.y + 20f * e,
                                           58f * e, 64f * e));
-            RotuloUmaLinha(new Rect(cab.x + 72f * e, cab.y + 10f * e,
-                                    380f * e, 48f * e),
-                           "BOLSA", estiloSubtituloEsquerda);
-            RotuloUmaLinha(new Rect(cab.x + 74f * e, cab.y + 60f * e,
-                                    380f * e, 30f * e),
-                           "Equipamentos: armas, escudos e roupas",
-                           estiloPequeno);
-
             float statusW = Mathf.Min(470f * e, cab.width * 0.36f);
             Rect status = new Rect(cab.xMax - statusW, cab.y,
                                    statusW, cabH);
+            // Em janelas estreitas, reservar ouro e status antes de
+            // calcular o texto evita que o título invada os painéis.
+            float ouroW = Mathf.Min(196f * e, cab.width * 0.25f);
+            Rect ouro = new Rect(status.x - ouroW - 14f * e, cab.y,
+                                 ouroW, cabH);
+            float tituloX = cab.x + 72f * e;
+            float tituloW = Mathf.Max(0f, ouro.x - 10f * e - tituloX);
+            RotuloUmaLinha(new Rect(tituloX, cab.y + 10f * e,
+                                    Mathf.Min(380f * e, tituloW),
+                                    48f * e),
+                           "BOLSA", estiloSubtituloEsquerda);
+            RotuloUmaLinha(new Rect(cab.x + 74f * e, cab.y + 60f * e,
+                                    Mathf.Max(0f, ouro.x - 10f * e -
+                                        (cab.x + 74f * e)), 30f * e),
+                           "Equipamentos: armas, escudos e roupas",
+                           estiloPequeno);
+
             Painel(status, true);
             float retrato = 84f * e;
             DesenharRetrato(new Rect(status.x + 10f * e,
@@ -1059,9 +1068,6 @@ namespace QuestForHer
                            (save.envenenado ? "  ENVENENADO" : ""),
                            estiloPequeno);
 
-            float ouroW = 196f * e;
-            Rect ouro = new Rect(status.x - ouroW - 14f * e, cab.y,
-                                 ouroW, cabH);
             Painel(ouro, true);
             Circulo(new Rect(ouro.x + 16f * e, ouro.y + 20f * e,
                              34f * e, 34f * e),
@@ -1290,30 +1296,32 @@ namespace QuestForHer
                                  celula.y + 7f * e, gema, gema),
                         Catalogo.CoresRaridade[
                             Catalogo.RaridadeDoTier(tier)]);
-                // Lote 15: tres zonas que nao se encostam: icone
-                // em cima, faixa EQUIPADO no meio (so na equipada)
-                // e nome embaixo com altura para 2 linhas. Antes a
-                // faixa nascia colada no fim do icone e o nome de
-                // 2 linhas (Roupa de Viagem) subia por baixo dela.
-                float rotuloH = 44f * e;
+                // Em celulas baixas, o rotulo e a faixa EQUIPADO
+                // precisam caber dentro da propria celula; se nao
+                // couberem juntos, omitimos a faixa e marcamos a peca
+                // com moldura/check, sem invadir a linha acima.
+                float rotuloH = Mathf.Min(44f * e,
+                                          celula.height * 0.55f);
                 bool ehEquipada = possui && id == equipadoId;
                 float faixaH = ehEquipada ? 24f * e : 0f;
-                float zonaIconeH = celula.height - rotuloH - faixaH -
-                                   14f * e;
-                float iconeTam = Mathf.Max(10f * e,
-                    Mathf.Min(celula.width - 24f * e, zonaIconeH));
+                bool mostrarFaixa = ehEquipada &&
+                    celula.height >= rotuloH + faixaH + 4f * e;
+                if (!mostrarFaixa) faixaH = 0f;
+                float zonaIconeH = Mathf.Max(0f,
+                    celula.height - rotuloH - faixaH);
+                float iconeTam = Mathf.Max(0f,
+                    Mathf.Min(celula.width - 8f * e, zonaIconeH));
                 Rect rectIcone = new Rect(
                     celula.center.x - iconeTam / 2f,
-                    celula.y + 7f * e +
-                        (zonaIconeH - iconeTam) / 2f,
+                    celula.y + (zonaIconeH - iconeTam) / 2f,
                     iconeTam, iconeTam);
                 if (possui)
                 {
                     if (!DesenharIconeEquipamento(peca, rectIcone))
                         DesenharIconeSlot(peca.slot, rectIcone);
-                    if (ehEquipada)
+                    if (mostrarFaixa)
                     {
-                        // Faixa EQUIPADO na zona dela, acima do nome
+                        // Faixa EQUIPADO somente se couber toda na celula.
                         Rect faixa = new Rect(celula.x + 6f * e,
                             celula.yMax - rotuloH - faixaH,
                             celula.width - 12f * e, faixaH);
@@ -1325,11 +1333,30 @@ namespace QuestForHer
                         RotuloUmaLinha(faixa, "✓ EQUIPADO",
                                        estiloPequenoCentro);
                     }
-                    RotuloQuebra(new Rect(celula.x + 6f * e,
-                                          celula.yMax - rotuloH,
-                                          celula.width - 12f * e,
-                                          rotuloH),
-                                 peca.nome, estiloPequenoCentro);
+                    else if (ehEquipada)
+                    {
+                        // Marcador compacto totalmente contido na celula.
+                        float marcaTam = Mathf.Min(14f * e,
+                            Mathf.Min(celula.width, zonaIconeH));
+                        Rect marca = new Rect(celula.x + 2f * e,
+                                              celula.y + 2f * e,
+                                              marcaTam, marcaTam);
+                        GUI.DrawTexture(marca,
+                            TexCor(new Color(0.16f, 0.10f, 0.05f, 0.90f)));
+                        MolduraRetangulo(marca,
+                            new Color(0.92f, 0.72f, 0.30f, 0.95f),
+                            1f * e);
+                        RotuloUmaLinha(marca, "✓", estiloPequenoCentro);
+                    }
+                    Rect rectRotulo = new Rect(celula.x + 6f * e,
+                        celula.yMax - rotuloH,
+                        celula.width - 12f * e, rotuloH);
+                    if (celula.height < 48f * e)
+                        RotuloUmaLinha(rectRotulo, "T" + tier,
+                                       estiloPequenoCentro);
+                    else
+                        RotuloQuebra(rectRotulo, peca.nome,
+                                     estiloPequenoCentro);
                 }
                 else
                 {
@@ -1346,14 +1373,17 @@ namespace QuestForHer
                         cadeado, cadeado),
                         Catalogo.CoresRaridade[
                             Catalogo.RaridadeDoTier(tier)]);
-                    RotuloUmaLinha(new Rect(celula.x + 6f * e,
-                                            celula.yMax - rotuloH,
-                                            celula.width - 12f * e,
-                                            rotuloH),
-                                   "??? (" + Catalogo.NomesRaridade[
-                                       Catalogo.RaridadeDoTier(tier)] +
-                                   ")",
-                                   estiloPequenoCentro);
+                    Rect rectRotulo = new Rect(celula.x + 6f * e,
+                        celula.yMax - rotuloH,
+                        celula.width - 12f * e, rotuloH);
+                    if (celula.height < 48f * e)
+                        RotuloUmaLinha(rectRotulo, "T" + tier,
+                                       estiloPequenoCentro);
+                    else
+                        RotuloUmaLinha(rectRotulo, "??? (" +
+                            Catalogo.NomesRaridade[
+                                Catalogo.RaridadeDoTier(tier)] + ")",
+                            estiloPequenoCentro);
                 }
                 bool clicouCelula = GUI.Button(celula, GUIContent.none,
                                                GUIStyle.none);
@@ -1436,9 +1466,18 @@ namespace QuestForHer
         void DesenharDetalhePergaminho(Rect area, EquipDef sel,
                                        EquipDef atual, bool possui)
         {
-            float e = escalaUI;
+            // O detalhe tem conteúdo vertical fixo; em áreas baixas,
+            // compactar só seu layout impede que status e comparações
+            // invadam o botão de equipar e preserva folga no rodapé.
+            float e = Mathf.Min(escalaUI, area.height / 720f);
             DesenharPergaminho(area);
             float padX = 42f * e;
+            if (area.height < 560f * escalaUI)
+            {
+                DesenharDetalhePergaminhoCompacto(area, sel, atual,
+                                                  possui);
+                return;
+            }
             float largura = area.width - padX * 2f;
             float x = area.x + padX;
             float y = area.y + 28f * e;
@@ -1534,6 +1573,117 @@ namespace QuestForHer
                                 ? "BotaoEquipar" : null))
                 EquiparPeca(sel.id);
             GUI.enabled = true;
+        }
+
+        // Cartao compacto para alturas em que o layout vertical completo
+        // deixaria a descricao com poucas linhas visiveis (ex.: 640x360).
+        // O status do heroi ja fica no cabecalho; aqui priorizamos a peca,
+        // descricao e comparacao sem alterar qualquer acao/equipamento.
+        void DesenharDetalhePergaminhoCompacto(Rect area, EquipDef sel,
+                                               EquipDef atual, bool possui)
+        {
+            float e = Mathf.Min(escalaUI, area.height / 360f);
+            float pad = 18f * e;
+            float x = area.x + pad;
+            float largura = Mathf.Max(0f, area.width - pad * 2f);
+            float topo = area.y + 10f * e;
+            float icone = 40f * e;
+            Rect rectIcone = new Rect(x, topo, icone, icone);
+            if (possui)
+            {
+                if (!DesenharIconeEquipamento(sel, rectIcone))
+                    DesenharIconeSlot(sel.slot, rectIcone);
+            }
+            else
+            {
+                Color corAntes = GUI.color;
+                GUI.color = new Color(0.40f, 0.40f, 0.45f, 0.60f);
+                if (!DesenharIconeEquipamento(sel, rectIcone))
+                    DesenharIconeSlot(sel.slot, rectIcone);
+                GUI.color = corAntes;
+                float cadeado = icone * 0.42f;
+                DesenharCadeado(new Rect(rectIcone.center.x - cadeado / 2f,
+                                          rectIcone.center.y - cadeado / 2f,
+                                          cadeado, cadeado),
+                    Catalogo.CoresRaridade[
+                        Catalogo.RaridadeDoTier(sel.tier)]);
+            }
+
+            float textoX = x + icone + 8f * e;
+            float textoW = Mathf.Max(0f, largura - icone - 8f * e);
+            // Titulo usa fonte de 27*escalaUI; reservar 30*e de altura
+            // evita cortar a linha unica em telas compactas (640x360).
+            RotuloUmaLinha(new Rect(textoX, topo, textoW, 30f * e),
+                           possui ? sel.nome : "???",
+                           estiloPergaminhoTitulo);
+            RotuloUmaLinha(new Rect(textoX, topo + 30f * e,
+                                    textoW, 20f * e),
+                           Catalogo.NomesRaridade[
+                               Catalogo.RaridadeDoTier(sel.tier)] +
+                           " · " + Catalogo.NomesPeca[sel.slot],
+                           estiloPergaminhoCentro);
+
+            float botaoH = 48f * e;
+            float botaoY = area.yMax - botaoH - 10f * e;
+            float comparacaoH = 42f * e;
+            float comparacaoY = botaoY - comparacaoH - 4f * e;
+            float descY = topo + 48f * e;
+            float descH = Mathf.Max(0f, comparacaoY - descY - 4f * e);
+            string descricao = possui
+                ? sel.descricao
+                : "Peça ainda não encontrada. Batalhas, baús, arenas, " +
+                  "chefes e o ferreiro podem revelar esta peça.";
+            RotuloQuebra(new Rect(x, descY, largura, descH), descricao,
+                         estiloPergaminhoCentro);
+
+            // Duas colunas por duas linhas mantêm as quatro diferenças
+            // visíveis sem consumir a altura da descrição.
+            float colunaW = Mathf.Max(0f, (largura - 8f * e) / 2f);
+            float linhaH = 19f * e;
+            DesenharLinhaComparacaoCompacta(x, comparacaoY, colunaW,
+                linhaH, "ATQ", sel.ataque - atual.ataque, possui);
+            DesenharLinhaComparacaoCompacta(x + colunaW + 8f * e,
+                comparacaoY, colunaW, linhaH,
+                "DEF", sel.defesa - atual.defesa, possui);
+            DesenharLinhaComparacaoCompacta(x, comparacaoY + linhaH,
+                colunaW, linhaH, "MAG", sel.magia - atual.magia,
+                possui);
+            DesenharLinhaComparacaoCompacta(x + colunaW + 8f * e,
+                comparacaoY + linhaH, colunaW, linhaH,
+                "HP", sel.hpBonus - atual.hpBonus, possui);
+
+            bool jaEquipado = possui && sel.id == atual.id;
+            GUI.enabled = possui && !jaEquipado;
+            if (Botao(new Rect(x, botaoY, largura, botaoH),
+                      !possui ? "AINDA NÃO ACHOU"
+                              : jaEquipado ? "★ JÁ EQUIPADO"
+                                           : "EQUIPAR  [A]",
+                      true, possui && !jaEquipado
+                                ? "BotaoEquipar" : null))
+                EquiparPeca(sel.id);
+            GUI.enabled = true;
+        }
+
+        void DesenharLinhaComparacaoCompacta(float x, float y,
+                                             float largura, float altura,
+                                             string nome, int dif,
+                                             bool possui)
+        {
+            RotuloUmaLinha(new Rect(x, y, largura * 0.42f, altura),
+                           nome, estiloPergaminhoTexto);
+            string texto = !possui ? "?"
+                : dif == 0 ? "="
+                : (dif > 0 ? "+" : "") + dif;
+            Color anterior = estiloPergaminhoDireita.normal.textColor;
+            estiloPergaminhoDireita.normal.textColor = !possui
+                ? anterior
+                : dif > 0 ? new Color(0.14f, 0.42f, 0.18f)
+                : dif < 0 ? new Color(0.62f, 0.16f, 0.12f)
+                          : anterior;
+            RotuloUmaLinha(new Rect(x + largura * 0.42f, y,
+                                    largura * 0.58f, altura),
+                           texto, estiloPergaminhoDireita);
+            estiloPergaminhoDireita.normal.textColor = anterior;
         }
 
         float DesenharLinhaComparacao(float x, float y, float largura,
