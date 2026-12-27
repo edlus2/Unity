@@ -160,6 +160,18 @@ namespace QuestForHer
         readonly List<Material> materiaisAgua = new List<Material>();
         readonly List<float> velocidadesAgua = new List<float>();
 
+        // Arvore opcional do usuario. O FBX e as texturas ficam fora
+        // do codigo (Resources/Modelos3D/Arvores); os materiais sao
+        // refeitos com o shader Built-in Standard em tempo de execucao,
+        // sem depender do shader URP que possa vir no pacote original.
+        GameObject prefabBroadleafUsuario;
+        Texture2D texturaTroncoBroadleaf;
+        Texture2D texturaFolhasBroadleaf;
+        Material materialTroncoBroadleaf;
+        Material materialFolhasBroadleaf;
+        bool broadleafUsuarioVerificado;
+        bool broadleafUsuarioDisponivel;
+
         // Lote 8: sorteio deterministico proprio (LCG de 32 bits).
         // Mesmo mapa a cada Play e replicavel fora do Unity p/
         // simular a colocacao da decoracao no mapa.json real antes
@@ -766,6 +778,10 @@ namespace QuestForHer
             malhasIlhas.Clear();
             malhaNuvem = null;
             malhaPontaUnitaria = null;
+            if (materialTroncoBroadleaf != null) Destroy(materialTroncoBroadleaf);
+            if (materialFolhasBroadleaf != null) Destroy(materialFolhasBroadleaf);
+            materialTroncoBroadleaf = null;
+            materialFolhasBroadleaf = null;
         }
 
         // Lote 8: teto de primitivos de decoracao+detalhes+barcos
@@ -5024,6 +5040,146 @@ namespace QuestForHer
             ContarPrimitivos(4);
         }
 
+        // Substitui somente a arvore folhosa sorteada na Floresta.
+        // Asset ausente/incompleto/incompativel => false, preservando
+        // exatamente a cadeia de modelos e o fallback que ja existia.
+        bool TentarArvoreBroadleafUsuario(Vector3 pos, float altura,
+                                          float giro)
+        {
+            if (!broadleafUsuarioVerificado)
+            {
+                broadleafUsuarioVerificado = true;
+                prefabBroadleafUsuario = Resources.Load<GameObject>(
+                    "Modelos3D/Arvores/BroadleafTree_A");
+                texturaTroncoBroadleaf = Resources.Load<Texture2D>(
+                    "Modelos3D/Arvores/Bark_Broadleaf_Albedo");
+                texturaFolhasBroadleaf = Resources.Load<Texture2D>(
+                    "Modelos3D/Arvores/Leaves_Broadleaf");
+                Shader shaderStandard = Shader.Find("Standard");
+                if (prefabBroadleafUsuario == null ||
+                    texturaTroncoBroadleaf == null ||
+                    texturaFolhasBroadleaf == null || shaderStandard == null)
+                    return false;
+
+                Renderer[] renderersPrefab =
+                    prefabBroadleafUsuario.GetComponentsInChildren<Renderer>(true);
+                bool temTronco = false;
+                bool temFolhas = false;
+                bool slotsReconhecidos = renderersPrefab.Length > 0;
+                for (int r = 0; r < renderersPrefab.Length; r++)
+                {
+                    Material[] slots = renderersPrefab[r].sharedMaterials;
+                    for (int s = 0; s < slots.Length; s++)
+                    {
+                        Material slot = slots[s];
+                        if (slot == null)
+                        {
+                            slotsReconhecidos = false;
+                            continue;
+                        }
+                        string nome = slot.name;
+                        if (nome.IndexOf("Bark_Broadleaf", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                            temTronco = true;
+                        else if (nome.IndexOf("Leaves_Broadleaf", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                            temFolhas = true;
+                        else
+                            slotsReconhecidos = false;
+                    }
+                }
+                if (!slotsReconhecidos || !temTronco || !temFolhas)
+                    return false;
+
+                materialTroncoBroadleaf = new Material(shaderStandard);
+                materialTroncoBroadleaf.name = "Quest_Bark_Broadleaf_BuiltIn";
+                materialTroncoBroadleaf.mainTexture = texturaTroncoBroadleaf;
+                materialTroncoBroadleaf.color = Color.white;
+
+                materialFolhasBroadleaf = new Material(shaderStandard);
+                materialFolhasBroadleaf.name = "Quest_Leaves_Broadleaf_BuiltIn_Cutout";
+                materialFolhasBroadleaf.mainTexture = texturaFolhasBroadleaf;
+                materialFolhasBroadleaf.color = Color.white;
+                // A textura das folhas usa alpha recortado; Cutout no
+                // Standard evita transparencias URP/Shader Graph.
+                materialFolhasBroadleaf.SetFloat("_Mode", 1f);
+                materialFolhasBroadleaf.SetFloat("_Cutoff", 0.45f);
+                materialFolhasBroadleaf.EnableKeyword("_ALPHATEST_ON");
+                materialFolhasBroadleaf.DisableKeyword("_ALPHABLEND_ON");
+                materialFolhasBroadleaf.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                materialFolhasBroadleaf.renderQueue = 2450;
+                broadleafUsuarioDisponivel = true;
+            }
+
+            if (!broadleafUsuarioDisponivel || altura <= 0f) return false;
+            GameObject arvore = Instantiate(prefabBroadleafUsuario);
+            arvore.name = "BroadleafTree_A_Usuario";
+            arvore.transform.SetParent(raizMapa, false);
+            arvore.transform.localPosition = pos;
+            arvore.transform.localRotation = Quaternion.Euler(0f, giro, 0f);
+            arvore.transform.localScale = Vector3.one;
+            float baseWorldY = arvore.transform.position.y;
+
+            // Modelos decorativos nunca devem bloquear o movimento do jogador.
+            Collider[] colisores = arvore.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < colisores.Length; i++)
+            {
+                colisores[i].enabled = false;
+                Destroy(colisores[i]);
+            }
+
+            Renderer[] renderers = arvore.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0)
+            {
+                arvore.SetActive(false);
+                Destroy(arvore);
+                return false;
+            }
+            bool temTroncoInstancia = false;
+            bool temFolhasInstancia = false;
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                Material[] slots = renderers[r].sharedMaterials;
+                for (int s = 0; s < slots.Length; s++)
+                {
+                    string nome = slots[s] == null ? "" : slots[s].name;
+                    if (nome.IndexOf("Bark_Broadleaf", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        slots[s] = materialTroncoBroadleaf;
+                        temTroncoInstancia = true;
+                    }
+                    else if (nome.IndexOf("Leaves_Broadleaf", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        slots[s] = materialFolhasBroadleaf;
+                        temFolhasInstancia = true;
+                    }
+                }
+                renderers[r].sharedMaterials = slots;
+            }
+            if (!temTroncoInstancia || !temFolhasInstancia)
+            {
+                arvore.SetActive(false);
+                Destroy(arvore);
+                return false;
+            }
+
+            Bounds limites = renderers[0].bounds;
+            for (int r = 1; r < renderers.Length; r++)
+                limites.Encapsulate(renderers[r].bounds);
+            if (limites.size.y <= 0.01f)
+            {
+                arvore.SetActive(false);
+                Destroy(arvore);
+                return false;
+            }
+            arvore.transform.localScale = Vector3.one * (altura / limites.size.y);
+            // Normaliza a altura e apoia a base do FBX no chao, mesmo
+            // se a origem exportada nao estiver exatamente nos pes.
+            limites = renderers[0].bounds;
+            for (int r = 1; r < renderers.Length; r++)
+                limites.Encapsulate(renderers[r].bounds);
+            arvore.transform.position += Vector3.up * (baseWorldY - limites.min.y);
+            return true;
+        }
+
         void PinheiroDecor(Vector3 pos, float escala, Color folha, bool neve)
         {
             ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizMapa, "Tronco",
@@ -5522,7 +5678,9 @@ namespace QuestForHer
                 gruposDecoracao++;
                 if (sorte <= 3)
                 {
-                    if (!TentarPacoteRodizio(FolhosasPacote, p,
+                    if (!TentarArvoreBroadleafUsuario(p,
+                            6.8f + v * 1.6f, giro) &&
+                        !TentarPacoteRodizio(FolhosasPacote, p,
                             6.8f + v * 1.6f, giro, null, 30))
                         ArvoreFolhosaDecor(p, 0.95f + v * 0.4f,
                                            CorPaleta(FolhasFloresta, v),
