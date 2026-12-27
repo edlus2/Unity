@@ -343,7 +343,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
     // folga para o desenho do quadro mesmo no Xbox One; num PC rápido
     // os trechos rendem mais linhas por quadro e o mapa nasce em
     // poucos quadros, sem espera artificial.
-    private const float OrcamentoTrechoSegundos = 0.012f;
+    // v34 carregamento: 12 ms/quadro fazia a barra andar mas
+    // o relogio real demorar (yield espera o proximo quadro).
+    // 30 ms por trecho: tela de carregamento ainda atualiza
+    // (~20 fps) e o total cai bastante.
+    private const float OrcamentoTrechoSegundos = 0.030f;
 
     private static bool TrechoEstourou(float inicioTrecho)
     {
@@ -403,6 +407,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Vector3? posicaoBaseCratera = null)
     {
         aoProgredir?.Invoke(0f, "Preparando o terreno...");
+        Debug.Log("[Orbit] Carregamento v34: trecho 30 ms, distancia da estrada em meia resolucao, sem normal inutil no Mapa 1.");
         Limpar();
         // v29 (foto 26/12 21:03 "estrada muito feia"): a fita
         // de 5 m lia como avenida larga demais p/ as bases.
@@ -1840,6 +1845,34 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // Pintura pixel a pixel em faixas de linhas: a cada trecho de
         // ~12 ms devolve o quadro para a tela de carregamento. É o
         // mesmo cálculo de sempre, na mesma ordem — só fatiado.
+        // v34 carregamento: distancia ate a estrada pre-calculada
+        // em meia resolucao (mesma grade dos campos de ruido) e
+        // amostrada bilinear na pintura. Antes era
+        // DistanciaAteEstrada por pixel (3,1 milhoes x ~200
+        // segmentos) -- o maior custo da pintura do chao.
+        float[] campoDistEstrada = null;
+        if (trechos.Count > 0)
+        {
+            campoDistEstrada = new float[campoLargura * campoAltura];
+            for (int cy = 0; cy < campoAltura; cy++)
+            {
+                float cz = -comprimentoTotal * 0.5f
+                    + (cy / (float)(campoAltura - 1)) * comprimentoTotal;
+                for (int cx = 0; cx < campoLargura; cx++)
+                {
+                    float cxm = -larguraTotal * 0.5f
+                        + (cx / (float)(campoLargura - 1)) * larguraTotal;
+                    campoDistEstrada[cy * campoLargura + cx] =
+                        DistanciaAteEstrada(new Vector2(cxm, cz),
+                            trechos, out _, null);
+                }
+                if ((cy & 15) == 0 && TrechoEstourou(inicioTrecho))
+                {
+                    yield return null;
+                    inicioTrecho = Time.realtimeSinceStartup;
+                }
+            }
+        }
         aoProgredir?.Invoke(0.38f, "Pintando o chão do bioma...");
         inicioTrecho = Time.realtimeSinceStartup;
         Color[] pixels = new Color[texLargura * texAltura];
@@ -2262,7 +2295,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float sulcoPneu = 0f;
                 if (trechos.Count > 0)
                 {
-                    float distEstrada = DistanciaAteEstrada(ponto, trechos, out _, null);
+                    float distEstrada = AmostrarCampoPre(campoDistEstrada, campoLargura, campoX0, campoY0, campoSx, campoSy);
                     // v12: sem acostamento geometrico nem halo lateral.
                     // So uma reserva de terra sob a fita (ate ~0,4 m alem
                     // da borda, irregular) p/ nao abrir fresta; fora disso
@@ -2476,9 +2509,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float forcaNormalTerreno = qualidade >= 1 ? 2.6f : 1.8f;
         if (indiceMapa == 2 || indiceMapa == 4) forcaNormalTerreno *= 1.25f; // Lua/Cratera asperas
         if (indiceMapa == 3) forcaNormalTerreno *= 0.85f; // Pantano umido, relevo suave
-        Texture2D normalTerreno = CriarNormalMap(relevoDetalhe, texLargura, texAltura,
-                                                 forcaNormalTerreno, false);
-        normalTerreno.name = "Normal_Terreno_Mapa" + (indiceMapa + 1);
+        // v34: Mapa 1 UNLIT nao usa normal -- nao gera (era
+        // uma textura 2048x1536 calculada a toa no loading).
+        Texture2D normalTerreno = indiceMapa == 0 ? null
+            : CriarNormalMap(relevoDetalhe, texLargura, texAltura,
+                             forcaNormalTerreno, false);
+        if (normalTerreno != null)
+            normalTerreno.name = "Normal_Terreno_Mapa" + (indiceMapa + 1);
 
         // v27 (26/12 20:32, foto ainda teal): chao do Mapa 1
         // UNLIT -- a pintura assada (grama procedural verde)
