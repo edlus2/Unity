@@ -160,10 +160,18 @@ namespace QuestForHer
         readonly List<Material> materiaisAgua = new List<Material>();
         readonly List<float> velocidadesAgua = new List<float>();
 
-        // Arvore opcional do usuario. O FBX e as texturas ficam fora
-        // do codigo (Resources/Modelos3D/Arvores); os materiais sao
-        // refeitos com o shader Built-in Standard em tempo de execucao,
-        // sem depender do shader URP que possa vir no pacote original.
+        // PARA MUSE: modelo sugerido para a Floresta, ainda nao incluido:
+        // BroadleafTree_A, pacote Stylized Worlds Free Sampler - Meadow Village
+        // (Hady Studios), na pasta Muse/modelo 3d do Google Drive:
+        // https://drive.google.com/drive/folders/1eNPzjI6TgyTq472GfH0x8HaMbFrNggy4
+        // FBX: https://drive.google.com/file/d/1PS2AsYH1WdiLHE0B0oiK4kaKhApKULg3/view
+        // Casca: https://drive.google.com/file/d/14KhveIoK29WEpKgwqGATQUdNtGAZylnN/view
+        // Folhas: https://drive.google.com/file/d/1ztMTvC_yAazCJkefn7Inll8hUXA_UzPG/view
+        // Para testar, colocar BroadleafTree_A.fbx, Bark_Broadleaf_Albedo.png
+        // e Leaves_Broadleaf.png em Assets/Resources/Modelos3D/Arvores/.
+        // O codigo tenta remapear os materiais para Built-in Standard;
+        // o pacote original e URP. Conferir importacao, materiais e licenca
+        // antes de uso. Sem os arquivos, mantem-se o modelo anterior.
         GameObject prefabBroadleafUsuario;
         Texture2D texturaTroncoBroadleaf;
         Texture2D texturaFolhasBroadleaf;
