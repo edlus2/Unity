@@ -701,7 +701,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (materialCeuBioma.HasProperty("_SunSize"))
             materialCeuBioma.SetFloat("_SunSize", tamanhoSol);
         if (materialCeuBioma.HasProperty("_SunSizeConvergence"))
-            materialCeuBioma.SetFloat("_SunSizeConvergence", 6f);
+            materialCeuBioma.SetFloat("_SunSizeConvergence", 10f); // v33: disco do sol mais definido, halo contido
 
         RenderSettings.skybox = materialCeuBioma;
         // Reflexos/ambiente acompanham o céu novo sem custo por frame.
@@ -832,7 +832,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float densidade = Mathf.Clamp01((ruido * 1.25f - 0.34f)
                     * Mathf.Pow(mascara, 0.65f) * 1.9f);
                 float alfa = Mathf.SmoothStep(0.04f, 0.72f, densidade);
-                float luz = 0.72f + densidade * 0.38f + v * 0.10f;
+                // v33: volume de verdade -- barriga escura embaixo,
+                // topo claro e borda prateada onde a nuvem afina.
+                float borda = alfa * (1f - alfa) * 4f;
+                float luz = 0.52f + densidade * 0.40f + v * 0.30f
+                    + borda * 0.10f;
                 px[y * L + x] = new Color(luz, luz * 0.99f, luz * 1.02f, alfa);
             }
             texturaNuvemRealista.SetPixels(px);
@@ -5342,6 +5346,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Debug.Log("[Orbit] Mapa1 v29: SEM agua no mapa, chao verde UNLIT, estrada estreita 3,6 m asfalto cinza claro com faixa branca nas bordas e tracejado amarelo no centro (textura + geometria), "
             + "campo = grama procedural verde -- ver log Estrada v29.");
         Debug.Log("[Orbit] Mapas v31: 5 mapas realistas (detail/normal/brilho mapas 2-5, placas Lua/Cratera); Mapa 1 aprovado sem mudanca visual.");
+        Debug.Log("[Orbit] Melhorias v33: ceu com sol definido e nuvem com barriga escura/borda prateada, arvore/pedra com tom e silhueta unicos, efeitos de tiro/explosao com poeira de impacto e fumaca mais longa.");
         Debug.Log("[Orbit] Melhorias v32: grama com detalhe fino (laminas) no Mapa 1, sombra de contato mais forte e nos props do composto, grao procedural nas pecas de estrutura (meio muro/caixa/barril/torre); mapa aprovado sem mudanca de layout/cor.");
         Debug.Log("[Orbit] Obstaculos v30: meio muro/pilares, sacos, postes de estrada e decoracoes SOLIDOS (mapa visual igual, so colisao); abertura das estradas livre, voando passa por cima.");
         foreach (Vector3 casinha in casinhas)
@@ -8692,11 +8697,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 || tipo == TipoDecoracao.Pinheiro
                 || tipo == TipoDecoracao.Pedra;
             Color tomVar = pedra
-                ? Color.Lerp(new Color(0.72f, 0.70f, 0.66f),
-                    new Color(0.92f, 0.88f, 0.80f),
+                ? Color.Lerp(new Color(0.62f, 0.60f, 0.56f),
+                    new Color(1.00f, 0.94f, 0.84f),
                     (Mathf.Abs(numero * 53) % 10) / 10f)
-                : Color.Lerp(new Color(0.78f, 0.95f, 0.72f),
-                    new Color(1.05f, 1.02f, 0.82f),
+                : Color.Lerp(new Color(0.66f, 0.92f, 0.60f),
+                    new Color(1.10f, 1.04f, 0.76f),
                     (Mathf.Abs(numero * 53) % 10) / 10f);
             GameObject modelo = ModeloOrbit.PlugarEmPosicao(pai, arquivo, posicao, rotacaoY,
                 new ModeloOrbit.Opcoes
@@ -8710,10 +8715,30 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     giroYGraus = ModeloOrbit.AjusteGiro.Decoracao,
                     aplicarTint = tingir,
                     corTint = tomVar,
-                    forcaTint = 0.18f
+                    forcaTint = 0.26f // v33: variacao de tom mais visivel
                 });
             if (modelo != null)
             {
+                // v33: silhueta unica -- escala nao uniforme leve
+                // (pedra mais larga/achatada, arvore mais esguia/
+                // copuda) e inclinacao pequena na pedra. Sem
+                // deformar a ponto de ler como erro.
+                if (tingir)
+                {
+                    float f = (Mathf.Abs(numero * 71) % 10) / 10f;
+                    Vector3 esc = modelo.transform.localScale;
+                    modelo.transform.localScale = pedra
+                        ? new Vector3(esc.x * (0.92f + f * 0.28f),
+                            esc.y * (1.06f - f * 0.22f),
+                            esc.z * (0.94f + (1f - f) * 0.20f))
+                        : new Vector3(esc.x * (0.90f + f * 0.24f),
+                            esc.y * (0.94f + (1f - f) * 0.16f),
+                            esc.z * (0.90f + (1f - f) * 0.24f));
+                    if (pedra)
+                        modelo.transform.rotation *=
+                            Quaternion.Euler((f - 0.5f) * 7f, 0f,
+                                (0.5f - f) * 6f);
+                }
                 // Companheiro na base (Media/Alta, 1 em 3):
                 // arbusto/pedrinha encostado assenta a arvore/
                 // pedra no chao, sem obstaculo novo.

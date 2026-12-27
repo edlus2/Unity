@@ -370,11 +370,33 @@ public static class EfeitosOrbit
             });
         }
 
+        // Poeira de impacto varrendo o chao (v33): nuvem
+        // achatada correndo para fora, marca o raio do estouro
+        // no solo. Fora da Baixa (overdraw no Xbox).
+        if (!QualidadeBaixa)
+        {
+            CriarBurst(posicao + Vector3.up * 0.18f * escala,
+            new ConfigBurst
+            {
+                quantidade = Qtd(Mathf.RoundToInt(16f * escala)),
+                duracaoVida = 0.70f * raizEscala,
+                velocidade = 4.2f * escala,
+                tamanho = 0.55f * escala,
+                corInicio = new Color(0.62f, 0.54f, 0.42f, 0.40f),
+                corFim = new Color(0.62f, 0.54f, 0.42f, 0f),
+                gravidade = -0.05f,
+                raioEmissao = 0.55f * escala,
+                achatarVertical = 0.22f,
+                crescer = 2.0f,
+                arrasto = 0.50f
+            });
+        }
+
         // Fumaça escura subindo e girando devagar.
         CriarBurst(posicao + Vector3.up * 0.3f * escala, new ConfigBurst
         {
             quantidade = Qtd(Mathf.RoundToInt(14f * escala)),
-            duracaoVida = 1.15f * raizEscala,
+            duracaoVida = 1.45f * raizEscala, // v33: fumaca fica mais tempo
             velocidade = 1.6f * escala,
             tamanho = 0.75f * escala,
             corInicio = new Color(0.16f, 0.15f, 0.15f, 0.55f),
@@ -474,7 +496,24 @@ public static class EfeitosOrbit
             arrasto = 0.45f
         });
 
+        // Poeirinha do impacto + clarãozinho (v33): o acerto
+        // le no chao/parede, nao so nas faiscas. Flash pequeno
+        // ja tem trava de frequencia propria.
+        FlashImpacto(posicao, cor, 0.55f);
         if (QualidadeBaixa) return;
+        CriarBurst(posicao, new ConfigBurst
+        {
+            quantidade = Qtd(5),
+            duracaoVida = 0.45f,
+            velocidade = 1.3f,
+            tamanho = 0.22f,
+            corInicio = new Color(0.66f, 0.58f, 0.46f, 0.35f),
+            corFim = new Color(0.66f, 0.58f, 0.46f, 0f),
+            gravidade = -0.10f,
+            raioEmissao = 0.10f,
+            achatarVertical = 0.45f,
+            crescer = 1.8f
+        });
         CriarBurst(posicao, new ConfigBurst
         {
             quantidade = Qtd(Mathf.Max(3, quantidade / 2)),
