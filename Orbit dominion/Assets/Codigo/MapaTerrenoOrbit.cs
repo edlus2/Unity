@@ -4980,6 +4980,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             new Vector3(pos.x, y + alt + 0.06f, pos.y),
             new Vector3(larg + 0.16f, 0.12f, larg + 0.16f), 0f,
             MaterialConcreto(new Color(0.82f, 0.83f, 0.84f)));
+        // Pilar solido (26/12 21:13: passar por tudo nao).
+        ObstaculosOrbit.RegistrarDecoracao(
+            new Vector3(pos.x, y, pos.y), 0.42f);
         if (portao)
             CaixaGirada(pai, "Composto_MeioMuro_Faixa",
                 new Vector3(pos.x, y + alt - 0.30f, pos.y),
@@ -4998,6 +5001,20 @@ public class MapaTerrenoOrbit : MonoBehaviour
             comprimento / (baixa ? 3.6f : 2.75f)));
         float giro = Mathf.Atan2(b.x - a.x, b.y - a.y)
             * Mathf.Rad2Deg;
+        // Meio muro SOLIDO (26/12 21:13, ele pediu as coisas
+        // como obstaculo, pois passava por tudo): circulos
+        // encostados ao longo do lance,
+        // abertura continua livre (so o lance registra).
+        // Visual do mapa nao muda, so a colisao.
+        int pontosObs = Mathf.Max(2,
+            Mathf.CeilToInt(comprimento / 0.8f) + 1);
+        for (int po = 0; po < pontosObs; po++)
+        {
+            Vector2 pp = Vector2.Lerp(a, b,
+                po / (float)(pontosObs - 1));
+            ObstaculosOrbit.RegistrarDecoracao(
+                new Vector3(pp.x, 0f, pp.y), 0.34f);
+        }
         Material painel = MaterialConcreto(
             new Color(0.66f, 0.67f, 0.68f));
         Material painelAlt = MaterialConcreto(
@@ -5142,6 +5159,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
         Debug.Log("[Orbit] Mapa1 v29: SEM agua no mapa, chao verde UNLIT, estrada estreita 3,6 m asfalto cinza claro com faixa branca nas bordas e tracejado amarelo no centro (textura + geometria), "
             + "campo = grama procedural verde -- ver log Estrada v29.");
+        Debug.Log("[Orbit] Obstaculos v30: meio muro/pilares, sacos, postes de estrada e decoracoes SOLIDOS (mapa visual igual, so colisao); abertura das estradas livre, voando passa por cima.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
@@ -5291,6 +5309,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         float sacoZ = cz - 2.1f + i * 1.05f;
                         float ySaco = AlturaSolo(
                             new Vector3(sacoX, 0f, sacoZ));
+                        ObstaculosOrbit.RegistrarDecoracao(
+                            new Vector3(sacoX, ySaco, sacoZ),
+                            0.55f);
                         CaixaGirada(pai, "Composto_SacoAreia",
                             new Vector3(sacoX, ySaco + 0.28f,
                                 sacoZ),
@@ -6280,6 +6301,14 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float yMeio = AlturaSolo(
                     new Vector3(meio.x, 0f, meio.y));
                 float giro = aoLongoX ? 0f : 90f;
+                // Cerca do canto solida (26/12 21:13).
+                for (int po = 0; po <= 18; po++)
+                {
+                    Vector2 pp = Vector2.Lerp(
+                        inicio, fim, po / 18f);
+                    ObstaculosOrbit.RegistrarDecoracao(
+                        new Vector3(pp.x, 0f, pp.y), 0.30f);
+                }
                 foreach (float alturaTravessa in new[] { 0.55f, 1.05f })
                     CaixaGirada(pai, "Canto_Cerca_Travessa",
                         new Vector3(meio.x, yMeio + alturaTravessa, meio.y),
@@ -6600,6 +6629,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float giro = Mathf.Atan2(b.x - a.x, b.y - a.y)
                     * Mathf.Rad2Deg;
                 float comprimento = Vector2.Distance(a, b);
+                // Cerca da borda solida p/ tropa tambem.
+                for (int po = 0; po <= 11; po++)
+                {
+                    Vector2 pp = Vector2.Lerp(a, b, po / 11f);
+                    ObstaculosOrbit.RegistrarDecoracao(
+                        new Vector3(pp.x, 0f, pp.y), 0.30f);
+                }
                 foreach (float alturaTravessa in new[] { 0.55f, 1.05f })
                     CaixaGirada(pai, "Borda_Cerca_Travessa",
                         new Vector3(meio.x, yMeio + alturaTravessa, meio.y),
@@ -8015,6 +8051,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 // nasce poste em vez de nascer cilindro/esfera.
                 if (poste3d != null)
                 {
+                    ObstaculosOrbit.RegistrarDecoracao(
+                        new Vector3(posPoste.x, soloPoste,
+                            posPoste.y), 0.45f);
                     // Luz acesa visivel (26/12): globo
                     // emissivo na altura do braco + poco de
                     // luz no chao, cor do bioma. Sem Light
@@ -8251,15 +8290,22 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         switch (tipo)
         {
-            case TipoDecoracao.Arvore: return 0.55f;
-            case TipoDecoracao.Pinheiro: return 0.50f;
-            case TipoDecoracao.Pedra: return 1.25f;
-            case TipoDecoracao.Cacto: return 0.45f;
-            case TipoDecoracao.Osso: return 1.35f;
-            case TipoDecoracao.Cristal: return 1.00f;
-            case TipoDecoracao.Ruina: return 2.10f;
-            case TipoDecoracao.Tronco: return 1.15f;
-            case TipoDecoracao.Container: return 1.60f;
+            // Raios pelo visual (26/12 21:13: passar por
+            // tudo nao -- arbusto/cogumelo/flor tambem
+            // solidos agora; lagoa/craterinha/poco sao
+            // rasos no chao e continuam atravessaveis).
+            case TipoDecoracao.Arvore: return 0.75f;
+            case TipoDecoracao.Pinheiro: return 0.70f;
+            case TipoDecoracao.Arbusto: return 0.55f;
+            case TipoDecoracao.Cogumelo: return 0.50f;
+            case TipoDecoracao.Flor: return 0.30f;
+            case TipoDecoracao.Pedra: return 1.55f;
+            case TipoDecoracao.Cacto: return 0.60f;
+            case TipoDecoracao.Osso: return 1.60f;
+            case TipoDecoracao.Cristal: return 1.25f;
+            case TipoDecoracao.Ruina: return 2.40f;
+            case TipoDecoracao.Tronco: return 1.40f;
+            case TipoDecoracao.Container: return 1.90f;
             default: return 0f;
         }
     }
