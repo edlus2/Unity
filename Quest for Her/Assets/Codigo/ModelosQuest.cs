@@ -193,6 +193,10 @@ namespace QuestForHer
         // Sem imagem ou sem shader transparente, null (fallback).
         public static Material MaterialInterface(string nome)
         {
+            // O cache do Dictionary rejeita chave nula. Sem um nome de
+            // recurso nao ha material a procurar; devolve null para que
+            // o chamador use o fallback por codigo, como TexturaInterface.
+            if (string.IsNullOrEmpty(nome)) return null;
             Material m;
             if (CacheMaterialInterface.TryGetValue(nome, out m) && m != null)
             {

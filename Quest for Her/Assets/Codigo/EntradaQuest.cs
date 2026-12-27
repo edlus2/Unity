@@ -215,6 +215,10 @@ namespace QuestForHer
 
         static Vector2 DirecaoDominante(Vector2 v)
         {
+            // Um vetor neutro nao deve virar um passo para baixo.
+            // Os chamadores atuais filtram zero, mas esta guarda mantem
+            // o helper seguro se outro fluxo passar a reutiliza-lo.
+            if (v == Vector2.zero) return Vector2.zero;
             if (Mathf.Abs(v.x) > Mathf.Abs(v.y))
                 return v.x > 0f ? Vector2.right : Vector2.left;
             return v.y > 0f ? Vector2.up : Vector2.down;
