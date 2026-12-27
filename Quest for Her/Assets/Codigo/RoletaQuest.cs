@@ -448,8 +448,10 @@ namespace QuestForHer
                                 : materialDiscoImagem;
             if (destaque)
             {
+                // Mais contraste no resultado: o segmento vencedor
+                // se separa com clareza das outras cinco fatias.
                 Color clara = Color.Lerp(CoresSegmento[indice],
-                                         Color.white, 0.35f);
+                                         Color.white, 0.45f);
                 return ModelosQuest.Mat(clara, 0.95f);
             }
             // Emissivo alto: a cor fica viva mesmo com o sol do
@@ -634,7 +636,7 @@ namespace QuestForHer
             {
                 tempo += Time.deltaTime;
                 float frac = Mathf.Clamp01(tempo / duracao);
-                float pulso = 1f + 0.30f * Mathf.Sin(frac * Mathf.PI * 2f)
+                float pulso = 1f + 0.40f * Mathf.Sin(frac * Mathf.PI * 2f)
                               * (1f - frac);
                 if (numeros[i] != null)
                     numeros[i].localScale = Vector3.one * pulso;

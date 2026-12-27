@@ -1108,8 +1108,12 @@ namespace QuestForHer
         {
             float e = escalaUI;
             float gap = 14f * e;
-            float colEsq = (area.width - gap * 2f) * 0.30f;
-            float colCentro = (area.width - gap * 2f) * 0.34f;
+            // Um pouco mais de largura para a grade: os nomes e
+            // icones das pecas respiram melhor, sem tirar espaco do
+            // pergaminho de detalhes (mantido em 36%). A previa
+            // central continua responsiva ao tamanho da coluna.
+            float colEsq = (area.width - gap * 2f) * 0.32f;
+            float colCentro = (area.width - gap * 2f) * 0.32f;
             float colDir = (area.width - gap * 2f) * 0.36f;
             Rect esquerda = new Rect(area.x, area.y, colEsq, area.height);
             Rect centro = new Rect(esquerda.xMax + gap, area.y,
