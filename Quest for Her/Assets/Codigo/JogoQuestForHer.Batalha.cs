@@ -44,6 +44,20 @@ namespace QuestForHer
         GameObject fundoArenaObj;
         GameObject escudoDefesaObj;
         bool idleBatalhaRodando;
+        // Variantes de fundo carregadas de Resources/FundosBatalha.
+        // O primeiro nome de cada bioma tambem e o fallback que MapaQuest
+        // carrega ao montar a arena; esta selecao troca apenas a textura.
+        static readonly string[][] VariantesFundoBatalha =
+        {
+            new[] { "Vila", "Vila_02", "Vila_03", "Vila_04", "Vila_05" },
+            new[] { "Vulcao", "Vulcao_02", "Vulcao_03", "Vulcao_04", "Vulcao_05" },
+            new[] { "Deserto", "Deserto_02", "Deserto_03", "Deserto_04", "Deserto_05" },
+            new[] { "Ilhas", "Ilhas_02", "Ilhas_03", "Ilhas_04", "Ilhas_05" },
+            new[] { "Floresta", "Floresta_02", "Floresta_03", "Floresta_04" },
+            new[] { "Gelo", "Gelo_02", "Gelo_03" },
+            new[] { "Sombras", "Sombras_02" }
+        };
+        const string FundoArenaGuardiaoFloresta = "FundosBatalha/Floresta_Guardiao";
         float hpHeroiExibido = -1f;
         float hpInimigoExibido = -1f;
         int frameBarras = -1;
@@ -413,6 +427,47 @@ namespace QuestForHer
             StartCoroutine(TransicaoParaBatalha(novoInimigo, intro));
         }
 
+        // Troca somente a textura do painel ja criado por MapaQuest: assim
+        // o tamanho/camera, shader, ausencia de collider e ciclo de vida do
+        // material continuam sob o mesmo dono. Se a variante faltar, mantem
+        // a imagem-base do bioma sem alterar a arena.
+        void AplicarVarianteFundoArena(int regiao, Inimigo novoInimigo)
+        {
+            Transform painel = mapa.transform.Find("ArenaBatalha/ImagemFundoBatalha");
+            if (painel == null) return;
+            Renderer renderizador = painel.GetComponent<Renderer>();
+            if (renderizador == null || renderizador.sharedMaterial == null) return;
+
+            Texture2D textura = null;
+            bool chefeGuardiaoFloresta = tipoBatalha == 2 && regiao == 4 &&
+                novoInimigo != null && novoInimigo.def != null &&
+                novoInimigo.def.nome == "Guardião Silvestre";
+            if (chefeGuardiaoFloresta)
+                textura = Resources.Load<Texture2D>(FundoArenaGuardiaoFloresta);
+
+            if (textura == null && regiao >= 0 && regiao < VariantesFundoBatalha.Length)
+            {
+                string[] variantes = VariantesFundoBatalha[regiao];
+                if (variantes != null && variantes.Length > 0)
+                {
+                    int sementeVisual = casaBatalha != null ? casaBatalha.id : regiao;
+                    int inicio = Mathf.Abs(sementeVisual % variantes.Length);
+                    for (int i = 0; i < variantes.Length; i++)
+                    {
+                        string nome = variantes[(inicio + i) % variantes.Length];
+                        textura = Resources.Load<Texture2D>("FundosBatalha/" + nome);
+                        if (textura != null) break;
+                    }
+                }
+            }
+
+            if (textura == null) return;
+            Material material = renderizador.sharedMaterial;
+            material.mainTexture = textura;
+            if (material.HasProperty("_BaseMap"))
+                material.SetTexture("_BaseMap", textura);
+        }
+
         // Caiu em casa de batalha: fade e vai para outro local, a
         // arena separada com o chao/fundo do bioma (pedido dele).
         IEnumerator TransicaoParaBatalha(Inimigo novoInimigo, string intro)
@@ -426,8 +481,13 @@ namespace QuestForHer
                 yield return null;
             }
             transicaoAlpha = 1f;
-            mapa.CriarArenaBatalha(regiaoBatalha);
-            CriarFundoArenaBatalha(regiaoBatalha);
+            bool fundoImagem = mapa.CriarArenaBatalha(regiaoBatalha);
+            if (fundoImagem)
+            {
+                AplicarVarianteFundoArena(regiaoBatalha, novoInimigo);
+                DestruirFundoArenaBatalha();
+            }
+            else CriarFundoArenaBatalha(regiaoBatalha);
             mapa.DefinirMapaVisivel(false);
             mapa.DefinirVilarejoInternoVisivel(false);
             heroiT.position = PosHeroiArena;

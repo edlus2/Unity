@@ -151,6 +151,7 @@ namespace QuestForHer
         Transform raizMapa;
         Transform raizInterno;
         Transform raizBatalha;
+        Material materialFundoBatalha;
         public static readonly Vector3 CentroArenaBatalha = new Vector3(0f, 0f, -820f);
 
         // Lote 4: materiais de agua p/ animar o offset da textura
@@ -1080,12 +1081,13 @@ namespace QuestForHer
         // do bioma, fundo de montanhas/arvores/marco da regiao e ceu
         // pela cor de fundo da camera. Recriada a cada batalha e
         // destruida ao voltar ao mapa.
-        public void CriarArenaBatalha(int regiao)
+        public bool CriarArenaBatalha(int regiao)
         {
             DestruirArenaBatalha();
             raizBatalha = new GameObject("ArenaBatalha").transform;
             raizBatalha.SetParent(transform, false);
             raizBatalha.localPosition = CentroArenaBatalha;
+            bool fundoImagem = TentarFundoImagemBatalha(regiao);
             string[] chaves = { "grama_vila", "rocha_vulcao", "areia_deserto",
                 "areia_clara", "grama_floresta", "neve_gelo", "sombras" };
             string chave = chaves[Mathf.Clamp(regiao, 0, 6)];
@@ -1100,20 +1102,23 @@ namespace QuestForHer
                 new Vector3(0f, 0.06f, 0f), new Vector3(34f, 0.12f, 9f),
                 new Color(0.94f, 0.86f, 0.68f), 0.12f);
             Color corFundo = Catalogo.CoresRegiao[Mathf.Clamp(regiao, 0, 6)];
-            var rng = new System.Random(777 + regiao);
-            for (int i = 0; i < 9; i++)
+            if (!fundoImagem)
             {
-                float x = -40f + i * 10f + (float)rng.NextDouble() * 3f;
-                float altura = 9f + (float)rng.NextDouble() * 8f;
-                if (regiao == 4 || regiao == 0)
-                    ModelosQuest.Arvore(raizBatalha, new Vector3(x, 0f, 16f + (i % 3) * 4f),
-                        1.6f + (float)rng.NextDouble(), corFundo, false);
-                else
-                    ModelosQuest.Cone(raizBatalha, "FundoArena",
-                        new Vector3(x, 0f, 18f + (i % 3) * 5f),
-                        6f + (float)rng.NextDouble() * 3f, altura,
-                        new Color(corFundo.r * 0.75f, corFundo.g * 0.75f, corFundo.b * 0.85f),
-                        9, regiao == 1 || regiao == 6 ? 0.35f : 0f);
+                var rng = new System.Random(777 + regiao);
+                for (int i = 0; i < 9; i++)
+                {
+                    float x = -40f + i * 10f + (float)rng.NextDouble() * 3f;
+                    float altura = 9f + (float)rng.NextDouble() * 8f;
+                    if (regiao == 4 || regiao == 0)
+                        ModelosQuest.Arvore(raizBatalha, new Vector3(x, 0f, 16f + (i % 3) * 4f),
+                            1.6f + (float)rng.NextDouble(), corFundo, false);
+                    else
+                        ModelosQuest.Cone(raizBatalha, "FundoArena",
+                            new Vector3(x, 0f, 18f + (i % 3) * 5f),
+                            6f + (float)rng.NextDouble() * 3f, altura,
+                            new Color(corFundo.r * 0.75f, corFundo.g * 0.75f, corFundo.b * 0.85f),
+                            9, regiao == 1 || regiao == 6 ? 0.35f : 0f);
+                }
             }
             // Pilares laterais da arena
             for (int lado = -1; lado <= 1; lado += 2)
@@ -1125,12 +1130,56 @@ namespace QuestForHer
                     new Vector3(17f * lado, 7.6f, 3f), new Vector3(1.3f, 1.3f, 1.3f),
                     corFundo, 1.1f);
             }
+            return fundoImagem;
+        }
+
+        bool TentarFundoImagemBatalha(int regiao)
+        {
+            string[] nomes = { "Vila", "Vulcao", "Deserto", "Ilhas",
+                "Floresta", "Gelo", "Sombras" };
+            Texture2D textura = Resources.Load<Texture2D>(
+                "FundosBatalha/" + nomes[Mathf.Clamp(regiao, 0, 6)]);
+            if (textura == null) return false;
+
+            string[] shaders = { "Universal Render Pipeline/Unlit",
+                "Unlit/Texture", "Sprites/Default" };
+            Shader shader = null;
+            for (int i = 0; i < shaders.Length; i++)
+            {
+                shader = Shader.Find(shaders[i]);
+                if (shader != null && shader.isSupported) break;
+                shader = null;
+            }
+            if (shader == null) return false;
+
+            materialFundoBatalha = new Material(shader);
+            materialFundoBatalha.mainTexture = textura;
+            if (materialFundoBatalha.HasProperty("_BaseMap"))
+                materialFundoBatalha.SetTexture("_BaseMap", textura);
+
+            GameObject painel = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            painel.name = "ImagemFundoBatalha";
+            painel.transform.SetParent(raizBatalha, false);
+            // Alinhado ao centro da vista da camera de batalha a z=60;
+            // 160x90 cobre 16:9 com margem, atras do cenario/foreground.
+            painel.transform.localPosition = new Vector3(0f, -9.2f, 60f);
+            painel.transform.localRotation = Quaternion.identity;
+            painel.transform.localScale = new Vector3(160f, 90f, 1f);
+            Collider colisor = painel.GetComponent<Collider>();
+            if (colisor != null) colisor.enabled = false;
+            Renderer renderizador = painel.GetComponent<Renderer>();
+            renderizador.sharedMaterial = materialFundoBatalha;
+            renderizador.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderizador.receiveShadows = false;
+            return true;
         }
 
         public void DestruirArenaBatalha()
         {
             if (raizBatalha != null) Destroy(raizBatalha.gameObject);
             raizBatalha = null;
+            if (materialFundoBatalha != null) Destroy(materialFundoBatalha);
+            materialFundoBatalha = null;
         }
 
         // Marco trocavel (Lote 5): le o FBX de Decoracoes/ com o nome

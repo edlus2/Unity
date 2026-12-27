@@ -2412,6 +2412,12 @@ namespace QuestForHer
                 Primitivo(PrimitiveType.Cube, t, "BotaE", new Vector3(-0.20f, 0.07f, 0.06f), new Vector3(0.34f, 0.14f, 0.52f), new Color(0.30f, 0.20f, 0.14f));
                 Primitivo(PrimitiveType.Cube, t, "BotaD", new Vector3(0.20f, 0.07f, 0.06f), new Vector3(0.34f, 0.14f, 0.52f), new Color(0.30f, 0.20f, 0.14f));
                 Primitivo(PrimitiveType.Cube, t, "Tronco", new Vector3(0f, 1.02f, 0f), new Vector3(0.82f, 0.78f, 0.52f), prata);
+                // Insignia pequena de guardiao: reforca o vermelho do pai
+                // sem alterar o contorno do corpo, armadura ou sockets.
+                Primitivo(PrimitiveType.Cube, t, "InsigniaGuardiao",
+                    new Vector3(0f, 1.08f, 0.30f),
+                    new Vector3(0.20f, 0.20f, 0.07f), vermelho,
+                    0f, new Vector3(0f, 0f, 45f));
                 Primitivo(PrimitiveType.Cube, t, "Cinto", new Vector3(0f, 0.68f, 0f), new Vector3(0.84f, 0.16f, 0.54f), new Color(0.45f, 0.30f, 0.16f));
                 // Capa/peitoral vem da peca de roupa (socket corpo).
                 Primitivo(PrimitiveType.Sphere, t, "OmbroE", new Vector3(-0.52f, 1.34f, 0f), new Vector3(0.42f, 0.42f, 0.42f), prata);

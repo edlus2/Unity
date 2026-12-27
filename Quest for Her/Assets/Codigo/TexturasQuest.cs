@@ -817,6 +817,20 @@ namespace QuestForHer
                 cor = Misturar(cor, pedra ? new Color(0.78f, 0.76f, 0.72f)
                                           : new Color(0.82f, 0.70f, 0.51f),
                                centroGasto * (pedra ? 0.10f : 0.16f));
+                if (!pedra)
+                {
+                    // Terra mais compactada no miolo, com estrias muito
+                    // suaves no sentido do caminho. O seno tem periodo
+                    // inteiro em v e o ruido e tileavel: a textura fecha
+                    // sem emenda e nao desenha uma faixa/seta de destino.
+                    float grao = 0.5f + 0.5f * Mathf.Sin(
+                        2f * Mathf.PI * (18f * u + 48f * v +
+                                         Fbm(u, v, 5, 119, 2) * 2f));
+                    float trilhaCompactada = Mathf.Exp(
+                        -Mathf.Pow(u - 0.5f, 2f) / 0.040f);
+                    cor = Misturar(cor, new Color(0.72f, 0.57f, 0.39f),
+                        trilhaCompactada * (0.025f + grao * 0.045f));
+                }
                 // Sombra rente ao meio-fio (define sem faixa branca).
                 float lateral = Mathf.Abs(u - 0.5f);
                 float larguraBorda = pedra ? 0.11f : 0.125f;
