@@ -60,6 +60,8 @@ public class InimigoIA : MonoBehaviour
     private BaseController baseSegundoObjetivo = null;
     private BaseController baseCuraAtual = null;
     private float cronometroDecisao = 0f;
+    private float cronometroReacaoCentral = 0f;
+    private float fracaoCentralAnterior = -1f;
     private float cronometroAlvo = 0f;
     private float timerPoder1 = 0f;
     private float timerPoder2 = 0f;
@@ -253,6 +255,28 @@ public class InimigoIA : MonoBehaviour
         // Decisao estrategica em tick. Se as tropas tomaram o
         // objetivo enquanto ele voava ate la, reavalia na hora em
         // vez de pousar num posto que ja e dele.
+        // IA v35: central tomando dano de verdade entre ticks
+        // reavalia na hora (defesa nao espera o intervalo inteiro).
+        cronometroReacaoCentral += dt;
+        if (cronometroReacaoCentral >= 0.25f &&
+            intencaoAtual != IntencaoIA.Defender &&
+            GameManager.Instance.todasAsBases != null)
+        {
+            cronometroReacaoCentral = 0f;
+            foreach (BaseController b in
+                GameManager.Instance.todasAsBases)
+            {
+                if (b == null || !b.ehBaseCentral ||
+                    b.dono != BaseController.Dono.Inimigo ||
+                    b.vidaMaxima <= 0f) continue;
+                float fracao = b.vidaAtual / b.vidaMaxima;
+                if (fracaoCentralAnterior >= 0f &&
+                    fracaoCentralAnterior - fracao >= 0.03f)
+                    cronometroDecisao = intervaloDecisao;
+                fracaoCentralAnterior = fracao;
+                break;
+            }
+        }
         bool objetivoJaTomado = intencaoAtual == IntencaoIA.Capturar &&
             baseObjetivoAtual != null &&
             baseObjetivoAtual.dono == BaseController.Dono.Inimigo;
@@ -296,6 +320,7 @@ public class InimigoIA : MonoBehaviour
         // (DefinirVisivel(false) na morte) e ninguém religava:
         // comandante invisível atirando na partida seguinte.
         DefinirVisivel(true);
+        Debug.Log("[Orbit] Melhorias v35: FPS batalha (animacao longe cortada), IA foca ferido e reage a central sob dano, sons com queda por distancia.");
         timerInvulneravel = 0f;
         instanteUltimoDano = -999f;
         instanteUltimaCuraMedico = -999f;

@@ -1354,9 +1354,18 @@ public class TropaController : MonoBehaviour
             float dx = t.posicaoCache.x - meuX;
             float dz = t.posicaoCache.z - meuZ;
             float d2 = dx * dx + dz * dz;
-            if (d2 <= menorDist2)
+            if (d2 > alcance2) continue;
+            // IA v35: tropa inimiga foca quem esta quase caindo
+            // (finaliza em vez de espalhar dano); jogador/creep
+            // continuam no mais perto, como antes.
+            float pontuacao = d2;
+            if (dono == BaseController.Dono.Inimigo &&
+                t.vidaMaxima > 0f &&
+                t.vidaAtual / t.vidaMaxima < 0.40f)
+                pontuacao = d2 * 0.45f;
+            if (pontuacao <= menorDist2)
             {
-                menorDist2 = d2;
+                menorDist2 = pontuacao;
                 alvoTropaCache = t;
             }
         }
@@ -1885,6 +1894,16 @@ public class TropaController : MonoBehaviour
     // ========================================================================
     private void AtualizarAnimacaoVisual()
     {
+        // FPS batalha v35: longe da camera nao gasta matematica de
+        // bob/inclinacao/recuo -- so mantem a posicao anterior em dia
+        // para nao dar salto quando voltar para a tela.
+        if (LongeDaCamera())
+        {
+            posicaoAnteriorAnimacao = transform.position;
+            animacaoInicializada = true;
+            if (tempoDesdeTiro < 10f) tempoDesdeTiro += Time.deltaTime;
+            return;
+        }
         float dt = Time.deltaTime;
         if (!animacaoInicializada)
         {

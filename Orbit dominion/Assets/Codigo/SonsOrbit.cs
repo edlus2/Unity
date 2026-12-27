@@ -542,7 +542,21 @@ public static class SonsOrbit
     // cena) — nada de Find por quadro.
     public static void TocarPosicional(Som som, float volume, Vector3 posicao)
     {
-        TocarInterno(som, volume, PanDaPosicao(posicao));
+        TocarInterno(som, volume * AtenuacaoDistancia(posicao),
+            PanDaPosicao(posicao));
+    }
+
+    // Sons batalha v35: queda suave com a distancia da camera --
+    // batalha do outro lado do mapa soa ao fundo, sem sumir.
+    private static float AtenuacaoDistancia(Vector3 posicao)
+    {
+        if (cameraPan == null) cameraPan = Camera.main;
+        if (cameraPan == null) return 1f;
+        Vector3 cam = cameraPan.transform.position;
+        float dx = posicao.x - cam.x;
+        float dz = posicao.z - cam.z;
+        float dist = Mathf.Sqrt(dx * dx + dz * dz);
+        return Mathf.Clamp(1.18f - dist / 95f, 0.32f, 1f);
     }
 
     private static float PanDaPosicao(Vector3 posicao)
@@ -675,7 +689,9 @@ public static class SonsOrbit
     public static void TocarTiroTropa(int tipoTropa, float volume,
         Vector3 posicao)
     {
-        TocarTiroTropaInterno(tipoTropa, volume, PanDaPosicao(posicao));
+        TocarTiroTropaInterno(tipoTropa,
+            volume * AtenuacaoDistancia(posicao),
+            PanDaPosicao(posicao));
     }
 
     public static void TocarTiroTropa(int tipoTropa, float volume = 0.34f)
