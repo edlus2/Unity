@@ -5101,6 +5101,10 @@ namespace QuestForHer
                 materialTroncoBroadleaf.name = "Quest_Bark_Broadleaf_BuiltIn";
                 materialTroncoBroadleaf.mainTexture = texturaTroncoBroadleaf;
                 materialTroncoBroadleaf.color = Color.white;
+                // Revisao 27/12: ~21 instancias do mesmo modelo;
+                // instancing nos 2 materiais (Xbox) e casca fosca.
+                materialTroncoBroadleaf.enableInstancing = true;
+                materialTroncoBroadleaf.SetFloat("_Glossiness", 0.1f);
 
                 materialFolhasBroadleaf = new Material(shaderStandard);
                 materialFolhasBroadleaf.name = "Quest_Leaves_Broadleaf_BuiltIn_Cutout";
@@ -5114,10 +5118,18 @@ namespace QuestForHer
                 materialFolhasBroadleaf.DisableKeyword("_ALPHABLEND_ON");
                 materialFolhasBroadleaf.DisableKeyword("_ALPHAPREMULTIPLY_ON");
                 materialFolhasBroadleaf.renderQueue = 2450;
+                materialFolhasBroadleaf.enableInstancing = true;
+                materialFolhasBroadleaf.SetFloat("_Glossiness", 0.1f);
+                // Folhas sao cards (quads) e o material original do
+                // pacote usa Cull Off; sem isto o verso some.
+                materialFolhasBroadleaf.SetFloat("_Cull", 0f);
                 broadleafUsuarioDisponivel = true;
             }
 
             if (!broadleafUsuarioDisponivel || altura <= 0f) return false;
+            // Revisao 27/12: entra no mesmo teto rigido dos outros
+            // modelos de pacote (antes fugia da contagem/log).
+            if (objetosPacote >= TetoObjetosPacote) return false;
             GameObject arvore = Instantiate(prefabBroadleafUsuario);
             arvore.name = "BroadleafTree_A_Usuario";
             arvore.transform.SetParent(raizMapa, false);
@@ -5169,22 +5181,30 @@ namespace QuestForHer
                 return false;
             }
 
-            Bounds limites = renderers[0].bounds;
-            for (int r = 1; r < renderers.Length; r++)
-                limites.Encapsulate(renderers[r].bounds);
-            if (limites.size.y <= 0.01f)
+            // Revisao 27/12 (FBX conferido): 3 LODs irmaos e o LOD2
+            // e mais alto que o LOD0, entao a escala sai do LOD0.
+            // O pivo do FBX ja e o chao e as raizes descem -0,6 m
+            // de proposito (enterradas); apoiar pelo min.y dos
+            // bounds levantava a arvore ~0,5 m no ar.
+            Renderer referencia = renderers[0];
+            for (int r = 0; r < renderers.Length; r++)
+                if (renderers[r].name.IndexOf("_LOD0",
+                        System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    referencia = renderers[r];
+            float alturaModelo = referencia.bounds.max.y - baseWorldY;
+            if (alturaModelo <= 0.01f)
             {
                 arvore.SetActive(false);
                 Destroy(arvore);
                 return false;
             }
-            arvore.transform.localScale = Vector3.one * (altura / limites.size.y);
-            // Normaliza a altura e apoia a base do FBX no chao, mesmo
-            // se a origem exportada nao estiver exatamente nos pes.
-            limites = renderers[0].bounds;
-            for (int r = 1; r < renderers.Length; r++)
-                limites.Encapsulate(renderers[r].bounds);
-            arvore.transform.position += Vector3.up * (baseWorldY - limites.min.y);
+            arvore.transform.localScale =
+                Vector3.one * (altura / alturaModelo);
+            objetosPacote++;
+            int atualBroadleaf;
+            contagemPacote.TryGetValue("BroadleafTree_A",
+                                       out atualBroadleaf);
+            contagemPacote["BroadleafTree_A"] = atualBroadleaf + 1;
             return true;
         }
 
