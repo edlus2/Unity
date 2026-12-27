@@ -110,15 +110,28 @@ public class GameManager : MonoBehaviour
     // ---- Campanha: regras num lugar só (HUD e partida leem daqui,
     // para o card da preparação nunca prometer bioma/recompensa
     // diferentes dos da batalha) ----
-    public const int TotalFasesCampanha = 10;
+    public const int TotalFasesCampanha = 30;
 
     // Fase -> mapa/bioma: 1 Planície, 2 Deserto, 3 Base Lunar,
     // 4 Pântano, 5 Cratera (mini-chefe), 6..10 repete a volta e
     // o chefe final (10) cai na Cratera de novo. Antes era
     // fase % 5: a Fase 1 caía no Deserto e os chefes (5/10) na
     // Planície, diferente do card da tela de preparação.
-    public static int IndiceMapaCampanha(int fase) =>
-        (Mathf.Clamp(fase, 1, TotalFasesCampanha) - 1) % 5;
+    // 6 mapas proprios de chefe/subchefe (indices 5..10):
+    // subchefe nas fases 5/15/25, chefe nas 10/20/30, cada
+    // um com mapa unico. Fases comuns giram os 5 mapas.
+    public static readonly string[] NomesMapasChefe = {
+        "Arena Sombria do Subchefe", "Trono da Cratera do Chefe",
+        "Deserto do Eclipse do Subchefe", "Base Lunar Negra do Chefe",
+        "Pantano Venenoso do Subchefe", "Nucleo Vulcanico do Chefe Final" };
+    public static int IndiceMapaCampanha(int fase)
+    {
+        int f = Mathf.Clamp(fase, 1, TotalFasesCampanha);
+        if (f % 5 == 0) return 4 + f / 5;
+        return (f - 1) % 5;
+    }
+    public static bool EhSubchefeCampanha(int fase) => fase % 10 == 5;
+    public static bool EhChefeCampanha(int fase) => fase % 10 == 0 && fase > 0;
 
     // Marcador das fases de chefe (5 mini, 10 final): hoje é a
     // base/IA/comandante reforçados; chefe de verdade (modelo
@@ -126,7 +139,7 @@ public class GameManager : MonoBehaviour
     // quando ele mandar, é aqui que o gancho entra (os campos
     // cenaMiniChefeCampanha/cenaChefeCampanha já existem, vazios).
     public static bool EhFaseChefeCampanha(int fase) =>
-        fase == 5 || fase == TotalFasesCampanha;
+        fase > 0 && fase % 5 == 0;
 
     // Moedas da vitória na Campanha: base por dificuldade/fase +
     // bônus de chefe. Repetir fase já concluída paga 40%
@@ -138,8 +151,8 @@ public class GameManager : MonoBehaviour
         int dif = Mathf.Clamp(dificuldade, 0, 2);
         int f = Mathf.Clamp(fase, 1, TotalFasesCampanha);
         int total = 100 + dif * 60 + f * 25;
-        if (f == 5) total += 150;
-        else if (f == TotalFasesCampanha) total += 350;
+        if (EhSubchefeCampanha(f)) total += 150;
+        else if (EhChefeCampanha(f)) total += 350;
         if (!primeiraVez)
             total = Mathf.Max(25, Mathf.RoundToInt(total * 0.4f / 5f) * 5);
         return total;
@@ -803,7 +816,7 @@ public class GameManager : MonoBehaviour
                 tituloModoCacheA == faseCampanhaAtual &&
                 tituloModoCacheB == dificuldadeAtual)
                 return tituloModoCache;
-            string tagChefe = (faseCampanhaAtual == 5) ? " [MINI-CHEFE]" : (faseCampanhaAtual == TotalFasesCampanha ? " [CHEFE FINAL]" : "");
+            string tagChefe = EhSubchefeCampanha(faseCampanhaAtual) ? " [SUBCHEFE]" : (EhChefeCampanha(faseCampanhaAtual) ? " [CHEFE]" : "");
             tituloModoCache = "CAMPANHA (" + nomesDif[Mathf.Clamp(dificuldadeAtual, 0, 2)] + ") — FASE " + faseCampanhaAtual + "/" + TotalFasesCampanha + tagChefe;
             tituloModoCacheModo = modoSelecionado;
             tituloModoCacheA = faseCampanhaAtual;
@@ -943,6 +956,7 @@ public class GameManager : MonoBehaviour
     {
         GarantirConfiguracoesDos5Mapas();
         int idx = IndiceMapaCampanha(faseCampanhaAtual);
+        if (idx >= 5) return " \u2022 " + NomesMapasChefe[idx - 5];
         if (configuracoesDos5Mapas == null ||
             idx >= configuracoesDos5Mapas.Length ||
             configuracoesDos5Mapas[idx] == null ||
@@ -991,8 +1005,8 @@ public class GameManager : MonoBehaviour
             modoSelecionado == ModoJogo.CampanhaFases
                 ? "Modo Campanha — Fase " + faseCampanhaAtual + "/" +
                   TotalFasesCampanha + NomeMapaCampanhaAtual() +
-                  (faseCampanhaAtual == 5 ? " (Mini-Chefe)"
-                   : faseCampanhaAtual == TotalFasesCampanha
+                  (EhSubchefeCampanha(faseCampanhaAtual) ? " (Subchefe)"
+                   : EhChefeCampanha(faseCampanhaAtual)
                        ? " (Chefe Final)" : "")
                 : modoSelecionado == ModoJogo.Sobrevivencia
                     ? "Modo Sobrevivência — Mapa " + (mapaSobrevivenciaAtual + 1)
@@ -1098,7 +1112,7 @@ public class GameManager : MonoBehaviour
                 if (modoSelecionado == ModoJogo.CampanhaFases)
                 {
                     float multGuarda = 1f +
-                        (faseCampanhaAtual - 1) * 0.05f;
+                        Mathf.Min(faseCampanhaAtual - 1, 19) * 0.05f;
                     foreach (GuardaNeutro g in b.defensoresVivos)
                     {
                         if (g == null) continue;
@@ -1169,9 +1183,9 @@ public class GameManager : MonoBehaviour
                 float multDif = 1f + dificuldadeAtual * 0.35f;
                 if (modoSelecionado == ModoJogo.CampanhaFases)
                 {
-                    multDif += (faseCampanhaAtual - 1) * 0.09f;
-                    if (faseCampanhaAtual == 5) multDif *= 1.15f;
-                    if (faseCampanhaAtual == TotalFasesCampanha)
+                    multDif += Mathf.Min(faseCampanhaAtual - 1, 19) * 0.09f;
+                    if (EhSubchefeCampanha(faseCampanhaAtual)) multDif *= 1.15f;
+                    if (EhChefeCampanha(faseCampanhaAtual))
                         multDif *= 1.25f;
                 }
                 liderIni.vidaMaxima = 280f * multDif;
@@ -1247,7 +1261,7 @@ public class GameManager : MonoBehaviour
                      : (modoSelecionado == ModoJogo.Sobrevivencia) ? mapaSobrevivenciaAtual
                      : IndiceMapaCampanha(faseCampanhaAtual);
 
-        int idxMapa = Mathf.Clamp(temaMapa, 0, configuracoesDos5Mapas.Length - 1);
+        int idxMapa = Mathf.Clamp(temaMapa >= 5 ? MapaTerrenoOrbit.BiomaBaseMapaChefe(temaMapa) : temaMapa, 0, configuracoesDos5Mapas.Length - 1);
         ConfiguracaoMapaIndividual cfg = configuracoesDos5Mapas[idxMapa];
 
         // Aplica o tamanho individual deste mapa (usado também pelo Minimapa e IA!)
@@ -1341,7 +1355,7 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            MapaTerrenoOrbit.AplicarClimaBioma(idxMapa);
+            MapaTerrenoOrbit.AplicarClimaBioma(temaMapa);
         }
 
         // 4. Posiciona Bases Centrais e Postos proporcionalmente ao novo tamanho do mapa
@@ -1379,7 +1393,7 @@ public class GameManager : MonoBehaviour
                     // vida cheia vale para quem tomou (os dois
                     // lados) — fora da Campanha volta aos 450.
                     b.vidaMaxima = modoSelecionado == ModoJogo.CampanhaFases
-                        ? 450f * (1f + (faseCampanhaAtual - 1) * 0.04f)
+                        ? 450f * (1f + Mathf.Min(faseCampanhaAtual - 1, 19) * 0.04f)
                         : 450f;
                     b.vidaAtual = b.vidaMaxima;
                     b.defensoresVivos.Clear();
@@ -1477,9 +1491,9 @@ public class GameManager : MonoBehaviour
                 float multBase = 1f;
                 if (modoSelecionado == ModoJogo.CampanhaFases)
                 {
-                    multBase = 1f + (faseCampanhaAtual - 1) * 0.035f;
-                    if (faseCampanhaAtual == 5) multBase += 0.13f;
-                    else if (faseCampanhaAtual == TotalFasesCampanha)
+                    multBase = 1f + Mathf.Min(faseCampanhaAtual - 1, 19) * 0.035f;
+                    if (EhSubchefeCampanha(faseCampanhaAtual)) multBase += 0.13f;
+                    else if (EhChefeCampanha(faseCampanhaAtual))
                         multBase += 0.22f;
                 }
                 baseCentralInimiga.vidaMaxima = 2500f * multBase;
@@ -1520,7 +1534,7 @@ public class GameManager : MonoBehaviour
                     bcExtra.dono = BaseController.Dono.Neutro;
                     bcExtra.vidaMaxima =
                         modoSelecionado == ModoJogo.CampanhaFases
-                        ? 450f * (1f + (faseCampanhaAtual - 1) * 0.04f)
+                        ? 450f * (1f + Mathf.Min(faseCampanhaAtual - 1, 19) * 0.04f)
                         : 450f;
                     bcExtra.vidaAtual = bcExtra.vidaMaxima;
                     bcExtra.defensoresVivos.Clear();
@@ -1561,7 +1575,7 @@ public class GameManager : MonoBehaviour
         todasAsBases = listaBases.ToArray();
 
         DefinirProgressoCarregamento(0.10f,
-            "Preparando " + cfg.nomeMapa + "...");
+            "Preparando " + (temaMapa >= 5 ? NomesMapasChefe[temaMapa - 5] : cfg.nomeMapa) + "...");
         yield return null;
 
         // 5. Terreno editável: morros esculpidos + estradas ligando as
@@ -1577,7 +1591,7 @@ public class GameManager : MonoBehaviour
             float alturaMorros = cfg.alturaMorros >= 0f
                 ? cfg.alturaMorros
                 : alturaPadraoBioma[Mathf.Clamp(idxMapa, 0, alturaPadraoBioma.Length - 1)];
-            int semente = cfg.sementeMapa != 0 ? cfg.sementeMapa : 1000 + idxMapa * 137;
+            int semente = temaMapa >= 5 ? 7000 + temaMapa * 311 : (cfg.sementeMapa != 0 ? cfg.sementeMapa : 1000 + idxMapa * 137);
             int qtdDecoracoes = cfg.quantidadeDecoracoes > 0 ? cfg.quantidadeDecoracoes : 90;
             float larguraEstrada = cfg.larguraEstrada > 0.5f ? cfg.larguraEstrada : 5f;
             // Grupo manual ligado = Edlu montou o cenário na mão: sem decoração automática.
@@ -1591,7 +1605,7 @@ public class GameManager : MonoBehaviour
             // progresso do mapa (0..1) entra na faixa 0,10–0,84 da
             // barra geral, com o nome da etapa vindo da geração.
             IEnumerator rotinaTerreno = MapaTerrenoOrbit.GerarRotina(
-                idxMapa, cfg.nomeMapa, tamanhoMundoMapa,
+                temaMapa, temaMapa >= 5 ? NomesMapasChefe[temaMapa - 5] : cfg.nomeMapa, tamanhoMundoMapa,
                 alturaMorros, semente, qtdDecoracoes, larguraEstrada,
                 gerarDecoracoes, cfg.modelosExclusivos, cfg.escalaMinMaxObjetos,
                 Color.white, posicoesCasinhas,

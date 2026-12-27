@@ -76,6 +76,23 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static Vector2 gradePasso;    // distância entre pontos da grade
     private static GameObject raizAtual;
     private static int indiceMapaAtual = -1;
+    private static int varianteChefeAtual = -1; // 0..5 mapas chefe/subchefe
+    public static int VarianteChefeAtual => varianteChefeAtual;
+    // Bioma base de cada mapa de chefe (5..10): cada um unico
+    // em clima/cor/arena/semente, sobre um bioma conhecido.
+    public static int BiomaBaseMapaChefe(int indiceMapa)
+    {
+        int[] bases = { 0, 4, 1, 2, 3, 4 };
+        return indiceMapa >= 5 && indiceMapa <= 10 ? bases[indiceMapa - 5] : Mathf.Clamp(indiceMapa, 0, 4);
+    }
+    public static Color CorVarianteChefe(int variante)
+    {
+        Color[] cores = {
+            new Color(0.55f,0.25f,0.95f), new Color(1f,0.30f,0.12f),
+            new Color(1f,0.62f,0.10f), new Color(0.25f,0.75f,1f),
+            new Color(0.35f,1f,0.35f), new Color(1f,0.15f,0.45f) };
+        return cores[Mathf.Clamp(variante,0,5)];
+    }
     // Ponte de rampa do pacote free plugada no Mapa 2 (25/12):
     // o piso segue a rampa das pontas. Sem o zip extraido volta
     // o tabuleiro cinza plano e o piso plano de antes.
@@ -308,6 +325,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         raizAtual = null;
         gradeAlturas = null;
         indiceMapaAtual = -1;
+        varianteChefeAtual = -1;
         ponteRampaAtiva = false;
         craterasBases.Clear();
         // Os obstáculos sólidos são das decorações deste mapa: somem
@@ -409,6 +427,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
         aoProgredir?.Invoke(0f, "Preparando o terreno...");
         Debug.Log("[Orbit] Carregamento v34: trecho 30 ms, distancia da estrada em meia resolucao, sem normal inutil no Mapa 1.");
         Limpar();
+        varianteChefeAtual = indiceMapa >= 5 && indiceMapa <= 10 ? indiceMapa - 5 : -1;
+        if (varianteChefeAtual >= 0)
+        {
+            indiceMapa = BiomaBaseMapaChefe(indiceMapa);
+            Debug.Log("[Orbit] MapaChefe v36: variante " + varianteChefeAtual + " unica (bioma base " + indiceMapa + ", clima/cor/arena proprios).");
+        }
         // v29 (foto 26/12 21:03 "estrada muito feia"): a fita
         // de 5 m lia como avenida larga demais p/ as bases.
         // Mapa 1 estreita p/ 3,6 m (tropa/nave pousada ainda
@@ -508,12 +532,52 @@ public class MapaTerrenoOrbit : MonoBehaviour
         GameObject grupoEstruturas = CriarGrupo(raiz.transform, "04b_Estruturas");
         GerarEstruturasMapa(grupoEstruturas.transform, indiceMapa, trechosEstrada, larguraEstrada, tamanhoMapa, posicoesCasinhas);
 
+        if (varianteChefeAtual >= 0)
+            CriarArenaChefe(raiz.transform, varianteChefeAtual, tamanhoMapa);
+
         // 5) Céu: nuvens 3D se movendo devagar (menos na Lua/Cratera)
         GameObject grupoCeu = CriarGrupo(raiz.transform, "05_Ceu");
         GerarNuvens(grupoCeu.transform, indiceMapa, tamanhoMapa, semente);
 
         aoProgredir?.Invoke(1f, "Mapa pronto!");
         aoConcluir?.Invoke(raiz);
+    }
+
+
+    // Arena propria de cada chefe/subchefe: anel de pilares
+    // emissivos na cor unica da variante ao redor do centro,
+    // altura/raio variando por variante. So visual (sem
+    // obstaculo, nao bloqueia tropa nem captura).
+    private static void CriarArenaChefe(Transform pai, int variante, Vector2 tamanhoMapa)
+    {
+        GameObject grupo = CriarGrupo(pai, "06_ArenaChefe");
+        Color cor = CorVarianteChefe(variante);
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        Material mat = new Material(shader);
+        mat.color = cor;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", cor);
+        if (mat.HasProperty("_EmissionColor"))
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", cor * 1.6f);
+        }
+        int pilares = 10 + variante * 2;
+        float raio = 13f + variante * 1.5f;
+        for (int i = 0; i < pilares; i++)
+        {
+            float ang = i * Mathf.PI * 2f / pilares;
+            Vector3 pos = new Vector3(Mathf.Cos(ang) * raio, 0f, Mathf.Sin(ang) * raio * 0.75f);
+            pos.y = AlturaSolo(pos);
+            float altura = 3.2f + ((i + variante) % 3) * 0.9f;
+            GameObject pilar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pilar.name = "PilarArenaChefe_" + i;
+            pilar.transform.SetParent(grupo.transform, false);
+            pilar.transform.position = pos + Vector3.up * (altura * 0.5f);
+            pilar.transform.localScale = new Vector3(0.55f, altura, 0.55f);
+            pilar.transform.rotation = Quaternion.Euler(0f, -ang * Mathf.Rad2Deg, 0f);
+            Object.Destroy(pilar.GetComponent<Collider>());
+            pilar.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        }
     }
 
     // ------------------------------------------------------------- clima do bioma
@@ -534,6 +598,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
 
     public static void AplicarClimaBioma(int indiceMapa)
     {
+        int varianteChefe = indiceMapa >= 5 && indiceMapa <= 10 ? indiceMapa - 5 : -1;
+        if (varianteChefe >= 0) indiceMapa = BiomaBaseMapaChefe(indiceMapa);
         Color corSol;
         float intensidadeSol;
         float forcaSombra;
@@ -644,6 +710,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 break;
         }
 
+        if (varianteChefe >= 0)
+        {
+            Color cor = CorVarianteChefe(varianteChefe);
+            corSol = Color.Lerp(corSol, cor, 0.35f);
+            corNeblina = Color.Lerp(corNeblina, cor, 0.30f);
+            corHorizonte = Color.Lerp(corHorizonte, cor, 0.35f);
+            ambienteCeu = Color.Lerp(ambienteCeu, cor, 0.25f);
+            neblinaInicio = Mathf.Min(neblinaInicio, 110f);
+            neblinaFim = Mathf.Min(neblinaFim, 300f);
+        }
         Light sol = Object.FindFirstObjectByType<Light>();
         if (sol != null && sol.type == LightType.Directional)
         {

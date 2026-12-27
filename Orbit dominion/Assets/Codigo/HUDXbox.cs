@@ -1820,7 +1820,7 @@ public class HUDXbox : MonoBehaviour
                         : (perfil.NivelTorreEstaLiberado(1) ? 1 : 0);
                     focoTorreNivel = difSelecionada;
                     faseSelecionada = Mathf.Clamp(
-                        perfil.faseCampanhaDesbloqueada[difSelecionada], 1, 10);
+                        perfil.faseCampanhaDesbloqueada[difSelecionada], 1, 30);
                     telaAtual = TelaMenu.PrepCampanha;
                 }
                 else if (focoEscolherModo == 2)
@@ -1981,7 +1981,7 @@ public class HUDXbox : MonoBehaviour
             }
 
             int maxDesbloqueada = Mathf.Clamp(
-                perfil.faseCampanhaDesbloqueada[Mathf.Clamp(difSelecionada, 0, 2)], 1, 10);
+                perfil.faseCampanhaDesbloqueada[Mathf.Clamp(difSelecionada, 0, 2)], 1, 30);
 
             // Seta só anda na grade: na borda ela para (antes
             // pulava de nível e perdia a fase escolhida). Trocar
@@ -6262,7 +6262,7 @@ public class HUDXbox : MonoBehaviour
                 1,
                 "CAMPANHA",
                 "MODO HISTÓRIA",
-                "Fácil, Normal e Avançado: 10 fases por nível, mini-chefe na 5 e chefe na 10.",
+                "Fácil, Normal e Avançado: 30 fases por nível, subchefe e chefe a cada 5, cada um com mapa próprio.",
                 3,
                 ObterArteModo(1, imgCardTorreFases)))
             {
@@ -6270,7 +6270,7 @@ public class HUDXbox : MonoBehaviour
                 difSelecionada = perfil.NivelTorreEstaLiberado(2) ? 2
                     : (perfil.NivelTorreEstaLiberado(1) ? 1 : 0);
                 faseSelecionada = Mathf.Clamp(
-                    perfil.faseCampanhaDesbloqueada[difSelecionada], 1, 10);
+                    perfil.faseCampanhaDesbloqueada[difSelecionada], 1, 30);
                 telaAtual = TelaMenu.PrepCampanha;
             }
 
@@ -6779,10 +6779,10 @@ public class HUDXbox : MonoBehaviour
                   " já está liberado — troque na aba acima" +
                   Btn(" (LB/RB).", ".")
                 : !perfil.NivelTorreEstaLiberado(1)
-                ? "Complete a Fase 10 do Modo Fácil para liberar o Modo Normal!"
+                ? "Complete a Fase 30 do Modo Fácil para liberar o Modo Normal!"
                 : (!perfil.NivelTorreEstaLiberado(2)
-                    ? "Complete a Fase 10 do Modo Normal para liberar o Modo Avançado!"
-                    : "Todos os níveis da Campanha estão desbloqueados! Fase 5 = Mini-Chefe | Fase 10 = Chefe Final.");
+                    ? "Complete a Fase 30 do Modo Normal para liberar o Modo Avançado!"
+                    : "Todos os níveis desbloqueados! Subchefe e chefe a cada 5 fases, mapa próprio de cada um.");
             Rect rDica = new Rect(janelaTorre.x + pad,
                 janelaTorre.y + 72f, conteudoW, 30f);
             if (!DesenharPecaKit("FaixaCenarioModo", rDica))
@@ -6794,7 +6794,7 @@ public class HUDXbox : MonoBehaviour
             DesenharLabelCaber(rDica, IdiomaOrbit.Traduzir("⚠ " + dicaDesbloqueio), stDica);
 
             int maxDesbloqueada = Mathf.Clamp(
-                perfil.faseCampanhaDesbloqueada[Mathf.Clamp(difSelecionada, 0, 2)], 1, 10);
+                perfil.faseCampanhaDesbloqueada[Mathf.Clamp(difSelecionada, 0, 2)], 1, 30);
             string[] nomesCenarios = { "Planície", "Deserto", "Base Lunar", "Pântano", "Cratera" };
             float gradeY = janelaTorre.y + 114f;
             float rodapeH = 62f;
@@ -6803,14 +6803,15 @@ public class HUDXbox : MonoBehaviour
             float largCardFase = (conteudoW - espacoCard * 4f) / 5f;
             float altCardFase = (altGrade - espacoCard) / 2f;
 
-            for (int f = 1; f <= 10; f++)
+            int paginaCampanha = Mathf.Clamp((faseSelecionada - 1) / 10, 0, 2);
+            for (int f = paginaCampanha * 10 + 1; f <= paginaCampanha * 10 + 10; f++)
             {
                 int col = (f - 1) % 5;
-                int lin = (f - 1) / 5;
+                int lin = ((f - 1) % 10) / 5;
                 bool liberada = (f <= maxDesbloqueada);
                 bool selecionada = (faseSelecionada == f);
-                bool ehMiniChefe = (f == 5);
-                bool ehChefeFinal = (f == 10);
+                bool ehMiniChefe = GameManager.EhSubchefeCampanha(f);
+                bool ehChefeFinal = GameManager.EhChefeCampanha(f);
                 bool faseConcluida =
                     perfil.FaseCampanhaJaConcluida(difSelecionada, f);
                 // Mesmo mapa que a batalha gera (regra única).
@@ -6845,14 +6846,14 @@ public class HUDXbox : MonoBehaviour
                 DesenharLabelCaber(new Rect(rFase.x + 6f, rFase.y + 6f,
                     rFase.width - 12f, 24f),
                     IdiomaOrbit.Traduzir("FASE " + f + (liberada
-                        ? ": " + nomesCenarios[idxMapa].ToUpperInvariant()
+                        ? ": " + (idxMapa >= 5 ? GameManager.NomesMapasChefe[idxMapa - 5] : nomesCenarios[idxMapa]).ToUpperInvariant()
                         : "")), stNumFase);
 
                 float meioY = rFase.y + 34f;
                 float meioH = rFase.height - 34f - 34f;
                 if (liberada)
                 {
-                    Texture2D arteFase = ObterCenarioBioma(idxMapa);
+                    Texture2D arteFase = ObterCenarioBioma(idxMapa >= 5 ? MapaTerrenoOrbit.BiomaBaseMapaChefe(idxMapa) : idxMapa);
                     if (arteFase != null)
                         GUI.DrawTexture(new Rect(rFase.x + 8f, meioY,
                             rFase.width - 16f, meioH * 0.72f), arteFase,
@@ -8735,7 +8736,7 @@ public class HUDXbox : MonoBehaviour
         string[] descModo =
         {
             "5 mapas, escolha a dificuldade.",
-            "10 fases por nível, bioma novo a cada fase, mini-chefe na 5 e chefe final na 10.",
+            "30 fases por nível, subchefe e chefe a cada 5 fases, cada um com mapa próprio único.",
             "Defenda sua base de ondas e bata recordes."
         };
         float altModo = (cardModos.height - altCab - 28f) / 3f;

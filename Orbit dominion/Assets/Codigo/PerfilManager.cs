@@ -224,10 +224,10 @@ public class PerfilManager : MonoBehaviour
             // na leitura: fase liberada sempre 1..10, e nível
             // concluído libera a Fase 10 para replay.
             faseCampanhaDesbloqueada[n] = Mathf.Clamp(
-                PlayerPrefs.GetInt("Perfil_Campanha_" + n, 1), 1, 10);
+                PlayerPrefs.GetInt("Perfil_Campanha_" + n, 1), 1, 30);
             nivelCampanhaConcluido[n] = PlayerPrefs.GetInt("Perfil_Campanha_Conc_" + n, 0) == 1;
             if (nivelCampanhaConcluido[n])
-                faseCampanhaDesbloqueada[n] = 10;
+                faseCampanhaDesbloqueada[n] = 30;
         }
         recordeOndasSobrevivencia = PlayerPrefs.GetInt("Perfil_RecordeOndas", 0);
         liderEquipadoId = PlayerPrefs.GetInt("Perfil_LiderEquipado", 0);
@@ -318,9 +318,9 @@ public class PerfilManager : MonoBehaviour
         for (int n = 0; n < 3; n++)
         {
             faseCampanhaDesbloqueada[n] = Mathf.Clamp(
-                faseCampanhaDesbloqueada[n], 1, 10);
+                faseCampanhaDesbloqueada[n], 1, 30);
             if (nivelCampanhaConcluido[n])
-                faseCampanhaDesbloqueada[n] = 10;
+                faseCampanhaDesbloqueada[n] = 30;
         }
         moedas = Mathf.Clamp(moedas, 0, 999999999);
         recordeOndasSobrevivencia =
@@ -402,21 +402,21 @@ public class PerfilManager : MonoBehaviour
     public void RegistrarVitoriaFaseTorre(int nivelIndex, int faseVencida)
     {
         nivelIndex = Mathf.Clamp(nivelIndex, 0, 2);
-        faseVencida = Mathf.Clamp(faseVencida, 1, 10);
+        faseVencida = Mathf.Clamp(faseVencida, 1, 30);
         if (faseCampanhaDesbloqueada == null ||
             faseCampanhaDesbloqueada.Length < 3)
             faseCampanhaDesbloqueada = new int[3] { 1, 1, 1 };
         if (nivelCampanhaConcluido == null ||
             nivelCampanhaConcluido.Length < 3)
             nivelCampanhaConcluido = new bool[3];
-        if (faseVencida >= faseCampanhaDesbloqueada[nivelIndex] && faseVencida < 10)
+        if (faseVencida >= faseCampanhaDesbloqueada[nivelIndex] && faseVencida < 30)
             faseCampanhaDesbloqueada[nivelIndex] = faseVencida + 1;
-        if (faseVencida == 10)
+        if (faseVencida == 30)
         {
             nivelCampanhaConcluido[nivelIndex] = true;
             // Fechar o nível libera a Fase 10 para replay (antes
             // podia ficar concluído com a grade travada atrás).
-            faseCampanhaDesbloqueada[nivelIndex] = 10;
+            faseCampanhaDesbloqueada[nivelIndex] = 30;
         }
         SalvarPerfil();
     }
@@ -427,7 +427,7 @@ public class PerfilManager : MonoBehaviour
     public bool FaseCampanhaJaConcluida(int nivelIndex, int fase)
     {
         nivelIndex = Mathf.Clamp(nivelIndex, 0, 2);
-        fase = Mathf.Clamp(fase, 1, 10);
+        fase = Mathf.Clamp(fase, 1, 30);
         if (nivelCampanhaConcluido != null &&
             nivelIndex < nivelCampanhaConcluido.Length &&
             nivelCampanhaConcluido[nivelIndex])
@@ -436,7 +436,7 @@ public class PerfilManager : MonoBehaviour
             nivelIndex >= faseCampanhaDesbloqueada.Length)
             return false;
         return fase < Mathf.Clamp(
-            faseCampanhaDesbloqueada[nivelIndex], 1, 10);
+            faseCampanhaDesbloqueada[nivelIndex], 1, 30);
     }
 
     // Posse REAL gravada no save, ignorando o tudo-grátis de
@@ -468,7 +468,7 @@ public class PerfilManager : MonoBehaviour
     {
         int total = 0;
         for (int n = 0; n < 3; n++)
-            total += Mathf.Clamp(faseCampanhaDesbloqueada[n], 1, 10);
+            total += Mathf.Clamp(faseCampanhaDesbloqueada[n], 1, 30);
         return total;
     }
 
