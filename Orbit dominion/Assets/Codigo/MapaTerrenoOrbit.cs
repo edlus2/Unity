@@ -1959,6 +1959,64 @@ public class MapaTerrenoOrbit : MonoBehaviour
                                      Mathf.SmoothStep(0.62f, 0.88f, sombraMancha) * 0.35f);
                 }
 
+                // v31 (26/12 21:30 "melhore todos os 5 mapas, novas
+                // texturas, cara de realista"): segunda camada de
+                // identidade SO nos mapas 2-5 -- o Mapa 1 aprovado
+                // (verde UNLIT, asfalto estreito, sem agua) nao muda.
+                if (indiceMapa == 1)
+                {
+                    // Deserto: ripple fino de vento + campo de
+                    // pedrinhas (reg) + crosta seca rachada.
+                    float ripple = 0.5f + 0.5f * Mathf.Sin(
+                        mundoX * 2.6f + mundoZ * 0.9f + (warp - 0.5f) * 9f);
+                    cor *= 0.96f + ripple * 0.08f;
+                    float reg = Mathf.SmoothStep(0.58f, 0.86f, meso);
+                    if (grao > 0.975f)
+                        cor = Color.Lerp(cor, new Color(0.52f, 0.42f, 0.34f), reg * 0.8f);
+                    float crosta = (1f - Mathf.SmoothStep(0.02f, 0.09f,
+                        Mathf.Abs(estrias - 0.5f) * 2f))
+                        * Mathf.SmoothStep(0.60f, 0.88f, seco);
+                    cor *= 1f - crosta * 0.30f;
+                }
+                else if (indiceMapa == 2)
+                {
+                    // Lua: raios claros de ejecao + pedrinhas de
+                    // regolito + maria basaltica mais fria.
+                    float raio = Mathf.SmoothStep(0.72f, 0.95f,
+                        0.5f + 0.5f * Mathf.Sin(mundoX * 0.16f - mundoZ * 0.42f
+                        + (macro - 0.5f) * 6f));
+                    cor = Color.Lerp(cor, new Color(0.78f, 0.80f, 0.86f), raio * 0.22f);
+                    if (grao > 0.982f) cor *= 1.22f;
+                    else if (grao < 0.014f) cor *= 0.62f;
+                    cor = Color.Lerp(cor, new Color(0.24f, 0.27f, 0.36f),
+                        Mathf.SmoothStep(0.66f, 0.90f, macro) * 0.45f);
+                }
+                else if (indiceMapa == 3)
+                {
+                    // Pantano: filme de alga, lama rachada escura e
+                    // mancha encharcada quase preta (brilho vem do
+                    // smoothness do material, abaixo).
+                    float alga = Mathf.SmoothStep(0.55f, 0.85f, micro)
+                               * Mathf.SmoothStep(0.45f, 0.80f, sombraMancha);
+                    cor = Color.Lerp(cor, new Color(0.36f, 0.54f, 0.26f), alga * 0.45f);
+                    float rachLama = (1f - Mathf.SmoothStep(0.02f, 0.08f,
+                        Mathf.Abs(estrias - 0.5f) * 2f))
+                        * Mathf.SmoothStep(0.55f, 0.85f, seco);
+                    cor *= 1f - rachLama * 0.38f;
+                    cor = Color.Lerp(cor, new Color(0.10f, 0.13f, 0.10f),
+                        Mathf.SmoothStep(0.68f, 0.92f, sombraMancha) * 0.50f);
+                }
+                else if (indiceMapa == 4)
+                {
+                    // Cratera: estratos de cinza, placas de basalto
+                    // e enxofre perto das fissuras (brasa ja existe).
+                    cor *= 0.94f + 0.10f * Mathf.Sin(altura * 3.1f + meso * 4f);
+                    if (grao > 0.978f) cor *= 1.18f;
+                    else if (grao < 0.016f) cor *= 0.58f;
+                    cor = Color.Lerp(cor, new Color(0.62f, 0.52f, 0.28f),
+                        Mathf.SmoothStep(0.74f, 0.94f, seco) * 0.28f);
+                }
+
                 // Manchas orgânicas de terra batida, borda irregular (warp) e
                 // transição suave, com franja de grama rala ao redor.
                 float campoTerra = macro + (warp - 0.5f) * 0.22f + (micro - 0.5f) * 0.06f;
@@ -2550,14 +2608,31 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // coisa"): normal/detail/specular sao os unicos caminhos
         // que pintam estria azul ondulada sobre a foto da grama;
         // desligados de vez, o campo e so a foto fosca.
-        if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", null);
-        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0f);
-        material.DisableKeyword("_NORMALMAP");
-        if (material.HasProperty("_SpecularHighlights")) material.SetFloat("_SpecularHighlights", 0f);
-        if (material.HasProperty("_EnvironmentReflections")) material.SetFloat("_EnvironmentReflections", 0f);
-        float suavidadeTerreno = indiceMapa == 3 ? 0.22f   // Pantano encharcado reflete
-                               : indiceMapa == 2 ? 0.03f   // Lua fosca
-                               : indiceMapa == 4 ? 0.05f   // cinza vulcanica
+        // v31: normal/specular RELIGADOS so nos mapas 2-5 (o
+        // desligamento era p/ o Mapa 1, que segue UNLIT intacto).
+        // Normal do mapa inteiro (relevo assado) com forca contida:
+        // luz lateral desenha duna/cratera/lama sem estria azul.
+        bool relevoRealista = indiceMapa != 0;
+        if (relevoRealista && material.HasProperty("_BumpMap"))
+        {
+            material.SetTexture("_BumpMap", normalTerreno);
+            material.EnableKeyword("_NORMALMAP");
+        }
+        else if (material.HasProperty("_BumpMap"))
+            material.SetTexture("_BumpMap", null);
+        if (material.HasProperty("_BumpScale"))
+            material.SetFloat("_BumpScale", relevoRealista
+                ? (indiceMapa == 3 ? 0.30f : 0.45f) : 0f);
+        if (!relevoRealista) material.DisableKeyword("_NORMALMAP");
+        if (material.HasProperty("_SpecularHighlights"))
+            material.SetFloat("_SpecularHighlights", relevoRealista ? 1f : 0f);
+        if (material.HasProperty("_EnvironmentReflections"))
+            material.SetFloat("_EnvironmentReflections",
+                indiceMapa == 3 ? 1f : 0f); // so o Pantano reflete o ceu
+        float suavidadeTerreno = indiceMapa == 3 ? 0.38f   // Pantano encharcado reflete
+                               : indiceMapa == 1 ? 0.04f   // areia fosca
+                               : indiceMapa == 2 ? 0.02f   // Lua fosca
+                               : indiceMapa == 4 ? 0.08f   // cinza vulcanica
                                : 0.0f; // Planicie fosca: brilho do ceu no chao lia como agua
         if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", suavidadeTerreno);
         if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", suavidadeTerreno);
@@ -2571,9 +2646,13 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // (terra/cratera/estrada/rocha continuam mandando no desenho
         // grande, como o splatmap do Terrain). Uma passada so, sem
         // geometria nova: custo de 2 amostras de textura no Xbox.
-        CriarMapasDetalheChao(indiceMapa, semente, pixelsExternos,
-                              externaLargura, externaAltura,
-                              out Texture2D detalheAlbedo, out Texture2D detalheNormal);
+        // v31: detail so nos mapas 2-5 (Mapa 1 nao usa e nao
+        // paga a geracao no carregamento).
+        Texture2D detalheAlbedo = null, detalheNormal = null;
+        if (indiceMapa != 0)
+            CriarMapasDetalheChao(indiceMapa, semente, pixelsExternos,
+                                  externaLargura, externaAltura,
+                                  out detalheAlbedo, out detalheNormal);
         if (fotoDireta)
         {
             // Normal tileavel da foto no _BumpMap (mesmo UV tileado
@@ -2601,7 +2680,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         }
         if (material.HasProperty("_DetailNormalMapScale"))
             material.SetFloat("_DetailNormalMapScale",
-                0f); // detail normal DESLIGADO: era estria de "agua" no campo
+                indiceMapa == 0 ? 0f
+                : indiceMapa == 3 ? 0.45f : 0.65f); // v31 detail normal so mapas 2-5
         // DETAIL ALBEDO DESLIGADO DE VEZ (26/12 19:24, foto
         // "o rio esta sobre todo o mapa, nao consigo ver as
         // estradas nem ponte"): os lotes v18-v22 tiraram
@@ -2619,12 +2699,25 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // escuro com faixa -- nao sobra camada nenhuma sobre
         // o mapa inteiro. A pintura macro continua assada
         // no caminho sem foto (textura do mapa inteiro).
-        if (material.HasProperty("_DetailAlbedoMap"))
-            material.SetTexture("_DetailAlbedoMap", null);
-        if (material.HasProperty("_DetailAlbedoMapScale"))
-            material.SetFloat("_DetailAlbedoMapScale", 0f);
-        material.DisableKeyword("_DETAIL_MULX2");
-        material.DisableKeyword("_DETAIL_NORMAL");
+        // v31: detail albedo/normal RELIGADOS so nos mapas 2-5
+        // (textura nova repetindo a cada 5,5 m: ripple de areia,
+        // pedrinha lunar, rachadura de lama, placa de basalto).
+        // No Mapa 1 continua desligado de vez, como aprovado.
+        if (indiceMapa != 0 && detalheAlbedo != null
+            && material.HasProperty("_DetailAlbedoMap"))
+        {
+            material.EnableKeyword("_DETAIL_MULX2");
+            material.EnableKeyword("_DETAIL_NORMAL");
+        }
+        else
+        {
+            if (material.HasProperty("_DetailAlbedoMap"))
+                material.SetTexture("_DetailAlbedoMap", null);
+            if (material.HasProperty("_DetailAlbedoMapScale"))
+                material.SetFloat("_DetailAlbedoMapScale", 0f);
+            material.DisableKeyword("_DETAIL_MULX2");
+            material.DisableKeyword("_DETAIL_NORMAL");
+        }
         // Zerar TODA propriedade que pode tingir o campo
         // (26/12 19:38, foto "ainda esta" com o campo azul
         // ondulado e a estrada bege): cor base branca nos
@@ -2660,7 +2753,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
         material.SetOverrideTag("RenderType", "Opaque");
         material.renderQueue = -1;
-        Debug.Log("[Orbit] Chao v28: UNLIT gramaProceduralSemFoto fotoDireta=" + fotoDireta
+        Debug.Log("[Orbit] Chao v31: Mapa1 UNLIT aprovado intacto; mapas 2-5 detail+normal realistas fotoDireta=" + fotoDireta
             + " base=" + texturaBase.name + " "
             + texturaBase.width + "x" + texturaBase.height
             + " escala=" + material.mainTextureScale
@@ -2847,6 +2940,11 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 Color cor = pixelsExternos != null
                     ? matiz
                     : matiz * Mathf.Clamp(valor, 0.18f, 0.92f);
+                // v31: MULX2 multiplica base*2*detail; detail perto
+                // do neutro 0,5 p/ dar grao sem estourar/tintir o
+                // bioma (foto entra como textura, nao como cor).
+                if (indiceMapa != 0)
+                    cor = Color.Lerp(new Color(0.5f, 0.5f, 0.5f), cor, 0.62f);
                 cor.a = 1f;
                 pixels[py * tamanho + px] = cor;
                 relevo[py * tamanho + px] = altura;
@@ -3339,7 +3437,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                           out _, out _, out Color corTufo, out _);
         // 26/12 (3 melhorias): Mapa 1 com ASFALTO e faixa
         // (referencia); outros biomas seguem terra fotografica.
-        bool asfalto = indiceMapa == 0;
+        bool asfalto = indiceMapa == 0 || indiceMapa == 2 || indiceMapa == 4; // v31 Lua/Cratera: placas
 
         // Estrada de quadradinhos (placas/tiles, pedido 19/12): a
         // textura externa Chao_Estrada*.jpg saiu de cena — era o
@@ -3390,7 +3488,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float manchaGrande = RuidoPeriodicoXY(u * 4f, v * 4f, 4, 4, 727 + indiceMapa);
 
                 Color corBaseEstrada = asfalto
-                    ? new Color(0.26f, 0.27f, 0.29f) // v29 asfalto cinza claro (preto na foto v28)
+                    ? indiceMapa == 2 ? new Color(0.34f, 0.35f, 0.39f) // placa lunar clara c/ poeira
+                    : indiceMapa == 4 ? new Color(0.22f, 0.19f, 0.18f) // basalto vulcanico
+                    : new Color(0.26f, 0.27f, 0.29f) // v29 asfalto cinza claro (preto na foto v28)
                     : Color.Lerp(corTerraEscura, corTerra, 0.55f); // terra batida
                 Color cor = corBaseEstrada * (asfalto ? 0.88f + meso * 0.24f : 0.74f + meso * 0.52f);
                 cor *= asfalto ? 0.92f + manchaGrande * 0.16f : 0.80f + manchaGrande * 0.42f;
@@ -3449,7 +3549,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // amarelo no centro (referencia 26/12).
                     bool faixaBorda = (u > 0.050f && u < 0.115f)
                                    || (u > 0.885f && u < 0.950f);
-                    bool tracejado = u > 0.462f && u < 0.538f && v > 0.05f && v < 0.46f;
+                    bool tracejado = indiceMapa == 0 && u > 0.462f && u < 0.538f && v > 0.05f && v < 0.46f; // amarelo so Mapa 1
                     // Trilho polido escuro onde o pneu passa.
                     float trilhoAsfalto =
                         Mathf.Exp(-Mathf.Pow((u - 0.29f) / 0.075f, 2f)) +
@@ -3756,8 +3856,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // crus -- na foto v26 a rua saiu PRETA (tinta escura x
         // textura normalizada x luz baixa). Unlit mostra o
         // asfalto cinza com faixa branca/amarela como pintado.
-        Shader shader = asfalto
-            ? Shader.Find("Universal Render Pipeline/Unlit") : null;
+        Shader shader = indiceMapa == 0
+            ? Shader.Find("Universal Render Pipeline/Unlit") : null; // v31 placas Lua/Cratera Lit c/ relevo
         if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader == null) shader = Shader.Find("Standard");
         Material material = new Material(shader) { name = "Material_Estrada_Mapa" + (indiceMapa + 1) };
@@ -3783,11 +3883,23 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // Sem normal/gloss na estrada (26/12 14:42): reflexo
         // especular do ceu sobre normal forte lavava o asfalto
         // escuro em mancha cinza-azulada e a rua sumia.
-        if (material.HasProperty("_BumpMap")) material.SetTexture("_BumpMap", null);
-        if (material.HasProperty("_BumpScale")) material.SetFloat("_BumpScale", 0f);
-        material.DisableKeyword("_NORMALMAP");
-        if (material.HasProperty("_SpecularHighlights")) material.SetFloat("_SpecularHighlights", 0f);
-        if (material.HasProperty("_EnvironmentReflections")) material.SetFloat("_EnvironmentReflections", 0f);
+        // v31: normal/specular da estrada so nos mapas 2-5
+        // (sulco/placa com relevo de verdade); Mapa 1 intacto.
+        if (indiceMapa != 0 && material.HasProperty("_BumpMap"))
+        {
+            material.SetTexture("_BumpMap", normalEstrada);
+            material.EnableKeyword("_NORMALMAP");
+        }
+        else if (material.HasProperty("_BumpMap"))
+            material.SetTexture("_BumpMap", null);
+        if (material.HasProperty("_BumpScale"))
+            material.SetFloat("_BumpScale", indiceMapa == 0 ? 0f : 0.55f);
+        if (indiceMapa == 0) material.DisableKeyword("_NORMALMAP");
+        if (material.HasProperty("_SpecularHighlights"))
+            material.SetFloat("_SpecularHighlights", indiceMapa == 0 ? 0f : 1f);
+        if (material.HasProperty("_EnvironmentReflections"))
+            material.SetFloat("_EnvironmentReflections",
+                indiceMapa == 3 ? 1f : 0f);
         // Smoothness por pixel (lama/oleo brilham, terra seca nao):
         // _MetallicGlossMap do URP Lit, R=metalico 0, A=smoothness.
         Texture2D mapaBrilho = new Texture2D(largura, altura, TextureFormat.RGBA32, true);
@@ -3798,7 +3910,16 @@ public class MapaTerrenoOrbit : MonoBehaviour
             pixelsBrilho[i] = new Color(0f, 0f, 0f, Mathf.Clamp01(brilhoEstrada[i]));
         mapaBrilho.SetPixels(pixelsBrilho);
         mapaBrilho.Apply(false, true);
-        if (texturaFotoEstrada == null)
+        if (texturaFotoEstrada == null && indiceMapa != 0)
+        {
+            // v31: smoothness por pixel (lama/oleo brilham).
+            if (material.HasProperty("_MetallicGlossMap"))
+                material.SetTexture("_MetallicGlossMap", mapaBrilho);
+            material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 1f);
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 1f);
+        }
+        else if (texturaFotoEstrada == null)
         {
             if (material.HasProperty("_MetallicGlossMap"))
                 material.SetTexture("_MetallicGlossMap", null);
@@ -3858,7 +3979,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // liso dos dois lados). A borda da foto ja e grama/terra e
         // dissolve no chao sem faixa lateral.
         Material materialAcostamento = null;
-        Debug.Log("[Orbit] Estrada v29: Mapa 1 asfalto UNLIT cinza claro estreito (3,6 m), faixa branca/amarela larga na textura e em geometria, outros terra (Mapa "
+        Debug.Log("[Orbit] Estrada v31: Mapa1 asfalto UNLIT aprovado intacto; Deserto/Pantano terra c/ sulco+brilho, Lua/Cratera placas c/ relevo (Mapa "
             + (indiceMapa + 1) + ")");
         aoProgredir?.Invoke(1f, "Estradas prontas!");
         aoConcluir?.Invoke(material, materialAcostamento);
@@ -5159,6 +5280,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
         Debug.Log("[Orbit] Mapa1 v29: SEM agua no mapa, chao verde UNLIT, estrada estreita 3,6 m asfalto cinza claro com faixa branca nas bordas e tracejado amarelo no centro (textura + geometria), "
             + "campo = grama procedural verde -- ver log Estrada v29.");
+        Debug.Log("[Orbit] Mapas v31: 5 mapas realistas (detail/normal/brilho mapas 2-5, placas Lua/Cratera); Mapa 1 aprovado sem mudanca visual.");
         Debug.Log("[Orbit] Obstaculos v30: meio muro/pilares, sacos, postes de estrada e decoracoes SOLIDOS (mapa visual igual, so colisao); abertura das estradas livre, voando passa por cima.");
         foreach (Vector3 casinha in casinhas)
         {
