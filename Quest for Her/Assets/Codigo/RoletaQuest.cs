@@ -83,6 +83,10 @@ namespace QuestForHer
         Transform ponteiroPivo;
         readonly Transform[] numeros = new Transform[6];
         readonly MeshRenderer[] segmentos = new MeshRenderer[6];
+        // Malhas dos segmentos sao criadas em runtime (nao sao assets).
+        // Guardar a propriedade permite libera-las ao destruir a roleta,
+        // inclusive quando o jogador reinicia e a cena e reconstruida.
+        readonly Mesh[] malhasSegmentos = new Mesh[6];
         int valorDestacado = -1;
         float anguloPonteiro;       // tremida da lingueta (graus)
         float velocidadePonteiro;
@@ -270,6 +274,26 @@ namespace QuestForHer
             DefinirRotacao(0f);
         }
 
+        // O disco cria malhas proprias (uma por fatia) e materiais
+        // proprios para as duas imagens. Unity nao libera esses objetos
+        // nativos apenas por destruir os GameObjects que os referenciam;
+        // descarte explicito evita acumulo em reinicios/reconstrucoes.
+        void OnDestroy()
+        {
+            for (int i = 0; i < malhasSegmentos.Length; i++)
+            {
+                if (malhasSegmentos[i] != null)
+                    Destroy(malhasSegmentos[i]);
+                malhasSegmentos[i] = null;
+            }
+            if (materialDiscoImagem != null)
+                Destroy(materialDiscoImagem);
+            if (materialDiscoDestaque != null)
+                Destroy(materialDiscoDestaque);
+            materialDiscoImagem = null;
+            materialDiscoDestaque = null;
+        }
+
         // Estilo UNICO dos numeros 1-6 (Lote 14, imagem do Edlu):
         // dourado claro com contorno marrom escuro grosso, o
         // mesmo padrao pintado no DiscoRoleta.png e o mesmo nos
@@ -408,6 +432,7 @@ namespace QuestForHer
             }
             var mesh = new Mesh();
             mesh.name = "SegmentoRoleta" + (indice + 1);
+            malhasSegmentos[indice] = mesh;
             mesh.SetVertices(vertices);
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangulos, 0);

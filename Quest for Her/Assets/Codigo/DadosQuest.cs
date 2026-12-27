@@ -189,18 +189,24 @@ namespace QuestForHer
         {
             get
             {
+                // O save pode vir com dados extras (por exemplo, um JSON
+                // editado ou de outra versao). O jogo so tem cinco chaves:
+                // entradas fora desse catalogo nao podem liberar o Portao.
                 int n = 0;
                 if (chaves != null)
-                    foreach (bool c in chaves) if (c) n++;
+                    for (int i = 0; i < 5 && i < chaves.Count; i++)
+                        if (chaves[i]) n++;
                 return n;
             }
         }
 
         // Leituras seguras: lista curta/nula (save antigo) nunca
-        // estoura indice; retorna o padrao e avisa uma vez no log.
+        // estoura indice; retorna o padrao. O catalogo de chaves e
+        // fixamente 0..4: valores excedentes no JSON sao ignorados.
         public bool TemChave(int i)
         {
-            return chaves != null && i >= 0 && i < chaves.Count && chaves[i];
+            return chaves != null && i >= 0 && i < 5 &&
+                   i < chaves.Count && chaves[i];
         }
 
         // Lote 6: regioes em ordem obrigatoria
