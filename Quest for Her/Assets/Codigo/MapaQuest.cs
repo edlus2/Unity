@@ -1112,6 +1112,12 @@ namespace QuestForHer
             raizBatalha.SetParent(transform, false);
             raizBatalha.localPosition = CentroArenaBatalha;
             bool fundoImagem = TentarFundoImagemBatalha(regiao);
+            // Pedido dele (27/12, foto): com fundo em imagem, nada
+            // de modelo 3D na frente -- sem chao, faixa nem
+            // pilares duplicando o horizonte da imagem. Fica so
+            // a imagem + heroi + inimigo. O cenario 3D abaixo e
+            // so reserva p/ quando a imagem nao existir.
+            if (fundoImagem) return true;
             string[] chaves = { "grama_vila", "rocha_vulcao", "areia_deserto",
                 "areia_clara", "grama_floresta", "neve_gelo", "sombras" };
             string chave = chaves[Mathf.Clamp(regiao, 0, 6)];
