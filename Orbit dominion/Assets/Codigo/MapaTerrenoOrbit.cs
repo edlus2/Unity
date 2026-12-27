@@ -322,6 +322,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         materialMargemRiacho = null;
         materialFluxoRiacho = null;
         matSulcoEstrada = null;
+        matFaixaBrancaAsfalto = null;
+        matFaixaAmarelaAsfalto = null;
         matCentroEstrada = null;
         indiceSulcoEstrada = -1;
         materiaisManchaPlanicie.Clear();
@@ -400,6 +402,12 @@ public class MapaTerrenoOrbit : MonoBehaviour
     {
         aoProgredir?.Invoke(0f, "Preparando o terreno...");
         Limpar();
+        // v29 (foto 26/12 21:03 "estrada muito feia"): a fita
+        // de 5 m lia como avenida larga demais p/ as bases.
+        // Mapa 1 estreita p/ 3,6 m (tropa/nave pousada ainda
+        // cabem com folga); outros mapas mantem o Inspector.
+        if (indiceMapa == 0)
+            larguraEstrada = Mathf.Min(larguraEstrada, 3.6f);
 
         GameObject raiz = new GameObject("MapaEditavel_" + nomeMapa);
         raizAtual = raiz;
@@ -2212,7 +2220,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                             float pesoEstrada = 1f - Mathf.SmoothStep(meiaLargura + 0.02f, meiaLargura + 0.28f, distEstrada);
                             bool asfaltoMapa = indiceMapa == 0 || indiceMapa == 2 || indiceMapa == 4;
                             Color baseEstrada = asfaltoMapa
-                                ? new Color(0.16f, 0.17f, 0.19f) * (0.92f + micro * 0.16f) // v28 cinza asfalto
+                                ? new Color(0.24f, 0.25f, 0.27f) * (0.92f + micro * 0.16f) // v29 reserva no mesmo cinza claro da fita
                                 : Color.Lerp(corTerraEscura, corTerra, 0.45f + meso * 0.3f);
                             if (!asfaltoMapa)
                             {
@@ -3364,7 +3372,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     "Modelos3D/Texturas/Estrada/Estrada_Planicie",
                     out estradaExtLargura, out estradaExtAltura);
         }
-        Color faixa = new Color(0.72f, 0.71f, 0.66f); // v28 faixa contida, nao estoura branco
+        Color faixa = new Color(0.94f, 0.93f, 0.88f); // v29 faixa branca legivel de longe
         Color[] pixels = new Color[largura * altura];
         float[] relevoEstrada = new float[largura * altura];
         float[] brilhoEstrada = new float[largura * altura]; // smoothness por pixel
@@ -3382,7 +3390,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                 float manchaGrande = RuidoPeriodicoXY(u * 4f, v * 4f, 4, 4, 727 + indiceMapa);
 
                 Color corBaseEstrada = asfalto
-                    ? new Color(0.17f, 0.18f, 0.20f) // v28 asfalto cinza medio (branco na foto v27)
+                    ? new Color(0.26f, 0.27f, 0.29f) // v29 asfalto cinza claro (preto na foto v28)
                     : Color.Lerp(corTerraEscura, corTerra, 0.55f); // terra batida
                 Color cor = corBaseEstrada * (asfalto ? 0.88f + meso * 0.24f : 0.74f + meso * 0.52f);
                 cor *= asfalto ? 0.92f + manchaGrande * 0.16f : 0.80f + manchaGrande * 0.42f;
@@ -3439,9 +3447,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     // ruído só é calculado onde a faixa existe).
                     // Faixa branca continua nas bordas + tracejado
                     // amarelo no centro (referencia 26/12).
-                    bool faixaBorda = (u > 0.038f && u < 0.078f)
-                                   || (u > 0.922f && u < 0.962f);
-                    bool tracejado = u > 0.482f && u < 0.518f && v > 0.07f && v < 0.42f;
+                    bool faixaBorda = (u > 0.050f && u < 0.115f)
+                                   || (u > 0.885f && u < 0.950f);
+                    bool tracejado = u > 0.462f && u < 0.538f && v > 0.05f && v < 0.46f;
                     // Trilho polido escuro onde o pneu passa.
                     float trilhoAsfalto =
                         Mathf.Exp(-Mathf.Pow((u - 0.29f) / 0.075f, 2f)) +
@@ -3451,8 +3459,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         Mathf.Clamp01(trilhoAsfalto) * 0.14f;
                     if (faixaBorda || tracejado)
                     {
-                        float desgaste = Mathf.Clamp01((RuidoFbm(u * 90f, v * 90f, 313 + indiceMapa, 2) - 0.16f) * 2.4f);
-                        cor = Color.Lerp(cor, tracejado ? new Color(0.80f, 0.60f, 0.12f) : faixa, 0.85f * desgaste);
+                        float desgaste = 0.60f + 0.40f * Mathf.Clamp01((RuidoFbm(u * 90f, v * 90f, 313 + indiceMapa, 2) - 0.16f) * 2.4f);
+                        cor = Color.Lerp(cor, tracejado ? new Color(0.96f, 0.73f, 0.15f) : faixa, 0.96f * desgaste);
                     }
                 }
                 else
@@ -3662,7 +3670,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // textura o produto e o asfalto com faixa; sem
         // textura a rua continua escura, nunca bege.
         Color tintaEstrada = asfalto
-            ? new Color(0.35f, 0.36f, 0.39f) // v28: se textura nao ler, rua cinza (nunca branca)
+            ? new Color(0.56f, 0.57f, 0.60f) // v29: tinta cinza clara anti-branco; faixa normalizada nao satura no cinza da rua
             : pixelsEstradaExterna != null
             ? Color.white
             : Color.Lerp(corTerra, Color.white, 0.18f);
@@ -3850,7 +3858,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         // liso dos dois lados). A borda da foto ja e grama/terra e
         // dissolve no chao sem faixa lateral.
         Material materialAcostamento = null;
-        Debug.Log("[Orbit] Estrada v28: Mapa 1 asfalto UNLIT cinza medio, tinta cinza anti-branco, faixa contida, outros terra (Mapa "
+        Debug.Log("[Orbit] Estrada v29: Mapa 1 asfalto UNLIT cinza claro estreito (3,6 m), faixa branca/amarela larga na textura e em geometria, outros terra (Mapa "
             + (indiceMapa + 1) + ")");
         aoProgredir?.Invoke(1f, "Estradas prontas!");
         aoConcluir?.Invoke(material, materialAcostamento);
@@ -5132,8 +5140,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         float extremoX = 0f;
         foreach (Vector3 c in casinhas)
             extremoX = Mathf.Max(extremoX, Mathf.Abs(c.x));
-        Debug.Log("[Orbit] Mapa1 v28: SEM agua no mapa (sem riacho/lagoa/pontinha), chao verde UNLIT, estrada asfalto cinza assentada, "
-            + "campo = grama procedural verde -- ver logs Chao/Estrada v28.");
+        Debug.Log("[Orbit] Mapa1 v29: SEM agua no mapa, chao verde UNLIT, estrada estreita 3,6 m asfalto cinza claro com faixa branca nas bordas e tracejado amarelo no centro (textura + geometria), "
+            + "campo = grama procedural verde -- ver log Estrada v29.");
         foreach (Vector3 casinha in casinhas)
         {
             bool central = Mathf.Abs(casinha.x) >= extremoX - 1f;
@@ -7565,6 +7573,97 @@ public class MapaTerrenoOrbit : MonoBehaviour
         TornarTransparente(m, 2460);
         return m;
     }
+
+    // v29 (foto 26/12 21:03 "estrada muito feia", larga e
+    // sem faixa visivel): faixa de borda e tracejado central
+    // em GEOMETRIA por cima da fita, unlit opaco. A faixa so
+    // na textura sumia no mip de longe; geometria nao some.
+    private static Material matFaixaBrancaAsfalto;
+    private static Material matFaixaAmarelaAsfalto;
+    private static Material MaterialFaixaAsfalto(Color cor, string nome)
+    {
+        Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+        if (sh == null) sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (sh == null) sh = Shader.Find("Standard");
+        Material m = new Material(sh) { name = nome };
+        m.color = cor;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", cor);
+        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+        if (m.HasProperty("_AlphaClip")) m.SetFloat("_AlphaClip", 0f);
+        if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 0f);
+        return m;
+    }
+    private static void CriarFaixasAsfalto(Transform pai,
+        List<Vector2> centros, float larguraEstrada, int numero)
+    {
+        if (matFaixaBrancaAsfalto == null)
+        {
+            matFaixaBrancaAsfalto = MaterialFaixaAsfalto(
+                new Color(0.94f, 0.93f, 0.88f), "Material_FaixaBrancaAsfalto");
+            matFaixaAmarelaAsfalto = MaterialFaixaAsfalto(
+                new Color(0.96f, 0.73f, 0.15f), "Material_FaixaAmarelaAsfalto");
+        }
+        float meia = larguraEstrada * 0.5f;
+        // (deslocamento, meia-largura, material, tracejado?)
+        var faixas = new (float, float, Material, bool)[]
+        {
+            (-(meia - 0.24f), 0.075f, matFaixaBrancaAsfalto, false),
+            ( (meia - 0.24f), 0.075f, matFaixaBrancaAsfalto, false),
+            (0f, 0.085f, matFaixaAmarelaAsfalto, true),
+        };
+        foreach (var (desloc, meiaFaixa, mat, tracejado) in faixas)
+        {
+            List<Vector3> verts = new List<Vector3>();
+            List<int> tris = new List<int>();
+            float percorrido = 0f;
+            for (int i = 0; i < centros.Count; i++)
+            {
+                Vector2 centro = centros[i];
+                Vector2 dir = i + 1 < centros.Count ? centros[i + 1] - centro
+                    : centro - centros[i - 1];
+                if (i > 0 && i + 1 < centros.Count) dir = centros[i + 1] - centros[i - 1];
+                dir = dir.sqrMagnitude > 0.001f ? dir.normalized : Vector2.right;
+                Vector2 perp = new Vector2(-dir.y, dir.x);
+                if (i > 0) percorrido += Vector2.Distance(centros[i - 1], centro);
+                int baseVert = verts.Count;
+                for (int c = 0; c < 2; c++)
+                {
+                    float t = c == 0 ? -1f : 1f;
+                    Vector2 pos = centro + perp * (desloc + t * meiaFaixa);
+                    // Fita em 0,14 + coroa; faixa 3 cm acima dela.
+                    float y = AlturaSolo(new Vector3(pos.x, 0f, pos.y)) + 0.20f;
+                    verts.Add(new Vector3(pos.x, y, pos.y));
+                }
+                if (i + 1 < centros.Count)
+                {
+                    // Tracejado: 1,7 m pintado, 1,5 m de vao.
+                    bool pinta = !tracejado
+                        || (percorrido % 3.2f) < 1.7f;
+                    if (pinta)
+                    {
+                        tris.Add(baseVert); tris.Add(baseVert + 1); tris.Add(baseVert + 2);
+                        tris.Add(baseVert + 1); tris.Add(baseVert + 3); tris.Add(baseVert + 2);
+                    }
+                }
+            }
+            if (tris.Count == 0) continue;
+            Mesh malha = new Mesh { name = "FaixaAsfalto_" + numero };
+            malha.SetVertices(verts);
+            malha.SetTriangles(tris, 0);
+            Vector3[] normais = new Vector3[verts.Count];
+            for (int n = 0; n < normais.Length; n++) normais[n] = Vector3.up;
+            malha.normals = normais;
+            malha.RecalculateBounds();
+            GameObject obj = new GameObject("FaixaAsfalto_" + numero);
+            obj.transform.SetParent(pai, false);
+            obj.AddComponent<MeshFilter>().sharedMesh = malha;
+            MeshRenderer r = obj.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+    }
     private static void CriarSulcosEstrada(Transform pai,
         List<Vector2> centros, float larguraEstrada, int numero,
         int indiceMapa)
@@ -7772,7 +7871,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
             // em mancha clara e a rua sumia no mapa todo.
             // Sombra de arvore/base continua no terreno.
             renderEstrada.receiveShadows = false;
-            if (indiceMapa != 0 && indiceMapa != 2 && indiceMapa != 4)
+            if (indiceMapa == 0)
+                CriarFaixasAsfalto(pai, centros, larguraEstrada, numero);
+            else if (indiceMapa != 2 && indiceMapa != 4)
                 CriarSulcosEstrada(pai, centros, larguraEstrada, numero, indiceMapa);
 
             // v13: pedra grande encostada na curva (o motivo do
