@@ -333,6 +333,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
         texturaConcreto = null;
         materiaisNuvem.Clear();
         texturaNuvemRealista = null;
+        texturaGraoEstrutura = null;
+        materialSombraContato = null;
     }
 
     // Orçamento de tempo de cada trecho da geração fatiada: passou
@@ -1911,6 +1913,21 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         Mathf.SmoothStep(0.68f, 0.92f, seco) * 0.20f);
                     cor = Color.Lerp(cor, new Color(0.28f, 0.58f, 0.20f),
                         Mathf.SmoothStep(0.56f, 0.86f, macro) * 0.45f);
+                    // v32: detalhe fino da grama (laminas):
+                    // celulas de 2px escuras/claras e pontas
+                    // secas, so dentro do verde -- de perto
+                    // le como folha, de longe vira variacao.
+                    float lamina = Hash(px / 2, py / 2,
+                        semente + 7331);
+                    if (lamina > 0.80f)
+                        cor = Color.Lerp(cor,
+                            new Color(0.10f, 0.30f, 0.10f),
+                            (lamina - 0.80f) * 2.2f);
+                    else if (lamina < 0.14f)
+                        cor = Color.Lerp(cor,
+                            new Color(0.52f, 0.62f, 0.26f),
+                            (0.14f - lamina) * 2.4f);
+                    cor *= 0.93f + micro * 0.14f;
                     // v26: trava anti-teal da grama procedural:
                     // verde sempre acima do azul, sem foto
                     // externa o campo nao pode ler como agua.
@@ -2905,7 +2922,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     CelulaPeriodica(u, v, 28, semente + 6505,
                                     out float f1, out _, out float idCelula);
                     float pedra = 1f - Mathf.SmoothStep(0.16f, 0.42f, f1);
-                    altura += pedra * 0.40f;
+                    altura += pedra * 0.46f;
                     valor += (idCelula - 0.5f) * 0.15f + pedra * 0.07f;
                     matiz = Color.Lerp(matiz, new Color(0.92f, 0.96f, 1f), 0.5f);
                 }
@@ -4419,6 +4436,39 @@ public class MapaTerrenoOrbit : MonoBehaviour
     private static readonly Dictionary<Color, Material>
         cacheMateriaisEstrutura = new Dictionary<Color, Material>();
 
+    private static Texture2D texturaGraoEstrutura;
+
+    private static Texture2D TexturaGraoEstrutura()
+    {
+        if (texturaGraoEstrutura != null)
+            return texturaGraoEstrutura;
+        const int tamanho = 256;
+        Texture2D textura = new Texture2D(tamanho, tamanho,
+            TextureFormat.RGBA32, true)
+        { name = "Grao_Estrutura",
+          wrapMode = TextureWrapMode.Repeat,
+          filterMode = FilterMode.Trilinear,
+          anisoLevel = 4 };
+        Color[] pixels = new Color[tamanho * tamanho];
+        for (int y = 0; y < tamanho; y++)
+        for (int x = 0; x < tamanho; x++)
+        {
+            float grao = Hash(x, y, 20261232);
+            float mancha = Hash(x / 16, y / 16, 20261233);
+            float veio = Hash(x / 3, y / 24, 20261234);
+            float valor = 0.84f + grao * 0.14f
+                + (mancha - 0.5f) * 0.10f
+                + (veio - 0.5f) * 0.06f;
+            valor = Mathf.Clamp(valor, 0.72f, 1f);
+            pixels[y * tamanho + x] = new Color(
+                valor, valor * 0.99f, valor * 0.97f, 1f);
+        }
+        textura.SetPixels(pixels);
+        textura.Apply(true);
+        texturaGraoEstrutura = textura;
+        return textura;
+    }
+
     private static Material MaterialEstrutura(Color cor)
     {
         Color chave = new Color(
@@ -4432,6 +4482,17 @@ public class MapaTerrenoOrbit : MonoBehaviour
         if (shader == null) shader = Shader.Find("Standard");
         Material m = new Material(shader);
         m.color = chave;
+        // v32: grao procedural neutro nas pecas de
+        // estrutura (meio muro, caixa, barril, torre,
+        // cerca): cor chapada vira material com textura
+        // sem mudar o tom -- textura perto do branco,
+        // multiplicada pela cor da peca.
+        Texture2D grao = TexturaGraoEstrutura();
+        m.mainTexture = grao;
+        if (m.HasProperty("_BaseMap"))
+            m.SetTexture("_BaseMap", grao);
+        if (m.HasProperty("_Smoothness"))
+            m.SetFloat("_Smoothness", 0.22f);
         cacheMateriaisEstrutura[chave] = m;
         return m;
     }
@@ -5281,6 +5342,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
         Debug.Log("[Orbit] Mapa1 v29: SEM agua no mapa, chao verde UNLIT, estrada estreita 3,6 m asfalto cinza claro com faixa branca nas bordas e tracejado amarelo no centro (textura + geometria), "
             + "campo = grama procedural verde -- ver log Estrada v29.");
         Debug.Log("[Orbit] Mapas v31: 5 mapas realistas (detail/normal/brilho mapas 2-5, placas Lua/Cratera); Mapa 1 aprovado sem mudanca visual.");
+        Debug.Log("[Orbit] Melhorias v32: grama com detalhe fino (laminas) no Mapa 1, sombra de contato mais forte e nos props do composto, grao procedural nas pecas de estrutura (meio muro/caixa/barril/torre); mapa aprovado sem mudanca de layout/cor.");
         Debug.Log("[Orbit] Obstaculos v30: meio muro/pilares, sacos, postes de estrada e decoracoes SOLIDOS (mapa visual igual, so colisao); abertura das estradas livre, voando passa por cima.");
         foreach (Vector3 casinha in casinhas)
         {
@@ -5314,6 +5376,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     new Vector3(pos.x, y + 0.5f, pos.y),
                     new Vector3(1.09f, 0.16f, 1.09f),
                     giroCaixa, madeira * 0.85f);
+                CriarSombraContato(pai,
+                    new Vector3(pos.x, y, pos.y), 0.85f);
                 ObstaculosOrbit.RegistrarDecoracao(
                     new Vector3(pos.x, y, pos.y), 0.8f);
             }
@@ -5356,6 +5420,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     Collider colA = aro.GetComponent<Collider>();
                     if (colA != null) Destroy(colA);
                 }
+                CriarSombraContato(pai,
+                    new Vector3(pos.x, y, pos.y), 0.62f);
                 ObstaculosOrbit.RegistrarDecoracao(
                     new Vector3(pos.x, y, pos.y), 0.6f);
             }
@@ -5387,6 +5453,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         ancoragem = ModeloOrbit.Ancoragem.Base,
                         giroYGraus = ModeloOrbit.AjusteGiro.Decoracao
                     });
+                CriarSombraContato(pai,
+                    new Vector3(postePos.x, yPoste, postePos.y),
+                    0.55f);
                 ObstaculosOrbit.RegistrarDecoracao(
                     new Vector3(postePos.x, yPoste, postePos.y),
                     0.45f);
@@ -5431,6 +5500,9 @@ public class MapaTerrenoOrbit : MonoBehaviour
                         float sacoZ = cz - 2.1f + i * 1.05f;
                         float ySaco = AlturaSolo(
                             new Vector3(sacoX, 0f, sacoZ));
+                        CriarSombraContato(pai,
+                            new Vector3(sacoX, ySaco, sacoZ),
+                            0.68f);
                         ObstaculosOrbit.RegistrarDecoracao(
                             new Vector3(sacoX, ySaco, sacoZ),
                             0.55f);
@@ -5495,6 +5567,8 @@ public class MapaTerrenoOrbit : MonoBehaviour
                     torre.y + 0.65f),
                 new Vector3(0.16f, 0.16f, 0.16f), 0f,
                 new Color(1f, 0.25f, 0.18f));
+            CriarSombraContato(pai,
+                new Vector3(torre.x, yT, torre.y), 1.55f);
             ObstaculosOrbit.RegistrarDecoracao(
                 new Vector3(torre.x, yT, torre.y), 1.2f);
         }
@@ -8579,7 +8653,7 @@ public class MapaTerrenoOrbit : MonoBehaviour
             tipo != TipoDecoracao.PocoLava &&
             tipo != TipoDecoracao.Flor)
             CriarSombraContato(pai, posicao,
-                AlturaAlvoDecoracao(tipo) * escala * 0.46f);
+                AlturaAlvoDecoracao(tipo) * escala * 0.52f);
 
         // Sólida para unidade terrestre (vale para FBX e primitiva:
         // o raio é do tipo, na mesma escala sorteada do modelo).
