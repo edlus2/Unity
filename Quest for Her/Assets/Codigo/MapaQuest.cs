@@ -1895,9 +1895,13 @@ namespace QuestForHer
             DiscoBioma(CentroGelo, "neve_gelo", Color.white,
                        144f * EscalaMapa, 160f * EscalaMapa, 0f, null, 0.25f,
                        new Color(0.62f, 0.78f, 0.95f));
-            // Praca de pedra no caminho do Portao + Sombras roxo rachado
+            // Praca do Portao em calcamento (28/12): pedra_caminho
+            // e textura de estrada (meio-fio nas laterais) e no
+            // disco virava faixas a cada 8 m; calcamento e placa
+            // de praca, sem faixa. Tint roxo das Sombras mantido.
+            // Estrada de pedra (Vulcao/Gelo/Sombras) nao muda.
             DiscoTextura(NoMapa(0f, 116f), 17f * EscalaMapa, 0.16f,
-                         "pedra_caminho", new Color(0.85f, 0.80f, 0.95f), 8f);
+                         "calcamento", new Color(0.85f, 0.80f, 0.95f), 8f);
             DiscoBioma(CentroSombras, "sombras", Color.white,
                        104f * EscalaMapa, 132f * EscalaMapa, 0.7f,
                        "sombras_emissivo", 0.07f,
