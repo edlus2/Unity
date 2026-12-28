@@ -74,6 +74,7 @@ namespace QuestForHer
         bool cameraSnap = true; // proximo frame posiciona sem deslizar
         int roletaMostrado = 1;
         int passosRestantes;
+        bool semSaidaNoTurno;
         int casaAnterior = -1;
         bool heroiAndando;
         List<int> opcoesCaminho = new List<int>();
@@ -1225,7 +1226,14 @@ namespace QuestForHer
                     }
                     opcoes.Add(vizinho);
                 }
-                if (opcoes.Count == 0) break;
+                if (opcoes.Count == 0)
+                {
+                    // Sem saida (ex.: mapa nao carregou e nasceu so a
+                    // casa de emergencia, sem vizinhos): marca para o
+                    // fechamento nao consumir o turno sem andar.
+                    semSaidaNoTurno = true;
+                    break;
+                }
 
                 // Sem clicar para andar: destaca as casas alcancaveis e
                 // espera o jogador se mover na direcao (setas/WASD,
@@ -1326,6 +1334,27 @@ namespace QuestForHer
                     yield return StartCoroutine(AbrirPortaoAnimacao());
                 }
             }
+
+            // Guarda (observacao da Toqi na issue #6): sem saida e sem
+            // ter andado nenhum passo, o turno NAO e consumido nem a
+            // casa resolve — avisa e volta pra roleta. Se ja andou e
+            // travou depois, o fechamento normal abaixo vale.
+            if (semSaidaNoTurno && pilhaCaminhoTurno.Count <= 1)
+            {
+                semSaidaNoTurno = false;
+                passosRestantes = 0;
+                pilhaCaminhoTurno.Clear();
+                estadoMapa = EstadoMapa.AguardandoRoleta;
+                Debug.LogWarning("[Quest] sem opcoes de caminho e sem " +
+                                 "andar: turno nao consumido. Confira " +
+                                 "se Resources/Mapa/mapa.json veio junto.");
+                MostrarMensagem("Sem caminho",
+                    "Não há para onde andar a partir daqui, então o " +
+                    "turno não foi consumido. Se o mapa não carregou, " +
+                    "confira a pasta Assets/Resources/Mapa.");
+                yield break;
+            }
+            semSaidaNoTurno = false;
 
             // Turno completo: pousou no fim da contagem, o dia avanca.
             // A casa resolve ainda sob o evento da semana que terminou;
