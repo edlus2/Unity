@@ -53,11 +53,25 @@ namespace QuestForHer
             new[] { "Vulcao", "Vulcao_02", "Vulcao_03", "Vulcao_04", "Vulcao_05" },
             new[] { "Deserto", "Deserto_02", "Deserto_03", "Deserto_04", "Deserto_05" },
             new[] { "Ilhas", "Ilhas_02", "Ilhas_03", "Ilhas_04", "Ilhas_05" },
-            new[] { "Floresta", "Floresta_02", "Floresta_03", "Floresta_04" },
-            new[] { "Gelo", "Gelo_02", "Gelo_03" },
-            new[] { "Sombras", "Sombras_02" }
+            new[] { "Floresta", "Floresta_02", "Floresta_03", "Floresta_04", "Floresta_05" },
+            new[] { "Gelo", "Gelo_02", "Gelo_03", "Gelo_04", "Gelo_05" },
+            new[] { "Sombras", "Sombras_02", "Sombras_03", "Sombras_04", "Sombras_05" }
         };
         const string FundoArenaGuardiaoFloresta = "FundosBatalha/Floresta_Guardiao";
+        static readonly string[] FundosArenaChefes =
+        {
+            "FundosBatalha/Arena_Chefe_SenhorDasBrasas",
+            "FundosBatalha/Arena_Chefe_FaraoDasDunas",
+            "FundosBatalha/Arena_Chefe_KrakenCapitao",
+            FundoArenaGuardiaoFloresta,
+            "FundosBatalha/Arena_Chefe_CavaleiroGlacial",
+            "FundosBatalha/Arena_Chefe_SoberanoDasSombras"
+        };
+        static readonly string[] NomesChefesRegiao =
+        {
+            "Senhor das Brasas", "Faraó das Dunas", "Kraken Capitão",
+            "Guardião Silvestre", "Cavaleiro Glacial", "Soberano das Sombras"
+        };
         float hpHeroiExibido = -1f;
         float hpInimigoExibido = -1f;
         int frameBarras = -1;
@@ -439,11 +453,17 @@ namespace QuestForHer
             if (renderizador == null || renderizador.sharedMaterial == null) return;
 
             Texture2D textura = null;
-            bool chefeGuardiaoFloresta = tipoBatalha == 2 && regiao == 4 &&
-                novoInimigo != null && novoInimigo.def != null &&
-                novoInimigo.def.nome == "Guardião Silvestre";
-            if (chefeGuardiaoFloresta)
-                textura = Resources.Load<Texture2D>(FundoArenaGuardiaoFloresta);
+            if (novoInimigo != null && novoInimigo.def != null &&
+                (tipoBatalha == 2 || tipoBatalha == 3))
+            {
+                string nomeChefe = novoInimigo.def.nome;
+                for (int i = 0; i < NomesChefesRegiao.Length; i++)
+                {
+                    if (nomeChefe != NomesChefesRegiao[i]) continue;
+                    textura = Resources.Load<Texture2D>(FundosArenaChefes[i]);
+                    break;
+                }
+            }
 
             if (textura == null && regiao >= 0 && regiao < VariantesFundoBatalha.Length)
             {
