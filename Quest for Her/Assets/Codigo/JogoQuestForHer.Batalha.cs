@@ -1097,7 +1097,10 @@ namespace QuestForHer
 
             if (save.hp > 0 && save.envenenado)
             {
-                int danoVeneno = Mathf.Max(2, Mathf.RoundToInt(Regras.HpMax(save) * 0.04f));
+                // Balanceamento 2026-12-29: tick do veneno
+                // 4% -> 2,5% do HP maximo (era o que mais matava:
+                // 75-93% de sair envenenado dos chefes com veneno).
+                int danoVeneno = Mathf.Max(2, Mathf.RoundToInt(Regras.HpMax(save) * 0.025f));
                 save.hp -= danoVeneno;
                 AdicionarLog("O veneno causa " + danoVeneno + " de dano.");
                 MostrarDanoFlutuante(PosHeroiArena, "-" + danoVeneno + " VENENO",

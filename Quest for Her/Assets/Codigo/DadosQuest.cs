@@ -1072,6 +1072,12 @@ namespace QuestForHer
 
         };
 
+        // Balanceamento 2026-12-29 (aprovado pelo Edlu, simulacao
+        // ferramentas/simular_balanceamento.py): Farao das Dunas
+        // virou fraco a FISICO (era magia) - 4 dos 5 subchefes +
+        // chefe final eram fracos a magia e a Mae derretia todos
+        // em 6-8 turnos enquanto o Pai levava 9-12. Agora 3 magia
+        // (Brasas, Silvestre, Glacial) x 2 fisico (Farao, Kraken).
         // Subchefes (indice 0..4 = regioes 1..5) e chefe final.
         // Lote 8 (simulacao Monte Carlo, ver RELATORIO-LOTE8-BATALHA):
         // HP/ataque subiram porque caiam em 3,8-6,4 turnos sem gastar
@@ -1079,7 +1085,7 @@ namespace QuestForHer
         public static readonly MonstroDef[] Subchefes =
         {
             new MonstroDef("Senhor das Brasas", 4, C(0.55f,0.20f,0.12f), C(1.00f,0.55f,0.10f), 260, 23, 8, 300, 300, 420, 1, 0.10f, "Chefe_Vulcao", 1),
-            new MonstroDef("Faraó das Dunas", 0, C(0.30f,0.26f,0.34f), C(0.95f,0.78f,0.30f), 360, 28, 11, 420, 450, 600, 1, 0.15f, "Chefe_Deserto", 5),
+            new MonstroDef("Faraó das Dunas", 0, C(0.30f,0.26f,0.34f), C(0.95f,0.78f,0.30f), 360, 28, 11, 420, 450, 600, 0, 0.15f, "Chefe_Deserto", 5),
             new MonstroDef("Kraken Capitão", 5, C(0.85f,0.50f,0.70f), C(0.25f,0.25f,0.40f), 470, 34, 12, 560, 600, 800, 0, 0.15f, "Chefe_Ilhas", 6),
             new MonstroDef("Guardião Silvestre", 4, C(0.42f,0.35f,0.25f), C(0.30f,0.65f,0.30f), 610, 39, 15, 720, 750, 1000, 1, 0.20f, "Chefe_Floresta", 2),
             new MonstroDef("Cavaleiro Glacial", 0, C(0.78f,0.90f,1.00f), C(0.30f,0.55f,0.95f), 750, 45, 17, 900, 950, 1250, 1, 0f, "Chefe_Gelo", 3)
@@ -1113,7 +1119,11 @@ namespace QuestForHer
         public static readonly VilarejoDef[] Vilarejos =
         {
             // 1 Vulcao
-            new VilarejoDef("Cinzal", new MonstroDef("Capataz Brasa", 0, C(0.80f,0.35f,0.12f), C(0.95f,0.75f,0.25f), 115, 19, 6, 150, 130, 190, 1, 0f, "Vilarejo_Vulcao_1_GoblinCinzal", 5), 0),
+            // Balanceamento 2026-12-29: Capataz Brasa aliviado
+            // (HP 115->88, ataque 19->15, defesa 6->4, fraqueza
+            // magia->fisico). Era parede so pro Pai no nivel 1
+            // (0,1% de vitoria no fisico; Mae passava com 99,9%).
+            new VilarejoDef("Cinzal", new MonstroDef("Capataz Brasa", 0, C(0.80f,0.35f,0.12f), C(0.95f,0.75f,0.25f), 88, 15, 4, 150, 130, 190, 0, 0f, "Vilarejo_Vulcao_1_GoblinCinzal", 5), 0),
             new VilarejoDef("Pedra Quente", new MonstroDef("Forjadora Ígnea", 0, C(0.55f,0.30f,0.22f), C(1.00f,0.60f,0.15f), 125, 20, 7, 165, 145, 210, 0, 0f, "Vilarejo_Vulcao_2_EsqueletoForjadora", 2), 1),
             new VilarejoDef("Margem da Lava", new MonstroDef("Guardião de Magma", 4, C(0.65f,0.25f,0.12f), C(1.00f,0.80f,0.30f), 135, 21, 8, 180, 160, 230, 1, 0.10f, "Vilarejo_Vulcao_3_GolemMagma", 3), 0),
             new VilarejoDef("Fumaça Baixa", new MonstroDef("Bruxa Sibila das Cinzas", 2, C(0.40f,0.32f,0.38f), C(0.95f,0.45f,0.15f), 142, 21, 7, 195, 175, 250, 0, 0.10f, "Vilarejo_Vulcao_4_MorcegoSibila", 1), 2),
@@ -1197,7 +1207,10 @@ namespace QuestForHer
 
         public static int Magia(SaveJogo s)
         {
-            int baseMag = s.heroi == 0 ? 9 : 15;
+            // Balanceamento 2026-12-29: Magia base do Pai 9->11
+            // (resposta melhor contra chefe fraco a magia, sem
+            // apagar a identidade fisica dele; Mae segue 15).
+            int baseMag = s.heroi == 0 ? 11 : 15;
             int crescimento = (s.nivel - 1) * (s.heroi == 0 ? 1 : 2);
             // Lote 14: Magia vem do nivel + arma encantada +
             // roupa/amuleto (sem cajado; ver CriarEquipamentos).
@@ -1252,10 +1265,19 @@ namespace QuestForHer
             inimigo.regiao = regiao;
             inimigo.ehChefe = chefe;
             inimigo.ehElite = elite;
-            inimigo.hpMax = Mathf.RoundToInt(def.hp * escala * fatorNoite);
+            // Balanceamento 2026-12-29: monstro comum do Deserto
+            // em diante mais grosso (HP x1,25, ataque x1,08) -
+            // morria em 2-3 turnos custando <8% do HP. Chefe,
+            // elite de arena e chefe de vilarejo nao mudam
+            // (elite=true); Vulcao (regiao 1) tambem nao, e o
+            // comeco do jogo. XP/ouro nao sobem junto.
+            bool comumGrosso = !chefe && !elite && regiao >= 2;
+            float fatorHpComum = comumGrosso ? 1.25f : 1f;
+            float fatorAtkComum = comumGrosso ? 1.08f : 1f;
+            inimigo.hpMax = Mathf.RoundToInt(def.hp * escala * fatorNoite * fatorHpComum);
             inimigo.hp = inimigo.hpMax;
             inimigo.ataque = Mathf.RoundToInt(def.ataque *
-                (1f + relativo * 0.04f) * fatorNoite);
+                (1f + relativo * 0.04f) * fatorNoite * fatorAtkComum);
             inimigo.defesa = def.defesa + relativo / 3;
             inimigo.xp = Mathf.RoundToInt(def.xp * escala * fatorRecompensa);
             // Lote 8: ouro tambem escala com a profundidade da casa
