@@ -459,9 +459,15 @@ namespace QuestForHer
             float entrada = Mathf.Clamp01(
                 (Time.time - dicaInicioTutorial) / 0.30f);
             float deslize = (1f - entrada) * 26f * escalaUI;
+            // Na batalha a UI mora no topo (29/12): o cartao desce
+            // p/ logo abaixo do painel do inimigo, sem sobrepor.
+            float cartaoY = tela == Tela.Batalha
+                ? margem + Mathf.Min(196f * escalaUI,
+                                     Screen.height * 0.30f) + 8f * escalaUI
+                : 210f * escalaUI;
             Rect cartao = new Rect(
                 Screen.width - margem - largura + deslize,
-                210f * escalaUI, largura, altura);
+                cartaoY, largura, altura);
 
             PainelMadeira(cartao);
 

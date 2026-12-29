@@ -3694,8 +3694,9 @@ namespace QuestForHer
                                           (minZ + maxZ) / 2f);
 
             GUI.BeginGroup(vista);
+            // Fundo da vista = mar (29/12, igual ao mapa 3D)
             GUI.DrawTexture(new Rect(0f, 0f, vista.width, vista.height),
-                            TexCor(new Color(0.55f, 0.76f, 0.44f, 1f)));
+                            TexCor(new Color(0.20f, 0.48f, 0.72f, 1f)));
 
             // Manchas de bioma (regiao trancada nasce apagada).
             // Lote 11: centros FIXOS do layout calculado (os mesmos

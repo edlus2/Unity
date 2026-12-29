@@ -1424,13 +1424,13 @@ namespace QuestForHer
         }
 
         // ---------------- Interface da batalha ----------------
-        // Layout da referencia dele (27/12): so fundo em imagem +
-        // personagens; embaixo, heroi no canto esquerdo, inimigo
-        // no canto direito e botoes no meio em grade 2x2
-        // (ATACAR/MAGIA/ITEM/FUGIR), foco dourado do kit. O
-        // DEFENDER, que a referencia nao tem, fica como faixa
-        // fina sob a grade p/ nao sumir a funcao. Narracao vira
-        // faixa curta acima dos botoes, sem tampar os paineis.
+        // Layout dele (29/12, foto): o chao do fundo fica embaixo,
+        // entao TUDO sai de baixo -- heroi no canto superior
+        // esquerdo, inimigo no superior direito, botoes 2x2
+        // (ATACAR/MAGIA/ITEM/FUGIR) + DEFENDER no topo centro e
+        // narracao em faixa curta logo abaixo dos botoes. A parte
+        // de baixo da tela fica livre p/ os personagens pousados
+        // no chao do fundo, sem sensacao de voando.
         void DesenharBatalha()
         {
             if (inimigo == null) return;
@@ -1447,9 +1447,9 @@ namespace QuestForHer
             }
             float e = escalaUI;
             float margem = 14f * e;
-            // Faixa de baixo: paineis + botoes, teto p/ tela baixa
+            // Faixa de CIMA: paineis + botoes, teto p/ tela baixa
             float faixaH = Mathf.Min(196f * e, Screen.height * 0.30f);
-            float faixaY = Screen.height - faixaH - margem;
+            float faixaY = margem;
             float painelW = Mathf.Min(440f * e, Screen.width * 0.315f);
             float centroW = Screen.width - painelW * 2f - margem * 4f;
             if (centroW < 300f * e)
@@ -1459,7 +1459,7 @@ namespace QuestForHer
                 centroW = Screen.width - painelW * 2f - margem * 4f;
             }
 
-            // Painel do heroi (inferior esquerdo)
+            // Painel do heroi (superior esquerdo)
             Rect painelHeroi = new Rect(margem, faixaY, painelW, faixaH);
             PainelMadeira(painelHeroi);
             float retrato = Mathf.Min(96f * e, faixaH - 24f * e);
@@ -1481,7 +1481,7 @@ namespace QuestForHer
             GUI.Label(new Rect(hx, painelHeroi.y + 118f * e, hw, 26f * e),
                       "XP " + save.xp, estiloPequeno);
 
-            // Painel do inimigo (inferior direito)
+            // Painel do inimigo (superior direito)
             Rect painelInimigo = new Rect(Screen.width - painelW - margem,
                                           faixaY, painelW, faixaH);
             PainelMadeira(painelInimigo);
@@ -1525,7 +1525,7 @@ namespace QuestForHer
             {
                 float bw2 = Mathf.Min(900f * e, Screen.width * 0.9f);
                 Rect banner = new Rect((Screen.width - bw2) / 2f,
-                                       Screen.height * 0.26f, bw2, 110f * e);
+                                       Screen.height * 0.40f, bw2, 110f * e);
                 Painel(banner, true);
                 GUI.Label(banner, bannerChefe.ToUpper(), estiloTitulo);
             }
@@ -1559,10 +1559,11 @@ namespace QuestForHer
                 GUI.color = corAntiga;
             }
 
-            // Centro: narracao curta acima + botoes 2x2 + DEFENDER
+            // Centro: botoes 2x2 + DEFENDER no topo, narracao curta
+            // logo abaixo deles (nada na parte de baixo da tela)
             float centroX = painelHeroi.xMax + margem;
             float logH = 52f * e;
-            Rect painelLog = new Rect(centroX, faixaY - logH - 8f * e,
+            Rect painelLog = new Rect(centroX, faixaY + faixaH + 8f * e,
                                       centroW, logH);
             Painel(painelLog, true);
             int inicio = Mathf.Max(0, logBatalha.Count - 2);

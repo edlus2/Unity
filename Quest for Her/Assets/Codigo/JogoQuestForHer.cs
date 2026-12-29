@@ -334,11 +334,15 @@ namespace QuestForHer
                 // Batalha em outro local, vista de lado (Lote 5):
                 // heroi a esquerda, monstro a direita, fundo do bioma.
                 // Referencia dele (27/12): personagens grandes de
-                // frente um p/ outro sobre a imagem, camera mais
-                // baixa e perto que a vista antiga da arena 3D.
-                alvo = MapaQuest.CentroArenaBatalha + new Vector3(0f, 2.4f, 0f);
+                // frente um p/ outro sobre a imagem. Pedido dele
+                // (29/12, foto): pes pousados no chao do fundo, sem
+                // voar -- alvo e camera sobem juntos (+3 m), o que
+                // desce os personagens no quadro p/ a parte baixa
+                // (pes ~80% da altura) sem mudar o angulo nem o
+                // tamanho; a UI foi toda p/ cima (DesenharBatalha).
+                alvo = MapaQuest.CentroArenaBatalha + new Vector3(0f, 5.4f, 0f);
                 posicaoDesejada = MapaQuest.CentroArenaBatalha +
-                    new Vector3(0f, 5.6f, -20f) * zoom * fatorAspecto;
+                    new Vector3(0f, 8.6f, -20f) * zoom * fatorAspecto;
             }
             else if (heroiT != null)
             {

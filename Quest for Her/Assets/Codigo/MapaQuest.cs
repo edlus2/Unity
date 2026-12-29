@@ -1120,6 +1120,16 @@ namespace QuestForHer
             raizBatalha = new GameObject("ArenaBatalha").transform;
             raizBatalha.SetParent(transform, false);
             raizBatalha.localPosition = CentroArenaBatalha;
+            // Sombra de contato sob os pes (29/12): elipse escura
+            // achatada no chao da arena, com ou sem fundo em
+            // imagem, p/ o personagem ler pousado e nao voando.
+            for (int lado = -1; lado <= 1; lado += 2)
+                ModelosQuest.Primitivo(PrimitiveType.Cylinder, raizBatalha,
+                    "SombraContatoBatalha",
+                    new Vector3(6.4f * lado, 0.03f, 0f),
+                    new Vector3(3.6f, 0.03f, 1.7f),
+                    new Color(0.16f, 0.20f, 0.14f), 0f,
+                    Vector3.zero, false);
             bool fundoImagem = TentarFundoImagemBatalha(regiao);
             // Pedido dele (27/12, foto): com fundo em imagem, nada
             // de modelo 3D na frente -- sem chao, faixa nem
@@ -2166,12 +2176,20 @@ namespace QuestForHer
 
         void CriarTerrenos()
         {
-            // Lote 15: SEM chao continuo ligando tudo (o ChaoBase
-            // gigante saiu). Cada topo abaixo e a tampa da sua
-            // ilha flutuante; o corpo de rocha em camadas e as
-            // nuvens nascem em CriarCorposIlhas, no fim daqui, e
-            // entre as ilhas fica o vazio (ceu do bioma + nuvens).
-            // Mar turquesa ao sul (Ilhas) e biomas bem distintos/separados.
+            // Pedido dele (29/12): em vez de ilhas flutuando no
+            // vazio, MAR em tudo ao redor -- um disco unico de
+            // agua animada (mesmo mecanismo do mar das Ilhas,
+            // 1 objeto/material, custo Xbox ~zero) bem abaixo do
+            // topo (Y=-14), cobrindo entre e alem das regioes.
+            // O corpo de rocha de cada ilha entra na agua como
+            // encosta; topo/casas/estradas/pontes nao mudam.
+            GameObject marGeral = DiscoTextura(
+                new Vector3(0f, -14.1f, 0f), 1050f, 0.16f, "agua",
+                new Color(0.62f, 0.86f, 1f), 26f, 0.08f, null, 0.8f);
+            marGeral.name = "MarGeral";
+            RegistrarAgua(marGeral, 0.006f);
+            // Cada topo abaixo e a tampa da sua ilha; o corpo de
+            // rocha em camadas nasce em CriarCorposIlhas.
             GameObject mar = DiscoTextura(CentroIlhas, 76f * EscalaMapa,
                                           0.06f, "agua", Color.white, 14f,
                                           0f, null, 0.8f);
@@ -2697,48 +2715,10 @@ namespace QuestForHer
                     UnityEngine.Rendering.ShadowCastingMode.Off;
                 objetosIlhas++;
             }
-            // Nuvens em anel abaixo da borda + uma grande sob cada
-            // ilha. Sorteio deterministico com rejeicao: centro a
-            // pelo menos 42 m de qualquer trecho, entao nuvem nao
-            // cobre estrada/ponte nem na tela (camera a ~61 graus:
-            // nuvem 38+ m abaixo precisaria estar colada ao sul
-            // do trecho p/ tapar, e a rejeicao nao deixa).
-            uint rng = SementeSorteio(20261215);
-            for (int i = 0; i < ilhas.Count; i++)
-            {
-                IlhaDef ilha = ilhas[i];
-                Color cor = CorNuvem(ilha.regiao);
-                for (int n = 0; n < 6; n++)
-                {
-                    for (int tentativa = 0; tentativa < 16; tentativa++)
-                    {
-                        float ang = (float)ProximoSorteio(ref rng) *
-                                    Mathf.PI * 2f;
-                        float fator = 1.18f +
-                            (float)ProximoSorteio(ref rng) * 0.30f;
-                        float y = -38f -
-                            (float)ProximoSorteio(ref rng) * 20f;
-                        float raioNuvem = 17f +
-                            (float)ProximoSorteio(ref rng) * 7f;
-                        Vector3 pos = ilha.centro +
-                            (ilha.eixoCurto * (Mathf.Cos(ang) *
-                                               ilha.raioCurto) +
-                             ilha.eixoLongo * (Mathf.Sin(ang) *
-                                               ilha.raioLongo)) * fator;
-                        pos.y = y;
-                        if (DistanciaDosCaminhos(pos) < 42f) continue;
-                        CriarNuvem(pos,
-                            new Vector3(raioNuvem * 2f, 7f,
-                                        raioNuvem * 1.5f),
-                            ang * Mathf.Rad2Deg, cor);
-                        break;
-                    }
-                }
-                float larguraSob = Mathf.Min(ilha.raioCurto * 1.5f, 115f);
-                CriarNuvem(ilha.centro + new Vector3(0f, -108f, 0f),
-                           new Vector3(larguraSob, 10f, larguraSob * 0.8f),
-                           ilha.regiao * 37f, cor);
-            }
+            // 29/12: nuvens embaixo sairam -- com mar em tudo elas
+            // ficariam sob a agua. Ilhotas decorativas ficam: o
+            // topo delas nasce perto do nivel do mar (Y=-14) e
+            // le como ilhazinha de verdade.
             CriarIlhotas();
         }
 
