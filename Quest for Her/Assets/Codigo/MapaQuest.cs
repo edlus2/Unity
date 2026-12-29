@@ -1544,6 +1544,19 @@ namespace QuestForHer
         // ChefeFinal, 5 vilarejos locais por regiao 1..5) e tudo
         // alcancavel a partir da casa 0 seguindo os vizinhos (os
         // portoes travam a passagem no jogo, nao a ligacao).
+        // Ancoras que o resto do codigo assume sem conferir: a
+        // casa 0 E o Vilarejo Inicial na regiao 0 (spawn/retorno
+        // de derrota pousam nela), Portao e ChefeFinal ficam na
+        // regiao 6 (AcharCasa procura la), o ChefeFinal esta
+        // alemPortao e o Portao nao (senao da p/ chegar ao chefe
+        // sem as 5 chaves, ou nao da p/ chegar ao portao p/
+        // abrir), alemPortao so existe na regiao 6, a unica
+        // ligacao cruzando p/ alem do portao sai da casa do
+        // Portao (sem atalho contornando as chaves), tudo antes
+        // do portao e alcancavel sem cruzar p/ alem, e cada
+        // vilarejo local tem indice 0..4 unico na regiao (indice
+        // repetido = um vilarejo nunca libera e o subchefe nunca
+        // destrava no 5/5).
         void ValidarMapa(List<string> erros)
         {
             if (Casas == null || Casas.Count == 0)
@@ -1554,6 +1567,7 @@ namespace QuestForHer
             int[] casasPorRegiao = new int[7];
             int[] subchefePorRegiao = new int[7];
             int[] vilarejoLocalPorRegiao = new int[7];
+            bool[,] vilarejoLocalVisto = new bool[7, 5];
             int vilarejos = 0, portoes = 0, chefesFinais = 0;
             for (int i = 0; i < Casas.Count; i++)
             {
@@ -1586,6 +1600,53 @@ namespace QuestForHer
                 else if (tipo == TipoCasa.VilarejoLocal &&
                          casa.regiao >= 0 && casa.regiao <= 6)
                     vilarejoLocalPorRegiao[casa.regiao]++;
+                if (tipoOk && tipo == TipoCasa.Vilarejo &&
+                    (i != 0 || casa.regiao != 0))
+                    erros.Add("Vilarejo Inicial fora da casa 0/regiao " +
+                              "0 (casa " + i + ", regiao " +
+                              casa.regiao + ")");
+                if (tipoOk && tipo == TipoCasa.Portao &&
+                    (casa.regiao != 6 || casa.alemPortao))
+                    erros.Add("Portao das 5 Chaves tem que ficar na " +
+                              "regiao 6 e antes do portao (casa " + i +
+                              ", regiao " + casa.regiao + ")");
+                if (tipoOk && tipo == TipoCasa.ChefeFinal &&
+                    (casa.regiao != 6 || !casa.alemPortao))
+                    erros.Add("ChefeFinal tem que ficar na regiao 6 " +
+                              "e alem do portao (casa " + i +
+                              ", regiao " + casa.regiao + ")");
+                if (tipoOk && tipo == TipoCasa.Subchefe &&
+                    (casa.regiao < 1 || casa.regiao > 5))
+                    erros.Add("subchefe fora das regioes 1..5 (casa " +
+                              i + ", regiao " + casa.regiao + ")");
+                if (tipoOk && tipo == TipoCasa.VilarejoLocal)
+                {
+                    if (casa.regiao < 1 || casa.regiao > 5 ||
+                        casa.vilarejo < 0 || casa.vilarejo > 4)
+                        erros.Add("vilarejo local com regiao/indice " +
+                                  "invalidos (casa " + i + ", regiao " +
+                                  casa.regiao + ", vilarejo " +
+                                  casa.vilarejo + ")");
+                    else if (vilarejoLocalVisto[casa.regiao,
+                                                 casa.vilarejo])
+                        erros.Add("vilarejo local repetido na regiao " +
+                                  casa.regiao + " indice " +
+                                  casa.vilarejo + " (casa " + i + ")");
+                    else
+                        vilarejoLocalVisto[casa.regiao,
+                                           casa.vilarejo] = true;
+                }
+                else if (casa.vilarejo != -1)
+                    erros.Add("casa " + i + " nao e vilarejo local " +
+                              "mas tem vilarejo " + casa.vilarejo +
+                              " (esperado -1)");
+                if (casa.alemPortao && casa.regiao != 6)
+                    erros.Add("casa " + i + " alem do portao fora " +
+                              "da regiao 6 (regiao " + casa.regiao +
+                              ")");
+                if (casa.nivel < 1)
+                    erros.Add("casa " + i + " com nivel invalido " +
+                              casa.nivel);
                 if (float.IsNaN(casa.x) || float.IsInfinity(casa.x) ||
                     float.IsNaN(casa.z) || float.IsInfinity(casa.z))
                     erros.Add("casa " + i + " com posicao invalida");
@@ -1610,8 +1671,25 @@ namespace QuestForHer
                              !Casas[vizinho].vizinhos.Contains(i))
                         erros.Add("ligacao de mao unica entre as casas " +
                                   i + " e " + vizinho);
+                    // A unica travessia p/ alem do portao sai da
+                    // casa do Portao: outra ligacao cruzando seria
+                    // atalho p/ o ChefeFinal sem as 5 chaves.
+                    if (vizinho > i && vizinho < Casas.Count &&
+                        Casas[vizinho] != null &&
+                        casa.alemPortao != Casas[vizinho].alemPortao &&
+                        casa.tipo != "Portao" &&
+                        Casas[vizinho].tipo != "Portao")
+                        erros.Add("ligacao entre as casas " + i +
+                                  " e " + vizinho + " contorna o " +
+                                  "Portao das 5 Chaves");
                 }
             }
+            CasaDados inicial = Casas[0];
+            if (inicial == null || inicial.tipo != "Vilarejo" ||
+                inicial.regiao != 0)
+                erros.Add("casa 0 tem que ser o Vilarejo Inicial na " +
+                          "regiao 0 (spawn e retorno de derrota " +
+                          "pousam nela)");
             for (int regiao = 0; regiao <= 6; regiao++)
                 if (casasPorRegiao[regiao] == 0)
                     erros.Add("regiao " + regiao + " sem nenhuma casa");
@@ -1660,6 +1738,43 @@ namespace QuestForHer
                 if (total < Casas.Count)
                     erros.Add((Casas.Count - total) + " casa(s) sem " +
                               "caminho ate o Vilarejo Inicial");
+                // Antes do portao fechado: tudo que nao esta alem
+                // dele (o Portao incluido) tem que ser alcancavel
+                // sem cruzar p/ alem, senao o jogador nunca chega
+                // a porta p/ abrir com as 5 chaves.
+                int antesDoPortao = 0;
+                foreach (CasaDados casa in Casas)
+                    if (casa != null && !casa.alemPortao)
+                        antesDoPortao++;
+                bool[] alcancadaAntes = new bool[Casas.Count];
+                List<int> pilhaAntes = new List<int>();
+                if (!Casas[0].alemPortao)
+                {
+                    alcancadaAntes[0] = true;
+                    pilhaAntes.Add(0);
+                }
+                int totalAntes = 0;
+                while (pilhaAntes.Count > 0)
+                {
+                    int atual = pilhaAntes[pilhaAntes.Count - 1];
+                    pilhaAntes.RemoveAt(pilhaAntes.Count - 1);
+                    totalAntes++;
+                    CasaDados casa = Casas[atual];
+                    if (casa == null || casa.vizinhos == null) continue;
+                    foreach (int vizinho in casa.vizinhos)
+                    {
+                        if (vizinho < 0 || vizinho >= Casas.Count ||
+                            alcancadaAntes[vizinho] ||
+                            Casas[vizinho] == null ||
+                            Casas[vizinho].alemPortao) continue;
+                        alcancadaAntes[vizinho] = true;
+                        pilhaAntes.Add(vizinho);
+                    }
+                }
+                if (totalAntes < antesDoPortao)
+                    erros.Add((antesDoPortao - totalAntes) +
+                              " casa(s) antes do Portao sem caminho " +
+                              "sem cruzar p/ alem dele");
             }
         }
 
