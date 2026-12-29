@@ -94,6 +94,15 @@ namespace QuestForHer
     public class MapaQuest : MonoBehaviour
     {
         public List<CasaDados> Casas = new List<CasaDados>();
+        // Validacao do mapa.json na subida (sugestao da Toqi na
+        // issue #6, 28/12/2026): se o arquivo faltar, nao parsear
+        // ou o grafo vier quebrado, MapaValido fica false, ErroMapa
+        // guarda o motivo em linguagem simples e o jogo NAO comeca
+        // (JogoQuestForHer bloqueia Novo Jogo/Continuar sem tocar
+        // no save). A casa de emergencia abaixo e so fundo visual
+        // da tela de titulo, nunca tabuleiro jogavel.
+        public bool MapaValido;
+        public string ErroMapa = "";
         public GameObject PortaPortao;
         public const float PortaFechadaY = 4.5f;
         public const float PortaAbertaY = -4.2f;
@@ -1523,6 +1532,137 @@ namespace QuestForHer
             }
         }
 
+        // Confere o grafo inteiro antes de construir qualquer
+        // geometria: um mapa.json truncado/trocado nao pode virar
+        // tabuleiro quebrado nem estourar indice de regiao no meio
+        // da construcao. So estrutura (nada de regra de jogo): ids
+        // na ordem do indice (o codigo le Casas[id]), regiao 0..6,
+        // tipo conhecido, posicao finita, vizinhos existentes, sem
+        // auto-ligacao/duplicado, simetricos, nenhuma casa isolada,
+        // as 7 regioes presentes, casas essenciais (1 Vilarejo
+        // Inicial, 5 subchefes um por regiao 1..5, 1 Portao, 1
+        // ChefeFinal, 5 vilarejos locais por regiao 1..5) e tudo
+        // alcancavel a partir da casa 0 seguindo os vizinhos (os
+        // portoes travam a passagem no jogo, nao a ligacao).
+        void ValidarMapa(List<string> erros)
+        {
+            if (Casas == null || Casas.Count == 0)
+            {
+                erros.Add("mapa.json sem nenhuma casa");
+                return;
+            }
+            int[] casasPorRegiao = new int[7];
+            int[] subchefePorRegiao = new int[7];
+            int[] vilarejoLocalPorRegiao = new int[7];
+            int vilarejos = 0, portoes = 0, chefesFinais = 0;
+            for (int i = 0; i < Casas.Count; i++)
+            {
+                CasaDados casa = Casas[i];
+                if (casa == null)
+                {
+                    erros.Add("casa " + i + " vazia no mapa.json");
+                    continue;
+                }
+                if (casa.id != i)
+                    erros.Add("casa na posicao " + i + " tem id " +
+                              casa.id + " (id tem que ser a posicao)");
+                if (casa.regiao < 0 || casa.regiao > 6)
+                    erros.Add("casa " + i + " com regiao invalida " +
+                              casa.regiao);
+                else
+                    casasPorRegiao[casa.regiao]++;
+                TipoCasa tipo;
+                bool tipoOk = System.Enum.TryParse(casa.tipo, out tipo) &&
+                              tipo.ToString() == casa.tipo;
+                if (!tipoOk)
+                    erros.Add("casa " + i + " com tipo desconhecido '" +
+                              casa.tipo + "'");
+                else if (tipo == TipoCasa.Vilarejo) vilarejos++;
+                else if (tipo == TipoCasa.Portao) portoes++;
+                else if (tipo == TipoCasa.ChefeFinal) chefesFinais++;
+                else if (tipo == TipoCasa.Subchefe &&
+                         casa.regiao >= 0 && casa.regiao <= 6)
+                    subchefePorRegiao[casa.regiao]++;
+                else if (tipo == TipoCasa.VilarejoLocal &&
+                         casa.regiao >= 0 && casa.regiao <= 6)
+                    vilarejoLocalPorRegiao[casa.regiao]++;
+                if (float.IsNaN(casa.x) || float.IsInfinity(casa.x) ||
+                    float.IsNaN(casa.z) || float.IsInfinity(casa.z))
+                    erros.Add("casa " + i + " com posicao invalida");
+                if (casa.vizinhos == null || casa.vizinhos.Count == 0)
+                {
+                    erros.Add("casa " + i + " sem vizinhos (isolada)");
+                    continue;
+                }
+                for (int v = 0; v < casa.vizinhos.Count; v++)
+                {
+                    int vizinho = casa.vizinhos[v];
+                    if (vizinho == i)
+                        erros.Add("casa " + i + " ligada nela mesma");
+                    else if (vizinho < 0 || vizinho >= Casas.Count)
+                        erros.Add("casa " + i + " aponta para vizinho " +
+                                  "inexistente " + vizinho);
+                    else if (casa.vizinhos.IndexOf(vizinho) != v)
+                        erros.Add("casa " + i + " repete o vizinho " +
+                                  vizinho);
+                    else if (Casas[vizinho] == null ||
+                             Casas[vizinho].vizinhos == null ||
+                             !Casas[vizinho].vizinhos.Contains(i))
+                        erros.Add("ligacao de mao unica entre as casas " +
+                                  i + " e " + vizinho);
+                }
+            }
+            for (int regiao = 0; regiao <= 6; regiao++)
+                if (casasPorRegiao[regiao] == 0)
+                    erros.Add("regiao " + regiao + " sem nenhuma casa");
+            if (vilarejos != 1)
+                erros.Add("esperado 1 Vilarejo Inicial, achados " +
+                          vilarejos);
+            if (portoes != 1)
+                erros.Add("esperado 1 Portao das 5 Chaves, achados " +
+                          portoes);
+            if (chefesFinais != 1)
+                erros.Add("esperado 1 ChefeFinal, achados " +
+                          chefesFinais);
+            for (int regiao = 1; regiao <= 5; regiao++)
+            {
+                if (subchefePorRegiao[regiao] != 1)
+                    erros.Add("regiao " + regiao + " com " +
+                              subchefePorRegiao[regiao] +
+                              " subchefe(s), esperado 1");
+                if (vilarejoLocalPorRegiao[regiao] != 5)
+                    erros.Add("regiao " + regiao + " com " +
+                              vilarejoLocalPorRegiao[regiao] +
+                              " vilarejo(s) local(is), esperado 5");
+            }
+            // Conectividade a partir do Vilarejo Inicial (casa 0).
+            if (Casas[0] != null && Casas[0].vizinhos != null)
+            {
+                bool[] alcancada = new bool[Casas.Count];
+                List<int> pilha = new List<int> { 0 };
+                alcancada[0] = true;
+                int total = 0;
+                while (pilha.Count > 0)
+                {
+                    int atual = pilha[pilha.Count - 1];
+                    pilha.RemoveAt(pilha.Count - 1);
+                    total++;
+                    CasaDados casa = Casas[atual];
+                    if (casa == null || casa.vizinhos == null) continue;
+                    foreach (int vizinho in casa.vizinhos)
+                    {
+                        if (vizinho < 0 || vizinho >= Casas.Count ||
+                            alcancada[vizinho]) continue;
+                        alcancada[vizinho] = true;
+                        pilha.Add(vizinho);
+                    }
+                }
+                if (total < Casas.Count)
+                    erros.Add((Casas.Count - total) + " casa(s) sem " +
+                              "caminho ate o Vilarejo Inicial");
+            }
+        }
+
         public void Construir()
         {
             pontosDecoracao.Clear();
@@ -1542,21 +1682,60 @@ namespace QuestForHer
             raizMapa.SetParent(transform, false);
 
             TextAsset texto = Resources.Load<TextAsset>("Mapa/mapa");
-            if (texto != null)
+            List<string> errosMapa = new List<string>();
+            if (texto == null)
             {
-                MapaDados dados = JsonUtility.FromJson<MapaDados>(texto.text);
-                if (dados != null && dados.casas != null && dados.casas.Count > 0)
-                    Casas = dados.casas;
+                errosMapa.Add("mapa.json nao encontrado em " +
+                              "Resources/Mapa (confira se a pasta " +
+                              "Assets/Resources/Mapa veio junto)");
             }
-            if (Casas.Count == 0)
+            else
             {
-                Debug.LogError("[Quest for Her] mapa.json nao encontrado em Resources/Mapa. " +
-                               "Confira se a pasta Assets/Resources/Mapa veio junto.");
-                Casas.Add(new CasaDados
+                try
                 {
-                    id = 0, regiao = 0, tipo = "Vilarejo", x = 0, z = 0,
-                    nivel = 1, rotulo = "Vilarejo Inicial"
-                });
+                    MapaDados dados =
+                        JsonUtility.FromJson<MapaDados>(texto.text);
+                    if (dados != null && dados.casas != null)
+                        Casas = dados.casas;
+                }
+                catch (System.Exception e)
+                {
+                    errosMapa.Add("mapa.json ilegivel: " + e.Message);
+                }
+            }
+            if (errosMapa.Count == 0)
+                ValidarMapa(errosMapa);
+            MapaValido = errosMapa.Count == 0;
+            if (!MapaValido)
+            {
+                ErroMapa = errosMapa[0];
+                for (int i = 0; i < errosMapa.Count && i < 8; i++)
+                    Debug.LogError("[Quest for Her] mapa invalido: " +
+                                   errosMapa[i]);
+                if (errosMapa.Count > 8)
+                    Debug.LogError("[Quest for Her] mapa invalido: e " +
+                                   "mais " + (errosMapa.Count - 8) +
+                                   " problema(s).");
+                // Fundo visual da tela de titulo; o jogo nao comeca
+                // com este tabuleiro (ver MapaValido acima).
+                Casas = new List<CasaDados>
+                {
+                    new CasaDados
+                    {
+                        id = 0, regiao = 0, tipo = "Vilarejo", x = 0,
+                        z = 0, nivel = 1, rotulo = "Vilarejo Inicial"
+                    }
+                };
+            }
+            else
+            {
+                int trechos = 0;
+                foreach (CasaDados casa in Casas)
+                    trechos += casa.vizinhos.Count;
+                Debug.Log("[Quest for Her] mapa.json validado: " +
+                          Casas.Count + " casas, " + (trechos / 2) +
+                          " trechos, 7 regioes, tudo conectado a " +
+                          "partir do Vilarejo Inicial.");
             }
 
             // Lote 7: mapa maior de verdade. Escala aplicada so na

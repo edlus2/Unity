@@ -237,6 +237,7 @@ namespace QuestForHer
             mapa.DefinirPortaoAberto(save.portaoAberto);
             AtualizarPortoesRegiao();
             tela = Tela.Titulo;
+            if (!mapa.MapaValido) MapaBloqueado();
         }
 
         void CriarCamera()
@@ -787,8 +788,27 @@ namespace QuestForHer
             return PlayerPrefs.HasKey(ChaveSave);
         }
 
+        // Mapa invalido (validacao na subida, MapaQuest): o jogo
+        // nao comeca e o save fica intocado -- Novo Jogo apagaria o
+        // progresso para pousar num tabuleiro quebrado.
+        bool MapaBloqueado()
+        {
+            if (mapa != null && mapa.MapaValido) return false;
+            string motivo = mapa != null && mapa.ErroMapa.Length > 0
+                ? mapa.ErroMapa : "mapa não carregado";
+            MostrarMensagem("Mapa não carregado",
+                "O mapa do jogo não passou na conferência da " +
+                "inicialização, então a partida não começa e o seu " +
+                "progresso salvo fica como esta.\n\nMotivo: " +
+                motivo + ".\n\nConfira se a pasta " +
+                "Assets/Resources/Mapa veio junto no Pull e tente " +
+                "de novo.");
+            return true;
+        }
+
         void ComecarNovoJogo(int heroi)
         {
+            if (MapaBloqueado()) return;
             int textoAntes = save != null ? save.tamanhoTexto : 0;
             int qualidadeAntes = save != null ? save.qualidadeGrafica : 0;
             save = NovoSave(heroi);
@@ -823,6 +843,7 @@ namespace QuestForHer
 
         void ContinuarJogo()
         {
+            if (MapaBloqueado()) return;
             SaveJogo carregado = CarregarSave();
             if (carregado == null) return;
             save = carregado;
@@ -1115,6 +1136,7 @@ namespace QuestForHer
 
         void GirarRoleta()
         {
+            if (mapa == null || !mapa.MapaValido) return;
             if (estadoMapa != EstadoMapa.AguardandoRoleta || tela != Tela.Mapa) return;
             if (mensagemAberta || promptAberto || menuPausa || bauAberto || mapaMundiAberto) return;
             RemoverViajanteVisual(); // o viajante fica para tras
