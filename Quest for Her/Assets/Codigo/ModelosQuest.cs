@@ -1073,6 +1073,8 @@ namespace QuestForHer
                 provavel = "Pandazole/Sobrevivencia/Prefabs";
             else if (nome.StartsWith("SM_Rewards_"))
                 provavel = "Recompensas/Prefabs";
+            else if (nome.StartsWith("KayKit_"))
+                provavel = "KayKit/Modelos";
             else
                 provavel = "CartoonNature/Modelos";
 
@@ -1100,7 +1102,7 @@ namespace QuestForHer
                 "Oasis/Prefabs", "Oasis/Modelos",
                 "DesertoGeeZyy/Prefabs", "DesertoGeeZyy/Modelos",
                 "FlorestaGeeZyy/Prefabs", "FlorestaGeeZyy/Modelos",
-                "Free/Prefabs", "Free/Modelos"
+                "Free/Prefabs", "Free/Modelos", "KayKit/Modelos"
             };
             var ordenadas = new List<string>();
             if (provavel != null) ordenadas.Add(provavel);
@@ -1183,22 +1185,26 @@ namespace QuestForHer
             {
                 new[] { "upperarm_l", "UpperArm_L", "Shoulder_L",
                         "bind_l_shoulder01", "UpperArm_Left",
+                        "upperarm.l",
                         "lowerarm_l", "LowerArm_L", "Elbow_L",
-                        "bind_l_forearm01", "LowerArm_Left" },
+                        "bind_l_forearm01", "LowerArm_Left",
+                        "lowerarm.l" },
                 new[] { "upperarm_r", "UpperArm_R", "Shoulder_R",
                         "bind_r_shoulder01", "UpperArm_Right",
+                        "upperarm.r",
                         "lowerarm_r", "LowerArm_R", "Elbow_R",
-                        "bind_r_forearm01", "LowerArm_Right" }
+                        "bind_r_forearm01", "LowerArm_Right",
+                        "lowerarm.r" }
             };
             int posados = 0;
             for (int lado = 0; lado < 2; lado++)
             {
                 Transform ombro = null;
                 Transform cotovelo = null;
-                for (int i = 0; i < 5 && ombro == null; i++)
+                for (int i = 0; i < 6 && ombro == null; i++)
                     ombro = BuscarFilho(instancia.transform,
                                         bracos[lado][i]);
-                for (int i = 5; i < 10 && cotovelo == null; i++)
+                for (int i = 6; i < 12 && cotovelo == null; i++)
                     cotovelo = BuscarFilho(instancia.transform,
                                            bracos[lado][i]);
                 if (ombro == null || cotovelo == null) continue;
@@ -1532,6 +1538,9 @@ namespace QuestForHer
             // pacote e URP/ShaderGraph num projeto Built-in).
             // Slot Props do kit medieval usa a paleta gradiente
             // dele, nao o atlas das paredes.
+            if (nome.StartsWith("KayKit_"))
+                return PastaPacote +
+                    "/KayKit/Texturas/skeleton_texture";
             if (nome.StartsWith("Free_"))
             {
                 if (nomeMaterial != null &&
@@ -1698,6 +1707,8 @@ namespace QuestForHer
         static Color TintReservaPacote(string nomePrefab)
         {
             string nome = nomePrefab ?? "";
+            if (nome.StartsWith("KayKit_"))
+                return new Color(0.90f, 0.86f, 0.76f); // osso
             // Modelos FREE: cor nomeada se o atlas falhar.
             if (nome.StartsWith("Free_"))
             {
@@ -3225,10 +3236,30 @@ namespace QuestForHer
         static readonly HashSet<string> LogMonstroFree =
             new HashSet<string>();
 
-        // Mapa inimigo -> prefab FREE + tint. Esqueleto das
-        // Sombras/Pirata/Flamejante NAO entra: o pacote Stylized
-        // Low Poly Skeleton nao veio no Drive, seguem
-        // provisorios ate ele baixar/subir.
+        // Mapa inimigo -> prefab FREE + tint. Esqueletos:
+        // KayKit Skeletons FREE (CC0) que o Edlu baixou e subiu
+        // no Drive em 2026-12-29 (zip
+        // QuestForHer_EsqueletosKayKit.zip, extrair dentro de
+        // "Quest for Her"); sem o zip, provisorio por codigo.
+        // Arma/escudo KayKit no slot da mao (handslot.r/l do
+        // rig). Instancia solto na altura alvo e prende
+        // preservando a escala de mundo; posicao/rotacao locais
+        // zeradas = origem do acessorio no slot (cabo na mao).
+        // Sem slot ou sem zip, segue sem acessorio.
+        static void PrenderAcessorioKayKit(GameObject go,
+            string acessorio, string slot, float alturaAcessorio,
+            Color? tint)
+        {
+            Transform mao = BuscarFilho(go.transform, slot);
+            if (mao == null) return;
+            GameObject peca = TentarPacote(acessorio, null,
+                Vector3.zero, alturaAcessorio, 0f, tint);
+            if (peca == null) return;
+            peca.transform.SetParent(mao, true);
+            peca.transform.localPosition = Vector3.zero;
+            peca.transform.localRotation = Quaternion.identity;
+        }
+
         static GameObject CriarMonstroFree(MonstroDef def,
             float altura, bool chefeOuElite)
         {
@@ -3236,6 +3267,48 @@ namespace QuestForHer
             string nome = null;
             Color? tint = null;
             float fatorAltura = 1f;
+            string acessorio = null;      // mao direita
+            string acessorioEsq = null;   // mao esquerda
+            bool chamas = false;
+            if (m.Contains("EsqueletoFlamejante"))
+            {
+                nome = "KayKit_Skeleton_Minion";
+                tint = new Color(1.18f, 0.72f, 0.52f);
+                chamas = true;
+            }
+            else if (m.Contains("EsqueletoForjadora"))
+            {
+                nome = "KayKit_Skeleton_Warrior";
+                tint = new Color(1.12f, 0.78f, 0.60f);
+                acessorio = "KayKit_Skeleton_Axe";
+            }
+            else if (m.Contains("PirataEsqueleto"))
+            {
+                nome = "KayKit_Skeleton_Rogue";
+                tint = new Color(0.78f, 0.86f, 1.05f);
+                acessorio = "KayKit_Skeleton_Blade";
+            }
+            else if (m.Contains("EsqueletoCapita"))
+            {
+                nome = "KayKit_Skeleton_Rogue";
+                tint = new Color(0.70f, 0.95f, 1.05f);
+                acessorio = "KayKit_Skeleton_Blade";
+                acessorioEsq = "KayKit_Skeleton_Shield_Small_A";
+            }
+            else if (m.Contains("CultistaSombrio"))
+            {
+                nome = "KayKit_Skeleton_Mage";
+                tint = new Color(0.78f, 0.62f, 1.12f);
+                acessorio = "KayKit_Skeleton_Staff";
+            }
+            else if (m.Contains("CavaleiroSombrio"))
+            {
+                nome = "KayKit_Skeleton_Warrior";
+                tint = new Color(0.62f, 0.55f, 0.95f);
+                acessorio = "KayKit_Skeleton_Blade";
+                acessorioEsq = "KayKit_Skeleton_Shield_Small_A";
+            }
+            else
             if (m.Contains("Slime") || m.Contains("ElementalDeAgua"))
             {
                 nome = "Free_Slime";
@@ -3285,8 +3358,24 @@ namespace QuestForHer
             if (go == null) return null;
             go.name = def.modelo + "_Free";
             if (LogMonstroFree.Add(m))
-                Debug.Log("[Quest] modelos FREE: " + def.nome +
-                          " usando " + nome + ".");
+                Debug.Log("[Quest] modelos " +
+                          (nome.StartsWith("KayKit_")
+                              ? "KayKit" : "FREE") + ": " +
+                          def.nome + " usando " + nome + ".");
+            if (acessorio != null)
+                PrenderAcessorioKayKit(go, acessorio,
+                    "handslot.r", altura * 0.58f, tint);
+            if (acessorioEsq != null)
+                PrenderAcessorioKayKit(go, acessorioEsq,
+                    "handslot.l", altura * 0.40f, tint);
+            if (chamas)
+                for (int i = -1; i <= 1; i++)
+                    Cone(go.transform, "ChamaKayKit" + (i + 1),
+                        new Vector3(i * altura * 0.11f,
+                                    altura * 1.00f, 0f),
+                        altura * 0.075f,
+                        altura * (0.30f - Mathf.Abs(i) * 0.07f),
+                        def.detalhe, 7, 1.1f);
             if (chefeOuElite)
                 Primitivo(PrimitiveType.Cylinder, go.transform,
                     "AnelPoderFree", new Vector3(0f, 0.05f, 0f),
