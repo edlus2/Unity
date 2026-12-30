@@ -359,6 +359,15 @@ namespace QuestForHer
             // Completar ate o numero de familias e papel do
             // Conquistas.cs (quem conhece o catalogo de familias).
             turnos = Mathf.Max(0, turnos);
+            // Anti-farm/evento presos ao relogio real: save editado
+            // com ultimoTurno alem dos turnos travava visita e
+            // conversa p/ missao ate os turnos alcancarem o valor.
+            ultimoTurnoVisitaVilarejo = Mathf.Clamp(
+                ultimoTurnoVisitaVilarejo, -1, turnos);
+            ultimoTurnoConversaCasa = Mathf.Clamp(
+                ultimoTurnoConversaCasa, -1, turnos);
+            semanaEvento = Mathf.Clamp(semanaEvento, -1,
+                                       1 + turnos / 7);
             conversasCasa = Mathf.Max(0, conversasCasa);
             vitorias = Mathf.Max(0, vitorias);
             derrotas = Mathf.Max(0, derrotas);
@@ -896,14 +905,20 @@ namespace QuestForHer
             int tierMin = Mathf.Clamp(regiao, 0, 6) + bonusTier;
             int tierMax = Mathf.Clamp(tierMin + 2, 0, 9);
             tierMin = Mathf.Clamp(tierMin, 0, 9);
-            for (int tentativa = 0; tentativa < 24; tentativa++)
-            {
-                int slot = UnityEngine.Random.Range(0, 3); // Lote 14: sem cajado
-                int tier = UnityEngine.Random.Range(tierMin, tierMax + 1);
-                int id = slot * 10 + tier;
-                if (!s.equipamentos.Contains(id)) return id;
-            }
-            return -1;
+            // Sorteia dentro das pecas que faltam na faixa: tentar
+            // 24 vezes no escuro devolvia -1 por azar (~6% faltando
+            // so 1 peca) e o jogador recebia "repetido vendido"
+            // com peca ainda faltando na Bolsa.
+            var faltantes = new List<int>();
+            for (int slot = 0; slot < 3; slot++) // Lote 14: sem cajado
+                for (int tier = tierMin; tier <= tierMax; tier++)
+                {
+                    int id = slot * 10 + tier;
+                    if (!s.equipamentos.Contains(id)) faltantes.Add(id);
+                }
+            if (faltantes.Count == 0) return -1;
+            return faltantes[UnityEngine.Random.Range(
+                0, faltantes.Count)];
         }
 
         // ids 0-5 sao os do Lote 3 (save antigo aponta para eles);

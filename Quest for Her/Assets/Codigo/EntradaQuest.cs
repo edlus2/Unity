@@ -36,6 +36,10 @@ namespace QuestForHer
         static float proximaRepeticao;
         static Vector2 ultimaDirecaoAnalogico;
         static Vector2 ultimaDirecaoDigital;
+        // Ultima direcao digital apertada (tecla/D-pad): segurando
+        // diagonal, a repeticao segue ela, nao o desempate fixo
+        // da soma dos eixos (que sempre caia no vertical).
+        static Vector2 ultimaDigitalApertada;
         static float tempoDigitalSegurando;
         static float proximaRepeticaoDigital;
 
@@ -55,6 +59,7 @@ namespace QuestForHer
             proximaRepeticao = 0f;
             ultimaDirecaoAnalogico = Vector2.zero;
             ultimaDirecaoDigital = Vector2.zero;
+            ultimaDigitalApertada = Vector2.zero;
             tempoDigitalSegurando = 0f;
             proximaRepeticaoDigital = 0f;
         }
@@ -113,6 +118,10 @@ namespace QuestForHer
                 else if (teclado.rightArrowKey.wasPressedThisFrame || teclado.dKey.wasPressedThisFrame)
                     discreta = Vector2.right;
             }
+            // Ate aqui discreta so pode ter vindo do digital
+            // (teclado); o D-pad captura de novo mais abaixo.
+            if (discreta != Vector2.zero)
+                ultimaDigitalApertada = discreta;
 
             if (controle != null)
             {
@@ -143,6 +152,8 @@ namespace QuestForHer
                     else if (controle.dpad.left.wasPressedThisFrame) discreta = Vector2.left;
                     else if (controle.dpad.right.wasPressedThisFrame) discreta = Vector2.right;
                 }
+                if (discreta != Vector2.zero)
+                    ultimaDigitalApertada = discreta;
 
                 Vector2 analogico = controle.leftStick.ReadValue();
                 if (analogico.magnitude > 0.25f)
@@ -163,8 +174,12 @@ namespace QuestForHer
                 }
                 else if (analogico.magnitude > 0.60f)
                 {
-                    Vector2 dir = DirecaoDominante(analogico);
-                    if (analogicoArmado || dir != ultimaDirecaoAnalogico)
+                    // Histerese: perto da diagonal (45 graus) o ruido
+                    // do stick nao troca o eixo a cada frame; so
+                    // troca se o outro eixo passar com folga.
+                    Vector2 dir = DirecaoDominanteComHisterese(
+                        analogico, ultimaDirecaoAnalogico);
+                    if (analogicoArmado)
                     {
                         if (discreta == Vector2.zero) discreta = dir;
                         analogicoArmado = false;
@@ -175,7 +190,24 @@ namespace QuestForHer
                     else
                     {
                         tempoSegurando += Time.deltaTime;
-                        if (tempoSegurando >= proximaRepeticao)
+                        if (dir != ultimaDirecaoAnalogico)
+                        {
+                            // Troca de direcao segurada so dispara
+                            // apos um intervalo minimo do ultimo
+                            // passo: sem isso, oscilar na diagonal
+                            // virava um passo por frame, sem o
+                            // ritmo de repeticao. Se a direcao nova
+                            // se mantiver, dispara ao fechar 0,18 s.
+                            if (tempoSegurando >= 0.18f)
+                            {
+                                if (discreta == Vector2.zero)
+                                    discreta = dir;
+                                ultimaDirecaoAnalogico = dir;
+                                tempoSegurando = 0f;
+                                proximaRepeticao = 0.45f;
+                            }
+                        }
+                        else if (tempoSegurando >= proximaRepeticao)
                         {
                             if (discreta == Vector2.zero) discreta = dir;
                             proximaRepeticao = tempoSegurando + 0.22f;
@@ -188,8 +220,27 @@ namespace QuestForHer
             // analogico (0,45 s de atraso, depois a cada 0,22 s).
             // Toque novo (discreta ja veio do wasPressed) zera o
             // relogio; trocar de direcao segurada tambem.
-            Vector2 digitalDominante = digitalSegurada == Vector2.zero
-                ? Vector2.zero : DirecaoDominante(digitalSegurada);
+            // Segurando diagonal, manda a ultima direcao apertada
+            // que continua segurada (soltar a outra nao zera o
+            // relogio nem volta a repeticao p/ o vertical).
+            Vector2 digitalDominante;
+            if (digitalSegurada == Vector2.zero)
+            {
+                digitalDominante = Vector2.zero;
+                ultimaDigitalApertada = Vector2.zero;
+            }
+            else if (ultimaDigitalApertada != Vector2.zero &&
+                     ((ultimaDigitalApertada == Vector2.up &&
+                       digitalSegurada.y > 0f) ||
+                      (ultimaDigitalApertada == Vector2.down &&
+                       digitalSegurada.y < 0f) ||
+                      (ultimaDigitalApertada == Vector2.left &&
+                       digitalSegurada.x < 0f) ||
+                      (ultimaDigitalApertada == Vector2.right &&
+                       digitalSegurada.x > 0f)))
+                digitalDominante = ultimaDigitalApertada;
+            else
+                digitalDominante = DirecaoDominante(digitalSegurada);
             if (digitalDominante == Vector2.zero ||
                 digitalDominante != ultimaDirecaoDigital)
             {
@@ -222,6 +273,27 @@ namespace QuestForHer
             if (Mathf.Abs(v.x) > Mathf.Abs(v.y))
                 return v.x > 0f ? Vector2.right : Vector2.left;
             return v.y > 0f ? Vector2.up : Vector2.down;
+        }
+
+        // Dominante do analogico com histerese em relacao a direcao
+        // atual: o outro eixo so assume se passar do atual por
+        // margem (x1,25). Sem direcao atual, dominante comum.
+        static Vector2 DirecaoDominanteComHisterese(Vector2 v,
+                                                    Vector2 atual)
+        {
+            if (atual == Vector2.left || atual == Vector2.right)
+            {
+                if (Mathf.Abs(v.y) > Mathf.Abs(v.x) * 1.25f)
+                    return v.y > 0f ? Vector2.up : Vector2.down;
+                return v.x > 0f ? Vector2.right : Vector2.left;
+            }
+            if (atual == Vector2.up || atual == Vector2.down)
+            {
+                if (Mathf.Abs(v.x) > Mathf.Abs(v.y) * 1.25f)
+                    return v.x > 0f ? Vector2.right : Vector2.left;
+                return v.y > 0f ? Vector2.up : Vector2.down;
+            }
+            return DirecaoDominante(v);
         }
     }
 }

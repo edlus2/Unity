@@ -1576,6 +1576,8 @@ namespace QuestForHer
             }
             int[] casasPorRegiao = new int[7];
             int[] subchefePorRegiao = new int[7];
+            int[] arenaPorRegiao = new int[7];
+            int[] travessiaPorRegiao = new int[7];
             int[] vilarejoLocalPorRegiao = new int[7];
             bool[,] vilarejoLocalVisto = new bool[7, 5];
             int vilarejos = 0, portoes = 0, chefesFinais = 0;
@@ -1607,6 +1609,9 @@ namespace QuestForHer
                 else if (tipo == TipoCasa.Subchefe &&
                          casa.regiao >= 0 && casa.regiao <= 6)
                     subchefePorRegiao[casa.regiao]++;
+                else if (tipo == TipoCasa.Arena &&
+                         casa.regiao >= 0 && casa.regiao <= 6)
+                    arenaPorRegiao[casa.regiao]++;
                 else if (tipo == TipoCasa.VilarejoLocal &&
                          casa.regiao >= 0 && casa.regiao <= 6)
                     vilarejoLocalPorRegiao[casa.regiao]++;
@@ -1628,6 +1633,10 @@ namespace QuestForHer
                 if (tipoOk && tipo == TipoCasa.Subchefe &&
                     (casa.regiao < 1 || casa.regiao > 5))
                     erros.Add("subchefe fora das regioes 1..5 (casa " +
+                              i + ", regiao " + casa.regiao + ")");
+                if (tipoOk && tipo == TipoCasa.Arena &&
+                    (casa.regiao < 1 || casa.regiao > 5))
+                    erros.Add("arena fora das regioes 1..5 (casa " +
                               i + ", regiao " + casa.regiao + ")");
                 if (tipoOk && tipo == TipoCasa.VilarejoLocal)
                 {
@@ -1692,6 +1701,16 @@ namespace QuestForHer
                         erros.Add("ligacao entre as casas " + i +
                                   " e " + vizinho + " contorna o " +
                                   "Portao das 5 Chaves");
+                    // Travessia vilarejo->regiao: CriarPortoesRegiao
+                    // assume UMA por regiao (a grade e guardada por
+                    // regiao; uma segunda travessia deixaria a
+                    // primeira grade orfa, fechada p/ sempre).
+                    if (casa.regiao == 0 && vizinho >= 0 &&
+                        vizinho < Casas.Count &&
+                        Casas[vizinho] != null &&
+                        Casas[vizinho].regiao >= 1 &&
+                        Casas[vizinho].regiao <= 5)
+                        travessiaPorRegiao[Casas[vizinho].regiao]++;
                 }
             }
             CasaDados inicial = Casas[0];
@@ -1722,6 +1741,14 @@ namespace QuestForHer
                     erros.Add("regiao " + regiao + " com " +
                               vilarejoLocalPorRegiao[regiao] +
                               " vilarejo(s) local(is), esperado 5");
+                if (arenaPorRegiao[regiao] != 1)
+                    erros.Add("regiao " + regiao + " com " +
+                              arenaPorRegiao[regiao] +
+                              " arena(s), esperado 1");
+                if (travessiaPorRegiao[regiao] != 1)
+                    erros.Add("regiao " + regiao + " com " +
+                              travessiaPorRegiao[regiao] +
+                              " travessia(s) do vilarejo, esperado 1");
             }
             // Conectividade a partir do Vilarejo Inicial (casa 0).
             if (Casas[0] != null && Casas[0].vizinhos != null)

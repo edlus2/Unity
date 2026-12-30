@@ -344,11 +344,16 @@ namespace QuestForHer
         {
             textoDesbloqueios = "";
             if (save == null || verificandoConquistas) return 0;
-            verificandoConquistas = true;
-            GarantirListaConquistas();
             var linhas = new List<string>();
             int ouroTotal = 0;
             int xpTotal = 0;
+            verificandoConquistas = true;
+            // try/finally: se algo escapar no meio (GanharXp,
+            // lista), a trava nao fica ligada p/ o resto da sessao
+            // desligando as conquistas sem aviso.
+            try
+            {
+            GarantirListaConquistas();
             // XP de recompensa pode subir o nivel do heroi e
             // desbloquear "Lenda Crescente" na mesma passada: repete
             // ate nao nascer nivel novo (teto de voltas por seguranca;
@@ -383,7 +388,11 @@ namespace QuestForHer
                     }
                 }
             }
-            verificandoConquistas = false;
+            }
+            finally
+            {
+                verificandoConquistas = false;
+            }
             ultimaVerificacaoConquistas = Time.time;
             if (linhas.Count == 0) return 0;
             if (sons != null) sons.Tocar("chave");
