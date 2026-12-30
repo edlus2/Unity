@@ -388,7 +388,9 @@ namespace QuestForHer
                                  ? "  ·  faltam " + (preco - save.ouro) + " G"
                                  : ""),
                              estiloPequeno);
-                GUI.enabled = save.ouro >= preco;
+                // Teto de 999 por item: comprar no teto gastava
+                // ouro e o Normalizar comia o item comprado.
+                GUI.enabled = save.ouro >= preco && save.QtdItem(i) < 999;
                 if (Botao(new Rect(linha.xMax - botaoW - 12f * escalaUI,
                                    linha.y + (linha.height -
                                               48f * escalaUI) / 2f,
@@ -959,7 +961,8 @@ namespace QuestForHer
                                linha.height - 12f * escalaUI),
                       item.nome + "   (você tem " + save.QtdItem(indice) + ")\n" +
                       item.descricao, estiloPequeno);
-            GUI.enabled = save.ouro >= preco;
+            GUI.enabled = save.ouro >= preco &&
+                          save.QtdItem(indice) < 999;
             if (Botao(new Rect(linha.xMax - 246f * escalaUI,
                                linha.y + 10f * escalaUI,
                                230f * escalaUI, 46f * escalaUI),

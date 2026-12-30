@@ -1224,6 +1224,10 @@ namespace QuestForHer
                 DefinirInimigo(CriarInimigoArena(casaBatalha, arenaEtapa));
                 AdicionarLog("Entra em cena: " + inimigo.nome + "!");
                 sons.Tocar("golpe");
+                // Horda intermediaria tambem conta p/ conquistas
+                // (vitorias/derrotados ja somaram): sem verificar
+                // aqui, a recompensa so entrava no fim da arena.
+                VerificarConquistas();
                 yield return new WaitForSeconds(0.45f);
                 batalhaOcupada = false;
                 Salvar();

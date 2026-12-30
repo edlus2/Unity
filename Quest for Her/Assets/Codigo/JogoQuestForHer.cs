@@ -838,9 +838,11 @@ namespace QuestForHer
             if (MapaBloqueado()) return;
             int textoAntes = save != null ? save.tamanhoTexto : 0;
             int qualidadeAntes = save != null ? save.qualidadeGrafica : 0;
+            bool musicaAntes = save == null || save.musicaLigada;
             save = NovoSave(heroi);
             save.tamanhoTexto = textoAntes;
             save.qualidadeGrafica = qualidadeAntes;
+            save.musicaLigada = musicaAntes;
             AplicarQualidade();
             mapa.DefinirDiaSemana(save.turnos);
             GarantirEventoSemana();
@@ -2053,11 +2055,15 @@ namespace QuestForHer
             if (save.ultimoTurnoConversaCasa != save.turnos)
             {
                 save.ultimoTurnoConversaCasa = save.turnos;
+                // Conquista "Coracao de Casa" conta na mesma trava
+                // anti-farm da missao (1x por turno): reabrir o
+                // dialogo sem andar nao soma conversa nem paga
+                // os niveis da familia sem jogar.
+                save.conversasCasa++;
                 string progresso = RegistrarProgressoMissao(4, 0);
                 if (!string.IsNullOrEmpty(progresso))
                     dialogoFalas.Add(progresso.Trim());
             }
-            save.conversasCasa++;
             Salvar();
             dialogoIndice = 0;
             dialogoAberto = true;
