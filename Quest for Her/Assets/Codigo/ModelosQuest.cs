@@ -761,12 +761,70 @@ namespace QuestForHer
         // Retorna null se nao houver modelo (ai entra o provisorio).
         public static GameObject TentarModelo(string caminhoResources, float alturaAlvo, string nome)
         {
+            return TentarModelo(caminhoResources, alturaAlvo, nome,
+                                0f, null);
+        }
+
+        // Variante p/ FBX com frente fora do padrao +Z e textura
+        // externa que o importador nao liga sozinho (caminho
+        // absoluto do Tripo/Blender dentro do FBX): rotacaoYExtra
+        // corrige a frente antes dos bounds e texturaResources
+        // (sem extensao) e ligada direto no material, senao o
+        // modelo nasce cinza. Goblin de Fogo Tripo (2026-12-30):
+        // frente +X, correcao -90 leva a frente p/ +Z e a
+        // batalha (raiz -90) mostra ele de frente pro heroi.
+        static readonly HashSet<string> LogModeloTextura =
+            new HashSet<string>();
+
+        public static GameObject TentarModelo(string caminhoResources,
+            float alturaAlvo, string nome, float rotacaoYExtra,
+            string texturaResources)
+        {
             GameObject prefab = ObterPrefab(caminhoResources);
             if (prefab == null) return null;
 
             GameObject raiz = new GameObject(nome);
             GameObject instancia = Object.Instantiate(prefab);
             instancia.name = nome + "_FBX";
+            if (!string.IsNullOrEmpty(texturaResources))
+            {
+                Texture2D tex = Resources.Load<Texture2D>(
+                    texturaResources);
+                if (tex != null)
+                {
+                    Renderer[] malhasTex = RenderersMalha(instancia);
+                    for (int i = 0; i < malhasTex.Length; i++)
+                    {
+                        Material[] mats = malhasTex[i].sharedMaterials;
+                        for (int j = 0; j < mats.Length; j++)
+                        {
+                            if (mats[j] == null) continue;
+                            Material copia = new Material(mats[j]);
+                            copia.mainTexture = tex;
+                            if (copia.HasProperty("_BaseColor"))
+                                copia.SetColor("_BaseColor",
+                                               Color.white);
+                            if (copia.HasProperty("_Color"))
+                                copia.SetColor("_Color", Color.white);
+                            if (copia.HasProperty("_Smoothness"))
+                                copia.SetFloat("_Smoothness", 0.25f);
+                            if (copia.HasProperty("_Metallic"))
+                                copia.SetFloat("_Metallic", 0f);
+                            mats[j] = copia;
+                        }
+                        malhasTex[i].sharedMaterials = mats;
+                    }
+                    if (LogModeloTextura.Add(nome))
+                        Debug.Log("[Quest] " + nome + " Tripo: " +
+                                  "textura Color ligada, frente " +
+                                  "corrigida " + rotacaoYExtra +
+                                  " graus.");
+                }
+                else if (LogModeloTextura.Add(nome + ":sem-textura"))
+                    Debug.LogWarning("[Quest] " + nome + ": textura " +
+                        texturaResources + " nao achada; modelo " +
+                        "pode nascer cinza.");
+            }
             // Correcao Pai FBX (foto 2026-12-24 17:42): FBX
             // exportado do Blender/Tripo pode trazer Camera e
             // Light da cena de origem LIGADAS. A camera importada
@@ -778,7 +836,8 @@ namespace QuestForHer
             LimparImportado(instancia, nome);
             instancia.transform.SetParent(raiz.transform, false);
             instancia.transform.localPosition = Vector3.zero;
-            instancia.transform.localRotation = Quaternion.Euler(0f, RotacaoModeloY, 0f);
+            instancia.transform.localRotation = Quaternion.Euler(
+                0f, RotacaoModeloY + rotacaoYExtra, 0f);
             instancia.transform.localScale = Vector3.one;
 
             Renderer[] renderers = RenderersMalha(instancia);
@@ -3199,7 +3258,15 @@ namespace QuestForHer
         {
             string pasta = chefeOuElite ? "Modelos3D/Chefes/" : "Modelos3D/Monstros/";
             float altura = (chefeOuElite ? 4.4f : 2.5f) * def.escala;
-            GameObject modelo = TentarModelo(pasta + def.modelo, altura, def.modelo);
+            // Goblin de Fogo Tripo do Edlu (aprovado 2026-12-30,
+            // zip QuestForHer_GoblinDeFogo.zip): frente +X e
+            // textura Color externa; sem o zip, provisorio.
+            // Stats nao mudam.
+            GameObject modelo =
+                def.modelo == "Monstro_Vulcao_GoblinDeFogo"
+                ? TentarModelo(pasta + def.modelo, altura, def.nome,
+                               -90f, pasta + def.modelo + "_Color")
+                : TentarModelo(pasta + def.modelo, altura, def.modelo);
             if (modelo != null) return modelo;
             // Modelo dos pacotes FREE mapeado p/ este inimigo
             // (slime tingido por bioma, mumia, dragao chefe,
