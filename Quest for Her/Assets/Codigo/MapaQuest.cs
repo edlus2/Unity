@@ -168,6 +168,19 @@ namespace QuestForHer
         // cache, entao sao poucos; velocidade varia por material.
         readonly List<Material> materiaisAgua = new List<Material>();
         readonly List<float> velocidadesAgua = new List<float>();
+        // Auditoria 30/12: HasProperty era consultado a cada
+        // frame p/ cada material de agua; a resposta nao muda
+        // depois do registro, entao guarda junto.
+        readonly List<bool> aguaTemBaseMap = new List<bool>();
+        // Auditoria 30/12: Camera.main faz busca por tag a cada
+        // chamada; o LateUpdate chamava todo frame. Guarda a
+        // camera e so procura de novo se ela sumir/desligar
+        // (a camera de previa da Bolsa nao tem a tag MainCamera,
+        // entao nunca entra aqui). Rotulos so giram quando a
+        // camera gira ou entra rotulo novo.
+        Camera cameraPrincipal;
+        Quaternion ultimaRotacaoRotulos;
+        int ultimoTotalRotulos = -1;
 
         // PARA MUSE: modelo sugerido para a Floresta, ainda nao incluido:
         // BroadleafTree_A, pacote Stylized Worlds Free Sampler - Meadow Village
@@ -799,6 +812,12 @@ namespace QuestForHer
             if (materialFolhasBroadleaf != null) Destroy(materialFolhasBroadleaf);
             materialTroncoBroadleaf = null;
             materialFolhasBroadleaf = null;
+            // Auditoria 30/12: o material do fundo de batalha so
+            // era destruido no DestruirArenaBatalha; sair do Play
+            // com a arena montada vazava ele entre sessoes.
+            if (materialFundoBatalha != null) Destroy(materialFundoBatalha);
+            materialFundoBatalha = null;
+            cameraPrincipal = null;
         }
 
         // Lote 8: teto de primitivos de decoracao+detalhes+barcos
@@ -1002,6 +1021,7 @@ namespace QuestForHer
             if (materiaisAgua.Contains(r.sharedMaterial)) return;
             materiaisAgua.Add(r.sharedMaterial);
             velocidadesAgua.Add(velocidade);
+            aguaTemBaseMap.Add(r.sharedMaterial.HasProperty("_BaseMap"));
         }
 
         public void DefinirMapaVisivel(bool visivel)
@@ -1510,12 +1530,22 @@ namespace QuestForHer
 
         void LateUpdate()
         {
-            Camera cam = Camera.main;
+            if (cameraPrincipal == null ||
+                !cameraPrincipal.isActiveAndEnabled)
+                cameraPrincipal = Camera.main;
+            Camera cam = cameraPrincipal;
             if (cam == null) return;
             AtualizarAmbiente(cam);
             Quaternion rot = cam.transform.rotation;
-            for (int i = 0; i < rotulos.Count; i++)
-                if (rotulos[i] != null) rotulos[i].transform.rotation = rot;
+            if (rotulos.Count != ultimoTotalRotulos ||
+                Quaternion.Angle(rot, ultimaRotacaoRotulos) > 0.01f)
+            {
+                ultimaRotacaoRotulos = rot;
+                ultimoTotalRotulos = rotulos.Count;
+                for (int i = 0; i < rotulos.Count; i++)
+                    if (rotulos[i] != null)
+                        rotulos[i].transform.rotation = rot;
+            }
             // Grades dos portoes de regiao deslizando p/ o alvo
             foreach (KeyValuePair<int, Transform> par in gradesPortaoRegiao)
             {
@@ -1537,7 +1567,7 @@ namespace QuestForHer
                 float t = Mathf.Repeat(Time.time * velocidade, 1f);
                 Vector2 offset = new Vector2(t, t * 0.6f);
                 mat.mainTextureOffset = offset;
-                if (mat.HasProperty("_BaseMap"))
+                if (i < aguaTemBaseMap.Count && aguaTemBaseMap[i])
                     mat.SetTextureOffset("_BaseMap", offset);
             }
         }
@@ -1598,7 +1628,13 @@ namespace QuestForHer
                 else
                     casasPorRegiao[casa.regiao]++;
                 TipoCasa tipo;
-                bool tipoOk = System.Enum.TryParse(casa.tipo, out tipo) &&
+                // Auditoria 30/12: Enum.TryParse(null) lanca
+                // excecao em vez de voltar false; casa sem o
+                // campo tipo no JSON (tipo null) derrubava a
+                // validacao inteira em vez de entrar na lista
+                // de erros do mapa invalido.
+                bool tipoOk = !string.IsNullOrEmpty(casa.tipo) &&
+                              System.Enum.TryParse(casa.tipo, out tipo) &&
                               tipo.ToString() == casa.tipo;
                 if (!tipoOk)
                     erros.Add("casa " + i + " com tipo desconhecido '" +
@@ -5378,7 +5414,23 @@ namespace QuestForHer
                 if (prefabBroadleafUsuario == null ||
                     texturaTroncoBroadleaf == null ||
                     texturaFolhasBroadleaf == null || shaderStandard == null)
+                {
+                    // Auditoria 30/12: caia no provisorio em
+                    // silencio; agora o Console diz 1x o que
+                    // faltou (mesmo padrao dos pacotes).
+                    Debug.LogWarning("[Quest] BroadleafTree_A nao " +
+                        "entrou (prefab " +
+                        (prefabBroadleafUsuario != null ? "ok" : "FALTANDO") +
+                        ", casca " +
+                        (texturaTroncoBroadleaf != null ? "ok" : "FALTANDO") +
+                        ", folhas " +
+                        (texturaFolhasBroadleaf != null ? "ok" : "FALTANDO") +
+                        ", shader Standard " +
+                        (shaderStandard != null ? "ok" : "FALTANDO") +
+                        ") em Resources/Modelos3D/Arvores; fica a " +
+                        "arvore provisoria.");
                     return false;
+                }
 
                 Renderer[] renderersPrefab =
                     prefabBroadleafUsuario.GetComponentsInChildren<Renderer>(true);
@@ -5406,7 +5458,14 @@ namespace QuestForHer
                     }
                 }
                 if (!slotsReconhecidos || !temTronco || !temFolhas)
+                {
+                    Debug.LogWarning("[Quest] BroadleafTree_A com " +
+                        "material nao reconhecido (tronco " +
+                        temTronco + ", folhas " + temFolhas +
+                        ", slots " + slotsReconhecidos +
+                        "); fica a arvore provisoria.");
                     return false;
+                }
 
                 materialTroncoBroadleaf = new Material(shaderStandard);
                 materialTroncoBroadleaf.name = "Quest_Bark_Broadleaf_BuiltIn";
@@ -5435,6 +5494,8 @@ namespace QuestForHer
                 // pacote usa Cull Off; sem isto o verso some.
                 materialFolhasBroadleaf.SetFloat("_Cull", 0f);
                 broadleafUsuarioDisponivel = true;
+                Debug.Log("[Quest] BroadleafTree_A pronta: entra " +
+                          "na Floresta no lugar da folhosa provisoria.");
             }
 
             if (!broadleafUsuarioDisponivel || altura <= 0f) return false;

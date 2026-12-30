@@ -149,6 +149,11 @@ namespace QuestForHer
             PacoteLogMaterial.Clear();
             pacoteIndexado = false;
             LogMonstroFree.Clear();
+            // Auditoria 30/12: este log 1x tambem e por Play,
+            // como os demais; sem limpar, a prova da textura
+            // ligada (e o aviso de textura faltando) so saia
+            // no primeiro Play do Editor.
+            LogModeloTextura.Clear();
             pacoteInstancias = 0;
             shaderBase = null;
             shaderTransparente = null;
@@ -447,10 +452,21 @@ namespace QuestForHer
 
         static float QuantizarUV(float valor)
         {
+            // Auditoria 30/12: escala pequena (< 0,05) quantizava
+            // p/ 0 e a textura virava um texel so (cor chapada);
+            // NaN/Infinity (tile zero) vazava p/ a chave e p/ o
+            // material. Zero pedido continua zero; o resto tem
+            // piso de um passo e valor invalido volta p/ 1.
+            if (float.IsNaN(valor) || float.IsInfinity(valor))
+                return 1f;
+            if (valor == 0f) return 0f;
             float absoluto = Mathf.Abs(valor);
             float passo = absoluto >= 10f ? 0.5f
                         : absoluto >= 4f ? 0.25f : 0.1f;
-            return Mathf.Round(valor / passo) * passo;
+            float quantizado = Mathf.Round(valor / passo) * passo;
+            if (quantizado == 0f)
+                quantizado = valor > 0f ? passo : -passo;
+            return quantizado;
         }
 
         // Primitivo com textura repetindo a cada tileMetros no topo
@@ -471,8 +487,11 @@ namespace QuestForHer
             float tileMetros, Color tint, float emissivo, string chaveEmissivo,
             float brilho, Vector3 rotEuler, bool projetarSombra = true)
         {
-            Vector2 escalaUV = new Vector2(escala.x / tileMetros,
-                                           escala.z / tileMetros);
+            // Auditoria 30/12: tile zero/negativo gerava escala
+            // de UV infinita/negativa (textura some ou inverte).
+            float tile = tileMetros > 0.01f ? tileMetros : 1f;
+            Vector2 escalaUV = new Vector2(escala.x / tile,
+                                           escala.z / tile);
             return PrimitivoTexturaUV(tipo, pai, nome, pos, escala, chaveTextura,
                 escalaUV, tint, emissivo, chaveEmissivo, brilho, rotEuler,
                 projetarSombra);
@@ -799,7 +818,29 @@ namespace QuestForHer
                         for (int j = 0; j < mats.Length; j++)
                         {
                             if (mats[j] == null) continue;
-                            Material copia = new Material(mats[j]);
+                            // Auditoria 30/12: a copia nascia nova
+                            // a cada instancia (cada batalha contra
+                            // o Goblin vazava um material, que nao
+                            // morre com o GameObject). Agora a copia
+                            // e compartilhada por modelo+slot no
+                            // mesmo cache dos pacotes (limpo a cada
+                            // Play); ninguem muta o material da
+                            // instancia (o flash de impacto troca o
+                            // sharedMaterial e devolve o original).
+                            string chaveCopia = "modelo-tex:" +
+                                caminhoResources + "|" +
+                                texturaResources + "|" + i + "|" + j;
+                            Material copia;
+                            if (CacheMateriaisPacote.TryGetValue(
+                                    chaveCopia, out copia) &&
+                                copia != null &&
+                                copia.mainTexture == tex)
+                            {
+                                materiaisReutilizados++;
+                                mats[j] = copia;
+                                continue;
+                            }
+                            copia = new Material(mats[j]);
                             copia.mainTexture = tex;
                             if (copia.HasProperty("_BaseColor"))
                                 copia.SetColor("_BaseColor",
@@ -810,6 +851,8 @@ namespace QuestForHer
                                 copia.SetFloat("_Smoothness", 0.25f);
                             if (copia.HasProperty("_Metallic"))
                                 copia.SetFloat("_Metallic", 0f);
+                            materiaisCriados++;
+                            CacheMateriaisPacote[chaveCopia] = copia;
                             mats[j] = copia;
                         }
                         malhasTex[i].sharedMaterials = mats;
@@ -848,11 +891,20 @@ namespace QuestForHer
             }
             Bounds limites = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) limites.Encapsulate(renderers[i].bounds);
-            if (limites.size.y > 0.01f)
+            // Auditoria 30/12: alturaAlvo <= 0 escalava o modelo
+            // p/ zero ou invertia ele (escala negativa), igual ao
+            // que o TentarPacote ja evitava. Sem altura valida,
+            // mantem a escala original do FBX e avisa 1x.
+            if (alturaAlvo > 0.01f && limites.size.y > 0.01f)
             {
                 float fator = alturaAlvo / limites.size.y;
                 instancia.transform.localScale = Vector3.one * fator;
             }
+            else if (alturaAlvo <= 0.01f &&
+                     LogModeloTextura.Add(nome + ":sem-altura"))
+                Debug.LogWarning("[Quest] modelo " + nome +
+                    " com alturaAlvo invalida (" + alturaAlvo +
+                    "); mantida a escala original do FBX.");
             // Recalcula e apoia no chao, centralizado em X/Z.
             renderers = RenderersMalha(instancia);
             if (renderers.Length == 0)
@@ -1928,7 +1980,17 @@ namespace QuestForHer
         static Material MaterialVertexColorPacote(
             Material original, Color? tint, string nomePrefab)
         {
-            string chave = "vertex-color:sombras";
+            // Auditoria 30/12: a chave era fixa e ignorava o
+            // tint -- o primeiro tint (ou a falta dele) valia
+            // p/ todas as pecas vertex color do Play. Hoje os
+            // chamadores passam tint null, entao nada muda na
+            // tela; a chave agora separa por cor pedida.
+            Color corTint = tint.HasValue ? tint.Value : Color.white;
+            string chave = "vertex-color:sombras:" +
+                corTint.r.ToString("F3") + "," +
+                corTint.g.ToString("F3") + "," +
+                corTint.b.ToString("F3") + "," +
+                corTint.a.ToString("F3");
             Material emCache;
             if (CacheMateriaisPacote.TryGetValue(chave,
                                                  out emCache) &&
