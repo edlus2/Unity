@@ -3177,7 +3177,8 @@ namespace QuestForHer
         // de ativa. Entregar e pegar recompensa continua na taverna.
         void DesenharPainelMissoes()
         {
-            GarantirQuadroMissoes();
+            // Quadro garantido ao abrir (botao MISSOES); aqui no
+            // desenho rodaria Normalizar() a cada evento OnGUI.
             float largura = Mathf.Min(900f * escalaUI, Screen.width * 0.94f);
             float altura = Mathf.Min(660f * escalaUI, Screen.height * 0.94f);
             Rect painel = new Rect((Screen.width - largura) / 2f,

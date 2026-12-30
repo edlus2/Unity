@@ -108,7 +108,7 @@ namespace QuestForHer
         List<bool> botoesHabilitadosUltimo = new List<bool>();
         bool confirmarPendente;
         int confirmarPendenteFrame = -10;
-        string contextoFoco = "";
+        int contextoFoco = -1; // empacotado, sem string por frame
 
         // Direcao guardada durante a animacao de andar (buffer)
         Vector2 direcaoBuffer;
@@ -402,14 +402,22 @@ namespace QuestForHer
         {
             // Contexto do foco: mudou de tela/subtela, foco volta ao inicio
             // (prompt comeca no "agora nao", por seguranca).
-            string contexto = tela + "|" + subTelaVilarejo + "|" + menuPausa + "|" +
-                              mensagemAberta + "|" + promptAberto + "|" + bauAberto + "|" +
-                              dialogoAberto + "|" + mapaMundiAberto + "|" +
-                              painelHabilidades + "|" + painelMissoes + "|" +
-                              painelConquistas + "|" +
-                              mostrandoItensBatalha + "|" + confirmarNovoJogo + "|" +
-                              abaBolsa + "|" + slotBolsa + "|" +
-                              estadoMapa;
+            // Empacotado em int: montar string aqui alocava a
+            // cada frame (GC no Xbox) so p/ comparar contexto.
+            int contexto = (int)tela | (subTelaVilarejo << 4) |
+                           (abaBolsa << 8) | (slotBolsa << 12) |
+                           ((int)estadoMapa << 16) |
+                           (menuPausa ? 1 << 20 : 0) |
+                           (mensagemAberta ? 1 << 21 : 0) |
+                           (promptAberto ? 1 << 22 : 0) |
+                           (bauAberto ? 1 << 23 : 0) |
+                           (dialogoAberto ? 1 << 24 : 0) |
+                           (mapaMundiAberto ? 1 << 25 : 0) |
+                           (painelHabilidades ? 1 << 26 : 0) |
+                           (painelMissoes ? 1 << 27 : 0) |
+                           (painelConquistas ? 1 << 28 : 0) |
+                           (mostrandoItensBatalha ? 1 << 29 : 0) |
+                           (confirmarNovoJogo ? 1 << 30 : 0);
             if (contexto != contextoFoco)
             {
                 contextoFoco = contexto;
@@ -1007,12 +1015,15 @@ namespace QuestForHer
 
         // Contador inspirado no RPG de tabuleiro da foto: cada turno
         // completo (girar + andar ate pousar) avanca um dia.
+        static readonly string[] DiasSemana =
+            { "Segunda", "Terça", "Quarta", "Quinta",
+              "Sexta", "Sábado", "Domingo" };
+
         string TextoSemanaDia()
         {
-            string[] dias = { "Segunda", "Terça", "Quarta", "Quinta",
-                              "Sexta", "Sábado", "Domingo" };
             int total = Mathf.Max(0, save.turnos);
-            return "Semana " + (1 + total / 7) + " · " + dias[total % 7];
+            return "Semana " + (1 + total / 7) + " · " +
+                   DiasSemana[total % 7];
         }
 
         // Objetivo sempre aponta a PROXIMA regiao da ordem (Lote 6).
@@ -1374,7 +1385,7 @@ namespace QuestForHer
                 bool desfazendo = pilhaCaminhoTurno.Count >= 2 &&
                     destinoId ==
                         pilhaCaminhoTurno[pilhaCaminhoTurno.Count - 2];
-                yield return StartCoroutine(AndarAteCasa(destinoId));
+                yield return StartCoroutine(AndarAteCasa(destinoId, desfazendo));
                 if (desfazendo)
                 {
                     pilhaCaminhoTurno.RemoveAt(pilhaCaminhoTurno.Count - 1);
@@ -1446,7 +1457,11 @@ namespace QuestForHer
             }
         }
 
-        IEnumerator AndarAteCasa(int destinoId)
+        // desfazendo: voltar pelo caminho devolve o passo, entao
+        // tambem nao pode curar (Pele de Carvalho) nem machucar
+        // (veneno) de novo -- senao ida-e-volta cura infinito
+        // sem gastar passo nem turno.
+        IEnumerator AndarAteCasa(int destinoId, bool desfazendo)
         {
             Vector3 de = heroiT.position;
             Vector3 para = mapa.PosicaoCasa(destinoId);
@@ -1488,9 +1503,9 @@ namespace QuestForHer
             casaAnterior = save.casaAtual;
             save.casaAtual = destinoId;
 
-            if (save.TemHabilidade(3)) // Pele de Carvalho
+            if (!desfazendo && save.TemHabilidade(3)) // Pele de Carvalho
                 save.hp = Mathf.Min(Regras.HpMax(save), save.hp + 2);
-            if (save.envenenado)
+            if (!desfazendo && save.envenenado)
             {
                 save.hp = Mathf.Max(1, save.hp - 2);
                 Toast("O veneno machuca... HP " + save.hp + "/" + Regras.HpMax(save) +
@@ -1685,9 +1700,9 @@ namespace QuestForHer
                 case 2:
                 {
                     int item = UnityEngine.Random.Range(0, 3);
-                    save.itens[item]++;
                     sons.Tocar("moeda");
-                    texto = "Um viajante agradecido lhe deu: " + Catalogo.Itens[item].nome + "!";
+                    texto = "Um viajante agradecido lhe deu: " +
+                            GanharItem(item, 1) + "!";
                     break;
                 }
                 case 3:
@@ -1808,14 +1823,14 @@ namespace QuestForHer
                            RegistrarProgressoMissao(6, casa.regiao, ouro);
                 }
                 case 1:
-                    save.itens[0] += 2;
-                    save.itens[1] += 1;
                     sons.Tocar("bauPremio");
-                    return "Poções guardadas com carinho: +2 Poção de Vida e +1 Poção de Mana!";
+                    return "Poções guardadas com carinho: +" +
+                           GanharItem(0, 2) + " e +" +
+                           GanharItem(1, 1) + "!";
                 case 2:
-                    save.itens[3]++;
                     sons.Tocar("bauPremio");
-                    return "Um tesouro raro: Elixir! Recupera todo o HP e MP.";
+                    return "Um tesouro raro: " + GanharItem(3, 1) +
+                           "! Recupera todo o HP e MP.";
                 case 3:
                 {
                     int id = Catalogo.SortearEquipamento(save, casa.regiao, 1);
@@ -1848,10 +1863,9 @@ namespace QuestForHer
                     if (EventoAtivo(4)) ouro = Mathf.RoundToInt(ouro * 1.5f);
                     int item = UnityEngine.Random.Range(0, 3);
                     save.ouro += ouro;
-                    save.itens[item]++;
                     sons.Tocar("bauPremio");
                     return "Tesouro completo: +" + ouro + " de ouro e " +
-                           Catalogo.Itens[item].nome + "!" +
+                           GanharItem(item, 1) + "!" +
                            (EventoAtivo(4) ? " (Semana da Fortuna!)" : "") +
                            RegistrarProgressoMissao(6, casa.regiao, ouro);
                 }
@@ -2361,6 +2375,29 @@ namespace QuestForHer
             Salvar();
         }
 
+        // Item ganho (missao/bau/evento) respeitando o teto de
+        // 999 que o Normalizar impoe: o que nao couber vira ouro
+        // pelo preco do item, em vez de sumir em silencio depois
+        // de o texto prometer o item. Retorna o texto do ganho.
+        string GanharItem(int indice, int quantidade)
+        {
+            save.Normalizar();
+            int espaco = Mathf.Max(0, 999 - save.itens[indice]);
+            int entra = Mathf.Min(quantidade, espaco);
+            save.itens[indice] += entra;
+            int sobra = quantidade - entra;
+            if (sobra <= 0)
+                return (quantidade > 1 ? quantidade + "x " : "") +
+                       Catalogo.Itens[indice].nome;
+            int ouro = sobra * Mathf.Max(1, Catalogo.Itens[indice].preco);
+            save.ouro += ouro;
+            if (entra == 0)
+                return ouro + " de ouro (mochila cheia de " +
+                       Catalogo.Itens[indice].nome + ")";
+            return entra + "x " + Catalogo.Itens[indice].nome +
+                   " e " + ouro + " de ouro (o resto nao coube)";
+        }
+
         // Entrega na taverna: paga ouro/item/equipamento, marca como
         // feita e renova o quadro. Retorna o texto da recompensa.
         string EntregarMissao(int indiceAtiva)
@@ -2384,9 +2421,7 @@ namespace QuestForHer
             if (missao.recompensaItem >= 0 &&
                 missao.recompensaItem < Catalogo.Itens.Length)
             {
-                save.Normalizar();
-                save.itens[missao.recompensaItem]++;
-                texto += " e " + Catalogo.Itens[missao.recompensaItem].nome;
+                texto += " e " + GanharItem(missao.recompensaItem, 1);
             }
             if (missao.recompensaEquipBonus >= 0)
             {

@@ -44,6 +44,10 @@ namespace QuestForHer
             apenasBolsa = false;
             origemVilarejo = 1;
             mensagemVilarejo = "";
+            // Quadro de missoes garantido 1x ao abrir a taverna;
+            // no desenho ele rodava Normalizar() a cada evento
+            // de OnGUI (alocacao continua no Xbox).
+            if (subTela == 4) GarantirQuadroMissoes();
         }
 
         // Casa neutra: quem esta la e um viajante nomeado (Lote 4),
@@ -583,7 +587,6 @@ namespace QuestForHer
         // entregar. Dicas de fraqueza continuam embaixo.
         void DesenharTaverna(Rect area)
         {
-            GarantirQuadroMissoes();
             TituloConteudo(area, "Taverna - quadro de missões");
             float dicaH = Mathf.Min(78f * escalaUI, area.height * 0.17f);
             int linhas = save.missoesAtivas.Count +
@@ -1028,7 +1031,14 @@ namespace QuestForHer
             for (int i = 0; i < valores.Length; i++)
             {
                 int valor = valores[i];
-                GUI.enabled = save.ouro >= valor;
+                // Teto de 9.999.999 por bolso (Normalizar): nao
+                // transferir mais do que cabe no destino, senao
+                // o excesso some no proximo Normalizar.
+                int depositar = Mathf.Min(valor,
+                    Mathf.Max(0, 9999999 - save.banco));
+                int sacar = Mathf.Min(valor,
+                    Mathf.Max(0, 9999999 - save.ouro));
+                GUI.enabled = save.ouro >= valor && depositar == valor;
                 if (Botao(new Rect(area.x + i * (colW + gap), y, colW, bh),
                           "DEPOSITAR " + valor))
                 {
@@ -1040,7 +1050,7 @@ namespace QuestForHer
                     Salvar();
                     VerificarConquistas();
                 }
-                GUI.enabled = save.banco >= valor;
+                GUI.enabled = save.banco >= valor && sacar == valor;
                 if (Botao(new Rect(area.x + i * (colW + gap),
                                    y + bh + gap, colW, bh),
                           "SACAR " + valor))
@@ -1056,24 +1066,28 @@ namespace QuestForHer
             }
             float tudoW = (area.width - gap) / 2f;
             float tudoY = y + (bh + gap) * 2f;
-            GUI.enabled = save.ouro > 0;
+            int tudoDepositar = Mathf.Min(save.ouro,
+                Mathf.Max(0, 9999999 - save.banco));
+            GUI.enabled = tudoDepositar > 0;
             if (Botao(new Rect(area.x, tudoY, tudoW, bh),
-                      "DEPOSITAR TUDO (" + save.ouro + ")", true))
+                      "DEPOSITAR TUDO (" + tudoDepositar + ")", true))
             {
-                save.banco += save.ouro;
-                save.ouro = 0;
+                save.banco += tudoDepositar;
+                save.ouro -= tudoDepositar;
                 sons.Tocar("moeda");
                 mensagemVilarejo = "Tudo guardado. Banco: " +
                                    save.banco + ".";
                 Salvar();
                 VerificarConquistas();
             }
-            GUI.enabled = save.banco > 0;
+            int tudoSacar = Mathf.Min(save.banco,
+                Mathf.Max(0, 9999999 - save.ouro));
+            GUI.enabled = tudoSacar > 0;
             if (Botao(new Rect(area.x + tudoW + gap, tudoY, tudoW, bh),
-                      "SACAR TUDO (" + save.banco + ")"))
+                      "SACAR TUDO (" + tudoSacar + ")"))
             {
-                save.ouro += save.banco;
-                save.banco = 0;
+                save.ouro += tudoSacar;
+                save.banco -= tudoSacar;
                 sons.Tocar("moeda");
                 mensagemVilarejo = "Sacou tudo. Carregando: " +
                                    save.ouro + ".";
@@ -1145,6 +1159,7 @@ namespace QuestForHer
             }
             save.hp = Mathf.Clamp(save.hp, 1, Regras.HpMax(save));
             RecriarHeroiVisual(); // cor da peca aparece no heroi
+            if (vidaVilarejo != null) vidaVilarejo.heroi = heroiT;
             sons.Tocar("chave");
             mensagemVilarejo = peca.nome + " equipado! Ataque " +
                 Regras.Ataque(save) + ", Defesa " + Regras.Defesa(save) +
@@ -2988,7 +3003,7 @@ namespace QuestForHer
 
         void Update()
         {
-            bool perto = heroi == null ||
+            bool perto = heroi != null &&
                 (heroi.position - centro).sqrMagnitude < 60f * 60f;
             if (raizDecoracao != null &&
                 raizDecoracao.activeSelf != perto)
