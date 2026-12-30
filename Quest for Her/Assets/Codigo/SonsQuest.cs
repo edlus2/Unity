@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -14,7 +15,9 @@ namespace QuestForHer
     // Desempenho: nada e gerado no Awake. Cada efeito e gerado na
     // primeira vez que toca (clipes curtos a 22050 Hz: o maior tem
     // ~1,3 s) e fica em cache; cada tema (loop de 16 s) so e gerado
-    // ao entrar na regiao/tela dele, tambem com cache. Quem quiser
+    // ao entrar na regiao/tela dele, gerado em fatias de ~3 ms
+    // por frame para nao travar a troca de regiao/batalha, tambem
+    // com cache. Quem quiser
     // esquentar o cache sem travar um frame pode chamar
     // PrecarregarProximoEssencial() uma vez por frame na tela de
     // titulo ate retornar false.
@@ -78,6 +81,12 @@ namespace QuestForHer
         bool musicaLigada = true;
         readonly Dictionary<string, AudioClip> temas =
             new Dictionary<string, AudioClip>();
+        // Tema pedido mas ainda gerando em fatias (ver
+        // GerarTemaEmFatias): o atual continua tocando ate o novo
+        // ficar pronto. So o ultimo pedido vale.
+        string temaPendente = "";
+        readonly HashSet<string> temasGerando =
+            new HashSet<string>();
 
         float volumeMusica = VolumeMusicaPadrao;
         float volumeEfeitos = VolumeEfeitosPadrao;
@@ -653,9 +662,40 @@ namespace QuestForHer
         // crossfade sem corte. Tema desconhecido: mantem o atual.
         public void DefinirTemaMusica(string tema)
         {
-            if (string.IsNullOrEmpty(tema) || tema == temaAtual) return;
-            AudioClip clip = ObterTema(tema);
-            if (clip == null) return;
+            if (string.IsNullOrEmpty(tema)) return;
+            if (tema == temaAtual)
+            {
+                // Voltou ao tema que ja toca: cancela o pedido
+                // pendente (a geracao dele aborta na proxima fatia).
+                temaPendente = "";
+                return;
+            }
+            if (tema == temaPendente) return; // ja gerando
+            AudioClip clip;
+            if (temas.TryGetValue(tema, out clip))
+            {
+                temaPendente = "";
+                AplicarTema(tema, clip);
+                return;
+            }
+            ReceitaTema receita = Receita(tema);
+            if (receita == null)
+            {
+                temaPendente = ""; // desconhecido: mantem o atual
+                return;
+            }
+            // Sem cache: gera em fatias por frame (o loop de 16 s
+            // sao ~362 mil amostras com varias funcoes por amostra;
+            // gerar de uma vez travava o frame ao entrar na regiao/
+            // batalha, pior no Xbox). O tema atual segue tocando e
+            // o crossfade comeca quando o novo ficar pronto.
+            temaPendente = tema;
+            if (temasGerando.Add(tema))
+                StartCoroutine(GerarTemaEmFatias(tema, receita));
+        }
+
+        void AplicarTema(string tema, AudioClip clip)
+        {
             AudioSource nova = usandoA ? musicaB : musicaA;
             usandoA = !usandoA;
             nova.clip = clip;
@@ -799,17 +839,6 @@ namespace QuestForHer
             }
         }
 
-        AudioClip ObterTema(string tema)
-        {
-            AudioClip clip;
-            if (temas.TryGetValue(tema, out clip)) return clip;
-            ReceitaTema receita = Receita(tema);
-            if (receita == null) return null;
-            clip = GerarTema(tema, receita);
-            temas[tema] = clip;
-            return clip;
-        }
-
         // Frequencia de um grau da escala (graus acima do fim sobem
         // de oitava, entao acorde/arpejo nunca achatam na ponta).
         static float FreqGrau(ReceitaTema r, int grau)
@@ -831,7 +860,7 @@ namespace QuestForHer
         // O loop fecha sem clique: envelopes nascem e morrem dentro
         // do passo, ambiente usa ciclos inteiros e o fim e costurado
         // ao inicio com crossfade de potencia igual (0,4 s).
-        AudioClip GerarTema(string nome, ReceitaTema r)
+        IEnumerator GerarTemaEmFatias(string nome, ReceitaTema r)
         {
             float duracao = 16f;
             int amostras = (int)(Taxa * duracao);
@@ -874,8 +903,25 @@ namespace QuestForHer
             uint estadoRuido = (uint)(r.semente * 2654435761u + 999u);
             float filtroRuido = 0f;
 
+            // Orcamento por frame: gera ate ~3 ms e devolve o
+            // frame (confere o relogio a cada 1024 amostras).
+            float inicioFatia = Time.realtimeSinceStartup;
             for (int i = 0; i < dados.Length; i++)
             {
+                if (i > 0 && (i & 1023) == 0 &&
+                    Time.realtimeSinceStartup - inicioFatia > 0.003f)
+                {
+                    yield return null;
+                    // Pedido trocado no meio: aborta sem cachear
+                    // (se pedirem de novo, gera do zero) para nao
+                    // disputar frame com a geracao do tema novo.
+                    if (temaPendente != nome)
+                    {
+                        temasGerando.Remove(nome);
+                        yield break;
+                    }
+                    inicioFatia = Time.realtimeSinceStartup;
+                }
                 // Posicao musical dentro do loop (o rabo alem dos
                 // 16 s continua do comeco, como o loop tocando).
                 float t = (float)(i % amostras) / Taxa;
@@ -1000,7 +1046,14 @@ namespace QuestForHer
             float[] loop = new float[amostras];
             System.Array.Copy(dados, loop, amostras);
             NormalizarPico(loop, PicoTema);
-            return CriarClip("tema_" + nome, loop);
+            AudioClip clip = CriarClip("tema_" + nome, loop);
+            temas[nome] = clip;
+            temasGerando.Remove(nome);
+            if (temaPendente == nome)
+            {
+                temaPendente = "";
+                AplicarTema(nome, clip);
+            }
         }
 
         // Camada de ambiente periodica (ciclos inteiros no loop de

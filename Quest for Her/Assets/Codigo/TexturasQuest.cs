@@ -54,6 +54,11 @@ namespace QuestForHer
     {
         static readonly Dictionary<string, Texture2D> Cache =
             new Dictionary<string, Texture2D>();
+        // Chaves cuja textura nasceu por codigo (new Texture2D):
+        // so essas podem ser destruidas no LimparCaches; textura
+        // do kit/Futuro/FREE e asset de Resources e nao se destroi.
+        static readonly HashSet<string> ChavesGeradas =
+            new HashSet<string>();
 
         // Lote 11: contadores p/ o log de desempenho e anisotropia
         // ajustavel pela qualidade grafica (Baixa 2 / Media 4 /
@@ -87,6 +92,16 @@ namespace QuestForHer
 
         public static void LimparCaches()
         {
+            // Libera as geradas (senao cada recarga de cena orfa
+            // ~14 MiB e gera outra copia por cima); as do kit
+            // ficam, sao assets.
+            foreach (string chave in ChavesGeradas)
+            {
+                Texture2D tex;
+                if (Cache.TryGetValue(chave, out tex) && tex != null)
+                    Object.Destroy(tex);
+            }
+            ChavesGeradas.Clear();
             Cache.Clear();
             texturasDoKit = 0;
             texturasGeradas = 0;
@@ -117,6 +132,15 @@ namespace QuestForHer
         public static Texture2D Obter(string chave)
         {
             if (string.IsNullOrEmpty(chave)) chave = "grama_vila";
+            // Chave desconhecida cai na grama compartilhada, em
+            // vez de gerar/cachear uma textura nova por erro de
+            // digitacao.
+            if (!ArquivoDaChave.ContainsKey(chave))
+            {
+                Debug.LogError("[Quest for Her] Textura " +
+                    "desconhecida: " + chave + " (usando grama_vila)");
+                chave = "grama_vila";
+            }
             Texture2D tex;
             // tex destruida (troca de cena/Play) compara == null no
             // Unity: recria/recarrega na hora, sem magenta.
@@ -126,11 +150,16 @@ namespace QuestForHer
                 return tex;
             }
             tex = CarregarDoKit(chave);
-            if (tex != null) texturasDoKit++;
+            if (tex != null)
+            {
+                texturasDoKit++;
+                ChavesGeradas.Remove(chave);
+            }
             else
             {
                 tex = Gerar(chave);
                 texturasGeradas++;
+                ChavesGeradas.Add(chave);
             }
             Cache[chave] = tex;
             return tex;
@@ -420,9 +449,9 @@ namespace QuestForHer
             tex.wrapMode = TextureWrapMode.Repeat;
             tex.filterMode = FilterMode.Trilinear;
             tex.anisoLevel = anisotropia; // qualidade (Lote 11)
-            var px32 = new Color32[px.Length];
-            for (int i = 0; i < px.Length; i++) px32[i] = px[i];
-            tex.SetPixels32(px32);
+            // SetPixels direto: sem o array Color32 intermediario
+            // (1 MiB a menos de alocacao numa 512x512).
+            tex.SetPixels(px);
             tex.Apply(true, true); // mipmaps e libera a copia da CPU
             return tex;
         }

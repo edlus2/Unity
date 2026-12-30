@@ -119,6 +119,15 @@ namespace QuestForHer
 
         public void Construir(Camera cam)
         {
+            // Segunda chamada duplicaria disco/aro na hierarquia
+            // (so o novo giraria, o velho ficaria parado na tela).
+            if (disco != null) return;
+            if (cam == null)
+            {
+                Debug.LogWarning("[Quest] Roleta: Construir sem " +
+                                 "camera; roleta nao nasceu.");
+                return;
+            }
             transform.SetParent(cam.transform, false);
             // Lote 7 (foto do Play: roleta gigante cobrindo heroi e
             // caminho): bem menor e mais baixa, casando com o vazado
@@ -457,6 +466,9 @@ namespace QuestForHer
             MeshRenderer mr = go.AddComponent<MeshRenderer>();
             Material matSeg = MaterialSegmento(indice, false);
             if (matSeg != null) mr.sharedMaterial = matSeg;
+            else Debug.LogWarning("[Quest] Roleta: fatia " +
+                (indice + 1) + " sem material (shader base " +
+                "faltando); conferir o Console no Play.");
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             segmentos[indice] = mr;
@@ -540,19 +552,32 @@ namespace QuestForHer
             materialDiscoImagem.mainTexture = tex;
             if (materialDiscoImagem.HasProperty("_BaseMap"))
                 materialDiscoImagem.SetTexture("_BaseMap", tex);
-            materialDiscoImagem.color = Color.white;
+            DefinirTint(materialDiscoImagem, Color.white);
             // Destaque do vencedor com imagem: mesmo desenho,
             // tint acima de 1 clareando a fatia sorteada.
             materialDiscoDestaque = new Material(shader);
             materialDiscoDestaque.mainTexture = tex;
             if (materialDiscoDestaque.HasProperty("_BaseMap"))
                 materialDiscoDestaque.SetTexture("_BaseMap", tex);
-            materialDiscoDestaque.color =
-                new Color(1.45f, 1.45f, 1.45f, 1f);
+            DefinirTint(materialDiscoDestaque,
+                        new Color(1.45f, 1.45f, 1.45f, 1f));
             temImagemDisco = true;
             Debug.Log("[Quest] Roleta: disco pela imagem " +
                       "DiscoRoleta.png (numeros dourados pintados; " +
                       "codigo nao desenha numero por cima).");
+        }
+
+        // Tint nos dois nomes de propriedade: Sprites/Default e
+        // Unlit usam _Color, o Particles/Unlit do URP usa
+        // _BaseColor -- so .color deixava o destaque do vencedor
+        // invisivel no caminho URP, sem aviso.
+        static void DefinirTint(Material mat, Color cor)
+        {
+            if (mat == null) return;
+            if (mat.HasProperty("_BaseColor"))
+                mat.SetColor("_BaseColor", cor);
+            if (mat.HasProperty("_Color"))
+                mat.SetColor("_Color", cor);
         }
 
         public void Mostrar(bool mostrar)
@@ -600,6 +625,12 @@ namespace QuestForHer
                                      System.Action<float> aoTique,
                                      System.Action aoParar)
         {
+            if (Girando)
+            {
+                Debug.LogWarning("[Quest] Roleta: GirarPara com " +
+                                 "giro em andamento ignorado.");
+                yield break;
+            }
             valor = Mathf.Clamp(valor, 1, 6);
             LimparDestaque();
             Girando = true;
@@ -624,9 +655,12 @@ namespace QuestForHer
                 float rotacao = Mathf.Lerp(inicio, alvo, suave);
                 DefinirRotacao(rotacao);
                 int pino = Mathf.FloorToInt((rotacao - 30f) / 60f);
-                if (pino != ultimoPino)
+                // Um tique por pino cruzado: no comeco do giro o
+                // disco passa de 60 graus/frame a 30 fps, e um
+                // tique so dessincronizava som/lingueta do pino.
+                while (pino > ultimoPino)
                 {
-                    ultimoPino = pino;
+                    ultimoPino++;
                     // Velocidade relativa do disco (derivada da
                     // curva): 1 no comeco, ~0 no fim.
                     float intensidade = restante * restante * restante;
@@ -668,16 +702,16 @@ namespace QuestForHer
                 if (temImagemDisco && materialDiscoDestaque != null)
                 {
                     float brilho = 1.30f + 0.35f * (pulso - 1f) / 0.30f;
-                    materialDiscoDestaque.color =
-                        new Color(brilho, brilho, brilho, 1f);
+                    DefinirTint(materialDiscoDestaque,
+                        new Color(brilho, brilho, brilho, 1f));
                 }
                 yield return null;
             }
             if (numeros[i] != null)
                 numeros[i].localScale = Vector3.one * 1.15f;
             if (temImagemDisco && materialDiscoDestaque != null)
-                materialDiscoDestaque.color =
-                    new Color(1.45f, 1.45f, 1.45f, 1f);
+                DefinirTint(materialDiscoDestaque,
+                    new Color(1.45f, 1.45f, 1.45f, 1f));
         }
 
         void LimparDestaque()
