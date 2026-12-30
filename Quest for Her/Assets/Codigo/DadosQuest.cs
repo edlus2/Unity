@@ -979,7 +979,7 @@ namespace QuestForHer
                 "\"Boa compra! Que a estrada seja leve com você.\"",
                 new Color(0.85f, 0.55f, 0.18f), new Color(0.45f, 0.30f, 0.16f), 0),
             new ViajanteDef("Lina, a Ferreira Viajante", "LINA", "Ferreira viajante",
-                "\"Forjei uma peça no caminho e não vou carregar peso à toa. Quer ver? Preço melhor que o da cidade.\"",
+                "\"Minha forja de estrada está aberta, viajante! Peças forjadas no caminho, preço melhor que o da cidade — pode levar mais de uma.\"",
                 "\"Cuida bem dela. Aço bom reconhece mão boa.\"",
                 new Color(0.55f, 0.30f, 0.22f), new Color(0.72f, 0.76f, 0.82f), 1),
             new ViajanteDef("Dona Rosa, a Curandeira", "DONA ROSA", "Curandeira da estrada",
