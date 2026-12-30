@@ -345,9 +345,15 @@ namespace QuestForHer
             Garantir(ref derrotadosPorRegiao, 7, 0);
             for (int i = 0; i < derrotadosPorRegiao.Count; i++)
                 derrotadosPorRegiao[i] = Mathf.Max(0, derrotadosPorRegiao[i]);
-            nivel = Mathf.Max(1, nivel);
-            ouro = Mathf.Max(0, ouro);
-            banco = Mathf.Max(0, banco);
+            // Tetos generosos contra save editado/corrompido:
+            // nivel gigante transborda 100*nivel e trava o laco
+            // de level-up; xp/itens negativos quebram loja e HUD.
+            nivel = Mathf.Clamp(nivel, 1, 1000);
+            xp = Mathf.Clamp(xp, 0, 100 * nivel);
+            for (int i = 0; i < itens.Count; i++)
+                itens[i] = Mathf.Clamp(itens[i], 0, 999);
+            ouro = Mathf.Clamp(ouro, 0, 9999999);
+            banco = Mathf.Clamp(banco, 0, 9999999);
             // Lote 9: contadores nunca negativos e lista de niveis
             // pagos sempre existente, com valores presos em 0..5.
             // Completar ate o numero de familias e papel do

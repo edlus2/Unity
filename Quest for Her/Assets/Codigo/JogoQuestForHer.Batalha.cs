@@ -427,6 +427,9 @@ namespace QuestForHer
 
         void PrepararBatalha(CasaDados casa, int tipo, Inimigo novoInimigo, string intro)
         {
+            // Segunda confirmacao durante o fade de entrada nao
+            // pode disparar outra transicao por cima desta.
+            if (batalhaOcupada) return;
             save.Normalizar(); // listas do save sempre no tamanho certo
             RemoverViajanteVisual();
             casaBatalha = casa;
@@ -641,7 +644,8 @@ namespace QuestForHer
 
         void AcaoAtacar(bool magia)
         {
-            if (batalhaOcupada || inimigo == null) return;
+            if (batalhaOcupada || inimigo == null ||
+                mensagemAberta || promptAberto) return;
             if (magia && save.mp < Regras.CustoMagia)
             {
                 sons.Tocar("negado");
@@ -656,7 +660,8 @@ namespace QuestForHer
 
         void AcaoDefender()
         {
-            if (batalhaOcupada || inimigo == null) return;
+            if (batalhaOcupada || inimigo == null ||
+                mensagemAberta || promptAberto) return;
             mostrandoItensBatalha = false;
             batalhaOcupada = true;
             AdicionarLog(NomeHeroi() + " se defende com " +
@@ -668,7 +673,8 @@ namespace QuestForHer
 
         void AcaoItemBatalha(int indice)
         {
-            if (batalhaOcupada || inimigo == null) return;
+            if (batalhaOcupada || inimigo == null ||
+                mensagemAberta || promptAberto) return;
             if (indice == 4)
             {
                 sons.Tocar("negado");
@@ -738,7 +744,8 @@ namespace QuestForHer
 
         void AcaoFugir()
         {
-            if (batalhaOcupada || inimigo == null) return;
+            if (batalhaOcupada || inimigo == null ||
+                mensagemAberta || promptAberto) return;
             if (tipoBatalha != 0)
             {
                 sons.Tocar("negado");
@@ -1350,7 +1357,10 @@ namespace QuestForHer
             Salvar();
             VerificarConquistas();
             MostrarMensagem(titulo, texto, depois);
-            batalhaOcupada = false;
+            // batalhaOcupada continua true ate o OK fechar a
+            // mensagem (EncerrarBatalhaParaMapa libera): liberar
+            // aqui deixava atacar de novo por baixo do overlay e
+            // pagar a recompensa outra vez.
         }
 
         IEnumerator DerrotaBatalhaRotina()
@@ -1396,7 +1406,8 @@ namespace QuestForHer
                 EncerrarBatalhaParaMapa();
                 PosicionarHeroiNaCasa(0);
             });
-            batalhaOcupada = false;
+            // Idem vitoria: so libera no EncerrarBatalhaParaMapa,
+            // senao da para lutar por baixo da mensagem de derrota.
         }
 
         void EncerrarBatalhaParaMapa()
@@ -1577,7 +1588,7 @@ namespace QuestForHer
 
             Rect painelAcoes = new Rect(centroX, faixaY, centroW, faixaH);
             PainelMadeira(painelAcoes);
-            GUI.enabled = !batalhaOcupada;
+            GUI.enabled = !batalhaOcupada && !mensagemAberta && !promptAberto;
             if (mostrandoItensBatalha)
             {
                 float y = painelAcoes.y + 10f * e;
@@ -1585,7 +1596,8 @@ namespace QuestForHer
                     (faixaH - 20f * e) / (Catalogo.Itens.Length + 1));
                 for (int i = 0; i < Catalogo.Itens.Length; i++)
                 {
-                    GUI.enabled = !batalhaOcupada && save.QtdItem(i) > 0 && i != 4;
+                    GUI.enabled = !batalhaOcupada && !mensagemAberta &&
+                                  !promptAberto && save.QtdItem(i) > 0 && i != 4;
                     if (Botao(new Rect(painelAcoes.x + 12f * e, y,
                                        centroW - 24f * e, linhaH - 4f * e),
                               Catalogo.Itens[i].nome + "  x" + save.QtdItem(i) +
@@ -1595,7 +1607,7 @@ namespace QuestForHer
                     }
                     y += linhaH;
                 }
-                GUI.enabled = !batalhaOcupada;
+                GUI.enabled = !batalhaOcupada && !mensagemAberta && !promptAberto;
                 if (Botao(new Rect(painelAcoes.x + 12f * e, y,
                                    centroW - 24f * e, linhaH - 4f * e), "VOLTAR"))
                     mostrandoItensBatalha = false;
@@ -1610,18 +1622,20 @@ namespace QuestForHer
                 float y0 = painelAcoes.y + 12f * e;
                 if (Botao(new Rect(x0, y0, bw, bh), "ATACAR", true))
                     AcaoAtacar(false);
-                GUI.enabled = !batalhaOcupada && save.mp >= Regras.CustoMagia;
+                GUI.enabled = !batalhaOcupada && !mensagemAberta &&
+                              !promptAberto && save.mp >= Regras.CustoMagia;
                 if (Botao(new Rect(x0 + bw + vao, y0, bw, bh),
                           "MAGIA (" + Regras.CustoMagia + " MP)", true))
                     AcaoAtacar(true);
-                GUI.enabled = !batalhaOcupada;
+                GUI.enabled = !batalhaOcupada && !mensagemAberta && !promptAberto;
                 if (Botao(new Rect(x0, y0 + bh + vao, bw, bh), "ITEM", true))
                     mostrandoItensBatalha = true;
-                GUI.enabled = !batalhaOcupada && tipoBatalha == 0;
+                GUI.enabled = !batalhaOcupada && !mensagemAberta &&
+                              !promptAberto && tipoBatalha == 0;
                 if (Botao(new Rect(x0 + bw + vao, y0 + bh + vao, bw, bh),
                           tipoBatalha == 0 ? "FUGIR" : "SEM FUGA", true))
                     AcaoFugir();
-                GUI.enabled = !batalhaOcupada;
+                GUI.enabled = !batalhaOcupada && !mensagemAberta && !promptAberto;
                 if (Botao(new Rect(x0, y0 + (bh + vao) * 2f,
                                    centroW - 24f * e, defenderH),
                           "DEFENDER"))

@@ -107,6 +107,7 @@ namespace QuestForHer
         readonly List<bool> botoesHabilitadosFrame = new List<bool>();
         List<bool> botoesHabilitadosUltimo = new List<bool>();
         bool confirmarPendente;
+        int confirmarPendenteFrame = -10;
         string contextoFoco = "";
 
         // Direcao guardada durante a animacao de andar (buffer)
@@ -465,9 +466,18 @@ namespace QuestForHer
 
             if (mensagemAberta || promptAberto)
             {
+                // Overlay e modal: se o foco caiu num botao
+                // desabilitado de baixo dele (ex.: ATACAR sob a
+                // mensagem de vitoria), pula p/ o primeiro
+                // habilitado (o OK), senao o A nunca fecha.
+                if (focoIndice < 0 ||
+                    focoIndice >= botoesHabilitadosUltimo.Count ||
+                    !botoesHabilitadosUltimo[focoIndice])
+                    for (int i = 0; i < botoesHabilitadosUltimo.Count; i++)
+                        if (botoesHabilitadosUltimo[i]) { focoIndice = i; break; }
                 NavegarFoco();
                 if (!overlayRecente && EntradaQuest.Confirmar)
-                    confirmarPendente = true;
+                    MarcarConfirmacao();
                 if (!overlayRecente && EntradaQuest.Voltar)
                 {
                     if (mensagemAberta) FecharMensagem();
@@ -494,7 +504,7 @@ namespace QuestForHer
                 if (EntradaQuest.Confirmar)
                 {
                     if (bauGirando) bauPular = true;
-                    else confirmarPendente = true;
+                    else MarcarConfirmacao();
                 }
                 if (EntradaQuest.Voltar && !bauGirando)
                     FecharBau();
@@ -533,7 +543,7 @@ namespace QuestForHer
                     }
                 }
                 else NavegarFoco();
-                if (EntradaQuest.Confirmar) confirmarPendente = true;
+                if (EntradaQuest.Confirmar) MarcarConfirmacao();
                 if (EntradaQuest.Voltar)
                 {
                     menuPausa = false;
@@ -545,7 +555,7 @@ namespace QuestForHer
             if (painelHabilidades || painelMissoes)
             {
                 NavegarFoco();
-                if (EntradaQuest.Confirmar) confirmarPendente = true;
+                if (EntradaQuest.Confirmar) MarcarConfirmacao();
                 if (EntradaQuest.Voltar)
                 {
                     painelHabilidades = false;
@@ -560,34 +570,37 @@ namespace QuestForHer
                 case Tela.Titulo:
                 case Tela.Vitoria:
                     NavegarFoco();
-                    if (EntradaQuest.Confirmar) confirmarPendente = true;
+                    if (EntradaQuest.Confirmar) MarcarConfirmacao();
                     break;
                 case Tela.EscolhaHeroi:
                     NavegarFoco();
-                    if (EntradaQuest.Confirmar) confirmarPendente = true;
+                    if (EntradaQuest.Confirmar) MarcarConfirmacao();
                     if (EntradaQuest.Voltar) tela = Tela.Titulo;
                     break;
                 case Tela.ComoJogar:
                     NavegarFoco();
-                    if (EntradaQuest.Confirmar) confirmarPendente = true;
+                    if (EntradaQuest.Confirmar) MarcarConfirmacao();
                     if (EntradaQuest.Voltar) tela = voltarDeComoJogar;
                     break;
                 case Tela.Vilarejo:
                     NavegarFoco();
-                    if (EntradaQuest.Confirmar) confirmarPendente = true;
+                    if (EntradaQuest.Confirmar) MarcarConfirmacao();
                     if (EntradaQuest.Voltar) FecharVilarejo();
                     break;
                 case Tela.Batalha:
                     NavegarFoco();
-                    if (EntradaQuest.Confirmar) confirmarPendente = true;
+                    if (EntradaQuest.Confirmar) MarcarConfirmacao();
                     if (EntradaQuest.Voltar && mostrandoItensBatalha)
                         mostrandoItensBatalha = false;
                     break;
                 case Tela.Mapa:
+                    // Fade de entrada da batalha: tela ainda e Mapa
+                    // por 0,38 s, mas o mapa ja nao e jogavel.
+                    if (batalhaOcupada) break;
                     if (estadoMapa == EstadoMapa.AguardandoRoleta)
                     {
                         NavegarFoco();
-                        if (EntradaQuest.Confirmar) confirmarPendente = true;
+                        if (EntradaQuest.Confirmar) MarcarConfirmacao();
                         if (EntradaQuest.Voltar)
                         {
                             menuPausa = true;
@@ -607,6 +620,16 @@ namespace QuestForHer
                     }
                     break;
             }
+        }
+
+        // Confirmacao vale so no frame do toque: A apertado com
+        // o botao desabilitado (animacao da batalha, sem ouro na
+        // loja) nao pode ficar enfileirado e disparar sozinho
+        // quando o botao liberar ou o foco andar.
+        void MarcarConfirmacao()
+        {
+            confirmarPendente = true;
+            confirmarPendenteFrame = Time.frameCount;
         }
 
         void NavegarFoco()
@@ -849,7 +872,17 @@ namespace QuestForHer
         {
             if (MapaBloqueado()) return;
             SaveJogo carregado = CarregarSave();
-            if (carregado == null) return;
+            if (carregado == null)
+            {
+                // Chave existe mas o conteudo nao le: avisa em vez
+                // de CONTINUAR morto em silencio. Nada e apagado;
+                // NOVO JOGO comeca do zero se ele quiser.
+                MostrarMensagem("Save não lido",
+                    "O progresso salvo existe, mas não deu para ler " +
+                    "(arquivo cortado ou de outra versão). Nada foi " +
+                    "apagado.\n\nSe quiser recomeçar, use NOVO JOGO.");
+                return;
+            }
             save = carregado;
             AplicarQualidade();
             mapa.DefinirDiaSemana(save.turnos);
@@ -1143,6 +1176,7 @@ namespace QuestForHer
             if (mapa == null || !mapa.MapaValido) return;
             if (estadoMapa != EstadoMapa.AguardandoRoleta || tela != Tela.Mapa) return;
             if (mensagemAberta || promptAberto || menuPausa || bauAberto || mapaMundiAberto) return;
+            if (batalhaOcupada) return; // fade p/ a batalha
             RemoverViajanteVisual(); // o viajante fica para tras
             mapa.LimparRastro(); // rastro novo a cada turno
             int valor = UnityEngine.Random.Range(1, 7);

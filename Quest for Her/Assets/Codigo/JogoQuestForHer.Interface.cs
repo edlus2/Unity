@@ -339,6 +339,7 @@ namespace QuestForHer
         bool ConfirmacaoDoFoco(bool focado)
         {
             if (focado && confirmarPendente &&
+                Time.frameCount - confirmarPendenteFrame <= 1 &&
                 Event.current.type == EventType.Repaint)
             {
                 confirmarPendente = false;
