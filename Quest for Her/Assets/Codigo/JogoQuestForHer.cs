@@ -1193,9 +1193,10 @@ namespace QuestForHer
             RemoverViajanteVisual(); // o viajante fica para tras
             mapa.LimparRastro(); // rastro novo a cada turno
             int valor = UnityEngine.Random.Range(1, 7);
-            int bonus = (save.TemHabilidade(1) ? 1 : 0) +      // Passo Leve
-                        (EventoAtivo(2) ? 1 : 0);            // Vento a Favor
-            int total = valor + bonus;
+            // REGRA DO EDLU (30/12): caiu 2, anda 2. Nenhum bonus
+            // soma casa por cima do numero da roleta -- o +1 do
+            // Passo Leve/Vento a Favor fazia cair 2 e andar 3.
+            int total = valor;
             estadoMapa = EstadoMapa.Girando;
             StartCoroutine(AnimarRoleta(valor, total));
         }
@@ -1212,13 +1213,6 @@ namespace QuestForHer
                     0.92f + 0.25f * (1f - intensidade)),
                 () => sons.Tocar("roletaParada"));
             roletaMostrado = total;
-            if (total != valor)
-                Toast("Roleta: " + valor + " + " + (total - valor) +
-                      (EventoAtivo(2) && save.TemHabilidade(1)
-                          ? " (Passo Leve + Vento a Favor)"
-                          : EventoAtivo(2) ? " do Vento a Favor"
-                          : " do Passo Leve") +
-                      " = " + total + " casas!");
             yield return new WaitForSeconds(0.15f);
             passosRestantes = total;
             pilhaCaminhoTurno.Clear();

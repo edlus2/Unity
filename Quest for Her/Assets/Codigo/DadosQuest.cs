@@ -661,7 +661,7 @@ namespace QuestForHer
         public static readonly string[] DescricoesRecompensaArena =
         {
             "+8 de Ataque e metade do dano dos monstros do Vulcão.",
-            "A roleta anda +1 casa e fugir de batalha comum sempre funciona.",
+            "Fugir de batalha comum sempre funciona.",
             "+5 de Magia e recupera 5% do HP ao vencer uma batalha.",
             "+4 de Defesa e recupera 2 de HP a cada casa andada.",
             "+3 de Defesa e 20% de chance de o inimigo congelar e perder o turno."
@@ -957,7 +957,7 @@ namespace QuestForHer
                 "Pousar em casa neutra (viajante) ou casa de evento recupera 15% do HP.",
                 "C", new Color(0.35f, 0.70f, 0.98f)),
             new EventoSemanaDef("Vento a Favor",
-                "A roleta anda +1 casa em todo giro (soma com o Passo Leve).",
+                "Fugir de batalha comum sempre funciona a semana toda.",
                 "V", new Color(0.55f, 0.92f, 0.80f)),
             new EventoSemanaDef("Noite dos Monstros",
                 "Monstros comuns e hordas de arena com +15% de HP e ataque, mas +50% de ouro e XP. Chefes não mudam.",

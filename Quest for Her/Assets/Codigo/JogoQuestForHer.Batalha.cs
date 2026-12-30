@@ -760,7 +760,7 @@ namespace QuestForHer
         IEnumerator ExecutarFuga()
         {
             yield return new WaitForSeconds(0.35f);
-            bool conseguiu = save.TemHabilidade(1) || Random.value < 0.70f;
+            bool conseguiu = save.TemHabilidade(1) || EventoAtivo(2) || Random.value < 0.70f; // Passo Leve ou Vento a Favor
             if (conseguiu)
             {
                 sons.Tocar("passo");
