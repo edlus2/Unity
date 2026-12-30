@@ -988,6 +988,7 @@ namespace QuestForHer
         Camera cameraPrevia;
         RenderTexture texturaPrevia;
         string chavePrevia = "";
+        int heroiPrevia = -1;
         bool logPreviaFeito;
         static readonly Vector3 PosPreviaHeroi = new Vector3(0f, -600f, 0f);
 
@@ -1871,13 +1872,29 @@ namespace QuestForHer
         {
             string chave = save.heroi + "|" + ids[0] + "|" + ids[1] +
                            "|" + ids[2];
-            if (previaHeroiObj == null)
+            if (previaHeroiObj != null && heroiPrevia >= 0 &&
+                heroiPrevia != save.heroi)
+            {
+                // Novo Jogo com o outro pai/mae na mesma sessao: o
+                // corpo da previa e do heroi anterior. Recria so o
+                // heroi; cenario/camera/textura continuam os mesmos.
+                Destroy(previaHeroiObj);
+                previaHeroiObj = ModelosQuest.CriarHeroi(save.heroi,
+                    ids[0], ids[1], ids[2]);
+                previaHeroiObj.name = "PreviaHeroiBolsa";
+                previaHeroiObj.transform.position = PosPreviaHeroi;
+                previaHeroiObj.transform.localScale = Vector3.one;
+                heroiPrevia = save.heroi;
+                chavePrevia = chave;
+            }
+            else if (previaHeroiObj == null)
             {
                 previaHeroiObj = ModelosQuest.CriarHeroi(save.heroi,
                     ids[0], ids[1], ids[2]);
                 previaHeroiObj.name = "PreviaHeroiBolsa";
                 previaHeroiObj.transform.position = PosPreviaHeroi;
                 previaHeroiObj.transform.localScale = Vector3.one;
+                heroiPrevia = save.heroi;
                 chavePrevia = chave;
                 // Pedestal + fundo redondo de vitrine
                 previaCenarioObj = new GameObject("PreviaCenarioBolsa");

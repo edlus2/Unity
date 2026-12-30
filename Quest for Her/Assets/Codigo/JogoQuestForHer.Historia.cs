@@ -34,13 +34,22 @@ namespace QuestForHer
             aoTerminarDialogo = depois;
         }
 
+        // Limpa os atores de cena (familia, sombra, chave). A chave
+        // conquistada nao passa por dialogo, entao a saida da
+        // batalha tambem chama isto (senao ela ficava flutuando
+        // sobre o heroi na batalha seguinte, na mesma arena).
+        void LimparAtoresHistoria()
+        {
+            foreach (GameObject ator in atoresHistoria)
+                if (ator != null) Destroy(ator);
+            atoresHistoria.Clear();
+        }
+
         void EncerrarDialogoHistoria()
         {
             dialogoAberto = false;
             historiaAtiva = false;
-            foreach (GameObject ator in atoresHistoria)
-                if (ator != null) Destroy(ator);
-            atoresHistoria.Clear();
+            LimparAtoresHistoria();
             Action depois = aoTerminarDialogo;
             aoTerminarDialogo = null;
             if (depois != null) depois();

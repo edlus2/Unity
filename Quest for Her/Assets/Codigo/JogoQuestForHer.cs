@@ -1306,6 +1306,16 @@ namespace QuestForHer
                 int destinoId = -1;
                 while (destinoId < 0)
                 {
+                    // Mapa do alto aberto no meio do turno (planejar
+                    // rota): direcao ali desloca a vista com zoom,
+                    // nao pode andar atras do mapa nem gastar passo.
+                    if (mapaMundiAberto)
+                    {
+                        direcaoBuffer = Vector2.zero;
+                        tempoBuffer = -10f;
+                        yield return null;
+                        continue;
+                    }
                     Vector2 direcao = Vector2.zero;
                     if (Time.time - tempoBuffer < 0.65f)
                     {
@@ -1465,7 +1475,8 @@ namespace QuestForHer
                 heroiT.position = pos;
                 heroiT.rotation = Quaternion.Slerp(heroiT.rotation, rotAlvo,
                                                    1f - Mathf.Exp(-8f * Time.deltaTime));
-                if (EntradaQuest.Direcao != Vector2.zero)
+                if (!mapaMundiAberto &&
+                    EntradaQuest.Direcao != Vector2.zero)
                 {
                     direcaoBuffer = EntradaQuest.Direcao;
                     tempoBuffer = Time.time;

@@ -1416,6 +1416,7 @@ namespace QuestForHer
 
         void EncerrarBatalhaParaMapa()
         {
+            LimparAtoresHistoria();
             if (inimigoObj != null) Destroy(inimigoObj);
             if (anelBatalha != null) Destroy(anelBatalha);
             anelBatalha = null;

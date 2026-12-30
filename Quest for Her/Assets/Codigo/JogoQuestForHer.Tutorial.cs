@@ -202,7 +202,16 @@ namespace QuestForHer
 
             DetectarAprendizadoTutorial();
 
-            if (!TutorialAtivo() || TutorialBloqueadoPorOverlay())
+            if (!TutorialAtivo())
+            {
+                // Tutorial acabou (teto de turnos/partidas ou tudo
+                // aprendido): o cartao some de vez, senao ficava
+                // desenhado para sempre (a expiracao fica abaixo).
+                dicaAtualTutorial = -1;
+                GuardarEstadoTutorial();
+                return;
+            }
+            if (TutorialBloqueadoPorOverlay())
             {
                 // Nao perde a dica da vez por causa de um overlay:
                 // o relogio do cartao anda junto.
