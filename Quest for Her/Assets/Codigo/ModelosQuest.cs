@@ -778,10 +778,16 @@ namespace QuestForHer
 
         // Tenta instanciar FBX de Resources; normaliza altura/origem.
         // Retorna null se nao houver modelo (ai entra o provisorio).
+        // Textura externa padrao da equipe (Cue gera, Toqi sobe):
+        // se existir "<modelo>_Color" ao lado do FBX, ela e ligada
+        // direto no material, igual ao Goblin de Fogo - sem isso
+        // Pai/Mae/Filha/chefes/monstros novos nasceriam cinza,
+        // porque o importador nao liga a textura externa sozinho.
+        // Sem o arquivo _Color, nada muda (sem aviso: e opcional).
         public static GameObject TentarModelo(string caminhoResources, float alturaAlvo, string nome)
         {
             return TentarModelo(caminhoResources, alturaAlvo, nome,
-                                0f, null);
+                                0f, caminhoResources + "_Color", true);
         }
 
         // Variante p/ FBX com frente fora do padrao +Z e textura
@@ -798,6 +804,14 @@ namespace QuestForHer
         public static GameObject TentarModelo(string caminhoResources,
             float alturaAlvo, string nome, float rotacaoYExtra,
             string texturaResources)
+        {
+            return TentarModelo(caminhoResources, alturaAlvo, nome,
+                                rotacaoYExtra, texturaResources, false);
+        }
+
+        static GameObject TentarModelo(string caminhoResources,
+            float alturaAlvo, string nome, float rotacaoYExtra,
+            string texturaResources, bool texturaOpcional)
         {
             GameObject prefab = ObterPrefab(caminhoResources);
             if (prefab == null) return null;
@@ -858,12 +872,14 @@ namespace QuestForHer
                         malhasTex[i].sharedMaterials = mats;
                     }
                     if (LogModeloTextura.Add(nome))
-                        Debug.Log("[Quest] " + nome + " Tripo: " +
-                                  "textura Color ligada, frente " +
+                        Debug.Log("[Quest] " + nome + ": " +
+                                  "textura Color ligada (" +
+                                  texturaResources + "), frente " +
                                   "corrigida " + rotacaoYExtra +
                                   " graus.");
                 }
-                else if (LogModeloTextura.Add(nome + ":sem-textura"))
+                else if (!texturaOpcional &&
+                         LogModeloTextura.Add(nome + ":sem-textura"))
                     Debug.LogWarning("[Quest] " + nome + ": textura " +
                         texturaResources + " nao achada; modelo " +
                         "pode nascer cinza.");
