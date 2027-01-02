@@ -2527,14 +2527,19 @@ namespace QuestForHer
             string arquivo = heroi == 0 ? "Heroi_Pai" : "Heroi_Mae";
             // Pai (revisado 2026-12-31) e Mae (revisada
             // 2027-01-02, Drive pasta muse) do Cue: FBX Tripo
-            // com rig Mixamo, frente +X igual ao Goblin de
-            // Fogo - correcao -90 leva a frente p/ +Z, senao
-            // andam de lado no mapa/batalha/Bolsa. Textura
-            // <arquivo>_Color.jpg ao lado do FBX, ligada direto.
-            // Sem o FBX na pasta, cai no provisorio FREE abaixo.
+            // com rig Mixamo. Foto do Play dele (02/01): com
+            // correcao -90 o Pai lutava de costas (capa pra
+            // camera, rosto pro lado contrario do inimigo) --
+            // a frente desses FBX e -X, nao +X como o Goblin.
+            // Correcao +90 leva a frente p/ +Z: batalha (raiz
+            // +90) mostra o perfil olhando pro inimigo, mapa
+            // anda na direcao do LookRotation e a Bolsa (camera
+            // em +Z) mostra o rosto. Textura <arquivo>_Color.jpg
+            // ao lado do FBX, ligada direto. Sem o FBX na pasta,
+            // cai no provisorio FREE abaixo.
             GameObject modelo = TentarModelo(
                 "Modelos3D/Herois/" + arquivo, 2.6f,
-                arquivo, -90f,
+                arquivo, 90f,
                 "Modelos3D/Herois/" + arquivo + "_Color");
             if (modelo != null)
             {

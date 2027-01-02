@@ -1440,13 +1440,15 @@ namespace QuestForHer
         }
 
         // ---------------- Interface da batalha ----------------
-        // Layout dele (29/12, foto): o chao do fundo fica embaixo,
-        // entao TUDO sai de baixo -- heroi no canto superior
-        // esquerdo, inimigo no superior direito, botoes 2x2
-        // (ATACAR/MAGIA/ITEM/FUGIR) + DEFENDER no topo centro e
-        // narracao em faixa curta logo abaixo dos botoes. A parte
-        // de baixo da tela fica livre p/ os personagens pousados
-        // no chao do fundo, sem sensacao de voando.
+        // Layout dele (02/01, foto; substitui o de 29/12): TUDO
+        // embaixo numa barra unica de madeira escura -- retrato
+        // do heroi + HP/Magia a esquerda, 4 botoes lado a lado
+        // no meio (ATACAR/MAGIA/ITEM/FUGIR) com a narracao acima
+        // deles e o DEFENDER num quadradinho com escudo no canto
+        // do centro, retrato/selo do inimigo + HP a direita. A
+        // imagem de fundo e puxada p/ cima (MapaQuest/camera) e
+        // os personagens ficam de pe no chao dela, acima da
+        // barra; a parte de baixo da imagem some atras da barra.
         void DesenharBatalha()
         {
             if (inimigo == null) return;
@@ -1463,9 +1465,9 @@ namespace QuestForHer
             }
             float e = escalaUI;
             float margem = 14f * e;
-            // Faixa de CIMA: paineis + botoes, teto p/ tela baixa
+            // Barra de BAIXO: retratos + botoes, teto p/ tela baixa
             float faixaH = Mathf.Min(196f * e, Screen.height * 0.30f);
-            float faixaY = margem;
+            float faixaY = Screen.height - margem - faixaH;
             float painelW = Mathf.Min(440f * e, Screen.width * 0.315f);
             float centroW = Screen.width - painelW * 2f - margem * 4f;
             if (centroW < 300f * e)
@@ -1475,12 +1477,21 @@ namespace QuestForHer
                 centroW = Screen.width - painelW * 2f - margem * 4f;
             }
 
-            // Painel do heroi (superior esquerdo)
+            // Barra unica juntando tudo (fundo madeira escura)
+            Rect barraBatalha = new Rect(margem, faixaY,
+                Screen.width - margem * 2f, faixaH);
+            PainelMadeira(barraBatalha);
+            GUI.DrawTexture(new Rect(barraBatalha.x + 6f * e,
+                    barraBatalha.y + 6f * e,
+                    barraBatalha.width - 12f * e,
+                    barraBatalha.height - 12f * e),
+                TexCor(new Color(0.07f, 0.045f, 0.03f, 0.38f)));
+
+            // Heroi a esquerda da barra: retrato + HP/Magia
             Rect painelHeroi = new Rect(margem, faixaY, painelW, faixaH);
-            PainelMadeira(painelHeroi);
             float retrato = Mathf.Min(96f * e, faixaH - 24f * e);
             DesenharRetrato(new Rect(painelHeroi.x + 12f * e,
-                painelHeroi.yMax - retrato - 12f * e, retrato, retrato));
+                faixaY + (faixaH - retrato) / 2f, retrato, retrato));
             float hx = painelHeroi.x + retrato + 26f * e;
             float hw = painelW - retrato - 42f * e;
             GUI.Label(new Rect(hx, painelHeroi.y + 12f * e, hw, 30f * e),
@@ -1497,10 +1508,9 @@ namespace QuestForHer
             GUI.Label(new Rect(hx, painelHeroi.y + 118f * e, hw, 26f * e),
                       "XP " + save.xp, estiloPequeno);
 
-            // Painel do inimigo (superior direito)
+            // Inimigo a direita da barra: nome/HP + selo
             Rect painelInimigo = new Rect(Screen.width - painelW - margem,
                                           faixaY, painelW, faixaH);
-            PainelMadeira(painelInimigo);
             string selo = tipoBatalha == 3 ? "CHEFE FINAL"
                 : tipoBatalha == 4 ? "CHEFE DO VILAREJO - " +
                       Catalogo.NomesRegiao[regiaoBatalha] + " (" +
@@ -1526,7 +1536,7 @@ namespace QuestForHer
             // Selo do inimigo: circulo na cor da regiao com a
             // inicial (sem imagem nova; retrato dele e da outra IA)
             Rect seloRect = new Rect(painelInimigo.xMax - retrato - 12f * e,
-                painelInimigo.yMax - retrato - 12f * e, retrato, retrato);
+                faixaY + (faixaH - retrato) / 2f, retrato, retrato);
             Circulo(seloRect, new Color(0.92f, 0.72f, 0.30f));
             float mSelo = retrato * 0.07f;
             Circulo(new Rect(seloRect.x + mSelo, seloRect.y + mSelo,
@@ -1541,7 +1551,7 @@ namespace QuestForHer
             {
                 float bw2 = Mathf.Min(900f * e, Screen.width * 0.9f);
                 Rect banner = new Rect((Screen.width - bw2) / 2f,
-                                       Screen.height * 0.40f, bw2, 110f * e);
+                                       Screen.height * 0.30f, bw2, 110f * e);
                 Painel(banner, true);
                 GUI.Label(banner, bannerChefe.ToUpper(), estiloTitulo);
             }
@@ -1575,24 +1585,30 @@ namespace QuestForHer
                 GUI.color = corAntiga;
             }
 
-            // Centro: botoes 2x2 + DEFENDER no topo, narracao curta
-            // logo abaixo deles (nada na parte de baixo da tela)
+            // Centro da barra: narracao em cima, 4 botoes lado a
+            // lado no meio e DEFENDER quadradinho com escudo no
+            // canto inferior do centro. Divisorias douradas separam
+            // heroi/centro/inimigo dentro da barra unica.
             float centroX = painelHeroi.xMax + margem;
-            float logH = 52f * e;
-            Rect painelLog = new Rect(centroX, faixaY + faixaH + 8f * e,
+            GUI.DrawTexture(new Rect(centroX - margem / 2f,
+                    faixaY + 14f * e, 2f * e, faixaH - 28f * e),
+                TexCor(new Color(0.85f, 0.66f, 0.28f, 0.55f)));
+            GUI.DrawTexture(new Rect(painelInimigo.x - margem / 2f,
+                    faixaY + 14f * e, 2f * e, faixaH - 28f * e),
+                TexCor(new Color(0.85f, 0.66f, 0.28f, 0.55f)));
+            float logH = 44f * e;
+            Rect painelLog = new Rect(centroX, faixaY + 8f * e,
                                       centroW, logH);
-            Painel(painelLog, true);
             int inicio = Mathf.Max(0, logBatalha.Count - 2);
             string textoLog = "";
             for (int i = inicio; i < logBatalha.Count; i++)
                 textoLog += logBatalha[i] + "\n";
             GUI.Label(new Rect(painelLog.x + 14f * e,
-                               painelLog.y + 6f * e,
-                               centroW - 28f * e, logH - 12f * e),
+                               painelLog.y + 2f * e,
+                               centroW - 28f * e, logH - 4f * e),
                       textoLog, estiloPequeno);
 
             Rect painelAcoes = new Rect(centroX, faixaY, centroW, faixaH);
-            PainelMadeira(painelAcoes);
             GUI.enabled = !batalhaOcupada && !mensagemAberta && !promptAberto;
             if (mostrandoItensBatalha)
             {
@@ -1620,31 +1636,49 @@ namespace QuestForHer
             else
             {
                 float vao = 12f * e;
-                float bw = (centroW - 24f * e - vao) / 2f;
-                float defenderH = 40f * e;
-                float bh = (faixaH - 24f * e - vao - defenderH - 8f * e) / 2f;
+                float bw = (centroW - 24f * e - vao * 3f) / 4f;
+                float bh = 72f * e;
                 float x0 = painelAcoes.x + 12f * e;
-                float y0 = painelAcoes.y + 12f * e;
+                float y0 = faixaY + 58f * e;
                 if (Botao(new Rect(x0, y0, bw, bh), "ATACAR", true))
                     AcaoAtacar(false);
                 GUI.enabled = !batalhaOcupada && !mensagemAberta &&
                               !promptAberto && save.mp >= Regras.CustoMagia;
-                if (Botao(new Rect(x0 + bw + vao, y0, bw, bh),
+                if (Botao(new Rect(x0 + (bw + vao), y0, bw, bh),
                           "MAGIA (" + Regras.CustoMagia + " MP)", true))
                     AcaoAtacar(true);
                 GUI.enabled = !batalhaOcupada && !mensagemAberta && !promptAberto;
-                if (Botao(new Rect(x0, y0 + bh + vao, bw, bh), "ITEM", true))
+                if (Botao(new Rect(x0 + (bw + vao) * 2f, y0, bw, bh),
+                          "ITEM", true))
                     mostrandoItensBatalha = true;
                 GUI.enabled = !batalhaOcupada && !mensagemAberta &&
                               !promptAberto && tipoBatalha == 0;
-                if (Botao(new Rect(x0 + bw + vao, y0 + bh + vao, bw, bh),
+                if (Botao(new Rect(x0 + (bw + vao) * 3f, y0, bw, bh),
                           tipoBatalha == 0 ? "FUGIR" : "SEM FUGA", true))
                     AcaoFugir();
+                // DEFENDER: quadradinho no canto, com escudinho
                 GUI.enabled = !batalhaOcupada && !mensagemAberta && !promptAberto;
-                if (Botao(new Rect(x0, y0 + (bh + vao) * 2f,
-                                   centroW - 24f * e, defenderH),
-                          "DEFENDER"))
+                float defenderW = Mathf.Min(200f * e, centroW - 24f * e);
+                Rect defenderRect = new Rect(
+                    painelAcoes.xMax - 12f * e - defenderW,
+                    y0 + bh + 10f * e, defenderW, 46f * e);
+                if (Botao(defenderRect, "DEFENDER"))
                     AcaoDefender();
+                float escudo = 30f * e;
+                Rect escudoRect = new Rect(defenderRect.x + 12f * e,
+                    defenderRect.center.y - escudo / 2f,
+                    escudo, escudo);
+                GUI.DrawTexture(new Rect(escudoRect.x,
+                        escudoRect.y, escudo, escudo * 0.62f),
+                    TexCor(new Color(0.78f, 0.82f, 0.90f)));
+                Circulo(new Rect(escudoRect.x,
+                        escudoRect.y + escudo * 0.30f,
+                        escudo, escudo * 0.70f),
+                    new Color(0.78f, 0.82f, 0.90f));
+                Circulo(new Rect(escudoRect.x + escudo * 0.22f,
+                        escudoRect.y + escudo * 0.18f,
+                        escudo * 0.56f, escudo * 0.56f),
+                    new Color(0.92f, 0.72f, 0.30f));
                 GUI.enabled = true;
             }
             GUI.enabled = true;

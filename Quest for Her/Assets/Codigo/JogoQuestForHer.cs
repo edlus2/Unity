@@ -336,14 +336,17 @@ namespace QuestForHer
                 // heroi a esquerda, monstro a direita, fundo do bioma.
                 // Referencia dele (27/12): personagens grandes de
                 // frente um p/ outro sobre a imagem. Pedido dele
-                // (29/12, foto): pes pousados no chao do fundo, sem
-                // voar -- alvo e camera sobem juntos (+3 m), o que
-                // desce os personagens no quadro p/ a parte baixa
-                // (pes ~80% da altura) sem mudar o angulo nem o
-                // tamanho; a UI foi toda p/ cima (DesenharBatalha).
-                alvo = MapaQuest.CentroArenaBatalha + new Vector3(0f, 5.4f, 0f);
+                // (02/01, foto): UI toda embaixo numa barra, imagem
+                // puxada p/ cima e pes no chao acima da barra.
+                // Alvo e camera descem juntos (-1,7 m do enqua-
+                // dramento de 29/12): os personagens sobem no
+                // quadro (pes ~68% da altura, acima da barra de
+                // ~22%) sem mudar angulo nem tamanho; o painel do
+                // fundo sobe junto (MapaQuest) p/ o chao da imagem
+                // acompanhar os pes.
+                alvo = MapaQuest.CentroArenaBatalha + new Vector3(0f, 3.7f, 0f);
                 posicaoDesejada = MapaQuest.CentroArenaBatalha +
-                    new Vector3(0f, 8.6f, -20f) * zoom * fatorAspecto;
+                    new Vector3(0f, 6.9f, -20f) * zoom * fatorAspecto;
             }
             else if (heroiT != null)
             {
@@ -945,30 +948,12 @@ namespace QuestForHer
                 heroiT.position = posAntes;
                 heroiT.rotation = rotAntes;
             }
-            // Pedestal dourado com brilho sob o heroi, como na
-            // referencia (visivel no mapa e na batalha).
-            pedestalHeroi = new GameObject("PedestalHeroi");
-            pedestalHeroi.transform.SetParent(heroiT, false);
-            pedestalHeroi.transform.localPosition = Vector3.zero;
-            ModelosQuest.Primitivo(PrimitiveType.Cylinder, pedestalHeroi.transform,
-                "BasePedestal", new Vector3(0f, 0.10f, 0f),
-                new Vector3(2.15f, 0.20f, 2.15f),
-                new Color(0.80f, 0.60f, 0.26f), 0.45f);
-            ModelosQuest.Primitivo(PrimitiveType.Cylinder, pedestalHeroi.transform,
-                "TopoPedestal", new Vector3(0f, 0.24f, 0f),
-                new Vector3(1.70f, 0.14f, 1.70f),
-                new Color(0.98f, 0.82f, 0.38f), 0.65f);
-            ModelosQuest.Primitivo(PrimitiveType.Cylinder, pedestalHeroi.transform,
-                "BrilhoPedestal", new Vector3(0f, 0.05f, 0f),
-                new Vector3(3.10f, 0.05f, 3.10f),
-                new Color(1f, 0.88f, 0.42f), 1.0f);
-            // Anel dourado no chao em volta do heroi (referencia v2);
-            // pulsa no Update.
-            anelHeroi = ModelosQuest.Primitivo(PrimitiveType.Cylinder,
-                pedestalHeroi.transform, "AnelDouradoHeroi",
-                new Vector3(0f, 0.16f, 0f),
-                new Vector3(3.55f, 0.07f, 3.55f),
-                new Color(1f, 0.80f, 0.28f), 1.15f);
+            // Pedido dele (02/01, foto): sem brilho amarelo
+            // embaixo do personagem -- o pedestal/anel dourado
+            // saiu, fica so o personagem (a sombra de contato
+            // discreta da batalha continua).
+            pedestalHeroi = null;
+            anelHeroi = null;
         }
 
         // Entrega uma peca de equipamento (drop/baú/arena/chefe).
@@ -1005,7 +990,11 @@ namespace QuestForHer
             // nao enterrado no disco.
             pos.y = 0.82f;
             heroiT.position = pos;
-            heroiT.rotation = Quaternion.identity;
+            // Parado na casa, de frente pra camera (sul): com
+            // identidade ele ficava de costas no mapa inicial
+            // (foto dele 02/01). Andando, o LookRotation do
+            // passo manda na direcao.
+            heroiT.rotation = Quaternion.Euler(0f, 180f, 0f);
         }
 
         string NomeHeroi()

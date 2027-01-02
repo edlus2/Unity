@@ -1231,7 +1231,10 @@ namespace QuestForHer
             painel.transform.SetParent(raizBatalha, false);
             // Alinhado ao centro da vista da camera de batalha a z=60;
             // 160x90 cobre 16:9 com margem, atras do cenario/foreground.
-            painel.transform.localPosition = new Vector3(0f, -9.2f, 60f);
+            // Pedido dele (02/01): imagem puxada p/ cima, a
+            // parte de baixo some atras da barra da batalha e
+            // o chao da imagem fica na altura dos pes.
+            painel.transform.localPosition = new Vector3(0f, -4.0f, 60f);
             painel.transform.localRotation = Quaternion.identity;
             painel.transform.localScale = new Vector3(160f, 90f, 1f);
             Collider colisor = painel.GetComponent<Collider>();
