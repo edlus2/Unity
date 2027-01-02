@@ -1627,7 +1627,11 @@ namespace QuestForHer
                               casa.regiao);
                 else
                     casasPorRegiao[casa.regiao]++;
-                TipoCasa tipo;
+                // Inicializado: com tipo null/vazio o && curto-
+                // circuita antes do TryParse e tipo ficava sem
+                // valor (CS0165, Safe Mode em 02/01). tipoOk
+                // falso barra qualquer uso deste valor.
+                TipoCasa tipo = TipoCasa.Neutra;
                 // Auditoria 30/12: Enum.TryParse(null) lanca
                 // excecao em vez de voltar false; casa sem o
                 // campo tipo no JSON (tipo null) derrubava a
