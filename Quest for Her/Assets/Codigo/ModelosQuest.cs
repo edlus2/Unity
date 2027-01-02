@@ -2525,18 +2525,17 @@ namespace QuestForHer
             int equipEscudo, int equipRoupa)
         {
             string arquivo = heroi == 0 ? "Heroi_Pai" : "Heroi_Mae";
-            // Pai do Cue (revisado 2026-12-31, Drive pasta muse):
-            // FBX Tripo com rig Mixamo, frente +X igual ao Goblin
-            // de Fogo - correcao -90 leva a frente p/ +Z, senao
-            // ele anda de lado no mapa/batalha/Bolsa. Textura
-            // Heroi_Pai_Color.jpg ao lado do FBX, ligada direto.
-            // Mae segue no padrao ate o modelo dela ser revisado.
-            GameObject modelo = heroi == 0
-                ? TentarModelo("Modelos3D/Herois/" + arquivo, 2.6f,
-                               arquivo, -90f,
-                               "Modelos3D/Herois/" + arquivo + "_Color")
-                : TentarModelo("Modelos3D/Herois/" + arquivo, 2.6f,
-                               arquivo);
+            // Pai (revisado 2026-12-31) e Mae (revisada
+            // 2027-01-02, Drive pasta muse) do Cue: FBX Tripo
+            // com rig Mixamo, frente +X igual ao Goblin de
+            // Fogo - correcao -90 leva a frente p/ +Z, senao
+            // andam de lado no mapa/batalha/Bolsa. Textura
+            // <arquivo>_Color.jpg ao lado do FBX, ligada direto.
+            // Sem o FBX na pasta, cai no provisorio FREE abaixo.
+            GameObject modelo = TentarModelo(
+                "Modelos3D/Herois/" + arquivo, 2.6f,
+                arquivo, -90f,
+                "Modelos3D/Herois/" + arquivo + "_Color");
             if (modelo != null)
             {
                 AplicarEquipamento(modelo, equipArma, equipEscudo,
