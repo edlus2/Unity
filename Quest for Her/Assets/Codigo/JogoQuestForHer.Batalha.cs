@@ -1440,15 +1440,174 @@ namespace QuestForHer
         }
 
         // ---------------- Interface da batalha ----------------
-        // Layout dele (02/01, foto; substitui o de 29/12): TUDO
-        // embaixo numa barra unica de madeira escura -- retrato
-        // do heroi + HP/Magia a esquerda, 4 botoes lado a lado
-        // no meio (ATACAR/MAGIA/ITEM/FUGIR) com a narracao acima
-        // deles e o DEFENDER num quadradinho com escudo no canto
-        // do centro, retrato/selo do inimigo + HP a direita. A
+        // Layout dele (02/01, referencia): TUDO embaixo numa
+        // barra unica de madeira escura -- retrato do heroi +
+        // HP verde/Magia azul/XP a esquerda, narracao em cima
+        // no centro e 5 botoes QUADRADOS lado a lado com icone
+        // grande e nome embaixo (ATACAR espadas, MAGIA cajado
+        // roxo, DEFENDER escudo dourado no centro, ITEM bolsa,
+        // FUGIR bota com asa), inimigo + HP vermelho/XP/Ouro e
+        // icone circular a direita. Icones desenhados por
+        // codigo (sem imagem nova; Toqi refina depois). A
         // imagem de fundo e puxada p/ cima (MapaQuest/camera) e
         // os personagens ficam de pe no chao dela, acima da
         // barra; a parte de baixo da imagem some atras da barra.
+
+        // Linha grossa entre dois pontos (icone por codigo):
+        // retangulo fino girado em volta do centro do trecho.
+        void LinhaIcone(Vector2 a, Vector2 b, float espessura, Color cor)
+        {
+            Vector2 meio = (a + b) / 2f;
+            float comp = Vector2.Distance(a, b);
+            float angulo = Mathf.Atan2(b.y - a.y, b.x - a.x) *
+                           Mathf.Rad2Deg;
+            Matrix4x4 matriz = GUI.matrix;
+            GUIUtility.RotateAroundPivot(angulo, meio);
+            GUI.DrawTexture(new Rect(meio.x - comp / 2f,
+                                     meio.y - espessura / 2f,
+                                     comp, espessura), TexCor(cor));
+            GUI.matrix = matriz;
+        }
+
+        // Icones grandes dos botoes da batalha, desenhados por
+        // codigo no espirito da referencia (sem imagem nova):
+        // 0 espadas cruzadas, 1 cajado roxo, 2 escudo dourado,
+        // 3 bolsa, 4 bota com asa.
+        void IconeBatalha(Rect r, int tipo)
+        {
+            float u = r.width;
+            Vector2 P(float x, float y)
+            {
+                return new Vector2(r.x + x * u, r.y + y * u);
+            }
+            Color prata = new Color(0.85f, 0.88f, 0.94f);
+            Color ouro = new Color(0.95f, 0.72f, 0.28f);
+            Color couro = new Color(0.48f, 0.30f, 0.16f);
+            if (tipo == 0)
+            {
+                LinhaIcone(P(0.22f, 0.78f), P(0.78f, 0.16f), u * 0.09f, prata);
+                LinhaIcone(P(0.78f, 0.78f), P(0.22f, 0.16f), u * 0.09f, prata);
+                LinhaIcone(P(0.16f, 0.62f), P(0.38f, 0.84f), u * 0.07f, ouro);
+                LinhaIcone(P(0.84f, 0.62f), P(0.62f, 0.84f), u * 0.07f, ouro);
+                Circulo(new Rect(P(0.13f, 0.80f).x, P(0.13f, 0.80f).y,
+                                 u * 0.13f, u * 0.13f), ouro);
+                Circulo(new Rect(P(0.74f, 0.80f).x, P(0.74f, 0.80f).y,
+                                 u * 0.13f, u * 0.13f), ouro);
+            }
+            else if (tipo == 1)
+            {
+                LinhaIcone(P(0.30f, 0.88f), P(0.66f, 0.28f), u * 0.08f, couro);
+                Circulo(new Rect(r.x + u * 0.52f, r.y + u * 0.04f,
+                                 u * 0.38f, u * 0.38f),
+                        new Color(0.45f, 0.30f, 0.95f, 0.45f));
+                Circulo(new Rect(r.x + u * 0.58f, r.y + u * 0.10f,
+                                 u * 0.26f, u * 0.26f),
+                        new Color(0.55f, 0.45f, 1f));
+                Circulo(new Rect(r.x + u * 0.65f, r.y + u * 0.15f,
+                                 u * 0.12f, u * 0.12f),
+                        new Color(0.85f, 0.90f, 1f));
+                Circulo(new Rect(r.x + u * 0.24f, r.y + u * 0.18f,
+                                 u * 0.09f, u * 0.09f),
+                        new Color(0.80f, 0.85f, 1f));
+                Circulo(new Rect(r.x + u * 0.82f, r.y + u * 0.48f,
+                                 u * 0.08f, u * 0.08f),
+                        new Color(0.80f, 0.85f, 1f));
+            }
+            else if (tipo == 2)
+            {
+                GUI.DrawTexture(new Rect(r.x + u * 0.20f, r.y + u * 0.08f,
+                                         u * 0.60f, u * 0.44f),
+                                TexCor(ouro));
+                Circulo(new Rect(r.x + u * 0.20f, r.y + u * 0.30f,
+                                 u * 0.60f, u * 0.62f), ouro);
+                GUI.DrawTexture(new Rect(r.x + u * 0.30f, r.y + u * 0.17f,
+                                         u * 0.40f, u * 0.32f),
+                                TexCor(new Color(0.72f, 0.50f, 0.16f)));
+                Circulo(new Rect(r.x + u * 0.30f, r.y + u * 0.34f,
+                                 u * 0.40f, u * 0.44f),
+                        new Color(0.72f, 0.50f, 0.16f));
+                Circulo(new Rect(r.x + u * 0.42f, r.y + u * 0.34f,
+                                 u * 0.16f, u * 0.16f),
+                        new Color(1f, 0.86f, 0.45f));
+            }
+            else if (tipo == 3)
+            {
+                Circulo(new Rect(r.x + u * 0.18f, r.y + u * 0.30f,
+                                 u * 0.56f, u * 0.60f), couro);
+                GUI.DrawTexture(new Rect(r.x + u * 0.24f, r.y + u * 0.24f,
+                                         u * 0.44f, u * 0.24f),
+                                TexCor(new Color(0.62f, 0.40f, 0.20f)));
+                Circulo(new Rect(r.x + u * 0.40f, r.y + u * 0.40f,
+                                 u * 0.13f, u * 0.13f), ouro);
+                // Pocaozinha ao lado da bolsa
+                Circulo(new Rect(r.x + u * 0.66f, r.y + u * 0.58f,
+                                 u * 0.26f, u * 0.26f),
+                        new Color(0.90f, 0.45f, 0.20f));
+                GUI.DrawTexture(new Rect(r.x + u * 0.74f, r.y + u * 0.44f,
+                                         u * 0.10f, u * 0.16f),
+                                TexCor(new Color(0.80f, 0.84f, 0.90f)));
+            }
+            else
+            {
+                // Asa branca
+                LinhaIcone(P(0.58f, 0.34f), P(0.90f, 0.10f), u * 0.10f,
+                           new Color(0.95f, 0.95f, 0.97f));
+                LinhaIcone(P(0.58f, 0.46f), P(0.88f, 0.30f), u * 0.09f,
+                           new Color(0.88f, 0.88f, 0.92f));
+                LinhaIcone(P(0.56f, 0.56f), P(0.80f, 0.48f), u * 0.08f,
+                           new Color(0.80f, 0.80f, 0.86f));
+                // Bota marrom
+                GUI.DrawTexture(new Rect(r.x + u * 0.30f, r.y + u * 0.24f,
+                                         u * 0.30f, u * 0.46f),
+                                TexCor(couro));
+                GUI.DrawTexture(new Rect(r.x + u * 0.30f, r.y + u * 0.62f,
+                                         u * 0.52f, u * 0.20f),
+                                TexCor(couro));
+                GUI.DrawTexture(new Rect(r.x + u * 0.26f, r.y + u * 0.18f,
+                                         u * 0.38f, u * 0.13f),
+                                TexCor(new Color(0.62f, 0.40f, 0.20f)));
+                GUI.DrawTexture(new Rect(r.x + u * 0.28f, r.y + u * 0.80f,
+                                         u * 0.56f, u * 0.07f),
+                                TexCor(new Color(0.30f, 0.18f, 0.10f)));
+            }
+        }
+
+        // Botao quadrado da batalha (referencia dele): fundo
+        // madeira/moldura dourada do kit, icone grande em cima,
+        // nome embaixo, foco claro do controle/mouse.
+        bool BotaoBatalha(Rect rect, string texto, int icone)
+        {
+            bool focado;
+            RegistrarBotao(rect, out focado);
+            bool habilitado = GUI.enabled;
+            FundoBotaoKit(rect, icone == 2, habilitado, focado);
+            if (icone == 1)
+                GUI.DrawTexture(new Rect(rect.x + 8f * escalaUI,
+                        rect.y + 8f * escalaUI,
+                        rect.width - 16f * escalaUI,
+                        rect.height - 16f * escalaUI),
+                    TexCor(new Color(0.30f, 0.18f, 0.65f, 0.45f)));
+            float ladoIcone = rect.width * 0.62f;
+            IconeBatalha(new Rect(rect.center.x - ladoIcone / 2f,
+                                  rect.y + rect.height * 0.06f,
+                                  ladoIcone, ladoIcone), icone);
+            Color textoAnterior = estiloBotaoTexto.normal.textColor;
+            if (!habilitado)
+                estiloBotaoTexto.normal.textColor =
+                    new Color(0.78f, 0.78f, 0.80f);
+            RotuloUmaLinha(new Rect(rect.x + 4f * escalaUI,
+                    rect.yMax - rect.height * 0.30f,
+                    rect.width - 8f * escalaUI,
+                    rect.height * 0.28f),
+                texto, estiloBotaoTexto);
+            estiloBotaoTexto.normal.textColor = textoAnterior;
+            bool clicou = GUI.Button(rect, GUIContent.none,
+                                     GUIStyle.none);
+            if (ConfirmacaoDoFoco(focado)) clicou = true;
+            if (clicou) sons.Tocar("confirmar");
+            return clicou;
+        }
+
         void DesenharBatalha()
         {
             if (inimigo == null) return;
@@ -1466,7 +1625,7 @@ namespace QuestForHer
             float e = escalaUI;
             float margem = 14f * e;
             // Barra de BAIXO: retratos + botoes, teto p/ tela baixa
-            float faixaH = Mathf.Min(196f * e, Screen.height * 0.30f);
+            float faixaH = Mathf.Min(232f * e, Screen.height * 0.34f);
             float faixaY = Screen.height - margem - faixaH;
             float painelW = Mathf.Min(440f * e, Screen.width * 0.315f);
             float centroW = Screen.width - painelW * 2f - margem * 4f;
@@ -1542,9 +1701,20 @@ namespace QuestForHer
             Circulo(new Rect(seloRect.x + mSelo, seloRect.y + mSelo,
                              retrato - mSelo * 2f, retrato - mSelo * 2f),
                     Catalogo.CoresRegiao[Mathf.Clamp(regiaoBatalha, 0, 6)]);
-            RotuloUmaLinha(seloRect,
-                inimigo.nome.Length > 0 ? inimigo.nome.Substring(0, 1) : "?",
-                estiloTitulo);
+            // Chama desenhada por codigo dentro do circulo
+            float chama = retrato * 0.52f;
+            Circulo(new Rect(seloRect.center.x - chama / 2f,
+                             seloRect.center.y - chama * 0.28f,
+                             chama, chama),
+                    new Color(0.95f, 0.45f, 0.12f));
+            Circulo(new Rect(seloRect.center.x - chama * 0.30f,
+                             seloRect.y + retrato * 0.16f,
+                             chama * 0.60f, chama * 0.72f),
+                    new Color(0.98f, 0.62f, 0.16f));
+            Circulo(new Rect(seloRect.center.x - chama * 0.20f,
+                             seloRect.center.y - chama * 0.02f,
+                             chama * 0.40f, chama * 0.44f),
+                    new Color(1f, 0.85f, 0.35f));
 
             // Banner dramatico do chefe
             if (!string.IsNullOrEmpty(bannerChefe) && Time.time < bannerTimer)
@@ -1635,50 +1805,35 @@ namespace QuestForHer
             }
             else
             {
+                // 5 botoes quadrados com icone (referencia dele)
                 float vao = 12f * e;
-                float bw = (centroW - 24f * e - vao * 3f) / 4f;
-                float bh = 72f * e;
-                float x0 = painelAcoes.x + 12f * e;
-                float y0 = faixaY + 58f * e;
-                if (Botao(new Rect(x0, y0, bw, bh), "ATACAR", true))
+                float lado = Mathf.Min(
+                    (centroW - 24f * e - vao * 4f) / 5f,
+                    faixaH - 62f * e);
+                float x0 = painelAcoes.center.x -
+                           (lado * 5f + vao * 4f) / 2f;
+                float y0 = faixaY + faixaH - 14f * e - lado;
+                GUI.enabled = !batalhaOcupada && !mensagemAberta && !promptAberto;
+                if (BotaoBatalha(new Rect(x0, y0, lado, lado),
+                                 "ATACAR", 0))
                     AcaoAtacar(false);
                 GUI.enabled = !batalhaOcupada && !mensagemAberta &&
                               !promptAberto && save.mp >= Regras.CustoMagia;
-                if (Botao(new Rect(x0 + (bw + vao), y0, bw, bh),
-                          "MAGIA (" + Regras.CustoMagia + " MP)", true))
+                if (BotaoBatalha(new Rect(x0 + (lado + vao), y0, lado, lado),
+                                 "MAGIA (" + Regras.CustoMagia + " MP)", 1))
                     AcaoAtacar(true);
                 GUI.enabled = !batalhaOcupada && !mensagemAberta && !promptAberto;
-                if (Botao(new Rect(x0 + (bw + vao) * 2f, y0, bw, bh),
-                          "ITEM", true))
+                if (BotaoBatalha(new Rect(x0 + (lado + vao) * 2f, y0, lado, lado),
+                                 "DEFENDER", 2))
+                    AcaoDefender();
+                if (BotaoBatalha(new Rect(x0 + (lado + vao) * 3f, y0, lado, lado),
+                                 "ITEM", 3))
                     mostrandoItensBatalha = true;
                 GUI.enabled = !batalhaOcupada && !mensagemAberta &&
                               !promptAberto && tipoBatalha == 0;
-                if (Botao(new Rect(x0 + (bw + vao) * 3f, y0, bw, bh),
-                          tipoBatalha == 0 ? "FUGIR" : "SEM FUGA", true))
+                if (BotaoBatalha(new Rect(x0 + (lado + vao) * 4f, y0, lado, lado),
+                                 tipoBatalha == 0 ? "FUGIR" : "SEM FUGA", 4))
                     AcaoFugir();
-                // DEFENDER: quadradinho no canto, com escudinho
-                GUI.enabled = !batalhaOcupada && !mensagemAberta && !promptAberto;
-                float defenderW = Mathf.Min(200f * e, centroW - 24f * e);
-                Rect defenderRect = new Rect(
-                    painelAcoes.xMax - 12f * e - defenderW,
-                    y0 + bh + 10f * e, defenderW, 46f * e);
-                if (Botao(defenderRect, "DEFENDER"))
-                    AcaoDefender();
-                float escudo = 30f * e;
-                Rect escudoRect = new Rect(defenderRect.x + 12f * e,
-                    defenderRect.center.y - escudo / 2f,
-                    escudo, escudo);
-                GUI.DrawTexture(new Rect(escudoRect.x,
-                        escudoRect.y, escudo, escudo * 0.62f),
-                    TexCor(new Color(0.78f, 0.82f, 0.90f)));
-                Circulo(new Rect(escudoRect.x,
-                        escudoRect.y + escudo * 0.30f,
-                        escudo, escudo * 0.70f),
-                    new Color(0.78f, 0.82f, 0.90f));
-                Circulo(new Rect(escudoRect.x + escudo * 0.22f,
-                        escudoRect.y + escudo * 0.18f,
-                        escudo * 0.56f, escudo * 0.56f),
-                    new Color(0.92f, 0.72f, 0.30f));
                 GUI.enabled = true;
             }
             GUI.enabled = true;
